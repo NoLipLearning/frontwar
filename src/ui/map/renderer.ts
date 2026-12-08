@@ -107,8 +107,23 @@ void main() {
     ivec2 q = ivec2(floor(p));
     q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
     float river = (q.y >= 0 && q.y < u_size.y) ? texelFetch(u_rivers, q, 0).r : 0.0;
-    float show = river > 0.9 ? smoothstep(0.35, 0.7, zoom) : river > 0.3 ? smoothstep(0.9, 1.6, zoom) : 0.0;
-    colour = mix(colour, vec3(0.150, 0.250, 0.330), show * 0.85);
+    // Great rivers are drawn three cells wide and in a stronger blue, so the Rhine or the
+    // Volga reads at a glance as a bigger obstacle than a stream. Small rivers stay one cell wide.
+    float great = river > 0.9 ? 1.0 : 0.0;
+    for (int dy = -1; dy <= 1 && great < 0.5; dy++) {
+      for (int dx = -1; dx <= 1; dx++) {
+        ivec2 n = q + ivec2(dx, dy);
+        n.x = ((n.x % u_size.x) + u_size.x) % u_size.x;
+        if (n.y >= 0 && n.y < u_size.y && texelFetch(u_rivers, n, 0).r > 0.9) great = 1.0;
+      }
+    }
+    if (great > 0.5) {
+      // The middle of a great river is lighter than its banks.
+      vec3 water = river > 0.9 ? vec3(0.22, 0.42, 0.60) : vec3(0.11, 0.24, 0.38);
+      colour = mix(colour, water, smoothstep(0.30, 0.60, zoom) * 0.95);
+    } else if (river > 0.3) {
+      colour = mix(colour, vec3(0.20, 0.33, 0.44), smoothstep(0.9, 1.6, zoom) * 0.6);
+    }
   }
   if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.75);
   if (selEdge) colour = vec3(0.98, 0.80, 0.36);

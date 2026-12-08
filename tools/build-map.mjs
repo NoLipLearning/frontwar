@@ -358,7 +358,8 @@ async function main() {
   const riverAt = new Uint8Array(W * H);
   const rivers = (await fetchCached('ne_10m_rivers_lake_centerlines.geojson')).features.filter((f) => f.geometry && f.properties.scalerank <= 7);
   for (const f of rivers) {
-    const value = f.properties.scalerank <= 3 ? 255 : 128;
+    // Rank 4 takes in the Rhine, Oder, Seine and Dnieper alongside the Danube and Volga.
+    const value = f.properties.scalerank <= 4 ? 255 : 128;
     const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
     for (const line of lines) {
       for (let i = 0; i + 1 < line.length; i++) {
