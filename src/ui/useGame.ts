@@ -42,7 +42,7 @@ interface Scenario {
   navalBases?: { province: number; name: string; level: number }[];
   fleets?: NewGameOptions['fleets'];
   ports?: { province: number; name: string }[];
-  airfields?: NewGameOptions['airfields'];
+  airfields?: { state: string; level: number; names?: string[] }[];
   wings?: NewGameOptions['wings'];
 }
 
@@ -152,5 +152,7 @@ export function useGame() {
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
-  return { baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
+  const airfieldNames: Record<string, string[]> = {};
+  for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
+  return { airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
 }

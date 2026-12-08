@@ -22,6 +22,8 @@ interface Props {
   convoysInUse: number;
   /** The state picked on the map, for air missions. */
   airTarget: string;
+  /** The 1936 airfields on record in each state. */
+  airfieldNames: Record<string, string[]>;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -29,7 +31,7 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget }: Props) {
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames }: Props) {
   const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy' | 'air'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
@@ -61,7 +63,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           </button>
         ))}
       </div>
-      {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} />}
+      {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (
         <>

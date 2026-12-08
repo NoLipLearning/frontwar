@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import airJson from '../data/rules/air.json';
 import economyJson from '../data/rules/economy.json';
 import landJson from '../data/rules/land.json';
@@ -187,5 +189,29 @@ describe('saves', () => {
     expect(loaded.wings).toEqual({});
     expect(loaded.airfields).toEqual({});
     expect(loaded.nextWingId).toBe(0);
+  });
+});
+
+describe('the 1936 air forces', () => {
+  const scenario = JSON.parse(readFileSync(join(__dirname, '..', 'public', 'scenario', '1936.json'), 'utf8')) as { wings: { owner: string; type: string; planes: number; base: string }[]; airfields: { state: string; level: number; names: string[] }[]; states: { id: string; owner: string }[] };
+  const planes = (owner: string, type: string) => scenario.wings.filter((w) => w.owner === owner && w.type === type).reduce((n, w) => n + w.planes, 0);
+
+  it('gives Germany the front line on record for 1 August 1936, by role', () => {
+    // 251 fighters; 372 bombers, 450 transport bombers and 119 naval aircraft; 51 dive bombers, 320 reconnaissance and 270 army co-operation.
+    expect(planes('DEU', 'fighter')).toBe(251);
+    expect(planes('DEU', 'bomber')).toBe(941);
+    expect(planes('DEU', 'close_support')).toBe(641);
+  });
+
+  it('bases every wing at an airfield of its own country with room for it', () => {
+    const level = new Map(scenario.airfields.map((a) => [a.state, a.level]));
+    const owner = new Map(scenario.states.map((s) => [s.id, s.owner]));
+    const load = new Map<string, number>();
+    for (const w of scenario.wings) {
+      expect(owner.get(w.base)).toBe(w.owner);
+      load.set(w.base, (load.get(w.base) ?? 0) + w.planes);
+    }
+    for (const [base, n] of load) expect(n).toBeLessThanOrEqual((level.get(base) ?? 0) * AIR.planesPerAirfieldLevel);
+    expect(scenario.airfields.find((a) => a.names.includes('Biggin Hill'))?.state.startsWith('GBR')).toBe(true);
   });
 });

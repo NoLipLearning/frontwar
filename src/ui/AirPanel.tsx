@@ -10,6 +10,8 @@ interface Props {
   stateName: (id: string) => string;
   /** The state picked on the map, or '' when none is. Missions are flown over it. */
   target: string;
+  /** The 1936 airfields on record in each state. */
+  airfieldNames: Record<string, string[]>;
 }
 
 export function wingStatus(wing: WingState, stateName: (id: string) => string): string {
@@ -17,7 +19,7 @@ export function wingStatus(wing: WingState, stateName: (id: string) => string): 
 }
 
 /** The country's aircraft by type, its airfields, and its wings with the mission each is flying. */
-export function AirPanel({ state, player, issue, land, stateName, target }: Props) {
+export function AirPanel({ state, player, issue, land, stateName, target, airfieldNames }: Props) {
   const wings = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === player);
   const totals = planeTotals(state, player);
   const fields = sortedIds(state.airfields).filter((id) => state.states[id]?.owner === player);
@@ -50,7 +52,10 @@ export function AirPanel({ state, player, issue, land, stateName, target }: Prop
       <ul className="queue">
         {fields.map((id) => (
           <li key={id} className="queue-head" title={t('air.airfieldWhy', { per: AIR_RULES.planesPerAirfieldLevel })}>
-            <span>{stateName(id)}</span>
+            <span>
+              {stateName(id)}
+              <small className="muted" data-testid="airfield-names"> {airfieldNames[id] ? airfieldNames[id]!.join(', ') : t('air.airfieldAssumed')}</small>
+            </span>
             <span className="muted">{t('air.airfieldLoad', { level: state.airfields[id]!, load: airfieldLoad(state, id), room: airfieldCapacity(state, AIR_RULES, id) })}</span>
           </li>
         ))}
