@@ -1,6 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
-import { dailyConstruction, dailyProduction, type EconomyRules } from './economy';
+import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -31,4 +31,5 @@ function dailyUpdate(state: GameState, rules: EconomyRules): void {
   }
   dailyConstruction(state, rules);
   dailyProduction(state, rules);
+  dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1);
 }

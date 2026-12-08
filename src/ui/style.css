@@ -96,3 +96,13 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 .queue-head.small { font-size: 0.78rem; margin-top: 4px; }
 .add-line { width: 100%; max-width: none; margin-top: 8px; }
 .build button { flex: 1 1 45%; }
+.resources { font-size: 0.82rem; }
+.resources th { font-size: 0.72rem; }
+.resources th, .resources td { padding: 6px 3px; }
+.resources tr { cursor: help; }
+.good { color: #8fc98a; }
+.bad { color: #e08a7a; }
+.side.right { width: 340px; }
+.legend { right: 418px; }
+.map-zoom { right: 370px; }
+.tabs button { padding: 5px 4px; }

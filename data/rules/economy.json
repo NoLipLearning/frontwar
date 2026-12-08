@@ -43,5 +43,17 @@
     "light_tank": {
       "costMilli": 9000
     }
-  }
+  },
+  "resources": {
+    "coal": {
+      "needPerFactoryDailyTonnes": 6000
+    },
+    "steel": {
+      "needPerFactoryDailyTonnes": 600
+    },
+    "oil": {
+      "needPerFactoryDailyTonnes": 0
+    }
+  },
+  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships."
 }

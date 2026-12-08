@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MILLI, economyLedger, productionLedger, sortedIds, type Command, type CommandResult, type GameState } from '../sim';
+import { MILLI, economyLedger, productionLedger, resourceLedger, sortedIds, type Command, type CommandResult, type GameState } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { RULES } from './useGame';
 
@@ -11,11 +11,13 @@ interface Props {
   issue: (command: Command) => CommandResult;
 }
 
+/** Tonnes shown as thousand tonnes. */
+const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFractionDigits: 1 });
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
 export function EconomyPanel({ state, player, onPlayer, stateName, issue }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production'>('construction');
+  const [tab, setTab] = useState<'construction' | 'production' | 'resources'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
@@ -40,12 +42,33 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue }: Prop
         </select>
       </label>
       <div className="tabs" role="tablist">
-        {(['construction', 'production'] as const).map((id) => (
+        {(['construction', 'production', 'resources'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             {t(`tab.${id}`)}
           </button>
         ))}
       </div>
+      {tab === 'resources' && (
+        <>
+          <table className="resources" data-testid="resources">
+            <thead>
+              <tr><th>{t('resources.unit')}</th><th className="num">{t('resources.output')}</th><th className="num">{t('resources.need')}</th><th className="num">{t('resources.balance')}</th><th className="num">{t('resources.stock')}</th></tr>
+            </thead>
+            <tbody>
+              {resourceLedger(state, RULES, player).map((r) => (
+                <tr key={r.resource} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString('en'), need: kt(r.needDaily) })}>
+                  <td>{`resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource}</td>
+                  <td className="num">{kt(r.outputDaily)}</td>
+                  <td className="num">{kt(r.needDaily)}</td>
+                  <td className={`num ${r.balanceDaily < 0 ? 'bad' : 'good'}`}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</td>
+                  <td className="num">{kt(r.stock)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint">{t('resources.note')}</p>
+        </>
+      )}
       {tab === 'production' && (
         <>
           <table className="ledger plain">

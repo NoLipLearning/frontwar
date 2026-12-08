@@ -25,7 +25,11 @@ export interface EconomyRules {
   lineEfficiencyGainMilli: number;
   /** What can be produced, and the work one item takes, in thousandths. */
   equipment: Record<EquipmentId, { costMilli: number }>;
+  /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
+  resources: Record<ResourceId, { needPerFactoryDailyTonnes: number }>;
 }
+
+export type ResourceId = string;
 
 export type EquipmentId = string;
 
@@ -249,6 +253,83 @@ export function dailyProduction(state: GameState, rules: EconomyRules): void {
       }
       const gap = rules.lineEfficiencyCapMilli - line.efficiencyMilli;
       if (gap > 0) line.efficiencyMilli += Math.max(1, Math.floor((gap * rules.lineEfficiencyGainMilli) / MILLI));
+    }
+  }
+}
+
+export interface LedgerResource {
+  resource: ResourceId;
+  /** Tonnes a day from the states the country holds. */
+  outputDaily: number;
+  /** Tonnes a day its Workshops and Arsenals use. */
+  needDaily: number;
+  balanceDaily: number;
+  /** Tonnes in store. */
+  stock: number;
+  factories: number;
+}
+
+interface ResourceTotals {
+  factories: Record<CountryId, number>;
+  /** Yearly output in thousand tonnes, by country then resource. */
+  output: Record<CountryId, Record<ResourceId, number>>;
+}
+
+/** Factories and yearly resource output of every country, in one pass. Sums need no ordering. */
+function resourceTotals(state: GameState): ResourceTotals {
+  const factories: Record<CountryId, number> = {};
+  const output: Record<CountryId, Record<ResourceId, number>> = {};
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    factories[s.owner] = (factories[s.owner] ?? 0) + s.workshops + s.arsenals;
+    for (const resource in s.resources) {
+      const mine = (output[s.owner] ??= {});
+      mine[resource] = (mine[resource] ?? 0) + s.resources[resource]!;
+    }
+  }
+  return { factories, output };
+}
+
+const DAYS_PER_YEAR = 365;
+
+/** Tonnes arriving on a given day, so that 365 days add up to exactly the yearly figure. */
+function dailyShare(yearlyThousandTonnes: number, day: number): number {
+  const yearly = yearlyThousandTonnes * 1000;
+  const d = day % DAYS_PER_YEAR;
+  return Math.floor((yearly * (d + 1)) / DAYS_PER_YEAR) - Math.floor((yearly * d) / DAYS_PER_YEAR);
+}
+
+/** A country's raw materials: what comes in, what its industry uses, and what is in store. */
+export function resourceLedger(state: GameState, rules: EconomyRules, countryId: CountryId): LedgerResource[] {
+  const totals = resourceTotals(state);
+  const factories = totals.factories[countryId] ?? 0;
+  const country = state.countries[countryId];
+  return Object.keys(rules.resources).sort().map((resource) => {
+    const outputDaily = Math.floor(((totals.output[countryId]?.[resource] ?? 0) * 1000) / DAYS_PER_YEAR);
+    const needDaily = factories * rules.resources[resource]!.needPerFactoryDailyTonnes;
+    return { resource, outputDaily, needDaily, balanceDaily: outputDaily - needDaily, stock: country?.resourceStock[resource] ?? 0, factories };
+  });
+}
+
+/**
+ * Runs one day of extraction and use for every country. A store never drops below zero.
+ * Shortages do not slow industry yet: that arrives together with trade, so that
+ * countries without their own coal or steel have a way to buy it.
+ */
+export function dailyResources(state: GameState, rules: EconomyRules, day: number): void {
+  const totals = resourceTotals(state);
+  const resources = Object.keys(rules.resources).sort();
+  for (const countryId of sortedIds(state.countries)) {
+    const country = state.countries[countryId]!;
+    const factories = totals.factories[countryId] ?? 0;
+    const output = totals.output[countryId];
+    if (factories === 0 && !output) continue;
+    for (const resource of resources) {
+      const income = dailyShare(output?.[resource] ?? 0, day);
+      const need = factories * rules.resources[resource]!.needPerFactoryDailyTonnes;
+      const stock = (country.resourceStock[resource] ?? 0) + income - need;
+      if (stock > 0) country.resourceStock[resource] = stock;
+      else if (country.resourceStock[resource] !== undefined) country.resourceStock[resource] = 0;
     }
   }
 }
