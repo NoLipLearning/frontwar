@@ -15,7 +15,7 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `armed_forces_1936.csv` | country + branch + measure | `measure` is personnel (peacetime regular), reserves, mobilisable (total available on mobilisation), or aircraft (warship counts moved to `navy_1936.csv`). Several rows per value where sources disagree; all are estimates from period reporting |
 | `navy_1936.csv` | country + ship class | warships built and building by class (battleship, carrier, heavy/light cruiser or cruiser, destroyer, submarine), with standard displacement in long tons where the source gives it. The British, French and Japanese cruiser, destroyer and submarine rows count only ships under the treaty age limit (`age_limit_years`) |
 | `merchant_fleet_1936.csv` | country + fleet area | merchant ships of 100 GRT and over on 1 July 1936 (Lloyd's Register) by propulsion: count and gross register tons; plus 1936 launches (shipbuilding output) |
-| `air_forces_1936.csv` | country + role + basis | aircraft and/or squadrons by role (fighter, bomber, transport_bomber, dive_bomber, torpedo_bomber, attack, reconnaissance, army_cooperation, naval, overseas, all). `basis` says what is counted: `first_line` (in combat units), `total` (whole inventory), `built`, or `programme_target` (planned strength at `date`). Dates outside 1936 are kept where nothing closer was found; read the note |
+| `air_forces_1936.csv` | country + role + basis | aircraft and/or squadrons by role (fighter, bomber, transport_bomber, dive_bomber, torpedo_bomber, attack, reconnaissance, army_cooperation, naval, overseas, all). `basis` says what is counted: `first_line` (in combat units), `total` (whole inventory), `built`, `deployed` (sent to one theatre), or `programme_target` (planned strength at `date`). Dates outside 1936 are kept where nothing closer was found; read the note |
 | `airfields_1936.csv` | airfield | main military airfields and air headquarters with role; `coord_basis` says whether the point is the airfield itself (approximate) or the nearest town |
 | `capitals_1936.csv` | country | capital in 1936 (period name) with coordinates |
 | `commercial_ports_1936.csv` | port | main commercial ports of 1936 (168), period name and coordinates; military bases are in `naval_bases_1936.csv` |
@@ -80,6 +80,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `WIKI_USAAC` | Wikipedia, "United States Army Air Corps" (read December 2026). | https://en.wikipedia.org/wiki/United_States_Army_Air_Corps | CC BY-SA 4.0 (facts only taken) | 855 aircraft in 1936; 1933 squadron split; group stations |
 | `WIKI_POLISH_AF` | Wikipedia, "History of the Polish Air Force" (table after W. Stachiewicz's memoirs). | https://en.wikipedia.org/wiki/History_of_the_Polish_Air_Force | CC BY-SA 4.0 (facts only taken) | 1939 figures plus production runs |
 | `STURMVOGEL_MUNICH` | "Airpower during Munich" (Sturmvogel), citing Titz and others. | https://www.oocities.org/sturmvogel_66/Munich.html | Website, facts only taken | Czechoslovak strength, September 1938 |
+| `WIKI_IJNAS` | Wikipedia, "Imperial Japanese Navy Air Service" (after Evans and Peattie, *Kaigun*, 1997, p.334). | https://en.wikipedia.org/wiki/Imperial_Japanese_Navy_Air_Service | CC BY-SA 4.0 (facts only taken) | End-1937 Navy totals |
+| `WIKI_REGIA` | Wikipedia, "Regia Aeronautica" (after Neulen 2000). | https://en.wikipedia.org/wiki/Regia_Aeronautica | CC BY-SA 4.0 (facts only taken) | East Africa deployment 1935-36 |
 | `GEN` | General historical record (status of territories on 1 January 1936; naval base locations; capital and port choices, airfields marked GEN and their approximate coordinates, and a few coordinates Natural Earth lacks (Tetuan, Dunkirk, La Guaira); British, French and Japanese capital ships and carriers). | | | Statuses are simplified for the game and should be reviewed with the map work. |
 
 ## Cross-checks done
@@ -125,7 +127,7 @@ Merchant fleets: the country rows of `merchant_fleet_1936.csv` add up exactly to
   maritime countries; the rest sit in the `XOT` total.
 - **Air forces**: `air_forces_1936.csv` has a 1936 role split only for Germany. Britain has 1935 strength plus the 1936
   expansion plan by role; the USA has its 1936 inventory and a 1933 squadron split; Poland and Czechoslovakia have 1938-39
-  figures. France, Italy, the USSR and Japan have only totals (here and in `armed_forces_1936.csv`); smaller air forces
+  figures. Japan's Navy has end-1937 land-based and carrier totals. France, Italy, the USSR and the Japanese Army have only totals (here and in `armed_forces_1936.csv`); smaller air forces
   have nothing. British ministers refused official foreign figures in 1936, so the League's Armaments Year-Book 1936 is
   still the source to find. Airfields outside the sourced ones are general-knowledge picks (`GEN`).
 - **Manganese ore**: table found (SJDR 1938 p.65) but its columns could not be matched safely.

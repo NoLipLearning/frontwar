@@ -34,3 +34,7 @@ CSK,fighter,252,,first_line,1938-09,STURMVOGEL_MUNICH,no,"in squadrons, excludin
 CSK,bomber,94,,first_line,1938-09,STURMVOGEL_MUNICH,no,
 CSK,army_cooperation,160,,first_line,1938-09,STURMVOGEL_MUNICH,no,observation
 CSK,all,516,,first_line,1938-09,STURMVOGEL_MUNICH,no,"sum of rows above plus night fighters; 1,010 including reserves on 1 Sept 1938. Wikipedia: 650 front-line of 1,300 in late 1938"
+JPN,naval,563,,total,1937-12-31,WIKI_IJNAS,no,"Navy land-based aircraft (Evans and Peattie 1997, p.334)"
+JPN,carrier,332,,total,1937-12-31,WIKI_IJNAS,no,Navy aircraft aboard carriers
+JPN,naval_all,895,,total,1937-12-31,WIKI_IJNAS,no,"all Navy aircraft, 39 air groups; Army air service not included"
+ITA,all,386,,deployed,1936-05,WIKI_REGIA,no,most aircraft deployed in East Africa at the end of the Ethiopian war (Neulen 2000)
