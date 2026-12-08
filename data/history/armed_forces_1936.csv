@@ -2,35 +2,17 @@ country_id,branch,measure,value,date,source_id,is_estimate,note
 USA,army,personnel,151765,1936,PRESS_AYB_1936,no,138835 men + 12930 officers (regular army)
 USA,air,personnel,16847,1936,PRESS_AYB_1936,no,Army Air Corps
 USA,navy_air,personnel,13574,1936,PRESS_AYB_1936,no,Naval aviation
-USA,navy,battleships,15,1936-05-01,PRESS_AYB_1936,yes,OCR read 'lS'; 15 is the treaty-era figure
-USA,navy,aircraft_carriers,4,1936-05-01,PRESS_AYB_1936,no,plus 3 building
-USA,navy,cruisers,25,1936-05-01,PRESS_AYB_1936,no,first-line; plus 12 building
-USA,navy,destroyers,199,1936-05-01,PRESS_AYB_1936,no,plus 52 building
-USA,navy,submarines,11,1936-05-01,PRESS_AYB_1936,no,first-line only; plus 12 building
 SUN,all,personnel,1300000,1936,PRESS_AYB_1936,yes,"army, navy and air force combined; League could not verify"
-SUN,navy,battleships,4,1936,PRESS_AYB_1936,no,
-SUN,navy,cruisers,7,1936,PRESS_AYB_1936,no,
-SUN,navy,destroyers,35,1936,PRESS_AYB_1936,no,includes minelayers
-SUN,navy,submarines,26,1936,PRESS_AYB_1936,no,plus 12 building; widely thought an undercount
 DEU,army,personnel,550000,1936,PRESS_AYB_1936,yes,from unofficial publications; Germany published no figures
 DEU,army,personnel,600000,1936-12,PRESS_AYB_1936_DEC,yes,Dec 1936 press summary of the Year-Book; OCR doubtful
 DEU,army,personnel,530000,1936-04,SPECTATOR_1936,yes,"plus 30000 armed police, 40000 artillery, 200000 labour corps (press estimate)"
 DEU,air,aircraft,2000,1936-04,SPECTATOR_1936,yes,writer's rough estimate; April 1935: 1630 (1000 first line)
-DEU,navy,battleships,6,1936,PRESS_AYB_1936,no,includes old battleships and panzerschiffe; plus 2 building
-DEU,navy,cruisers,6,1936,PRESS_AYB_1936,no,plus 3 building
-DEU,navy,destroyers,13,1936,PRESS_AYB_1936,no,destroyers and torpedo boats; plus 16 building
-DEU,navy,submarines,20,1936,PRESS_AYB_1936,no,plus 16 building
 DEU,navy,personnel,34000,1935,SPECTATOR_1936,yes,
 FRA,army,personnel,642875,1935,PRESS_AYB_1936,no,homeland and colonies
 FRA,army,personnel,740000,1936-12,PRESS_AYB_1936_DEC,yes,Dec 1936 press summary of the Year-Book
 FRA,air,aircraft,1605,1936,PRESS_AYB_1936,no,"1210 homeland + 395 overseas, war types; plus 681 in schools"
 ITA,army,personnel,527606,1936,PRESS_AYB_1936,no,"502582 men + 25024 officers, mainland and overseas"
 ITA,air,aircraft,1861,1934-06-30,PRESS_AYB_1936,no,
-ITA,navy,battleships,4,1936,PRESS_AYB_1936,no,plus 2 building
-ITA,navy,aircraft_carriers,1,1936,PRESS_AYB_1936,no,seaplane carrier
-ITA,navy,cruisers,23,1936,PRESS_AYB_1936,no,plus 2 building
-ITA,navy,destroyers,103,1936,PRESS_AYB_1936,no,"scouts, destroyers and torpedo boats; plus 15 building"
-ITA,navy,submarines,62,1936,PRESS_AYB_1936,no,plus 16 building
 JPN,army,personnel,237608,1936,PRESS_AYB_1936,no,average daily effectives: 223511 men + 14097 officers
 JPN,air,personnel,9122,1936,PRESS_AYB_1936,no,
 JPN,air,aircraft,1025,1935,PRESS_AYB_1936,no,excluding trainers
