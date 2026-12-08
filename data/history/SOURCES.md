@@ -11,8 +11,8 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `countries_1936.csv` | country | 1936 name, status (sovereign, colony, dominion, puppet...), overlord |
 | `population_1936.csv` | country or country + region | population (thousands), date of the figure, area (thousand km²) |
 | `industry_1936.csv` | country | GDP per head 1936 (Maddison), GDP and population 1938 within contemporary frontiers (Harrison) |
-| `resources_1936.csv` | country or country + region | 1936 output of hard coal, lignite, crude oil, iron ore (and its iron content), pig iron, steel, bauxite, aluminium, chromite, natural rubber (thousand metric tons, `_kt`) and tungsten ore (metric tons of 60% WO3 concentrate, `_t`) |
-| `armed_forces_1936.csv` | country + branch + measure | personnel, aircraft and warship counts for the powers where a 1935-36 figure was found; several rows per value where sources disagree |
+| `resources_1936.csv` | country or country + region | 1936 output of hard coal, lignite, crude oil, iron ore (and its iron content), pig iron, steel, bauxite, aluminium, chromite, natural rubber, copper, lead, zinc (thousand metric tons, `_kt`) and tungsten ore (metric tons of 60% WO3 concentrate, `_t`) |
+| `armed_forces_1936.csv` | country + branch + measure | `measure` is personnel (peacetime regular), reserves, mobilisable (total available on mobilisation), aircraft, or a warship type. Several rows per value where sources disagree; all are estimates from period reporting |
 
 Conventions:
 
@@ -55,6 +55,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `PRESS_AYB_1936` | "Military Power", *Evening Post* (Wellington), 30 Nov 1936, p.9, summarising the League of Nations *Armaments Year-Book* 1936 via the *Christian Science Monitor*. | https://paperspast.natlib.govt.nz/newspapers/EP19361130.2.81 | Papers Past (National Library of New Zealand); 1936 newspaper text, out of copyright | Second-hand report of the League's figures. Dates are often unstated, so they are given as 1936. |
 | `PRESS_AYB_1936_DEC` | "Record Cost of Armaments", *Timaru Herald*, 28 Dec 1936, p.7 (Geneva report on the same Year-Book; "strength of the principal armies"). Also *New Zealand Herald* same day. | https://paperspast.natlib.govt.nz/newspapers/THD19361228.2.68 | as above | OCR doubtful for Germany and Britain. |
 | `SPECTATOR_1936` | Bernhard Buckholz, "Germany's Armed Strength", *The Spectator*, 17 April 1936, p.11. | https://archive.spectator.co.uk/article/17th-april-1936/11/germanys-armed-strength | Spectator Archive; cited, not copied | A journalist's estimates, not official figures. |
+| `FORWARD_MARCH_C1936` | "Europe an Armed Camp", in *Forward-March!* (a photographic history of the World War published by Disabled American Veterans), p.489, compiled about 1936 (cites 1936 defence budgets and Hitler's announcement of early 1935). | https://usgennet.org/usa/topic/preservation/dav2a/pg489.htm | Period publication, cited | Unattributed compilation; the only source found with Poland (325,456 regular army) and the smaller states. Used as an estimate. |
+| `EVENING_STAR_1936` | "Comparative strengths of the military powers of Europe", *Evening Star* (Dunedin), 19 Sept 1936, p.15 (map caption). | https://dynamic-rsnz.natlib.govt.nz/newspapers/ESD19360919.2.101.1 | Papers Past | Trained reserves only. |
 | `GEN` | General historical record (status of territories on 1 January 1936). | | | Statuses are simplified for the game and should be reviewed with the map work. |
 
 ## Cross-checks done
@@ -74,6 +76,9 @@ Every resource column was summed and compared with the world total printed in th
 | chromite_kt | 1,014 | 1,069 | 0.95 |
 | tungsten_ore_t | 24,173 | 24,746 | 0.98 |
 | natural_rubber_kt | 845 | 869 | 0.97 (wild rubber from the Americas and Africa, 22 kt, is not assigned to countries) |
+| lead_kt | 1,508 | 1,510 | 1.00 |
+| zinc_kt | 1,486 | printed total garbled ("186,2") | n/a |
+| copper_kt | 2,022 | printed 1,186 (looks misplaced) | n/a: refined copper counts metal smelted from imported ore too, so countries overlap |
 
 The shortfalls are small producers the tables list only inside regional subtotals. Steel and pig iron also
 agree with Hansard (1937) for the seven countries it covers: USSR steel 16,338 kt vs 16,341, Britain 12,210 vs 11,886
@@ -84,10 +89,11 @@ colonies not yet listed. Values the OCR made doubtful are kept with a note rathe
 
 ## Gaps (next pass)
 
-- **Armed forces** are thin: no 1936 figure yet for Poland, Czechoslovakia, the smaller European states or China,
-  and the German and British numbers disagree between press reports. The League's *Armaments Year-Book* 1936
+- **Armed forces** are estimates from period reporting, and sources disagree (Germany's regular army: 530,000 to 600,000).
+  Still nothing for Czechoslovakia, the Netherlands, the Baltic states, Finland or China, and little on navies outside the big powers. The League's *Armaments Year-Book* 1936
   (Twelfth Year) itself was not reachable. Treat this file as a first draft.
-- **Copper, lead, zinc, manganese**: tables exist in SJDR 1938 (pp.65-66) but their columns could not be matched safely.
+- **Manganese ore**: table found (SJDR 1938 p.65) but its columns could not be matched safely.
+- **Copper and zinc world totals** need a look at the page image; country values are in.
 - **Population**: Germany's 31 Dec 1936 estimate is not legible (1933 census used); Albania and Andorra blank;
   Netherlands Indies, China, Iran and Arabia are undated estimates.
 - **GDP for 1936 within 1936 frontiers**: Maddison per head is modern borders; Harrison is 1938. The conversion step
