@@ -15,6 +15,8 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `armed_forces_1936.csv` | country + branch + measure | `measure` is personnel (peacetime regular), reserves, mobilisable (total available on mobilisation), or aircraft (warship counts moved to `navy_1936.csv`). Several rows per value where sources disagree; all are estimates from period reporting |
 | `navy_1936.csv` | country + ship class | warships built and building by class (battleship, carrier, heavy/light cruiser or cruiser, destroyer, submarine), with standard displacement in long tons where the source gives it. The British, French and Japanese cruiser, destroyer and submarine rows count only ships under the treaty age limit (`age_limit_years`) |
 | `merchant_fleet_1936.csv` | country + fleet area | merchant ships of 100 GRT and over on 1 July 1936 (Lloyd's Register) by propulsion: count and gross register tons; plus 1936 launches (shipbuilding output) |
+| `capitals_1936.csv` | country | capital in 1936 (period name) with coordinates |
+| `commercial_ports_1936.csv` | port | main commercial ports of 1936 (168), period name and coordinates; military bases are in `naval_bases_1936.csv` |
 | `naval_bases_1936.csv` | naval base | main dockyards, naval bases and fleet anchorages with coordinates (approximate, for placing on the map) |
 
 Conventions:
@@ -65,7 +67,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `HANSARD_1935_FLEETS` | House of Commons, written answers, "Great Britain, France and Japan", HC Deb 26 June 1935 vol 303 cc1118-20W. Two tables: cruisers under 16 years; destroyers under 12 and submarines under 13 years, built and building, with tonnage. | https://api.parliament.uk/historic-hansard/written-answers/1935/jun/26/great-britain-france-and-japan | Open Parliament Licence | The capital-ship table in the same answer was lost in the web copy, so capital ships and carriers for these three are `GEN` estimates |
 | `HANSARD_1937_CRUISERS` | HC Deb 17 February 1937 vol 320 cc1161-2, "Cruisers": 8-inch-gun cruisers completed or building. | https://api.parliament.uk/historic-hansard/commons/1937/feb/17/cruisers | Open Parliament Licence | Used as a cross-check note on cruiser rows |
 | `HANSARD_1937_MERCHANT` | HC Deb 25 February 1937 vol 320 cc2205-8W, "Mercantile Marine (Tonnage)": UK-registered steam and motor ships of 400 GRT and over on 31 Dec 1935, by type and trade. | https://api.parliament.uk/historic-hansard/written-answers/1937/feb/25/mercantile-marine-tonnage | Open Parliament Licence | Cross-check note on the British merchant row (tankers, laid-up ships) |
-| `GEN` | General historical record (status of territories on 1 January 1936; naval base locations; British, French and Japanese capital ships and carriers). | | | Statuses are simplified for the game and should be reviewed with the map work. |
+| `NE_POP_PLACES` | Natural Earth, *Populated Places* 1:10m (ne_10m_populated_places_simple), v5. Coordinates of the modern city at the 1936 site. | https://github.com/nvkelso/natural-earth-vector | Public domain | Names in the files are 1936 names (`GEN`); the note gives the modern name where it changed |
+| `GEN` | General historical record (status of territories on 1 January 1936; naval base locations; capital and port choices, and a few coordinates Natural Earth lacks (Tetuan, Dunkirk, La Guaira); British, French and Japanese capital ships and carriers). | | | Statuses are simplified for the game and should be reviewed with the map work. |
 
 ## Cross-checks done
 
