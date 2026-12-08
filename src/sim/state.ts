@@ -6,9 +6,10 @@
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { FormationId, UnitId, UnitState } from './land';
+import { fleetId, type FleetId, type FleetState, type StartingFleet } from './navy';
 import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -29,6 +30,8 @@ export interface CountryState {
   stockpile: Record<EquipmentId, number>;
   /** Raw materials in store, in tonnes. */
   resourceStock: Record<ResourceId, number>;
+  /** Merchant convoys free for trade and for supplying armies overseas. */
+  convoys: number;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -66,31 +69,47 @@ export interface GameState {
   wars: string[];
   /** Provinces held by someone other than the owner of their state. At most one entry per province. */
   control: Record<number, CountryId>;
+  /** Fleets keyed by ID. Capped per country by the navy rules. */
+  fleets: Record<FleetId, FleetState>;
+  /** The number given to the last fleet created. IDs are never reused. */
+  nextFleetId: number;
+  /** Naval bases: province to level. A base belongs to whoever holds its province. */
+  navalBases: Record<number, number>;
 }
 
 export interface NewGameOptions {
   seed: number;
-  countries: ReadonlyArray<{ id: CountryId; name: string }>;
+  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number }>;
   states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
+  navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
+  fleets?: ReadonlyArray<StartingFleet>;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {} };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0 };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {} };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {} };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
     const id = `U${String(state.nextUnitId).padStart(7, '0')}`;
     state.units[id] = { id, owner: u.owner, formation: u.formation, province: u.province, strengthMilli: MILLI, organisationMilli: MILLI, lastCombatHour: -1, path: [], progressMilli: 0 };
+  }
+  for (const b of options.navalBases ?? []) state.navalBases[b.province] = b.level;
+  for (const f of options.fleets ?? []) {
+    if (!countries[f.owner]) throw new Error(`A fleet belongs to unknown country ${f.owner}`);
+    if (state.navalBases[f.base] === undefined) throw new Error(`A fleet of ${f.owner} starts at province ${f.base}, which has no naval base`);
+    state.nextFleetId += 1;
+    const id = fleetId(state.nextFleetId);
+    state.fleets[id] = { id, owner: f.owner, base: f.base, ships: { ...f.ships } };
   }
   return state;
 }

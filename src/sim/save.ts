@@ -52,6 +52,14 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
+  // 6 -> 7: fleets, naval bases and convoys were added. Old saves start with none.
+  6: (old) => {
+    old.fleets = {};
+    old.nextFleetId = 0;
+    old.navalBases = {};
+    for (const id of Object.keys(old.countries)) old.countries[id].convoys = 0;
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

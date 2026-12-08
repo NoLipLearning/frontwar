@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, atWar, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { MILLI, TERRAINS, atWar, baseHolder, fleetSize, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
-import { MapCanvas, type MapUnit } from './map/MapCanvas';
+import { MapCanvas, type MapBase, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
 import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
@@ -91,6 +91,21 @@ export function App() {
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
     flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
   };
+  // Naval bases, each in the colour of whoever holds it, with the ships in port.
+  const shipsAt = new Map<number, number>();
+  for (const id of sortedIds(game.state.fleets)) {
+    const fleet = game.state.fleets[id]!;
+    shipsAt.set(fleet.base, (shipsAt.get(fleet.base) ?? 0) + fleetSize(fleet));
+  }
+  const mapBases: MapBase[] = [];
+  if (loaded && game.land) {
+    for (const key of Object.keys(game.state.navalBases)) {
+      const p = Number(key);
+      const holder = baseHolder(game.state, game.land.state, p);
+      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130] });
+    }
+  }
+  const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
   const battles = game.land ? currentBattles(game.state, game.land) : [];
   const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
     ?? battles.find((b) => b.province === selected);
@@ -135,7 +150,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -176,7 +191,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} />
           </aside>
         )}
 

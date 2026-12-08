@@ -22,6 +22,14 @@ interface Props {
   battles: number[];
   /** Occupied provinces and the ID of the country holding each. */
   control: Record<number, string>;
+  /** Naval bases, with the ships lying at each. */
+  bases: MapBase[];
+}
+
+export interface MapBase {
+  province: number;
+  ships: number;
+  colour: [number, number, number];
 }
 
 export interface MapUnit {
@@ -39,13 +47,13 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control, bases }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +69,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
+        let mapBases: MapBase[] = [];
 
         // Miller projection, matching tools/build-map.mjs.
         const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
@@ -188,6 +197,41 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             ctx.strokeStyle = '#1a0d0b';
             ctx.lineWidth = 1.2;
             ctx.stroke();
+          }
+          // Naval bases: an anchor disc under the province's counter, with the number of ships in port.
+          if (view.zoom >= 0.8) {
+            const r = view.zoom >= 1.1 ? 8 : 5;
+            for (const base of mapBases) {
+              const at = toScreen(base.province, w, h);
+              if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+              const cy = at.y + (view.zoom >= 1.1 ? 19 : 9);
+              ctx.beginPath();
+              ctx.arc(at.x, cy, r, 0, Math.PI * 2);
+              ctx.fillStyle = base.ships > 0 ? `rgb(${base.colour.join(',')})` : '#27425e';
+              ctx.fill();
+              ctx.lineWidth = 1.3;
+              ctx.strokeStyle = '#e8f0f8';
+              ctx.stroke();
+              if (view.zoom < 1.1) continue;
+              // The anchor: shank, stock and flukes.
+              ctx.strokeStyle = '#f4f8fb';
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(at.x, cy - 5); ctx.lineTo(at.x, cy + 5);
+              ctx.moveTo(at.x - 3, cy - 2.5); ctx.lineTo(at.x + 3, cy - 2.5);
+              ctx.moveTo(at.x - 4.5, cy + 1.5); ctx.quadraticCurveTo(at.x, cy + 7.5, at.x + 4.5, cy + 1.5);
+              ctx.stroke();
+              if (base.ships > 0) {
+                ctx.font = '600 10px system-ui, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(12, 14, 17, 0.85)';
+                ctx.strokeText(String(base.ships), at.x + r + 3, cy + 0.5);
+                ctx.fillStyle = '#f4eede';
+                ctx.fillText(String(base.ships), at.x + r + 3, cy + 0.5);
+                ctx.textAlign = 'center';
+              }
+            }
           }
           // Far out, formations are dots. Closer in, they are counters with a symbol and a count.
           const big = view.zoom >= 1.1;
@@ -331,6 +375,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
           setUnits: (u, r, b) => { mapUnits = u; mapRoute = r; mapBattles = b; dirty = true; },
+          setBases: (b) => { mapBases = b; dirty = true; },
           setControl: (c) => {
             const index: Record<number, number> = {};
             for (const id in c) {
@@ -380,6 +425,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
   const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
   useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
+  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}`).join(',');
+  useEffect(() => api.current?.setBases(bases), [basesKey, status]);
   const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
   useEffect(() => api.current?.setControl(control), [controlKey, status]);
 
