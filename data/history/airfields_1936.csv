@@ -12,7 +12,7 @@ GBR,Felixstowe,52.07,1.17,nearest town Ipswich (NE_POP_PLACES),flying_boat,RAFM_
 GBR,Uxbridge,51.502,-0.119,nearest town London (NE_POP_PLACES),headquarters,RAFM_1936,Bomber Command HQ (1936)
 GBR,Stanmore (Bentley Priory),51.502,-0.119,nearest town London (NE_POP_PLACES),headquarters,RAFM_1936,Fighter Command HQ (1936)
 GBR,Lee-on-Solent,50.8,-1.08,nearest town Portsmouth (NE_POP_PLACES),headquarters,RAFM_1936,Coastal Command HQ (1936)
-GBR,Cranwell,40.82,-96.68,nearest town Lincoln (NE_POP_PLACES),training,RAFM_1936,RAF College
+GBR,Cranwell,53.03,-0.48,"airfield site, approximate (GEN)",training,RAFM_1936,RAF College
 GBR,Biggin Hill,51.502,-0.119,nearest town London (NE_POP_PLACES),fighter,GEN,
 GBR,Hornchurch,51.502,-0.119,nearest town London (NE_POP_PLACES),fighter,GEN,
 GBR,North Weald,51.72,0.15,"airfield site, approximate (GEN)",fighter,GEN,
@@ -22,7 +22,7 @@ GBR,Duxford,52.2,0.117,nearest town Cambridge (NE_POP_PLACES),fighter,GEN,
 GBR,Mildenhall,52.2,0.117,nearest town Cambridge (NE_POP_PLACES),bomber,GEN,
 GBR,Upper Heyford,51.77,-1.25,nearest town Oxford (NE_POP_PLACES),bomber,GEN,
 GBR,Andover,51.21,-1.45,"airfield site, approximate (GEN)",bomber,GEN,
-GBR,Old Sarum,35.671,-80.474,nearest town Salisbury (NE_POP_PLACES),army_cooperation,GEN,School of Army Co-operation
+GBR,Old Sarum,51.1,-1.78,"airfield site, approximate (GEN)",army_cooperation,GEN,School of Army Co-operation
 GBR,Calshot,50.9,-1.4,nearest town Southampton (NE_POP_PLACES),flying_boat,GEN,
 MLT,Hal Far,35.9,14.515,nearest town Valletta (NE_POP_PLACES),fighter,GEN,Fleet Air Arm and RAF
 EGY,Heliopolis,30.052,31.248,nearest town Cairo (NE_POP_PLACES),bomber,GEN,RAF Middle East
