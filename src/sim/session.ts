@@ -1,4 +1,5 @@
-import { validateCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
+import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
+import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
 import { stepHour } from './tick';
 import type { GameState } from './state';
@@ -14,16 +15,20 @@ export class GameSession {
   private history: ScheduledCommand[] = [];
   private nextSeq = 0;
 
-  constructor(state: GameState) {
+  constructor(state: GameState, readonly rules: EconomyRules) {
     this.state = state;
   }
 
-  /** Queues a command to take effect at the start of the next simulated hour. */
+  /**
+   * Issues a command from this machine. It is applied at once, between two hours, and
+   * recorded against the current hour. A replay applies it at the start of that same
+   * hour, which gives the identical result. Multiplayer will use `schedule` with a
+   * short delay instead, so every machine applies it at the same hour.
+   */
   issue(command: Command): CommandResult {
-    const check = validateCommand(this.state, command);
-    if (!check.ok) return check;
-    this.schedule({ hour: this.state.hour, seq: this.nextSeq++, command });
-    return check;
+    const result = applyCommand(this.state, command, this.rules);
+    if (result.ok) this.history.push({ hour: this.state.hour, seq: this.nextSeq++, command });
+    return result;
   }
 
   /** Queues a command that already has its hour and order, as a replay or the network supplies it. */
@@ -42,7 +47,7 @@ export class GameSession {
       const hour = this.state.hour;
       const due = this.pending.filter((c) => c.hour === hour);
       if (due.length > 0) this.pending = this.pending.filter((c) => c.hour !== hour);
-      stepHour(this.state, due);
+      stepHour(this.state, due, this.rules);
     }
   }
 

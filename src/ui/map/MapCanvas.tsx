@@ -8,6 +8,8 @@ interface Props {
   selected: number;
   onSelect: (province: number) => void;
   onLoaded: (world: LoadedWorld) => void;
+  /** Workshops per state, in world order, for the industry map mode. */
+  industry: number[];
 }
 
 /** Closest zoom. The map grid gets blocky beyond this; a finer grid can raise it later. */
@@ -15,11 +17,11 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Props) {
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -198,6 +200,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded }: Props) {
           setMode: (m) => { renderer.setMode(m); dirty = true; },
           setSelected: (id) => { selectedId = id; dirty = true; },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
+          setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
         };
         api.current.setMode(mode);
         api.current.setSelected(selected);
@@ -231,6 +234,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded }: Props) {
 
   useEffect(() => api.current?.setMode(mode), [mode]);
   useEffect(() => api.current?.setSelected(selected), [selected]);
+  const industryKey = industry.join(',');
+  useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
 
   return (
     <div className="map">

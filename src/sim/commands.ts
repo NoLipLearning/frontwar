@@ -1,4 +1,5 @@
-import type { CountryId, GameState } from './state';
+import { BUILDINGS, freeSlots, queuedCount, type Building, type EconomyRules } from './economy';
+import type { CountryId, GameState, StateId } from './state';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -7,7 +8,10 @@ import type { CountryId, GameState } from './state';
  */
 export type Command =
   | { type: 'country.spendMandate'; country: CountryId; amountMilli: number; reason: string }
-  | { type: 'country.rename'; country: CountryId; name: string };
+  | { type: 'country.rename'; country: CountryId; name: string }
+  | { type: 'construction.add'; country: CountryId; state: StateId; building: Building }
+  | { type: 'construction.cancel'; country: CountryId; index: number }
+  | { type: 'construction.move'; country: CountryId; from: number; to: number };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -19,7 +23,7 @@ export interface ScheduledCommand {
 export type CommandResult = { ok: true } | { ok: false; reason: string };
 
 /** Checks a command against the current state without changing anything. */
-export function validateCommand(state: GameState, command: Command): CommandResult {
+export function validateCommand(state: GameState, command: Command, rules: EconomyRules): CommandResult {
   const country = state.countries[command.country];
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
   switch (command.type) {
@@ -36,12 +40,33 @@ export function validateCommand(state: GameState, command: Command): CommandResu
         return { ok: false, reason: 'Name must be 1 to 60 characters' };
       }
       return { ok: true };
+    case 'construction.add': {
+      const target = state.states[command.state];
+      if (!target) return { ok: false, reason: `Unknown state ${command.state}` };
+      if (target.owner !== command.country) return { ok: false, reason: 'That state belongs to another country' };
+      if (!BUILDINGS.includes(command.building)) return { ok: false, reason: 'Unknown building' };
+      if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };
+      const rule = rules.buildings[command.building];
+      if (rule.usesSlot && freeSlots(state, command.state) <= 0) return { ok: false, reason: 'No free building slots in that state' };
+      if (rule.maxLevel > 0 && target.infrastructure + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
+        return { ok: false, reason: 'Already at the highest level' };
+      }
+      return { ok: true };
+    }
+    case 'construction.cancel':
+      if (!Number.isInteger(command.index) || !country.construction[command.index]) return { ok: false, reason: 'No such building site' };
+      return { ok: true };
+    case 'construction.move':
+      if (!Number.isInteger(command.from) || !Number.isInteger(command.to) || !country.construction[command.from] || !country.construction[command.to]) {
+        return { ok: false, reason: 'No such building site' };
+      }
+      return { ok: true };
   }
 }
 
 /** Applies a command. Invalid commands are ignored, identically on every machine. */
-export function applyCommand(state: GameState, command: Command): CommandResult {
-  const result = validateCommand(state, command);
+export function applyCommand(state: GameState, command: Command, rules: EconomyRules): CommandResult {
+  const result = validateCommand(state, command, rules);
   if (!result.ok) return result;
   const country = state.countries[command.country]!;
   switch (command.type) {
@@ -51,6 +76,17 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     case 'country.rename':
       country.name = command.name;
       break;
+    case 'construction.add':
+      country.construction.push({ state: command.state, building: command.building, progressMilli: 0 });
+      break;
+    case 'construction.cancel':
+      country.construction.splice(command.index, 1);
+      break;
+    case 'construction.move': {
+      const [project] = country.construction.splice(command.from, 1);
+      country.construction.splice(command.to, 0, project!);
+      break;
+    }
   }
   return { ok: true };
 }

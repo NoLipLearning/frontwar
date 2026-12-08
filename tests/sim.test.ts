@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DAILY_MANDATE_MILLI,
@@ -9,8 +10,11 @@ import {
   loadGame,
   randomInt,
   saveGame,
+  type EconomyRules,
   type GameState,
 } from '../src/sim';
+
+const rules = JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules;
 
 const newState = (seed = 1936): GameState =>
   createInitialState({
@@ -41,7 +45,7 @@ describe('calendar', () => {
 
 describe('clock and daily rules', () => {
   it('pays mandate once per day', () => {
-    const session = new GameSession(newState());
+    const session = new GameSession(newState(), rules);
     session.advance(23);
     expect(session.state.countries.DEU!.mandateMilli).toBe(0);
     session.advance(1);
@@ -53,17 +57,18 @@ describe('clock and daily rules', () => {
 
 describe('commands', () => {
   it('rejects spending more mandate than a country has', () => {
-    const session = new GameSession(newState());
+    const session = new GameSession(newState(), rules);
     const result = session.issue({ type: 'country.spendMandate', country: 'DEU', amountMilli: 5000, reason: 'test' });
     expect(result.ok).toBe(false);
   });
-  it('applies a valid command at the next hour', () => {
-    const session = new GameSession(newState());
+  it('applies a valid command at once and records it for replays', () => {
+    const session = new GameSession(newState(), rules);
     session.advance(24 * 5);
     expect(session.issue({ type: 'country.spendMandate', country: 'DEU', amountMilli: 4000, reason: 'law' }).ok).toBe(true);
-    expect(session.state.countries.DEU!.mandateMilli).toBe(10000);
-    session.advance(1);
     expect(session.state.countries.DEU!.mandateMilli).toBe(6000);
+    expect(session.commandHistory()).toEqual([
+      { hour: 120, seq: 0, command: { type: 'country.spendMandate', country: 'DEU', amountMilli: 4000, reason: 'law' } },
+    ]);
   });
 });
 
@@ -78,14 +83,14 @@ describe('determinism', () => {
   });
 
   it('replays a recorded game to an identical fingerprint', () => {
-    const original = new GameSession(newState());
+    const original = new GameSession(newState(), rules);
     original.advance(24 * 30);
     original.issue({ type: 'country.spendMandate', country: 'FRA', amountMilli: 25000, reason: 'law' });
     original.advance(24 * 10 + 7);
     original.issue({ type: 'country.rename', country: 'POL', name: 'Second Polish Republic' });
     original.advance(24 * 365);
 
-    const replay = new GameSession(newState());
+    const replay = new GameSession(newState(), rules);
     for (const scheduled of original.commandHistory()) replay.schedule(scheduled);
     replay.advance(original.state.hour);
 
@@ -94,8 +99,8 @@ describe('determinism', () => {
   });
 
   it('gives different fingerprints for different games', () => {
-    const a = new GameSession(newState());
-    const b = new GameSession(newState());
+    const a = new GameSession(newState(), rules);
+    const b = new GameSession(newState(), rules);
     a.advance(24);
     b.advance(48);
     expect(a.fingerprint()).not.toBe(b.fingerprint());
@@ -104,7 +109,7 @@ describe('determinism', () => {
 
 describe('saves', () => {
   it('loads a save to an identical fingerprint', () => {
-    const session = new GameSession(newState());
+    const session = new GameSession(newState(), rules);
     session.advance(24 * 400 + 5);
     const loaded = loadGame(saveGame(session.state));
     expect(fingerprint(loaded)).toBe(session.fingerprint());
@@ -117,7 +122,7 @@ describe('saves', () => {
 
 describe('long games', () => {
   it('runs from 1936 to 2100 quickly', () => {
-    const session = new GameSession(newState());
+    const session = new GameSession(newState(), rules);
     const hoursTo2100 = 59901 * 24;
     const started = performance.now();
     session.advance(hoursTo2100);

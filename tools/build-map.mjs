@@ -345,8 +345,14 @@ async function main() {
     let best = 0;
     for (let t = 1; t < TERRAINS.length; t++) if (counts[t] > counts[best]) best = t;
     // Built-up land wins when it covers three tenths of the province, whatever lies under it.
+    p.builtUp = urbanCount[i];
     p.terrain = urbanCount[i] >= p.area * 0.3 ? 'urban' : TERRAINS[best];
   });
+
+  // Built-up land per state, used to spread a country's industry over its states.
+  const provinceState = new Map(states.map((s) => [s.id, s]));
+  for (const s of states) s.builtUp = 0;
+  for (const p of provinces) { provinceState.get(p.state).builtUp += p.builtUp; delete p.builtUp; }
 
   // 6c. Rivers, drawn into the blue channel of the map image: 255 for great rivers, 128 for others.
   const riverAt = new Uint8Array(W * H);

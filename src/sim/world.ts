@@ -1,9 +1,10 @@
+import type { StateId } from './state';
+
 /**
  * The world map as static data: countries, states, provinces and which provinces touch.
  * It is loaded once and never changes during a game, so it is not part of GameState.
  */
 export type ProvinceId = number;
-export type StateId = string;
 
 /** Kinds of ground. Combat and movement rules will read these from data. */
 export const TERRAINS = ['plains', 'hills', 'mountain', 'desert', 'tundra', 'marsh', 'ice', 'urban'] as const;
@@ -20,6 +21,8 @@ export interface WorldState {
   name: string;
   country: string;
   provinces: ProvinceId[];
+  /** Built-up land in map grid cells (modern extent), a rough guide to where industry sits. */
+  builtUp: number;
 }
 
 export interface WorldProvince {
