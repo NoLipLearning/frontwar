@@ -1,0 +1,81 @@
+country_id,airfield_1936,lat,lon,coord_basis,role,source_id,note
+DEU,Fassberg,52.92,10.19,"airfield site, approximate (GEN)",bomber,WARHISTORY_LW_1936,"bomber unit (Do 11), 1934-35"
+DEU,Lechfeld,48.35,10.9,nearest town Augsburg (NE_POP_PLACES),bomber,WARHISTORY_LW_1936,bomber training (Ju 52)
+DEU,Braunschweig,52.25,10.5,nearest town Braunschweig (NE_POP_PLACES),army_cooperation,WARHISTORY_LW_1936,He 46 reconnaissance
+DEU,Prenzlau,53.31,13.86,"airfield site, approximate (GEN)",bomber,WARHISTORY_LW_1936,bomber training
+DEU,Doberitz,52.4,13.07,nearest town Potsdam (NE_POP_PLACES),fighter,GEN,JG 132 Richthofen
+DEU,Juterbog-Damm,51.99,13.07,"airfield site, approximate (GEN)",fighter,GEN,
+DEU,Rechlin,53.36,12.74,"airfield site, approximate (GEN)",test_centre,GEN,Luftwaffe test centre
+DEU,Kiel-Holtenau,54.33,10.13,nearest town Kiel (NE_POP_PLACES),naval,GEN,naval air station
+GBR,Manston,51.34,1.35,"airfield site, approximate (GEN)",coastal,RAFM_1936,Coastal Command Ansons
+GBR,Felixstowe,52.07,1.17,nearest town Ipswich (NE_POP_PLACES),flying_boat,RAFM_1936,flying boats
+GBR,Uxbridge,51.502,-0.119,nearest town London (NE_POP_PLACES),headquarters,RAFM_1936,Bomber Command HQ (1936)
+GBR,Stanmore (Bentley Priory),51.502,-0.119,nearest town London (NE_POP_PLACES),headquarters,RAFM_1936,Fighter Command HQ (1936)
+GBR,Lee-on-Solent,50.8,-1.08,nearest town Portsmouth (NE_POP_PLACES),headquarters,RAFM_1936,Coastal Command HQ (1936)
+GBR,Cranwell,40.82,-96.68,nearest town Lincoln (NE_POP_PLACES),training,RAFM_1936,RAF College
+GBR,Biggin Hill,51.502,-0.119,nearest town London (NE_POP_PLACES),fighter,GEN,
+GBR,Hornchurch,51.502,-0.119,nearest town London (NE_POP_PLACES),fighter,GEN,
+GBR,North Weald,51.72,0.15,"airfield site, approximate (GEN)",fighter,GEN,
+GBR,Northolt,51.502,-0.119,nearest town London (NE_POP_PLACES),fighter,GEN,
+GBR,Tangmere,50.85,-0.71,"airfield site, approximate (GEN)",fighter,GEN,
+GBR,Duxford,52.2,0.117,nearest town Cambridge (NE_POP_PLACES),fighter,GEN,
+GBR,Mildenhall,52.2,0.117,nearest town Cambridge (NE_POP_PLACES),bomber,GEN,
+GBR,Upper Heyford,51.77,-1.25,nearest town Oxford (NE_POP_PLACES),bomber,GEN,
+GBR,Andover,51.21,-1.45,"airfield site, approximate (GEN)",bomber,GEN,
+GBR,Old Sarum,35.671,-80.474,nearest town Salisbury (NE_POP_PLACES),army_cooperation,GEN,School of Army Co-operation
+GBR,Calshot,50.9,-1.4,nearest town Southampton (NE_POP_PLACES),flying_boat,GEN,
+MLT,Hal Far,35.9,14.515,nearest town Valletta (NE_POP_PLACES),fighter,GEN,Fleet Air Arm and RAF
+EGY,Heliopolis,30.052,31.248,nearest town Cairo (NE_POP_PLACES),bomber,GEN,RAF Middle East
+IRQ,Hinaidi,33.341,44.392,nearest town Baghdad (NE_POP_PLACES),bomber,GEN,RAF Iraq Command
+IND,Risalpur,34.007,71.533,nearest town Peshawar (NE_POP_PLACES),army_cooperation,GEN,North-West Frontier; 1936 Waziristan operations (RAFM_1936)
+XML,Seletar,1.295,103.854,nearest town Singapore (NE_POP_PLACES),flying_boat,GEN,flying boats and torpedo bombers
+USA,Langley Field,37.03,-76.35,nearest town Hampton (NE_POP_PLACES),headquarters,AFHISTORY_GHQAF,GHQ Air Force HQ and 2nd Wing; 8th Pursuit Group
+USA,Barksdale Field,32.5,-93.77,nearest town Shreveport (NE_POP_PLACES),fighter,AFHISTORY_GHQAF,3rd Wing
+USA,March Field,33.942,-117.398,nearest town Riverside (NE_POP_PLACES),bomber,AFHISTORY_GHQAF,1st Wing; 17th Pursuit Group (WIKI_USAAC)
+USA,Rockwell Field,32.822,-117.182,nearest town San Diego (NE_POP_PLACES),bomber,WIKI_USAAC,"7th and 19th Bomb Groups as activated (1928, 1932); may have moved by 1936"
+USA,Mather Field,38.577,-121.472,nearest town Sacramento (NE_POP_PLACES),fighter,WIKI_USAAC,20th Pursuit Group as activated (1930); may have moved by 1936
+USA,Brooks Field,29.489,-98.509,nearest town San Antonio (NE_POP_PLACES),army_cooperation,WIKI_USAAC,12th Observation Group
+USA,Wheeler Field,21.309,-157.86,nearest town Honolulu (NE_POP_PLACES),fighter,WIKI_USAAC,"18th Pursuit Group, Hawaii"
+PAN,Albrook Field,8.97,-79.535,nearest town Panama City (NE_POP_PLACES),fighter,WIKI_USAAC,"16th Pursuit Group, Canal Zone"
+FRA,Villacoublay,48.8,2.133,nearest town Versailles (NE_POP_PLACES),fighter,GEN,
+FRA,Le Bourget,48.869,2.331,nearest town Paris (NE_POP_PLACES),mixed,GEN,"Paris airport, also military"
+FRA,Reims,49.25,4.03,nearest town Reims (NE_POP_PLACES),fighter,GEN,
+FRA,Dijon-Longvic,47.33,5.03,nearest town Dijon (NE_POP_PLACES),fighter,GEN,
+FRA,Metz-Frescaty,49.12,6.18,nearest town Metz (NE_POP_PLACES),bomber,GEN,
+FRA,Nancy-Essey,48.684,6.2,nearest town Nancy (NE_POP_PLACES),army_cooperation,GEN,
+FRA,Lyon-Bron,45.772,4.828,nearest town Lyon (NE_POP_PLACES),bomber,GEN,
+FRA,Istres,43.52,4.92,"airfield site, approximate (GEN)",training,GEN,
+FRA,Tours,47.38,0.7,nearest town Tours (NE_POP_PLACES),training,GEN,
+ITA,Ciampino,41.898,12.481,nearest town Rome (NE_POP_PLACES),bomber,GEN,
+ITA,Guidonia,41.898,12.481,nearest town Rome (NE_POP_PLACES),test_centre,GEN,opened 1935
+ITA,Gorizia,45.91,13.6,"airfield site, approximate (GEN)",fighter,GEN,
+ITA,Aviano,46.03,12.6,"airfield site, approximate (GEN)",bomber,GEN,
+ITA,Ferrara,44.85,11.61,nearest town Ferrara (NE_POP_PLACES),army_cooperation,GEN,
+ITA,Lonate Pozzolo,45.62,8.73,"airfield site, approximate (GEN)",bomber,GEN,
+ITA,Orbetello,42.44,11.21,"airfield site, approximate (GEN)",flying_boat,GEN,seaplane base
+ITA,Elmas (Cagliari),39.222,9.104,nearest town Cagliari (NE_POP_PLACES),bomber,GEN,
+LBY,Castel Benito,32.892,13.18,nearest town Tripoli (NE_POP_PLACES),bomber,GEN,
+SUN,Moscow Central (Khodynka),55.754,37.614,nearest town Moscow (NE_POP_PLACES),mixed,GEN,
+SUN,Monino,55.754,37.614,nearest town Moscow (NE_POP_PLACES),bomber,GEN,
+SUN,Lyubertsy,55.754,37.614,nearest town Moscow (NE_POP_PLACES),fighter,GEN,
+SUN,Gatchina,59.941,30.314,nearest town St. Petersburg (NE_POP_PLACES),bomber,GEN,
+SUN,Kiev,50.435,30.515,nearest town Kyiv (NE_POP_PLACES),mixed,GEN,
+SUN,Minsk,53.902,27.565,nearest town Minsk (NE_POP_PLACES),mixed,GEN,
+SUN,Khabarovsk,48.455,135.12,nearest town Khabarovsk (NE_POP_PLACES),bomber,GEN,Far East
+JPN,Tachikawa,35.687,139.749,nearest town Tokyo (NE_POP_PLACES),army_cooperation,GEN,Army air arsenal
+JPN,Tokorozawa,35.687,139.749,nearest town Tokyo (NE_POP_PLACES),training,GEN,Army flying school
+JPN,Kasumigaura,36.03,140.19,"airfield site, approximate (GEN)",naval,GEN,Navy air base
+JPN,Kagamigahara,35.423,136.763,nearest town Gifu (NE_POP_PLACES),fighter,GEN,Army
+JPN,Omura,32.765,129.885,nearest town Nagasaki (NE_POP_PLACES),naval,GEN,Navy
+POL,Warsaw-Okecie,52.252,20.998,nearest town Warsaw (NE_POP_PLACES),mixed,GEN,1st Air Regiment
+POL,Krakow-Rakowice,50.062,19.958,nearest town Krakow (NE_POP_PLACES),mixed,GEN,2nd Air Regiment
+POL,Poznan-Lawica,52.406,16.9,nearest town Poznan (NE_POP_PLACES),mixed,GEN,3rd Air Regiment
+POL,Torun,53.03,18.6,"airfield site, approximate (GEN)",mixed,GEN,4th Air Regiment
+POL,Lida,53.888,25.285,nearest town Lida (NE_POP_PLACES),mixed,GEN,5th Air Regiment
+POL,Lwow-Sknilow,49.835,24.03,nearest town Lviv (NE_POP_PLACES),mixed,GEN,6th Air Regiment
+POL,Deblin,51.25,22.573,nearest town Lublin (NE_POP_PLACES),training,GEN,air force school
+CSK,Prague-Kbely,50.085,14.464,nearest town Prague (NE_POP_PLACES),mixed,GEN,
+CSK,Olomouc,49.63,17.25,nearest town Olomouc (NE_POP_PLACES),mixed,GEN,
+CSK,Hradec Kralove,50.206,15.812,nearest town Hradec Kralove (NE_POP_PLACES),fighter,GEN,
+CSK,Piestany,48.367,17.6,nearest town Trnava (NE_POP_PLACES),mixed,GEN,
+CSK,Kosice,48.73,21.25,nearest town Kosice (NE_POP_PLACES),mixed,GEN,
