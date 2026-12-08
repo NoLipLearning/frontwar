@@ -6,6 +6,8 @@ export interface LoadedWorld {
   ids: Uint16Array;
   /** Rivers on the map grid: 255 great river, 128 river, 0 none. */
   rivers: Uint8Array;
+  /** Sea zone of every map grid cell. 0 is land or a lake. */
+  seas: Uint8Array;
   /** For each province ID: index of its state and country in the world lists. */
   stateIndexOf: Uint16Array;
   countryIndexOf: Uint16Array;
@@ -30,6 +32,8 @@ export async function loadWorld(): Promise<LoadedWorld> {
     }),
     loadIds(`${base}map/provinces.png`),
   ]);
+  // Sea zones are one grey byte per cell; read back as the red channel.
+  const seas = await loadGrey(`${base}map/seas.png`);
   const { ids, rivers } = image;
   if (ids.length !== world.width * world.height) throw new Error('Map image and map data do not match in size');
 
@@ -46,7 +50,7 @@ export async function loadWorld(): Promise<LoadedWorld> {
     stateIndexOf[p.id] = s;
     countryIndexOf[p.id] = countryIndex[world.states[s]!.country] ?? 0;
   }
-  return { world, ids, rivers, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
+  return { world, ids, rivers, seas, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
 }
 
 async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Array }> {
@@ -66,6 +70,20 @@ async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Ar
     rivers[i] = rgba[i * 4 + 2]!;
   }
   return { ids, rivers };
+}
+
+async function loadGrey(url: string): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const out = new Uint8Array(canvas.width * canvas.height);
+  for (let i = 0; i < out.length; i++) out[i] = rgba[i * 4]!;
+  return out;
 }
 
 /** One name per country, placed on the middle of its largest connected landmass. */

@@ -40,6 +40,9 @@ precision highp usampler2D;
 uniform usampler2D u_ids;
 uniform sampler2D u_rivers;
 uniform sampler2D u_palette;
+uniform sampler2D u_seas;
+uniform int u_selSea;
+uniform int u_hoverSea;
 uniform vec2 u_res;
 uniform vec2 u_centre;
 uniform float u_scale;   // device pixels per map cell
@@ -54,6 +57,12 @@ int idAt(vec2 p) {
   if (q.y < 0 || q.y >= u_size.y) return 0;
   q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
   return int(texelFetch(u_ids, q, 0).r);
+}
+int seaAt(vec2 p) {
+  ivec2 q = ivec2(floor(p));
+  if (q.y < 0 || q.y >= u_size.y) return 0;
+  q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
+  return int(texelFetch(u_seas, q, 0).r * 255.0 + 0.5);
 }
 ivec2 metaOf(int id) {
   vec4 m = texelFetch(u_palette, ivec2(id, 1), 0) * 255.0 + 0.5;
@@ -95,6 +104,19 @@ void main() {
     bool nearLand = false;
     for (int i = 0; i < 4; i++) if (idAt(p + dirs[i] * shore) != 0) nearLand = true;
     if (nearLand) colour = mix(colour, vec3(0.170, 0.270, 0.330), 0.55);
+    // Sea zones: a faint line where one zone meets the next, and a tint on the one picked.
+    int sea = seaAt(p);
+    if (sea != 0) {
+      bool seaEdge = false, seaSel = false;
+      for (int i = 0; i < 4; i++) {
+        int s = seaAt(p + dirs[i] * thin);
+        if (s != 0 && s != sea) { seaEdge = true; if (s == u_selSea || sea == u_selSea) seaSel = true; }
+      }
+      if (sea == u_hoverSea) colour = mix(colour, vec3(0.45, 0.62, 0.78), 0.12);
+      if (sea == u_selSea) colour = mix(colour, vec3(0.50, 0.70, 0.86), 0.22);
+      if (seaEdge) colour = mix(colour, vec3(0.42, 0.56, 0.68), 0.38 * smoothstep(0.25, 0.6, zoom));
+      if (seaSel) colour = vec3(0.98, 0.80, 0.36);
+    }
   } else {
     colour = texelFetch(u_palette, ivec2(id, 0), 0).rgb;
     if (provEdge) colour = mix(colour, colour * 0.72, smoothstep(1.3, 2.6, zoom));
@@ -156,7 +178,7 @@ export class MapRenderer {
 
     this.program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(this.program);
-    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover']) {
+    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_selSea', 'u_hoverSea']) {
       this.uniforms[name] = gl.getUniformLocation(this.program, name);
     }
 
@@ -178,6 +200,12 @@ export class MapRenderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, world.width, world.height, 0, gl.RED, gl.UNSIGNED_BYTE, data.rivers);
     nearest(gl);
     gl.uniform1i(this.uniforms.u_rivers!, 2);
+
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, world.width, world.height, 0, gl.RED, gl.UNSIGNED_BYTE, data.seas);
+    nearest(gl);
+    gl.uniform1i(this.uniforms.u_seas!, 3);
 
     gl.activeTexture(gl.TEXTURE1);
     this.paletteTexture = gl.createTexture()!;
@@ -259,8 +287,11 @@ export class MapRenderer {
     gl.uniform2f(this.uniforms.u_centre!, view.cx, view.cy);
     gl.uniform1f(this.uniforms.u_scale!, view.zoom * dpr);
     gl.uniform1f(this.uniforms.u_dpr!, dpr);
-    gl.uniform1i(this.uniforms.u_selected!, selected);
-    gl.uniform1i(this.uniforms.u_hover!, hover);
+    // Negative numbers stand for sea zones.
+    gl.uniform1i(this.uniforms.u_selected!, Math.max(0, selected));
+    gl.uniform1i(this.uniforms.u_hover!, Math.max(0, hover));
+    gl.uniform1i(this.uniforms.u_selSea!, Math.max(0, -selected));
+    gl.uniform1i(this.uniforms.u_hoverSea!, Math.max(0, -hover));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MILLI, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
+import { fleetStatus, shipList } from './NavyPanel';
 import { NAVY_RULES, RULES } from './useGame';
 
 interface Props {
@@ -12,6 +13,10 @@ interface Props {
   land: LandData | undefined;
   /** The name of the naval base in a province. */
   baseName: (province: number) => string;
+  seaName: (id: number) => string;
+  /** The selected fleet, if any. */
+  fleetId: string;
+  onPickFleet: (id: string) => void;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -19,7 +24,7 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName }: Props) {
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet }: Props) {
   const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
@@ -51,7 +56,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           </button>
         ))}
       </div>
-      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} />}
+      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} />}
       {tab === 'resources' && (
         <>
           <table className="resources" data-testid="resources">
@@ -177,7 +182,7 @@ const CLASSES = Object.keys(NAVY_RULES.classes);
 const className = (id: string, n: number) => t(`ship.${id}${n === 1 ? '' : '.many'}` as TextKey);
 
 /** The country's ships by class, its convoys, and its fleets with the base each lies at. */
-function Navy({ state, player, issue, land, baseName }: Pick<Props, 'state' | 'player' | 'issue' | 'land' | 'baseName'>) {
+function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFleet }: Pick<Props, 'state' | 'player' | 'issue' | 'land' | 'baseName' | 'seaName' | 'fleetId' | 'onPickFleet'>) {
   const totals = shipTotals(state, player);
   const fleets = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === player);
   const bases = land ? Object.keys(state.navalBases).map(Number).filter((p) => baseHolder(state, land.state, p) === player).sort((a, b) => a - b) : [];
@@ -203,14 +208,18 @@ function Navy({ state, player, issue, land, baseName }: Pick<Props, 'state' | 'p
         {fleets.map((fleet) => (
           <li key={fleet.id} data-testid="fleet">
             <div className="queue-head">
-              <strong>{t('navy.fleetAt', { base: baseName(fleet.base) })}</strong>
+              <strong>{t('fleet.name', { n: Number(fleet.id.slice(1)) })}</strong>
               <span className="muted">{t('navy.ships', { n: fleetSize(fleet) })}</span>
             </div>
-            <p className="muted">{CLASSES.filter((id) => fleet.ships[id]).map((id) => `${fleet.ships[id]} ${className(id, fleet.ships[id]!)}`).join(', ')}</p>
+            <p data-testid="fleet-where">{fleetStatus(fleet, land, seaName, baseName)}</p>
+            <p className="muted">{shipList(fleet)}</p>
+            <div className="build">
+              <button className={fleet.id === fleetId ? 'active' : ''} onClick={() => onPickFleet(fleet.id)} data-testid="fleet-select">{fleet.id === fleetId ? t('fleet.deselect') : t('fleet.select')}</button>
+            </div>
             {bases.length > 1 && (
               <label className="play-as">
                 {t('navy.sendTo')}
-                <select value={fleet.base} onChange={(e) => issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: Number(e.target.value) })} data-testid="fleet-base">
+                <select value={fleet.dockAt || fleet.base} onChange={(e) => issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: Number(e.target.value) })} data-testid="fleet-base">
                   {bases.map((p) => (
                     <option key={p} value={p}>{baseName(p)}</option>
                   ))}

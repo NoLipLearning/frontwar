@@ -6,10 +6,10 @@
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { FormationId, UnitId, UnitState } from './land';
-import { fleetId, type FleetId, type FleetState, type StartingFleet } from './navy';
+import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -109,7 +109,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (state.navalBases[f.base] === undefined) throw new Error(`A fleet of ${f.owner} starts at province ${f.base}, which has no naval base`);
     state.nextFleetId += 1;
     const id = fleetId(state.nextFleetId);
-    state.fleets[id] = { id, owner: f.owner, base: f.base, ships: { ...f.ships } };
+    state.fleets[id] = newFleet(id, f.owner, f.base, f.ships);
   }
   return state;
 }

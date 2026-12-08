@@ -2,6 +2,7 @@ import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
 import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
 import { dailyArmies, hourlyCombat, hourlyMovement, type LandData } from './land';
+import { dailySeaBattles, hourlySailing } from './navy';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -20,12 +21,16 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
   if (land) {
     hourlyCombat(state, land);
     hourlyMovement(state, land);
+    hourlySailing(state, land);
   }
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
     dailyUpdate(state, rules);
-    if (land) dailyArmies(state, land);
+    if (land) {
+      dailyArmies(state, land);
+      dailySeaBattles(state, land);
+    }
   }
 }
 

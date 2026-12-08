@@ -6,6 +6,7 @@ import { MapRenderer, type MapMode, type MapView } from './renderer';
 interface Props {
   mode: MapMode;
   selected: number;
+  /** A province number, or a sea zone as a negative number, or 0. */
   onSelect: (province: number) => void;
   onLoaded: (world: LoadedWorld) => void;
   /** Workshops per state, in world order, for the industry map mode. */
@@ -24,6 +25,20 @@ interface Props {
   control: Record<number, string>;
   /** Naval bases, with the ships lying at each. */
   bases: MapBase[];
+  /** Fleets at sea, one entry per country per sea zone. */
+  fleets: MapFleet[];
+  /** Sea zones the selected fleet will sail through, starting with where it is. */
+  seaRoute: number[];
+  /** Sea zones being fought over. */
+  seaBattles: number[];
+}
+
+export interface MapFleet {
+  sea: number;
+  ships: number;
+  colour: [number, number, number];
+  selected: boolean;
+  sailing: boolean;
 }
 
 export interface MapBase {
@@ -47,13 +62,13 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control, bases }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,12 +79,13 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
         const canvas = glCanvas.current!;
         const labels = labelCanvas.current!;
         const renderer = new MapRenderer(canvas, data);
-        const { world, ids } = data;
+        const { world, ids, seas } = data;
         const W = world.width, H = world.height;
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
         let mapBases: MapBase[] = [];
+        let mapFleets: MapFleet[] = [], mapSeaRoute: number[] = [], mapSeaBattles: number[] = [];
 
         // Miller projection, matching tools/build-map.mjs.
         const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
@@ -94,7 +110,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           const y = Math.floor(m.y);
           if (y < 0 || y >= H) return 0;
           const x = ((Math.floor(m.x) % W) + W) % W;
-          return ids[y * W + x] ?? 0;
+          // Land is a province number; open water is its sea zone as a negative number.
+          return ids[y * W + x] || -(seas[y * W + x] ?? 0);
         };
         const zoomAt = (sx: number, sy: number, factor: number) => {
           const before = toMap(sx, sy);
@@ -197,6 +214,74 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             ctx.strokeStyle = '#1a0d0b';
             ctx.lineWidth = 1.2;
             ctx.stroke();
+          }
+          // The sea: the selected fleet's route, battles, and a counter for each country's ships in a zone.
+          const seaScreen = (id: number, slot = 0) => {
+            const sea = world.seas[id - 1];
+            if (!sea) return { x: -999, y: -999 };
+            let dx = sea.x - view.cx;
+            dx -= Math.round(dx / W) * W;
+            return { x: dx * view.zoom + w / 2, y: (sea.y - view.cy) * view.zoom + h / 2 + slot * 16 };
+          };
+          if (mapSeaRoute.length > 1) {
+            ctx.beginPath();
+            mapSeaRoute.forEach((id, i) => {
+              const at = seaScreen(id);
+              if (i === 0) ctx.moveTo(at.x, at.y);
+              else ctx.lineTo(at.x, at.y);
+            });
+            ctx.strokeStyle = 'rgba(12, 14, 17, 0.7)';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.strokeStyle = '#8fd0f0';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([7, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          for (const id of mapSeaBattles) {
+            const at = seaScreen(id);
+            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            const r = Math.max(9, Math.min(20, 9 * view.zoom));
+            ctx.beginPath();
+            for (let i = 0; i < 16; i++) {
+              const angle = (i / 16) * Math.PI * 2, radius = i % 2 === 0 ? r : r * 0.55;
+              ctx.lineTo(at.x - 26 + Math.cos(angle) * radius, at.y + Math.sin(angle) * radius);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(214, 48, 38, 0.92)';
+            ctx.fill();
+            ctx.strokeStyle = '#1a0d0b';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+          const slots = new Map<number, number>();
+          for (const fleet of mapFleets) {
+            const slot = slots.get(fleet.sea) ?? 0;
+            slots.set(fleet.sea, slot + 1);
+            const at = seaScreen(fleet.sea, slot);
+            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            // A fleet counter is a hull shape: a box with a pointed bow.
+            const fw = 30, fh = 13, x = Math.round(at.x - fw / 2), y = Math.round(at.y - fh / 2);
+            ctx.beginPath();
+            ctx.moveTo(x, y); ctx.lineTo(x + fw - 7, y); ctx.lineTo(x + fw, y + fh / 2); ctx.lineTo(x + fw - 7, y + fh); ctx.lineTo(x, y + fh);
+            ctx.closePath();
+            ctx.fillStyle = `rgb(${fleet.colour.join(',')})`;
+            ctx.fill();
+            ctx.lineWidth = fleet.selected ? 2.5 : 1.2;
+            ctx.strokeStyle = fleet.selected ? '#f2c94c' : 'rgba(12, 14, 17, 0.95)';
+            ctx.stroke();
+            const light = fleet.colour[0] * 0.3 + fleet.colour[1] * 0.6 + fleet.colour[2] * 0.1 > 140;
+            ctx.fillStyle = light ? '#12161b' : '#f4eede';
+            ctx.font = '600 10px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(fleet.ships), x + (fw - 6) / 2, y + fh / 2 + 0.5);
+            if (fleet.sailing) {
+              ctx.fillStyle = '#8fd0f0';
+              ctx.beginPath();
+              ctx.moveTo(x + fw + 2, y + fh / 2 - 4); ctx.lineTo(x + fw + 7, y + fh / 2); ctx.lineTo(x + fw + 2, y + fh / 2 + 4);
+              ctx.fill();
+            }
           }
           // Naval bases: an anchor disc under the province's counter, with the number of ships in port.
           if (view.zoom >= 0.8) {
@@ -334,7 +419,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           e.preventDefault();
           const r = canvas.getBoundingClientRect();
           const id = provinceAt(e.clientX - r.left, e.clientY - r.top);
-          if (id > 0) orderRef.current(id);
+          if (id !== 0) orderRef.current(id);
         };
         const onLeave = () => { if (hoverId !== 0) { hoverId = 0; dirty = true; } };
         const onWheel = (e: WheelEvent) => {
@@ -376,6 +461,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
           setUnits: (u, r, b) => { mapUnits = u; mapRoute = r; mapBattles = b; dirty = true; },
           setBases: (b) => { mapBases = b; dirty = true; },
+          setNavy: (f, r, b) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; dirty = true; },
           setControl: (c) => {
             const index: Record<number, number> = {};
             for (const id in c) {
@@ -427,6 +513,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
   const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}`).join(',');
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
+  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',');
+  useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles), [navyKey, status]);
   const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
   useEffect(() => api.current?.setControl(control), [controlKey, status]);
 

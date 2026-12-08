@@ -132,7 +132,7 @@ export function useGame() {
 
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
-    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES);
+    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES);
     sessionRef.current!.land = landRef.current;
     redraw();
   }, []);
