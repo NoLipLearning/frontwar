@@ -20,6 +20,7 @@ export function App() {
   const [player, setPlayer] = useState('DEU');
   const [debugOpen, setDebugOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
+  game.setPlayer(player);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,3 +1,5 @@
+import { planArmyOrders } from './ai';
+import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
@@ -15,6 +17,12 @@ export class GameSession {
   private pending: ScheduledCommand[] = [];
   private history: ScheduledCommand[] = [];
   private nextSeq = 0;
+  /**
+   * Countries the computer plays on this machine. Once a day it gives their armies orders
+   * through `issue`, like a player would. In multiplayer only the host sets this. A replay
+   * leaves it empty, because the recorded commands already hold what the computer did.
+   */
+  aiCountries: string[] = [];
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -47,6 +55,11 @@ export class GameSession {
   advance(hours: number): void {
     for (let i = 0; i < hours; i++) {
       const hour = this.state.hour;
+      if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
+        for (const country of [...this.aiCountries].sort()) {
+          for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);
+        }
+      }
       const due = this.pending.filter((c) => c.hour === hour);
       if (due.length > 0) this.pending = this.pending.filter((c) => c.hour !== hour);
       stepHour(this.state, due, this.rules, this.land);
