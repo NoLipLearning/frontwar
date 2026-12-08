@@ -16,6 +16,7 @@ import {
   sailHoursMilli,
   validateWorld,
   loadGame,
+  planFleetOrders,
   saveGame,
   shipTotals,
   type EconomyRules,
@@ -205,3 +206,34 @@ describe('sea battles', () => {
     expect(run()).toBe(run());
   });
 });
+
+describe('the fleet AI', () => {
+  it('stays in port at peace, and calls fleets at sea home', () => {
+    const state = start();
+    expect(planFleetOrders(state, land, 'GBR')).toEqual([]);
+    const fleet = Object.values(state.fleets).find((f) => f.owner === 'GBR')!;
+    fleet.sea = land.seaOf[fleet.base]!;
+    expect(planFleetOrders(state, land, 'GBR')).toEqual([{ type: 'fleet.rebase', country: 'GBR', fleet: fleet.id, base: fleet.base }]);
+  });
+
+  it('puts to sea in wartime, seeks out weaker fleets, and the war at sea replays', () => {
+    const state = start();
+    const session = new GameSession(state, rules, land);
+    session.aiCountries = ['DEU', 'GBR'];
+    session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' });
+    const before = fleetSizeOf(state, 'DEU') + fleetSizeOf(state, 'GBR');
+    session.advance(24 * 60);
+    expect(Object.values(state.fleets).some((f) => f.owner === 'GBR' && f.sea > 0)).toBe(true);
+    expect(fleetSizeOf(state, 'DEU') + fleetSizeOf(state, 'GBR')).toBeLessThan(before);
+
+    const again = start();
+    const replay = new GameSession(again, rules, land);
+    for (const entry of session.commandHistory()) replay.schedule(entry);
+    replay.advance(24 * 60);
+    expect(fingerprint(again)).toBe(fingerprint(state));
+  });
+});
+
+function fleetSizeOf(state: ReturnType<typeof start>, country: string): number {
+  return Object.values(shipTotals(state, country)).reduce((a, b) => a + b, 0);
+}

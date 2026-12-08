@@ -1,7 +1,8 @@
 import type { Command } from './commands';
 import { arsenalTotals } from './economy';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
-import type { CountryId, GameState } from './state';
+import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
+import { sortedIds, type CountryId, type GameState } from './state';
 import type { ProvinceId } from './world';
 
 /**
@@ -93,4 +94,69 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
     { type: 'production.addLine', country, equipment: 'infantry_kit' },
     { type: 'production.setArsenals', country, index: 0, arsenals: total },
   ];
+}
+
+/** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */
+const FLEET_SEARCH_ZONES = 4;
+
+/**
+ * The computer's handling of fleets.
+ * - At peace, fleets at sea go home.
+ * - At war, fleets with fighting ships put to sea off their base, sail for the nearest
+ *   enemy fleet they outgun within a few zones, and run for port from one that outguns them two to one.
+ */
+export function planFleetOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const rules = land.navy;
+  if (!rules) return [];
+  const commands: Command[] = [];
+  const mine = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === country);
+  if (mine.length === 0) return [];
+  const enemies = sortedIds(state.countries).filter((other) => other !== country && atWar(state, country, other));
+  const goHome = (fleet: FleetState) => {
+    if (fleet.dockAt !== fleet.base && state.navalBases[fleet.base] !== undefined && baseHolder(state, land.state, fleet.base) === country) {
+      commands.push({ type: 'fleet.rebase', country, fleet: fleet.id, base: fleet.base });
+    }
+  };
+  if (enemies.length === 0) {
+    for (const fleet of mine) if (fleet.sea !== 0 && fleet.dockAt === 0) goHome(fleet);
+    return commands;
+  }
+  // Attack strength at sea by zone, mine and the enemy's.
+  const friendly = new Map<number, number>(), hostile = new Map<number, number>();
+  for (const id of sortedIds(state.fleets)) {
+    const f = state.fleets[id]!;
+    if (f.sea === 0) continue;
+    if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f));
+    else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f));
+  }
+  for (const fleet of mine) {
+    const attack = fleetAttack(rules, fleet);
+    if (attack === 0 || land.seaOf[fleet.base] === 0) continue;
+    if (fleet.sea === 0) {
+      commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path: [] });
+      continue;
+    }
+    const here = hostile.get(fleet.sea) ?? 0;
+    if (here > (friendly.get(fleet.sea) ?? 0) * 2) { goHome(fleet); continue; }
+    if (here > 0 || fleet.path.length > 0) continue;
+    // Look outwards zone by zone for an enemy this fleet outguns.
+    const seen = new Set<number>([fleet.sea]);
+    let frontier = [fleet.sea], target = 0;
+    for (let depth = 0; depth < FLEET_SEARCH_ZONES && target === 0 && frontier.length > 0; depth++) {
+      const next: number[] = [];
+      for (const at of frontier) {
+        for (const n of land.seaNeighbours[at] ?? []) {
+          if (seen.has(n)) continue;
+          seen.add(n);
+          next.push(n);
+          const there = hostile.get(n) ?? 0;
+          if (target === 0 && there > 0 && there < attack + (friendly.get(n) ?? 0)) target = n;
+        }
+      }
+      frontier = next;
+    }
+    const path = target ? findSeaPath(land, fleet.sea, target) : null;
+    if (path && path.length > 0) commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path });
+  }
+  return commands;
 }
