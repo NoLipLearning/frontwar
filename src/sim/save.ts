@@ -1,0 +1,39 @@
+import { canonicalJson } from './hash';
+import { STATE_VERSION, type GameState } from './state';
+
+const SAVE_FORMAT = 'frontwar-save';
+
+interface SaveFile {
+  format: typeof SAVE_FORMAT;
+  version: number;
+  state: unknown;
+}
+
+/**
+ * Upgrade steps for old saves. Entry N turns a version N state into version N + 1.
+ * Add one step every time GameState changes shape, and never edit an old step.
+ */
+const MIGRATIONS: Record<number, (old: any) => any> = {};
+
+export function saveGame(state: GameState): string {
+  const file: SaveFile = { format: SAVE_FORMAT, version: state.version, state };
+  return canonicalJson(file);
+}
+
+export function loadGame(text: string): GameState {
+  const file = JSON.parse(text) as Partial<SaveFile>;
+  if (file.format !== SAVE_FORMAT || typeof file.version !== 'number') {
+    throw new Error('This is not a FrontWar save file');
+  }
+  if (file.version > STATE_VERSION) {
+    throw new Error(`This save is from a newer version of FrontWar (save ${file.version}, game ${STATE_VERSION})`);
+  }
+  let state = file.state as any;
+  for (let v = file.version; v < STATE_VERSION; v++) {
+    const migrate = MIGRATIONS[v];
+    if (!migrate) throw new Error(`No upgrade step from save version ${v}`);
+    state = migrate(state);
+    state.version = v + 1;
+  }
+  return state as GameState;
+}

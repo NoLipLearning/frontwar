@@ -1,0 +1,73 @@
+# FrontWar
+
+An original real-time-with-pause grand strategy game on the real world map, starting in 1936.
+Browser first (TypeScript), desktop wrapper later, multiplayer for friends.
+
+The design doc is the source of truth for design: https://claude.ai/artifact/6k7ofrdpnhhe3cGC46LUSy
+When a design decision changes, update the doc first, then the code.
+
+## Who you are working with
+
+Eric owns the project and does not read or write code. Explain changes in plain language,
+describe what he can see and try in the game, and never ask him to edit code or run commands
+without giving the exact steps.
+
+## Commands
+
+- `npm run dev` starts the game locally
+- `npm test` runs all tests (fast; run after every change)
+- `npm run typecheck` checks types
+- `npm run build` type-checks and builds the web game into `dist/`
+
+## Layout
+
+- `src/sim/` the simulation: all game rules and state. Pure TypeScript, no browser, no rendering.
+- `src/ui/` the interface: React panels now, the map renderer from milestone 1.
+- `tests/` Vitest tests. `tests/architecture.test.ts` enforces the rules below.
+- `data/` (from milestone 1) content as JSON: countries, states, provinces, equipment, agendas.
+
+## Architecture rules (do not break these)
+
+They make saves, replays, AI-versus-AI testing and multiplayer work. Breaking one causes
+bugs that only show up weeks later as multiplayer games falling out of sync.
+
+1. **Simulation and presentation are separate.** `src/sim` imports nothing outside itself.
+   The interface reads state and sends commands. It never changes state directly.
+2. **One state object.** The whole game is the plain, serialisable `GameState`. No classes,
+   functions, Maps, Sets or Dates inside it.
+3. **Commands are the only input.** Every player or AI action is a `Command` applied at a
+   specific game hour through `GameSession`. Single player uses the same queue multiplayer will.
+4. **Fixed ticks.** One tick is one game hour (`stepHour`). Daily rules run when a day completes.
+5. **Seeded randomness owned by the simulation.** Use `src/sim/rng.ts`. Never `Math.random`.
+6. **Whole numbers in the rules.** Store fractions as thousandths (`MILLI`). No `Math.sin`,
+   `Math.sqrt`, `Math.pow` and similar in `src/sim`. No `Date` or wall-clock time.
+7. **Stable ordering.** Loop over game objects in sorted ID order (`sortedIds`). Give every
+   sort a tie-break by ID.
+8. **Fingerprints and replays.** `fingerprint(state)` must be identical for identical games.
+   The replay test in `tests/sim.test.ts` must keep passing.
+9. **Nothing grows without a bound.** The game must run from 1936 to 2100. Cap or compress
+   any history kept in state.
+
+## Other standing rules
+
+- **IDs are forever.** A province, state, country or equipment ID never changes once it ships.
+- **Saves are versioned.** When `GameState` changes shape, bump `STATE_VERSION` and add a
+  migration step in `src/sim/save.ts`. Never edit an old migration.
+- **Content is data.** Numbers for balance live in data files, not scattered through code.
+- **Starting values come from history.** Country data for 1936 (population, industry,
+  resources, armed forces) is derived from cited historical sources. Record the source of
+  each dataset next to the data.
+- **All player-facing text goes through language files** (from milestone 1).
+- **Own content only.** No names, text, art, map files, focus trees or data from any existing
+  game. General genre mechanics are fine. Game vocabulary: Agenda (focus tree), Mandate
+  (political power), Alarm (world tension), Workshop / Arsenal / Shipyard (civilian / military
+  factory / dockyard), Formation (division template), Operation (battle plan), Conditions
+  (national spirits).
+- **Simple equipment.** Whole-item generations only. No part-by-part designers.
+- **Every number the player sees must be explainable** in a tooltip listing its causes.
+
+## Workflow
+
+- One feature per branch and pull request. CI must pass.
+- For each feature: rules and tests in `src/sim` first, then commands, then interface, then AI.
+- Pull request descriptions say in plain language what the player can now do.
