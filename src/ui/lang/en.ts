@@ -20,7 +20,7 @@ export const en = {
   'map.zoomOut': 'Zoom out',
   'map.sea': 'Sea',
   'map.hint': 'Drag to move. Scroll to zoom. Click a province to select it.',
-  'map.placeholderBorders': 'Borders shown are modern placeholders. 1936 borders come next.',
+  'map.placeholderBorders': 'Europe and the Soviet Union show 1936 borders, drawn roughly along modern regional lines. The rest of the world is still modern.',
   'province.title': 'Province {id}',
   'province.country': 'Country',
   'province.state': 'State',
