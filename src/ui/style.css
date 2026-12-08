@@ -90,3 +90,9 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 .build button { flex: 1; font-size: 0.85rem; white-space: nowrap; }
 .legend { right: 378px; }
 .map-zoom { right: 330px; }
+.tabs { display: flex; gap: 4px; margin: 10px 0 6px; }
+.tabs button { flex: 1; font-size: 0.85rem; }
+.ledger.plain tr:nth-child(3) td { font-weight: 400; border-top: none; }
+.queue-head.small { font-size: 0.78rem; margin-top: 4px; }
+.add-line { width: 100%; max-width: none; margin-top: 8px; }
+.build button { flex: 1 1 45%; }

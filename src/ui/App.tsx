@@ -43,9 +43,9 @@ export function App() {
   const country = province && loaded ? loaded.world.countries[loaded.countryIndexOf[province.id]!] : undefined;
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
-  const industry = loaded ? loaded.world.states.map((s) => game.state.states[s.id]?.workshops ?? 0) : [];
+  const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'infrastructure') =>
+  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
 
   return (
@@ -138,7 +138,11 @@ export function App() {
                       <dt>{t('state.owner')}</dt>
                       <dd>{owner.name}</dd>
                       <dt>{t('state.workshops')}</dt>
-                      <dd data-testid="state-workshops">{region.workshops} <span className="muted">({t('state.workshopsValue', { n: region.slots - freeSlots(game.state, region.id), slots: region.slots })})</span></dd>
+                      <dd data-testid="state-workshops">{region.workshops}</dd>
+                      <dt>{t('state.arsenals')}</dt>
+                      <dd data-testid="state-arsenals">{region.arsenals}</dd>
+                      <dt>{t('state.slots')}</dt>
+                      <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
                       <dt>{t('state.infrastructure')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
                     </>
@@ -146,7 +150,7 @@ export function App() {
                 </dl>
                 {region && (
                   <div className="build">
-                    {(['workshop', 'infrastructure'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'infrastructure'] as const).map((building) => {
                       const check = canBuild(building);
                       return (
                         <button
