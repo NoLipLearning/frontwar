@@ -9,7 +9,10 @@
       "men": 15000,
       "attack": 60,
       "defence": 100,
-      "width": 20
+      "width": 20,
+      "equipment": {
+        "infantry_kit": 1000
+      }
     },
     "motorised": {
       "unitType": "motorised",
@@ -17,7 +20,11 @@
       "men": 14000,
       "attack": 70,
       "defence": 90,
-      "width": 20
+      "width": 20,
+      "equipment": {
+        "infantry_kit": 800,
+        "motor_transport": 300
+      }
     },
     "armour": {
       "unitType": "armour",
@@ -25,7 +32,11 @@
       "men": 12000,
       "attack": 140,
       "defence": 70,
-      "width": 20
+      "width": 20,
+      "equipment": {
+        "infantry_kit": 300,
+        "light_tank": 200
+      }
     }
   },
   "combat": {
@@ -35,5 +46,15 @@
     "strengthLossShareMilli": 100,
     "orgRecoveryDailyMilli": 240,
     "minModifierMilli": 100
+  },
+  "supply": {
+    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground.",
+    "baseCapacity": 3,
+    "capacityPerInfrastructure": 3,
+    "foreignGroundMilli": 600,
+    "lowSupplyMilli": 500,
+    "attritionDailyMilli": 10,
+    "minCombatMilli": 500,
+    "reinforceDailyMilli": 20
   }
 }

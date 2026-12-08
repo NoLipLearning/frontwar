@@ -1,4 +1,4 @@
-import { MILLI, hoursToArrive, stepCost, type Battle, type BattleSide, type GameState, type LandData, type UnitState } from '../sim';
+import { MILLI, hoursToArrive, stepCost, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
 import { t, type TextKey } from './lang/en';
 
 export const unitName = (unit: UnitState) => t('army.name', { kind: t(`formation.${unit.formation}` as TextKey), n: Number(unit.id.slice(1)) });
@@ -6,6 +6,7 @@ export const unitName = (unit: UnitState) => t('army.name', { kind: t(`formation
 export const duration = (hours: number) => (hours >= 24 ? t('army.days', { d: Math.floor(hours / 24), h: hours % 24 }) : t('army.hours', { h: hours }));
 
 const factor = (milli: number) => (milli / MILLI).toFixed(2);
+const tenths = (milli: number) => String(Math.round(milli / 100) / 10);
 
 interface Props {
   state: GameState;
@@ -21,10 +22,12 @@ interface Props {
   onStop: () => void;
   /** The battle the selected formation, or the selected province, is in. */
   battle: Battle | undefined;
+  /** How the selected formation is fed. */
+  supply: SupplyLine | undefined;
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle }: Props) {
+export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
@@ -65,6 +68,28 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
               <dt>{t('army.organisation')}</dt>
               <dd data-testid="unit-organisation">{t('army.percent', { n: Math.round(unit.organisationMilli / 10) })}</dd>
             </div>
+            {supply && (
+              <div
+                style={{ display: 'contents', cursor: 'help' }}
+                title={t('army.supplyWhy', {
+                  place: placeName(unit.province),
+                  capacity: tenths(supply.foreign ? Math.round((supply.capacityMilli * MILLI) / land.rules.supply.foreignGroundMilli) : supply.capacityMilli),
+                  base: land.rules.supply.baseCapacity,
+                  per: land.rules.supply.capacityPerInfrastructure,
+                  infrastructure: supply.infrastructure,
+                  foreign: supply.foreign ? t('army.supplyForeign', { share: land.rules.supply.foreignGroundMilli / 10 }) : '',
+                  formations: supply.formations,
+                  demand: tenths(supply.demandMilli),
+                  percent: Math.floor(supply.supplyMilli / 10),
+                  low: land.rules.supply.lowSupplyMilli / 10,
+                  attrition: land.rules.supply.attritionDailyMilli / 10,
+                  reinforce: land.rules.supply.reinforceDailyMilli / 10,
+                })}
+              >
+                <dt>{t('army.supply')}</dt>
+                <dd data-testid="unit-supply" className={supply.supplyMilli < land.rules.supply.lowSupplyMilli ? 'bad' : ''}>{t('army.percent', { n: Math.floor(supply.supplyMilli / 10) })}</dd>
+              </div>
+            )}
             <dt>{t('army.speed')}</dt>
             <dd>{t('army.speedValue', { km: rule.speedKmPerDay })}</dd>
             <dt>{t('army.orders')}</dt>
@@ -130,7 +155,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), power: line.power });
+      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), supply: Math.floor(line.supplyMilli / 10), power: line.power });
     })
     .join('\n');
   return (

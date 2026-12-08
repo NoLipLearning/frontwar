@@ -2,7 +2,7 @@ import type { LoadedWorld } from './loadWorld';
 
 import type { Terrain } from '../../sim';
 
-export type MapMode = 'political' | 'terrain' | 'industry' | 'states' | 'provinces';
+export type MapMode = 'political' | 'terrain' | 'industry' | 'supply' | 'states' | 'provinces';
 
 /** Map colours for each kind of ground. */
 export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
@@ -139,6 +139,8 @@ export class MapRenderer {
   private mode: MapMode = 'political';
   /** Workshops per state, in the order of the world's state list. Used by the industry map mode. */
   private industry: number[] = [];
+  /** A colour per state, in the order of the world's state list. Used by the supply map mode. */
+  private supply: [number, number, number][] = [];
   /** Country index of the occupier, for provinces held by someone other than their owner. */
   private control: Record<number, number> = {};
 
@@ -197,13 +199,13 @@ export class MapRenderer {
       const s = stateIndexOf[id]!;
       const c = this.control[id] ?? countryIndexOf[id]!;
       const [r, g, b] =
-        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : world.countries[c]!.colour;
+        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : mode === 'supply' ? this.supply[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
       let shade = 1;
       if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
       if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
       const o = id * 4;
-      const tone = mode === 'terrain' || mode === 'industry' ? (v: number) => v : soften;
+      const tone = mode === 'terrain' || mode === 'industry' || mode === 'supply' ? (v: number) => v : soften;
       pal[o] = tone(r * shade);
       pal[o + 1] = tone(g * shade);
       pal[o + 2] = tone(b * shade);
@@ -230,6 +232,12 @@ export class MapRenderer {
   setIndustry(workshopsByState: number[]): void {
     this.industry = workshopsByState;
     if (this.mode === 'industry') this.setMode('industry');
+  }
+
+  /** Updates the colours behind the supply map mode. */
+  setSupply(colours: [number, number, number][]): void {
+    this.supply = colours;
+    if (this.mode === 'supply') this.setMode('supply');
   }
 
   getMode(): MapMode {
@@ -283,6 +291,22 @@ export function industryColour(workshops: number): [number, number, number] {
   if (workshops <= 0) return [70, 78, 88];
   const k = Math.min(1, workshops / 15);
   return [Math.round(120 + 125 * k), Math.round(96 + 110 * k), Math.round(70 - 10 * k)];
+}
+
+const SUPPLY_NONE: [number, number, number] = [70, 78, 88];
+export const SUPPLY_COLOURS = { full: [78, 150, 86], short: [205, 165, 62], starving: [190, 72, 60] } as const satisfies Record<string, [number, number, number]>;
+
+/**
+ * Supply map colours. Where the country has formations: green when fully fed, amber when
+ * short, red when under the level at which formations waste away. Elsewhere: slate, lighter
+ * the more formations the region could feed.
+ */
+export function supplyColour(supplyMilli: number | undefined, lowMilli: number, capacity: number): [number, number, number] {
+  if (supplyMilli === undefined) {
+    const k = Math.min(1, capacity / 30);
+    return [Math.round(58 + 70 * k), Math.round(66 + 78 * k), Math.round(78 + 88 * k)];
+  }
+  return supplyMilli >= 1000 ? SUPPLY_COLOURS.full : supplyMilli >= lowMilli ? SUPPLY_COLOURS.short : SUPPLY_COLOURS.starving;
 }
 
 /** Mutes raw colours towards a printed-map look. */

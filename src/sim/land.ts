@@ -18,6 +18,23 @@ export interface FormationRule {
   defence: number;
   /** How much of the front it takes up. */
   width: number;
+  /** Equipment it holds at full strength. Lost strength is rebuilt from the country's stockpile of these. */
+  equipment: Record<string, number>;
+}
+
+export interface SupplyRules {
+  /** Formations a state feeds with no infrastructure at all. */
+  baseCapacity: number;
+  capacityPerInfrastructure: number;
+  /** Share of capacity available in a state owned by someone else. */
+  foreignGroundMilli: number;
+  /** Below this, formations waste away and get no reinforcements. */
+  lowSupplyMilli: number;
+  attritionDailyMilli: number;
+  /** A formation with no supply at all fights at this share of its strength. */
+  minCombatMilli: number;
+  /** Strength a fully supplied formation can rebuild in a day. */
+  reinforceDailyMilli: number;
 }
 
 export interface CombatRules {
@@ -39,6 +56,7 @@ export interface LandRules {
   maxPathLength: number;
   formations: Record<FormationId, FormationRule>;
   combat: CombatRules;
+  supply: SupplyRules;
 }
 
 /** One formation on the map. */
@@ -239,6 +257,70 @@ export function setMarching(state: GameState, id: UnitId, marching: boolean): vo
   else if (!marching && present) list.splice(lo, 1);
 }
 
+/** How well one country's formations in one state are fed, with the causes. */
+export interface SupplyLine {
+  state: string;
+  country: CountryId;
+  infrastructure: number;
+  /** True when the state belongs to another country. */
+  foreign: boolean;
+  /** Formations the state can feed for this country, in thousandths. */
+  capacityMilli: number;
+  /** What its formations there need, in thousandths. Rough ground raises it. */
+  demandMilli: number;
+  formations: number;
+  /** Share of need that is met, in thousandths, at most 1000. */
+  supplyMilli: number;
+}
+
+export const supplyKey = (country: CountryId, stateId: string) => `${country}|${stateId}`;
+
+/** A formation's need: 1, or more where the ground lets less supply through. */
+export function supplyDemandMilli(land: LandData, unit: UnitState): number {
+  const flow = land.terrainRules.terrain[land.terrain[unit.province]!]?.supplyMilli ?? MILLI;
+  return Math.floor((MILLI * MILLI) / Math.max(1, flow));
+}
+
+/** How many formations a state can feed for one country, in thousandths. Less on foreign ground. */
+export function supplyCapacityMilli(state: GameState, land: LandData, country: CountryId, stateId: string): number {
+  const rules = land.rules.supply;
+  const region = state.states[stateId];
+  const full = (rules.baseCapacity + (region?.infrastructure ?? 0) * rules.capacityPerInfrastructure) * MILLI;
+  return region?.owner === country ? full : Math.floor((full * rules.foreignGroundMilli) / MILLI);
+}
+
+/** Supply everywhere there are formations, worked out fresh from where they stand. */
+export function supplyTable(state: GameState, land: LandData): Map<string, SupplyLine> {
+  const table = new Map<string, SupplyLine>();
+  for (const id in state.units) {
+    const unit = state.units[id]!;
+    const stateId = land.state[unit.province]!;
+    const key = supplyKey(unit.owner, stateId);
+    let line = table.get(key);
+    if (!line) {
+      const region = state.states[stateId];
+      line = { state: stateId, country: unit.owner, infrastructure: region?.infrastructure ?? 0, foreign: region?.owner !== unit.owner, capacityMilli: supplyCapacityMilli(state, land, unit.owner, stateId), demandMilli: 0, formations: 0, supplyMilli: MILLI };
+      table.set(key, line);
+    }
+    line.demandMilli += supplyDemandMilli(land, unit);
+    line.formations += 1;
+  }
+  for (const line of table.values()) {
+    line.supplyMilli = line.demandMilli <= line.capacityMilli ? MILLI : Math.floor((line.capacityMilli * MILLI) / line.demandMilli);
+  }
+  return table;
+}
+
+export function supplyOf(table: Map<string, SupplyLine>, land: LandData, unit: UnitState): number {
+  return table.get(supplyKey(unit.owner, land.state[unit.province]!))?.supplyMilli ?? MILLI;
+}
+
+/** How hard a formation fights for its supply: full when fed, down to the minimum with nothing. */
+export function supplyCombatMilli(land: LandData, supplyMilli: number): number {
+  const min = land.rules.supply.minCombatMilli;
+  return min + Math.floor(((MILLI - min) * supplyMilli) / MILLI);
+}
+
 /** One side of a battle, with the causes of its strength. */
 export interface BattleSide {
   /** Formations fighting this hour, in ID order. */
@@ -250,7 +332,7 @@ export interface BattleSide {
   /** Organisation each engaged formation loses this hour, in thousandths. */
   orgLossMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; supplyMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -274,7 +356,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   return map;
 }
 
-function fillSide(land: LandData, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
+function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
   const side: BattleSide = { engaged: [], reserve: [], power: 0, orgLossMilli: 0, lines: [] };
   let used = 0;
   for (const unit of units) {
@@ -284,9 +366,11 @@ function fillSide(land: LandData, units: UnitState[], width: number, strengthOf:
     used += w;
     const { base, terrainMilli, riverMilli } = strengthOf(unit);
     const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli);
-    const power = Math.max(1, Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * modifier) / MILLI));
+    const supplyMilli = supplyOf(supply, land, unit);
+    const fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
+    const power = Math.max(1, Math.floor((fed * modifier) / MILLI));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, power });
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, supplyMilli, power });
     side.power += power;
   }
   return side;
@@ -310,6 +394,8 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     else attacks.set(next, [unit]);
   }
   const battles: Battle[] = [];
+  if (attacks.size === 0) return battles;
+  const supply = supplyTable(state, land);
   const combat = land.rules.combat;
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
@@ -318,7 +404,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     const ground = land.terrainRules.terrain[terrain];
     const width = ground.combatWidth;
     const own = (u: UnitState) => land.terrainRules.unitTypes[land.rules.formations[u.formation]?.unitType ?? ''];
-    const attack = fillSide(land, attackers, width, (u) => {
+    const attack = fillSide(land, supply, attackers, width, (u) => {
       const level = land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
       return {
@@ -327,7 +413,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
       };
     });
-    const defence = fillSide(land, defenders, width, (u) => ({
+    const defence = fillSide(land, supply, defenders, width, (u) => ({
       base: land.rules.formations[u.formation]?.defence ?? 0,
       terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
       riverMilli: 0,
@@ -410,14 +496,45 @@ function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   }
 }
 
-/** Formations out of battle for a day get some organisation back. */
-export function dailyRecovery(state: GameState, land: LandData): void {
-  const gain = land.rules.combat.orgRecoveryDailyMilli;
+/**
+ * The daily round for armies: supply, rest and reinforcement.
+ * - Out of battle for a day, a formation gets organisation back, in proportion to its supply.
+ * - Badly supplied formations waste away.
+ * - Fed and rested formations rebuild lost strength from their country's equipment stockpile.
+ */
+export function dailyArmies(state: GameState, land: LandData): void {
+  const combat = land.rules.combat, rules = land.rules.supply;
+  const table = supplyTable(state, land);
+  let rebuilding: UnitId[] | undefined;
   for (const id in state.units) {
     const unit = state.units[id]!;
-    if (unit.organisationMilli < MILLI && unit.lastCombatHour <= state.hour - 24) {
-      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + gain);
+    const supply = supplyOf(table, land, unit);
+    const rested = unit.lastCombatHour <= state.hour - 24;
+    if (rested && unit.organisationMilli < MILLI) {
+      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((combat.orgRecoveryDailyMilli * supply) / MILLI));
     }
+    if (supply < rules.lowSupplyMilli) unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.attritionDailyMilli);
+    else if (rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
+  }
+  if (!rebuilding) return;
+  // In ID order, so that when the stockpile runs short every machine gives it to the same formations.
+  for (const id of rebuilding.sort()) {
+    const unit = state.units[id]!;
+    const stock = state.countries[unit.owner]?.stockpile;
+    const needs = land.rules.formations[unit.formation]?.equipment;
+    if (!stock || !needs) continue;
+    let gain = Math.min(MILLI - unit.strengthMilli, Math.floor((rules.reinforceDailyMilli * supplyOf(table, land, unit)) / MILLI));
+    // Cut the day's rebuilding back to what the scarcest kind of equipment allows.
+    for (const kind of Object.keys(needs).sort()) {
+      const perPoint = needs[kind]!;
+      if (perPoint > 0) gain = Math.min(gain, Math.floor(((stock[kind] ?? 0) * MILLI) / perPoint));
+    }
+    if (gain <= 0) continue;
+    for (const kind of Object.keys(needs).sort()) {
+      const used = Math.ceil((needs[kind]! * gain) / MILLI);
+      stock[kind] = Math.max(0, (stock[kind] ?? 0) - used);
+    }
+    unit.strengthMilli += gain;
   }
 }
 
