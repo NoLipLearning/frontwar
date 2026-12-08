@@ -4,6 +4,8 @@ export interface LoadedWorld {
   world: WorldMap;
   /** Province ID of every map grid cell. 0 is sea. */
   ids: Uint16Array;
+  /** Rivers on the map grid: 255 great river, 128 river, 0 none. */
+  rivers: Uint8Array;
   /** For each province ID: index of its state and country in the world lists. */
   stateIndexOf: Uint16Array;
   countryIndexOf: Uint16Array;
@@ -21,13 +23,14 @@ export interface CountryLabel {
 const base = import.meta.env.BASE_URL;
 
 export async function loadWorld(): Promise<LoadedWorld> {
-  const [world, ids] = await Promise.all([
+  const [world, image] = await Promise.all([
     fetch(`${base}map/world.json`).then((r) => {
       if (!r.ok) throw new Error(`world.json: ${r.status}`);
       return r.json() as Promise<WorldMap>;
     }),
     loadIds(`${base}map/provinces.png`),
   ]);
+  const { ids, rivers } = image;
   if (ids.length !== world.width * world.height) throw new Error('Map image and map data do not match in size');
 
   const stateIndex: Record<string, number> = {};
@@ -43,10 +46,10 @@ export async function loadWorld(): Promise<LoadedWorld> {
     stateIndexOf[p.id] = s;
     countryIndexOf[p.id] = countryIndex[world.states[s]!.country] ?? 0;
   }
-  return { world, ids, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
+  return { world, ids, rivers, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
 }
 
-async function loadIds(url: string): Promise<Uint16Array> {
+async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Array }> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`provinces.png: ${response.status}`);
   // The image stores numbers, not colours, so the browser must not adjust it.
@@ -57,8 +60,12 @@ async function loadIds(url: string): Promise<Uint16Array> {
   bitmap.close();
   const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   const ids = new Uint16Array(canvas.width * canvas.height);
-  for (let i = 0; i < ids.length; i++) ids[i] = rgba[i * 4]! | (rgba[i * 4 + 1]! << 8);
-  return ids;
+  const rivers = new Uint8Array(ids.length);
+  for (let i = 0; i < ids.length; i++) {
+    ids[i] = rgba[i * 4]! | (rgba[i * 4 + 1]! << 8);
+    rivers[i] = rgba[i * 4 + 2]!;
+  }
+  return { ids, rivers };
 }
 
 /** One name per country, placed on the middle of its largest connected landmass. */

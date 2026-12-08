@@ -34,6 +34,14 @@ describe('world map data', () => {
     for (const country of world.countries) expect(withStates.has(country.id), country.id).toBe(true);
   });
 
+  it('gives the Alps mountains and the Sahara desert', () => {
+    const count = (country: string, terrain: string) =>
+      world.provinces.filter((p) => p.terrain === terrain && p.state.startsWith(`${country}-`)).length;
+    expect(count('CHE', 'mountain')).toBeGreaterThan(0);
+    expect(count('LBY', 'desert')).toBeGreaterThan(0);
+    expect(count('NLD', 'mountain')).toBe(0);
+  });
+
   it('catches a broken map', () => {
     const broken: WorldMap = { ...world, provinces: world.provinces.map((p, i) => (i === 0 ? { ...p, state: 'NOPE-001' } : p)) };
     expect(validateWorld(broken).length).toBeGreaterThan(0);

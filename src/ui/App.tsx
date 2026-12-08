@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { MILLI, dateFromHour, formatDate, sortedIds } from '../sim';
+import { MILLI, TERRAINS, dateFromHour, formatDate, sortedIds } from '../sim';
 import { t } from './lang/en';
 import { MapCanvas } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import type { MapMode } from './map/renderer';
+import { TERRAIN_COLOURS, type MapMode } from './map/renderer';
 import { SPEED_HOURS_PER_SECOND, useGame } from './useGame';
 
-const MODES: MapMode[] = ['political', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'terrain', 'states', 'provinces'];
 
 export function App() {
   const game = useGame();
@@ -76,6 +76,17 @@ export function App() {
       <main className="content">
         <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={setLoaded} />
 
+        {mode === 'terrain' && (
+          <div className="legend panel">
+            {TERRAINS.map((terrain) => (
+              <div key={terrain} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${TERRAIN_COLOURS[terrain].join(',')})` }} />
+                {t(`terrain.${terrain}`)}
+              </div>
+            ))}
+          </div>
+        )}
+
         <aside className="side">
           <section className="panel" data-testid="province-panel">
             {province && state && country ? (
@@ -90,6 +101,8 @@ export function App() {
                   <dd>{state.name} <span className="muted">({state.id})</span></dd>
                   <dt>{t('province.stateSize')}</dt>
                   <dd>{t('province.stateProvinces', { n: state.provinces.length })}</dd>
+                  <dt>{t('province.terrain')}</dt>
+                  <dd data-testid="province-terrain">{t(`terrain.${province.terrain}`)}</dd>
                   <dt>{t('province.coast')}</dt>
                   <dd>{province.coastal ? t('province.coastal') : t('province.inland')}</dd>
                   <dt>{t('province.neighbours')}</dt>
