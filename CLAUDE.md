@@ -8,9 +8,9 @@ When a design decision changes, update the doc first, then the code.
 
 ## Who you are working with
 
-Eric owns the project and does not read or write code. Explain changes in plain language,
-describe what he can see and try in the game, and never ask him to edit code or run commands
-without giving the exact steps.
+The project owner directs the design and reviews by playing the game, not by reading code.
+Explain changes in plain language, describe what can be seen and tried in the game, and give
+exact steps whenever something has to be done by hand.
 
 ## Commands
 
