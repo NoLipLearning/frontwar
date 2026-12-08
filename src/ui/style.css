@@ -106,3 +106,7 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 .legend { right: 418px; }
 .map-zoom { right: 370px; }
 .tabs button { padding: 5px 4px; }
+.effects { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.effects dl { margin-top: 4px; font-size: 0.86rem; gap: 4px 14px; }
+.effects dt, .effects dd { cursor: help; }
+.side { max-height: calc(100% - 28px); overflow-y: auto; }

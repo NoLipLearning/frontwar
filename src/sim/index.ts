@@ -8,3 +8,4 @@ export * from './session';
 export * from './state';
 export * from './tick';
 export * from './world';
+export * from './terrain';

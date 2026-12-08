@@ -375,6 +375,33 @@ async function main() {
     }
   }
 
+  // 6d. River crossings. Two provinces are divided by a river when a river runs along
+  // at least a third of their shared border.
+  const borderCells = new Map(), riverCells = new Map(), greatCells = new Map();
+  const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, a = provinceAt[i];
+    if (!a) continue;
+    for (const j of [y * W + ((x + 1) % W), y + 1 < H ? (y + 1) * W + x : i]) {
+      const b = provinceAt[j];
+      if (!b || b === a) continue;
+      const key = a < b ? a * 65536 + b : b * 65536 + a;
+      bump(borderCells, key);
+      const river = Math.max(riverAt[i], riverAt[j]);
+      if (river) bump(riverCells, key);
+      if (river === 255) bump(greatCells, key);
+    }
+  }
+  for (const p of provinces) p.rivers = [];
+  for (const [key, cells] of [...borderCells].sort((x, y) => x[0] - y[0])) {
+    const withRiver = riverCells.get(key) ?? 0;
+    if (cells < 3 || withRiver * 3 < cells) continue;
+    const size = (greatCells.get(key) ?? 0) * 2 >= withRiver ? 2 : 1;
+    const a = Math.floor(key / 65536), b = key % 65536;
+    provinces[a - 1].rivers.push([b, size]); provinces[b - 1].rivers.push([a, size]);
+  }
+  for (const p of provinces) p.rivers.sort((x, y) => x[0] - y[0]);
+
   // 7. Write the outputs.
   const countryIds = [...new Set(states.map((s) => s.country))].sort();
   const countries = countryIds.map((id) => ({ id, name: countryNames.get(id) ?? id, colour: colourFor(id) }));

@@ -37,6 +37,8 @@ export interface WorldProvince {
   coastal: boolean;
   terrain: Terrain;
   neighbours: ProvinceId[];
+  /** Neighbours reached only by crossing a river: [province, 1 for a river or 2 for a great river]. */
+  rivers: [ProvinceId, 1 | 2][];
 }
 
 export interface WorldMap {
@@ -90,6 +92,14 @@ export function validateWorld(world: WorldMap): string[] {
       if (!neighbour) problems.push(`Province ${province.id} touches unknown province ${other}`);
       else if (!neighbour.neighbours.includes(province.id)) problems.push(`Province ${province.id} touches ${other} but not the other way round`);
       if (other === province.id) problems.push(`Province ${province.id} touches itself`);
+    }
+  }
+  for (const province of world.provinces) {
+    for (const [other, size] of province.rivers) {
+      if (!province.neighbours.includes(other)) problems.push(`Province ${province.id} has a river crossing to ${other}, which is not a neighbour`);
+      if (!provinceById[other]?.rivers.some(([back, s]) => back === province.id && s === size)) {
+        problems.push(`River crossing ${province.id} to ${other} is missing the other way round`);
+      }
     }
   }
   return problems;
