@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { MILLI, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { fleetStatus, shipList } from './NavyPanel';
-import { NAVY_RULES, RULES } from './useGame';
+import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
 
 interface Props {
   state: GameState;
@@ -17,6 +17,8 @@ interface Props {
   /** The selected fleet, if any. */
   fleetId: string;
   onPickFleet: (id: string) => void;
+  /** Convoys tied up on sea supply routes. */
+  convoysInUse: number;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -24,7 +26,7 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet }: Props) {
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse }: Props) {
   const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
@@ -56,7 +58,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           </button>
         ))}
       </div>
-      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} />}
+      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (
         <>
           <table className="resources" data-testid="resources">
@@ -182,7 +184,7 @@ const CLASSES = Object.keys(NAVY_RULES.classes);
 const className = (id: string, n: number) => t(`ship.${id}${n === 1 ? '' : '.many'}` as TextKey);
 
 /** The country's ships by class, its convoys, and its fleets with the base each lies at. */
-function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFleet }: Pick<Props, 'state' | 'player' | 'issue' | 'land' | 'baseName' | 'seaName' | 'fleetId' | 'onPickFleet'>) {
+function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse }: Pick<Props, 'state' | 'player' | 'issue' | 'land' | 'baseName' | 'seaName' | 'fleetId' | 'onPickFleet' | 'convoysInUse'>) {
   const totals = shipTotals(state, player);
   const fleets = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === player);
   const bases = land ? Object.keys(state.navalBases).map(Number).filter((p) => baseHolder(state, land.state, p) === player).sort((a, b) => a - b) : [];
@@ -193,6 +195,14 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
           <tr title={t('navy.convoysWhy')}>
             <th>{t('navy.convoys')}</th>
             <td data-testid="convoys">{state.countries[player]!.convoys.toLocaleString('en')}</td>
+          </tr>
+          <tr title={t('navy.convoysInUseWhy', { per: LAND_RULES.supply.convoysPerFormation, km: LAND_RULES.supply.convoysPer1000Km })}>
+            <th>{t('navy.convoysInUse')}</th>
+            <td data-testid="convoys-used" className={convoysInUse > state.countries[player]!.convoys ? 'bad' : ''}>{convoysInUse.toLocaleString('en')}</td>
+          </tr>
+          <tr>
+            <th>{t('navy.convoysSunk')}</th>
+            <td data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString('en')}</td>
           </tr>
           {CLASSES.map((id) => (
             <tr key={id} title={t(`navy.role.${NAVY_RULES.classes[id]!.role}`)}>

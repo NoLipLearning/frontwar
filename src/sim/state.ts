@@ -9,7 +9,7 @@ import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -32,6 +32,11 @@ export interface CountryState {
   resourceStock: Record<ResourceId, number>;
   /** Merchant convoys free for trade and for supplying armies overseas. */
   convoys: number;
+  /** Convoys lost to raiders so far, and the part of the next one already lost, in thousandths. */
+  convoysSunk: number;
+  convoyLossMilli: number;
+  /** Province of the capital, or 0 when none is on record. Supply flows from here. */
+  capital: ProvinceId;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -75,11 +80,15 @@ export interface GameState {
   nextFleetId: number;
   /** Naval bases: province to level. A base belongs to whoever holds its province. */
   navalBases: Record<number, number>;
+  /** Provinces with a port, naval or commercial, in number order. Supplies cross the sea between ports. */
+  ports: ProvinceId[];
 }
 
 export interface NewGameOptions {
   seed: number;
-  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number }>;
+  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId }>;
+  /** Commercial ports. Naval bases count as ports too. */
+  ports?: ReadonlyArray<{ province: ProvinceId }>;
   states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
@@ -89,14 +98,14 @@ export interface NewGameOptions {
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0 };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {} };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [] };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
@@ -104,6 +113,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     state.units[id] = { id, owner: u.owner, formation: u.formation, province: u.province, strengthMilli: MILLI, organisationMilli: MILLI, lastCombatHour: -1, path: [], progressMilli: 0 };
   }
   for (const b of options.navalBases ?? []) state.navalBases[b.province] = b.level;
+  state.ports = [...new Set([...(options.ports ?? []).map((x) => x.province), ...(options.navalBases ?? []).map((b) => b.province)])].sort((a, b) => a - b);
   for (const f of options.fleets ?? []) {
     if (!countries[f.owner]) throw new Error(`A fleet belongs to unknown country ${f.owner}`);
     if (state.navalBases[f.base] === undefined) throw new Error(`A fleet of ${f.owner} starts at province ${f.base}, which has no naval base`);

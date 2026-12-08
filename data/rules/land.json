@@ -48,13 +48,23 @@
     "minModifierMilli": 100
   },
   "supply": {
-    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground.",
+    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only.",
     "baseCapacity": 3,
     "capacityPerInfrastructure": 3,
     "foreignGroundMilli": 600,
     "lowSupplyMilli": 500,
     "attritionDailyMilli": 10,
     "minCombatMilli": 500,
-    "reinforceDailyMilli": 20
+    "reinforceDailyMilli": 20,
+    "cutOffMilli": 0,
+    "noPortMilli": 500,
+    "convoysPerFormation": 2,
+    "convoysPer1000Km": 1
+  },
+  "convoys": {
+    "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",
+    "raidPerSubmarineMilli": 150,
+    "raidPerShipMilli": 40,
+    "escortPerScreenMilli": 100
   }
 }

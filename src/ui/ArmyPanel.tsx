@@ -24,10 +24,12 @@ interface Props {
   battle: Battle | undefined;
   /** How the selected formation is fed. */
   supply: SupplyLine | undefined;
+  /** The name of the port in a province. */
+  portName: (province: number) => string;
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply }: Props) {
+export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
@@ -78,6 +80,12 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
                   per: land.rules.supply.capacityPerInfrastructure,
                   infrastructure: supply.infrastructure,
                   foreign: supply.foreign ? t('army.supplyForeign', { share: land.rules.supply.foreignGroundMilli / 10 }) : '',
+                  link:
+                    supply.link === 'sea'
+                      ? t('army.supplyLink.sea', { home: portName(supply.homePort), far: supply.farPort ? portName(supply.farPort) : t('army.supplyBeach'), zones: supply.route.length, convoys: supply.convoys, owned: state.countries[unit.owner]?.convoys ?? 0, share: Math.floor(supply.linkMilli / 10) })
+                      : supply.link === 'none'
+                        ? t('army.supplyLink.none', { share: Math.floor(supply.linkMilli / 10) })
+                        : t('army.supplyLink.land'),
                   formations: supply.formations,
                   demand: tenths(supply.demandMilli),
                   percent: Math.floor(supply.supplyMilli / 10),

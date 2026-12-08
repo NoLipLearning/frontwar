@@ -36,7 +36,7 @@ const provinceOf = (owner: string, terrain?: string) => {
 };
 
 const setup = (units: { owner: string; formation: string; province: number }[]) => {
-  const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units });
+  const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units, navalBases: scenario.navalBases, ports: scenario.ports });
   const session = new GameSession(state, rules, land);
   return { session, state, units: Object.values(state.units) as UnitState[] };
 };
@@ -142,7 +142,7 @@ describe('reinforcement', () => {
     expect(state.countries.DEU!.stockpile.infantry_kit ?? 0).toBeGreaterThan(0);
     expect(planEconomyOrders(state, 'DEU')).toEqual([]);
 
-    const again = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [] });
+    const again = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [], navalBases: scenario.navalBases, ports: scenario.ports });
     const replay = new GameSession(again, rules, land);
     for (const entry of session.commandHistory()) replay.schedule(entry);
     replay.advance(24 * 40);
