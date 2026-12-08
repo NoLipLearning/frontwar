@@ -21,6 +21,9 @@ export interface WorldState {
   name: string;
   country: string;
   provinces: ProvinceId[];
+  /** The middle of the state's largest province, in hundredths of a degree. Flying distances are measured between these. */
+  lon?: number;
+  lat?: number;
   /** Built-up land in map grid cells (modern extent), a rough guide to where industry sits. */
   builtUp: number;
 }

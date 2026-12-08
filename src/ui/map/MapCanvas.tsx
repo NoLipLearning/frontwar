@@ -45,7 +45,10 @@ export interface MapFleet {
 
 export interface MapBase {
   province: number;
+  /** Ships in port, or aircraft on the field. */
   ships: number;
+  /** An airfield rather than a naval base: drawn above the province with an aircraft on it. */
+  air?: boolean;
   colour: [number, number, number];
 }
 
@@ -313,10 +316,10 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             for (const base of mapBases) {
               const at = toScreen(base.province, w, h);
               if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
-              const cy = at.y + (view.zoom >= 1.1 ? 19 : 9);
+              const cy = at.y + (view.zoom >= 1.1 ? 19 : 9) * (base.air ? -1 : 1);
               ctx.beginPath();
               ctx.arc(at.x, cy, r, 0, Math.PI * 2);
-              ctx.fillStyle = base.ships > 0 ? `rgb(${base.colour.join(',')})` : '#27425e';
+              ctx.fillStyle = base.ships > 0 ? `rgb(${base.colour.join(',')})` : base.air ? '#4a4f45' : '#27425e';
               ctx.fill();
               ctx.lineWidth = 1.3;
               ctx.strokeStyle = '#e8f0f8';
@@ -326,9 +329,16 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
               ctx.strokeStyle = '#f4f8fb';
               ctx.lineWidth = 1.3;
               ctx.beginPath();
-              ctx.moveTo(at.x, cy - 5); ctx.lineTo(at.x, cy + 5);
-              ctx.moveTo(at.x - 3, cy - 2.5); ctx.lineTo(at.x + 3, cy - 2.5);
-              ctx.moveTo(at.x - 4.5, cy + 1.5); ctx.quadraticCurveTo(at.x, cy + 7.5, at.x + 4.5, cy + 1.5);
+              if (base.air) {
+                // An aircraft seen from above: body, wings and tailplane.
+                ctx.moveTo(at.x, cy - 5.5); ctx.lineTo(at.x, cy + 5);
+                ctx.moveTo(at.x - 5.5, cy - 1); ctx.lineTo(at.x + 5.5, cy - 1);
+                ctx.moveTo(at.x - 2.5, cy + 4); ctx.lineTo(at.x + 2.5, cy + 4);
+              } else {
+                ctx.moveTo(at.x, cy - 5); ctx.lineTo(at.x, cy + 5);
+                ctx.moveTo(at.x - 3, cy - 2.5); ctx.lineTo(at.x + 3, cy - 2.5);
+                ctx.moveTo(at.x - 4.5, cy + 1.5); ctx.quadraticCurveTo(at.x, cy + 7.5, at.x + 4.5, cy + 1.5);
+              }
               ctx.stroke();
               if (base.ships > 0) {
                 ctx.font = '600 10px system-ui, sans-serif';
@@ -535,7 +545,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
   const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
   useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
-  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}`).join(',');
+  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}`).join(',');
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
   const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);

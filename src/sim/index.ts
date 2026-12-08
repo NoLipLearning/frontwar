@@ -12,3 +12,4 @@ export * from './terrain';
 export * from './land';
 export * from './ai';
 export * from './navy';
+export * from './air';

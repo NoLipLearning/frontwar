@@ -42,6 +42,15 @@
     },
     "light_tank": {
       "costMilli": 9000
+    },
+    "fighter": {
+      "costMilli": 20000
+    },
+    "close_support": {
+      "costMilli": 20000
+    },
+    "bomber": {
+      "costMilli": 34000
     }
   },
   "resources": {

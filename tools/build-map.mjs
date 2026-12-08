@@ -298,7 +298,10 @@ async function main() {
     const id = `${a3}-${String(number).padStart(3, '0')}`;
     const ids = [];
     for (let c = 0; c < seeds.length; c++) if (localToId[c]) { ids.push(localToId[c]); provinces[localToId[c] - 1].state = id; }
-    states.push({ id, name: stateName(regions[biggestMember[root] - 1].properties, id), country: a3, provinces: ids });
+    // The middle of the state's largest province, in hundredths of a degree, so the simulation can measure flying
+    // distances in whole numbers. A province centre is used because a state of scattered islands has no useful middle.
+    const heart = ids.map((p) => provinces[p - 1]).reduce((best, p) => (p.area > best.area ? p : best));
+    states.push({ id, name: stateName(regions[biggestMember[root] - 1].properties, id), country: a3, provinces: ids, lon: Math.round(((heart.x / W) * 360 - 180) * 100), lat: Math.round(latFromY(heart.y) * 100) });
   });
   if (provinces.length > 65535) throw new Error('Too many provinces for the ID encoding');
 
