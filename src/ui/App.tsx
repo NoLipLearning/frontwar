@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, dateFromHour, formatDate, freeSlots, sortedIds, validateCommand } from '../sim';
-import terrainJson from '../../data/rules/terrain.json';
-import type { TerrainRules } from '../sim';
+import { MILLI, TERRAINS, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, validateCommand } from '../sim';
+import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
-import { MapCanvas } from './map/MapCanvas';
+import { MapCanvas, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { TERRAIN_COLOURS, industryColour, type MapMode } from './map/renderer';
-import { RULES, SPEED_HOURS_PER_SECOND, useGame } from './useGame';
-
-const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
+import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 
 const MODES: MapMode[] = ['political', 'terrain', 'industry', 'states', 'provinces'];
 
@@ -22,6 +19,7 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [player, setPlayer] = useState('DEU');
   const [debugOpen, setDebugOpen] = useState(false);
+  const [unitId, setUnitId] = useState('');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -32,6 +30,7 @@ export function App() {
         game.setSpeed(Number(e.code.slice(5)));
       } else if (e.code === 'Escape') {
         setSelected(0);
+        setUnitId('');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -52,6 +51,41 @@ export function App() {
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
   const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
+
+  // Armies: what stands where, the selected formation and its orders.
+  const unit = game.state.units[unitId];
+  const here = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
+  const placeName = (id: number) => (loaded ? loaded.world.states[loaded.stateIndexOf[id]!]?.name ?? '' : '');
+  const stacks = new Map<number, MapUnit>();
+  if (loaded) {
+    for (const id of sortedIds(game.state.units)) {
+      const u = game.state.units[id]!;
+      const stack = stacks.get(u.province);
+      if (stack) {
+        stack.count += 1;
+        stack.selected ||= u.id === unitId;
+        stack.marching ||= u.path.length > 0;
+      } else {
+        const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
+        // Counters are a shade darker than the country, so they stand out on its own ground.
+        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0 });
+      }
+    }
+  }
+  const mapUnits = [...stacks.values()];
+  const route = unit && unit.path.length > 0 ? [unit.province, ...unit.path] : [];
+  const march = (target: number) => {
+    if (!unit || !game.land || target === unit.province) return;
+    if (unit.owner !== player) return flash(t('army.notYours'));
+    const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
+    if (!path) return flash(t('army.noRoute'));
+    const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
+    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
+  };
+  const onLoaded = (data: LoadedWorld) => {
+    setLoaded(data);
+    game.setWorld(data.world);
+  };
 
   return (
     <div className="app">
@@ -88,7 +122,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={setLoaded} industry={industry} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} units={mapUnits} route={route} onOrder={march} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -119,6 +153,21 @@ export function App() {
         )}
 
         <aside className="side">
+          {game.land && (selected > 0 || unit) && (
+            <ArmyPanel
+              state={game.state}
+              land={game.land}
+              player={player}
+              here={here}
+              unit={unit}
+              selectedProvince={selected}
+              placeName={placeName}
+              onPick={(id) => setUnitId(id === unitId ? '' : id)}
+              onMarch={march}
+              onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+            />
+          )}
+
           <section className="panel" data-testid="province-panel">
             {province && state && country ? (
               <>

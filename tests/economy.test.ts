@@ -7,6 +7,7 @@ import {
   freeSlots,
   loadGame,
   saveGame,
+  STATE_VERSION,
   totalWorkshops,
   type EconomyRules,
   type GameState,
@@ -147,7 +148,7 @@ describe('construction', () => {
       state: { version: 1, hour: 48, rngState: 5, countries: { DEU: { id: 'DEU', name: 'Germany', mandateMilli: 4000 } } },
     });
     const state = loadGame(old);
-    expect(state.version).toBe(4);
+    expect(state.version).toBe(STATE_VERSION);
     expect(state.states).toEqual({});
     expect(state.countries.DEU!.construction).toEqual([]);
     expect(state.countries.DEU!.stockpile).toEqual({});

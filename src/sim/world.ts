@@ -37,6 +37,8 @@ export interface WorldProvince {
   coastal: boolean;
   terrain: Terrain;
   neighbours: ProvinceId[];
+  /** Kilometres to the centre of each neighbour, in the same order as `neighbours`. */
+  km: number[];
   /** Neighbours reached only by crossing a river: [province, 1 for a river or 2 for a great river]. */
   rivers: [ProvinceId, 1 | 2][];
 }
@@ -87,6 +89,9 @@ export function validateWorld(world: WorldMap): string[] {
     }
   }
   for (const province of world.provinces) {
+    if (province.km.length !== province.neighbours.length || province.km.some((d) => !Number.isInteger(d) || d <= 0)) {
+      problems.push(`Province ${province.id} has bad distances to its neighbours`);
+    }
     for (const other of province.neighbours) {
       const neighbour = provinceById[other];
       if (!neighbour) problems.push(`Province ${province.id} touches unknown province ${other}`);

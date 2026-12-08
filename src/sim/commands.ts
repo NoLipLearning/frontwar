@@ -1,5 +1,7 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
+import { canEnter, setMarching, stepCost, type LandData, type UnitId } from './land';
 import type { CountryId, GameState, StateId } from './state';
+import type { ProvinceId } from './world';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -14,7 +16,10 @@ export type Command =
   | { type: 'construction.move'; country: CountryId; from: number; to: number }
   | { type: 'production.addLine'; country: CountryId; equipment: EquipmentId }
   | { type: 'production.setArsenals'; country: CountryId; index: number; arsenals: number }
-  | { type: 'production.removeLine'; country: CountryId; index: number };
+  | { type: 'production.removeLine'; country: CountryId; index: number }
+  /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
+  | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
+  | { type: 'unit.stop'; country: CountryId; unit: UnitId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -26,7 +31,7 @@ export interface ScheduledCommand {
 export type CommandResult = { ok: true } | { ok: false; reason: string };
 
 /** Checks a command against the current state without changing anything. */
-export function validateCommand(state: GameState, command: Command, rules: EconomyRules): CommandResult {
+export function validateCommand(state: GameState, command: Command, rules: EconomyRules, land?: LandData): CommandResult {
   const country = state.countries[command.country];
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
   switch (command.type) {
@@ -79,12 +84,31 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'production.removeLine':
       if (!Number.isInteger(command.index) || !country.production[command.index]) return { ok: false, reason: 'No such production line' };
       return { ok: true };
+    case 'unit.move': {
+      const unit = state.units[command.unit];
+      if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
+      if (!land) return { ok: false, reason: 'There is no map to march on' };
+      if (!Array.isArray(command.path) || command.path.length === 0) return { ok: false, reason: 'No destination' };
+      if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
+      let at = unit.province;
+      for (const next of command.path) {
+        if (!Number.isInteger(next) || !stepCost(land, unit.formation, at, next)) return { ok: false, reason: 'The route is broken' };
+        if (!canEnter(state, land, command.country, next)) return { ok: false, reason: 'Formations can only march on their own soil for now' };
+        at = next;
+      }
+      return { ok: true };
+    }
+    case 'unit.stop': {
+      const unit = state.units[command.unit];
+      if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
+      return { ok: true };
+    }
   }
 }
 
 /** Applies a command. Invalid commands are ignored, identically on every machine. */
-export function applyCommand(state: GameState, command: Command, rules: EconomyRules): CommandResult {
-  const result = validateCommand(state, command, rules);
+export function applyCommand(state: GameState, command: Command, rules: EconomyRules, land?: LandData): CommandResult {
+  const result = validateCommand(state, command, rules, land);
   if (!result.ok) return result;
   const country = state.countries[command.country]!;
   switch (command.type) {
@@ -117,6 +141,21 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'production.removeLine':
       country.production.splice(command.index, 1);
       break;
+    case 'unit.move': {
+      const unit = state.units[command.unit]!;
+      // A new first step starts from scratch; carrying on towards the same province keeps the ground covered.
+      if (unit.path[0] !== command.path[0]) unit.progressMilli = 0;
+      unit.path = [...command.path];
+      setMarching(state, unit.id, true);
+      break;
+    }
+    case 'unit.stop': {
+      const unit = state.units[command.unit]!;
+      unit.path = [];
+      unit.progressMilli = 0;
+      setMarching(state, unit.id, false);
+      break;
+    }
   }
   return { ok: true };
 }

@@ -10,6 +10,22 @@ interface Props {
   onLoaded: (world: LoadedWorld) => void;
   /** Workshops per state, in world order, for the industry map mode. */
   industry: number[];
+  /** Formations to draw, one entry per province that holds any. */
+  units: MapUnit[];
+  /** Provinces the selected formation will march through, starting with where it stands. */
+  route: number[];
+  /** Right-click (or long press) on a province: an order for the selected formation. */
+  onOrder: (province: number) => void;
+}
+
+export interface MapUnit {
+  province: number;
+  count: number;
+  colour: [number, number, number];
+  /** What the top formation of the stack is, for the symbol on the counter. */
+  formation: string;
+  selected: boolean;
+  marching: boolean;
 }
 
 /** Closest zoom. The map grid gets blocky beyond this; a finer grid can raise it later. */
@@ -17,11 +33,13 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units, route, onOrder }: Props) {
+  const orderRef = useRef(onOrder);
+  orderRef.current = onOrder;
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setUnits(u: MapUnit[], r: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +54,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
         const W = world.width, H = world.height;
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
+        let mapUnits: MapUnit[] = [], mapRoute: number[] = [];
 
         // Miller projection, matching tools/build-map.mjs.
         const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
@@ -111,6 +130,81 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
               ctx.fillText(text, sx, sy);
             }
           }
+          drawUnits(ctx, w, h);
+        };
+
+        /** Screen position of a province centre in the copy of the world nearest the middle of the view. */
+        const toScreen = (id: number, w: number, h: number) => {
+          const p = world.provinces[id - 1]!;
+          let dx = p.x - view.cx;
+          if (dx > W / 2) dx -= W;
+          else if (dx < -W / 2) dx += W;
+          return { x: dx * view.zoom + w / 2, y: (p.y - view.cy) * view.zoom + h / 2 };
+        };
+        const drawUnits = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+          ctx.letterSpacing = '0px';
+          if (mapRoute.length > 1) {
+            ctx.beginPath();
+            mapRoute.forEach((id, i) => {
+              const at = toScreen(id, w, h);
+              if (i === 0) ctx.moveTo(at.x, at.y);
+              else ctx.lineTo(at.x, at.y);
+            });
+            ctx.strokeStyle = 'rgba(12, 14, 17, 0.7)';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.strokeStyle = '#f2c94c';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([7, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            const end = toScreen(mapRoute[mapRoute.length - 1]!, w, h);
+            ctx.beginPath();
+            ctx.arc(end.x, end.y, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#f2c94c';
+            ctx.fill();
+          }
+          // Far out, formations are dots. Closer in, they are counters with a symbol and a count.
+          const big = view.zoom >= 1.1;
+          const bw = big ? 26 : 7, bh = big ? 17 : 7;
+          for (const unit of mapUnits) {
+            const at = toScreen(unit.province, w, h);
+            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            const x = Math.round(at.x - bw / 2), y = Math.round(at.y - bh / 2);
+            if (big && unit.count > 1) {
+              ctx.fillStyle = 'rgba(12, 14, 17, 0.8)';
+              ctx.fillRect(x + 3, y + 3, bw, bh);
+            }
+            ctx.fillStyle = `rgb(${unit.colour.join(',')})`;
+            ctx.fillRect(x, y, bw, bh);
+            ctx.lineWidth = unit.selected ? 2.5 : 1.2;
+            ctx.strokeStyle = unit.selected ? '#f2c94c' : 'rgba(12, 14, 17, 0.95)';
+            ctx.strokeRect(x, y, bw, bh);
+            if (!big) continue;
+            const light = unit.colour[0] * 0.3 + unit.colour[1] * 0.6 + unit.colour[2] * 0.1 > 140;
+            ctx.strokeStyle = ctx.fillStyle = light ? '#12161b' : '#f4eede';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            const sx = x + 3, sy = y + 3, sw = 12, sh = bh - 6;
+            if (unit.formation === 'armour') {
+              ctx.ellipse(sx + sw / 2, sy + sh / 2, sw / 2, sh / 2 - 1, 0, 0, Math.PI * 2);
+            } else {
+              ctx.moveTo(sx, sy); ctx.lineTo(sx + sw, sy + sh);
+              ctx.moveTo(sx + sw, sy); ctx.lineTo(sx, sy + sh);
+              if (unit.formation === 'motorised') { ctx.moveTo(sx + sw / 2, sy); ctx.lineTo(sx + sw / 2, sy + sh); }
+            }
+            ctx.stroke();
+            ctx.font = '600 10px system-ui, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(String(unit.count), x + bw - 2, y + bh / 2 + 0.5);
+            ctx.textAlign = 'center';
+            if (unit.marching) {
+              ctx.fillStyle = '#f2c94c';
+              ctx.beginPath();
+              ctx.moveTo(x + bw + 2, y + bh / 2 - 4); ctx.lineTo(x + bw + 7, y + bh / 2); ctx.lineTo(x + bw + 2, y + bh / 2 + 4);
+              ctx.fill();
+            }
+          }
         };
 
         const loop = () => {
@@ -131,6 +225,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
           return { x: e.clientX - r.left, y: e.clientY - r.top };
         };
         const onDown = (e: PointerEvent) => {
+          // The right button gives orders; it does not drag or select.
+          if (e.button === 2) return;
           canvas.setPointerCapture(e.pointerId);
           pointers.set(e.pointerId, local(e));
           moved = 0;
@@ -165,6 +261,12 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
             onSelect(provinceAt(at.x, at.y));
           }
         };
+        const onContext = (e: MouseEvent) => {
+          e.preventDefault();
+          const r = canvas.getBoundingClientRect();
+          const id = provinceAt(e.clientX - r.left, e.clientY - r.top);
+          if (id > 0) orderRef.current(id);
+        };
         const onLeave = () => { if (hoverId !== 0) { hoverId = 0; dirty = true; } };
         const onWheel = (e: WheelEvent) => {
           e.preventDefault();
@@ -191,6 +293,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
         canvas.addEventListener('pointerup', onUp);
         canvas.addEventListener('pointercancel', onUp);
         canvas.addEventListener('pointerleave', onLeave);
+        canvas.addEventListener('contextmenu', onContext);
         canvas.addEventListener('wheel', onWheel, { passive: false });
         window.addEventListener('keydown', onKey);
         const observer = new ResizeObserver(onResize);
@@ -201,6 +304,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
           setSelected: (id) => { selectedId = id; dirty = true; },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
+          setUnits: (u, r) => { mapUnits = u; mapRoute = r; dirty = true; },
         };
         api.current.setMode(mode);
         api.current.setSelected(selected);
@@ -217,6 +321,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
           canvas.removeEventListener('pointerup', onUp);
           canvas.removeEventListener('pointercancel', onUp);
           canvas.removeEventListener('pointerleave', onLeave);
+          canvas.removeEventListener('contextmenu', onContext);
           canvas.removeEventListener('wheel', onWheel);
           api.current = null;
         };
@@ -236,6 +341,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry }: Prop
   useEffect(() => api.current?.setSelected(selected), [selected]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
+  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',');
+  useEffect(() => api.current?.setUnits(units, route), [unitsKey, status]);
 
   return (
     <div className="map">
