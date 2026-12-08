@@ -11,8 +11,11 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `countries_1936.csv` | country | 1936 name, status (sovereign, colony, dominion, puppet...), overlord |
 | `population_1936.csv` | country or country + region | population (thousands), date of the figure, area (thousand km²) |
 | `industry_1936.csv` | country | GDP per head 1936 (Maddison), GDP and population 1938 within contemporary frontiers (Harrison) |
-| `resources_1936.csv` | country or country + region | 1936 output of hard coal, lignite, crude oil, iron ore (and its iron content), pig iron, steel, bauxite, aluminium, chromite, natural rubber (thousand metric tons, `_kt`) and tungsten ore (metric tons of 60% WO3 concentrate, `_t`) |
-| `armed_forces_1936.csv` | country + branch + measure | personnel, aircraft and warship counts for the powers where a 1935-36 figure was found; several rows per value where sources disagree |
+| `resources_1936.csv` | country or country + region | 1936 output of hard coal, lignite, crude oil, iron ore (and its iron content), pig iron, steel, bauxite, aluminium, chromite, natural rubber, copper, lead, zinc (thousand metric tons, `_kt`) and tungsten ore (metric tons of 60% WO3 concentrate, `_t`) |
+| `armed_forces_1936.csv` | country + branch + measure | `measure` is personnel (peacetime regular), reserves, mobilisable (total available on mobilisation), or aircraft (warship counts moved to `navy_1936.csv`). Several rows per value where sources disagree; all are estimates from period reporting |
+| `navy_1936.csv` | country + ship class | warships built and building by class (battleship, carrier, heavy/light cruiser or cruiser, destroyer, submarine), with standard displacement in long tons where the source gives it. The British, French and Japanese cruiser, destroyer and submarine rows count only ships under the treaty age limit (`age_limit_years`) |
+| `merchant_fleet_1936.csv` | country + fleet area | merchant ships of 100 GRT and over on 1 July 1936 (Lloyd's Register) by propulsion: count and gross register tons; plus 1936 launches (shipbuilding output) |
+| `naval_bases_1936.csv` | naval base | main dockyards, naval bases and fleet anchorages with coordinates (approximate, for placing on the map) |
 
 Conventions:
 
@@ -40,6 +43,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `XIC` | French Indochina |
 | `XAR` | Arabia (League figure lumps Saudi Arabia, Oman, Kuwait, Yemen, Hadhramaut) |
 | `XSM` | Spanish Morocco |
+| `XBE` | All British dominions and colonies together (only in `merchant_fleet_1936.csv`; not a country) |
+| `XOT` | All other countries together (only in `merchant_fleet_1936.csv`; not a country) |
 
 ## Sources
 
@@ -51,11 +56,16 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `MPD_2023` | Bolt, J. and J. L. van Zanden (2024), *Maddison style estimates of the evolution of the world economy: a new 2023 update*, Maddison Project Database 2023. Read via Our World in Data, "GDP per capita – Maddison Project Database" (processed by OWID). | https://ourworldindata.org/grapher/gdp-per-capita-maddison.csv?time=1936 | OWID: CC BY 4.0 (cite OWID and the Maddison Project). The Maddison Project's own licence page was not reachable from here; check before public release. | International dollars at 2011 prices. **Modern borders**: Germany, Poland, India, Korea etc. are today's territories, not 1936's. No USSR, Czechoslovakia or Yugoslavia row in this export. Four values carried from another year by OWID were left out, as were countries not yet in `countries_1936.csv` and the "Russia" (modern Russia only) row. |
 | `HARRISON_1998` | Mark Harrison, "The economics of World War II: an overview", in M. Harrison (ed.), *The Economics of World War II: Six Great Powers in International Comparison*, Cambridge University Press, 1998, pp. 1-42. Table 1-1 (1938, contemporary frontiers) and Table 1-3 (USA, USSR 1938). | https://warwick.ac.uk/markharrison/public/ww2overview1998.pdf | No licence stated; figures cited from published research | International dollars at 1990 prices. Harrison notes that Table 1-3 corrects a spreadsheet error in the printed Soviet GDP figures; the web version is the corrected one. Values are for 1938, not 1936. |
 | `SJDR_1938` | Statistisches Reichsamt, *Statistisches Jahrbuch für das Deutsche Reich* 1938, "Internationale Übersichten": Table 35 iron ore (p.64), Table 42 bauxite (p.67), Tables 43 chromite and 46 tungsten ore (p.68), Tables 72 pig iron and 73 crude steel (p.0779 of the scan), Table 98 natural rubber (p.0787 of the scan, itself citing the League of Nations Statistical Year-Book). | Page-by-page text, University of Mannheim: https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1938/txt/ | Official German statistics of 1938; public domain by age | 1,000 metric tons unless the column says `_t`. The text layer splits tables into blocks, so columns were matched by order and every column was summed against the printed world total (see cross-checks). |
-| `SJDR_1937` | as above, 1937 edition: Table 83 aluminium (p.71), Table 84 pig iron (p.72). | https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1937/txt/ | as above | Used for aluminium (not reached in 1938 edition) and for Soviet pig iron, where the 1938 edition's column reads 11,316 (an apparent column shift: 14,500 fits Hansard and the world total). |
+| `SJDR_1937` | as above, 1937 edition: Table 83 aluminium (p.71), Table 84 pig iron (p.72); Tables 14-16 merchant fleets, launches and losses (scan pages 0782-0783). | https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1937/txt/ | as above | Used for aluminium (not reached in 1938 edition) and for Soviet pig iron, where the 1938 edition's column reads 11,316 (an apparent column shift: 14,500 fits Hansard and the world total). |
 | `PRESS_AYB_1936` | "Military Power", *Evening Post* (Wellington), 30 Nov 1936, p.9, summarising the League of Nations *Armaments Year-Book* 1936 via the *Christian Science Monitor*. | https://paperspast.natlib.govt.nz/newspapers/EP19361130.2.81 | Papers Past (National Library of New Zealand); 1936 newspaper text, out of copyright | Second-hand report of the League's figures. Dates are often unstated, so they are given as 1936. |
 | `PRESS_AYB_1936_DEC` | "Record Cost of Armaments", *Timaru Herald*, 28 Dec 1936, p.7 (Geneva report on the same Year-Book; "strength of the principal armies"). Also *New Zealand Herald* same day. | https://paperspast.natlib.govt.nz/newspapers/THD19361228.2.68 | as above | OCR doubtful for Germany and Britain. |
 | `SPECTATOR_1936` | Bernhard Buckholz, "Germany's Armed Strength", *The Spectator*, 17 April 1936, p.11. | https://archive.spectator.co.uk/article/17th-april-1936/11/germanys-armed-strength | Spectator Archive; cited, not copied | A journalist's estimates, not official figures. |
-| `GEN` | General historical record (status of territories on 1 January 1936). | | | Statuses are simplified for the game and should be reviewed with the map work. |
+| `FORWARD_MARCH_C1936` | "Europe an Armed Camp", in *Forward-March!* (a photographic history of the World War published by Disabled American Veterans), p.489, compiled about 1936 (cites 1936 defence budgets and Hitler's announcement of early 1935). | https://usgennet.org/usa/topic/preservation/dav2a/pg489.htm | Period publication, cited | Unattributed compilation; the only source found with Poland (325,456 regular army) and the smaller states. Used as an estimate. |
+| `EVENING_STAR_1936` | "Comparative strengths of the military powers of Europe", *Evening Star* (Dunedin), 19 Sept 1936, p.15 (map caption). | https://dynamic-rsnz.natlib.govt.nz/newspapers/ESD19360919.2.101.1 | Papers Past | Trained reserves only. |
+| `HANSARD_1935_FLEETS` | House of Commons, written answers, "Great Britain, France and Japan", HC Deb 26 June 1935 vol 303 cc1118-20W. Two tables: cruisers under 16 years; destroyers under 12 and submarines under 13 years, built and building, with tonnage. | https://api.parliament.uk/historic-hansard/written-answers/1935/jun/26/great-britain-france-and-japan | Open Parliament Licence | The capital-ship table in the same answer was lost in the web copy, so capital ships and carriers for these three are `GEN` estimates |
+| `HANSARD_1937_CRUISERS` | HC Deb 17 February 1937 vol 320 cc1161-2, "Cruisers": 8-inch-gun cruisers completed or building. | https://api.parliament.uk/historic-hansard/commons/1937/feb/17/cruisers | Open Parliament Licence | Used as a cross-check note on cruiser rows |
+| `HANSARD_1937_MERCHANT` | HC Deb 25 February 1937 vol 320 cc2205-8W, "Mercantile Marine (Tonnage)": UK-registered steam and motor ships of 400 GRT and over on 31 Dec 1935, by type and trade. | https://api.parliament.uk/historic-hansard/written-answers/1937/feb/25/mercantile-marine-tonnage | Open Parliament Licence | Cross-check note on the British merchant row (tankers, laid-up ships) |
+| `GEN` | General historical record (status of territories on 1 January 1936; naval base locations; British, French and Japanese capital ships and carriers). | | | Statuses are simplified for the game and should be reviewed with the map work. |
 
 ## Cross-checks done
 
@@ -74,6 +84,9 @@ Every resource column was summed and compared with the world total printed in th
 | chromite_kt | 1,014 | 1,069 | 0.95 |
 | tungsten_ore_t | 24,173 | 24,746 | 0.98 |
 | natural_rubber_kt | 845 | 869 | 0.97 (wild rubber from the Americas and Africa, 22 kt, is not assigned to countries) |
+| lead_kt | 1,508 | 1,510 | 1.00 |
+| zinc_kt | 1,486 | printed total garbled ("186,2") | n/a |
+| copper_kt | 2,022 | printed 1,186 (looks misplaced) | n/a: refined copper counts metal smelted from imported ore too, so countries overlap |
 
 The shortfalls are small producers the tables list only inside regional subtotals. Steel and pig iron also
 agree with Hansard (1937) for the seven countries it covers: USSR steel 16,338 kt vs 16,341, Britain 12,210 vs 11,886
@@ -82,12 +95,24 @@ agree with Hansard (1937) for the seven countries it covers: USSR steel 16,338 k
 Population: the listed countries sum to 2.03 billion against the League's world total of 2.116 billion; the gap is
 colonies not yet listed. Values the OCR made doubtful are kept with a note rather than corrected silently.
 
+Merchant fleets: the country rows of `merchant_fleet_1936.csv` add up exactly to the printed world total
+(30,923 ships, 65,063,643 GRT, Great Lakes included) and 1936 launches to 999 ships, 2,117,924 GRT.
+
 ## Gaps (next pass)
 
-- **Armed forces** are thin: no 1936 figure yet for Poland, Czechoslovakia, the smaller European states or China,
-  and the German and British numbers disagree between press reports. The League's *Armaments Year-Book* 1936
+- **Armed forces** are estimates from period reporting, and sources disagree (Germany's regular army: 530,000 to 600,000).
+  Still nothing for Czechoslovakia, the Netherlands, the Baltic states, Finland or China, and little on navies outside the big powers. The League's *Armaments Year-Book* 1936
   (Twelfth Year) itself was not reachable. Treat this file as a first draft.
-- **Copper, lead, zinc, manganese**: tables exist in SJDR 1938 (pp.65-66) but their columns could not be matched safely.
+- **Navies**: the authoritative list is the Admiralty's Command Paper "Fleets" (Cmd 5038, December 1935; a 1937 edition
+  followed). It was not reachable online, nor was the capital-ship table of the 1935 Hansard answer. Old (over-age) British,
+  French and Japanese cruisers, destroyers and submarines are not in the file yet. Navies of smaller states (Spain, Netherlands,
+  Sweden, Greece, Turkey, Argentina, Brazil and others) are missing. Merchant fleets are given only for the 14 largest
+  maritime countries; the rest sit in the `XOT` total.
+- **Air forces by role** (fighters, bombers, reconnaissance, naval) and **main airfields** were not found in any reachable
+  source; only total aircraft per country (in `armed_forces_1936.csv`). The League's Armaments Year-Book or Cmd papers on air
+  strength would be the source.
+- **Manganese ore**: table found (SJDR 1938 p.65) but its columns could not be matched safely.
+- **Copper and zinc world totals** need a look at the page image; country values are in.
 - **Population**: Germany's 31 Dec 1936 estimate is not legible (1933 census used); Albania and Andorra blank;
   Netherlands Indies, China, Iran and Arabia are undated estimates.
 - **GDP for 1936 within 1936 frontiers**: Maddison per head is modern borders; Harrison is 1938. The conversion step
