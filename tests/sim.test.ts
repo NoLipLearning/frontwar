@@ -16,10 +16,10 @@ const newState = (seed = 1936): GameState =>
   createInitialState({
     seed,
     countries: [
-      { id: 'GER', name: 'Germany' },
+      { id: 'DEU', name: 'Germany' },
       { id: 'FRA', name: 'France' },
       { id: 'POL', name: 'Poland' },
-      { id: 'SOV', name: 'Soviet Union' },
+      { id: 'SUN', name: 'Soviet Union' },
     ],
   });
 
@@ -43,27 +43,27 @@ describe('clock and daily rules', () => {
   it('pays mandate once per day', () => {
     const session = new GameSession(newState());
     session.advance(23);
-    expect(session.state.countries.GER!.mandateMilli).toBe(0);
+    expect(session.state.countries.DEU!.mandateMilli).toBe(0);
     session.advance(1);
-    expect(session.state.countries.GER!.mandateMilli).toBe(DAILY_MANDATE_MILLI);
+    expect(session.state.countries.DEU!.mandateMilli).toBe(DAILY_MANDATE_MILLI);
     session.advance(24 * 9);
-    expect(session.state.countries.GER!.mandateMilli).toBe(10 * DAILY_MANDATE_MILLI);
+    expect(session.state.countries.DEU!.mandateMilli).toBe(10 * DAILY_MANDATE_MILLI);
   });
 });
 
 describe('commands', () => {
   it('rejects spending more mandate than a country has', () => {
     const session = new GameSession(newState());
-    const result = session.issue({ type: 'country.spendMandate', country: 'GER', amountMilli: 5000, reason: 'test' });
+    const result = session.issue({ type: 'country.spendMandate', country: 'DEU', amountMilli: 5000, reason: 'test' });
     expect(result.ok).toBe(false);
   });
   it('applies a valid command at the next hour', () => {
     const session = new GameSession(newState());
     session.advance(24 * 5);
-    expect(session.issue({ type: 'country.spendMandate', country: 'GER', amountMilli: 4000, reason: 'law' }).ok).toBe(true);
-    expect(session.state.countries.GER!.mandateMilli).toBe(10000);
+    expect(session.issue({ type: 'country.spendMandate', country: 'DEU', amountMilli: 4000, reason: 'law' }).ok).toBe(true);
+    expect(session.state.countries.DEU!.mandateMilli).toBe(10000);
     session.advance(1);
-    expect(session.state.countries.GER!.mandateMilli).toBe(6000);
+    expect(session.state.countries.DEU!.mandateMilli).toBe(6000);
   });
 });
 

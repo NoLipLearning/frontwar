@@ -24,6 +24,8 @@ exact steps whenever something has to be done by hand.
 - `src/sim/` the simulation: all game rules and state. Pure TypeScript, no browser, no rendering.
 - `src/ui/` the interface: React panels now, the map renderer from milestone 1.
 - `tests/` Vitest tests. `tests/architecture.test.ts` enforces the rules below.
+- `tools/build-map.mjs` builds the world map (`public/map/`) from Natural Earth public-domain data. Run `node tools/build-map.mjs` to rebuild.
+- `src/ui/map/` the map renderer. `src/ui/lang/` all player-facing text.
 - `data/` (from milestone 1) content as JSON: countries, states, provinces, equipment, agendas.
 
 ## Architecture rules (do not break these)
