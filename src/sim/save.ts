@@ -42,6 +42,16 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.marching = [];
     return old;
   },
+  // 5 -> 6: wars, occupation and organisation were added.
+  5: (old) => {
+    old.wars = [];
+    old.control = {};
+    for (const id of Object.keys(old.units)) {
+      old.units[id].organisationMilli = 1000;
+      old.units[id].lastCombatHour = -1;
+    }
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

@@ -1,10 +1,39 @@
 {
-  "note": "Balance numbers for armies. Speeds are kilometres a day on good ground; terrain and rivers slow them (data/rules/terrain.json).",
+  "note": "Balance numbers for armies. Speeds are kilometres a day on good ground; terrain and rivers slow them (data/rules/terrain.json). Attack and defence are strength in battle. Width is how much of the front a formation takes up; a province's combat width (terrain.json) limits how many fight at once.",
   "maxUnitsPerCountry": 600,
   "maxPathLength": 300,
   "formations": {
-    "infantry": { "unitType": "infantry", "speedKmPerDay": 30, "men": 15000 },
-    "motorised": { "unitType": "motorised", "speedKmPerDay": 150, "men": 14000 },
-    "armour": { "unitType": "armour", "speedKmPerDay": 100, "men": 12000 }
+    "infantry": {
+      "unitType": "infantry",
+      "speedKmPerDay": 30,
+      "men": 15000,
+      "attack": 60,
+      "defence": 100,
+      "width": 20
+    },
+    "motorised": {
+      "unitType": "motorised",
+      "speedKmPerDay": 150,
+      "men": 14000,
+      "attack": 70,
+      "defence": 90,
+      "width": 20
+    },
+    "armour": {
+      "unitType": "armour",
+      "speedKmPerDay": 100,
+      "men": 12000,
+      "attack": 140,
+      "defence": 70,
+      "width": 20
+    }
+  },
+  "combat": {
+    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats.",
+    "baseOrgLossMilli": 8,
+    "maxOrgLossMilli": 120,
+    "strengthLossShareMilli": 100,
+    "orgRecoveryDailyMilli": 240,
+    "minModifierMilli": 100
   }
 }

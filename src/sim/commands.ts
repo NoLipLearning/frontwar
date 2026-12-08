@@ -1,5 +1,5 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
-import { canEnter, setMarching, stepCost, type LandData, type UnitId } from './land';
+import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
 import type { CountryId, GameState, StateId } from './state';
 import type { ProvinceId } from './world';
 
@@ -19,7 +19,11 @@ export type Command =
   | { type: 'production.removeLine'; country: CountryId; index: number }
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
   | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
-  | { type: 'unit.stop'; country: CountryId; unit: UnitId };
+  | { type: 'unit.stop'; country: CountryId; unit: UnitId }
+  /** Open war at once. Justification, Alarm and allies arrive with the politics milestone. */
+  | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
+  /** Ends a war where it stands; each side keeps the ground it holds. A placeholder for peace deals. */
+  | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -93,7 +97,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       let at = unit.province;
       for (const next of command.path) {
         if (!Number.isInteger(next) || !stepCost(land, unit.formation, at, next)) return { ok: false, reason: 'The route is broken' };
-        if (!canEnter(state, land, command.country, next)) return { ok: false, reason: 'Formations can only march on their own soil for now' };
+        if (!canEnter(state, land, command.country, next)) return { ok: false, reason: 'Formations can only enter their own ground or that of a country they are at war with' };
         at = next;
       }
       return { ok: true };
@@ -103,6 +107,13 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
       return { ok: true };
     }
+    case 'diplomacy.declareWar':
+      if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to declare war on' };
+      if (atWar(state, command.country, command.target)) return { ok: false, reason: 'Already at war' };
+      return { ok: true };
+    case 'diplomacy.makePeace':
+      if (!atWar(state, command.country, command.target)) return { ok: false, reason: 'Not at war with that country' };
+      return { ok: true };
   }
 }
 
@@ -154,6 +165,16 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       unit.path = [];
       unit.progressMilli = 0;
       setMarching(state, unit.id, false);
+      break;
+    }
+    case 'diplomacy.declareWar':
+      state.wars.push(warKey(command.country, command.target));
+      state.wars.sort();
+      break;
+    case 'diplomacy.makePeace': {
+      const key = warKey(command.country, command.target);
+      state.wars = state.wars.filter((w) => w !== key);
+      // Occupied provinces stay with whoever holds them.
       break;
     }
   }

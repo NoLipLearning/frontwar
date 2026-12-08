@@ -1,7 +1,7 @@
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
 import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
-import { hourlyMovement, type LandData } from './land';
+import { dailyRecovery, hourlyCombat, hourlyMovement, type LandData } from './land';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -17,10 +17,16 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
   const due = commands.filter((c) => c.hour === state.hour).sort(compareScheduled);
   for (const scheduled of due) applyCommand(state, scheduled.command, rules, land);
 
-  if (land) hourlyMovement(state, land);
+  if (land) {
+    hourlyCombat(state, land);
+    hourlyMovement(state, land);
+  }
 
   state.hour += 1;
-  if (state.hour % HOURS_PER_DAY === 0) dailyUpdate(state, rules);
+  if (state.hour % HOURS_PER_DAY === 0) {
+    dailyUpdate(state, rules);
+    if (land) dailyRecovery(state, land);
+  }
 }
 
 /** Economy, politics, supply and intelligence resolve once per game day. */

@@ -124,6 +124,8 @@ export class MapRenderer {
   private mode: MapMode = 'political';
   /** Workshops per state, in the order of the world's state list. Used by the industry map mode. */
   private industry: number[] = [];
+  /** Country index of the occupier, for provinces held by someone other than their owner. */
+  private control: Record<number, number> = {};
 
   constructor(private canvas: HTMLCanvasElement, private data: LoadedWorld) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
@@ -178,7 +180,7 @@ export class MapRenderer {
     for (const province of world.provinces) {
       const id = province.id;
       const s = stateIndexOf[id]!;
-      const c = countryIndexOf[id]!;
+      const c = this.control[id] ?? countryIndexOf[id]!;
       const [r, g, b] =
         mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
@@ -201,6 +203,12 @@ export class MapRenderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+  }
+
+  /** Shows occupied provinces in the occupier's colour. */
+  setControl(control: Record<number, number>): void {
+    this.control = control;
+    this.setMode(this.mode);
   }
 
   /** Updates the figures behind the industry map mode. */

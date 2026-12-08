@@ -16,6 +16,10 @@ interface Props {
   route: number[];
   /** Right-click (or long press) on a province: an order for the selected formation. */
   onOrder: (province: number) => void;
+  /** Provinces being fought over this hour. */
+  battles: number[];
+  /** Occupied provinces and the ID of the country holding each. */
+  control: Record<number, string>;
 }
 
 export interface MapUnit {
@@ -33,13 +37,13 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units, route, onOrder }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units, route, onOrder, battles, control }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setUnits(u: MapUnit[], r: number[]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +58,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units,
         const W = world.width, H = world.height;
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
-        let mapUnits: MapUnit[] = [], mapRoute: number[] = [];
+        let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
 
         // Miller projection, matching tools/build-map.mjs.
         const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
@@ -143,6 +147,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units,
         };
         const drawUnits = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
           ctx.letterSpacing = '0px';
+          // Bursts sit just above the counter of the province's defenders.
+          const bhOffset = view.zoom >= 1.1 ? 17 : 6;
           if (mapRoute.length > 1) {
             ctx.beginPath();
             mapRoute.forEach((id, i) => {
@@ -163,6 +169,23 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units,
             ctx.arc(end.x, end.y, 5, 0, Math.PI * 2);
             ctx.fillStyle = '#f2c94c';
             ctx.fill();
+          }
+          // A battle is a red burst on the province being fought over.
+          for (const id of mapBattles) {
+            const at = toScreen(id, w, h);
+            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            const r = Math.max(9, Math.min(20, 9 * view.zoom));
+            ctx.beginPath();
+            for (let i = 0; i < 16; i++) {
+              const angle = (i / 16) * Math.PI * 2, radius = i % 2 === 0 ? r : r * 0.55;
+              ctx.lineTo(at.x + Math.cos(angle) * radius, at.y - bhOffset + Math.sin(angle) * radius);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(214, 48, 38, 0.92)';
+            ctx.fill();
+            ctx.strokeStyle = '#1a0d0b';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
           }
           // Far out, formations are dots. Closer in, they are counters with a symbol and a count.
           const big = view.zoom >= 1.1;
@@ -304,7 +327,16 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units,
           setSelected: (id) => { selectedId = id; dirty = true; },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
-          setUnits: (u, r) => { mapUnits = u; mapRoute = r; dirty = true; },
+          setUnits: (u, r, b) => { mapUnits = u; mapRoute = r; mapBattles = b; dirty = true; },
+          setControl: (c) => {
+            const index: Record<number, number> = {};
+            for (const id in c) {
+              const i = world.countries.findIndex((x) => x.id === c[id]);
+              if (i >= 0) index[id] = i;
+            }
+            renderer.setControl(index);
+            dirty = true;
+          },
         };
         api.current.setMode(mode);
         api.current.setSelected(selected);
@@ -341,8 +373,10 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, units,
   useEffect(() => api.current?.setSelected(selected), [selected]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
-  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',');
-  useEffect(() => api.current?.setUnits(units, route), [unitsKey, status]);
+  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
+  useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
+  const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
+  useEffect(() => api.current?.setControl(control), [controlKey, status]);
 
   return (
     <div className="map">

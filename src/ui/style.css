@@ -116,3 +116,6 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 .units { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; }
 .units button { width: 100%; display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; text-align: left; }
 .unit { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.battle-side { display: flex; flex-direction: column; font-size: 0.86rem; margin: 0 0 6px; cursor: help; }
+button.danger { border-color: #a3382e; color: #ffb4a8; }
+button.danger:hover { background: #5a1f19; }
