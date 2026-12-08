@@ -26,10 +26,12 @@ function hourlyUpdate(_state: GameState): void {}
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
 function dailyUpdate(state: GameState, rules: EconomyRules): void {
-  for (const id of sortedIds(state.countries)) {
+  // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
+  const ids = sortedIds(state.countries);
+  for (const id of ids) {
     state.countries[id]!.mandateMilli += DAILY_MANDATE_MILLI;
   }
-  dailyConstruction(state, rules);
-  dailyProduction(state, rules);
-  dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1);
+  dailyConstruction(state, rules, ids);
+  dailyProduction(state, rules, ids);
+  dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
 }

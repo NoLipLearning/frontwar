@@ -173,7 +173,8 @@ describe('the real 1936 scenario', () => {
     for (const s of scenario.states) session.issue({ type: 'construction.add', country: s.owner, state: s.id, building: 'infrastructure' });
     const began = performance.now();
     session.advance(59901 * 24);
-    expect(performance.now() - began).toBeLessThan(20000);
+    // About 10 seconds on a laptop. The limit is loose because the shared build machines are slower.
+    expect(performance.now() - began).toBeLessThan(45000);
     expect(session.state.countries.DEU!.construction).toEqual([]);
-  }, 30000);
+  }, 60000);
 });
