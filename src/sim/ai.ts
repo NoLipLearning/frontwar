@@ -1,6 +1,7 @@
 import { withinKm } from './air';
 import type { Command } from './commands';
-import { arsenalTotals } from './economy';
+import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
+import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
 import { sortedIds, type CountryId, type GameState } from './state';
@@ -90,11 +91,60 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
 export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state)): Command[] {
   const own = state.countries[country];
   const total = arsenals[country] ?? 0;
-  if (!own || total === 0 || own.production.length > 0) return [];
-  return [
-    { type: 'production.addLine', country, equipment: 'infantry_kit' },
-    { type: 'production.setArsenals', country, index: 0, arsenals: total },
-  ];
+  if (!own || total === 0) return [];
+  if (own.production.length === 0) {
+    return [
+      { type: 'production.addLine', country, equipment: 'infantry_kit' },
+      { type: 'production.setArsenals', country, index: 0, arsenals: total },
+    ];
+  }
+  // New Arsenals join the first line; nothing else moves, so the other lines keep their efficiency.
+  const used = own.production.reduce((n, l) => n + l.arsenals, 0);
+  if (used < total) return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + total - used }];
+  return [];
+}
+
+/**
+ * The computer's building. Once a month it queues enough sites to keep every free Workshop
+ * busy (each site takes at most `maxWorkshopsPerProject`). It builds Workshops early, to
+ * grow, and Arsenals from `aiArsenalsFromDay` or once at war, the way a country rearms.
+ * Sites go to the states with the best roads first (they build faster), ties by ID.
+ * With no free slot anywhere it improves roads instead.
+ */
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>): Command[] {
+  const own = state.countries[country];
+  if (!own) return [];
+  const ledger = economyLedger(state, rules, country, totals);
+  let wanted = Math.min(rules.maxQueueLength - own.construction.length, Math.ceil(ledger.idle / rules.maxWorkshopsPerProject));
+  if (wanted <= 0) return [];
+  const atWarNow = state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`));
+  const building: Building = atWarNow || state.hour >= (rules.aiArsenalsFromDay ?? Infinity) * HOURS_PER_DAY ? 'arsenal' : 'workshop';
+  const mine = sortedIds(state.states)
+    .filter((id) => state.states[id]!.owner === country)
+    .sort((a, b) => state.states[b]!.infrastructure - state.states[a]!.infrastructure || (a < b ? -1 : 1));
+  const commands: Command[] = [];
+  const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
+  for (const id of mine) {
+    while (wanted > 0 && slots.get(id)! > 0) {
+      commands.push({ type: 'construction.add', country, state: id, building });
+      slots.set(id, slots.get(id)! - 1);
+      wanted--;
+    }
+  }
+  // No room left for factories: better roads in the states with the most industry.
+  const maxRoads = rules.buildings.infrastructure.maxLevel;
+  const queuedRoads = new Set(own.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  const byIndustry = [...mine].sort((a, b) => {
+    const x = state.states[a]!, y = state.states[b]!;
+    return y.workshops + y.arsenals - (x.workshops + x.arsenals) || (a < b ? -1 : 1);
+  });
+  for (const id of byIndustry) {
+    if (wanted <= 0) break;
+    if (queuedRoads.has(id) || state.states[id]!.infrastructure >= maxRoads) continue;
+    commands.push({ type: 'construction.add', country, state: id, building: 'infrastructure' });
+    wanted--;
+  }
+  return commands;
 }
 
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */

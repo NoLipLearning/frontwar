@@ -27,6 +27,8 @@ export interface EconomyRules {
   equipment: Record<EquipmentId, { costMilli: number }>;
   /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
   resources: Record<ResourceId, { needPerFactoryDailyTonnes: number }>;
+  /** When the computer turns from building Workshops to building Arsenals, in days after 1 January 1936. War also turns it. */
+  aiArsenalsFromDay?: number;
 }
 
 export type ResourceId = string;

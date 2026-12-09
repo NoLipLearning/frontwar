@@ -1,5 +1,5 @@
-import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders } from './ai';
-import { arsenalTotals } from './economy';
+import { planArmyOrders, planConstructionOrders, planEconomyOrders, planAirOrders, planFleetOrders } from './ai';
+import { arsenalTotals, workshopTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { applyCommand, isCheat, type Command, type CommandResult, type ScheduledCommand } from './commands';
@@ -70,8 +70,10 @@ export class GameSession {
       // Once a month the computer looks over its industry.
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);
+        const workshops = workshopTotals(this.state);
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planEconomyOrders(this.state, country, arsenals)) this.issue(command);
+          for (const command of planConstructionOrders(this.state, this.rules, country, workshops)) this.issue(command);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);

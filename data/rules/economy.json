@@ -1,5 +1,5 @@
 {
-  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths.",
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
   "civilianNeedsMilli": 300,
   "workshopOutputDailyMilli": 4000,
   "maxWorkshopsPerProject": 12,
@@ -64,5 +64,6 @@
       "needPerFactoryDailyTonnes": 0
     }
   },
-  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships."
+  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships.",
+  "aiArsenalsFromDay": 731
 }

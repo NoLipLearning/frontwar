@@ -144,3 +144,27 @@ describe('dates to hours', async () => {
     }
   });
 });
+
+describe('the computer builds', async () => {
+  const { planConstructionOrders, economyLedger } = await import('../src/sim');
+  it('fills its free Workshops with sites: Workshops first, Arsenals from 1938 or at war', () => {
+    const state = start();
+    const orders = planConstructionOrders(state, rules, 'DEU');
+    const idle = economyLedger(state, rules, 'DEU').idle;
+    expect(orders).toHaveLength(Math.ceil(idle / rules.maxWorkshopsPerProject));
+    expect(orders.every((c) => c.type === 'construction.add' && c.building === 'workshop')).toBe(true);
+    state.wars.push('DEU|POL');
+    expect(planConstructionOrders(state, rules, 'DEU').every((c) => c.type === 'construction.add' && c.building === 'arsenal')).toBe(true);
+  });
+
+  it('grows every major economy over two years', () => {
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = Object.keys(session.state.countries);
+    const factories = (id: string) => Object.values(session.state.states).filter((s) => s.owner === id).reduce((n, s) => n + s.workshops + s.arsenals, 0);
+    const before = Object.fromEntries(['DEU', 'FRA', 'GBR', 'SUN', 'USA'].map((id) => [id, factories(id)]));
+    session.advance(24 * 730);
+    for (const id of Object.keys(before)) expect(factories(id), id).toBeGreaterThan(before[id]!);
+    const deuStates = Object.values(session.state.states).filter((s) => s.owner === 'DEU');
+    expect(deuStates.reduce((n, s) => n + s.arsenals, 0)).toBeGreaterThan(0);
+  });
+});
