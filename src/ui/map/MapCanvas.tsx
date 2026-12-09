@@ -60,6 +60,9 @@ export interface MapUnit {
   formation: string;
   selected: boolean;
   marching: boolean;
+  /** Average organisation and strength of the formations here, 0 to 1. Drawn as bars under the counter. */
+  organisation?: number;
+  strength?: number;
 }
 
 /** Closest zoom. The map grid gets blocky beyond this; a finer grid can raise it later. */
@@ -352,45 +355,70 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
               }
             }
           }
-          // Far out, formations are dots. Closer in, they are counters with a symbol and a count.
-          const big = view.zoom >= 1.1;
-          const bw = big ? 26 : 7, bh = big ? 17 : 7;
+          // Far out, formations are dots. Closer in, they are counters: a plate in the
+          // country's colour, a light box with the military symbol for the kind of formation,
+          // the number of formations, and bars for organisation (green) and strength (pale).
+          // Full counters only once zoomed in enough for them not to bury the map.
+          const big = view.zoom >= 1.7;
+          const bw = big ? 34 : view.zoom >= 1.1 ? 11 : 7, bh = big ? 18 : 7;
           for (const unit of mapUnits) {
             const at = toScreen(unit.province, w, h);
-            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            if (at.x < -40 || at.x > w + 40 || at.y < -40 || at.y > h + 40) continue;
             const x = Math.round(at.x - bw / 2), y = Math.round(at.y - bh / 2);
             if (big && unit.count > 1) {
-              ctx.fillStyle = 'rgba(12, 14, 17, 0.8)';
-              ctx.fillRect(x + 3, y + 3, bw, bh);
+              // A second plate peeking out behind means more than one formation.
+              ctx.fillStyle = 'rgba(12, 14, 17, 0.85)';
+              ctx.fillRect(x + 3, y - 3, bw, bh);
+              ctx.fillStyle = `rgb(${unit.colour.map((v) => Math.round(v * 0.7)).join(',')})`;
+              ctx.fillRect(x + 2, y - 2, bw, bh);
             }
             ctx.fillStyle = `rgb(${unit.colour.join(',')})`;
             ctx.fillRect(x, y, bw, bh);
             ctx.lineWidth = unit.selected ? 2.5 : 1.2;
             ctx.strokeStyle = unit.selected ? '#f2c94c' : 'rgba(12, 14, 17, 0.95)';
-            ctx.strokeRect(x, y, bw, bh);
+            ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, bh - 1);
             if (!big) continue;
-            const light = unit.colour[0] * 0.3 + unit.colour[1] * 0.6 + unit.colour[2] * 0.1 > 140;
-            ctx.strokeStyle = ctx.fillStyle = light ? '#12161b' : '#f4eede';
-            ctx.lineWidth = 1.2;
+            // The symbol box, drawn in dark ink on paper so it reads on any country colour.
+            const sx = x + 3, sy = y + 3, sw = 16, sh = bh - 6;
+            ctx.fillStyle = '#efe8d6';
+            ctx.fillRect(sx, sy, sw, sh);
+            ctx.strokeStyle = '#1b1d20';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
             ctx.beginPath();
-            const sx = x + 3, sy = y + 3, sw = 12, sh = bh - 6;
             if (unit.formation === 'armour') {
-              ctx.ellipse(sx + sw / 2, sy + sh / 2, sw / 2, sh / 2 - 1, 0, 0, Math.PI * 2);
+              ctx.ellipse(sx + sw / 2, sy + sh / 2, sw / 2 - 3, sh / 2 - 2.5, 0, 0, Math.PI * 2);
             } else {
-              ctx.moveTo(sx, sy); ctx.lineTo(sx + sw, sy + sh);
-              ctx.moveTo(sx + sw, sy); ctx.lineTo(sx, sy + sh);
-              if (unit.formation === 'motorised') { ctx.moveTo(sx + sw / 2, sy); ctx.lineTo(sx + sw / 2, sy + sh); }
+              ctx.moveTo(sx + 1, sy + 1); ctx.lineTo(sx + sw - 1, sy + sh - 1);
+              ctx.moveTo(sx + sw - 1, sy + 1); ctx.lineTo(sx + 1, sy + sh - 1);
+              if (unit.formation === 'motorised') { ctx.moveTo(sx + sw / 2, sy + 1); ctx.lineTo(sx + sw / 2, sy + sh - 1); }
             }
+            ctx.lineWidth = 1.3;
             ctx.stroke();
-            ctx.font = '600 10px system-ui, sans-serif';
-            ctx.textAlign = 'right';
-            ctx.fillText(String(unit.count), x + bw - 2, y + bh / 2 + 0.5);
+            const light = unit.colour[0] * 0.3 + unit.colour[1] * 0.6 + unit.colour[2] * 0.1 > 140;
+            ctx.fillStyle = light ? '#12161b' : '#f4eede';
+            ctx.font = '700 11px system-ui, sans-serif';
             ctx.textAlign = 'center';
+            ctx.fillText(String(unit.count), x + sw + 3 + (bw - sw - 3) / 2, y + bh / 2 + 0.5);
+            // Organisation and strength, under the plate.
+            const bars: [number | undefined, string][] = [[unit.organisation, '#6cc46a'], [unit.strength, '#d8d2c0']];
+            bars.forEach(([value, colour], i) => {
+              if (value === undefined) return;
+              const by = y + bh + 1 + i * 3;
+              ctx.fillStyle = 'rgba(12, 14, 17, 0.9)';
+              ctx.fillRect(x, by, bw, 3);
+              ctx.fillStyle = colour;
+              ctx.fillRect(x + 1, by + 0.5, Math.max(0, Math.round((bw - 2) * Math.min(1, value))), 2);
+            });
             if (unit.marching) {
               ctx.fillStyle = '#f2c94c';
+              ctx.strokeStyle = 'rgba(12, 14, 17, 0.9)';
+              ctx.lineWidth = 1;
               ctx.beginPath();
-              ctx.moveTo(x + bw + 2, y + bh / 2 - 4); ctx.lineTo(x + bw + 7, y + bh / 2); ctx.lineTo(x + bw + 2, y + bh / 2 + 4);
+              ctx.moveTo(x + bw + 2, y + bh / 2 - 5); ctx.lineTo(x + bw + 8, y + bh / 2); ctx.lineTo(x + bw + 2, y + bh / 2 + 5);
+              ctx.closePath();
               ctx.fill();
+              ctx.stroke();
             }
           }
         };

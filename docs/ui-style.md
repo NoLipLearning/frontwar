@@ -1,0 +1,59 @@
+# FrontWar interface style
+
+One look for every screen, so new panels feel like part of the same game. Our own style:
+dark field-grey steel panels, brass for what is chosen, paper and ink for map symbols, a
+serif for names on the map and for headings of places, a plain sans-serif for figures.
+
+## Colours
+
+Use the variables at the top of `src/ui/style.css`, never new hex colours in a panel.
+
+| Variable | Use |
+| --- | --- |
+| `--panel`, `--panel-glass` | Panel backgrounds (`.panel` already sets this) |
+| `--raised`, `--raised-hover` | Buttons, selects, list rows |
+| `--line`, `--line-soft` | Borders and table rules |
+| `--text`, `--muted` | Main text, labels and hints |
+| `--accent` | The one accent: the chosen tab, the active speed, section headings |
+| `--good`, `--bad` | Figures that help or hurt (`.good`, `.bad`) |
+| `--danger` | Actions that start wars or destroy things (`button.danger`) |
+| `--paper` | Map symbols and notices |
+
+## Building blocks
+
+- A panel is a `<section className="panel">`. Its title is an `h1` (place or thing) or `h2`
+  (section heading: small capitals in brass).
+- Tabs inside a panel: `<div className="tabs">` with buttons; the open one has `active`.
+- Number tables: `<table className="ledger">`, numbers in `td.num`. Every number gets a
+  tooltip (`title`) that lists its causes.
+- Progress: `<div className="bar"><div style={{ width }} /></div>`.
+- Side panels go in `aside.side` (left) or `aside.side.right`.
+
+## The clock
+
+`src/ui/TopBar.tsx`. Space pauses and resumes, keys 1 to 5 pick a speed, plus and minus step
+it. When paused, the play button pulses in brass and the clock says PAUSED, so it is never
+unclear whether time is running.
+
+## Map art
+
+`src/ui/map/renderer.ts`. One shader paints, per screen pixel: the ground of the province's
+terrain (colour and shaded relief from noise, stronger in hills and mountains), the map
+mode's colour over it (countries let the ground show through), borders, rivers drawn as
+smooth strokes, coasts and a shallow shelf at sea. All of it is made from our public-domain
+Natural Earth map and code; no image from any other game.
+
+Unit counters (`MapCanvas.tsx`): a plate in the country's colour, a paper box with the
+military symbol (crossed lines infantry, oval armour, crossed lines with a bar motorised),
+the number of formations, and bars underneath for organisation (green) and strength (pale).
+
+## Sound
+
+`src/ui/audio/sound.ts`. Call `sound.play(cue)` for a short effect: `click` (any button),
+`select` (picking a formation or fleet), `order` (an order given), `error`, `build`,
+`confirm`, `war`, `peace`, `battle`. Every effect is synthesised in code, so we own it.
+
+Music plays the files listed in `public/audio/music/tracks.json`, in turn. Only add music
+made for FrontWar or under a licence that allows use in a game (CC0, or CC BY with the credit
+written in the `licence` field). Until then the game plays its own quiet chord pad.
+Players change volumes with the speaker button; settings are kept in the browser.
