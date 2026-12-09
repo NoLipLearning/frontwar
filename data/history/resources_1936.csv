@@ -1,62 +1,82 @@
-country_id,region,coal_kt,coal_kt_source_id,lignite_kt,lignite_kt_source_id,crude_oil_kt,crude_oil_kt_source_id,pig_iron_kt,pig_iron_kt_source_id,steel_kt,steel_kt_source_id,note
-ALB,,,,,,48,LON_SYB_1939,,,,,
-ARG,,,,,,2202,LON_SYB_1939,,,,,
-AUS,,11553,LON_SYB_1939,3094,LON_SYB_1939,,,,,,,
-AUT,,244,LON_SYB_1939,2897,LON_SYB_1939,,,,,,,
-BEL,,27867,LON_SYB_1939,,,,,,,,,
-BGR,,102,LON_SYB_1939,1576,LON_SYB_1939,,,,,,,
-BHR,,,,,,636,LON_SYB_1939,,,,,
-BRA,,649,LON_SYB_1939,,,,,,,,,
-CAN,,10308,LON_SYB_1939,3508,LON_SYB_1939,188,LON_SYB_1939,765,HANSARD_1937_STEEL,1133,HANSARD_1937_STEEL,pig_iron_kt: converted from 753 thousand long tons x 1.016047; steel_kt: converted from 1115 thousand long tons x 1.016047
-CHL,,1875,LON_SYB_1939,,,,,,,,,
-CHN,,15000,LON_SYB_1939,,,,,,,,,coal_kt: estimate (asterisked)
-COD,,14,LON_SYB_1939,,,,,,,,,
-COL,,393,LON_SYB_1939,,,2614,LON_SYB_1939,,,,,coal_kt: printed 2393 in the 1936 slot; stray digit assumed
-CSK,,12233,LON_SYB_1939,16070,LON_SYB_1939,,,1140,HANSARD_1937_STEEL,1560,HANSARD_1937_STEEL,pig_iron_kt: converted from 1122 thousand long tons x 1.016047; steel_kt: converted from 1535 thousand long tons x 1.016047
-DEU,,158283,LON_SYB_1939,161397,LON_SYB_1939,445,LON_SYB_1939,15303,HANSARD_1937_STEEL,19149,HANSARD_1937_STEEL,coal_kt: Saar row garbled in OCR; may exclude the Saar; pig_iron_kt: converted from 15061 thousand long tons x 1.016047; Germany includes Saar; steel_kt: converted from 18847 thousand long tons x 1.016047; Germany includes Saar
-DZA,,7,LON_SYB_1939,,,,,,,,,coal_kt: doubtful OCR alignment
-ECU,,,,,,277,LON_SYB_1939,,,,,
-EGY,,,,,,183,LON_SYB_1939,,,,,
-ESP,,6753,LON_SYB_1939,204,LON_SYB_1939,,,,,,,lignite_kt: doubtful OCR alignment
-FRA,,45251,LON_SYB_1939,943,LON_SYB_1939,70,LON_SYB_1939,,,,,
-GBR,,232114,LON_SYB_1939,,,,,7809,HANSARD_1937_STEEL,11886,HANSARD_1937_STEEL,pig_iron_kt: converted from 7686 thousand long tons x 1.016047; steel_kt: converted from 11698 thousand long tons x 1.016047
-GRC,,,,106,LON_SYB_1939,,,,,,,lignite_kt: doubtful OCR alignment
-HUN,,827,LON_SYB_1939,7105,LON_SYB_1939,,,,,,,
-IDN,,1147,LON_SYB_1939,,,6438,LON_SYB_1939,,,,,
-IND,,,,,,1345,LON_SYB_1939,,,,,
-IND,British provinces,20916,LON_SYB_1939,,,,,,,,,
-IND,Indian States,2058,LON_SYB_1939,,,,,,,,,
-IRL,,128,LON_SYB_1939,,,,,,,,,
-IRN,,,,,,8330,LON_SYB_1939,,,,,
-IRQ,,,,,,4011,LON_SYB_1939,,,,,
-ITA,,806,LON_SYB_1939,769,LON_SYB_1939,16,LON_SYB_1939,,,,,
-JPN,,41803,LON_SYB_1939,109,LON_SYB_1939,347,LON_SYB_1939,,,,,crude_oil_kt: Japan and Formosa combined
-JPN,Karafuto (Sakhalin),2075,LON_SYB_1939,,,,,,,,,"coal_kt: listed as Sakhalin under Asia, separate from the USSR row; assumed Japanese Karafuto"
-KOR,,2282,LON_SYB_1939,,,,,,,,,
-MAR,,107,LON_SYB_1939,,,,,,,,,
-MEX,,1072,LON_SYB_1939,,,6292,LON_SYB_1939,,,,,crude_oil_kt: 1938/39 edition printed 6091
-MMR,,,,,,1067,LON_SYB_1939,,,,,"crude_oil_kt: bracketed in source = estimate; crude_oil_kt: the printed Asia subtotal (21794) is 1065 below the sum of its rows, so Burma's bracketed estimate is probably also inside India's figure; do not add both without checking"
-MOZ,,19,LON_SYB_1939,,,,,,,,,coal_kt: doubtful OCR alignment
-NGA,,296,LON_SYB_1939,,,,,,,,,
-NLD,,12803,LON_SYB_1939,89,LON_SYB_1939,,,,,,,
-NOR,Spitsbergen,784,LON_SYB_1939,,,,,,,,,
-NZL,,873,LON_SYB_1939,1302,LON_SYB_1939,,,,,,,
-PER,,90,LON_SYB_1939,,,2324,LON_SYB_1939,,,,,
-PHL,,30,LON_SYB_1939,,,,,,,,,coal_kt: doubtful OCR alignment
-POL,,29747,LON_SYB_1939,14,LON_SYB_1939,511,LON_SYB_1939,,,,,
-PRT,,217,LON_SYB_1939,21,LON_SYB_1939,,,,,,,
-ROU,,293,LON_SYB_1939,1672,LON_SYB_1939,8703,LON_SYB_1939,,,,,
-SUN,,123679,LON_SYB_1939,,,27385,LON_SYB_1939,14319,HANSARD_1937_STEEL,16341,HANSARD_1937_STEEL,pig_iron_kt: converted from 14093 thousand long tons x 1.016047; steel_kt: converted from 16083 thousand long tons x 1.016047
-SWE,,456,LON_SYB_1939,,,,,585,HANSARD_1937_STEEL,982,HANSARD_1937_STEEL,pig_iron_kt: converted from 576 thousand long tons x 1.016047; steel_kt: converted from 966 thousand long tons x 1.016047
-TTO,,,,,,1863,LON_SYB_1939,,,,,
-TUR,,2299,LON_SYB_1939,95,LON_SYB_1939,,,,,,,
-TWN,,1744,LON_SYB_1939,,,,,,,,,
-USA,,447848,LON_SYB_1939,,,148868,LON_SYB_1939,31110,HANSARD_1937_STEEL,47672,HANSARD_1937_STEEL,pig_iron_kt: converted from 30619 thousand long tons x 1.016047; steel_kt: converted from 46919 thousand long tons x 1.016047; excludes crucible and electric steel (about 1.5 per cent)
-VEN,,,,,,22945,LON_SYB_1939,,,,,
-XBN,,,,,,685,LON_SYB_1939,,,,,
-XIC,,2186,LON_SYB_1939,,,,,,,,,
-XMC,,12020,LON_SYB_1939,,,,,,,,,
-XML,Federated Malay States,511,LON_SYB_1939,,,,,,,,,
-YUG,,441,LON_SYB_1939,4035,LON_SYB_1939,,,,,,,
-ZAF,,14842,LON_SYB_1939,,,,,,,,,
-ZWE,,705,LON_SYB_1939,,,,,,,,,
+country_id,region,coal_kt,coal_kt_source_id,lignite_kt,lignite_kt_source_id,crude_oil_kt,crude_oil_kt_source_id,iron_ore_kt,iron_ore_kt_source_id,iron_ore_fe_kt,iron_ore_fe_kt_source_id,pig_iron_kt,pig_iron_kt_source_id,steel_kt,steel_kt_source_id,bauxite_kt,bauxite_kt_source_id,aluminium_kt,aluminium_kt_source_id,chromite_kt,chromite_kt_source_id,tungsten_ore_t,tungsten_ore_t_source_id,natural_rubber_kt,natural_rubber_kt_source_id,copper_kt,copper_kt_source_id,lead_kt,lead_kt_source_id,zinc_kt,zinc_kt_source_id,note
+ALB,,,,,,48,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+ARG,,,,,,2202,LON_SYB_1939,,,,,,,,,,,,,,,702,SJDR_1938,,,,,10.5,SJDR_1938,,,
+AUS,,11553,LON_SYB_1939,3094,LON_SYB_1939,,,1920,SJDR_1938,1267,SJDR_1938,796,SJDR_1938,834,SJDR_1938,,,,,0.4,SJDR_1938,126,SJDR_1938,,,13.5,SJDR_1938,196.1,SJDR_1938,71.6,SJDR_1938,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+AUT,,244,LON_SYB_1939,2897,LON_SYB_1939,,,1024,SJDR_1938,364,SJDR_1938,248,SJDR_1938,418,SJDR_1938,,,3.0,SJDR_1937,,,,,,,1.8,SJDR_1938,8.7,SJDR_1938,,,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+BEL,,27867,LON_SYB_1939,,,,,166,SJDR_1938,75,SJDR_1938,3161,SJDR_1938,3172,SJDR_1938,,,,,,,,,,,79.2,SJDR_1938,67.0,SJDR_1938,195.3,SJDR_1938,"pig_iron_kt: 1937 edition: 3207; steel_kt: 3168 + 4 puddled; copper_kt: refined; black copper 58.8 also listed; refined/smelted metal; includes metal from imported ore, so countries overlap"
+BGR,,102,LON_SYB_1939,1576,LON_SYB_1939,,,,,,,,,,,3.1,SJDR_1938,,,,,,,,,,,,,,,bauxite_kt: 1937 edition: 1.7
+BHR,,,,,,636,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+BOL,,,,,,,,,,,,,,,,,,,,,,1711,SJDR_1938,,,,,,,,,
+BRA,,649,LON_SYB_1939,,,,,,,,,78,SJDR_1938,74,SJDR_1938,,,,,,,,,,,,,,,,,
+CAN,,10308,LON_SYB_1939,3508,LON_SYB_1939,188,LON_SYB_1939,,,,,765,SJDR_1938,1132,SJDR_1938,,,26.9,SJDR_1937,,,,,,,173.4,SJDR_1938,164.9,SJDR_1938,137.1,SJDR_1938,"pig_iron_kt: Hansard 1937 gives 753 thousand long tons = 765 kt; steel_kt: Hansard 1937 gives 1115 thousand long tons = 1133 kt; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+CHE,,,,,,,,32,SJDR_1938,9,SJDR_1938,,,,,,,13.4,SJDR_1937,,,,,,,,,,,,,
+CHL,,1875,LON_SYB_1939,,,,,1354,SJDR_1938,813,SJDR_1938,,,,,,,,,,,,,,,245.3,SJDR_1938,,,,,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+CHN,,15000,LON_SYB_1939,,,,,,,,,,,,,,,,,,,7638,SJDR_1938,,,,,,,,,coal_kt: estimate (asterisked)
+COD,,14,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,96.7,SJDR_1938,,,,,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+COL,,393,LON_SYB_1939,,,2614,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,coal_kt: printed 2393 in the 1936 slot; stray digit assumed
+CSK,,12233,LON_SYB_1939,16070,LON_SYB_1939,,,1183,SJDR_1938,359,SJDR_1938,1140,SJDR_1938,1547,SJDR_1938,,,,,,,,,,,,,4.8,SJDR_1938,7.7,SJDR_1938,pig_iron_kt: Hansard 1937 gives 1122 thousand long tons = 1140 kt; steel_kt: 1538 + 9 puddled; Hansard 1937 gives 1535 thousand long tons = 1560 kt
+CUB,,,,,,,,171,SJDR_1938,76,SJDR_1938,,,,,,,,,71.1,SJDR_1938,,,,,,,,,,,
+CYP,,,,,,,,,,,,,,,,,,,,0.5,SJDR_1938,,,,,,,,,,,
+DEU,,158283,LON_SYB_1939,161397,LON_SYB_1939,445,LON_SYB_1939,7570,SJDR_1938,2259,SJDR_1938,15302,SJDR_1938,18756,SJDR_1938,63.0,SJDR_1938,97.2,SJDR_1937,,,,,,,208.3,SJDR_1938,153.4,SJDR_1938,136.4,SJDR_1938,"coal_kt: Saar row garbled in OCR; may exclude the Saar; pig_iron_kt: Hansard 1937 gives 15061 thousand long tons = 15303 kt; steel_kt: Reich total incl. 165 castings and 32 puddled; Saar column blank so Saar is very likely included; Hansard 1937 gives 18847 thousand long tons = 19149 kt; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap; lead_kt: soft 146.1 + hard 7.3"
+DZA,,7,LON_SYB_1939,,,,,1884,SJDR_1938,1017,SJDR_1938,,,,,,,,,,,,,,,,,,,,,coal_kt: doubtful OCR alignment
+ECU,,,,,,277,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+EGY,,,,,,183,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+ESP,,6753,LON_SYB_1939,204,LON_SYB_1939,,,1700,SJDR_1938,800,SJDR_1938,250,SJDR_1938,369,SJDR_1938,,,0.7,SJDR_1937,,,,,,,9.3,SJDR_1938,46.6,SJDR_1938,7.8,SJDR_1938,"lignite_kt: doubtful OCR alignment; steel_kt: civil war year; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+FIN,,,,,,,,,,,,13,SJDR_1938,42,SJDR_1938,,,,,,,,,,,,,,,,,
+FRA,,45251,LON_SYB_1939,943,LON_SYB_1939,70,LON_SYB_1939,33187,SJDR_1938,10182,SJDR_1938,6230,SJDR_1938,6708,SJDR_1938,649.5,SJDR_1938,26.5,SJDR_1937,,,,,,,,,14.5,SJDR_1938,55.1,SJDR_1938,
+GBR,,232114,LON_SYB_1939,,,,,12905,SJDR_1938,3872,SJDR_1938,7845,SJDR_1938,12210,SJDR_1938,,,16.5,SJDR_1937,,,221,SJDR_1938,,,9.4,SJDR_1938,13.8,SJDR_1938,66.0,SJDR_1938,"pig_iron_kt: Hansard 1937 gives 7686 thousand long tons = 7809 kt; steel_kt: 11974 + 236 puddled; 1937 edition: 11886 + 212; Hansard 1937 gives 11698 thousand long tons = 11886 kt; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+GRC,,,,106,LON_SYB_1939,,,280,SJDR_1938,120,SJDR_1938,,,,,129.9,SJDR_1938,,,47.3,SJDR_1938,,,,,,,4.2,SJDR_1938,,,lignite_kt: doubtful OCR alignment
+GUY,,,,,,,,,,,,,,,,212.7,SJDR_1938,,,,,,,,,,,,,,,
+HUN,,827,LON_SYB_1939,7105,LON_SYB_1939,,,280,SJDR_1938,102,SJDR_1938,306,SJDR_1938,552,SJDR_1938,329.1,SJDR_1938,,,,,,,,,,,,,,,
+IDN,,1147,LON_SYB_1939,,,6438,LON_SYB_1939,,,,,,,,,,,,,,,,,315,SJDR_1938,,,,,,,natural_rubber_kt: estimated production or exports (plantation rubber)
+IND,,,,,,1345,LON_SYB_1939,2594,SJDR_1938,1666,SJDR_1938,1568,SJDR_1938,880,SJDR_1938,3.7,SJDR_1938,,,50.3,SJDR_1938,,,15,SJDR_1938,,,,,,,natural_rubber_kt: estimated production or exports (plantation rubber)
+IND,British provinces,20916,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+IND,Indian States,2058,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+IRL,,128,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+IRN,,,,,,8330,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+IRQ,,,,,,4011,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+ITA,,806,LON_SYB_1939,769,LON_SYB_1939,16,LON_SYB_1939,858,SJDR_1938,428,SJDR_1938,829,SJDR_1938,2041,SJDR_1938,262.2,SJDR_1938,16.2,SJDR_1937,,,,,,,,,41.7,SJDR_1938,26.6,SJDR_1938,pig_iron_kt: pig iron 775 + ferro-alloys 54; steel_kt: 1961 + 80 puddled
+JPN,,41803,LON_SYB_1939,109,LON_SYB_1939,347,LON_SYB_1939,797,SJDR_1938,359,SJDR_1938,2074,SJDR_1938,5310,SJDR_1938,,,,,,,61,SJDR_1938,,,78.6,SJDR_1938,8.9,SJDR_1938,36.0,SJDR_1938,"crude_oil_kt: Japan and Formosa combined; pig_iron_kt: pig iron 2008 + ferro-alloys 66; steel_kt: 1937 edition: 4914; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+JPN,Karafuto (Sakhalin),2075,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"coal_kt: listed as Sakhalin under Asia, separate from the USSR row; assumed Japanese Karafuto"
+KOR,,2282,LON_SYB_1939,,,,,629,SJDR_1938,283,SJDR_1938,216,SJDR_1938,,,,,,,,,1849,SJDR_1938,,,,,2.4,SJDR_1938,,,
+LKA,,,,,,,,,,,,,,,,,,,,,,,,50,SJDR_1938,,,,,,,natural_rubber_kt: estimated production or exports (plantation rubber)
+LUX,,,,,,,,4896,SJDR_1938,1483,SJDR_1938,1987,SJDR_1938,1981,SJDR_1938,,,,,,,,,,,,,,,,,
+MAR,,107,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+MEX,,1072,LON_SYB_1939,,,6292,LON_SYB_1939,123,SJDR_1938,79,SJDR_1938,88,SJDR_1938,113,SJDR_1938,,,,,,,,,,,32.6,SJDR_1938,209.7,SJDR_1938,32.2,SJDR_1938,"crude_oil_kt: 1938/39 edition printed 6091; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+MMR,,,,,,1067,LON_SYB_1939,,,,,,,,,,,,,,,5299,SJDR_1938,,,,,74.3,SJDR_1938,,,"crude_oil_kt: bracketed in source = estimate; the printed Asia subtotal (21794) is 1065 below the sum of its rows, so Burma is probably also inside India's figure; do not add both without checking"
+MOZ,,19,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,coal_kt: doubtful OCR alignment
+NAM,,,,,,,,,,,,,,,,,,,,,,,,,,,,0.6,SJDR_1938,,,
+NCL,,,,,,,,,,,,,,,,,,,,47.8,SJDR_1938,,,,,,,,,,,
+NGA,,296,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+NLD,,12803,LON_SYB_1939,89,LON_SYB_1939,,,,,,,290,SJDR_1938,,,,,,,,,,,,,,,,,30.6,SJDR_1938,
+NOR,,,,,,,,847,SJDR_1938,550,SJDR_1938,168,SJDR_1938,,,,,15.4,SJDR_1937,,,,,,,8.4,SJDR_1938,0.2,SJDR_1938,45.0,SJDR_1938,"pig_iron_kt: pig iron 33 + ferro-alloys 135; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+NOR,Spitsbergen,784,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+NZL,,873,LON_SYB_1939,1302,LON_SYB_1939,,,,,,,,,,,,,,,,,41,SJDR_1938,,,,,,,,,
+PER,,90,LON_SYB_1939,,,2324,LON_SYB_1939,,,,,,,,,,,,,,,,,,,32.6,SJDR_1938,9.2,SJDR_1938,,,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+PHL,,30,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,coal_kt: doubtful OCR alignment
+POL,,29747,LON_SYB_1939,14,LON_SYB_1939,511,LON_SYB_1939,468,SJDR_1938,148,SJDR_1938,582,SJDR_1938,1145,SJDR_1938,,,,,,,,,,,,,15.0,SJDR_1938,92.6,SJDR_1938,
+PRT,,217,LON_SYB_1939,21,LON_SYB_1939,,,,,,,,,,,,,,,,,1413,SJDR_1938,,,,,,,,,
+ROU,,293,LON_SYB_1939,1672,LON_SYB_1939,8703,LON_SYB_1939,108,SJDR_1938,48,SJDR_1938,97,SJDR_1938,226,SJDR_1938,2.0,SJDR_1938,,,,,,,,,,,5.0,SJDR_1938,4.2,SJDR_1938,
+SLE,,,,,,,,576,SJDR_1938,328,SJDR_1938,,,,,,,,,,,,,,,,,,,,,
+SUN,,123679,LON_SYB_1939,,,27385,LON_SYB_1939,27917,SJDR_1938,13959,SJDR_1938,14500,SJDR_1937,16338,SJDR_1938,203.2,SJDR_1938,37.9,SJDR_1937,219.5,SJDR_1938,,,,,83.0,SJDR_1938,50.8,SJDR_1938,66.0,SJDR_1938,"pig_iron_kt: 1938 edition column reads 11316 (likely OCR column shift); Hansard 1937 gives 14093 thousand long tons = 14319 kt; steel_kt: Hansard 1937 gives 16083 thousand long tons = 16341 kt; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap; lead_kt: year ending 30 Sept"
+SUR,,,,,,,,,,,,,,,,233.9,SJDR_1938,,,,,,,,,,,,,,,
+SWE,,456,LON_SYB_1939,,,,,11250,SJDR_1938,6853,SJDR_1938,643,SJDR_1938,1002,SJDR_1938,,,1.8,SJDR_1937,,,,,,,9.9,SJDR_1938,,,,,"pig_iron_kt: pig iron 588 + ferro-alloys 44 + sponge iron 11; Hansard 1937 gives 576 thousand long tons = 585 kt; steel_kt: 977 + 25 puddled; Hansard 1937 gives 966 thousand long tons = 982 kt; copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+THA,,,,,,,,,,,,,,,,,,,,,,114,SJDR_1938,35,SJDR_1938,,,,,,,natural_rubber_kt: estimated production or exports (plantation rubber)
+TTO,,,,,,1863,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+TUN,,,,,,,,723,SJDR_1938,362,SJDR_1938,,,,,,,,,,,,,,,,,21.5,SJDR_1938,,,
+TUR,,2299,LON_SYB_1939,95,LON_SYB_1939,,,,,,,,,,,,,,,163.9,SJDR_1938,,,,,,,,,,,
+TWN,,1744,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+USA,,447848,LON_SYB_1939,,,148868,LON_SYB_1939,50528,SJDR_1938,25402,SJDR_1938,31527,SJDR_1938,48534,SJDR_1938,378.0,SJDR_1938,102.0,SJDR_1937,0.3,SJDR_1938,2370,SJDR_1938,,,746.2,SJDR_1938,378.5,SJDR_1938,446.5,SJDR_1938,"pig_iron_kt: Hansard 1937 gives 30619 thousand long tons = 31110 kt; steel_kt: ingots 48275 + castings 259; Hansard 1937 gives 46919 thousand long tons = 47672 kt; aluminium_kt: primary only; secondary (recycled) 46.6 more; copper_kt: new refined copper (585.6 from US ores + 160.6 from foreign); secondary 439.6 not included; refined/smelted metal; includes metal from imported ore, so countries overlap; lead_kt: primary 357.4 + antimonial 21.1; secondary 238.5 not included; zinc_kt: first of three US sub-columns, label garbled, read as primary metal"
+VEN,,,,,,22945,LON_SYB_1939,,,,,,,,,,,,,,,,,,,,,,,,,
+XBN,,,,,,685,LON_SYB_1939,,,,,,,,,,,,,,,,,30,SJDR_1938,,,,,,,natural_rubber_kt: excluding Brunei; estimated production or exports (plantation rubber)
+XIC,,2186,LON_SYB_1939,,,,,,,,,,,,,,,,,,,503,SJDR_1938,41,SJDR_1938,,,,,4.1,SJDR_1938,tungsten_ore_t: Tonkin; natural_rubber_kt: estimated production or exports (plantation rubber)
+XMC,,12020,LON_SYB_1939,,,,,,,,,633,SJDR_1938,,,,,,,,,,,,,,,,,,,
+XML,,,,,,,,,,,,,,,,,,,,,,,,359,SJDR_1938,,,,,,,natural_rubber_kt: including Brunei; estimated production or exports (plantation rubber)
+XML,Federated Malay States,511,LON_SYB_1939,,,,,,,,,,,,,,,,,,,1712,SJDR_1938,,,,,,,,,
+XML,Unfederated Malay States,,,,,,,1681,SJDR_1938,1077,SJDR_1938,,,,,,,,,,,325,SJDR_1938,,,,,,,,,
+XNF,,,,,,,,739,SJDR_1938,384,SJDR_1938,,,,,,,,,,,,,,,,,,,,,
+XSM,,,,,,,,1053,SJDR_1938,579,SJDR_1938,,,,,,,,,,,,,,,,,,,,,
+YUG,,441,LON_SYB_1939,4035,LON_SYB_1939,,,451,SJDR_1938,226,SJDR_1938,44,SJDR_1938,125,SJDR_1938,292.2,SJDR_1938,,,54.0,SJDR_1938,,,,,39.4,SJDR_1938,5.8,SJDR_1938,4.2,SJDR_1938,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+ZAF,,14842,LON_SYB_1939,,,,,365,SJDR_1938,235,SJDR_1938,202,SJDR_1938,248,SJDR_1938,,,,,175.7,SJDR_1938,,,,,10.0,SJDR_1938,,,,,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+ZMB,,,,,,,,,,,,,,,,,,,,,,,,,,144.6,SJDR_1938,,,21.1,SJDR_1938,"copper_kt: refined/smelted metal; includes metal from imported ore, so countries overlap"
+ZWE,,705,LON_SYB_1939,,,,,,,,,,,,,,,,,183.4,SJDR_1938,88,SJDR_1938,,,,,,,,,
