@@ -71,7 +71,7 @@ describe('multiplayer with friends', () => {
 
   it('runs one game on both machines in step, with orders from both players', async () => {
     host.start(new GameSession(start(), rules, land));
-    await waitFor('game begins', () => host.session !== null && friend.session !== null);
+    await waitFor('game begins', () => host.session !== null && friend.session !== null && friend.session.aiCountries.length > 0 && host.until === friend.until);
     // The computer plays every country except the two people's.
     expect(friend.session!.aiCountries).not.toContain('POL');
     expect(friend.session!.aiCountries).not.toContain('DEU');
