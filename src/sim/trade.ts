@@ -4,6 +4,7 @@ import type { Command } from './commands';
 import { warKey, type LandData } from './land';
 import { baseHolder, fleetId, newFleet } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { formationRule } from './formations';
 
 /**
  * The war economy: buying raw materials from other countries, building ships, and fuel.
@@ -234,7 +235,7 @@ export function dailyFuel(state: GameState, land: LandData): void {
   const since = state.hour - HOURS_PER_DAY;
   for (const id in state.units) {
     const unit = state.units[id]!;
-    const per = land.rules.formations[unit.formation]?.fuelDailyTonnes ?? 0;
+    const per = formationRule(state, land, unit.formation)?.fuelDailyTonnes ?? 0;
     if (per === 0) continue;
     if (unit.path.length > 0 || unit.lastCombatHour >= since) burn[unit.owner] = (burn[unit.owner] ?? 0) + per;
   }
@@ -289,7 +290,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
   if (land && deals < trade.maxDealsPerCountry && (trade.tonnesPerWorkshop.oil ?? 0) > 0) {
     if (!round.fuel) {
       round.fuel = {};
-      for (const id in state.units) round.fuel[state.units[id]!.owner] = (round.fuel[state.units[id]!.owner] ?? 0) + (land.rules.formations[state.units[id]!.formation]?.fuelDailyTonnes ?? 0);
+      for (const id in state.units) round.fuel[state.units[id]!.owner] = (round.fuel[state.units[id]!.owner] ?? 0) + (formationRule(state, land, state.units[id]!.formation)?.fuelDailyTonnes ?? 0);
     }
     const burn = round.fuel[country] ?? 0;
     const buying = (own.trades ?? []).filter((d) => d.resource === 'oil').reduce((sum, d) => sum + d.tonnesDaily, 0);

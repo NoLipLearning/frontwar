@@ -96,7 +96,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               const u = state.units[id];
               return u ? (
                 <li key={id} className="queue-head">
-                  <span>{unitName(u)}</span>
+                  <span>{unitName(state, u)}</span>
                   <span className="muted">{placeName(u.province)}{u.path.length > 0 ? ' →' : ''}</span>
                 </li>
               ) : null;

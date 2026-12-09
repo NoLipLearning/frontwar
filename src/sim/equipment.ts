@@ -1,6 +1,7 @@
 import { productionLedger, type EconomyRules, type EquipmentId } from './economy';
 import type { LandData } from './land';
 import { MILLI, type CountryId, type GameState } from './state';
+import { formationRule } from './formations';
 
 /** One kind of equipment as a country stands with it: in store, being made, in use and missing. */
 export interface EquipmentLine {
@@ -31,7 +32,7 @@ export function equipmentLedger(state: GameState, rules: EconomyRules, land: Lan
     for (const id in state.units) {
       const unit = state.units[id]!;
       if (unit.owner !== country) continue;
-      const kit = land.rules.formations[unit.formation]?.equipment ?? {};
+      const kit = formationRule(state, land, unit.formation)?.equipment ?? {};
       for (const kind in kit) {
         kinds.add(kind);
         const full = kit[kind]!;

@@ -1,6 +1,6 @@
 import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
+import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -191,7 +191,7 @@ export function App() {
       } else {
         const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
         // Counters are a shade darker than the country, so they stand out on its own ground.
-        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0, hidden: unseen, organisation: u.organisationMilli / MILLI, strength: u.strengthMilli / MILLI });
+        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: (game.land && formationRule(game.state, game.land, u.formation)?.unitType) || 'infantry', selected: u.id === unitId, marching: u.path.length > 0, hidden: unseen, organisation: u.organisationMilli / MILLI, strength: u.strengthMilli / MILLI });
       }
     }
   }
@@ -249,7 +249,7 @@ export function App() {
     if (!path) return (sound.play('error'), flash(t('army.noRoute')));
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
     sound.play(result.ok ? 'order' : 'error');
-    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
+    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit, game.state)) }) : result.reason);
   };
   // Naval bases, each in the colour of whoever holds it, with the ships in port.
   const shipsAt = new Map<number, number>();
@@ -467,7 +467,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} diplomacyTarget={region?.owner ?? ''}
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}
@@ -532,6 +532,7 @@ export function App() {
                 flash(result.ok ? t('landing.ordered') : result.reason);
               }}
               onCancelLanding={() => unit && game.issue({ type: 'unit.cancelLanding', country: unit.owner, unit: unit.id })}
+              onDesign={(template) => { if (unit) { const r = game.issue({ type: 'unit.setTemplate', country: unit.owner, unit: unit.id, template }); if (!r.ok) flash(r.reason); } }}
               battle={battle}
             />
           )}

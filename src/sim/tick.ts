@@ -6,6 +6,7 @@ import { dailyAir } from './air';
 import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
+import { dailyTraining } from './formations';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
@@ -46,6 +47,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       if (land.intel) dailyIntel(state, land.intel);
       const supply = supplyTable(state, land);
       dailyArmiesWith(state, land, supply);
+      dailyTraining(state, land);
       dailyConvoys(state, land, supply);
       dailySeaBattles(state, land);
       dailyAir(state, land);

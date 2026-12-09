@@ -7,6 +7,7 @@ import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
 import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
+import { formationRule } from './formations';
 
 /**
  * The computer's handling of armies. It only ever produces commands, the same ones a
@@ -94,7 +95,8 @@ const ATOMIC_ARSENAL_SHARE_MILLI = 100;
 
 /**
  * The computer's handling of industry, for now only this:
- * - Arsenals that make nothing are put to work on infantry equipment, so its armies can be rebuilt.
+ * - Arsenals that make nothing are put to work on what its standard divisions are made of
+ *   (infantry equipment, artillery and support equipment), so its armies can be rebuilt and new ones trained.
  * - A country that has researched a weapon needing research (the atomic bomb) and has the industry
  *   to spare moves a tenth of its first line's Arsenals onto making it.
  */
@@ -102,13 +104,18 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
   const own = state.countries[country];
   const total = arsenals[country] ?? 0;
   if (!own || total === 0) return [];
-  if (own.production.length === 0) {
-    return [
-      { type: 'production.addLine', country, equipment: 'infantry_kit' },
-      { type: 'production.setArsenals', country, index: 0, arsenals: total },
-    ];
-  }
   const commands: Command[] = [];
+  if (own.production.length === 0) {
+    const artillery = Math.floor((total * 25) / 100), support = Math.floor((total * 10) / 100);
+    const lines: Array<[string, number]> = [['infantry_kit', total - artillery - support], ['artillery', artillery], ['support_kit', support]];
+    for (const [equipment, count] of lines) {
+      if (count <= 0) continue;
+      const index = commands.length / 2;
+      commands.push({ type: 'production.addLine', country, equipment });
+      commands.push({ type: 'production.setArsenals', country, index, arsenals: count });
+    }
+    return commands;
+  }
   if (rules && total >= ATOMIC_MIN_ARSENALS && own.production.length < rules.maxProductionLines) {
     for (const id of Object.keys(rules.equipment).sort()) {
       const needs = rules.equipment[id]!.requires;
@@ -146,6 +153,23 @@ export function planAtomicOrders(state: GameState, land: LandData, country: Coun
     }
   }
   return [];
+}
+
+/** Formations the computer keeps in training at once while at war. */
+const TRAINING_AT_WAR = 2;
+
+/**
+ * The computer's recruiting, once a month: at war, it keeps a couple of standard infantry
+ * divisions in training at its capital while it has the men. At peace it trains nothing, so
+ * a quiet world does not fill up with formations on the way to 2100.
+ */
+export function planTrainingOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const own = state.countries[country];
+  if (!own || own.capital === 0 || own.training.length >= TRAINING_AT_WAR) return [];
+  if (!state.wars.some((w) => w.split('|').includes(country))) return [];
+  const rule = formationRule(state, land, 'infantry');
+  if (!rule || own.manpower < rule.men * 2) return [];
+  return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count: 1 }];
 }
 
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */

@@ -52,6 +52,11 @@
 //    default (authoritarian, volunteer army, civilian economy). Treaties, factions and the wars
 //    already under way come from treaties_1936.csv. Starting Alarm is set below.
 //
+// 7. Manpower. 3% of the 1936 population (League of Nations Statistical Year-Book) can be
+//    called up, the share set in data/rules/land.json; the men already in the starting army
+//    are taken off it. 3% is FrontWar's own figure for peacetime service laws: it lets
+//    Germany call up about 2 million men before any new law.
+//
 // Countries with no figure in data/history get one Workshop and are marked as
 // placeholders in the output.
 
@@ -265,6 +270,17 @@ for (const country of countries) {
     const provinces = provincesOfState.get(s.id);
     for (let n = 0; n < counts[i]; n++) units.push({ owner: country.id, formation: kinds[next++], province: provinces[n % provinces.length] });
   });
+}
+
+// Manpower. Men a country can still call up: a share of its 1936 population (data/rules/land.json,
+// manpower.recruitableShareMilli), less the army already serving. With no population figure,
+// the serving army is taken as the whole recruitable pool.
+const MANPOWER = JSON.parse(readFileSync(join(ROOT, 'data', 'rules', 'land.json'), 'utf8')).manpower;
+for (const country of countries) {
+  const serving = (country.formations ?? 0) * MEN_PER_FORMATION;
+  const pool = country.populationThousands ? Math.round((country.populationThousands * 1000 * MANPOWER.recruitableShareMilli) / 1000) : serving;
+  country.recruitable = Math.max(pool, serving);
+  country.manpower = Math.max(0, pool - serving);
 }
 
 // Navies. Ships that are built, by class, from navy_1936.csv. Ships still building arrive with Shipyards.
@@ -575,8 +591,18 @@ for (const c of countries) c.resourceStock = { oil: Math.max(50000, Math.round((
 const STOCK_SHARE = 0.25;
 const landRules = JSON.parse(readFileSync(join(ROOT, 'data', 'rules', 'land.json'), 'utf8'));
 const held = new Map();
+// A standard design's equipment is the sum of its battalions' and support companies'.
+const kitOf = (formation) => {
+  const design = landRules.standardFormations[formation];
+  const kit = {};
+  if (!design) return kit;
+  for (const [table, counts] of [[landRules.battalions, design.battalions], [landRules.support, design.support]]) {
+    for (const [part, n] of Object.entries(counts)) for (const [kind, each] of Object.entries(table[part].equipment)) kit[kind] = (kit[kind] ?? 0) + each * n;
+  }
+  return kit;
+};
 for (const u of units) {
-  const kit = landRules.formations[u.formation]?.equipment ?? {};
+  const kit = kitOf(u.formation);
   const mine = held.get(u.owner) ?? {};
   for (const [kind, n] of Object.entries(kit)) mine[kind] = (mine[kind] ?? 0) + n;
   held.set(u.owner, mine);

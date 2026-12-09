@@ -1,4 +1,4 @@
-import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders, planTrainingOrders } from './ai';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
 import { arsenalTotals } from './economy';
@@ -158,6 +158,7 @@ export class GameSession {
             // A deal changes what sellers have to spare.
             if (command.type === 'trade.buy') tradeRound.table = undefined;
           }
+          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);

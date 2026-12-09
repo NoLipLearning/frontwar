@@ -88,11 +88,11 @@ describe('building atomic bombs', () => {
   it('has the computer spare a tenth of its Arsenals for bombs once it can, and not before', () => {
     const { session, state } = setup([]);
     for (const c of planEconomyOrders(state, 'AAA', undefined, RULES)) session.issue(c);
-    expect(state.countries.AAA!.production.map((l) => [l.equipment, l.arsenals])).toEqual([['infantry_kit', 30]]);
+    expect(state.countries.AAA!.production.map((l) => [l.equipment, l.arsenals])).toEqual([['infantry_kit', 20], ['artillery', 7], ['support_kit', 3]]);
     expect(planEconomyOrders(state, 'AAA', undefined, RULES)).toEqual([]);
     state.countries.AAA!.research.done.push('atomic_bomb');
     for (const c of planEconomyOrders(state, 'AAA', undefined, RULES)) expect(session.issue(c).ok).toBe(true);
-    expect(state.countries.AAA!.production.map((l) => [l.equipment, l.arsenals])).toEqual([['infantry_kit', 27], ['atomic_bomb', 3]]);
+    expect(state.countries.AAA!.production.map((l) => [l.equipment, l.arsenals])).toEqual([['infantry_kit', 17], ['artillery', 7], ['support_kit', 3], ['atomic_bomb', 3]]);
     expect(planEconomyOrders(state, 'AAA', undefined, RULES)).toEqual([]);
   });
 });

@@ -76,7 +76,7 @@ export interface MapUnit {
   province: number;
   count: number;
   colour: [number, number, number];
-  /** What the top formation of the stack is, for the symbol on the counter. */
+  /** What kind of troops the top formation of the stack is (its design's terrain row), for the symbol on the counter. */
   formation: string;
   selected: boolean;
   marching: boolean;

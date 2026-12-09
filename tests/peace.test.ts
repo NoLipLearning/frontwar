@@ -276,6 +276,8 @@ describe('saves', () => {
     const loaded = loadGame(JSON.stringify(old));
     expect(loaded.endHour).toBe(hourOfYear(2100));
     expect(loaded.states['AUT-001']!.core).toBe('AUT');
+    // Manpower in an old save is a guess from the size of the army; everything else must match.
+    for (const id of Object.keys(loaded.countries)) Object.assign(loaded.countries[id]!, { manpower: state.countries[id]!.manpower, recruitable: state.countries[id]!.recruitable });
     expect(saveGame(loaded)).toBe(saveGame(state));
   });
 

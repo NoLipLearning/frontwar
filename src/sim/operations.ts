@@ -1,6 +1,7 @@
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, setMarching, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
+import { formationRule } from './formations';
 
 /**
  * Armies, generals and Operations (battle plans).
@@ -428,8 +429,8 @@ export function runOperations(state: GameState, land: LandData): void {
         if (defenders.length > 0 && army.aggression !== 'bold') {
           // Weigh the odds as a commander would: the strength that fits on the ground, both sides.
           const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[m.path.length - 1] === target && m.path.length === 1);
-          const attack = estimatePower(land, [...onTheWay, ...group], target, true, armies);
-          const defence = estimatePower(land, defenders, target, false, armies);
+          const attack = estimatePower(state, land, [...onTheWay, ...group], target, true, armies);
+          const defence = estimatePower(state, land, defenders, target, false, armies);
           if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) continue;
         }
         for (const u of group) {
@@ -504,11 +505,11 @@ function growSector(land: LandData, army: ArmyState, cap: number, contacts: read
  * as fit on the ground, strongest first, with the ground, the general and the plan. Supply, rivers
  * and aircraft are left out; the battle itself counts them.
  */
-export function estimatePower(land: LandData, units: readonly UnitState[], province: ProvinceId, attacking: boolean, armies: Map<UnitId, ArmyState>): number {
+export function estimatePower(state: GameState, land: LandData, units: readonly UnitState[], province: ProvinceId, attacking: boolean, armies: Map<UnitId, ArmyState>): number {
   const rules = land.rules.operations!;
   const ground = land.terrainRules.terrain[land.terrain[province]!];
   const each = units.map((u) => {
-    const f = land.rules.formations[u.formation];
+    const f = formationRule(state, land, u.formation);
     const own = land.terrainRules.unitTypes[f?.unitType ?? '']?.[land.terrain[province]!];
     const base = attacking ? f?.attack ?? 0 : f?.defence ?? 0;
     const terrain = attacking ? ground.attackMilli + (own?.attackMilli ?? 0) : ground.defenceMilli + (own?.defenceMilli ?? 0);
