@@ -1,0 +1,37 @@
+country_id,ship_class,built,building,std_displacement_built_long_t,std_displacement_building_long_t,age_limit_years,date,source_id,is_estimate,note
+GBR,heavy_cruiser,18,0,173400,,16,1935-06-26,HANSARD_1935_FLEETS,no,"8-inch gun; includes Effingham, Frobisher, Hawkins (7.5-inch, 29,430 t). 8-inch cruisers completed or building at Feb 1937: 15 (British Commonwealth) (HANSARD_1937_CRUISERS)"
+GBR,light_cruiser,16,11,92560,81600,16,1935-06-26,HANSARD_1935_FLEETS,no,gun not over 6.1-inch; over-age cruisers not counted
+GBR,destroyer,59,18,80179,24515,12,1935-06-26,HANSARD_1935_FLEETS,no,flotilla leaders and destroyers; over-age destroyers not counted
+GBR,submarine,37,6,45624,6570,13,1935-06-26,HANSARD_1935_FLEETS,no,over-age submarines not counted
+GBR,battleship,15,0,,,,1936,GEN,yes,"12 battleships and 3 battlecruisers (Hood, Renown, Repulse); King George V class not laid down until 1937. Needs check against Cmd 5038 'Fleets'"
+GBR,carrier,6,1,,,,1936,GEN,yes,"Argus, Eagle, Hermes, Furious, Courageous, Glorious; Ark Royal building. Needs check against Cmd 5038"
+FRA,heavy_cruiser,7,0,70000,,16,1935-06-26,HANSARD_1935_FLEETS,no,8-inch cruisers completed or building at Feb 1937: 7 (HANSARD_1937_CRUISERS)
+FRA,light_cruiser,6,6,38902,45600,16,1935-06-26,HANSARD_1935_FLEETS,no,32 contre-torpilleurs are counted with destroyers here
+FRA,destroyer,51,23,92586,33280,12,1935-06-26,HANSARD_1935_FLEETS,no,"includes contre-torpilleurs and 12 'escorteurs' (7,320 t) building"
+FRA,submarine,68,15,62804,16065,13,1935-06-26,HANSARD_1935_FLEETS,no,
+FRA,battleship,5,3,,,,1936,GEN,yes,"Bretagne, Provence, Lorraine, Courbet, Paris (old dreadnoughts); Dunkerque, Strasbourg, Richelieu building. Needs check against Cmd 5038"
+FRA,carrier,1,0,,,,1936,GEN,yes,Bearn. Needs check against Cmd 5038
+JPN,heavy_cruiser,12,0,107800,,16,1935-06-26,HANSARD_1935_FLEETS,no,8-inch cruisers completed or building at Feb 1937: 12 (HANSARD_1937_CRUISERS)
+JPN,light_cruiser,16,5,78225,42500,16,1935-06-26,HANSARD_1935_FLEETS,no,
+JPN,destroyer,50,8,73168,10944,12,1935-06-26,HANSARD_1935_FLEETS,no,
+JPN,submarine,46,12,59474,17000,13,1935-06-26,HANSARD_1935_FLEETS,no,
+JPN,battleship,9,0,,,,1936,GEN,yes,"Nagato, Mutsu, Ise, Hyuga, Fuso, Yamashiro, Kongo, Haruna, Kirishima; Hiei demilitarised as training ship. Needs check against Cmd 5038"
+JPN,carrier,4,2,,,,1936,GEN,yes,"Hosho, Akagi, Kaga, Ryujo; Soryu and Hiryu building. Needs check against Cmd 5038"
+USA,battleship,15,0,,,,1936-05-01,PRESS_AYB_1936,yes,OCR read 'lS'; 15 is the treaty-era figure
+USA,carrier,4,3,,,,1936-05-01,PRESS_AYB_1936,no,
+USA,cruiser,25,12,,,,1936-05-01,PRESS_AYB_1936,no,first-line. 8-inch cruisers completed or building at Feb 1937: 18 (HANSARD_1937_CRUISERS)
+USA,destroyer,199,52,,,,1936-05-01,PRESS_AYB_1936,no,
+USA,submarine,11,12,,,,1936-05-01,PRESS_AYB_1936,no,first-line only; many older boats not counted
+SUN,battleship,4,,,,,1936,PRESS_AYB_1936,no,
+SUN,cruiser,7,,,,,1936,PRESS_AYB_1936,no,
+SUN,destroyer,35,,,,,1936,PRESS_AYB_1936,no,includes minelayers
+SUN,submarine,26,12,,,,1936,PRESS_AYB_1936,no,widely thought an undercount
+DEU,battleship,6,2,,,,1936,PRESS_AYB_1936,no,old battleships plus Panzerschiffe; Scharnhorst and Gneisenau building. 8-inch cruisers completed or building at Feb 1937: 3 (HANSARD_1937_CRUISERS)
+DEU,cruiser,6,3,,,,1936,PRESS_AYB_1936,no,
+DEU,destroyer,13,16,,,,1936,PRESS_AYB_1936,no,destroyers and torpedo boats
+DEU,submarine,20,16,,,,1936,PRESS_AYB_1936,no,HC Deb 21 May 1936 cites a German naval gazette figure of 36 built and building
+ITA,battleship,4,2,,,,1936,PRESS_AYB_1936,no,
+ITA,carrier,1,0,,,,1936,PRESS_AYB_1936,no,seaplane carrier
+ITA,cruiser,23,2,,,,1936,PRESS_AYB_1936,no,8-inch cruisers completed or building at Feb 1937: 7 (HANSARD_1937_CRUISERS)
+ITA,destroyer,103,15,,,,1936,PRESS_AYB_1936,no,"scouts, destroyers and torpedo boats"
+ITA,submarine,62,16,,,,1936,PRESS_AYB_1936,no,
