@@ -1,0 +1,230 @@
+import type { LoadedWorld } from './loadWorld';
+
+export type MapMode = 'political' | 'states' | 'provinces';
+
+export interface MapView {
+  /** Map grid position at the centre of the screen. */
+  cx: number;
+  cy: number;
+  /** Screen pixels (CSS) per map grid cell. */
+  zoom: number;
+}
+
+const PALETTE_WIDTH = 4096;
+
+const VERTEX = `#version 300 es
+in vec2 a_pos;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+
+// The whole map is one rectangle. For every screen pixel the shader looks up which
+// province is there, colours it from the palette, and draws borders where the province,
+// state or country changes between neighbouring samples.
+const FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+uniform usampler2D u_ids;
+uniform sampler2D u_palette;
+uniform vec2 u_res;
+uniform vec2 u_centre;
+uniform float u_scale;   // device pixels per map cell
+uniform float u_dpr;
+uniform ivec2 u_size;
+uniform int u_selected;
+uniform int u_hover;
+out vec4 outColour;
+
+int idAt(vec2 p) {
+  ivec2 q = ivec2(floor(p));
+  if (q.y < 0 || q.y >= u_size.y) return 0;
+  q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
+  return int(texelFetch(u_ids, q, 0).r);
+}
+ivec2 metaOf(int id) {
+  vec4 m = texelFetch(u_palette, ivec2(id, 1), 0) * 255.0 + 0.5;
+  return ivec2(int(m.r) + int(m.g) * 256, int(m.b));
+}
+
+void main() {
+  vec2 screen = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) - u_res * 0.5;
+  vec2 p = u_centre + screen / u_scale;
+  int id = idAt(p);
+
+  float px = 1.0 / u_scale;                 // one device pixel, in map cells
+  float thin = max(0.5, 0.8 * u_dpr * px);
+  float thick = max(0.5, 1.5 * u_dpr * px);
+  float shore = max(1.0, 5.0 * u_dpr * px);
+  float zoom = u_scale / u_dpr;
+
+  ivec2 meta = metaOf(id);
+  bool provEdge = false, stateEdge = false, countryEdge = false, coast = false, selEdge = false;
+  vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
+  for (int i = 0; i < 4; i++) {
+    int a = idAt(p + dirs[i] * thin);
+    if (a != id && a != 0 && id != 0) {
+      provEdge = true;
+      if (metaOf(a).x != meta.x) stateEdge = true;
+    }
+    int b = idAt(p + dirs[i] * thick);
+    if (b != id) {
+      if ((b == 0) != (id == 0)) coast = true;
+      else if (id != 0 && metaOf(b).y != meta.y) countryEdge = true;
+      if (u_selected != 0 && (b == u_selected || id == u_selected)) selEdge = true;
+    }
+  }
+
+  vec3 colour;
+  if (id == 0) {
+    float lat = clamp(p.y / float(u_size.y), 0.0, 1.0);
+    colour = mix(vec3(0.105, 0.180, 0.240), vec3(0.085, 0.150, 0.215), abs(lat - 0.55) * 1.6);
+    bool nearLand = false;
+    for (int i = 0; i < 4; i++) if (idAt(p + dirs[i] * shore) != 0) nearLand = true;
+    if (nearLand) colour = mix(colour, vec3(0.170, 0.270, 0.330), 0.55);
+  } else {
+    colour = texelFetch(u_palette, ivec2(id, 0), 0).rgb;
+    if (provEdge) colour = mix(colour, colour * 0.72, smoothstep(1.3, 2.6, zoom));
+    if (stateEdge) colour = mix(colour, colour * 0.52, smoothstep(0.30, 0.75, zoom));
+    if (countryEdge) colour = vec3(0.075, 0.070, 0.065);
+    if (id == u_hover) colour = mix(colour, vec3(1.0), 0.14);
+    if (id == u_selected) colour = mix(colour, vec3(1.0, 0.93, 0.70), 0.32);
+  }
+  if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.75);
+  if (selEdge) colour = vec3(0.98, 0.80, 0.36);
+  outColour = vec4(colour, 1.0);
+}`;
+
+export class MapRenderer {
+  private gl: WebGL2RenderingContext;
+  private program: WebGLProgram;
+  private paletteTexture: WebGLTexture;
+  private palette = new Uint8Array(PALETTE_WIDTH * 2 * 4);
+  private uniforms: Record<string, WebGLUniformLocation | null> = {};
+  private mode: MapMode = 'political';
+
+  constructor(private canvas: HTMLCanvasElement, private data: LoadedWorld) {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    if (!gl) throw new Error('This browser does not support WebGL2, which the map needs.');
+    this.gl = gl;
+    const { world, ids } = data;
+    if (world.provinces.length >= PALETTE_WIDTH) throw new Error('Too many provinces for the palette');
+    if (Math.max(world.width, world.height) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) {
+      throw new Error('This graphics card cannot hold the map image.');
+    }
+
+    this.program = link(gl, VERTEX, FRAGMENT);
+    gl.useProgram(this.program);
+    for (const name of ['u_ids', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover']) {
+      this.uniforms[name] = gl.getUniformLocation(this.program, name);
+    }
+
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(this.program, 'a_pos');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16UI, world.width, world.height, 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, ids);
+    nearest(gl);
+
+    gl.activeTexture(gl.TEXTURE1);
+    this.paletteTexture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
+    nearest(gl);
+
+    gl.uniform1i(this.uniforms.u_ids!, 0);
+    gl.uniform1i(this.uniforms.u_palette!, 1);
+    gl.uniform2i(this.uniforms.u_size!, world.width, world.height);
+    this.setMode('political');
+  }
+
+  setMode(mode: MapMode): void {
+    this.mode = mode;
+    const { world, stateIndexOf, countryIndexOf } = this.data;
+    const pal = this.palette;
+    for (const province of world.provinces) {
+      const id = province.id;
+      const s = stateIndexOf[id]!;
+      const c = countryIndexOf[id]!;
+      const [r, g, b] = world.countries[c]!.colour;
+      // Vary the country's colour a little per state or province so they can be told apart.
+      let shade = 1;
+      if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
+      if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
+      const o = id * 4;
+      pal[o] = soften(r * shade);
+      pal[o + 1] = soften(g * shade);
+      pal[o + 2] = soften(b * shade);
+      pal[o + 3] = 255;
+      const m = (PALETTE_WIDTH + id) * 4;
+      pal[m] = s & 255;
+      pal[m + 1] = s >> 8;
+      pal[m + 2] = c;
+      pal[m + 3] = 255;
+    }
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+  }
+
+  getMode(): MapMode {
+    return this.mode;
+  }
+
+  draw(view: MapView, selected: number, hover: number): void {
+    const gl = this.gl;
+    const canvas = this.canvas;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(this.uniforms.u_res!, w, h);
+    gl.uniform2f(this.uniforms.u_centre!, view.cx, view.cy);
+    gl.uniform1f(this.uniforms.u_scale!, view.zoom * dpr);
+    gl.uniform1f(this.uniforms.u_dpr!, dpr);
+    gl.uniform1i(this.uniforms.u_selected!, selected);
+    gl.uniform1i(this.uniforms.u_hover!, hover);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+}
+
+function nearest(gl: WebGL2RenderingContext): void {
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+
+function link(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+  const program = gl.createProgram()!;
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(`Map shader failed: ${gl.getShaderInfoLog(shader)}`);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`Map shader failed: ${gl.getProgramInfoLog(program)}`);
+  return program;
+}
+
+/** Mutes raw colours towards a printed-map look. */
+function soften(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value * 0.66 + 52)));
+}
+
+function hash(n: number): number {
+  let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  return (x ^ (x >>> 16)) >>> 0;
+}

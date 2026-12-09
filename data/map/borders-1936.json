@@ -1,0 +1,61 @@
+{
+  "note": "Maps modern regions (Natural Earth admin-1) to the country that held them on 1 January 1936. First pass for Europe and the Soviet Union. Borders follow modern regional lines, so they are approximate where a 1936 border cut through a modern region.",
+  "sources": [
+    "Treaty settlements in force on 1 January 1936: Versailles (1919), Saint-Germain (1919), Trianon (1920), Neuilly (1919), Riga (1921), Rapallo (1920), Rome (1924), Craiova had not yet happened (1940).",
+    "General reference: Magocsi, Historical Atlas of Central Europe (2002), maps of the interwar period.",
+    "Checked against the open reference datasets historical-basemaps and CShapes 2.0 by eye only; no data copied from them."
+  ],
+  "knownGaps": [
+    "Free City of Danzig is shown as part of Poland.",
+    "Finland lacks the Karelian Isthmus, Ladoga Karelia and Petsamo, which sit inside modern Russian regions.",
+    "Polish and German lands are split along modern voivodeship lines: the Polish Corridor is too wide and eastern Upper Silesia too large.",
+    "The Italian Dodecanese and Zara are shown as Greek and Yugoslav.",
+    "Southern Sakhalin (Japanese) is shown as Soviet.",
+    "Southern Bessarabia (Romanian) inside the modern Odessa region is shown as Soviet.",
+    "Outside Europe and the Soviet Union, borders are still modern (colonial empires are not yet drawn)."
+  ],
+  "names": {
+    "SUN": "Soviet Union",
+    "CSK": "Czechoslovakia",
+    "YUG": "Yugoslavia",
+    "TAN": "Tannu Tuva",
+    "IRL": "Ireland",
+    "DEU": "Germany"
+  },
+  "stateNames": {
+    "Warmian-Masurian Voivodeship": "East Prussia", "Kaliningrad": "Königsberg", "Lower Silesian Voivodeship": "Lower Silesia",
+    "Opole Voivodeship": "Upper Silesia", "West Pomeranian Voivodeship": "Pomerania", "Lubusz Voivodeship": "Neumark",
+    "Pomeranian Voivodeship": "Pomerelia", "Lviv": "Lwów", "Vilnius": "Wilno", "Brest": "Polesie", "Grodno": "Białystok-Grodno",
+    "Volyn": "Volhynia", "Ivano-Frankivsk": "Stanisławów", "Ternopil": "Tarnopol", "Rivne": "Równe",
+    "Zakarpattia": "Subcarpathian Ruthenia", "Chernivtsi": "Bukovina", "Saint Petersburg": "Leningrad", "Volgograd": "Stalingrad",
+    "Istria": "Istria", "Dobrich": "Southern Dobruja", "Hatay": "Alexandretta"
+  },
+  "countries": {
+    "RUS": "SUN", "UKR": "SUN", "BLR": "SUN", "KAZ": "SUN", "UZB": "SUN", "TKM": "SUN", "KGZ": "SUN", "TJK": "SUN",
+    "GEO": "SUN", "ARM": "SUN", "AZE": "SUN",
+    "CZE": "CSK", "SVK": "CSK",
+    "SRB": "YUG", "HRV": "YUG", "SVN": "YUG", "BIH": "YUG", "MNE": "YUG", "MKD": "YUG", "KOS": "YUG",
+    "MDA": "ROU",
+    "ALD": "FIN", "CYN": "CYP"
+  },
+  "regions": {
+    "RUS": { "Kaliningrad": "DEU", "Tuva Republic": "TAN" },
+    "UKR": { "Lviv": "POL", "Ivano-Frankivsk": "POL", "Ternopil": "POL", "Volyn": "POL", "Rivne": "POL", "Zakarpattia": "CSK", "Chernivtsi": "ROU" },
+    "BLR": { "Brest": "POL", "Grodno": "POL" },
+    "LTU": { "Vilnius": "POL" },
+    "POL": {
+      "Lower Silesian Voivodeship": "DEU", "Opole Voivodeship": "DEU", "Lubusz Voivodeship": "DEU",
+      "West Pomeranian Voivodeship": "DEU", "Warmian-Masurian Voivodeship": "DEU"
+    },
+    "MDA": { "Transnistria": "SUN", "Camenca": "SUN", "Grigoriopol": "SUN" },
+    "BGR": { "Dobrich": "ROU", "Silistra": "ROU" },
+    "HRV": { "Istria": "ITA" },
+    "SVN": {
+      "Piran": "ITA", "Koper": "ITA", "Izola": "ITA", "Sežana": "ITA", "Hrpelje-Kozina": "ITA", "Divača": "ITA", "Komen": "ITA",
+      "Miren–Kostanjevica": "ITA", "Šempeter–Vrtojba": "ITA", "Nova Gorica": "ITA", "Brda": "ITA", "Kanal ob Soči": "ITA",
+      "Tolmin": "ITA", "Kobarid": "ITA", "Bovec": "ITA", "Cerkno": "ITA", "Idrija": "ITA", "Ajdovščina": "ITA", "Vipava": "ITA",
+      "Postojna": "ITA", "Pivka": "ITA", "Ilirska Bistrica": "ITA"
+    },
+    "TUR": { "Hatay": "SYR" }
+  }
+}

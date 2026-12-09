@@ -1,0 +1,115 @@
+import type { WorldMap } from '../../sim';
+
+export interface LoadedWorld {
+  world: WorldMap;
+  /** Province ID of every map grid cell. 0 is sea. */
+  ids: Uint16Array;
+  /** For each province ID: index of its state and country in the world lists. */
+  stateIndexOf: Uint16Array;
+  countryIndexOf: Uint16Array;
+  labels: CountryLabel[];
+}
+
+export interface CountryLabel {
+  name: string;
+  x: number;
+  y: number;
+  /** Rough width of the country's main body, in map grid cells. */
+  span: number;
+}
+
+const base = import.meta.env.BASE_URL;
+
+export async function loadWorld(): Promise<LoadedWorld> {
+  const [world, ids] = await Promise.all([
+    fetch(`${base}map/world.json`).then((r) => {
+      if (!r.ok) throw new Error(`world.json: ${r.status}`);
+      return r.json() as Promise<WorldMap>;
+    }),
+    loadIds(`${base}map/provinces.png`),
+  ]);
+  if (ids.length !== world.width * world.height) throw new Error('Map image and map data do not match in size');
+
+  const stateIndex: Record<string, number> = {};
+  world.states.forEach((s, i) => (stateIndex[s.id] = i));
+  const countryIndex: Record<string, number> = {};
+  world.countries.forEach((c, i) => (countryIndex[c.id] = i));
+
+  const count = world.provinces.length + 1;
+  const stateIndexOf = new Uint16Array(count);
+  const countryIndexOf = new Uint16Array(count);
+  for (const p of world.provinces) {
+    const s = stateIndex[p.state] ?? 0;
+    stateIndexOf[p.id] = s;
+    countryIndexOf[p.id] = countryIndex[world.states[s]!.country] ?? 0;
+  }
+  return { world, ids, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
+}
+
+async function loadIds(url: string): Promise<Uint16Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`provinces.png: ${response.status}`);
+  // The image stores numbers, not colours, so the browser must not adjust it.
+  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const ids = new Uint16Array(canvas.width * canvas.height);
+  for (let i = 0; i < ids.length; i++) ids[i] = rgba[i * 4]! | (rgba[i * 4 + 1]! << 8);
+  return ids;
+}
+
+/** One name per country, placed on the middle of its largest connected landmass. */
+function buildLabels(world: WorldMap, countryIndexOf: Uint16Array): CountryLabel[] {
+  const provinces = world.provinces;
+  const seen = new Uint8Array(provinces.length + 1);
+  const best: ({ area: number; members: number[] } | undefined)[] = world.countries.map(() => undefined);
+  for (const start of provinces) {
+    if (seen[start.id]) continue;
+    const country = countryIndexOf[start.id]!;
+    const members: number[] = [];
+    let area = 0;
+    const queue = [start.id];
+    seen[start.id] = 1;
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      const p = provinces[id - 1]!;
+      members.push(id);
+      area += p.area;
+      for (const n of p.neighbours) {
+        if (!seen[n] && countryIndexOf[n] === country) {
+          seen[n] = 1;
+          queue.push(n);
+        }
+      }
+    }
+    const current = best[country];
+    if (!current || area > current.area) best[country] = { area, members };
+  }
+  const labels: CountryLabel[] = [];
+  best.forEach((body, i) => {
+    if (!body) return;
+    let sx = 0, sy = 0, minX = Infinity, maxX = -Infinity;
+    for (const id of body.members) {
+      const p = provinces[id - 1]!;
+      sx += p.x * p.area;
+      sy += p.y * p.area;
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+    }
+    const cx = sx / body.area, cy = sy / body.area;
+    // Snap to the nearest province centre so the name never sits in the sea.
+    let nearest = provinces[body.members[0]! - 1]!;
+    let nearestDist = Infinity;
+    for (const id of body.members) {
+      const p = provinces[id - 1]!;
+      const d = (p.x - cx) ** 2 + (p.y - cy) ** 2;
+      if (d < nearestDist) { nearestDist = d; nearest = p; }
+    }
+    const span = Math.max(maxX - minX, Math.sqrt(body.area));
+    labels.push({ name: world.countries[i]!.name, x: (nearest.x + cx) / 2, y: (nearest.y + cy) / 2, span });
+  });
+  return labels;
+}

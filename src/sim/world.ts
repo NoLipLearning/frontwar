@@ -1,0 +1,86 @@
+/**
+ * The world map as static data: countries, states, provinces and which provinces touch.
+ * It is loaded once and never changes during a game, so it is not part of GameState.
+ */
+export type ProvinceId = number;
+export type StateId = string;
+
+export interface WorldCountry {
+  id: string;
+  name: string;
+  colour: [number, number, number];
+}
+
+export interface WorldState {
+  id: StateId;
+  name: string;
+  country: string;
+  provinces: ProvinceId[];
+}
+
+export interface WorldProvince {
+  id: ProvinceId;
+  state: StateId;
+  /** Centre of the province on the map grid. */
+  x: number;
+  y: number;
+  /** Size in map grid cells. */
+  area: number;
+  coastal: boolean;
+  neighbours: ProvinceId[];
+}
+
+export interface WorldMap {
+  note: string;
+  /** Which year's borders the data shows. */
+  borders: string;
+  width: number;
+  height: number;
+  projection: { type: string; latTop: number };
+  countries: WorldCountry[];
+  states: WorldState[];
+  provinces: WorldProvince[];
+}
+
+/** Checks the map data for mistakes. Returns a list of problems, empty when the map is sound. */
+export function validateWorld(world: WorldMap): string[] {
+  const problems: string[] = [];
+  const countryIds: Record<string, true> = {};
+  for (const country of world.countries) {
+    if (countryIds[country.id]) problems.push(`Country ${country.id} appears twice`);
+    countryIds[country.id] = true;
+  }
+  const stateById: Record<string, WorldState> = {};
+  for (const state of world.states) {
+    if (stateById[state.id]) problems.push(`State ${state.id} appears twice`);
+    stateById[state.id] = state;
+    if (!countryIds[state.country]) problems.push(`State ${state.id} belongs to unknown country ${state.country}`);
+    if (state.provinces.length === 0) problems.push(`State ${state.id} has no provinces`);
+  }
+  const provinceById: Record<number, WorldProvince> = {};
+  world.provinces.forEach((province, index) => {
+    if (province.id !== index + 1) problems.push(`Province at position ${index} has ID ${province.id}, expected ${index + 1}`);
+    provinceById[province.id] = province;
+    const state = stateById[province.state];
+    if (!state) problems.push(`Province ${province.id} belongs to unknown state ${province.state}`);
+    else if (!state.provinces.includes(province.id)) problems.push(`State ${state.id} does not list its province ${province.id}`);
+    if (province.x < 0 || province.x >= world.width || province.y < 0 || province.y >= world.height) {
+      problems.push(`Province ${province.id} has its centre off the map`);
+    }
+    if (province.area <= 0) problems.push(`Province ${province.id} has no area`);
+  });
+  for (const state of world.states) {
+    for (const id of state.provinces) {
+      if (provinceById[id]?.state !== state.id) problems.push(`State ${state.id} lists province ${id}, which is not in it`);
+    }
+  }
+  for (const province of world.provinces) {
+    for (const other of province.neighbours) {
+      const neighbour = provinceById[other];
+      if (!neighbour) problems.push(`Province ${province.id} touches unknown province ${other}`);
+      else if (!neighbour.neighbours.includes(province.id)) problems.push(`Province ${province.id} touches ${other} but not the other way round`);
+      if (other === province.id) problems.push(`Province ${province.id} touches itself`);
+    }
+  }
+  return problems;
+}

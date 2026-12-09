@@ -12,9 +12,9 @@ function newSession(): GameSession {
       seed: 1936,
       countries: [
         { id: 'FRA', name: 'France' },
-        { id: 'GER', name: 'Germany' },
+        { id: 'DEU', name: 'Germany' },
         { id: 'POL', name: 'Poland' },
-        { id: 'SOV', name: 'Soviet Union' },
+        { id: 'SUN', name: 'Soviet Union' },
       ],
     }),
   );

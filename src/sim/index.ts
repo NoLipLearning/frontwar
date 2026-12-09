@@ -6,3 +6,4 @@ export * from './save';
 export * from './session';
 export * from './state';
 export * from './tick';
+export * from './world';

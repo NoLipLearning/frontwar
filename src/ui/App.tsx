@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
 import { MILLI, dateFromHour, formatDate, sortedIds } from '../sim';
+import { t } from './lang/en';
+import { MapCanvas } from './map/MapCanvas';
+import type { LoadedWorld } from './map/loadWorld';
+import type { MapMode } from './map/renderer';
 import { SPEED_HOURS_PER_SECOND, useGame } from './useGame';
+
+const MODES: MapMode[] = ['political', 'states', 'provinces'];
 
 export function App() {
   const game = useGame();
   const [notice, setNotice] = useState('');
+  const [mode, setMode] = useState<MapMode>('political');
+  const [selected, setSelected] = useState(0);
+  const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -13,6 +22,8 @@ export function App() {
         game.setSpeed(game.speed === 0 ? 3 : 0);
       } else if (/^Digit[1-5]$/.test(e.code)) {
         game.setSpeed(Number(e.code.slice(5)));
+      } else if (e.code === 'Escape') {
+        setSelected(0);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -24,75 +35,113 @@ export function App() {
     setTimeout(() => setNotice(''), 2500);
   };
 
+  const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
+  const state = province && loaded ? loaded.world.states[loaded.stateIndexOf[province.id]!] : undefined;
+  const country = province && loaded ? loaded.world.countries[loaded.countryIndexOf[province.id]!] : undefined;
+
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">FRONTWAR</div>
         <div className="date" data-testid="date">{formatDate(dateFromHour(game.state.hour))}</div>
         <div className="speed" role="group" aria-label="Game speed">
-          <button className={game.speed === 0 ? 'active' : ''} onClick={() => game.setSpeed(0)} title="Pause (Space)">
-            Pause
+          <button className={game.speed === 0 ? 'active' : ''} onClick={() => game.setSpeed(0)} title={t('app.pauseHint')}>
+            {t('app.pause')}
           </button>
           {SPEED_HOURS_PER_SECOND.slice(1).map((_, i) => (
             <button
               key={i + 1}
               className={game.speed === i + 1 ? 'active' : ''}
               onClick={() => game.setSpeed(i + 1)}
-              title={`Speed ${i + 1} (key ${i + 1})`}
+              title={t('app.speedHint', { n: i + 1 })}
             >
               {i + 1}
             </button>
           ))}
         </div>
+        <div className="modes" role="group" aria-label={t('map.mode')}>
+          {MODES.map((m) => (
+            <button key={m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)}>
+              {t(`map.mode.${m}`)}
+            </button>
+          ))}
+        </div>
         <div className="actions">
-          <button onClick={() => { game.save(); flash('Game saved'); }}>Save</button>
-          <button onClick={() => flash(game.load() ? 'Game loaded' : 'No save found')}>Load</button>
-          <button onClick={() => { game.restart(); flash('New game started'); }}>New game</button>
+          <button onClick={() => { game.save(); flash(t('app.saved')); }}>{t('app.save')}</button>
+          <button onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
+          <button onClick={() => { game.restart(); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
         </div>
       </header>
 
       <main className="content">
-        <section className="panel">
-          <h1>Milestone 0: foundations</h1>
-          <p>
-            The map arrives in milestone 1. This screen shows the foundations working: the game clock, daily rules,
-            commands, saving and loading, and the state fingerprint that will keep multiplayer in sync.
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Country</th>
-                <th className="num">Mandate</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedIds(game.state.countries).map((id) => {
-                const country = game.state.countries[id]!;
-                return (
-                  <tr key={id}>
-                    <td>{country.name}</td>
-                    <td className="num">{(country.mandateMilli / MILLI).toFixed(1)}</td>
-                    <td>
-                      <button
-                        disabled={country.mandateMilli < 10 * MILLI}
-                        onClick={() =>
-                          game.issue({ type: 'country.spendMandate', country: id, amountMilli: 10 * MILLI, reason: 'Test spend' })
-                        }
-                      >
-                        Spend 10
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="fingerprint">
-            State fingerprint: <code data-testid="fingerprint">{game.fingerprint}</code>
-          </p>
-          <p className="hint">Space pauses and resumes. Keys 1 to 5 set the speed.</p>
-        </section>
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={setLoaded} />
+
+        <aside className="side">
+          <section className="panel" data-testid="province-panel">
+            {province && state && country ? (
+              <>
+                <div className="swatch" style={{ background: `rgb(${country.colour.join(',')})` }} />
+                <h1>{state.name}</h1>
+                <p className="sub">{t('province.title', { id: province.id })}</p>
+                <dl>
+                  <dt>{t('province.country')}</dt>
+                  <dd data-testid="province-country">{country.name}</dd>
+                  <dt>{t('province.state')}</dt>
+                  <dd>{state.name} <span className="muted">({state.id})</span></dd>
+                  <dt>{t('province.stateSize')}</dt>
+                  <dd>{t('province.stateProvinces', { n: state.provinces.length })}</dd>
+                  <dt>{t('province.coast')}</dt>
+                  <dd>{province.coastal ? t('province.coastal') : t('province.inland')}</dd>
+                  <dt>{t('province.neighbours')}</dt>
+                  <dd>{t('province.neighbourCount', { n: province.neighbours.length })}</dd>
+                </dl>
+              </>
+            ) : (
+              <>
+                <p>{t('province.none')}</p>
+                <p className="hint">{t('map.hint')}</p>
+                <p className="hint">{t('map.placeholderBorders')}</p>
+              </>
+            )}
+          </section>
+
+          <details className="panel debug">
+            <summary>{t('debug.title')}</summary>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('debug.country')}</th>
+                  <th className="num">{t('debug.mandate')}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedIds(game.state.countries).map((id) => {
+                  const c = game.state.countries[id]!;
+                  return (
+                    <tr key={id}>
+                      <td>{c.name}</td>
+                      <td className="num">{(c.mandateMilli / MILLI).toFixed(1)}</td>
+                      <td>
+                        <button
+                          disabled={c.mandateMilli < 10 * MILLI}
+                          onClick={() =>
+                            game.issue({ type: 'country.spendMandate', country: id, amountMilli: 10 * MILLI, reason: t('debug.spendReason') })
+                          }
+                        >
+                          {t('debug.spend')}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="fingerprint">
+              {t('debug.fingerprint')}: <code data-testid="fingerprint">{game.fingerprint}</code>
+            </p>
+          </details>
+        </aside>
       </main>
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>
