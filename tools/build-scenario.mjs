@@ -1,0 +1,490 @@
+// Builds the 1936 starting scenario from the historical figures in data/history.
+//
+//   node tools/build-scenario.mjs
+//
+// Output: public/scenario/1936.json  countries and what every state starts with.
+//
+// How history becomes game numbers (all of it is in this file so it can be checked):
+//
+// 1. A country's industry is its population times its income per person above a
+//    subsistence level. Income below that level is taken to be farming for food,
+//    which builds nothing.
+// 2. One Workshop stands for a fixed amount of that industrial income.
+// 3. A country's Workshops are spread over its states in proportion to built-up
+//    land, with a small share by land area so that no region is empty by rule.
+//    The source for built-up land is modern, so this split is an estimate until
+//    regional 1936 figures are compiled.
+//
+// 4. A tenth of each country's industry starts as Arsenals, placed in its most
+//    industrial states. This is a placeholder, the same for every country.
+//
+// 5. Armies. A country's army personnel (League of Nations Armaments Year-Book 1936, as
+//    reported in the press) is divided by the size of one division to give its number
+//    of formations. Where only a total for all services is known, 85% is taken as army.
+//    Where there is no figure at all, 0.4% of the population is assumed to be under
+//    arms, capped at 30 formations, and the country is marked as an estimate. Armoured
+//    formations come from data/history/formations_1936.csv; the rest are infantry.
+//    Formations are spread over a country's states in proportion to industry.
+//
+// 6. Air forces. A country's starting aircraft is, in order of preference: a first-line total
+//    dated 1935 or later in air_forces_1936.csv; the first aircraft figure in
+//    armed_forces_1936.csv; an older first-line total; or, where only air personnel is known,
+//    one aircraft for every 9 men (Japan's ratio; an estimate). Poland's and Czechoslovakia's
+//    totals are from 1939 and 1938, the nearest on record.
+//    Roles on record are folded into the game's three types: fighters; bombers (bomber,
+//    transport bomber, torpedo bomber, naval); close support (dive bomber, attack, army
+//    co-operation, reconnaissance). Where the record gives squadrons and not aircraft, the
+//    shares of squadrons are used. A part the record leaves open goes to the types it does not
+//    count. Every country with no roles on record is split 35% fighters, 30% close support, 35% bombers: an estimate near
+//    the average of the countries that do have a split. Aircraft are grouped in wings of 100.
+//    Airfields come from airfields_1936.csv, each in the state where it lies, and a country's
+//    wings go to its fields by role where the record gives one. A country with no airfield on
+//    record gets one in its capital's state and its most industrial states (an estimate).
+//
+// Countries with no figure in data/history get one Workshop and are marked as
+// placeholders in the output.
+
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const SUBSISTENCE_USD = 900;             // income per person that builds no industry (2011 international dollars)
+const USD_PER_WORKSHOP = 6_500_000_000;  // industrial income one Workshop stands for
+const USD_1990_TO_2011 = 1.57;           // price-level bridge, from countries present in both sources
+const AREA_SHARE = 0.05;                 // part of a country's industry spread by land area rather than built-up land
+const MAX_SLOTS = 30;
+// Share of a country's industry that starts as Arsenals. A flat placeholder: it will be replaced
+// by each country's 1936 military spending share once that is compiled in data/history.
+const ARSENAL_SHARE = 0.1;
+const MEN_PER_FORMATION = 15_000;        // army personnel one starting formation stands for
+const ARMY_SHARE_OF_ALL_SERVICES = 0.85;
+const ASSUMED_ARMY_SHARE_OF_PEOPLE = 0.004;
+const MAX_ASSUMED_FORMATIONS = 30;
+const MIN_ESTIMATED_CONVOYS = 3;         // least given to a country with a port but no merchant fleet on record
+const GRT_PER_CONVOY = 25_000;           // merchant tonnage one convoy stands for
+const HEAVY_SHARE_OF_CRUISERS = 1 / 3;   // where the source does not split cruisers into heavy and light
+const MEN_PER_AIRCRAFT = 9;               // where only air personnel is on record (Japan: 9,122 men, 1,025 aircraft)
+const AIR_SHARES = [['fighter', 0.35], ['close_support', 0.3], ['bomber', 0.35]]; // where no split by role is on record
+const AIR_ROLE_TO_TYPE = { fighter: 'fighter', bomber: 'bomber', transport_bomber: 'bomber', torpedo_bomber: 'bomber', naval: 'bomber', dive_bomber: 'close_support', attack: 'close_support', army_cooperation: 'close_support', reconnaissance: 'close_support' };
+const AIRCRAFT_PER_AIRFIELD = 400;       // one starting airfield for this many aircraft
+const BASE_MAX_DISTANCE_PX = 60;         // a naval base further than this from any coast province is left out
+
+function readCsv(name) {
+  const [header, ...lines] = readFileSync(join(ROOT, 'data', 'history', name), 'utf8').trim().split(/\r?\n/);
+  const keys = splitCsvLine(header);
+  return lines.map((line) => Object.fromEntries(splitCsvLine(line).map((v, i) => [keys[i], v])));
+}
+function splitCsvLine(line) {
+  const out = [];
+  let cur = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') quoted = false; else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+const world = JSON.parse(readFileSync(join(ROOT, 'public', 'map', 'world.json'), 'utf8'));
+
+// Population in thousands: the whole-country row, plus regions listed separately from it.
+const population = new Map();
+const wholeRows = new Set();
+for (const row of readCsv('population_1936.csv')) {
+  const value = Number(row.population_thousands);
+  if (!value) continue;
+  if (row.region === '') { population.set(row.country_id, (population.get(row.country_id) ?? 0) + value); wholeRows.add(row.country_id); }
+}
+// Germany's census row leaves out the Saar, returned in 1935 and listed on its own.
+for (const row of readCsv('population_1936.csv')) {
+  if (row.country_id === 'DEU' && row.region === 'Saar') population.set('DEU', population.get('DEU') + Number(row.population_thousands));
+}
+
+// Income per person in 2011 dollars, and where the figure came from.
+const income = new Map();
+for (const row of readCsv('industry_1936.csv')) {
+  const direct = Number(row.gdp_per_capita_1936_intl_usd_2011);
+  if (direct) { income.set(row.country_id, { usd: direct, basis: 'Maddison Project 2023, 1936' }); continue; }
+  const gdp = Number(row.gdp_1938_billion_intl_usd_1990);
+  const people = Number(row.population_1938_millions) || (population.get(row.country_id) ?? 0) / 1000;
+  if (gdp && people) {
+    income.set(row.country_id, { usd: Math.round((gdp * 1000 / people) * USD_1990_TO_2011), basis: 'Harrison 1998 (1938), converted to 2011 prices' });
+  }
+}
+
+// Yearly raw material output in thousand tonnes. Lignite counts at two ninths of hard coal,
+// the usual heat-value conversion. Countries with no steel figure yet have none.
+const LIGNITE_AS_COAL = 2 / 9;
+const resourceOutput = new Map();
+for (const row of readCsv('resources_1936.csv')) {
+  if (row.region !== '') continue;
+  const out = {
+    coal: Math.round(Number(row.coal_kt || 0) + Number(row.lignite_kt || 0) * LIGNITE_AS_COAL),
+    oil: Math.round(Number(row.crude_oil_kt || 0)),
+    steel: Math.round(Number(row.steel_kt || 0)),
+  };
+  resourceOutput.set(row.country_id, out);
+}
+
+const tier = (usd) => (usd >= 5500 ? 4 : usd >= 3000 ? 3 : usd >= 1500 ? 2 : 1);
+
+const statesOf = new Map();
+for (const s of world.states) {
+  if (!statesOf.has(s.country)) statesOf.set(s.country, []);
+  statesOf.get(s.country).push(s);
+}
+const provinceArea = new Map(world.provinces.map((p) => [p.id, p.area]));
+
+const countries = [];
+const states = [];
+for (const country of world.countries) {
+  const people = population.get(country.id);
+  const pay = income.get(country.id);
+  const known = Boolean(people && pay);
+  const workshops = known ? Math.max(1, Math.round((people * 1000 * Math.max(0, pay.usd - SUBSISTENCE_USD)) / USD_PER_WORKSHOP)) : 1;
+  const infrastructure = known ? tier(pay.usd) : 1;
+  countries.push({
+    id: country.id,
+    name: country.name,
+    populationThousands: people ?? null,
+    incomePerPersonUsd: pay?.usd ?? null,
+    workshops: workshops - (workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0),
+    arsenals: workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0,
+    basis: known ? `League of Nations Statistical Year-Book (population); ${pay.basis} (income)` : 'placeholder: no figure compiled yet',
+  });
+
+  // Spread the Workshops over the states with the largest-remainder method.
+  const list = statesOf.get(country.id) ?? [];
+  const area = list.map((s) => s.provinces.reduce((sum, id) => sum + provinceArea.get(id), 0));
+  const totalArea = area.reduce((a, b) => a + b, 0) || 1;
+  const totalBuilt = list.reduce((a, s) => a + s.builtUp, 0);
+  const weight = list.map((s, i) => (totalBuilt > 0 ? (1 - AREA_SHARE) * (s.builtUp / totalBuilt) + AREA_SHARE * (area[i] / totalArea) : area[i] / totalArea));
+  const exact = weight.map((w) => w * workshops);
+  const given = exact.map(Math.floor);
+  let left = workshops - given.reduce((a, b) => a + b, 0);
+  const order = exact.map((v, i) => i).sort((a, b) => (exact[b] - given[b]) - (exact[a] - given[a]) || (list[a].id < list[b].id ? -1 : 1));
+  for (const i of order) { if (left <= 0) break; given[i]++; left--; }
+  // Arsenals go one at a time to the states with the most industry left.
+  let arsenalsLeft = workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0;
+  const arsenals = given.map(() => 0);
+  while (arsenalsLeft > 0) {
+    let best = 0;
+    for (let i = 1; i < given.length; i++) {
+      if (given[i] - arsenals[i] * 9 > given[best] - arsenals[best] * 9) best = i;
+    }
+    if (given[best] <= 0) break;
+    given[best]--; arsenals[best]++; arsenalsLeft--;
+  }
+  // Raw materials are spread over the states by their industry. An estimate until deposits are mapped.
+  const yearly = resourceOutput.get(country.id) ?? {};
+  const industry = given.map((w, i) => w + arsenals[i]);
+  const industryTotal = industry.reduce((a, b) => a + b, 0) || 1;
+  const biggest = industry.indexOf(Math.max(...industry));
+  const resources = list.map(() => ({}));
+  for (const [resource, amount] of Object.entries(yearly)) {
+    if (!amount) continue;
+    let handed = 0;
+    list.forEach((s, i) => {
+      const part = Math.floor((amount * industry[i]) / industryTotal);
+      if (part > 0) resources[i][resource] = part;
+      handed += part;
+    });
+    if (list.length > 0 && amount - handed > 0) resources[biggest][resource] = (resources[biggest][resource] ?? 0) + amount - handed;
+  }
+  list.forEach((s, i) => {
+    states.push({
+      id: s.id,
+      owner: country.id,
+      workshops: given[i],
+      arsenals: arsenals[i],
+      resources: resources[i],
+      infrastructure,
+      slots: Math.min(MAX_SLOTS, Math.ceil((given[i] + arsenals[i]) * 1.5) + 3),
+    });
+  });
+}
+states.sort((a, b) => (a.id < b.id ? -1 : 1));
+
+// Armies.
+const armyMen = new Map(), armyBasis = new Map();
+for (const row of readCsv('armed_forces_1936.csv')) {
+  if (row.measure !== 'personnel' || armyMen.has(row.country_id)) continue;
+  if (row.branch === 'army') { armyMen.set(row.country_id, Number(row.value)); armyBasis.set(row.country_id, row.source_id); }
+  else if (row.branch === 'all') { armyMen.set(row.country_id, Math.round(Number(row.value) * ARMY_SHARE_OF_ALL_SERVICES)); armyBasis.set(row.country_id, row.source_id); }
+}
+const special = new Map();
+for (const row of readCsv('formations_1936.csv')) {
+  if (!special.has(row.country_id)) special.set(row.country_id, []);
+  special.get(row.country_id).push([row.formation, Number(row.count)]);
+}
+const provincesOfState = new Map(world.states.map((s) => [s.id, [...s.provinces].sort((a, b) => a - b)]));
+const units = [];
+for (const country of countries) {
+  let total;
+  if (armyMen.has(country.id)) {
+    total = Math.max(1, Math.round(armyMen.get(country.id) / MEN_PER_FORMATION));
+    country.armyBasis = armyBasis.get(country.id);
+  } else if (country.populationThousands) {
+    total = Math.min(MAX_ASSUMED_FORMATIONS, Math.max(1, Math.round((country.populationThousands * 1000 * ASSUMED_ARMY_SHARE_OF_PEOPLE) / MEN_PER_FORMATION)));
+    country.armyBasis = 'estimate';
+  } else {
+    total = 0;
+    country.armyBasis = 'none';
+  }
+  country.formations = total;
+  const mine = states.filter((s) => s.owner === country.id);
+  if (total === 0 || mine.length === 0) { country.formations = 0; continue; }
+  // Spread over states by industry, largest remainders first, ties by state ID.
+  const weights = mine.map((s) => s.workshops + s.arsenals + 1);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const exact = weights.map((w) => (total * w) / sum);
+  const counts = exact.map(Math.floor);
+  const order = mine.map((_, i) => i).sort((a, b) => (exact[b] - counts[b]) - (exact[a] - counts[a]) || (mine[a].id < mine[b].id ? -1 : 1));
+  for (let k = 0, left = total - counts.reduce((a, b) => a + b, 0); left > 0; k++, left--) counts[order[k % order.length]]++;
+  const kinds = [];
+  for (const [formation, count] of special.get(country.id) ?? []) for (let i = 0; i < count && kinds.length < total; i++) kinds.push(formation);
+  while (kinds.length < total) kinds.push('infantry');
+  let next = 0;
+  mine.forEach((s, i) => {
+    const provinces = provincesOfState.get(s.id);
+    for (let n = 0; n < counts[i]; n++) units.push({ owner: country.id, formation: kinds[next++], province: provinces[n % provinces.length] });
+  });
+}
+
+// Navies. Ships that are built, by class, from navy_1936.csv. Ships still building arrive with Shipyards.
+// Where the source gives one cruiser figure, a third are taken as heavy (an estimate).
+const navyRules = JSON.parse(readFileSync(join(ROOT, 'data', 'rules', 'navy.json'), 'utf8'));
+const miller = (latDeg) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (latDeg * Math.PI) / 180));
+const projX = (lon) => ((lon + 180) / 360) * world.width;
+const projY = (lat) => (miller(world.projection.latTop) - miller(lat)) * (world.width / (2 * Math.PI));
+const ownerOfState = new Map(states.map((s) => [s.id, s.owner]));
+const coast = world.provinces.filter((p) => p.coastal && p.sea > 0);
+const navalBases = [];
+const baseAt = new Set();
+for (const row of readCsv('naval_bases_1936.csv')) {
+  const x = projX(Number(row.lon)), y = projY(Number(row.lat));
+  // Nearest free coast province, and for preference one on the ground of the base's own country.
+  let best, bestD = Infinity;
+  for (const own of [true, false]) {
+    for (const p of coast) {
+      if (baseAt.has(p.id) || (own && ownerOfState.get(p.state) !== row.country_id)) continue;
+      const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d < bestD || (d === bestD && p.id < best.id)) { best = p; bestD = d; }
+    }
+    if (best && Math.sqrt(bestD) <= BASE_MAX_DISTANCE_PX) break;
+    if (own) { best = undefined; bestD = Infinity; }
+  }
+  if (!best || Math.sqrt(bestD) > BASE_MAX_DISTANCE_PX) { console.warn(`  Naval base left out: ${row.base_name_1936}`); continue; }
+  baseAt.add(best.id);
+  navalBases.push({ province: best.id, name: row.base_name_1936, level: navyRules.baseLevels[row.kind] ?? 1, owner: ownerOfState.get(best.state) });
+}
+navalBases.sort((a, b) => a.province - b.province);
+const ships = new Map();
+for (const row of readCsv('navy_1936.csv')) {
+  const built = Number(row.built) || 0;
+  if (!ships.has(row.country_id)) ships.set(row.country_id, {});
+  const mine = ships.get(row.country_id);
+  const add = (kind, n) => { if (n > 0) mine[kind] = (mine[kind] ?? 0) + n; };
+  if (row.ship_class === 'cruiser') {
+    const heavy = Math.round(built * HEAVY_SHARE_OF_CRUISERS);
+    add('heavy_cruiser', heavy);
+    add('light_cruiser', built - heavy);
+  } else if (navyRules.classes[row.ship_class]) add(row.ship_class, built);
+  else throw new Error(`Unknown ship class ${row.ship_class}`);
+}
+// Each navy is spread evenly over the bases on its own ground, one fleet to a base.
+const fleets = [];
+for (const [owner, mine] of [...ships].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+  const bases = navalBases.filter((b) => b.owner === owner);
+  if (bases.length === 0) { console.warn(`  ${owner} has ships but no naval base on the map`); continue; }
+  bases.forEach((base, i) => {
+    const share = {};
+    for (const kind of Object.keys(mine).sort()) {
+      const n = Math.floor(mine[kind] / bases.length) + (i < mine[kind] % bases.length ? 1 : 0);
+      if (n > 0) share[kind] = n;
+    }
+    if (Object.keys(share).length > 0) fleets.push({ owner, base: base.province, ships: share });
+  });
+}
+// Capitals and commercial ports, each on the nearest province of its own country.
+const nearest = (list, lon, lat) => {
+  const x = projX(Number(lon)), y = projY(Number(lat));
+  let best, bestD = Infinity;
+  for (const p of list) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < bestD || (d === bestD && p.id < best.id)) { best = p; bestD = d; }
+  }
+  return best && Math.sqrt(bestD) <= BASE_MAX_DISTANCE_PX ? best : undefined;
+};
+for (const row of readCsv('capitals_1936.csv')) {
+  const country = countries.find((c) => c.id === row.country_id);
+  if (!country) continue;
+  const at = nearest(world.provinces.filter((p) => ownerOfState.get(p.state) === row.country_id), row.lon, row.lat);
+  if (at) { country.capital = at.id; country.capitalName = row.capital_1936; }
+  else console.warn(`  Capital left out: ${row.capital_1936} (${row.country_id})`);
+}
+const ports = [];
+const portAt = new Set(navalBases.map((b) => b.province));
+for (const row of readCsv('commercial_ports_1936.csv')) {
+  const at = nearest(coast.filter((p) => ownerOfState.get(p.state) === row.country_id), row.lon, row.lat) ?? nearest(coast, row.lon, row.lat);
+  if (!at) { console.warn(`  Port left out: ${row.port_1936}`); continue; }
+  if (portAt.has(at.id)) continue;
+  portAt.add(at.id);
+  ports.push({ province: at.id, name: row.port_1936 });
+}
+ports.sort((a, b) => a.province - b.province);
+// Convoys from sea-going merchant tonnage on 1 July 1936 (Lloyd's Register figures).
+// Tonnage the source gives only as a lump ("British dominions and colonies", "all other countries") is shared
+// among the countries that have a port but no row of their own, by population. That share is an estimate.
+let pooledGrt = 0;
+for (const row of readCsv('merchant_fleet_1936.csv')) {
+  if (row.fleet_area !== 'sea') continue;
+  const country = countries.find((c) => c.id === row.country_id);
+  if (country) { country.convoys = Math.round(Number(row.gross_register_tons) / GRT_PER_CONVOY); country.convoyBasis = row.source_id; }
+  else if (row.country_id === 'XBE' || row.country_id === 'XOT') pooledGrt += Number(row.gross_register_tons) || 0;
+}
+const portOwners = new Set([...navalBases.map((b) => b.owner), ...ports.map((p) => ownerOfState.get(world.provinces[p.province - 1].state))]);
+const sharers = countries.filter((c) => c.convoys === undefined && portOwners.has(c.id) && c.populationThousands);
+const sharedPeople = sharers.reduce((sum, c) => sum + c.populationThousands, 0);
+for (const c of sharers) {
+  c.convoys = Math.max(MIN_ESTIMATED_CONVOYS, Math.round((pooledGrt / GRT_PER_CONVOY) * (c.populationThousands / sharedPeople)));
+  c.convoyBasis = 'estimate';
+}
+
+// Air forces and airfields.
+const airRules = JSON.parse(readFileSync(join(ROOT, 'data', 'rules', 'air.json'), 'utf8'));
+const airRows = readCsv('air_forces_1936.csv').filter((r) => r.basis === 'first_line');
+const aircraft = new Map();
+// 1. A first-line total dated 1935 or later.
+for (const row of airRows) {
+  if (row.role === 'all' && row.aircraft && row.date >= '1935' && !aircraft.has(row.country_id)) aircraft.set(row.country_id, { planes: Number(row.aircraft), basis: `${row.source_id} (${row.date})` });
+}
+// 2. The first aircraft figure in the armed forces file.
+const airMen = new Map();
+for (const row of readCsv('armed_forces_1936.csv')) {
+  if (row.branch !== 'air' && row.branch !== 'navy_air') continue;
+  if (row.measure === 'aircraft' && !aircraft.has(row.country_id)) aircraft.set(row.country_id, { planes: Number(row.value), basis: `${row.source_id} (${row.date})` });
+  if (row.measure === 'personnel') airMen.set(row.country_id, (airMen.get(row.country_id) ?? 0) + Number(row.value));
+}
+// 3. An older first-line total. 4. Air personnel.
+for (const row of airRows) {
+  if (row.role === 'all' && row.aircraft && !aircraft.has(row.country_id)) aircraft.set(row.country_id, { planes: Number(row.aircraft), basis: `${row.source_id} (${row.date})` });
+}
+for (const [id, men] of airMen) if (!aircraft.has(id)) aircraft.set(id, { planes: Math.round(men / MEN_PER_AIRCRAFT), basis: 'estimate from air personnel' });
+// Roles on record, folded into the game's three types. Aircraft counts are preferred to squadron counts.
+const roleWeights = new Map();
+for (const measure of ['aircraft', 'squadrons']) {
+  for (const row of airRows) {
+    const type = AIR_ROLE_TO_TYPE[row.role];
+    if (!type || !row[measure]) continue;
+    const mine = roleWeights.get(row.country_id) ?? { measure, total: 0, byType: {} };
+    if (mine.measure !== measure) continue;
+    roleWeights.set(row.country_id, mine);
+    mine.byType[type] = (mine.byType[type] ?? 0) + Number(row[measure]);
+  }
+  // The whole the roles are a part of: the sum of the rows, or the squadron total where the source gives one.
+  for (const [id, mine] of roleWeights) {
+    if (mine.measure !== measure || mine.total > 0) continue;
+    const whole = airRows.find((r) => r.country_id === id && r.role === 'all' && r[measure] && measure === 'squadrons');
+    mine.total = Math.max(whole ? Number(whole[measure]) : 0, Object.values(mine.byType).reduce((a, b) => a + b, 0));
+  }
+}
+/** A country's aircraft by type: the shares on record, and the default split for any part the record leaves open. */
+function splitByRole(id, planes) {
+  const mine = roleWeights.get(id);
+  const known = mine ? Object.values(mine.byType).reduce((a, b) => a + b, 0) : 0;
+  const open = mine ? (mine.total - known) / mine.total : 1;
+  // The open part goes to the types the record does not count, or to all three when it counts every one.
+  const unlisted = AIR_SHARES.filter(([type]) => !mine?.byType[type]);
+  const pool = unlisted.length > 0 ? unlisted : AIR_SHARES;
+  const poolSum = pool.reduce((sum, [, share]) => sum + share, 0);
+  return AIR_SHARES.map(([type]) => {
+    const openShare = (pool.find(([t]) => t === type)?.[1] ?? 0) / poolSum;
+    return [type, Math.round(planes * ((mine ? (mine.byType[type] ?? 0) / mine.total : 0) + open * openShare))];
+  });
+}
+const stateOfProvince = new Map(world.provinces.map((p) => [p.id, p.state]));
+// Airfields on record, each in the state of the nearest province of its country (or of whoever holds that ground).
+const knownFields = new Map(); // state -> { names, roles }
+for (const row of readCsv('airfields_1936.csv')) {
+  // On its own country's ground where that country is on the map; a point far from it is a mistake in the record and is left out.
+  const own = world.provinces.filter((p) => ownerOfState.get(p.state) === row.country_id);
+  const at = own.length > 0 ? nearest(own, row.lon, row.lat) : nearest(world.provinces, row.lon, row.lat);
+  if (!at) { console.warn(`  Airfield left out: ${row.airfield_1936}`); continue; }
+  const entry = knownFields.get(at.state) ?? { names: [], roles: [] };
+  knownFields.set(at.state, entry);
+  entry.names.push(row.airfield_1936);
+  entry.roles.push(AIR_ROLE_TO_TYPE[row.role] ?? '');
+}
+const airfields = [];
+const wings = [];
+for (const country of countries) {
+  const mine = states.filter((s) => s.owner === country.id).sort((a, b) => (b.workshops + b.arsenals) - (a.workshops + a.arsenals) || (a.id < b.id ? -1 : 1));
+  if (mine.length === 0) continue;
+  const force = aircraft.get(country.id);
+  const planes = force?.planes ?? 0;
+  let fields = mine.filter((s) => knownFields.has(s.id)).map((s) => s.id).sort();
+  const recorded = fields.length > 0;
+  if (!recorded) {
+    // No airfield on record: the capital's state, then the most industrial states.
+    const capitalState = stateOfProvince.get(country.capital);
+    if (capitalState && mine.some((s) => s.id === capitalState)) fields.push(capitalState);
+    for (const s of mine) {
+      if (fields.length >= Math.max(1, Math.ceil(planes / AIRCRAFT_PER_AIRFIELD))) break;
+      if (!fields.includes(s.id)) fields.push(s.id);
+    }
+  }
+  if (fields.length === 0) continue;
+  // Wings by type, each to the emptiest field, and for preference one the record gives that role.
+  const perField = fields.map(() => 0);
+  for (const [type, count] of splitByRole(country.id, planes)) {
+    let left = count;
+    while (left > 0) {
+      const size = Math.min(airRules.wingSize, left);
+      // A last handful of aircraft joins no wing: fewer than a quarter of a wing is left in store.
+      if (size < airRules.wingSize / 4) break;
+      const suited = fields.map((id, i) => i).filter((i) => knownFields.get(fields[i])?.roles.includes(type));
+      const pool = suited.length > 0 ? suited : fields.map((id, i) => i);
+      const pick = pool.reduce((best, i) => (perField[i] < perField[best] ? i : best));
+      wings.push({ owner: country.id, type, planes: size, base: fields[pick] });
+      perField[pick] += size;
+      left -= size;
+    }
+  }
+  fields.forEach((id, i) => airfields.push({ state: id, level: Math.min(airRules.maxAirfieldLevel, Math.ceil(perField[i] / airRules.planesPerAirfieldLevel) + 1), names: knownFields.get(id)?.names ?? [], basis: recorded ? 'airfields_1936.csv' : 'estimate' }));
+  if (force) { country.aircraft = planes; country.aircraftBasis = force.basis; country.aircraftRoles = roleWeights.has(country.id) ? `on record (${roleWeights.get(country.id).measure})` : 'estimate'; }
+}
+airfields.sort((a, b) => (a.state < b.state ? -1 : 1));
+
+const out = {
+  note: 'Generated by tools/build-scenario.mjs from data/history. Do not edit by hand.',
+  start: '1936-01-01',
+  method: {
+    subsistenceUsd: SUBSISTENCE_USD,
+    usdPerWorkshop: USD_PER_WORKSHOP,
+    usd1990To2011: USD_1990_TO_2011,
+    stateSplit: 'Within a country, by built-up land (modern extent) with 5% by land area. An estimate.',
+  },
+  countries,
+  states,
+  units,
+  navalBases,
+  ports,
+  fleets,
+  airfields,
+  wings,
+};
+mkdirSync(join(ROOT, 'public', 'scenario'), { recursive: true });
+writeFileSync(join(ROOT, 'public', 'scenario', '1936.json'), JSON.stringify(out));
+const known = countries.filter((c) => c.populationThousands && c.incomePerPersonUsd);
+console.log(`Air: ${wings.length} wings on ${airfields.length} airfields.`);
+console.log(`Scenario: ${countries.length} countries (${known.length} from historical figures), ${states.length} states, ${units.length} formations.`);
+for (const id of ['USA', 'DEU', 'GBR', 'SUN', 'FRA', 'JPN', 'ITA', 'POL', 'CSK']) {
+  const c = countries.find((x) => x.id === id);
+  if (c) console.log(`  ${c.name}: ${c.workshops} Workshops, ${c.arsenals} Arsenals, ${c.formations} formations (${c.armyBasis})`);
+}

@@ -1,0 +1,283 @@
+/**
+ * Navies: fleets of ships kept as counts by class, the naval bases they lie at, the sea
+ * zones they sail through and fight in, and each country's merchant convoys.
+ */
+
+import { HOURS_PER_DAY } from './calendar';
+import { atWar, type LandData } from './land';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import type { ProvinceId, SeaId } from './world';
+
+export type ShipClassId = string;
+export type FleetId = string;
+
+export interface ShipClassRule {
+  /** Capital ships do the heavy fighting, screens protect them, submarines hunt convoys. */
+  role: 'capital' | 'screen' | 'submarine';
+  /** Cruising speed. A fleet sails at the speed of its slowest ship. */
+  speedKmPerDay: number;
+  /** Damage dealt in a day of battle, before the daily share is taken. */
+  attack: number;
+  /** Damage that sinks one ship. */
+  hull: number;
+}
+
+export interface NavyRules {
+  /** Cap on fleets per country (architecture rule 9). */
+  maxFleetsPerCountry: number;
+  /** Longest route a fleet may be given, in sea zones. */
+  maxSeaPathLength: number;
+  classes: Record<ShipClassId, ShipClassRule>;
+  battle: {
+    /** Share of a side's attack that lands as damage each day, in thousandths. */
+    dailyHitsMilli: number;
+    /** Which ships are hit first. Screens stand in front of the capital ships. */
+    targetOrder: ShipClassId[];
+  };
+  /** Level of a naval base by its kind in the historical list. */
+  baseLevels: Record<string, number>;
+}
+
+/** A fleet: ships by class, in port at a naval base or out in a sea zone. */
+export interface FleetState {
+  id: FleetId;
+  owner: CountryId;
+  /** Province of the fleet's naval base: where it lies when in port, its home when at sea. */
+  base: ProvinceId;
+  /** How many ships of each class. Classes with none are left out. */
+  ships: Record<ShipClassId, number>;
+  /** The sea zone the fleet is in, or 0 when it is in port. */
+  sea: SeaId;
+  /** Sea zones still to sail through, nearest first. Empty when not under way. */
+  path: SeaId[];
+  /** Hours sailed towards the next zone, in thousandths. */
+  progressMilli: number;
+  /** A naval base to enter at the end of the route, or 0 to stay at sea. */
+  dockAt: ProvinceId;
+  /** Damage taken that has not yet sunk a ship. */
+  damage: number;
+}
+
+export interface StartingFleet {
+  owner: CountryId;
+  base: ProvinceId;
+  ships: Record<ShipClassId, number>;
+}
+
+export const fleetId = (n: number): FleetId => `F${String(n).padStart(6, '0')}`;
+
+export function newFleet(id: FleetId, owner: CountryId, base: ProvinceId, ships: Record<ShipClassId, number>): FleetState {
+  return { id, owner, base, ships: { ...ships }, sea: 0, path: [], progressMilli: 0, dockAt: 0, damage: 0 };
+}
+
+/** Who holds a naval base: the occupier of its province, or the owner of its state. Needs the state of each province. */
+export function baseHolder(state: GameState, stateOfProvince: ReadonlyArray<string>, province: ProvinceId): CountryId | undefined {
+  return state.control[province] ?? state.states[stateOfProvince[province]!]?.owner;
+}
+
+/** A country's ships of every class, over all its fleets. */
+export function shipTotals(state: GameState, country: CountryId): Record<ShipClassId, number> {
+  const totals: Record<ShipClassId, number> = {};
+  for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    if (fleet.owner !== country) continue;
+    for (const kind in fleet.ships) totals[kind] = (totals[kind] ?? 0) + fleet.ships[kind]!;
+  }
+  return totals;
+}
+
+export function fleetSize(fleet: FleetState): number {
+  let n = 0;
+  for (const kind in fleet.ships) n += fleet.ships[kind]!;
+  return n;
+}
+
+export function fleetCount(state: GameState, country: CountryId): number {
+  let n = 0;
+  for (const id in state.fleets) if (state.fleets[id]!.owner === country) n++;
+  return n;
+}
+
+/** The zone a fleet is in, counting a fleet in port as in the waters off its base. */
+export function fleetSea(land: LandData, fleet: FleetState): SeaId {
+  return fleet.sea || land.seaOf[fleet.base] || 0;
+}
+
+/** A fleet sails at the cruising speed of its slowest ship. */
+export function fleetSpeed(rules: NavyRules, fleet: FleetState): number {
+  let speed = 0;
+  for (const kind in fleet.ships) {
+    const s = rules.classes[kind]?.speedKmPerDay ?? 0;
+    if (fleet.ships[kind]! > 0 && s > 0 && (speed === 0 || s < speed)) speed = s;
+  }
+  return speed;
+}
+
+export function fleetAttack(rules: NavyRules, fleet: FleetState): number {
+  let attack = 0;
+  for (const kind in fleet.ships) attack += fleet.ships[kind]! * (rules.classes[kind]?.attack ?? 0);
+  return attack;
+}
+
+/** Hours, in thousandths, to sail from one sea zone to a neighbouring one. Null when they do not touch. */
+export function sailHoursMilli(land: LandData, fleet: FleetState, from: SeaId, to: SeaId): number | null {
+  const i = land.seaNeighbours[from]?.indexOf(to) ?? -1;
+  const speed = land.navy ? fleetSpeed(land.navy, fleet) : 0;
+  if (i < 0 || speed <= 0) return null;
+  return Math.max(MILLI, Math.floor((land.seaKm[from]![i]! * HOURS_PER_DAY * MILLI) / speed));
+}
+
+/** The shortest way by sea, as the zones to sail through after `from`. Empty when already there, null when there is no way. */
+export function findSeaPath(land: LandData, from: SeaId, to: SeaId): SeaId[] | null {
+  const count = land.seaNeighbours.length;
+  if (from <= 0 || to <= 0 || from >= count || to >= count) return null;
+  if (from === to) return [];
+  const dist = new Array<number>(count).fill(-1), prev = new Array<number>(count).fill(0), done = new Array<boolean>(count).fill(false);
+  dist[from] = 0;
+  for (;;) {
+    // The nearest zone not yet settled; the lower ID wins a tie, so every machine picks the same route.
+    let at = 0;
+    for (let i = 1; i < count; i++) if (!done[i] && dist[i]! >= 0 && (at === 0 || dist[i]! < dist[at]!)) at = i;
+    if (at === 0) return null;
+    if (at === to) break;
+    done[at] = true;
+    const next = land.seaNeighbours[at]!;
+    for (let k = 0; k < next.length; k++) {
+      const n = next[k]!, d = dist[at]! + land.seaKm[at]![k]!;
+      if (dist[n]! < 0 || d < dist[n]!) { dist[n] = d; prev[n] = at; }
+    }
+  }
+  const path: SeaId[] = [];
+  for (let at = to; at !== from; at = prev[at]!) path.unshift(at);
+  return path;
+}
+
+/** Hours until a fleet under way reaches the end of its route. */
+export function hoursToPort(land: LandData, fleet: FleetState): number {
+  let at = fleet.sea, total = 0;
+  fleet.path.forEach((next, i) => {
+    const step = sailHoursMilli(land, fleet, at, next) ?? 0;
+    total += Math.ceil((step - (i === 0 ? fleet.progressMilli : 0)) / MILLI);
+    at = next;
+  });
+  return Math.max(0, total);
+}
+
+/** One hour of sailing for every fleet under way. */
+export function hourlySailing(state: GameState, land: LandData): void {
+  for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    if (fleet.path.length === 0) continue;
+    const need = sailHoursMilli(land, fleet, fleet.sea, fleet.path[0]!);
+    if (need === null) { fleet.path = []; fleet.progressMilli = 0; fleet.dockAt = 0; continue; }
+    fleet.progressMilli += MILLI;
+    if (fleet.progressMilli < need) continue;
+    fleet.sea = fleet.path.shift()!;
+    fleet.progressMilli = 0;
+    if (fleet.path.length === 0) enterPort(state, land, fleet);
+  }
+}
+
+/** At the end of its route a fleet enters the base it was sent to, if its country still holds it. */
+export function enterPort(state: GameState, land: LandData, fleet: FleetState): void {
+  const base = fleet.dockAt;
+  fleet.dockAt = 0;
+  if (base === 0 || land.seaOf[base] !== fleet.sea) return;
+  if (state.navalBases[base] === undefined || baseHolder(state, land.state, base) !== fleet.owner) return;
+  fleet.base = base;
+  fleet.sea = 0;
+}
+
+/** One side of a sea battle: one country's fleets in the zone. */
+export interface SeaBattleSide {
+  country: CountryId;
+  fleets: FleetId[];
+  ships: number;
+  attack: number;
+  /** Damage this side deals in a day. */
+  hits: number;
+  /** The countries present that it is at war with. */
+  enemies: CountryId[];
+}
+
+export interface SeaBattle {
+  sea: SeaId;
+  sides: SeaBattleSide[];
+}
+
+/** Sea battles as they stand: every zone where fleets at sea belong to countries at war. Fleets in port are out of reach. */
+export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[] {
+  const rules = land.navy;
+  if (!rules || state.wars.length === 0) return [];
+  const bySea = new Map<SeaId, Map<CountryId, SeaBattleSide>>();
+  for (const id of sortedIds(state.fleets)) {
+    const fleet = state.fleets[id]!;
+    if (fleet.sea === 0) continue;
+    let zone = bySea.get(fleet.sea);
+    if (!zone) bySea.set(fleet.sea, (zone = new Map()));
+    let side = zone.get(fleet.owner);
+    if (!side) zone.set(fleet.owner, (side = { country: fleet.owner, fleets: [], ships: 0, attack: 0, hits: 0, enemies: [] }));
+    side.fleets.push(id);
+    side.ships += fleetSize(fleet);
+    side.attack += fleetAttack(rules, fleet);
+  }
+  const battles: SeaBattle[] = [];
+  for (const sea of [...bySea.keys()].sort((a, b) => a - b)) {
+    const zone = bySea.get(sea)!;
+    if (zone.size < 2) continue;
+    const countries = [...zone.keys()].sort();
+    const sides: SeaBattleSide[] = [];
+    for (const c of countries) {
+      const side = zone.get(c)!;
+      side.enemies = countries.filter((other) => other !== c && atWar(state, c, other));
+      side.hits = Math.floor((side.attack * rules.battle.dailyHitsMilli) / MILLI);
+      if (side.enemies.length > 0) sides.push(side);
+    }
+    if (sides.length >= 2) battles.push({ sea, sides });
+  }
+  return battles;
+}
+
+/** Deals damage to a fleet, sinking ships in the rules' target order. Returns the damage left over once the fleet is gone. */
+function damageFleet(rules: NavyRules, fleet: FleetState, hits: number): number {
+  fleet.damage += hits;
+  for (const kind of rules.battle.targetOrder) {
+    const hull = rules.classes[kind]?.hull ?? 0;
+    while (hull > 0 && (fleet.ships[kind] ?? 0) > 0 && fleet.damage >= hull) {
+      fleet.damage -= hull;
+      fleet.ships[kind]! -= 1;
+      if (fleet.ships[kind] === 0) delete fleet.ships[kind];
+    }
+    // Ships behind the first class still afloat are not reached.
+    if ((fleet.ships[kind] ?? 0) > 0) return 0;
+  }
+  const left = fleet.damage;
+  fleet.damage = 0;
+  return left;
+}
+
+/**
+ * A day of fighting at sea. Each side's damage is worked out from the ships it had at the
+ * start of the day, shared equally among its enemies present, and lands on their fleets in
+ * ID order. A fleet with no ships left is struck off.
+ */
+export function dailySeaBattles(state: GameState, land: LandData): void {
+  const rules = land.navy;
+  if (!rules) return;
+  for (const battle of currentSeaBattles(state, land)) {
+    const incoming = new Map<CountryId, number>();
+    for (const side of battle.sides) {
+      const share = Math.floor(side.hits / side.enemies.length);
+      for (const enemy of side.enemies) incoming.set(enemy, (incoming.get(enemy) ?? 0) + share);
+    }
+    for (const side of battle.sides) {
+      let hits = incoming.get(side.country) ?? 0;
+      for (const id of side.fleets) {
+        if (hits <= 0) break;
+        const fleet = state.fleets[id]!;
+        hits = damageFleet(rules, fleet, hits);
+        if (fleetSize(fleet) === 0) delete state.fleets[id];
+      }
+    }
+  }
+}

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, dateFromHour, formatDate, sortedIds } from '../sim';
+import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { ArmyPanel, duration } from './ArmyPanel';
+import { EconomyPanel } from './EconomyPanel';
+import { NavyPanel } from './NavyPanel';
+import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
-import { MapCanvas } from './map/MapCanvas';
+import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { TERRAIN_COLOURS, type MapMode } from './map/renderer';
-import { SPEED_HOURS_PER_SECOND, useGame } from './useGame';
+import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
+import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 
-const MODES: MapMode[] = ['political', 'terrain', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
 
 export function App() {
   const game = useGame();
@@ -14,6 +18,11 @@ export function App() {
   const [mode, setMode] = useState<MapMode>('political');
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
+  const [player, setPlayer] = useState('DEU');
+  const [debugOpen, setDebugOpen] = useState(false);
+  const [unitId, setUnitId] = useState('');
+  const [fleetId, setFleetId] = useState('');
+  game.setPlayer(player);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -24,6 +33,8 @@ export function App() {
         game.setSpeed(Number(e.code.slice(5)));
       } else if (e.code === 'Escape') {
         setSelected(0);
+        setUnitId('');
+        setFleetId('');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -38,6 +49,130 @@ export function App() {
   const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
   const state = province && loaded ? loaded.world.states[loaded.stateIndexOf[province.id]!] : undefined;
   const country = province && loaded ? loaded.world.countries[loaded.countryIndexOf[province.id]!] : undefined;
+  const region = state ? game.state.states[state.id] : undefined;
+  const owner = region ? game.state.countries[region.owner] : undefined;
+  const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
+  // Supply: worked out only while it is on screen.
+  const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
+  const seaLines = supplyLines ? [...supplyLines.values()].filter((l) => l.country === player && l.link === 'sea') : [];
+  const supplyColours =
+    loaded && game.land && supplyLines && mode === 'supply'
+      ? loaded.world.states.map((s) =>
+          supplyColour(supplyLines.get(supplyKey(player, s.id))?.supplyMilli, game.land!.rules.supply.lowSupplyMilli, supplyCapacityMilli(game.state, game.land!, player, s.id) / MILLI),
+        )
+      : [];
+  const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
+  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
+    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
+
+  // Armies: what stands where, the selected formation and its orders.
+  const unit = game.state.units[unitId];
+  const here = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
+  const placeName = (id: number) => (loaded ? loaded.world.states[loaded.stateIndexOf[id]!]?.name ?? '' : '');
+  const stacks = new Map<number, MapUnit>();
+  if (loaded) {
+    for (const id of sortedIds(game.state.units)) {
+      const u = game.state.units[id]!;
+      const stack = stacks.get(u.province);
+      if (stack) {
+        stack.count += 1;
+        stack.selected ||= u.id === unitId;
+        stack.marching ||= u.path.length > 0;
+      } else {
+        const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
+        // Counters are a shade darker than the country, so they stand out on its own ground.
+        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0 });
+      }
+    }
+  }
+  const mapUnits = [...stacks.values()];
+  const route = unit && unit.path.length > 0 ? [unit.province, ...unit.path] : [];
+  // Fleets: the selected one, those at sea by zone, and sea battles.
+  const fleet = game.state.fleets[fleetId];
+  const seaSelected = selected < 0 ? -selected : 0;
+  const seaName = (id: number) => loaded?.world.seas[id - 1]?.name ?? '';
+  const fleetsHere = seaSelected > 0 ? sortedIds(game.state.fleets).map((id) => game.state.fleets[id]!).filter((f) => f.sea === seaSelected) : [];
+  const atSea = new Map<string, MapFleet>();
+  if (loaded) {
+    for (const id of sortedIds(game.state.fleets)) {
+      const f = game.state.fleets[id]!;
+      if (f.sea === 0) continue;
+      const key = `${f.sea}|${f.owner}`;
+      const entry = atSea.get(key);
+      if (entry) {
+        entry.ships += fleetSize(f);
+        entry.selected ||= f.id === fleetId;
+        entry.sailing ||= f.path.length > 0;
+      } else {
+        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: loaded.world.countries.find((c) => c.id === f.owner)?.colour ?? [128, 128, 128], selected: f.id === fleetId, sailing: f.path.length > 0 });
+      }
+    }
+  }
+  const seaBattles = game.land ? currentSeaBattles(game.state, game.land) : [];
+  const seaBattle = seaBattles.find((b) => (fleet && fleet.sea === b.sea) || b.sea === seaSelected);
+  const seaRoute = fleet && fleet.sea > 0 && fleet.path.length > 0 ? [fleet.sea, ...fleet.path] : [];
+  const sail = (sea: number) => {
+    if (!fleet || !game.land) return;
+    if (fleet.owner !== player) return flash(t('fleet.notYours'));
+    const path = findSeaPath(game.land, fleetSea(game.land, fleet), sea);
+    if (!path) return flash(t('fleet.noRoute'));
+    const result = game.issue({ type: 'fleet.sail', country: player, fleet: fleet.id, path });
+    flash(result.ok ? t('army.ordered', { time: duration(hoursToPort(game.land, fleet)) }) : result.reason);
+  };
+  const pickFleet = (id: string) => {
+    setFleetId(id === fleetId ? '' : id);
+    setUnitId('');
+  };
+  const march = (target: number) => {
+    // A right-click on the sea is an order for the selected fleet; on a naval base of its country, to enter port there.
+    if (target < 0) return sail(-target);
+    if (fleet && !unit && game.land && game.state.navalBases[target] !== undefined) {
+      const result = game.issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: target });
+      return flash(result.ok ? t('army.ordered', { time: duration(hoursToPort(game.land, fleet)) }) : result.reason);
+    }
+    if (!unit || !game.land || target === unit.province) return;
+    if (unit.owner !== player) return flash(t('army.notYours'));
+    const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
+    if (!path) return flash(t('army.noRoute'));
+    const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
+    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
+  };
+  // Naval bases, each in the colour of whoever holds it, with the ships in port.
+  const shipsAt = new Map<number, number>();
+  for (const id of sortedIds(game.state.fleets)) {
+    const fleet = game.state.fleets[id]!;
+    shipsAt.set(fleet.base, (shipsAt.get(fleet.base) ?? 0) + fleetSize(fleet));
+  }
+  const mapBases: MapBase[] = [];
+  if (loaded && game.land) {
+    for (const key of Object.keys(game.state.navalBases)) {
+      const p = Number(key);
+      const holder = baseHolder(game.state, game.land.state, p);
+      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130] });
+    }
+    // Airfields, each on the largest province of its state, with the aircraft based there.
+    const planesAt = new Map<string, number>();
+    for (const id of sortedIds(game.state.wings)) {
+      const wing = game.state.wings[id]!;
+      planesAt.set(wing.base, (planesAt.get(wing.base) ?? 0) + wing.planes);
+    }
+    for (const id of sortedIds(game.state.airfields)) {
+      const provinces = game.land.provincesOfState[id] ?? [];
+      if (provinces.length === 0) continue;
+      const heart = provinces.reduce((best, p) => (loaded.world.provinces[p - 1]!.area > loaded.world.provinces[best - 1]!.area ? p : best));
+      const owner = game.state.states[id]?.owner;
+      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: loaded.world.countries.find((c) => c.id === owner)?.colour ?? [90, 110, 130] });
+    }
+  }
+  const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
+  const battles = game.land ? currentBattles(game.state, game.land) : [];
+  const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
+    ?? battles.find((b) => b.province === selected);
+  const occupier = selected > 0 ? game.state.countries[game.state.control[selected] ?? ''] : undefined;
+  const onLoaded = (data: LoadedWorld) => {
+    setLoaded(data);
+    game.setWorld(data.world);
+  };
 
   return (
     <div className="app">
@@ -74,7 +209,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={setLoaded} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -87,7 +222,74 @@ export function App() {
           </div>
         )}
 
+        {mode === 'industry' && (
+          <div className="legend panel">
+            {[0, 1, 5, 10, 15].map((n) => (
+              <div key={n} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${industryColour(n).join(',')})` }} />
+                {n === 0 ? t('industry.none') : n === 15 ? t('industry.many') : n}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === 'supply' && (
+          <div className="legend panel">
+            {(['full', 'short', 'starving'] as const).map((k) => (
+              <div key={k} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${SUPPLY_COLOURS[k].join(',')})` }} />
+                {t(`supply.${k}`)}
+              </div>
+            ))}
+            <div className="legend-row">{t('supply.routes')}</div>
+            <div className="legend-row">
+              <span className="legend-swatch" style={{ background: `rgb(${supplyColour(undefined, 0, 24).join(',')})` }} />
+              {t('supply.room')}
+            </div>
+          </div>
+        )}
+
+        {game.ready && game.state.countries[player] && (
+          <aside className="side right">
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} />
+          </aside>
+        )}
+
         <aside className="side">
+          {game.land && (seaSelected > 0 || fleet) && (
+            <NavyPanel
+              state={game.state}
+              land={game.land}
+              player={player}
+              sea={seaSelected}
+              here={fleetsHere}
+              fleet={fleet}
+              seaName={seaName}
+              baseName={baseName}
+              onPick={pickFleet}
+              onSail={sail}
+              onHalt={() => fleet && game.issue({ type: 'fleet.sail', country: fleet.owner, fleet: fleet.id, path: [] })}
+              battle={seaBattle}
+            />
+          )}
+          {game.land && (selected > 0 || unit) && (
+            <ArmyPanel
+              portName={baseName}
+              supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
+              state={game.state}
+              land={game.land}
+              player={player}
+              here={here}
+              unit={unit}
+              selectedProvince={selected}
+              placeName={placeName}
+              onPick={(id) => { setUnitId(id === unitId ? '' : id); setFleetId(''); }}
+              onMarch={march}
+              onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+              battle={battle}
+            />
+          )}
+
           <section className="panel" data-testid="province-panel">
             {province && state && country ? (
               <>
@@ -107,7 +309,58 @@ export function App() {
                   <dd>{province.coastal ? t('province.coastal') : t('province.inland')}</dd>
                   <dt>{t('province.neighbours')}</dt>
                   <dd>{t('province.neighbourCount', { n: province.neighbours.length })}</dd>
+                  {region && owner && (
+                    <>
+                      <dt>{t('state.owner')}</dt>
+                      <dd>{owner.name}</dd>
+                      {occupier && (
+                        <>
+                          <dt>{t('province.occupied')}</dt>
+                          <dd data-testid="province-occupier">{occupier.name}</dd>
+                        </>
+                      )}
+                      <dt>{t('state.workshops')}</dt>
+                      <dd data-testid="state-workshops">{region.workshops}</dd>
+                      <dt>{t('state.arsenals')}</dt>
+                      <dd data-testid="state-arsenals">{region.arsenals}</dd>
+                      <dt>{t('state.slots')}</dt>
+                      <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
+                      <dt>{t('state.infrastructure')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
+                    </>
+                  )}
                 </dl>
+                <TerrainEffects rules={TERRAIN_RULES} province={province} />
+                {region && (
+                  <div className="build">
+                    {(['workshop', 'arsenal', 'infrastructure'] as const).map((building) => {
+                      const check = canBuild(building);
+                      return (
+                        <button
+                          key={building}
+                          disabled={!check.ok}
+                          title={check.ok ? '' : region.owner !== player ? t('build.notYours') : check.reason}
+                          onClick={() => game.issue({ type: 'construction.add', country: player, state: region.id, building })}
+                        >
+                          {t(`build.${building}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {region && owner && region.owner !== player && game.state.countries[player] && (
+                  <div className="build" title={t('war.why')}>
+                    {atWar(game.state, player, region.owner) ? (
+                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); flash(t('war.peaceMade', { name: owner.name })); }}>
+                        {t('war.peace', { name: owner.name })}
+                      </button>
+                    ) : (
+                      <button className="danger" data-testid="declare-war" onClick={() => { game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(t('war.declared', { name: owner.name })); }}>
+                        {t('war.declare', { name: owner.name })}
+                      </button>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -118,7 +371,7 @@ export function App() {
             )}
           </section>
 
-          <details className="panel debug">
+          <details className="panel debug" onToggle={(e) => setDebugOpen(e.currentTarget.open)}>
             <summary>{t('debug.title')}</summary>
             <table>
               <thead>
@@ -151,7 +404,7 @@ export function App() {
               </tbody>
             </table>
             <p className="fingerprint">
-              {t('debug.fingerprint')}: <code data-testid="fingerprint">{game.fingerprint}</code>
+              {t('debug.fingerprint')}: <code data-testid="fingerprint">{debugOpen ? game.fingerprint() : ''}</code>
             </p>
           </details>
         </aside>

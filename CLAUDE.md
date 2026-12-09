@@ -26,7 +26,13 @@ exact steps whenever something has to be done by hand.
 - `tests/` Vitest tests. `tests/architecture.test.ts` enforces the rules below.
 - `tools/build-map.mjs` builds the world map (`public/map/`) from Natural Earth public-domain data. Run `node tools/build-map.mjs` to rebuild.
 - `src/ui/map/` the map renderer. `src/ui/lang/` all player-facing text.
-- `data/` (from milestone 1) content as JSON: countries, states, provinces, equipment, agendas.
+- `tools/build-scenario.mjs` turns the historical figures in `data/history/` into the 1936 start (`public/scenario/1936.json`). The conversion rules are documented at the top of that file.
+- `src/sim/land.ts` armies: formations, marching, route finding. The map as armies see it (`LandData`) is built once from `world.json` and passed to `GameSession`; it is not part of `GameState`.
+- `src/sim/navy.ts` fleets (ship counts by class), naval bases, convoys, sailing between sea zones and sea battles. Sea zones are built by `tools/build-map.mjs` into `world.json` (`seas`) and `public/map/seas.png`; in the interface a sea zone is a negative map ID. Rules in `data/rules/navy.json`; the 1936 fleets come from `data/history/navy_1936.csv`, `merchant_fleet_1936.csv` and `naval_bases_1936.csv`.
+- Supply link and convoys live in `src/sim/land.ts` (`supplyTable`, `dailyConvoys`): a state must reach the capital overland or by sea between ports. Capitals and ports come from `data/history/capitals_1936.csv` and `commercial_ports_1936.csv`.
+- `src/sim/air.ts` air wings (aircraft of one type at an airfield), airfields by state, missions over a state within range, daily air combat and support for land battles. Rules in `data/rules/air.json`. Flying distances use each state's centre (`lon`, `lat` in `world.json`, hundredths of a degree) and a cosine table, so no trigonometry runs in the simulation.
+- `src/sim/ai.ts` the computer's play. It only produces `Command`s, issued once a day by `GameSession` for the countries in `aiCountries`. Never let it change state directly.
+- `data/rules/` balance numbers. `data/history/` real 1936 figures with sources. `data/map/` 1936 border mapping.
 
 ## Architecture rules (do not break these)
 

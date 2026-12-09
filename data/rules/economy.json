@@ -1,0 +1,68 @@
+{
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths.",
+  "civilianNeedsMilli": 300,
+  "workshopOutputDailyMilli": 4000,
+  "maxWorkshopsPerProject": 12,
+  "maxQueueLength": 30,
+  "infrastructureSpeedBonusMilli": 80,
+  "buildings": {
+    "workshop": {
+      "costMilli": 9000000,
+      "usesSlot": true,
+      "maxLevel": 0
+    },
+    "infrastructure": {
+      "costMilli": 2500000,
+      "usesSlot": false,
+      "maxLevel": 5
+    },
+    "arsenal": {
+      "costMilli": 6500000,
+      "usesSlot": true,
+      "maxLevel": 0
+    }
+  },
+  "arsenalOutputDailyMilli": 3000,
+  "maxProductionLines": 20,
+  "lineEfficiencyStartMilli": 100,
+  "lineEfficiencyCapMilli": 500,
+  "lineEfficiencyGainMilli": 8,
+  "equipment": {
+    "infantry_kit": {
+      "costMilli": 400
+    },
+    "support_kit": {
+      "costMilli": 3000
+    },
+    "artillery": {
+      "costMilli": 3200
+    },
+    "motor_transport": {
+      "costMilli": 2400
+    },
+    "light_tank": {
+      "costMilli": 9000
+    },
+    "fighter": {
+      "costMilli": 20000
+    },
+    "close_support": {
+      "costMilli": 20000
+    },
+    "bomber": {
+      "costMilli": 34000
+    }
+  },
+  "resources": {
+    "coal": {
+      "needPerFactoryDailyTonnes": 6000
+    },
+    "steel": {
+      "needPerFactoryDailyTonnes": 600
+    },
+    "oil": {
+      "needPerFactoryDailyTonnes": 0
+    }
+  },
+  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships."
+}
