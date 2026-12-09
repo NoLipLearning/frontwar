@@ -4,6 +4,7 @@ import airJson from '../../data/rules/air.json';
 import intelJson from '../../data/rules/intel.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
+import researchJson from '../../data/rules/research.json';
 import terrainJson from '../../data/rules/terrain.json';
 import { NetClient } from '../net/client';
 import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
@@ -11,6 +12,7 @@ import {
   GameSession,
   buildLandData,
   createInitialState,
+  grantStartingResearch,
   loadGame,
   type AirRules,
   type IntelRules,
@@ -24,6 +26,7 @@ import {
   type NavyRules,
   type NewGameOptions,
   type RegionState,
+  type ResearchRules,
   type TerrainRules,
   type WorldMap,
 } from '../sim';
@@ -40,7 +43,8 @@ export function defaultServerUrl(): string {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/net`;
 }
 
-export const RULES = rulesJson as unknown as EconomyRules;
+export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
+export const RULES = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;
@@ -60,7 +64,7 @@ interface Scenario {
 }
 
 function newState(scenario: Scenario | null): GameState {
-  return createInitialState({
+  const state = createInitialState({
     seed: 1936,
     countries: scenario?.countries ?? [],
     states: scenario?.states ?? [],
@@ -72,6 +76,8 @@ function newState(scenario: Scenario | null): GameState {
     wings: scenario?.wings ?? [],
     intel: scenario?.intel ?? [],
   });
+  grantStartingResearch(state, RESEARCH_RULES);
+  return state;
 }
 
 /**

@@ -6,6 +6,7 @@
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { techBonus, withBonus } from './research';
 import type { ProvinceId, SeaId } from './world';
 
 export type ShipClassId = string;
@@ -113,9 +114,14 @@ export function fleetSpeed(rules: NavyRules, fleet: FleetState): number {
   return speed;
 }
 
-export function fleetAttack(rules: NavyRules, fleet: FleetState): number {
+/** A fleet's attack. With `state`, its country's research bonuses count. */
+export function fleetAttack(rules: NavyRules, fleet: FleetState, state?: GameState): number {
   let attack = 0;
-  for (const kind in fleet.ships) attack += fleet.ships[kind]! * (rules.classes[kind]?.attack ?? 0);
+  const all = state ? techBonus(state, fleet.owner, 'navy.all.attack') : 0;
+  for (const kind in fleet.ships) {
+    const bonus = state ? all + techBonus(state, fleet.owner, `navy.${kind}.attack`) : 0;
+    attack += withBonus(fleet.ships[kind]! * (rules.classes[kind]?.attack ?? 0), bonus);
+  }
   return attack;
 }
 
@@ -219,7 +225,7 @@ export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[]
     if (!side) zone.set(fleet.owner, (side = { country: fleet.owner, fleets: [], ships: 0, attack: 0, hits: 0, enemies: [] }));
     side.fleets.push(id);
     side.ships += fleetSize(fleet);
-    side.attack += fleetAttack(rules, fleet);
+    side.attack += fleetAttack(rules, fleet, state);
   }
   const battles: SeaBattle[] = [];
   for (const sea of [...bySea.keys()].sort((a, b) => a - b)) {

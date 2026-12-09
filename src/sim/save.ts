@@ -81,6 +81,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     for (const id of Object.keys(old.countries)) Object.assign(old.countries[id], { intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {} });
     return old;
   },
+  // 11 -> 12: research. Old saves start with nothing researched, not even the 1936 basics.
+  11: (old) => {
+    for (const id of Object.keys(old.countries)) old.countries[id].research = { active: [], done: [], partial: {}, bonus: {} };
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

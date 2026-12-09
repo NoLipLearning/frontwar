@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { MILLI, TERRAINS, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand, researchSlots } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
@@ -7,11 +7,13 @@ import { NavyPanel } from './NavyPanel';
 import { TerrainEffects } from './TerrainEffects';
 import { TopBar } from './TopBar';
 import { sound } from './audio/sound';
-import { t } from './lang/en';
+import { ResearchScreen } from './ResearchScreen';
+import { rt } from './lang/research.en';
+import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
-import { INTEL_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
+import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
 
 const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
@@ -29,6 +31,7 @@ export function App() {
   const player = online ? game.net!.country : localPlayer;
   const setPlayer = online ? (id: string) => game.net!.pick(id) : setLocalPlayer;
   const [debugOpen, setDebugOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
   game.setPlayer(player);
@@ -241,12 +244,15 @@ export function App() {
         onLoad={() => { const ok = game.load(); sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.loaded') : t('app.noSave')); }}
         onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
-        extra={
+        extra={<>
+          <button className={researchOpen ? 'active' : ''} onClick={() => setResearchOpen(!researchOpen)} title={rt('research.openWhy')} data-testid="research-open">
+            {rt('research.open')} {game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}
+          </button>
           <button className={mpOpen ? 'active' : ''} onClick={() => setMpOpen(!mpOpen)} data-testid="mp-open">
             {t('app.multiplayer')}
             {game.net?.room ? ` (${game.net.room})` : ''}
           </button>
-        }
+        </>}
       />
 
       <main className="content">
@@ -454,6 +460,17 @@ export function App() {
           </details>
         </aside>
       </main>
+      {researchOpen && (
+        <ResearchScreen
+          state={game.state}
+          player={player}
+          rules={RESEARCH_RULES}
+          issue={game.issue}
+          onClose={() => setResearchOpen(false)}
+          equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)}
+          flash={flash}
+        />
+      )}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>
   );

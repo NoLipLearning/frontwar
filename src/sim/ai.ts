@@ -4,6 +4,7 @@ import { arsenalTotals } from './economy';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
 import { sortedIds, type CountryId, type GameState } from './state';
+import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
 import type { ProvinceId } from './world';
 
 /**
@@ -127,11 +128,11 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
   for (const id of sortedIds(state.fleets)) {
     const f = state.fleets[id]!;
     if (f.sea === 0) continue;
-    if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f));
-    else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f));
+    if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
+    else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
   }
   for (const fleet of mine) {
-    const attack = fleetAttack(rules, fleet);
+    const attack = fleetAttack(rules, fleet, state);
     if (attack === 0 || land.seaOf[fleet.base] === 0) continue;
     if (fleet.sea === 0) {
       commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path: [] });
@@ -222,4 +223,29 @@ export function planIntelOrders(state: GameState, country: CountryId): Command[]
   if (me.intelFocus !== enemy) orders.push({ type: 'intel.focus', country, target: enemy });
   if (me.intelBureau > 0 && me.decryptTarget === '' && (me.codesBroken[enemy] ?? 0) === 0) orders.push({ type: 'intel.decrypt', country, target: enemy });
   return orders;
+}
+
+/**
+ * Research for a country the computer plays: fill every free slot with the earliest technology
+ * it can start, branches in the order the rules give, keeping to the doctrine paths set for the
+ * country (the first path in the rules when none is set).
+ */
+export function planResearchOrders(state: GameState, rules: ResearchRules, country: CountryId, totals?: Record<CountryId, number>): Command[] {
+  const research = state.countries[country]?.research;
+  if (!research) return [];
+  const free = researchSlots(state, rules, country, totals).total - research.active.length;
+  if (free <= 0) return [];
+  const wanted = rules.ai.paths[country] ?? {};
+  const firstPath = (group: string) => rules.techs.find((t) => t.path?.group === group)?.path?.name ?? '';
+  const commands: Command[] = [];
+  for (const tech of availableTechs(state, rules, country)) {
+    if (commands.length >= free) break;
+    if (tech.path) {
+      const group = tech.path.group;
+      // Always the same path per group, so two picks in one round can never clash.
+      if (tech.path.name !== (chosenPath(state, rules, country, group) || wanted[group] || firstPath(group))) continue;
+    }
+    commands.push({ type: 'research.start', country, tech: tech.id });
+  }
+  return commands;
 }

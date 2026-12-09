@@ -4,6 +4,7 @@ import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules }
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
 import { dailyIntel } from './intel';
+import { dailyResearch } from './research';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { MILLI, sortedIds, type GameState } from './state';
 
@@ -50,4 +51,5 @@ function dailyUpdate(state: GameState, rules: EconomyRules): void {
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
+  if (rules.research) dailyResearch(state, rules.research, ids);
 }

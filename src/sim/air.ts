@@ -1,5 +1,6 @@
 import type { LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { techBonus, withBonus } from './research';
 
 export type WingId = string;
 export type PlaneId = string;
@@ -135,15 +136,17 @@ export function wingsByTarget(state: GameState): Map<StateId, WingState[]> {
   return map;
 }
 
-export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>): AirPresence {
+/** Aircraft, air attack and support points of some countries' wings. With `state`, research bonuses count. */
+export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>, state?: GameState): AirPresence {
   const total: AirPresence = { planes: 0, airAttack: 0, support: 0 };
   for (const wing of wings) {
     if (!owners.includes(wing.owner)) continue;
     const rule = rules.planes[wing.type];
     if (!rule) continue;
     total.planes += wing.planes;
-    total.airAttack += wing.planes * rule.airAttack;
-    if (wing.mission === 'support') total.support += wing.planes * rule.support;
+    const bonus = (value: 'airAttack' | 'support') => (state ? techBonus(state, wing.owner, `air.${wing.type}.${value}`) + techBonus(state, wing.owner, `air.all.${value}`) : 0);
+    total.airAttack += withBonus(wing.planes * rule.airAttack, bonus('airAttack'));
+    if (wing.mission === 'support') total.support += withBonus(wing.planes * rule.support, bonus('support'));
   }
   return total;
 }
@@ -162,10 +165,10 @@ export interface AirSupport {
  * Air support for one side of a land battle in a state.
  * Support points raise strength; enemy air attack over the same state cuts that down in proportion.
  */
-export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | undefined, side: ReadonlyArray<CountryId>, enemy: ReadonlyArray<CountryId>): AirSupport {
+export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | undefined, side: ReadonlyArray<CountryId>, enemy: ReadonlyArray<CountryId>, state?: GameState): AirSupport {
   if (!wings) return { milli: 0, points: 0, shareMilli: MILLI };
-  const mine = presence(rules, wings, side);
-  const theirs = presence(rules, wings, enemy);
+  const mine = presence(rules, wings, side, state);
+  const theirs = presence(rules, wings, enemy, state);
   const shareMilli = theirs.airAttack === 0 ? MILLI : Math.floor((mine.airAttack * MILLI) / (mine.airAttack + theirs.airAttack));
   const raw = Math.floor((mine.support * rules.combat.supportMilliPer1000Points) / 1000);
   const milli = Math.min(rules.combat.maxSupportMilli, Math.floor((raw * shareMilli) / MILLI));
@@ -195,8 +198,8 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
     for (const country of owners) {
       const enemies = owners.filter((o) => atWarWith(state, country, o));
       if (enemies.length === 0) continue;
-      const mine = presence(rules, wings, [country]);
-      const theirs = presence(rules, wings, enemies);
+      const mine = presence(rules, wings, [country], state);
+      const theirs = presence(rules, wings, enemies, state);
       const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000)));
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }

@@ -1,4 +1,5 @@
-import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders, planIntelOrders } from './ai';
+import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders } from './ai';
+import { factoryTotals, researchSlots } from './research';
 import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type Command, type CommandResult, type ScheduledCommand } from './commands';
@@ -54,6 +55,12 @@ export class GameSession {
   private nextSeq = 0;
   private aiSeq = AI_SEQ_BASE;
   private aiChanges: AiChange[] = [];
+  /**
+   * Countries whose research the computer found nothing to add to, with the research
+   * picture at that moment (finished, active, slots). While it is unchanged there is
+   * nothing new to pick, so the daily look is skipped. Derived from the state only.
+   */
+  private researchIdle = new Map<string, string>();
   /**
    * Countries the computer plays on this machine. Once a day it gives their armies orders
    * through `issue`, like a player would. In multiplayer every machine runs the same
@@ -145,6 +152,20 @@ export class GameSession {
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
+        }
+      }
+      // Each day the computer fills any research slot left empty.
+      const research = this.rules.research;
+      if (research && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0) {
+        const totals = factoryTotals(this.state);
+        for (const country of [...this.aiCountries].sort()) {
+          const r = this.state.countries[country]?.research;
+          if (!r) continue;
+          const picture = `${r.done.length}|${r.active.length}|${researchSlots(this.state, research, country, totals).total}`;
+          if (this.researchIdle.get(country) === picture) continue;
+          const commands = planResearchOrders(this.state, research, country, totals);
+          if (commands.length === 0) this.researchIdle.set(country, picture);
+          for (const command of commands) this.record(command, this.aiSeq++);
         }
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {

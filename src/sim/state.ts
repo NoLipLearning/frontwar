@@ -10,8 +10,9 @@ import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } 
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
 import type { StartingIntel } from './intel';
 import type { ProvinceId } from './world';
+import { emptyResearch, type CountryResearch } from './research';
 
-export const STATE_VERSION = 11;
+export const STATE_VERSION = 12;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -50,6 +51,8 @@ export interface CountryState {
   decryptMilli: number;
   /** Countries whose codes this country reads, with the days left until they change them. At most one entry per country. */
   codesBroken: Record<CountryId, number>;
+  /** Research slots, finished technologies and the bonuses they give. */
+  research: CountryResearch;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -121,7 +124,7 @@ export interface NewGameOptions {
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {} };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {}, research: emptyResearch() };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
