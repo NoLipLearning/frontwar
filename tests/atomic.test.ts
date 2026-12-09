@@ -127,9 +127,12 @@ describe('atomic strikes', () => {
     const [bomber] = wingsOf(state, 'AAA', 'bomber') as [string];
     const [defender] = wingsOf(state, 'BBB', 'fighter') as [string];
     session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    state.states['B-1']!.population = 1_000_000;
     // No enemy aircraft fly over B-1, so nothing can stop it.
     expect(session.issue({ type: 'wing.atomicStrike', country: 'AAA', wing: bomber, target: 'B-1' }).ok).toBe(true);
     expect(state.countries.AAA!.stockpile.atomic_bomb).toBe(1);
+    // A tenth of the people of the state are killed.
+    expect(state.states['B-1']!.population).toBe(900_000);
     expect(state.states['B-1']).toMatchObject({ workshops: 5, arsenals: 2, infrastructure: 3 });
     expect(state.airfields['B-1']).toBe(2);
     expect(state.wings[defender]!.planes).toBe(25);

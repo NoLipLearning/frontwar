@@ -170,6 +170,8 @@ export class NetClient {
         break;
       case 'begin':
         this.session = this.hooks.makeSession(message.snapshot);
+        // A cheat from one player would be refused elsewhere and split the game: off on every machine.
+        this.session.allowCheats = false;
         this.until = this.session.state.hour;
         this.reportedHour = -1;
         this.started = true;

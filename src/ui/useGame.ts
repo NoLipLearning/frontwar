@@ -170,6 +170,8 @@ export function useGame() {
       makeSession: (snapshot) => {
         const session = GameSession.fromSnapshot(snapshot, RULES, landRef.current);
         session.checkpointEveryDays = 365;
+        // Cheats would be refused by the other machines and split the game: off for everyone.
+        session.allowCheats = false;
         return session;
       },
       onChange: redraw,

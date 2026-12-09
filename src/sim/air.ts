@@ -54,6 +54,8 @@ export interface AtomicRules {
   airfieldLost: number;
   /** Strength lost by every formation in the state, in thousandths. Their organisation is lost entirely. */
   strengthLossMilli: number;
+  /** Part of the people of the target state killed, in thousandths. Absent = none. */
+  populationLostMilli?: number;
   /** Strikes kept on record, newest last. */
   maxRecord: number;
 }
@@ -356,6 +358,7 @@ export function atomicStrike(state: GameState, land: LandData, country: CountryI
     region.workshops -= cut(region.workshops);
     region.arsenals -= cut(region.arsenals);
     region.infrastructure = Math.max(0, region.infrastructure - atomic.infrastructureLost);
+    region.population -= Math.floor((region.population * (atomic.populationLostMilli ?? 0)) / MILLI);
     if (state.airfields[target] !== undefined) state.airfields[target] = Math.max(0, state.airfields[target]! - atomic.airfieldLost);
     for (const id of sortedIds(state.wings)) {
       const based = state.wings[id]!;

@@ -7,9 +7,9 @@ import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
 import { dailyTraining } from './formations';
-import { isNewYear, yearlyPopulation } from './population';
+import { homelandOf, isNewYear, yearlyPopulation, type PopulationRules } from './population';
 import { dailySeaBattles, hourlySailing } from './navy';
-import { dailyPolitics } from './politics';
+import { dailyPolitics, recruitableMilli } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
 import { dailyOperations, runOperations } from './operations';
 import { dailyEvents } from './events';
@@ -60,6 +60,25 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
   }
 }
 
+/**
+ * Men each country can call up: a share of the people in the states it owns, set by its
+ * conscription law (or the population rules where there is no law), and far less from people
+ * who are not its own. Worked out every 30 days, so land won or lost and a change of law show
+ * in recruiting. A country with no census figures keeps the pool it had.
+ */
+function refreshRecruitable(state: GameState, rules: EconomyRules, people: PopulationRules, ids: string[]): void {
+  const share: Record<string, number> = {};
+  const totals: Record<string, number> = {};
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    let milli = share[s.owner];
+    if (milli === undefined) milli = share[s.owner] = (rules.politics && recruitableMilli(state, rules.politics, s.owner)) || people.recruitableMilli;
+    if (homelandOf(s) !== s.owner) milli = Math.floor((milli * people.foreignRecruitableMilli) / MILLI);
+    totals[s.owner] = (totals[s.owner] ?? 0) + Math.floor((s.population * milli) / MILLI);
+  }
+  for (const id of ids) if ((totals[id] ?? 0) > 0) state.countries[id]!.recruitable = totals[id]!;
+}
+
 /** Economy, politics, supply and intelligence resolve once per game day. */
 function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): string[] {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
@@ -80,6 +99,7 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
   if (rules.population && isNewYear(state.hour)) yearlyPopulation(state, rules.population);
+  if (rules.population && (state.hour / HOURS_PER_DAY) % 30 === 0) refreshRecruitable(state, rules, rules.population, ids);
   if (rules.research) dailyResearch(state, rules.research, ids);
   dailyTrade(state, ids);
   // How short industry is of raw materials changes slowly: worked out once a week.
