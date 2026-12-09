@@ -4,18 +4,34 @@
  * All quantities are whole numbers (rule 6). Fractions are stored in thousandths.
  */
 
-export const STATE_VERSION = 1;
+import type { ConstructionProject } from './economy';
+
+export const STATE_VERSION = 2;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
 
 export type CountryId = string;
+export type StateId = string;
 
 export interface CountryState {
   id: CountryId;
   name: string;
   /** Mandate (political currency), in thousandths. */
   mandateMilli: number;
+  /** Building sites, worked on in this order. Capped by the economy rules. */
+  construction: ConstructionProject[];
+}
+
+/** A state on the map: who holds it and what has been built there. */
+export interface RegionState {
+  id: StateId;
+  owner: CountryId;
+  workshops: number;
+  /** Roads and railways, level 0 to 5. */
+  infrastructure: number;
+  /** How many Workshops the state has room for. */
+  slots: number;
 }
 
 export interface GameState {
@@ -27,23 +43,32 @@ export interface GameState {
   rngState: number;
   /** Countries keyed by ID. Always iterate in sorted ID order (rule 7). */
   countries: Record<CountryId, CountryState>;
+  /** States of the map keyed by ID. */
+  states: Record<StateId, RegionState>;
 }
 
 export interface NewGameOptions {
   seed: number;
   countries: ReadonlyArray<{ id: CountryId; name: string }>;
+  states?: ReadonlyArray<RegionState>;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [] };
+  }
+  const states: Record<StateId, RegionState> = {};
+  for (const s of options.states ?? []) {
+    if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, infrastructure: s.infrastructure, slots: s.slots };
   }
   return {
     version: STATE_VERSION,
     hour: 0,
     rngState: options.seed >>> 0,
     countries,
+    states,
   };
 }
 

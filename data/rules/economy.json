@@ -1,0 +1,12 @@
+{
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths.",
+  "civilianNeedsMilli": 300,
+  "workshopOutputDailyMilli": 4000,
+  "maxWorkshopsPerProject": 12,
+  "maxQueueLength": 30,
+  "infrastructureSpeedBonusMilli": 80,
+  "buildings": {
+    "workshop": { "costMilli": 9000000, "usesSlot": true, "maxLevel": 0 },
+    "infrastructure": { "costMilli": 2500000, "usesSlot": false, "maxLevel": 5 }
+  }
+}

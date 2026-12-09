@@ -13,7 +13,14 @@ interface SaveFile {
  * Upgrade steps for old saves. Entry N turns a version N state into version N + 1.
  * Add one step every time GameState changes shape, and never edit an old step.
  */
-const MIGRATIONS: Record<number, (old: any) => any> = {};
+const MIGRATIONS: Record<number, (old: any) => any> = {
+  // 1 -> 2: states and construction queues were added. Old saves had no map, so they start empty.
+  1: (old) => {
+    for (const id of Object.keys(old.countries)) old.countries[id].construction = [];
+    old.states = {};
+    return old;
+  },
+};
 
 export function saveGame(state: GameState): string {
   const file: SaveFile = { format: SAVE_FORMAT, version: state.version, state };

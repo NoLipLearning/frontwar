@@ -1,5 +1,6 @@
 export * from './calendar';
 export * from './commands';
+export * from './economy';
 export * from './hash';
 export * from './rng';
 export * from './save';

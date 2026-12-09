@@ -2,7 +2,7 @@ import type { LoadedWorld } from './loadWorld';
 
 import type { Terrain } from '../../sim';
 
-export type MapMode = 'political' | 'terrain' | 'states' | 'provinces';
+export type MapMode = 'political' | 'terrain' | 'industry' | 'states' | 'provinces';
 
 /** Map colours for each kind of ground. */
 export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
@@ -122,6 +122,8 @@ export class MapRenderer {
   private palette = new Uint8Array(PALETTE_WIDTH * 2 * 4);
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private mode: MapMode = 'political';
+  /** Workshops per state, in the order of the world's state list. Used by the industry map mode. */
+  private industry: number[] = [];
 
   constructor(private canvas: HTMLCanvasElement, private data: LoadedWorld) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
@@ -177,13 +179,14 @@ export class MapRenderer {
       const id = province.id;
       const s = stateIndexOf[id]!;
       const c = countryIndexOf[id]!;
-      const [r, g, b] = mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : world.countries[c]!.colour;
+      const [r, g, b] =
+        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
       let shade = 1;
       if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
       if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
       const o = id * 4;
-      const tone = mode === 'terrain' ? (v: number) => v : soften;
+      const tone = mode === 'terrain' || mode === 'industry' ? (v: number) => v : soften;
       pal[o] = tone(r * shade);
       pal[o + 1] = tone(g * shade);
       pal[o + 2] = tone(b * shade);
@@ -198,6 +201,12 @@ export class MapRenderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+  }
+
+  /** Updates the figures behind the industry map mode. */
+  setIndustry(workshopsByState: number[]): void {
+    this.industry = workshopsByState;
+    if (this.mode === 'industry') this.setMode('industry');
   }
 
   getMode(): MapMode {
@@ -244,6 +253,13 @@ function link(gl: WebGL2RenderingContext, vertex: string, fragment: string): Web
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`Map shader failed: ${gl.getProgramInfoLog(program)}`);
   return program;
+}
+
+/** From slate (no Workshops) through amber to bright yellow (15 or more). */
+export function industryColour(workshops: number): [number, number, number] {
+  if (workshops <= 0) return [70, 78, 88];
+  const k = Math.min(1, workshops / 15);
+  return [Math.round(120 + 125 * k), Math.round(96 + 110 * k), Math.round(70 - 10 * k)];
 }
 
 /** Mutes raw colours towards a printed-map look. */

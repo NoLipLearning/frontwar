@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, dateFromHour, formatDate, sortedIds } from '../sim';
+import { MILLI, TERRAINS, dateFromHour, formatDate, freeSlots, sortedIds, validateCommand } from '../sim';
+import { EconomyPanel } from './EconomyPanel';
 import { t } from './lang/en';
 import { MapCanvas } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { TERRAIN_COLOURS, type MapMode } from './map/renderer';
-import { SPEED_HOURS_PER_SECOND, useGame } from './useGame';
+import { TERRAIN_COLOURS, industryColour, type MapMode } from './map/renderer';
+import { RULES, SPEED_HOURS_PER_SECOND, useGame } from './useGame';
 
-const MODES: MapMode[] = ['political', 'terrain', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'terrain', 'industry', 'states', 'provinces'];
 
 export function App() {
   const game = useGame();
@@ -14,6 +15,8 @@ export function App() {
   const [mode, setMode] = useState<MapMode>('political');
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
+  const [player, setPlayer] = useState('DEU');
+  const [debugOpen, setDebugOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -38,6 +41,12 @@ export function App() {
   const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
   const state = province && loaded ? loaded.world.states[loaded.stateIndexOf[province.id]!] : undefined;
   const country = province && loaded ? loaded.world.countries[loaded.countryIndexOf[province.id]!] : undefined;
+  const region = state ? game.state.states[state.id] : undefined;
+  const owner = region ? game.state.countries[region.owner] : undefined;
+  const industry = loaded ? loaded.world.states.map((s) => game.state.states[s.id]?.workshops ?? 0) : [];
+  const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
+  const canBuild = (building: 'workshop' | 'infrastructure') =>
+    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
 
   return (
     <div className="app">
@@ -74,7 +83,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={setLoaded} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={setLoaded} industry={industry} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -85,6 +94,23 @@ export function App() {
               </div>
             ))}
           </div>
+        )}
+
+        {mode === 'industry' && (
+          <div className="legend panel">
+            {[0, 1, 5, 10, 15].map((n) => (
+              <div key={n} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${industryColour(n).join(',')})` }} />
+                {n === 0 ? t('industry.none') : n === 15 ? t('industry.many') : n}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {game.ready && game.state.countries[player] && (
+          <aside className="side right">
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} />
+          </aside>
         )}
 
         <aside className="side">
@@ -107,7 +133,34 @@ export function App() {
                   <dd>{province.coastal ? t('province.coastal') : t('province.inland')}</dd>
                   <dt>{t('province.neighbours')}</dt>
                   <dd>{t('province.neighbourCount', { n: province.neighbours.length })}</dd>
+                  {region && owner && (
+                    <>
+                      <dt>{t('state.owner')}</dt>
+                      <dd>{owner.name}</dd>
+                      <dt>{t('state.workshops')}</dt>
+                      <dd data-testid="state-workshops">{region.workshops} <span className="muted">({t('state.workshopsValue', { n: region.slots - freeSlots(game.state, region.id), slots: region.slots })})</span></dd>
+                      <dt>{t('state.infrastructure')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
+                    </>
+                  )}
                 </dl>
+                {region && (
+                  <div className="build">
+                    {(['workshop', 'infrastructure'] as const).map((building) => {
+                      const check = canBuild(building);
+                      return (
+                        <button
+                          key={building}
+                          disabled={!check.ok}
+                          title={check.ok ? '' : region.owner !== player ? t('build.notYours') : check.reason}
+                          onClick={() => game.issue({ type: 'construction.add', country: player, state: region.id, building })}
+                        >
+                          {t(`build.${building}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -118,7 +171,7 @@ export function App() {
             )}
           </section>
 
-          <details className="panel debug">
+          <details className="panel debug" onToggle={(e) => setDebugOpen(e.currentTarget.open)}>
             <summary>{t('debug.title')}</summary>
             <table>
               <thead>
@@ -151,7 +204,7 @@ export function App() {
               </tbody>
             </table>
             <p className="fingerprint">
-              {t('debug.fingerprint')}: <code data-testid="fingerprint">{game.fingerprint}</code>
+              {t('debug.fingerprint')}: <code data-testid="fingerprint">{debugOpen ? game.fingerprint() : ''}</code>
             </p>
           </details>
         </aside>
