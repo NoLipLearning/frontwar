@@ -87,7 +87,9 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       // Typing in a box never moves the clock.
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
+      // A tick box takes the space bar only, so the other keys still work after one is clicked.
+      const tick = target?.tagName === 'INPUT' && ['checkbox', 'radio'].includes((target as HTMLInputElement).type);
+      if (target && ((target.tagName === 'INPUT' && (!tick || e.code === 'Space')) || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
       if (e.code === 'Backquote') {
         e.preventDefault();
         setConsoleOpen((open) => !open);
@@ -495,7 +497,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''}
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} watching={game.watching} onWatch={online ? undefined : game.setWatching} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}

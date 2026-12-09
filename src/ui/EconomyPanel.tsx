@@ -14,6 +14,9 @@ interface Props {
   state: GameState;
   player: string;
   onPlayer: (id: string) => void;
+  /** Watch mode: the computer plays the person's country too. Left out in multiplayer. */
+  watching?: boolean;
+  onWatch?: (on: boolean) => void;
   stateName: (id: string) => string;
   issue: (command: Command) => CommandResult;
   land: LandData | undefined;
@@ -47,7 +50,7 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, showPeace = 0, diplomacyTarget, armies, selectedProvince, placeName }: Props) {
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, showPeace = 0, diplomacyTarget, armies, selectedProvince, placeName, watching = false, onWatch }: Props) {
   const [tab, setTab] = useState<'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace'>('construction');
   useEffect(() => { if (showPeace > 0) setTab('peace'); }, [showPeace]);
   const ledger = economyLedger(state, RULES, player);
@@ -74,6 +77,12 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             ))}
         </select>
       </label>
+      {onWatch && (
+        <label className="play-as" title={t('economy.watchWhy')}>
+          {t('economy.watch')}
+          <input type="checkbox" checked={watching} onChange={(e) => onWatch(e.target.checked)} data-testid="watch" />
+        </label>
+      )}
       <div className="tabs" role="tablist">
         {(['politics', 'diplomacy', 'construction', 'production', 'equipment', 'resources', 'army', 'armies', 'navy', 'air', 'intel', 'peace'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>

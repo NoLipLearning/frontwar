@@ -10,7 +10,10 @@
     "test": "vitest run",
     "preview": "vite preview",
     "server": "node server/relay.ts",
-    "host": "npm run build && node server/relay.ts"
+    "host": "npm run build && node server/relay.ts",
+    "soak": "node tools/run-ts.mjs tools/observe.ts soak",
+    "stress": "node tools/run-ts.mjs tools/observe.ts stress",
+    "determinism": "node tools/run-ts.mjs tools/observe.ts determinism"
   },
   "dependencies": {
     "react": "^19.3.1",
