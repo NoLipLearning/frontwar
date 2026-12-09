@@ -20,6 +20,16 @@
       "costMilli": 6500000,
       "usesSlot": true,
       "maxLevel": 0
+    },
+    "fort": {
+      "costMilli": 1500000,
+      "usesSlot": false,
+      "maxLevel": 5
+    },
+    "antiAir": {
+      "costMilli": 1200000,
+      "usesSlot": false,
+      "maxLevel": 5
     }
   },
   "arsenalOutputDailyMilli": 3000,

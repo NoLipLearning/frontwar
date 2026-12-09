@@ -37,9 +37,10 @@ const border = (terrain: string, river = 0) => {
   throw new Error(`No German-French border onto ${terrain} with river ${river}`);
 };
 
-/** A game with only the formations the test places. */
+/** A game with only the formations the test places, and no forts (tests/forts.test.ts covers those). */
+const unfortified = scenario.states.map(({ forts: _forts, ...s }: { forts?: number }) => s);
 const setup = (units: { owner: string; formation: string; province: number }[]) => {
-  const state = createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units });
+  const state = createInitialState({ seed: 9, countries: scenario.countries, states: unfortified, units });
   const session = new GameSession(state, rules, land);
   return { session, state, units: Object.values(state.units) as UnitState[] };
 };

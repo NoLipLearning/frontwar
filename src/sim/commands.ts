@@ -1,4 +1,4 @@
-import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
+import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
@@ -91,7 +91,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };
       const rule = rules.buildings[command.building];
       if (rule.usesSlot && freeSlots(state, command.state) <= 0) return { ok: false, reason: 'No free building slots in that state' };
-      if (rule.maxLevel > 0 && target.infrastructure + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
+      if (rule.maxLevel > 0 && buildingLevel(target, command.building) + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
         return { ok: false, reason: 'Already at the highest level' };
       }
       return { ok: true };

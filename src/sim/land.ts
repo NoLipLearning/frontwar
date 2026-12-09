@@ -74,6 +74,10 @@ export interface CombatRules {
    * times this, in thousandths. Fully armoured against an enemy with no anti-tank, losses fall by this share.
    */
   armourCutMilli?: number;
+  /** Defence added per fort level for the state owner's formations defending there, in thousandths. */
+  fortDefencePerLevelMilli?: number;
+  /** Air support for the owner's enemies cut per anti-aircraft level over the state, in thousandths. */
+  antiAirPerLevelMilli?: number;
 }
 
 /** Balance numbers for armies, loaded from data/rules/land.json. */
@@ -643,8 +647,10 @@ export interface BattleSide {
   hardnessMilli: number;
   piercingMilli: number;
   armourMilli: number;
+  /** How much the state's anti-aircraft guns cut this side's air support, in thousandths. */
+  antiAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; supplyMilli: number; planMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; fortMilli: number; supplyMilli: number; planMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -668,8 +674,8 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   return map;
 }
 
-function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }, planOf: (u: UnitState) => number): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, lines: [] };
+function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; fortMilli?: number }, planOf: (u: UnitState) => number): BattleSide {
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lines: [] };
   let hard = 0, pierce = 0;
   let used = 0;
   for (const unit of units) {
@@ -677,8 +683,8 @@ function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitSt
     // The first formation always fits, however narrow the ground.
     if (unit.organisationMilli <= 0 || (side.engaged.length > 0 && used + w > width)) { side.reserve.push(unit.id); continue; }
     used += w;
-    const { base, terrainMilli, riverMilli } = strengthOf(unit);
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli);
+    const { base, terrainMilli, riverMilli, fortMilli = 0 } = strengthOf(unit);
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + fortMilli);
     const supplyMilli = supplyOf(supply, land, unit);
     const fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
     // The general and the plan come on top of the ground.
@@ -687,7 +693,7 @@ function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitSt
     side.engaged.push(unit.id);
     hard += land.rules.formations[unit.formation]?.hardnessMilli ?? 0;
     pierce += land.rules.formations[unit.formation]?.piercingMilli ?? 0;
-    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, supplyMilli, planMilli, power });
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, fortMilli, supplyMilli, planMilli, power });
     side.power += power;
   }
   if (side.engaged.length > 0) {
@@ -742,10 +748,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
       };
     }, planOf(true));
+    const region = state.states[land.state[province]!];
     const defence = fillSide(land, supply, defenders, width, (u) => ({
       base: land.rules.formations[u.formation]?.defence ?? 0,
       terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
       riverMilli: 0,
+      // Forts serve the state's owner only.
+      fortMilli: region?.owner === u.owner ? (region.forts ?? 0) * (combat.fortDefencePerLevelMilli ?? 0) : 0,
     }), planOf(false));
     if (attack.engaged.length === 0) continue;
     if (land.air && Object.keys(state.wings).length > 0) {
@@ -756,6 +765,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         const a = owners(attack), d = owners(defence);
         attack.air = airSupport(land.air, overhead, a, d);
         defence.air = airSupport(land.air, overhead, d, a);
+        // The owner's anti-aircraft guns cut the support its enemies get over the state.
+        const guns = Math.min(MILLI, (region?.antiAir ?? 0) * (combat.antiAirPerLevelMilli ?? 0));
+        for (const [side, owners] of [[attack, a], [defence, d]] as const) {
+          if (guns === 0 || !region || owners.includes(region.owner) || !owners.some((o) => atWar(state, o, region.owner))) continue;
+          side.antiAirMilli = guns;
+          side.air.milli = Math.floor((side.air.milli * (MILLI - guns)) / MILLI);
+        }
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
       }

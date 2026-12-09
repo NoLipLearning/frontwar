@@ -53,6 +53,10 @@ export interface RegionState {
   infrastructure: number;
   /** How many Workshops and Arsenals together the state has room for. */
   slots: number;
+  /** Fortifications, level 0 to 5. Absent means none. They strengthen the owner's formations defending in the state. */
+  forts?: number;
+  /** Anti-aircraft guns, level 0 to 5. Absent means none. They cut the air support the owner's enemies get over the state. */
+  antiAir?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
 }
@@ -120,6 +124,8 @@ export function createInitialState(options: NewGameOptions): GameState {
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
+    if (s.forts) states[s.id]!.forts = s.forts;
+    if (s.antiAir) states[s.id]!.antiAir = s.antiAir;
   }
   const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {

@@ -1,8 +1,16 @@
-import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { MILLI, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
-export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure'] as const;
+export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir'] as const;
 export type Building = (typeof BUILDINGS)[number];
+
+/** The level of a building that has levels (infrastructure, forts, anti-aircraft guns) in a state. */
+export function buildingLevel(region: RegionState, building: Building): number {
+  if (building === 'infrastructure') return region.infrastructure;
+  if (building === 'fort') return region.forts ?? 0;
+  if (building === 'antiAir') return region.antiAir ?? 0;
+  return building === 'workshop' ? region.workshops : region.arsenals;
+}
 
 /** Balance numbers, loaded from data/rules/economy.json. */
 export interface EconomyRules {
@@ -155,6 +163,10 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
         target.workshops += 1;
       } else if (project.building === 'arsenal') {
         target.arsenals += 1;
+      } else if (project.building === 'fort') {
+        target.forts = (target.forts ?? 0) + 1;
+      } else if (project.building === 'antiAir') {
+        target.antiAir = (target.antiAir ?? 0) + 1;
       } else {
         target.infrastructure += 1;
       }

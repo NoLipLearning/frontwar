@@ -67,7 +67,7 @@ export function App() {
         )
       : [];
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
+  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir') =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
 
   // Armies: what stands where, the selected formation and its orders.
@@ -403,19 +403,29 @@ export function App() {
                       <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
                       <dt>{t('state.infrastructure')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
+                      <dt>{t('state.forts')}</dt>
+                      <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
+                      <dt>{t('state.antiAir')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })}</dd>
                     </>
                   )}
                 </dl>
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
-                    {(['workshop', 'arsenal', 'infrastructure'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
                       const check = canBuild(building);
+                      const why =
+                        building === 'fort'
+                          ? t('build.fortWhy', { n: (game.land?.rules.combat.fortDefencePerLevelMilli ?? 0) / 10, level: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })
+                          : building === 'antiAir'
+                            ? t('build.antiAirWhy', { n: (game.land?.rules.combat.antiAirPerLevelMilli ?? 0) / 10, level: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })
+                            : '';
                       return (
                         <button
                           key={building}
                           disabled={!check.ok}
-                          title={check.ok ? '' : region.owner !== player ? t('build.notYours') : check.reason}
+                          title={check.ok ? why : region.owner !== player ? t('build.notYours') : `${check.reason}${why ? `\n${why}` : ''}`}
                           onClick={() => game.issue({ type: 'construction.add', country: player, state: region.id, building })}
                         >
                           {t(`build.${building}`)}
