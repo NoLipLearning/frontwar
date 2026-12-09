@@ -192,3 +192,16 @@ button.danger:hover { background: #5a1f19; }
 .stepper button { padding: 0 7px; }
 .intel-table tbody tr { cursor: pointer; }
 .intel-table tbody tr.picked td { background: #2c3644; }
+
+/* Multiplayer */
+.mp label { display: block; margin: 6px 0; }
+.mp input { font: inherit; color: var(--text); background: #262e38; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+.mp input, .mp select { max-width: 100%; }
+.mp .row { margin: 4px 0 10px; }
+.mp .warn { color: #e8a050; }
+.mp .room-code { font-size: 1.4em; letter-spacing: 0.15em; color: var(--accent); }
+.mp-players { width: 100%; margin: 6px 0; }
+.mp-players td { padding: 2px 4px; }
+.mp-chat-lines { max-height: 140px; overflow-y: auto; margin: 6px 0; font-size: 0.92em; }
+.mp-chat input { width: 100%; }
+.mp button.primary { background: var(--accent); color: #1a1408; font-weight: 600; margin: 6px 0; }

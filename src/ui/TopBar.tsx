@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dateFromHour, formatDate } from '../sim';
 import { sound } from './audio/sound';
 import { t } from './lang/en';
@@ -18,6 +18,10 @@ interface Props {
   onSave: () => void;
   onLoad: () => void;
   onNew: () => void;
+  /** In a multiplayer game: loading and starting over are switched off. */
+  online?: boolean;
+  /** Extra buttons at the right end (multiplayer, screens). */
+  extra?: ReactNode;
 }
 
 /**
@@ -25,7 +29,7 @@ interface Props {
  * sound, and saving. The clock is the heart of a real-time-with-pause game, so it is the
  * largest thing here and always shows whether time is running.
  */
-export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew }: Props) {
+export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew, online, extra }: Props) {
   const [time, date] = formatDate(dateFromHour(hour)).split(', ');
   const paused = speed === 0;
   return (
@@ -81,8 +85,9 @@ export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour,
       <div className="actions">
         <SoundMenu />
         <button onClick={onSave}>{t('app.save')}</button>
-        <button onClick={onLoad}>{t('app.load')}</button>
-        <button onClick={onNew}>{t('app.newGame')}</button>
+        <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={onLoad}>{t('app.load')}</button>
+        <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={onNew}>{t('app.newGame')}</button>
+        {extra}
       </div>
     </header>
   );

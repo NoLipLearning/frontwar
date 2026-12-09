@@ -29,3 +29,16 @@ export function fingerprint(state: GameState): string {
   const b = fnv1a(text, 0x9747b28c).toString(16).padStart(8, '0');
   return a + b;
 }
+
+/**
+ * Fingerprints of each top-level part of the state (countries, states, units, fleets...).
+ * Multiplayer compares these between machines, so an out-of-sync report can say which
+ * part of the game differs, which points straight at the rule that went wrong.
+ */
+export function fingerprintParts(state: GameState): Record<string, string> {
+  const parts: Record<string, string> = {};
+  for (const key of Object.keys(state).sort()) {
+    parts[key] = fnv1a(canonicalJson((state as unknown as Record<string, unknown>)[key]), 0x811c9dc5).toString(16).padStart(8, '0');
+  }
+  return parts;
+}

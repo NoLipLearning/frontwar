@@ -1,0 +1,155 @@
+import { useState } from 'react';
+import { dateFromHour, formatDate, sortedIds, type GameState } from '../sim';
+import type { NetClient } from '../net/client';
+import { t } from './lang/en';
+import { defaultServerUrl } from './useGame';
+
+const NAME_KEY = 'frontwar.playerName';
+const SERVER_KEY = 'frontwar.server';
+
+interface Props {
+  net: NetClient | null;
+  /** The game on this screen: the one a host starts from, or the running multiplayer game. */
+  state: GameState;
+  connect: (url: string, name: string, room?: string) => void;
+  disconnect: () => void;
+  startGame: () => void;
+}
+
+/** Hosting, joining, the lobby with its country choice, and the players and chat during a game. */
+export function MultiplayerPanel({ net, state, connect, disconnect, startGame }: Props) {
+  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
+  const [code, setCode] = useState('');
+  const [server, setServer] = useState(() => localStorage.getItem(SERVER_KEY) ?? defaultServerUrl());
+  const [message, setMessage] = useState('');
+
+  const go = (room?: string) => {
+    localStorage.setItem(NAME_KEY, name);
+    localStorage.setItem(SERVER_KEY, server);
+    connect(server, name || 'Player', room);
+  };
+
+  if (!net) {
+    return (
+      <section className="panel mp" data-testid="multiplayer">
+        <h2>{t('mp.title')}</h2>
+        <p className="muted">{t('mp.intro')}</p>
+        <label>
+          {t('mp.name')} <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} data-testid="mp-name" />
+        </label>
+        <div className="row">
+          <button onClick={() => go()} data-testid="mp-host">{t('mp.host')}</button>
+        </div>
+        <label>
+          {t('mp.code')} <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} data-testid="mp-code" />
+        </label>
+        <div className="row">
+          <button disabled={code.length !== 4} onClick={() => go(code)} data-testid="mp-join">{t('mp.join')}</button>
+        </div>
+        <details>
+          <summary>{t('mp.serverSettings')}</summary>
+          <label>
+            {t('mp.server')} <input value={server} onChange={(e) => setServer(e.target.value)} />
+          </label>
+          <p className="muted">{t('mp.serverHint')}</p>
+        </details>
+      </section>
+    );
+  }
+
+  const taken = new Map(net.players.filter((p) => p.country !== '').map((p) => [p.country, p.name]));
+  const countries = sortedIds(state.countries)
+    .map((id) => ({ id, name: state.countries[id]!.name }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const countryName = (id: string) => (id ? state.countries[id]?.name ?? id : t('mp.watching'));
+
+  return (
+    <section className="panel mp" data-testid="multiplayer">
+      <h2>{t('mp.title')}</h2>
+      {net.status === 'connecting' && <p>{t('mp.connecting')}</p>}
+      {net.status === 'closed' && <p className="warn">{net.error || t('mp.closed')}</p>}
+      {net.room && (
+        <p>
+          {t('mp.roomCode')} <strong className="room-code" data-testid="mp-room">{net.room}</strong>
+          <br />
+          <span className="muted">{t('mp.shareCode')}</span>
+        </p>
+      )}
+      {net.error && net.status !== 'closed' && <p className="warn">{net.error}</p>}
+      {net.lastDesync && (
+        <p className="warn" data-testid="mp-desync">
+          {t('mp.desync', {
+            date: formatDate(dateFromHour(net.lastDesync.hour)),
+            who: net.lastDesync.players.map((id) => net.playerName(id)).join(', '),
+            parts: net.lastDesync.parts.join(', '),
+          })}
+        </p>
+      )}
+
+      <table className="mp-players">
+        <tbody>
+          {net.players.map((p) => (
+            <tr key={p.id} className={p.connected ? '' : 'muted'}>
+              <td>
+                {p.name}
+                {p.id === net.host ? ` (${t('mp.hostTag')})` : ''}
+                {p.id === net.you ? ` (${t('mp.youTag')})` : ''}
+              </td>
+              <td>{p.connected ? countryName(p.country) : t('mp.away')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {net.status !== 'closed' && net.you > 0 && (
+        <label>
+          {t('mp.yourCountry')}{' '}
+          <select value={net.country} onChange={(e) => net.pick(e.target.value)} data-testid="mp-country">
+            <option value="">{t('mp.watching')}</option>
+            {countries.map((c) => (
+              <option key={c.id} value={c.id} disabled={taken.has(c.id) && c.id !== net.country}>
+                {c.name}
+                {taken.has(c.id) && c.id !== net.country ? ` (${taken.get(c.id)})` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {!net.started && net.status === 'lobby' &&
+        (net.isHost ? (
+          <>
+            <p className="muted">{t('mp.hostStartHint', { date: formatDate(dateFromHour(state.hour)) })}</p>
+            <button className="primary" onClick={startGame} data-testid="mp-start">{t('mp.start')}</button>
+          </>
+        ) : (
+          <p className="muted">{t('mp.waitForHost')}</p>
+        ))}
+
+      {net.started && <p className="muted">{t(net.isHost ? 'mp.speedHost' : 'mp.speedGuest')}</p>}
+
+      {net.started && (
+        <div className="mp-chat">
+          <div className="mp-chat-lines">
+            {net.chat.map((line, i) => (
+              <div key={i}>
+                <strong>{net.playerName(line.from)}:</strong> {line.text}
+              </div>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (message.trim()) net.say(message.trim());
+              setMessage('');
+            }}
+          >
+            <input value={message} maxLength={300} placeholder={t('mp.chatHint')} onChange={(e) => setMessage(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+          </form>
+        </div>
+      )}
+
+      <button onClick={disconnect} data-testid="mp-leave">{t('mp.leave')}</button>
+    </section>
+  );
+}

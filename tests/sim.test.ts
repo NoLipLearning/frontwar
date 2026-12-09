@@ -90,9 +90,11 @@ describe('determinism', () => {
     original.issue({ type: 'country.rename', country: 'POL', name: 'Second Polish Republic' });
     original.advance(24 * 365);
 
-    const replay = new GameSession(newState(), rules);
+    // The year-long game passed a checkpoint, so the record starts there, not at hour 0.
+    expect(original.checkpoint.hour).toBe(24 * 365);
+    const replay = new GameSession(loadGame(original.checkpoint.save), rules);
     for (const scheduled of original.commandHistory()) replay.schedule(scheduled);
-    replay.advance(original.state.hour);
+    replay.advance(original.state.hour - replay.state.hour);
 
     expect(replay.fingerprint()).toBe(original.fingerprint());
     expect(replay.state).toEqual(original.state);
