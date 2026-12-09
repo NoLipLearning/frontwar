@@ -1,13 +1,18 @@
 {
-  "note": "Navy rules. Ship classes are whole types, as with all equipment: no ship designer. Fighting values arrive with sea battles.",
+  "note": "Navy rules. Ship classes are whole types, as with all equipment: no ship designer. Speeds are cruising speeds in kilometres a day. Attack is the damage a ship deals in a day of battle before the daily share is taken; hull is the damage that sinks it.",
   "maxFleetsPerCountry": 60,
+  "maxSeaPathLength": 80,
   "classes": {
-    "battleship":    { "role": "capital" },
-    "carrier":       { "role": "capital" },
-    "heavy_cruiser": { "role": "capital" },
-    "light_cruiser": { "role": "screen" },
-    "destroyer":     { "role": "screen" },
-    "submarine":     { "role": "submarine" }
+    "battleship":    { "role": "capital",   "speedKmPerDay": 550, "attack": 40, "hull": 100 },
+    "carrier":       { "role": "capital",   "speedKmPerDay": 650, "attack": 30, "hull": 60 },
+    "heavy_cruiser": { "role": "capital",   "speedKmPerDay": 700, "attack": 18, "hull": 40 },
+    "light_cruiser": { "role": "screen",    "speedKmPerDay": 700, "attack": 9,  "hull": 25 },
+    "destroyer":     { "role": "screen",    "speedKmPerDay": 700, "attack": 4,  "hull": 10 },
+    "submarine":     { "role": "submarine", "speedKmPerDay": 400, "attack": 3,  "hull": 8 }
+  },
+  "battle": {
+    "dailyHitsMilli": 150,
+    "targetOrder": ["destroyer", "light_cruiser", "heavy_cruiser", "battleship", "carrier", "submarine"]
   },
   "baseLevels": { "dockyard": 3, "naval_base": 2, "fleet_anchorage": 1 }
 }

@@ -1,4 +1,5 @@
 import { MILLI, type CountryId, type GameState } from './state';
+import type { NavyRules } from './navy';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 
@@ -92,16 +93,28 @@ export interface LandData {
   /** For each neighbour: 0 no river, 1 river, 2 great river. */
   river: number[][];
   provincesOfState: Record<string, ProvinceId[]>;
+  /** For each province: the sea zone it looks out on, or 0. */
+  seaOf: number[];
+  /** For each sea zone (by ID; entry 0 is unused): the zones it touches and the kilometres to each. */
+  seaNeighbours: number[][];
+  seaKm: number[][];
+  /** Navy rules. Without them fleets cannot sail. */
+  navy?: NavyRules;
 }
 
-export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {} };
+export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules): LandData {
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy };
+  for (const sea of world.seas ?? []) {
+    land.seaNeighbours[sea.id] = sea.neighbours;
+    land.seaKm[sea.id] = sea.km;
+  }
   for (const s of world.states) land.provincesOfState[s.id] = [...s.provinces].sort((a, b) => a - b);
   for (const p of world.provinces) {
     land.terrain[p.id] = p.terrain;
     land.state[p.id] = p.state;
     land.neighbours[p.id] = p.neighbours;
     land.km[p.id] = p.km;
+    land.seaOf[p.id] = p.sea ?? 0;
     land.river[p.id] = p.neighbours.map((n) => p.rivers.find(([other]) => other === n)?.[1] ?? 0);
   }
   return land;

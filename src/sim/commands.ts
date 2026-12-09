@@ -1,8 +1,8 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
-import { baseHolder, type FleetId } from './navy';
+import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
-import type { ProvinceId } from './world';
+import type { ProvinceId, SeaId } from './world';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -25,8 +25,10 @@ export type Command =
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** Ends a war where it stands; each side keeps the ground it holds. A placeholder for peace deals. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
-  /** Send a fleet to lie at another naval base its country holds. At once for now; sailing time arrives with sea zones. */
-  | { type: 'fleet.rebase'; country: CountryId; fleet: FleetId; base: ProvinceId };
+  /** Send a fleet to another naval base its country holds. It sails there by the shortest way and enters port. */
+  | { type: 'fleet.rebase'; country: CountryId; fleet: FleetId; base: ProvinceId }
+  /** Put to sea along `path`: each sea zone must touch the one before it. The fleet stays in the last one. An empty path halts it. */
+  | { type: 'fleet.sail'; country: CountryId; fleet: FleetId; path: SeaId[] };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -123,7 +125,21 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!land) return { ok: false, reason: 'The map is not loaded' };
       if (state.navalBases[command.base] === undefined) return { ok: false, reason: 'There is no naval base there' };
       if (baseHolder(state, land.state, command.base) !== command.country) return { ok: false, reason: 'That naval base is held by another country' };
-      if (fleet.base === command.base) return { ok: false, reason: 'The fleet is already there' };
+      if (fleet.base === command.base && fleet.sea === 0) return { ok: false, reason: 'The fleet is already there' };
+      if (findSeaPath(land, fleetSea(land, fleet), land.seaOf[command.base] ?? 0) === null) return { ok: false, reason: 'There is no way there by sea' };
+      return { ok: true };
+    }
+    case 'fleet.sail': {
+      const fleet = state.fleets[command.fleet];
+      if (!fleet || fleet.owner !== command.country) return { ok: false, reason: 'No such fleet' };
+      if (!land?.navy) return { ok: false, reason: 'The map is not loaded' };
+      if (command.path.length > land.navy.maxSeaPathLength) return { ok: false, reason: 'That route is too long' };
+      let at = fleetSea(land, fleet);
+      if (at === 0) return { ok: false, reason: 'The fleet\'s base has no way out to sea' };
+      for (const next of command.path) {
+        if (!Number.isInteger(next) || !(land.seaNeighbours[at] ?? []).includes(next)) return { ok: false, reason: 'Each sea zone on the route must touch the one before it' };
+        at = next;
+      }
       return { ok: true };
     }
   }
@@ -189,9 +205,24 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       // Occupied provinces stay with whoever holds them.
       break;
     }
-    case 'fleet.rebase':
-      state.fleets[command.fleet]!.base = command.base;
+    case 'fleet.rebase': {
+      const fleet = state.fleets[command.fleet]!;
+      fleet.sea = fleetSea(land!, fleet);
+      fleet.path = findSeaPath(land!, fleet.sea, land!.seaOf[command.base]!) ?? [];
+      fleet.progressMilli = 0;
+      fleet.dockAt = command.base;
+      if (fleet.path.length === 0) enterPort(state, land!, fleet);
       break;
+    }
+    case 'fleet.sail': {
+      const fleet = state.fleets[command.fleet]!;
+      // Leaving port puts the fleet in the waters off its base.
+      fleet.sea = fleetSea(land!, fleet);
+      fleet.path = [...command.path];
+      fleet.progressMilli = 0;
+      fleet.dockAt = 0;
+      break;
+    }
   }
   return { ok: true };
 }

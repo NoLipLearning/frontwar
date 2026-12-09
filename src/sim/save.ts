@@ -60,6 +60,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     for (const id of Object.keys(old.countries)) old.countries[id].convoys = 0;
     return old;
   },
+  // 7 -> 8: fleets can be at sea. Fleets in old saves are in port.
+  7: (old) => {
+    for (const id of Object.keys(old.fleets)) Object.assign(old.fleets[id], { sea: 0, path: [], progressMilli: 0, dockAt: 0, damage: 0 });
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

@@ -243,7 +243,7 @@ const miller = (latDeg) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (latDeg 
 const projX = (lon) => ((lon + 180) / 360) * world.width;
 const projY = (lat) => (miller(world.projection.latTop) - miller(lat)) * (world.width / (2 * Math.PI));
 const ownerOfState = new Map(states.map((s) => [s.id, s.owner]));
-const coast = world.provinces.filter((p) => p.coastal);
+const coast = world.provinces.filter((p) => p.coastal && p.sea > 0);
 const navalBases = [];
 const baseAt = new Set();
 for (const row of readCsv('naval_bases_1936.csv')) {

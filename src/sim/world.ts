@@ -41,6 +41,23 @@ export interface WorldProvince {
   km: number[];
   /** Neighbours reached only by crossing a river: [province, 1 for a river or 2 for a great river]. */
   rivers: [ProvinceId, 1 | 2][];
+  /** The sea zone the province looks out on, or 0 when it has no open coast. */
+  sea: SeaId;
+}
+
+export type SeaId = number;
+
+/** A sea zone: a named stretch of open water that fleets sail through and fight in. */
+export interface WorldSea {
+  id: SeaId;
+  name: string;
+  /** A point on the zone's own water, for its marker. */
+  x: number;
+  y: number;
+  area: number;
+  neighbours: SeaId[];
+  /** Kilometres to the middle of each neighbour, in the same order as `neighbours`. */
+  km: number[];
 }
 
 export interface WorldMap {
@@ -53,6 +70,7 @@ export interface WorldMap {
   countries: WorldCountry[];
   states: WorldState[];
   provinces: WorldProvince[];
+  seas: WorldSea[];
 }
 
 /** Checks the map data for mistakes. Returns a list of problems, empty when the map is sound. */
@@ -106,6 +124,20 @@ export function validateWorld(world: WorldMap): string[] {
         problems.push(`River crossing ${province.id} to ${other} is missing the other way round`);
       }
     }
+  }
+  world.seas.forEach((sea, index) => {
+    if (sea.id !== index + 1) problems.push(`Sea zone at position ${index} has ID ${sea.id}, expected ${index + 1}`);
+    if (sea.neighbours.length === 0) problems.push(`Sea zone ${sea.name} touches no other sea`);
+    if (sea.km.length !== sea.neighbours.length || sea.km.some((d) => !Number.isInteger(d) || d <= 0)) problems.push(`Sea zone ${sea.name} has bad distances`);
+    sea.neighbours.forEach((other, i) => {
+      const back = world.seas[other - 1];
+      if (!back || other === sea.id) problems.push(`Sea zone ${sea.name} touches unknown sea ${other}`);
+      else if (back.km[back.neighbours.indexOf(sea.id)] !== sea.km[i]) problems.push(`Sea zones ${sea.name} and ${back.name} disagree about their link`);
+    });
+  });
+  for (const province of world.provinces) {
+    if (province.sea < 0 || province.sea > world.seas.length) problems.push(`Province ${province.id} looks out on unknown sea ${province.sea}`);
+    if (province.sea > 0 && !province.coastal) problems.push(`Province ${province.id} has a sea but no coast`);
   }
   return problems;
 }
