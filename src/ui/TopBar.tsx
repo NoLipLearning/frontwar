@@ -1,0 +1,143 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { dateFromHour, formatDate } from '../sim';
+import { sound } from './audio/sound';
+import { t } from './lang/en';
+import type { MapMode } from './map/renderer';
+
+interface Props {
+  hour: number;
+  speed: number;
+  /** Number of speeds, not counting pause. */
+  speeds: number;
+  onSpeed: (speed: number) => void;
+  playerName: string;
+  playerColour: [number, number, number] | undefined;
+  modes: MapMode[];
+  mode: MapMode;
+  onMode: (mode: MapMode) => void;
+  onSave: () => void;
+  onLoad: () => void;
+  onNew: () => void;
+}
+
+/**
+ * The bar along the top: who you play, the game clock with its speed controls, map modes,
+ * sound, and saving. The clock is the heart of a real-time-with-pause game, so it is the
+ * largest thing here and always shows whether time is running.
+ */
+export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew }: Props) {
+  const [time, date] = formatDate(dateFromHour(hour)).split(', ');
+  const paused = speed === 0;
+  return (
+    <header className="topbar">
+      <div className="brand">FRONTWAR</div>
+      {playerColour && (
+        <div className="nation" title={t('top.playing', { name: playerName })}>
+          <span className="nation-flag" style={{ background: `rgb(${playerColour.join(',')})` }} />
+          <span className="nation-name">{playerName}</span>
+        </div>
+      )}
+
+      <div className={`clock${paused ? ' paused' : ''}`} data-testid="clock">
+        <button
+          className="clock-play"
+          onClick={() => { sound.play('click'); onSpeed(paused ? 3 : 0); }}
+          title={paused ? t('top.resume') : t('app.pauseHint')}
+          aria-label={paused ? t('top.resume') : t('app.pause')}
+        >
+          {paused ? '▶' : '❚❚'}
+        </button>
+        <div className="clock-face">
+          <div className="date" data-testid="date">{date}</div>
+          <div className="clock-sub">
+            <span className="clock-hour">{time}</span>
+            <span className="clock-state">{paused ? t('top.paused') : t('top.speed', { n: speed })}</span>
+          </div>
+        </div>
+        <div className="speed" role="group" aria-label={t('top.speedGroup')}>
+          <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.max(1, speed - 1)); }} title={t('top.slower')} aria-label={t('top.slower')}>−</button>
+          {Array.from({ length: speeds }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              className={`speed-pip${speed >= n ? ' on' : ''}${speed === n ? ' active' : ''}`}
+              onClick={() => { sound.play('click'); onSpeed(n); }}
+              title={t('app.speedHint', { n })}
+              aria-label={t('app.speedHint', { n })}
+              aria-pressed={speed === n}
+            />
+          ))}
+          <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.min(speeds, speed + 1)); }} title={t('top.faster')} aria-label={t('top.faster')}>+</button>
+        </div>
+      </div>
+
+      <div className="modes" role="group" aria-label={t('map.mode')}>
+        {modes.map((m) => (
+          <button key={m} className={mode === m ? 'active' : ''} onClick={() => { sound.play('click'); onMode(m); }}>
+            {t(`map.mode.${m}`)}
+          </button>
+        ))}
+      </div>
+
+      <div className="actions">
+        <SoundMenu />
+        <button onClick={onSave}>{t('app.save')}</button>
+        <button onClick={onLoad}>{t('app.load')}</button>
+        <button onClick={onNew}>{t('app.newGame')}</button>
+      </div>
+    </header>
+  );
+}
+
+/** A speaker button that opens volume sliders. Settings are kept in the browser. */
+function SoundMenu() {
+  const settings = useSyncExternalStore((l) => sound.subscribe(l), () => sound.settings);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.sound-menu')) setOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [open]);
+  const slider = (key: 'master' | 'effects' | 'music') => (
+    <label className="sound-row">
+      <span>{t(`sound.${key}`)}</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={Math.round(settings[key] * 100)}
+        onChange={(e) => sound.update({ [key]: Number(e.target.value) / 100 })}
+        onPointerUp={() => key === 'effects' && sound.play('select')}
+      />
+    </label>
+  );
+  return (
+    <div className="sound-menu">
+      <button
+        className={`icon${settings.muted ? ' off' : ''}`}
+        onClick={() => setOpen(!open)}
+        onContextMenu={(e) => { e.preventDefault(); sound.update({ muted: !settings.muted }); }}
+        title={t('sound.title')}
+        aria-label={t('sound.title')}
+        aria-expanded={open}
+      >
+        {settings.muted ? '🔇' : '🔊'}
+      </button>
+      {open && (
+        <div className="panel sound-pop" role="dialog" aria-label={t('sound.title')}>
+          <h2>{t('sound.title')}</h2>
+          {slider('master')}
+          {slider('effects')}
+          {slider('music')}
+          <label className="sound-row check">
+            <input type="checkbox" checked={settings.muted} onChange={(e) => sound.update({ muted: e.target.checked })} />
+            <span>{t('sound.mute')}</span>
+          </label>
+          <p className="hint">{t('sound.about')}</p>
+        </div>
+      )}
+    </div>
+  );
+}

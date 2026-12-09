@@ -26,6 +26,8 @@ exact steps whenever something has to be done by hand.
 - `tests/` Vitest tests. `tests/architecture.test.ts` enforces the rules below.
 - `tools/build-map.mjs` builds the world map (`public/map/`) from Natural Earth public-domain data. Run `node tools/build-map.mjs` to rebuild.
 - `src/ui/map/` the map renderer. `src/ui/lang/` all player-facing text.
+- `docs/ui-style.md` the interface style: colours, shared panel classes, map art, sound. Follow it for every new panel.
+- `src/ui/TopBar.tsx` the top bar and game clock. `src/ui/audio/sound.ts` sound effects (synthesised in code) and music (`public/audio/music/tracks.json`; licensed or own music only).
 - `tools/build-scenario.mjs` turns the historical figures in `data/history/` into the 1936 start (`public/scenario/1936.json`). The conversion rules are documented at the top of that file.
 - `src/sim/land.ts` armies: formations, marching, route finding. The map as armies see it (`LandData`) is built once from `world.json` and passed to `GameSession`; it is not part of `GameState`.
 - `src/sim/navy.ts` fleets (ship counts by class), naval bases, convoys, sailing between sea zones and sea battles. Sea zones are built by `tools/build-map.mjs` into `world.json` (`seas`) and `public/map/seas.png`; in the interface a sea zone is a negative map ID. Rules in `data/rules/navy.json`; the 1936 fleets come from `data/history/navy_1936.csv`, `merchant_fleet_1936.csv` and `naval_bases_1936.csv`.

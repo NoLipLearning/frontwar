@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MILLI, TERRAINS, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { NavyPanel } from './NavyPanel';
 import { TerrainEffects } from './TerrainEffects';
+import { TopBar } from './TopBar';
+import { sound } from './audio/sound';
 import { t } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
@@ -27,11 +29,16 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.code === 'Space') {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
       } else if (/^Digit[1-5]$/.test(e.code)) {
         game.setSpeed(Number(e.code.slice(5)));
+      } else if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+        game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
+      } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'Escape') {
         setSelected(0);
         setUnitId('');
@@ -42,6 +49,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [game]);
 
+  const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   const flash = (text: string) => {
     setNotice(text);
     setTimeout(() => setNotice(''), 2500);
@@ -99,17 +107,19 @@ export function App() {
       const unseen = u.owner !== player && !contact.has(u.province) && blurred(u.owner, 'army');
       if (stack) {
         stack.hidden ||= unseen;
+        stack.organisation! += u.organisationMilli / MILLI;
+        stack.strength! += u.strengthMilli / MILLI;
         stack.count += 1;
         stack.selected ||= u.id === unitId;
         stack.marching ||= u.path.length > 0;
       } else {
         const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
         // Counters are a shade darker than the country, so they stand out on its own ground.
-        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0, hidden: unseen });
+        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0, hidden: unseen, organisation: u.organisationMilli / MILLI, strength: u.strengthMilli / MILLI });
       }
     }
   }
-  const mapUnits = [...stacks.values()];
+  const mapUnits = [...stacks.values()].map((s) => ({ ...s, organisation: s.organisation! / s.count, strength: s.strength! / s.count }));
   const route = unit && unit.path.length > 0 ? [unit.province, ...unit.path] : [];
   // Fleets: the selected one, those at sea by zone, and sea battles.
   const fleet = game.state.fleets[fleetId];
@@ -137,13 +147,15 @@ export function App() {
   const seaRoute = fleet && fleet.sea > 0 && fleet.path.length > 0 ? [fleet.sea, ...fleet.path] : [];
   const sail = (sea: number) => {
     if (!fleet || !game.land) return;
-    if (fleet.owner !== player) return flash(t('fleet.notYours'));
+    if (fleet.owner !== player) return (sound.play('error'), flash(t('fleet.notYours')));
     const path = findSeaPath(game.land, fleetSea(game.land, fleet), sea);
-    if (!path) return flash(t('fleet.noRoute'));
+    if (!path) return (sound.play('error'), flash(t('fleet.noRoute')));
     const result = game.issue({ type: 'fleet.sail', country: player, fleet: fleet.id, path });
+    sound.play(result.ok ? 'order' : 'error');
     flash(result.ok ? t('army.ordered', { time: duration(hoursToPort(game.land, fleet)) }) : result.reason);
   };
   const pickFleet = (id: string) => {
+    sound.play('select');
     setFleetId(id === fleetId ? '' : id);
     setUnitId('');
   };
@@ -152,13 +164,15 @@ export function App() {
     if (target < 0) return sail(-target);
     if (fleet && !unit && game.land && game.state.navalBases[target] !== undefined) {
       const result = game.issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: target });
+      sound.play(result.ok ? 'order' : 'error');
       return flash(result.ok ? t('army.ordered', { time: duration(hoursToPort(game.land, fleet)) }) : result.reason);
     }
     if (!unit || !game.land || target === unit.province) return;
-    if (unit.owner !== player) return flash(t('army.notYours'));
+    if (unit.owner !== player) return (sound.play('error'), flash(t('army.notYours')));
     const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
-    if (!path) return flash(t('army.noRoute'));
+    if (!path) return (sound.play('error'), flash(t('army.noRoute')));
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
+    sound.play(result.ok ? 'order' : 'error');
     flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
   };
   // Naval bases, each in the colour of whoever holds it, with the ships in port.
@@ -192,6 +206,13 @@ export function App() {
   const battles = game.land ? currentBattles(game.state, game.land) : [];
   const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
     ?? battles.find((b) => b.province === selected);
+  // A rumble of guns when a new battle starts somewhere the player is fighting.
+  const battleCount = useRef(0);
+  const ownBattles = battles.filter((b) => [...b.attackers.engaged, ...b.defenders.engaged].some((id) => game.state.units[id]?.owner === player)).length;
+  useEffect(() => {
+    if (ownBattles > battleCount.current) sound.play('battle');
+    battleCount.current = ownBattles;
+  }, [ownBattles]);
   const occupier = selected > 0 ? game.state.countries[game.state.control[selected] ?? ''] : undefined;
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
@@ -200,40 +221,23 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand">FRONTWAR</div>
-        <div className="date" data-testid="date">{formatDate(dateFromHour(game.state.hour))}</div>
-        <div className="speed" role="group" aria-label="Game speed">
-          <button className={game.speed === 0 ? 'active' : ''} onClick={() => game.setSpeed(0)} title={t('app.pauseHint')}>
-            {t('app.pause')}
-          </button>
-          {SPEED_HOURS_PER_SECOND.slice(1).map((_, i) => (
-            <button
-              key={i + 1}
-              className={game.speed === i + 1 ? 'active' : ''}
-              onClick={() => game.setSpeed(i + 1)}
-              title={t('app.speedHint', { n: i + 1 })}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
-        <div className="modes" role="group" aria-label={t('map.mode')}>
-          {MODES.map((m) => (
-            <button key={m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)}>
-              {t(`map.mode.${m}`)}
-            </button>
-          ))}
-        </div>
-        <div className="actions">
-          <button onClick={() => { game.save(); flash(t('app.saved')); }}>{t('app.save')}</button>
-          <button onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
-          <button onClick={() => { game.restart(); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
-        </div>
-      </header>
+      <TopBar
+        hour={game.state.hour}
+        speed={game.speed}
+        speeds={SPEED_HOURS_PER_SECOND.length - 1}
+        onSpeed={game.setSpeed}
+        playerName={playerCountry?.name ?? player}
+        playerColour={playerCountry?.colour}
+        modes={MODES}
+        mode={mode}
+        onMode={setMode}
+        onSave={() => { game.save(); sound.play('confirm'); flash(t('app.saved')); }}
+        onLoad={() => { const ok = game.load(); sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.loaded') : t('app.noSave')); }}
+        onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
+      />
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); setSelected(id); }} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -308,7 +312,7 @@ export function App() {
               unit={unit}
               selectedProvince={selected}
               placeName={placeName}
-              onPick={(id) => { setUnitId(id === unitId ? '' : id); setFleetId(''); }}
+              onPick={(id) => { sound.play('select'); setUnitId(id === unitId ? '' : id); setFleetId(''); }}
               onMarch={march}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
               battle={battle}
@@ -365,7 +369,7 @@ export function App() {
                           key={building}
                           disabled={!check.ok}
                           title={check.ok ? '' : region.owner !== player ? t('build.notYours') : check.reason}
-                          onClick={() => game.issue({ type: 'construction.add', country: player, state: region.id, building })}
+                          onClick={() => { const r = game.issue({ type: 'construction.add', country: player, state: region.id, building }); sound.play(r.ok ? 'build' : 'error'); }}
                         >
                           {t(`build.${building}`)}
                         </button>
@@ -376,11 +380,11 @@ export function App() {
                 {region && owner && region.owner !== player && game.state.countries[player] && (
                   <div className="build" title={t('war.why')}>
                     {atWar(game.state, player, region.owner) ? (
-                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); flash(t('war.peaceMade', { name: owner.name })); }}>
+                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); sound.play('peace'); flash(t('war.peaceMade', { name: owner.name })); }}>
                         {t('war.peace', { name: owner.name })}
                       </button>
                     ) : (
-                      <button className="danger" data-testid="declare-war" onClick={() => { game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(t('war.declared', { name: owner.name })); }}>
+                      <button className="danger" data-testid="declare-war" onClick={() => { game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); sound.play('war'); flash(t('war.declared', { name: owner.name })); }}>
                         {t('war.declare', { name: owner.name })}
                       </button>
                     )}
