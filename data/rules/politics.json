@@ -1,0 +1,216 @@
+{
+  "note": "Balance numbers for politics and diplomacy. FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths (Mandate 150000 = 150 Mandate; 1000 = 100% for shares).",
+  "ideologies": [
+    "democratic",
+    "fascist",
+    "communist",
+    "authoritarian"
+  ],
+  "mandate": {
+    "baseDailyMilli": 2000,
+    "capMilli": 1000000,
+    "stabilityPivotMilli": 500,
+    "lowStabilityLossMilli": 500,
+    "highStabilityGainMilli": 200
+  },
+  "stability": {
+    "atWarMilli": -100,
+    "defendingMilli": 50,
+    "subjectDefaultMilli": 500
+  },
+  "warSupport": {
+    "fromAlarmMilli": 300,
+    "atWarMilli": 150,
+    "defendingMilli": 150
+  },
+  "lawChangeCostMilli": 150000,
+  "laws": {
+    "conscription": [
+      {
+        "id": "volunteer",
+        "recruitableMilli": 10,
+        "stabilityMilli": 0
+      },
+      {
+        "id": "selective",
+        "recruitableMilli": 25,
+        "stabilityMilli": 0
+      },
+      {
+        "id": "universal",
+        "recruitableMilli": 50,
+        "stabilityMilli": -20
+      },
+      {
+        "id": "extended",
+        "recruitableMilli": 100,
+        "stabilityMilli": -50,
+        "needs": {
+          "warSupportMilli": 500,
+          "democracyAlarmMilli": 500
+        }
+      },
+      {
+        "id": "total_levy",
+        "recruitableMilli": 200,
+        "stabilityMilli": -100,
+        "needs": {
+          "atWar": true,
+          "warSupportMilli": 800
+        }
+      }
+    ],
+    "economy": [
+      {
+        "id": "civilian",
+        "civilianNeedsMilli": 350,
+        "stabilityMilli": 50
+      },
+      {
+        "id": "partial_mobilisation",
+        "civilianNeedsMilli": 300,
+        "stabilityMilli": 0
+      },
+      {
+        "id": "war_economy",
+        "civilianNeedsMilli": 220,
+        "stabilityMilli": -50,
+        "needs": {
+          "warSupportMilli": 500,
+          "democracyAlarmMilli": 600
+        }
+      },
+      {
+        "id": "total_war",
+        "civilianNeedsMilli": 120,
+        "stabilityMilli": -100,
+        "needs": {
+          "atWar": true,
+          "warSupportMilli": 750
+        }
+      }
+    ],
+    "trade": [
+      {
+        "id": "open_trade",
+        "constructionMilli": 100,
+        "exportMilli": 500,
+        "stabilityMilli": 0
+      },
+      {
+        "id": "export_drive",
+        "constructionMilli": 50,
+        "exportMilli": 400,
+        "stabilityMilli": 0
+      },
+      {
+        "id": "controlled_exports",
+        "constructionMilli": 0,
+        "exportMilli": 250,
+        "stabilityMilli": 0
+      },
+      {
+        "id": "autarky",
+        "constructionMilli": -50,
+        "exportMilli": 0,
+        "stabilityMilli": 20
+      }
+    ]
+  },
+  "maxAdvisors": 3,
+  "advisors": [
+    {
+      "id": "party_organiser",
+      "costMilli": 150000,
+      "mandateDailyMilli": 300
+    },
+    {
+      "id": "interior_minister",
+      "costMilli": 150000,
+      "stabilityMilli": 100
+    },
+    {
+      "id": "war_minister",
+      "costMilli": 150000,
+      "warSupportMilli": 100
+    },
+    {
+      "id": "planning_minister",
+      "costMilli": 150000,
+      "constructionMilli": 100
+    },
+    {
+      "id": "foreign_minister",
+      "costMilli": 150000,
+      "justifyDaysMilli": -250
+    },
+    {
+      "id": "democratic_campaigner",
+      "costMilli": 150000,
+      "promote": "democratic"
+    },
+    {
+      "id": "fascist_agitator",
+      "costMilli": 150000,
+      "promote": "fascist"
+    },
+    {
+      "id": "communist_organiser",
+      "costMilli": 150000,
+      "promote": "communist"
+    },
+    {
+      "id": "conservative_patron",
+      "costMilli": 150000,
+      "promote": "authoritarian"
+    }
+  ],
+  "popularity": {
+    "promoteMonthlyMilli": 15,
+    "rulingMonthlyMilli": 2,
+    "electionWinMilli": 500,
+    "takeoverMinPopularityMilli": 600,
+    "takeoverMaxStabilityMilli": 300
+  },
+  "alarm": {
+    "justifyBaseMilli": 40,
+    "justifyPerTenWorkshopsMilli": 4,
+    "justifyMaxMilli": 120,
+    "declareMultiplier": 2,
+    "declareWithoutGoalMilli": 60,
+    "warMonthlyMilli": 5,
+    "decayEveryDays": 14,
+    "decayMilli": 1
+  },
+  "justify": {
+    "costMilli": 50000,
+    "baseDays": 60,
+    "daysPerTenWorkshops": 3,
+    "maxDays": 150,
+    "maxAtOnce": 2,
+    "warGoalDays": 365,
+    "minAlarmMilli": {
+      "democratic": 600,
+      "authoritarian": 150,
+      "communist": 100,
+      "fascist": 0
+    }
+  },
+  "guarantee": {
+    "costMilli": 25000,
+    "max": 10
+  },
+  "faction": {
+    "createCostMilli": 100000,
+    "maxMembers": 30,
+    "offerDays": 30,
+    "maxOffers": 200,
+    "maxNameLength": 40,
+    "minAlarmToCreateMilli": {
+      "democratic": 250,
+      "authoritarian": 150,
+      "communist": 0,
+      "fascist": 0
+    }
+  }
+}

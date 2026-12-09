@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand, researchSlots } from '../sim';
+import { MILLI, TERRAINS, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
+import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
@@ -17,7 +18,17 @@ import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type Map
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
 
-const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'ideology', 'diplomacy', 'terrain', 'industry', 'supply', 'states', 'provinces'];
+
+/** Colours of the Diplomacy map mode, seen from the player's country. */
+const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat' | 'neutral', [number, number, number]> = {
+  you: [222, 186, 74],
+  faction: [70, 150, 90],
+  friend: [120, 180, 200],
+  enemy: [190, 55, 45],
+  threat: [215, 130, 60],
+  neutral: [125, 125, 120],
+};
 
 export function App() {
   const game = useGame();
@@ -101,6 +112,29 @@ export function App() {
           supplyColour(supplyLines.get(supplyKey(player, s.id))?.supplyMilli, game.land!.rules.supply.lowSupplyMilli, supplyCapacityMilli(game.state, game.land!, player, s.id) / MILLI),
         )
       : [];
+  // Ideology and Diplomacy map modes: one colour per state, from the owner's government or its ties to the player.
+  const relationOf = (owner: string): keyof typeof RELATION_COLOURS => {
+    if (owner === player) return 'you';
+    if (atWar(game.state, player, owner)) return 'enemy';
+    if (factionOf(game.state, player)?.members.includes(owner)) return 'faction';
+    if (areAllied(game.state, player, owner)) return 'friend';
+    if (hasWarGoal(game.state, owner, player) || isJustifying(game.state, owner, player)) return 'threat';
+    return 'neutral';
+  };
+  if (loaded && (mode === 'ideology' || mode === 'diplomacy')) {
+    const memo = new Map<string, [number, number, number]>();
+    supplyColours.push(
+      ...loaded.world.states.map((s) => {
+        const owner = game.state.states[s.id]?.owner ?? s.country;
+        let colour = memo.get(owner);
+        if (!colour) {
+          colour = mode === 'ideology' ? IDEOLOGY_COLOURS[game.state.politics[owner]?.ideology ?? ''] ?? [128, 128, 128] : RELATION_COLOURS[relationOf(owner)];
+          memo.set(owner, colour);
+        }
+        return colour;
+      }),
+    );
+  }
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
   const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
@@ -267,6 +301,12 @@ export function App() {
         onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
+          {game.state.diplomacy && (
+            <div className="alarm" data-testid="alarm" title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
+              <span className="alarm-bar"><span style={{ width: `${game.state.diplomacy.alarmMilli / 10}%` }} /></span>
+              {t('alarm.label', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(0) })}
+            </div>
+          )}
           <button className={researchOpen ? 'active' : ''} onClick={() => setResearchOpen(!researchOpen)} title={rt('research.openWhy')} data-testid="research-open">
             {rt('research.open')} {game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}
           </button>
@@ -305,6 +345,28 @@ export function App() {
           </div>
         )}
 
+        {mode === 'ideology' && (
+          <div className="legend panel">
+            {Object.keys(IDEOLOGY_COLOURS).map((i) => (
+              <div key={i} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${IDEOLOGY_COLOURS[i]!.join(',')})` }} />
+                {ideologyName(i)}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === 'diplomacy' && (
+          <div className="legend panel">
+            {(Object.keys(RELATION_COLOURS) as (keyof typeof RELATION_COLOURS)[]).map((k) => (
+              <div key={k} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${RELATION_COLOURS[k].join(',')})` }} />
+                {t(`legend.${k}`)}
+              </div>
+            ))}
+          </div>
+        )}
+
         {mode === 'industry' && (
           <div className="legend panel">
             {[0, 1, 5, 10, 15].map((n) => (
@@ -334,7 +396,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} diplomacyTarget={region?.owner ?? ''} />
           </aside>
         )}
 
@@ -447,11 +509,14 @@ export function App() {
                       <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); sound.play('peace'); flash(t('war.peaceMade', { name: owner.name })); }}>
                         {t('war.peace', { name: owner.name })}
                       </button>
-                    ) : (
-                      <button className="danger" data-testid="declare-war" onClick={() => { game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); sound.play('war'); flash(t('war.declared', { name: owner.name })); }}>
-                        {t('war.declare', { name: owner.name })}
-                      </button>
-                    )}
+                    ) : (() => {
+                      const check = validateCommand(game.state, { type: 'diplomacy.declareWar', country: player, target: region.owner }, RULES);
+                      return (
+                        <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: owner.name }) : r.reason); }}>
+                          {t('war.declare', { name: owner.name })}
+                        </button>
+                      );
+                    })()}
                   </div>
                 )}
               </>

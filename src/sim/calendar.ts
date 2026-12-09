@@ -58,3 +58,14 @@ export const hourOfYear = (year: number): number => hourOfYearStart(year);
 export function hourOfYearStart(year: number): number {
   return (daysFromCivil(year, 1, 1) - EPOCH_1936_DAYS) * HOURS_PER_DAY;
 }
+
+/** Days since 1 January 1936 for a calendar date (the inverse of `dateFromHour`, by whole days). */
+export function dayFromDate(year: number, month: number, day: number): number {
+  return daysFromCivil(year, month, day) - EPOCH_1936_DAYS;
+}
+
+/** Days since 1 January 1936 for a "YYYY-MM-DD" text, or -1 when it cannot be read. */
+export function dayFromText(text: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  return m ? dayFromDate(Number(m[1]), Number(m[2]), Number(m[3])) : -1;
+}

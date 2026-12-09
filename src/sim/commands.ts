@@ -6,6 +6,7 @@ import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
 import type { CountryId, GameState, StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
 import type { ProvinceId, SeaId } from './world';
+import { applyPoliticsCommand, canDeclareWar, declareWar, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -24,7 +25,10 @@ export type Command =
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
   | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
   | { type: 'unit.stop'; country: CountryId; unit: UnitId }
-  /** Open war at once, bringing in both sides' puppets. Justification, Alarm and allies arrive with the politics milestone. */
+  /**
+   * Declare war. With politics loaded it needs a war goal (see `diplomacy.justify`) and calls in
+   * factions, pacts and guarantors on both sides; without politics it opens a plain war at once.
+   */
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** A peace with no terms: the war stops and occupied ground goes back to its owners. Puppets follow their overlords. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
@@ -49,7 +53,9 @@ export type Command =
   /** Work on a technology in a research slot. With no slot it takes a free one; naming a busy slot replaces its project, which keeps the work done. */
   | { type: 'research.start'; country: CountryId; tech: string; slot?: number }
   /** Take a technology out of its slot. The work done is kept for later. */
-  | { type: 'research.stop'; country: CountryId; tech: string };
+  | { type: 'research.stop'; country: CountryId; tech: string }
+  /** Laws, advisors, war goals, guarantees and factions: see src/sim/politics.ts. */
+  | PoliticsCommand;
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -64,6 +70,7 @@ export type CommandResult = { ok: true } | { ok: false; reason: string };
 export function validateCommand(state: GameState, command: Command, rules: EconomyRules, land?: LandData): CommandResult {
   const country = state.countries[command.country];
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
+  if (isPoliticsCommand(command)) return validatePoliticsCommand(state, rules.politics, command);
   switch (command.type) {
     case 'country.spendMandate':
       if (!Number.isInteger(command.amountMilli) || command.amountMilli <= 0) {
@@ -137,6 +144,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       return { ok: true };
     }
     case 'diplomacy.declareWar':
+      if (rules.politics && state.politics[command.country]) return canDeclareWar(state, rules.politics, command.country, command.target);
       if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to declare war on' };
       if (atWar(state, command.country, command.target)) return { ok: false, reason: 'Already at war' };
       if (country.overlord !== '') return { ok: false, reason: 'A puppet goes to war only with its overlord' };
@@ -251,6 +259,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   const result = validateCommand(state, command, rules, land);
   if (!result.ok) return result;
   const country = state.countries[command.country]!;
+  if (isPoliticsCommand(command)) {
+    applyPoliticsCommand(state, rules.politics!, command);
+    return { ok: true };
+  }
   switch (command.type) {
     case 'country.spendMandate':
       country.mandateMilli -= command.amountMilli;
@@ -297,8 +309,13 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     }
     case 'diplomacy.declareWar':
+      if (rules.politics && state.politics[command.country]) {
+        declareWar(state, rules.politics, command.country, command.target);
+        break;
+      }
       state.wars.push(...warPairs(state, command.country, command.target));
       state.wars.sort();
+      state.diplomacy.warStarters[warKey(command.country, command.target)] = command.country;
       break;
     case 'diplomacy.makePeace':
       whitePeace(state, land, command.country, command.target);

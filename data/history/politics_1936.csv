@@ -1,0 +1,72 @@
+country_id,government,head_of_state,head_of_government,ruling_party,democratic,fascist,communist,authoritarian,stability,war_support,conscription,economy,trade,next_election,note
+DEU,fascist,Adolf Hitler,Adolf Hitler,National Socialist German Workers' Party,4,82,4,10,75,35,universal,partial_mobilisation,controlled_exports,,Conscription restored March 1935; trade under the 1934 New Plan of bilateral clearing.
+ITA,fascist,Victor Emmanuel III,Benito Mussolini,National Fascist Party,4,76,4,16,70,55,universal,partial_mobilisation,autarky,,At war with Ethiopia since October 1935; League sanctions from November 1935 pushed autarky.
+SUN,communist,Mikhail Kalinin,Vyacheslav Molotov,All-Union Communist Party (Bolsheviks),2,0,90,8,60,30,universal,partial_mobilisation,autarky,,Party leader Joseph Stalin held real power. Second Five-Year Plan.
+FRA,democratic,Albert Lebrun,Pierre Laval,Independent,70,9,15,6,45,20,universal,civilian,open_trade,1936-04-26,Laval resigned 22 January 1936; Albert Sarraut followed. Popular Front won the spring 1936 election.
+GBR,democratic,George V,Stanley Baldwin,Conservative Party,90,2,2,6,75,20,volunteer,civilian,open_trade,1940-11-01,George V died 20 January 1936. Last election November 1935; the next was due by late 1940.
+USA,democratic,Franklin D. Roosevelt,Franklin D. Roosevelt,Democratic Party,92,2,3,3,70,10,volunteer,civilian,open_trade,1936-11-03,Reciprocal Trade Agreements Act 1934.
+JPN,authoritarian,Hirohito,Keisuke Okada,Cabinet without party leadership,25,45,1,29,45,50,universal,partial_mobilisation,controlled_exports,,Military-led government; the army's radical wing is counted as fascist. 26 February 1936 coup attempt followed.
+POL,authoritarian,Ignacy Moscicki,Marian Zyndram-Koscialkowski,Sanation (Nonpartisan Bloc),30,10,5,55,50,40,universal,civilian,controlled_exports,,Marshal Edward Rydz-Smigly led the army and the ruling camp after Pilsudski's death in 1935.
+CHN,authoritarian,Lin Sen,Chiang Kai-shek,Kuomintang,10,15,20,55,30,40,selective,civilian,open_trade,,One-party Nationalist government; Communists held parts of the north-west.
+ESP,democratic,Niceto Alcala-Zamora,Manuel Portela Valladares,Independent (centre),58,10,22,10,20,30,selective,civilian,open_trade,1936-02-16,Popular Front won February 1936; civil war began July 1936.
+CSK,democratic,Edvard Benes,Milan Hodza,Republican Party of Farmers and Peasants,70,15,10,5,55,45,universal,civilian,open_trade,1941-05-01,Sudeten German Party won the most votes in 1935.
+AUT,authoritarian,Wilhelm Miklas,Kurt Schuschnigg,Fatherland Front,15,35,5,45,40,20,volunteer,civilian,open_trade,,Nazi party banned since 1933; conscription restored April 1936.
+HUN,authoritarian,Miklos Horthy,Gyula Gombos,Party of National Unity,15,25,3,57,55,35,volunteer,civilian,controlled_exports,,Army limited by the Treaty of Trianon until 1938.
+ROU,democratic,Carol II,Gheorghe Tatarescu,National Liberal Party,50,25,2,23,40,30,universal,civilian,open_trade,1937-12-20,Iron Guard counted as fascist. Royal dictatorship from 1938.
+YUG,authoritarian,Peter II (regency of Prince Paul),Milan Stojadinovic,Yugoslav Radical Union,30,10,5,55,35,25,universal,civilian,controlled_exports,,
+BGR,authoritarian,Boris III,Georgi Kyoseivanov,None (non-party government),20,10,15,55,45,25,volunteer,civilian,controlled_exports,,Army limited by the Treaty of Neuilly.
+GRC,democratic,George II,Konstantinos Demertzis,Caretaker government,60,5,6,29,30,30,universal,civilian,open_trade,1936-01-26,Monarchy restored November 1935; Metaxas dictatorship from August 1936.
+TUR,authoritarian,Mustafa Kemal Ataturk,Ismet Inonu,Republican People's Party,10,0,2,88,70,40,universal,civilian,controlled_exports,,One-party republic; state-led economy.
+BEL,democratic,Leopold III,Paul van Zeeland,Catholic Party,80,12,6,2,60,20,universal,civilian,open_trade,1936-05-24,Rex won 11.5% in May 1936.
+NLD,democratic,Wilhelmina,Hendrikus Colijn,Anti-Revolutionary Party,88,5,4,3,70,10,selective,civilian,open_trade,1937-05-26,
+SWE,democratic,Gustaf V,Per Albin Hansson,Social Democratic Party,92,1,5,2,80,10,selective,civilian,open_trade,1936-09-20,
+NOR,democratic,Haakon VII,Johan Nygaardsvold,Labour Party,93,2,3,2,75,5,selective,civilian,open_trade,1936-10-19,
+DNK,democratic,Christian X,Thorvald Stauning,Social Democrats,94,2,2,2,80,5,selective,civilian,open_trade,1939-04-03,
+FIN,democratic,Pehr Evind Svinhufvud,Toivo Kivimaki,National Progressive Party,75,10,5,10,60,35,universal,civilian,open_trade,1936-07-01,Patriotic People's Movement counted as fascist.
+CHE,democratic,Federal Council (president Albert Meyer),Federal Council,Free Democratic Party,93,3,2,2,85,20,universal,civilian,open_trade,1939-10-29,Militia army of all men of service age.
+IRL,democratic,George V,Eamon de Valera,Fianna Fail,88,5,2,5,60,10,volunteer,civilian,controlled_exports,1937-07-01,Economic war with Britain 1932-1938.
+PRT,authoritarian,Oscar Carmona,Antonio de Oliveira Salazar,National Union,15,15,3,67,60,20,selective,civilian,controlled_exports,,Estado Novo.
+LTU,authoritarian,Antanas Smetona,Juozas Tubelis,Lithuanian Nationalist Union,20,5,3,72,50,30,universal,civilian,controlled_exports,,
+LVA,authoritarian,Alberts Kviesis,Karlis Ulmanis,None (parties banned 1934),20,5,5,70,55,25,universal,civilian,controlled_exports,,
+EST,authoritarian,Konstantin Pats,Konstantin Pats,None (parties banned 1934),25,10,2,63,55,25,universal,civilian,controlled_exports,,
+ALB,authoritarian,Zog I,Mehdi Frasheri,None,5,5,2,88,40,20,volunteer,civilian,open_trade,,Bound to Italy by the Tirana treaties.
+LUX,democratic,Charlotte,Joseph Bech,Party of the Right,90,3,5,2,70,5,volunteer,civilian,open_trade,1937-06-06,
+LIE,democratic,Franz I,Josef Hoop,Progressive Citizens' Party,90,5,0,5,80,5,volunteer,civilian,open_trade,1936-02-01,
+AND,authoritarian,Co-princes (president of France and bishop of Urgell),Pere Torres,None,40,0,0,60,70,5,volunteer,civilian,open_trade,,
+ISL,democratic,Christian X,Hermann Jonasson,Progressive Party,92,3,3,2,75,5,volunteer,civilian,open_trade,1937-06-20,In personal union with Denmark; no army.
+CAN,democratic,George V,William Lyon Mackenzie King,Liberal Party,93,2,2,3,70,15,volunteer,civilian,open_trade,1940-03-26,
+AUS,democratic,George V,Joseph Lyons,United Australia Party,93,2,2,3,70,15,volunteer,civilian,open_trade,1937-10-23,
+NZL,democratic,George V,Michael Joseph Savage,Labour Party,94,1,2,3,70,15,volunteer,civilian,open_trade,1938-10-15,
+ZAF,democratic,George V,J. B. M. Hertzog,United Party,85,8,1,6,55,15,volunteer,civilian,open_trade,1938-05-18,
+MEX,authoritarian,Lazaro Cardenas,Lazaro Cardenas,National Revolutionary Party,25,5,15,55,55,15,selective,civilian,controlled_exports,,One-party rule; oil nationalised 1938.
+BRA,authoritarian,Getulio Vargas,Getulio Vargas,None,30,20,10,40,45,15,selective,civilian,open_trade,,Integralists counted as fascist. Estado Novo from 1937.
+ARG,authoritarian,Agustin P. Justo,Agustin P. Justo,Concordancia,40,10,5,45,55,10,selective,civilian,open_trade,,Elections held but widely rigged.
+CHL,democratic,Arturo Alessandri,Arturo Alessandri,Liberal Party,75,8,12,5,55,10,selective,civilian,open_trade,1938-10-25,
+COL,democratic,Alfonso Lopez Pumarejo,Alfonso Lopez Pumarejo,Liberal Party,80,3,5,12,55,10,selective,civilian,open_trade,1938-05-01,
+PER,authoritarian,Oscar R. Benavides,Manuel Esteban Rodriguez,None (military government),25,10,10,55,45,15,selective,civilian,open_trade,,
+VEN,authoritarian,Eleazar Lopez Contreras,Eleazar Lopez Contreras,None,25,5,10,60,45,10,selective,civilian,open_trade,,
+URY,authoritarian,Gabriel Terra,Gabriel Terra,Colorado Party,45,5,5,45,55,10,volunteer,civilian,open_trade,,Ruled by decree since the 1933 self-coup.
+BOL,authoritarian,Jose Luis Tejada Sorzano,Jose Luis Tejada Sorzano,Liberal Party,30,10,10,50,30,20,selective,civilian,open_trade,,Military coup May 1936.
+PRY,democratic,Eusebio Ayala,Eusebio Ayala,Liberal Party,50,10,10,30,30,30,selective,civilian,open_trade,1937-01-01,Febrerista coup February 1936.
+ECU,authoritarian,Federico Paez,Federico Paez,None,30,5,10,55,30,10,selective,civilian,open_trade,,
+CUB,authoritarian,Jose Agripino Barnet,Jose Agripino Barnet,None (army-backed provisional government),35,5,10,50,35,10,volunteer,civilian,open_trade,,Fulgencio Batista held real power.
+GTM,authoritarian,Jorge Ubico,Jorge Ubico,Liberal Progressive Party,15,5,5,75,55,10,selective,civilian,open_trade,,
+HND,authoritarian,Tiburcio Carias Andino,Tiburcio Carias Andino,National Party,20,5,5,70,50,10,selective,civilian,open_trade,,
+SLV,authoritarian,Maximiliano Hernandez Martinez,Maximiliano Hernandez Martinez,National Pro Patria Party,15,10,5,70,50,10,selective,civilian,open_trade,,
+NIC,democratic,Juan Bautista Sacasa,Juan Bautista Sacasa,Liberal Party,50,5,5,40,30,10,volunteer,civilian,open_trade,1936-12-08,Somoza took power June 1936.
+CRI,democratic,Ricardo Jimenez Oreamuno,Ricardo Jimenez Oreamuno,Republican Party,85,3,7,5,65,5,volunteer,civilian,open_trade,1936-02-09,
+PAN,democratic,Harmodio Arias Madrid,Harmodio Arias Madrid,National Revolutionary Party,70,5,5,20,55,5,volunteer,civilian,open_trade,1936-06-07,
+HTI,authoritarian,Stenio Vincent,Stenio Vincent,None,30,5,5,60,45,5,volunteer,civilian,open_trade,,
+DOM,authoritarian,Rafael Trujillo,Rafael Trujillo,Dominican Party,5,10,0,85,60,10,selective,civilian,open_trade,,
+AFG,authoritarian,Mohammed Zahir Shah,Mohammad Hashim Khan,None,5,5,0,90,55,20,selective,civilian,open_trade,,
+IRN,authoritarian,Reza Shah,Mahmoud Jam,None,5,10,5,80,55,20,universal,civilian,controlled_exports,,Conscription since 1925.
+IRQ,authoritarian,Ghazi,Yasin al-Hashimi,None,20,10,5,65,35,25,universal,civilian,open_trade,,Bakr Sidqi coup October 1936. Bound to Britain by the 1930 treaty.
+THA,authoritarian,Ananda Mahidol (regency),Phraya Phahon,People's Party,25,10,5,60,50,20,universal,civilian,open_trade,,Siam.
+NPL,authoritarian,Tribhuvan,Juddha Shumsher Rana,None,0,0,0,100,60,20,volunteer,civilian,open_trade,,Rana hereditary premiers.
+SAU,authoritarian,Ibn Saud,Ibn Saud,None,0,0,0,100,60,20,volunteer,civilian,open_trade,,
+YEM,authoritarian,Yahya Muhammad Hamid ed-Din,Yahya Muhammad Hamid ed-Din,None,0,0,0,100,55,20,volunteer,civilian,open_trade,,
+OMN,authoritarian,Said bin Taimur,Said bin Taimur,None,0,0,0,100,55,10,volunteer,civilian,open_trade,,Muscat and Oman.
+EGY,democratic,Fuad I,Muhammad Tawfiq Nasim,Caretaker government,60,10,2,28,40,20,volunteer,civilian,open_trade,1936-05-02,Wafd won May 1936. Anglo-Egyptian treaty August 1936.
+ETH,authoritarian,Haile Selassie,Haile Selassie,None,0,0,0,100,45,80,universal,civilian,open_trade,,At war with Italy since 3 October 1935.
+LBR,authoritarian,Edwin Barclay,Edwin Barclay,True Whig Party,20,0,0,80,50,5,volunteer,civilian,open_trade,,One-party rule.
+MNG,communist,Anandyn Amar,Peljidiin Genden,Mongolian People's Revolutionary Party,0,0,85,15,45,30,universal,civilian,autarky,,Soviet satellite.

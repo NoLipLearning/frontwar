@@ -1,0 +1,219 @@
+{
+  "note": "How the computer handles politics and diplomacy. FrontWar's own values. Ambitions and leanings are drawn from the historical record of 1936 to 1941 (see data/history/SOURCES.md, 'Politics and treaties'); they are wishes, not scripts: the computer still needs the Alarm, the strength and the war goal like a player.",
+  "affinityMilli": {
+    "democratic": {
+      "democratic": 1000,
+      "fascist": 0,
+      "communist": 0,
+      "authoritarian": 400
+    },
+    "fascist": {
+      "democratic": 0,
+      "fascist": 1000,
+      "communist": 0,
+      "authoritarian": 600
+    },
+    "communist": {
+      "democratic": 0,
+      "fascist": 0,
+      "communist": 1000,
+      "authoritarian": 0
+    },
+    "authoritarian": {
+      "democratic": 400,
+      "fascist": 600,
+      "communist": 0,
+      "authoritarian": 700
+    }
+  },
+  "acceptFactionAffinityMilli": 600,
+  "threatenedAcceptAffinityMilli": 300,
+  "joinMinAlarmMilli": {
+    "democratic": 400,
+    "authoritarian": 200,
+    "fascist": 0,
+    "communist": 0
+  },
+  "mandateReserveMilli": 50000,
+  "lawAlarmMilli": {
+    "extended": 400,
+    "war_economy": 450
+  },
+  "guaranteeMinAlarmMilli": 300,
+  "guaranteeMinWorkshops": 40,
+  "factionMinWorkshops": 40,
+  "factionMinAlarmMilli": 100,
+  "factionNotBefore": {
+    "DEU": "1936-10-25",
+    "ITA": "1940-01-01",
+    "JPN": "1938-01-01",
+    "SUN": "1939-08-01",
+    "USA": "1941-12-01",
+    "FRA": "1939-03-15"
+  },
+  "commitmentsNotBefore": {
+    "USA": "1941-12-01"
+  },
+  "strengthRatioMilli": 1500,
+  "factionNames": {
+    "DEU": "Axis Powers",
+    "SUN": "Soviet Bloc",
+    "GBR": "Allied Powers",
+    "FRA": "Allied Powers",
+    "USA": "American Alliance",
+    "JPN": "East Asian League",
+    "ITA": "Latin Bloc",
+    "default": "Alliance of {leader}"
+  },
+  "leanings": {
+    "ITA": [
+      "DEU"
+    ],
+    "JPN": [
+      "DEU"
+    ],
+    "HUN": [
+      "DEU",
+      "ITA"
+    ],
+    "BGR": [
+      "DEU"
+    ],
+    "ROU": [
+      "FRA",
+      "DEU"
+    ],
+    "FIN": [
+      "DEU"
+    ],
+    "ALB": [
+      "ITA"
+    ],
+    "MNG": [
+      "SUN"
+    ],
+    "FRA": [
+      "GBR"
+    ],
+    "POL": [
+      "FRA",
+      "GBR"
+    ],
+    "CSK": [
+      "FRA",
+      "SUN"
+    ],
+    "BEL": [
+      "FRA",
+      "GBR"
+    ],
+    "NLD": [
+      "GBR"
+    ],
+    "GRC": [
+      "GBR"
+    ],
+    "YUG": [
+      "FRA",
+      "GBR"
+    ],
+    "TUR": [
+      "GBR"
+    ],
+    "CHN": [
+      "USA",
+      "GBR"
+    ],
+    "PRT": [
+      "GBR"
+    ],
+    "CAN": [
+      "GBR"
+    ],
+    "AUS": [
+      "GBR"
+    ],
+    "NZL": [
+      "GBR"
+    ],
+    "ZAF": [
+      "GBR"
+    ],
+    "MEX": [
+      "USA"
+    ],
+    "BRA": [
+      "USA"
+    ],
+    "CUB": [
+      "USA"
+    ],
+    "PAN": [
+      "USA"
+    ]
+  },
+  "ambitions": [
+    {
+      "country": "ITA",
+      "target": "ALB",
+      "notBefore": "1939-04-01"
+    },
+    {
+      "country": "JPN",
+      "target": "CHN",
+      "notBefore": "1937-07-01",
+      "minRatioMilli": 0
+    },
+    {
+      "country": "DEU",
+      "target": "CSK",
+      "notBefore": "1938-09-01"
+    },
+    {
+      "country": "DEU",
+      "target": "POL",
+      "notBefore": "1939-06-01"
+    },
+    {
+      "country": "SUN",
+      "target": "POL",
+      "notBefore": "1939-09-01",
+      "onlyIfTargetAtWar": true
+    },
+    {
+      "country": "SUN",
+      "target": "FIN",
+      "notBefore": "1939-10-01"
+    },
+    {
+      "country": "ITA",
+      "target": "GRC",
+      "notBefore": "1940-08-01"
+    },
+    {
+      "country": "DEU",
+      "target": "FRA",
+      "notBefore": "1940-01-01",
+      "onlyIfTargetAtWar": true,
+      "minRatioMilli": 0
+    },
+    {
+      "country": "DEU",
+      "target": "SUN",
+      "notBefore": "1941-04-01",
+      "minRatioMilli": 0
+    },
+    {
+      "country": "JPN",
+      "target": "USA",
+      "notBefore": "1941-10-01",
+      "minRatioMilli": 0
+    },
+    {
+      "country": "JPN",
+      "target": "GBR",
+      "notBefore": "1941-10-01",
+      "minRatioMilli": 0
+    }
+  ]
+}

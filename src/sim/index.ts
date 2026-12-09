@@ -16,3 +16,5 @@ export * from './air';
 export * from './intel';
 export * from './research';
 export * from './peace';
+export * from './politics';
+export * from './politics-ai';

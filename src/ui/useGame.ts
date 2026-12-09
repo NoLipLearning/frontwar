@@ -9,6 +9,8 @@ import peaceJson from '../../data/rules/peace.json';
 import terrainJson from '../../data/rules/terrain.json';
 import { NetClient } from '../net/client';
 import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
+import politicsJson from '../../data/rules/politics.json';
+import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import {
   GameSession,
   buildLandData,
@@ -27,6 +29,8 @@ import {
   type NavyRules,
   type PeaceRules,
   type NewGameOptions,
+  type PoliticsRules,
+  type PoliticsSetup,
   type RegionState,
   type ResearchRules,
   type TerrainRules,
@@ -46,7 +50,8 @@ export function defaultServerUrl(): string {
 }
 
 export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
-export const RULES = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES };
+export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
+export const RULES = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;
@@ -64,6 +69,7 @@ interface Scenario {
   airfields?: { state: string; level: number; names?: string[] }[];
   wings?: NewGameOptions['wings'];
   intel?: NewGameOptions['intel'];
+  politics?: PoliticsSetup;
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -78,6 +84,7 @@ function newState(scenario: Scenario | null): GameState {
     airfields: scenario?.airfields ?? [],
     wings: scenario?.wings ?? [],
     intel: scenario?.intel ?? [],
+    politics: scenario?.politics,
   });
   grantStartingResearch(state, RESEARCH_RULES);
   return state;
