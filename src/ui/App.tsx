@@ -4,13 +4,14 @@ import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { NavyPanel } from './NavyPanel';
 import { TerrainEffects } from './TerrainEffects';
+import { StatePeople } from './StatePeople';
 import { t } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
+import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 
-const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'terrain', 'industry', 'people', 'supply', 'states', 'provinces'];
 
 export function App() {
   const game = useGame();
@@ -52,6 +53,7 @@ export function App() {
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
+  const peopleColours = loaded && mode === 'people' ? loaded.world.states.map((s) => peopleColour(game.state.states[s.id]?.population ?? 0)) : [];
   // Supply: worked out only while it is on screen.
   const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
   const seaLines = supplyLines ? [...supplyLines.values()].filter((l) => l.country === player && l.link === 'sea') : [];
@@ -209,7 +211,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -228,6 +230,17 @@ export function App() {
               <div key={n} className="legend-row">
                 <span className="legend-swatch" style={{ background: `rgb(${industryColour(n).join(',')})` }} />
                 {n === 0 ? t('industry.none') : n === 15 ? t('industry.many') : n}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === 'people' && (
+          <div className="legend panel">
+            {[0, 1_000_000, 4_000_000, 8_000_000].map((n) => (
+              <div key={n} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${peopleColour(n).join(',')})` }} />
+                {n === 0 ? t('people.none') : n === 8_000_000 ? t('people.many') : t('people.millions', { n: n / 1_000_000 })}
               </div>
             ))}
           </div>
@@ -319,6 +332,7 @@ export function App() {
                           <dd data-testid="province-occupier">{occupier.name}</dd>
                         </>
                       )}
+                      <StatePeople region={region} />
                       <dt>{t('state.workshops')}</dt>
                       <dd data-testid="state-workshops">{region.workshops}</dd>
                       <dt>{t('state.arsenals')}</dt>

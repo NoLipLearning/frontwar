@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import rulesJson from '../../data/rules/economy.json';
 import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
+import populationJson from '../../data/rules/population.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
 import {
@@ -14,6 +15,7 @@ import {
   type Command,
   type CommandResult,
   type EconomyRules,
+  type PopulationRules,
   type GameState,
   type LandData,
   type LandRules,
@@ -29,7 +31,7 @@ const SAVE_KEY = 'frontwar.save';
 /** Game hours simulated per second of real time at each speed. Speed 0 is paused. */
 export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 
-export const RULES = rulesJson as unknown as EconomyRules;
+export const RULES = { ...(rulesJson as unknown as EconomyRules), population: populationJson as unknown as PopulationRules };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;

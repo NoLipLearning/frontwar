@@ -70,7 +70,7 @@ export class GameSession {
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         for (const country of [...this.aiCountries].sort()) {
-          for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);
+          for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.issue(command);
           for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
           for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
         }

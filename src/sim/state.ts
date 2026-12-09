@@ -10,7 +10,7 @@ import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } 
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
 import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -52,6 +52,11 @@ export interface RegionState {
   slots: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
+  /** People living in the state. They stay with the state when it changes hands. */
+  population: number;
+  /** Live births and deaths a year per 10,000 people (190 is 19.0 per thousand). */
+  births: number;
+  deaths: number;
 }
 
 export interface GameState {
@@ -96,7 +101,7 @@ export interface NewGameOptions {
   countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId }>;
   /** Commercial ports. Naval bases count as ports too. */
   ports?: ReadonlyArray<{ province: ProvinceId }>;
-  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
+  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'population' | 'births' | 'deaths'> & { arsenals?: number; resources?: Record<ResourceId, number>; population?: number; births?: number; deaths?: number }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
   fleets?: ReadonlyArray<StartingFleet>;
@@ -112,7 +117,7 @@ export function createInitialState(options: NewGameOptions): GameState {
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
-    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, population: s.population ?? 0, births: s.births ?? 0, deaths: s.deaths ?? 0 };
   }
   const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
   for (const u of options.units ?? []) {

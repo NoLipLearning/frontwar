@@ -1,0 +1,153 @@
+country_id,region,population,census_date,lon,lat,source_id,note,states,group
+DEU,Ostpreussen,2333301,1933-06-16,20.9,54.2,SJDR_1934_POP,Prussian province,,
+DEU,Berlin,4242501,1933-06-16,13.40,52.52,SJDR_1934_POP,city,,
+DEU,Brandenburg,2725697,1933-06-16,13.3,52.4,SJDR_1934_POP,Prussian province (without Berlin),,
+DEU,Pommern,1920897,1933-06-16,15.5,53.8,SJDR_1934_POP,Prussian province,,
+DEU,Grenzmark Posen-Westpreussen,337578,1933-06-16,16.2,52.9,SJDR_1934_POP,Prussian province,,
+DEU,Niederschlesien,3204004,1933-06-16,16.2,51.2,SJDR_1934_POP,Prussian province; 1935-36 editions print 3203998,,
+DEU,Oberschlesien,1482765,1933-06-16,18.3,50.4,SJDR_1934_POP,Prussian province; 1935-36 editions print 1482771,,
+DEU,Sachsen (Provinz),3400592,1933-06-16,11.7,51.9,SJDR_1934_POP,Prussian province,,
+DEU,Schleswig-Holstein,1589664,1933-06-16,9.8,54.2,SJDR_1934_POP,Prussian province,,
+DEU,Hannover,3367507,1933-06-16,9.7,52.6,SJDR_1934_POP,Prussian province,,
+DEU,Westfalen,5039963,1933-06-16,7.8,51.7,SJDR_1934_POP,Prussian province,,
+DEU,Hessen-Nassau,2584828,1933-06-16,9.0,50.8,SJDR_1934_POP,Prussian province,,
+DEU,Rheinprovinz,7631723,1933-06-16,6.95,50.94,SJDR_1934_POP,Prussian province (without the Saar),,
+DEU,Hohenzollern,72991,1933-06-16,9.0,48.3,SJDR_1934_POP,Prussian province,,
+DEU,Bayern,7681584,1933-06-16,11.5,48.9,SJDR_1934_POP,Land (without the Saar),,
+DEU,Sachsen,5196652,1933-06-16,13.2,50.9,SJDR_1934_POP,Land,,
+DEU,Wuerttemberg,2696324,1933-06-16,9.2,48.6,SJDR_1934_POP,Land,,
+DEU,Baden,2412951,1933-06-16,8.4,48.5,SJDR_1934_POP,Land,,
+DEU,Thueringen,1659510,1933-06-16,11.0,50.9,SJDR_1934_POP,Land,,
+DEU,Hessen,1429048,1933-06-16,8.65,49.87,SJDR_1934_POP,Land,,
+DEU,Hamburg,1218447,1933-06-16,10.0,53.55,SJDR_1934_POP,Land,,
+DEU,Mecklenburg,805213,1933-06-16,12.0,53.7,SJDR_1934_POP,Land,,
+DEU,Oldenburg,573853,1933-06-16,8.2,53.1,SJDR_1934_POP,Land,,
+DEU,Braunschweig,512989,1933-06-16,10.5,52.27,SJDR_1934_POP,Land,,
+DEU,Bremen,371558,1933-06-16,8.8,53.08,SJDR_1934_POP,Land,,
+DEU,Anhalt,364415,1933-06-16,12.2,51.8,SJDR_1934_POP,Land,,
+DEU,Lippe,175538,1933-06-16,8.9,51.94,SJDR_1934_POP,Land,,
+DEU,Luebeck,136413,1933-06-16,10.69,53.87,SJDR_1934_POP,Land,,
+DEU,Schaumburg-Lippe,49955,1933-06-16,9.05,52.28,SJDR_1934_POP,Land,,
+DEU,Saarland,812030,1935-06-25,6.95,49.35,SJDR_1935_POP,Saar census of 25 June 1935 (persons present),,
+POL,Warszawa (city),1179500,1931-12-09,21.01,52.23,MRS_1939,thousands as printed (1179.5),,
+POL,warszawskie,2460900,1931-12-09,20.5,52.4,MRS_1939,thousands as printed,,
+POL,bialostockie,1263300,1931-12-09,23.2,53.1,MRS_1939,thousands as printed,,
+POL,kieleckie,2671000,1931-12-09,20.6,50.9,MRS_1939,thousands as printed,,
+POL,krakowskie,2300100,1931-12-09,20.0,50.0,MRS_1939,thousands as printed,,
+POL,lubelskie,2116200,1931-12-09,22.6,51.2,MRS_1939,thousands as printed,,
+POL,lwowskie,3126300,1931-12-09,23.0,49.8,MRS_1939,thousands as printed,,
+POL,lodzkie,2650100,1931-12-09,19.5,51.7,MRS_1939,thousands as printed,,
+POL,nowogrodzkie,1057200,1931-12-09,25.8,53.6,MRS_1939,thousands as printed,,
+POL,poleskie,1132200,1931-12-09,26.1,52.1,MRS_1939,thousands as printed,,
+POL,pomorskie,1884400,1931-12-09,18.3,53.6,MRS_1939,thousands as printed,,
+POL,poznanskie,2339600,1931-12-09,17.0,52.4,MRS_1939,thousands as printed,,
+POL,stanislawowskie,1480300,1931-12-09,24.7,48.9,MRS_1939,thousands as printed,,
+POL,slaskie,1533500,1931-12-09,19.0,50.2,MRS_1939,thousands as printed,,
+POL,tarnopolskie,1600400,1931-12-09,25.6,49.5,MRS_1939,thousands as printed,,
+POL,wilenskie,1276000,1931-12-09,25.9,54.7,MRS_1939,thousands as printed,,
+POL,wolynskie,2085600,1931-12-09,25.3,50.8,MRS_1939,thousands as printed,,
+USA,New York,13479142,1940-04-01,-75.5,42.9,US_CENSUS_1940,,,
+USA,Pennsylvania,9900180,1940-04-01,-77.6,40.9,US_CENSUS_1940,,,
+USA,Illinois,7897241,1940-04-01,-89.2,40.0,US_CENSUS_1940,,,
+USA,Ohio,6907612,1940-04-01,-82.8,40.3,US_CENSUS_1940,,,
+USA,California,6907387,1940-04-01,-119.4,37.2,US_CENSUS_1940,,,
+USA,Texas,6414824,1940-04-01,-99.3,31.4,US_CENSUS_1940,,,
+USA,Michigan,5256106,1940-04-01,-84.6,43.3,US_CENSUS_1940,,,
+USA,Massachusetts,4316721,1940-04-01,-71.8,42.3,US_CENSUS_1940,,,
+USA,New Jersey,4160165,1940-04-01,-74.6,40.1,US_CENSUS_1940,,,
+USA,Missouri,3784664,1940-04-01,-92.5,38.4,US_CENSUS_1940,,,
+USA,North Carolina,3571623,1940-04-01,-79.4,35.5,US_CENSUS_1940,,,
+USA,Indiana,3427796,1940-04-01,-86.3,39.9,US_CENSUS_1940,,,
+USA,Wisconsin,3137587,1940-04-01,-89.8,44.6,US_CENSUS_1940,,,
+USA,Georgia,3123723,1940-04-01,-83.4,32.7,US_CENSUS_1940,,,
+USA,Tennessee,2915841,1940-04-01,-86.4,35.9,US_CENSUS_1940,,,
+USA,Kentucky,2845627,1940-04-01,-85.3,37.5,US_CENSUS_1940,,,
+USA,Alabama,2832961,1940-04-01,-86.8,32.8,US_CENSUS_1940,,,
+USA,Minnesota,2792300,1940-04-01,-94.3,46.3,US_CENSUS_1940,,,
+USA,Virginia,2677773,1940-04-01,-78.8,37.5,US_CENSUS_1940,,,
+USA,Iowa,2538268,1940-04-01,-93.5,42.1,US_CENSUS_1940,,,
+USA,Louisiana,2363516,1940-04-01,-92.0,31.0,US_CENSUS_1940,,,
+USA,Oklahoma,2336434,1940-04-01,-97.5,35.6,US_CENSUS_1940,,,
+USA,Mississippi,2183796,1940-04-01,-89.7,32.7,US_CENSUS_1940,,,
+USA,Arkansas,1949387,1940-04-01,-92.4,34.9,US_CENSUS_1940,,,
+USA,West Virginia,1901974,1940-04-01,-80.6,38.6,US_CENSUS_1940,,,
+USA,South Carolina,1899804,1940-04-01,-80.9,33.9,US_CENSUS_1940,,,
+USA,Florida,1897414,1940-04-01,-81.7,28.6,US_CENSUS_1940,,,
+USA,Maryland,1821244,1940-04-01,-76.8,39.0,US_CENSUS_1940,,,
+USA,Kansas,1801028,1940-04-01,-98.4,38.5,US_CENSUS_1940,,,
+USA,Washington,1736191,1940-04-01,-120.5,47.4,US_CENSUS_1940,,,
+USA,Connecticut,1709242,1940-04-01,-72.7,41.6,US_CENSUS_1940,,,
+USA,Nebraska,1315834,1940-04-01,-99.8,41.5,US_CENSUS_1940,,,
+USA,Colorado,1123296,1940-04-01,-105.5,39.0,US_CENSUS_1940,,,
+USA,Oregon,1089684,1940-04-01,-120.6,43.9,US_CENSUS_1940,,,
+USA,Maine,847226,1940-04-01,-69.2,45.4,US_CENSUS_1940,,,
+USA,Rhode Island,713346,1940-04-01,-71.5,41.7,US_CENSUS_1940,,,
+USA,South Dakota,642961,1940-04-01,-100.2,44.4,US_CENSUS_1940,,,
+USA,North Dakota,641935,1940-04-01,-100.5,47.5,US_CENSUS_1940,,,
+USA,Montana,559456,1940-04-01,-109.6,47.0,US_CENSUS_1940,,,
+USA,Utah,550310,1940-04-01,-111.7,39.3,US_CENSUS_1940,,,
+USA,New Mexico,531818,1940-04-01,-106.1,34.4,US_CENSUS_1940,,,
+USA,Idaho,524873,1940-04-01,-114.6,44.4,US_CENSUS_1940,,,
+USA,Arizona,499261,1940-04-01,-111.7,34.3,US_CENSUS_1940,,,
+USA,New Hampshire,491524,1940-04-01,-71.6,43.7,US_CENSUS_1940,,,
+USA,Vermont,359231,1940-04-01,-72.7,44.1,US_CENSUS_1940,,,
+USA,Delaware,266505,1940-04-01,-75.5,39.0,US_CENSUS_1940,,,
+USA,Wyoming,250742,1940-04-01,-107.6,43.0,US_CENSUS_1940,,,
+USA,Nevada,110247,1940-04-01,-116.6,39.3,US_CENSUS_1940,,,
+USA,District of Columbia,663091,1940-04-01,-77.04,38.9,US_CENSUS_1940,,,
+USA,Alaska,72524,1940-04-01,-150.0,63.5,US_CENSUS_1940,,,
+SUN,Northern Oblast,2262255,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Arkhangelsk;Nenets Autonomous Okrug,RSFSR
+SUN,Komi ASSR,309314,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Komi Republic,RSFSR
+SUN,Karelian ASSR,512554,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Karelia,RSFSR
+SUN,Leningrad Oblast,6831743,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Leningrad;Novgorod;Pskov;Murmansk,RSFSR
+SUN,Kalinin Oblast,3220664,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Tver,RSFSR
+SUN,Western Oblast,4693495,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Smolensk;Bryansk,RSFSR
+SUN,Moscow Oblast,11971367,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Moscow;Tula;Ryazan;Kaluga,RSFSR
+SUN,Yaroslavl Oblast,2197057,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Yaroslavl;Vologda;Kostroma,RSFSR
+SUN,Ivanovo Oblast,2519168,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Ivanovo;Vladimir,RSFSR
+SUN,Gorki Oblast,3683008,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Nizhny Novgorod,RSFSR
+SUN,Chuvash ASSR,1023958,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Nizhny Novgorod;Republic of Tatarstan,RSFSR
+SUN,Mari ASSR,562322,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Kirov;Republic of Tatarstan,RSFSR
+SUN,Kirov Oblast,2380337,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Kirov,RSFSR
+SUN,Udmurt ASSR,936005,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Perm Krai;Kirov,RSFSR
+SUN,Tatar ASSR,2735685,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Republic of Tatarstan,RSFSR
+SUN,Kuybyshev Oblast,3948246,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Ulyanovsk;Penza,RSFSR
+SUN,Mordovian ASSR,1192012,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Penza,RSFSR
+SUN,Voronezh Oblast,6086834,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Voronezh;Tambov;Lipetsk,RSFSR
+SUN,Kursk Oblast,4166636,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Kursk;Belgorod;Oryol,RSFSR
+SUN,Crimean ASSR,994798,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Kherson,RSFSR
+SUN,Azov-Black Sea Krai,5601759,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Rostov;Krasnodar Krai,RSFSR
+SUN,North Caucasus Krai,1635277,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Stavropol Krai;Karachay-Cherkess Republic,RSFSR
+SUN,Dagestan ASSR,1009884,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Chechen Republic,RSFSR
+SUN,Checheno-Ingush ASSR,659838,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Chechen Republic,RSFSR
+SUN,North Ossetian ASSR,309071,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Chechen Republic,RSFSR
+SUN,Kabardino-Balkar ASSR,332493,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Karachay-Cherkess Republic,RSFSR
+SUN,Kalmyk ASSR,194482,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Republic of Kalmykia,RSFSR
+SUN,Stalingrad Oblast,2224797,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Stalingrad,RSFSR
+SUN,Volga German ASSR,489328,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Saratov,RSFSR
+SUN,Saratov Oblast,1886611,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Saratov,RSFSR
+SUN,Orenburg Oblast,1566010,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Orenburg,RSFSR
+SUN,Bashkir ASSR,2956778,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Bashkortostan,RSFSR
+SUN,Chelyabinsk Oblast,2768565,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Chelyabinsk,RSFSR
+SUN,Sverdlovsk Oblast,4126450,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Sverdlovsk;Perm Krai,RSFSR
+SUN,Omsk Oblast,2330420,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Omsk*6;Tyumen*3;Khanty-Mansi Autonomous Okrug*1;Yamalo-Nenets Autonomous Okrug*1,RSFSR
+SUN,West Siberian Krai,6433527,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Novosibirsk;Kemerovo;Tomsk;Altai Republic,RSFSR
+SUN,Krasnoyarsk Krai,1828746,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Krasnoyarsk Krai,RSFSR
+SUN,East Siberian Oblast,1897049,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Irkutsk;Zabaykalsky Krai,RSFSR
+SUN,Buryat-Mongol ASSR,647575,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Republic of Buryatia,RSFSR
+SUN,Far Eastern Krai,2481185,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Primorsky Krai;Khabarovsk Krai;Amur;Magadan;Kamchatka Krai;Chukotka Autonomous Okrug,RSFSR
+SUN,Yakut ASSR,360621,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Sakha Republic,RSFSR
+SUN,Vinnitsa Oblast,3918736,1937-01-06,,,USSR_CENSUS_1937,1937 borders,Vinnytsia,UKR
+SUN,Kiev Oblast,5098241,1937-01-06,,,USSR_CENSUS_1937,1937 borders; spread over the listed states by built-up land,Kyiv;Zhytomyr,UKR
+SUN,Ukrainian SSR (rest),19370632,1937-01-06,,,USSR_CENSUS_1937,rest of the republic: Ukrainian SSR total 28387609 less Vinnitsa and Kiev oblasts,Chernihiv;Kirovohrad;Odessa;Dnipropetrovsk;Donetsk;Kharkiv;Luhansk;Poltava;Kherson,UKR
+SUN,(total),109278614,1939-01-17,,,FRUS_1939_CENSUS,"1939 census total of the republic; the 1937 regions above are scaled to it",,RSFSR
+SUN,(total),30960221,1939-01-17,,,FRUS_1939_CENSUS,"1939 census total of the republic; the 1937 regions above are scaled to it",,UKR
+SUN,Byelorussian SSR,5567976,1939-01-17,,,FRUS_1939_CENSUS,"",Gomel;Mahilioŭ;Vitebsk;Minsk,
+SUN,Kazakh SSR,6145937,1939-01-17,,,FRUS_1939_CENSUS,"",Aktobe;Kostanay;Kyzylorda;Atyrau;West Kazakhstan;Akmola;Karaganda;North Kazakhstan;Pavlodar;East Kazakhstan;Almaty;Mangystau;Turkistan;Jambyl,
+SUN,Uzbek SSR,6282446,1939-01-17,68.5,40.8,FRUS_1939_CENSUS,"point between Tashkent and Samarkand",,
+SUN,Turkmen SSR,1253985,1939-01-17,58.4,37.95,FRUS_1939_CENSUS,"point at Ashkhabad",,
+SUN,Tajik SSR,1485091,1939-01-17,68.8,38.6,FRUS_1939_CENSUS,"point at Stalinabad",,
+SUN,Kirghiz SSR,1459301,1939-01-17,74.6,42.87,FRUS_1939_CENSUS,"point at Frunze",,
+SUN,Georgian SSR,3542289,1939-01-17,44.8,41.7,FRUS_1939_CENSUS,"point at Tiflis",,
+SUN,Azerbaijan SSR,3209727,1939-01-17,49.0,40.5,FRUS_1939_CENSUS,"point near Baku; the map has no separate Azerbaijan, so it goes to the nearest Soviet state",,
+SUN,Armenian SSR,1281599,1939-01-17,44.5,40.18,FRUS_1939_CENSUS,"point at Erivan; goes to the nearest Soviet state",,

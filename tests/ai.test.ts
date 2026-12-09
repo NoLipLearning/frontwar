@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameSession, buildLandData, createInitialState, planArmyOrders, type EconomyRules, type LandRules, type TerrainRules, type WorldMap } from '../src/sim';
+import { GameSession, buildLandData, createInitialState, planArmyOrders, stateWorth, type EconomyRules, type LandRules, type TerrainRules, type WorldMap } from '../src/sim';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
@@ -35,6 +35,43 @@ describe('the army AI', () => {
     first.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
     first.advance(24 * 40);
     const replay = new GameSession(start(), rules, land);
+    for (const command of first.commandHistory()) replay.schedule(command);
+    replay.advance(first.state.hour);
+    expect(replay.fingerprint()).toBe(first.fingerprint());
+  });
+});
+
+describe('the army AI and land worth taking', () => {
+  const withPeople = { ...rules, population: read('data/rules/population.json') };
+  it('aims for the most valuable of the enemy provinces equally near', () => {
+    const state = start();
+    state.wars = ['DEU|POL'];
+    const owner = (p: number) => state.states[land.state[p]!]!.owner;
+    const population = withPeople.population;
+    const worth = (p: number) => stateWorth(state.states[land.state[p]!]!, population);
+    // A German province touching Polish provinces of two states, the first of them in map order the poorer.
+    const polishNext = (p: number) => land.neighbours[p]!.filter((n) => owner(n) === 'POL');
+    const spot = world.provinces.find((p) => owner(p.id) === 'DEU' && polishNext(p.id).some((n) => worth(n) > worth(polishNext(p.id)[0]!)))!;
+    expect(spot).toBeDefined();
+    const polish = polishNext(spot.id);
+    for (const id of Object.keys(state.units)) if (state.units[id]!.owner === 'DEU') delete state.units[id];
+    state.units.U9 = { id: 'U9', owner: 'DEU', formation: 'infantry', province: spot.id, strengthMilli: 1000, organisationMilli: 1000, lastCombatHour: -1, path: [], progressMilli: 0 };
+    for (const id of Object.keys(state.units)) if (state.units[id]!.owner === 'POL') delete state.units[id];
+    const richest = [...polish].sort((a, b) => worth(b) - worth(a) || a - b)[0]!;
+    const [order] = planArmyOrders(state, land, 'DEU', population) as { path: number[] }[];
+    expect(order!.path).toEqual([richest]);
+    // Without the rule it takes the first Polish province in map order.
+    const [plain] = planArmyOrders(state, land, 'DEU') as { path: number[] }[];
+    expect(plain!.path).toEqual([polish[0]]);
+    expect(richest).not.toBe(polish[0]);
+  });
+
+  it('still fights a war that replays exactly', () => {
+    const first = new GameSession(start(), withPeople, land);
+    first.aiCountries = ['POL', 'DEU'];
+    first.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    first.advance(24 * 40);
+    const replay = new GameSession(start(), withPeople, land);
     for (const command of first.commandHistory()) replay.schedule(command);
     replay.advance(first.state.hour);
     expect(replay.fingerprint()).toBe(first.fingerprint());

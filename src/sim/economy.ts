@@ -1,3 +1,4 @@
+import type { PopulationRules } from './population';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
@@ -27,6 +28,8 @@ export interface EconomyRules {
   equipment: Record<EquipmentId, { costMilli: number }>;
   /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
   resources: Record<ResourceId, { needPerFactoryDailyTonnes: number }>;
+  /** People: growth, manpower and what land is worth (data/rules/population.json). Absent: nobody is born or dies. */
+  population?: PopulationRules;
 }
 
 export type ResourceId = string;

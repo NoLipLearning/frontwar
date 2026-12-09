@@ -3,6 +3,7 @@ import { applyCommand, compareScheduled, type ScheduledCommand } from './command
 import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
+import { isNewYear, yearlyPopulation } from './population';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { MILLI, sortedIds, type GameState } from './state';
 
@@ -48,4 +49,5 @@ function dailyUpdate(state: GameState, rules: EconomyRules): void {
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
+  if (rules.population && isNewYear(state.hour)) yearlyPopulation(state, rules.population);
 }
