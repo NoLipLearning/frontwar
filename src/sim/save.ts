@@ -76,6 +76,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
     return old;
   },
+  // 10 -> 11: Agendas. Old saves start with nothing picked.
+  10: (old) => {
+    old.agendas = {};
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

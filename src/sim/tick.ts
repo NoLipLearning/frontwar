@@ -4,6 +4,7 @@ import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules }
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
 import { dailySeaBattles, hourlySailing } from './navy';
+import { dailyAgendas, modifierOf } from './agenda';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -27,7 +28,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
-    dailyUpdate(state, rules);
+    dailyUpdate(state, rules, land);
     if (land) {
       const supply = supplyTable(state, land);
       dailyArmiesWith(state, land, supply);
@@ -39,12 +40,13 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
 }
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
-function dailyUpdate(state: GameState, rules: EconomyRules): void {
+function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): void {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
   for (const id of ids) {
-    state.countries[id]!.mandateMilli += DAILY_MANDATE_MILLI;
+    state.countries[id]!.mandateMilli = Math.max(0, state.countries[id]!.mandateMilli + DAILY_MANDATE_MILLI + modifierOf(state, id, 'dailyMandateMilli'));
   }
+  dailyAgendas(state, rules.agendas, land, ids);
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);

@@ -3,6 +3,7 @@ import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type Uni
 import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
+import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import type { ProvinceId, SeaId } from './world';
 
 /**
@@ -33,7 +34,11 @@ export type Command =
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
-  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Pick an Agenda goal: it starts at once if nothing is under way, otherwise it joins the queue. */
+  | { type: 'agenda.pick'; country: CountryId; goal: string }
+  /** Drop the goal under way (index -1, its progress is lost) or a queued one. */
+  | { type: 'agenda.drop'; country: CountryId; index: number };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -167,6 +172,10 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
     }
+    case 'agenda.pick':
+      return validatePick(state, rules.agendas, command.country, command.goal);
+    case 'agenda.drop':
+      return validateDrop(state, command.country, command.index);
   }
 }
 
@@ -262,6 +271,12 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.target = '';
       break;
     }
+    case 'agenda.pick':
+      pickGoal(state, rules.agendas!, command.country, command.goal);
+      break;
+    case 'agenda.drop':
+      dropGoal(state, rules.agendas, command.country, command.index);
+      break;
   }
   return { ok: true };
 }

@@ -1,0 +1,383 @@
+{
+ "id": "POL",
+ "note": "FrontWar's own Agenda. Effects use the same units as the economy (resources in thousand tonnes a year). Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "pol_central_district",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "slots",
+     "count": 2,
+     "states": [
+      "POL-007",
+      "POL-006"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "pol_central_district",
+     "days": 0
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "pol_san_steelworks",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "pol_central_district"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1,
+     "states": [
+      "POL-007"
+     ]
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 150,
+     "states": [
+      "POL-007"
+     ]
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "pol_power_and_gas",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "pol_central_district"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "states": [
+      "POL-007",
+      "POL-006"
+     ]
+    },
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 100,
+     "states": [
+      "POL-009"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "pol_coal_trunk_line",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "pol_central_district"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "states": [
+      "POL-004",
+      "POL-003"
+     ]
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "pol_port_of_gdynia",
+   "x": 2,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "pol_coal_trunk_line"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 10
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 1,
+     "states": [
+      "POL-004"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "pol_defence_fund",
+   "x": 4,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1200
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 100
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "pol_six_year_plan",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "pol_defence_fund"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "pol_modernisation",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 100
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "pol_fighter_programme",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "pol_six_year_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 60
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "pol_bomber_brigade",
+   "x": 3,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "pol_fighter_programme"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 30
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 20
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "pol_western_works",
+   "x": 5,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "pol_six_year_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "pol_western_works",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 1,
+     "states": [
+      "POL-003"
+     ]
+    }
+   ],
+   "ai": 33
+  },
+  {
+   "id": "pol_mobilisation",
+   "x": 4,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "pol_six_year_plan"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "pol_mobilised",
+     "days": 0
+    }
+   ],
+   "ai": 60
+  },
+  {
+   "id": "pol_colonels_government",
+   "x": 7,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "pol_parliamentary_rule"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "pol_colonels",
+     "days": 0
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "pol_parliamentary_rule",
+   "x": 9,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "pol_colonels_government"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "pol_parliament",
+     "days": 0
+    }
+   ],
+   "ai": 3
+  },
+  {
+   "id": "pol_policy_of_balance",
+   "x": 7,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "pol_colonels_government"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "pol_sea_to_sea_bloc",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "pol_policy_of_balance"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 800
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "pol_western_guarantees",
+   "x": 8,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "pol_policy_of_balance",
+     "pol_parliamentary_rule"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 25
+  }
+ ]
+}

@@ -4,6 +4,7 @@ import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
+import { AGENDAS } from './agendaBook';
 import {
   GameSession,
   buildLandData,
@@ -29,7 +30,8 @@ const SAVE_KEY = 'frontwar.save';
 /** Game hours simulated per second of real time at each speed. Speed 0 is paused. */
 export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 
-export const RULES = rulesJson as unknown as EconomyRules;
+/** Economy rules, with the Agendas attached so the simulation can find them. */
+export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), agendas: AGENDAS };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;

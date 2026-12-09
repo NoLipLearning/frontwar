@@ -6,6 +6,7 @@ import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
 import type { LandData } from './land';
 import { stepHour } from './tick';
+import { planAgendaPick } from './agenda';
 import type { GameState } from './state';
 
 /**
@@ -73,6 +74,13 @@ export class GameSession {
           for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);
           for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
           for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
+        }
+      }
+      // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.
+      if (this.rules.agendas && this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 7) === 0) {
+        for (const country of [...this.aiCountries].sort()) {
+          const goal = planAgendaPick(this.state, this.rules.agendas, country);
+          if (goal) this.issue({ type: 'agenda.pick', country, goal });
         }
       }
       const due = this.pending.filter((c) => c.hour === hour);
