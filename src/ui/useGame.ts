@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import rulesJson from '../../data/rules/economy.json';
 import landJson from '../../data/rules/land.json';
+import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
 import {
   GameSession,
@@ -14,6 +15,7 @@ import {
   type GameState,
   type LandData,
   type LandRules,
+  type NavyRules,
   type NewGameOptions,
   type RegionState,
   type TerrainRules,
@@ -27,12 +29,15 @@ export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 
 export const RULES = rulesJson as unknown as EconomyRules;
 export const LAND_RULES = landJson as unknown as LandRules;
+export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
 
 interface Scenario {
   countries: { id: string; name: string; populationThousands: number | null; incomePerPersonUsd: number | null; basis: string }[];
   states: RegionState[];
   units?: NewGameOptions['units'];
+  navalBases?: { province: number; name: string; level: number }[];
+  fleets?: NewGameOptions['fleets'];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -41,6 +46,8 @@ function newState(scenario: Scenario | null): GameState {
     countries: scenario?.countries ?? [],
     states: scenario?.states ?? [],
     units: scenario?.units ?? [],
+    navalBases: scenario?.navalBases ?? [],
+    fleets: scenario?.fleets ?? [],
   });
 }
 
@@ -135,5 +142,6 @@ export function useGame() {
   const session = sessionRef.current;
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
-  return { state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
+  const baseNames = scenarioRef.current?.navalBases ?? [];
+  return { baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
 }

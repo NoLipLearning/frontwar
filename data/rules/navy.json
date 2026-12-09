@@ -1,0 +1,13 @@
+{
+  "note": "Navy rules. Ship classes are whole types, as with all equipment: no ship designer. Fighting values arrive with sea battles.",
+  "maxFleetsPerCountry": 60,
+  "classes": {
+    "battleship":    { "role": "capital" },
+    "carrier":       { "role": "capital" },
+    "heavy_cruiser": { "role": "capital" },
+    "light_cruiser": { "role": "screen" },
+    "destroyer":     { "role": "screen" },
+    "submarine":     { "role": "submarine" }
+  },
+  "baseLevels": { "dockyard": 3, "naval_base": 2, "fleet_anchorage": 1 }
+}

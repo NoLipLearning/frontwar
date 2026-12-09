@@ -1,5 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
+import { baseHolder, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
 import type { ProvinceId } from './world';
 
@@ -23,7 +24,9 @@ export type Command =
   /** Open war at once. Justification, Alarm and allies arrive with the politics milestone. */
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** Ends a war where it stands; each side keeps the ground it holds. A placeholder for peace deals. */
-  | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId };
+  | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
+  /** Send a fleet to lie at another naval base its country holds. At once for now; sailing time arrives with sea zones. */
+  | { type: 'fleet.rebase'; country: CountryId; fleet: FleetId; base: ProvinceId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -114,6 +117,15 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'diplomacy.makePeace':
       if (!atWar(state, command.country, command.target)) return { ok: false, reason: 'Not at war with that country' };
       return { ok: true };
+    case 'fleet.rebase': {
+      const fleet = state.fleets[command.fleet];
+      if (!fleet || fleet.owner !== command.country) return { ok: false, reason: 'No such fleet' };
+      if (!land) return { ok: false, reason: 'The map is not loaded' };
+      if (state.navalBases[command.base] === undefined) return { ok: false, reason: 'There is no naval base there' };
+      if (baseHolder(state, land.state, command.base) !== command.country) return { ok: false, reason: 'That naval base is held by another country' };
+      if (fleet.base === command.base) return { ok: false, reason: 'The fleet is already there' };
+      return { ok: true };
+    }
   }
 }
 
@@ -177,6 +189,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       // Occupied provinces stay with whoever holds them.
       break;
     }
+    case 'fleet.rebase':
+      state.fleets[command.fleet]!.base = command.base;
+      break;
   }
   return { ok: true };
 }

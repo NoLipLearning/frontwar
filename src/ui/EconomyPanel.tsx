@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { MILLI, economyLedger, productionLedger, resourceLedger, sortedIds, type Command, type CommandResult, type GameState } from '../sim';
+import { MILLI, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
-import { RULES } from './useGame';
+import { NAVY_RULES, RULES } from './useGame';
 
 interface Props {
   state: GameState;
@@ -9,6 +9,9 @@ interface Props {
   onPlayer: (id: string) => void;
   stateName: (id: string) => string;
   issue: (command: Command) => CommandResult;
+  land: LandData | undefined;
+  /** The name of the naval base in a province. */
+  baseName: (province: number) => string;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -16,8 +19,8 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production' | 'resources'>('construction');
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName }: Props) {
+  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
@@ -42,12 +45,13 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue }: Prop
         </select>
       </label>
       <div className="tabs" role="tablist">
-        {(['construction', 'production', 'resources'] as const).map((id) => (
+        {(['construction', 'production', 'resources', 'navy'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             {t(`tab.${id}`)}
           </button>
         ))}
       </div>
+      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} />}
       {tab === 'resources' && (
         <>
           <table className="resources" data-testid="resources">
@@ -166,5 +170,57 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue }: Prop
       </ol>
       </>)}
     </section>
+  );
+}
+
+const CLASSES = Object.keys(NAVY_RULES.classes);
+const className = (id: string, n: number) => t(`ship.${id}${n === 1 ? '' : '.many'}` as TextKey);
+
+/** The country's ships by class, its convoys, and its fleets with the base each lies at. */
+function Navy({ state, player, issue, land, baseName }: Pick<Props, 'state' | 'player' | 'issue' | 'land' | 'baseName'>) {
+  const totals = shipTotals(state, player);
+  const fleets = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === player);
+  const bases = land ? Object.keys(state.navalBases).map(Number).filter((p) => baseHolder(state, land.state, p) === player).sort((a, b) => a - b) : [];
+  return (
+    <div data-testid="navy">
+      <table className="ledger">
+        <tbody>
+          <tr title={t('navy.convoysWhy')}>
+            <th>{t('navy.convoys')}</th>
+            <td data-testid="convoys">{state.countries[player]!.convoys.toLocaleString('en')}</td>
+          </tr>
+          {CLASSES.map((id) => (
+            <tr key={id} title={t(`navy.role.${NAVY_RULES.classes[id]!.role}`)}>
+              <th>{className(id, 2)}</th>
+              <td>{totals[id] ?? 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>{t('navy.fleets')}</h2>
+      {fleets.length === 0 && <p className="muted">{t('navy.none')}</p>}
+      <ol className="queue">
+        {fleets.map((fleet) => (
+          <li key={fleet.id} data-testid="fleet">
+            <div className="queue-head">
+              <strong>{t('navy.fleetAt', { base: baseName(fleet.base) })}</strong>
+              <span className="muted">{t('navy.ships', { n: fleetSize(fleet) })}</span>
+            </div>
+            <p className="muted">{CLASSES.filter((id) => fleet.ships[id]).map((id) => `${fleet.ships[id]} ${className(id, fleet.ships[id]!)}`).join(', ')}</p>
+            {bases.length > 1 && (
+              <label className="play-as">
+                {t('navy.sendTo')}
+                <select value={fleet.base} onChange={(e) => issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: Number(e.target.value) })} data-testid="fleet-base">
+                  {bases.map((p) => (
+                    <option key={p} value={p}>{baseName(p)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="hint">{t('navy.note')}</p>
+    </div>
   );
 }
