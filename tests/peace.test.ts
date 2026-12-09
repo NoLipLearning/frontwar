@@ -1,0 +1,294 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  buildLandData,
+  createInitialState,
+  dailyPeace,
+  dateFromHour,
+  hourOfYear,
+  loadGame,
+  saveGame,
+  standings,
+  surrenderTable,
+  workshopTotals,
+  type AirRules,
+  type EconomyRules,
+  type GameState,
+  type LandRules,
+  type NavyRules,
+  type PeaceRules,
+  type TerrainRules,
+  type WorldMap,
+} from '../src/sim';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const rules = read('data/rules/economy.json') as EconomyRules;
+const peace = read('data/rules/peace.json') as PeaceRules;
+const world = read('public/map/world.json') as WorldMap;
+const scenario = read('public/scenario/1936.json');
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules, read('data/rules/navy.json') as NavyRules, read('data/rules/air.json') as AirRules, { peace });
+
+/** The 1936 world, with only the formations of the countries named. */
+const setup = (armies: string[] = [], endYear?: number) => {
+  const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units.filter((u: { owner: string }) => armies.includes(u.owner)), endYear });
+  return { state, session: new GameSession(state, rules, land) };
+};
+const statesOf = (state: GameState, c: string) => Object.keys(state.states).filter((id) => state.states[id]!.owner === c).sort();
+/** Puts every province of a country's states in the hands of another. */
+const overrun = (state: GameState, victim: string, by: string, only?: string[]) => {
+  for (const id of only ?? statesOf(state, victim)) for (const p of land.provincesOfState[id]!) state.control[p] = by;
+};
+const day = 24;
+
+describe('calendar', () => {
+  it('knows when each year begins, out to 2100', () => {
+    expect(hourOfYear(1936)).toBe(0);
+    expect(hourOfYear(2100)).toBe(1437624);
+    expect(dateFromHour(hourOfYear(2100))).toEqual({ year: 2100, month: 1, day: 1, hour: 0 });
+    expect(dateFromHour(hourOfYear(1937) - 1)).toEqual({ year: 1936, month: 12, day: 31, hour: 23 });
+    expect(setup().state.endHour).toBe(hourOfYear(2100));
+  });
+});
+
+describe('surrender', () => {
+  it('a country gives up once enough of it is held, and its forces lay down their arms', () => {
+    const { state, session } = setup(['DEU', 'AUT']);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'AUT' });
+    const [big] = statesOf(state, 'AUT').sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops);
+    overrun(state, 'AUT', 'DEU', [big!]);
+    const line = surrenderTable(state, land, peace).get('AUT')!;
+    expect(line.lostMilli).toBeGreaterThan(0);
+    if (line.pressureMilli < peace.surrender.surrenderAtMilli) {
+      session.advance(day);
+      expect(state.conferences).toHaveLength(0);
+      overrun(state, 'AUT', 'DEU');
+    }
+    session.advance(day);
+    expect(state.wars).toHaveLength(0);
+    expect(Object.values(state.units).some((u) => u.owner === 'AUT')).toBe(false);
+    expect(state.conferences).toHaveLength(1);
+    expect(state.conferences[0]!.loser).toBe('AUT');
+    expect(state.conferences[0]!.seats.map((s) => s.country)).toEqual(['DEU']);
+    // The land is still Austria's until the peace.
+    expect(statesOf(state, 'AUT').length).toBe(2);
+  });
+
+  it('losing the capital adds to the pressure', () => {
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    const before = surrenderTable(state, land, peace).get('FRA')!.pressureMilli;
+    state.control[state.countries.FRA!.capital] = 'DEU';
+    const after = surrenderTable(state, land, peace).get('FRA')!;
+    expect(after.capitalLost).toBe(true);
+    expect(after.pressureMilli).toBeGreaterThanOrEqual(before + peace.surrender.capitalLostMilli);
+  });
+});
+
+describe('peace conference', () => {
+  const beaten = (loser: string, winner: string, held?: string[]) => {
+    const game = setup();
+    game.session.issue({ type: 'diplomacy.declareWar', country: winner, target: loser });
+    overrun(game.state, loser, winner, held);
+    if (held) game.state.control[game.state.countries[loser]!.capital] = winner;
+    game.session.advance(day);
+    return game;
+  };
+
+  it('the computer annexes a country it has overrun', () => {
+    const { state, session } = beaten('AUT', 'DEU');
+    session.aiCountries = ['DEU'];
+    session.advance(2 * day);
+    expect(statesOf(state, 'AUT')).toEqual([]);
+    expect(state.conferences).toHaveLength(0);
+    expect(state.peaceLog.at(-1)!.loser).toBe('AUT');
+    expect(state.peaceLog.at(-1)!.results[0]!.demand.kind).toBe('annex');
+    expect(Object.keys(state.control).filter((p) => land.state[Number(p)]!.startsWith('AUT'))).toEqual([]);
+  });
+
+  it('a player can take one state and make the rest a puppet', () => {
+    const { state, session } = beaten('AUT', 'DEU');
+    const [first, second] = statesOf(state, 'AUT');
+    expect(session.issue({ type: 'peace.submit', country: 'FRA', loser: 'AUT', demands: [] }).ok).toBe(false);
+    expect(session.issue({ type: 'peace.submit', country: 'DEU', loser: 'AUT', demands: [{ kind: 'take', state: first! }, { kind: 'puppet' }] }).ok).toBe(true);
+    session.advance(day);
+    expect(state.states[first!]!.owner).toBe('DEU');
+    expect(state.states[second!]!.owner).toBe('AUT');
+    expect(state.countries.AUT!.overlord).toBe('DEU');
+    expect(state.occupation).toEqual({});
+    expect(Object.keys(state.control)).toEqual([]);
+    // The capital moves when its state is lost.
+    expect(land.state[state.countries.AUT!.capital]).toBe(second);
+    // A puppet goes to war with its overlord and cannot start one of its own.
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'AUT', target: 'ITA' }).ok).toBe(false);
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'AUT' }).ok).toBe(false);
+    session.issue({ type: 'diplomacy.declareWar', country: 'FRA', target: 'AUT' });
+    expect(state.wars).toEqual(['AUT|FRA', 'DEU|FRA']);
+    expect(session.issue({ type: 'diplomacy.makePeace', country: 'AUT', target: 'FRA' }).ok).toBe(false);
+    session.issue({ type: 'diplomacy.makePeace', country: 'DEU', target: 'FRA' });
+    expect(state.wars).toEqual([]);
+  });
+
+  it('a puppet that surrenders on its own is cut loose and carved up', () => {
+    const { state, session } = beaten('AUT', 'DEU');
+    session.issue({ type: 'peace.submit', country: 'DEU', loser: 'AUT', demands: [{ kind: 'puppet' }] });
+    session.advance(day);
+    session.issue({ type: 'diplomacy.declareWar', country: 'ITA', target: 'AUT' });
+    expect(state.wars).toEqual(['AUT|ITA', 'DEU|ITA']);
+    overrun(state, 'AUT', 'ITA');
+    session.advance(day);
+    expect(state.countries.AUT!.overlord).toBe('');
+    expect(state.wars).toEqual(['DEU|ITA']);
+    session.issue({ type: 'peace.submit', country: 'ITA', loser: 'AUT', demands: [{ kind: 'annex' }] });
+    session.advance(day);
+    expect(statesOf(state, 'AUT')).toEqual([]);
+  });
+
+  it('nobody gets what it cannot pay for, and what nobody takes goes back', () => {
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'SUN', target: 'POL' });
+    const [west, ...east] = statesOf(state, 'POL');
+    overrun(state, 'POL', 'DEU', [west!]);
+    overrun(state, 'POL', 'SUN', east);
+    session.advance(day);
+    const seats = state.conferences[0]!.seats;
+    expect(seats.find((s) => s.country === 'SUN')!.pointsMilli).toBeGreaterThan(seats.find((s) => s.country === 'DEU')!.pointsMilli);
+    session.issue({ type: 'peace.submit', country: 'DEU', loser: 'POL', demands: [{ kind: 'annex' }, { kind: 'take', state: west! }] });
+    session.issue({ type: 'peace.submit', country: 'SUN', loser: 'POL', demands: [] });
+    session.advance(day);
+    expect(state.peaceLog.at(-1)!.results.map((r) => r.demand.kind)).toEqual(['take']);
+    expect(state.states[west!]!.owner).toBe('DEU');
+    expect(statesOf(state, 'POL')).toEqual(east);
+    expect(east.some((id) => land.provincesOfState[id]!.some((p) => state.control[p] !== undefined))).toBe(false);
+  });
+
+  it('settles at the deadline with the advisers choosing for winners who did not', () => {
+    const { state, session } = beaten('LUX', 'BEL');
+    session.advance(peace.conference.deadlineDays * day + day);
+    expect(state.conferences).toHaveLength(0);
+    expect(state.states['LUX-001']!.owner).toBe('BEL');
+  });
+
+  it('a later peace can liberate a country that was annexed', () => {
+    const { state, session } = beaten('AUT', 'DEU');
+    session.issue({ type: 'peace.submit', country: 'DEU', loser: 'AUT', demands: [{ kind: 'annex' }] });
+    session.advance(day);
+    expect(statesOf(state, 'AUT')).toEqual([]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'FRA', target: 'DEU' });
+    overrun(state, 'DEU', 'FRA');
+    session.advance(day);
+    expect(state.conferences[0]!.loser).toBe('DEU');
+    session.issue({ type: 'peace.submit', country: 'FRA', loser: 'DEU', demands: [{ kind: 'liberate', country: 'AUT' }] });
+    session.advance(day);
+    expect(statesOf(state, 'AUT')).toEqual(['AUT-001', 'AUT-002']);
+    expect(land.state[state.countries.AUT!.capital]).toMatch(/^AUT-/);
+    expect(statesOf(state, 'DEU').length).toBe(11);
+  });
+});
+
+describe('occupation', () => {
+  it('a state held in full works for the occupier, poorly at first', () => {
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    const target = statesOf(state, 'FRA').sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops)[0]!;
+    const before = workshopTotals(state);
+    overrun(state, 'FRA', 'DEU', [target]);
+    session.advance(day);
+    const occ = state.occupation[target]!;
+    expect(occ.occupier).toBe('DEU');
+    expect(occ.yieldMilli).toBeLessThan(peace.occupation.yieldMaxMilli);
+    const after = workshopTotals(state);
+    expect(after.FRA).toBe(before.FRA! - state.states[target]!.workshops);
+    expect(after.DEU).toBe(before.DEU! + Math.floor((state.states[target]!.workshops * occ.yieldMilli) / 1000));
+  });
+
+  it('resistance grows without a garrison until the partisans rise, and troops hold it down', () => {
+    const quiet = setup();
+    const loud = setup();
+    for (const game of [quiet, loud]) {
+      game.session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+      overrun(game.state, 'FRA', 'DEU', ['FRA-003']);
+    }
+    const p = land.provincesOfState['FRA-003']![0]!;
+    for (let i = 0; i < 3; i++) quiet.state.units[`G${i}`] = { id: `G${i}`, owner: 'DEU', formation: 'infantry', province: p, strengthMilli: 1000, organisationMilli: 1000, lastCombatHour: -1, path: [], progressMilli: 0 };
+    quiet.session.advance(60 * day);
+    loud.session.advance(60 * day);
+    expect(quiet.state.occupation['FRA-003']!.resistanceMilli).toBe(0);
+    expect(quiet.state.occupation['FRA-003']!.complianceMilli).toBeGreaterThan(0);
+    expect(loud.state.occupation['FRA-003']!.resistanceMilli).toBeGreaterThan(quiet.state.occupation['FRA-003']!.resistanceMilli);
+    loud.session.advance(200 * day);
+    // The partisans freed a province, so the state is no longer held in full.
+    expect(loud.state.control[land.provincesOfState['FRA-003']![0]!]).toBeUndefined();
+  });
+
+  it('a white peace hands occupied ground back', () => {
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    overrun(state, 'FRA', 'DEU', ['FRA-003']);
+    session.advance(day);
+    session.issue({ type: 'diplomacy.makePeace', country: 'FRA', target: 'DEU' });
+    expect(Object.keys(state.control)).toEqual([]);
+    session.advance(day);
+    expect(state.occupation).toEqual({});
+  });
+});
+
+describe('the end of the game', () => {
+  it('names the largest country when the end year comes, and play goes on', () => {
+    const { state, session } = setup([], 1936);
+    session.advance(day);
+    expect(state.outcome).toEqual({ hour: day, kind: 'date', country: standings(state, land, peace)[0]!.country });
+    session.advance(day);
+    expect(state.outcome!.hour).toBe(day);
+  });
+
+  it('a country owning most of the world wins at once', () => {
+    const { state, session } = setup();
+    const ids = Object.keys(state.states).sort();
+    for (const id of ids.slice(0, Math.ceil(ids.length * 0.9))) state.states[id]!.owner = 'POL';
+    // Land only changes hands at a peace, so the full count runs after a treaty and at each new year.
+    session.advance(hourOfYear(1937));
+    expect(state.outcome).toEqual({ hour: hourOfYear(1937), kind: 'domination', country: 'POL' });
+  });
+
+  it('keeping watch for a winner costs little over 164 years', () => {
+    const { state } = setup();
+    const began = performance.now();
+    for (let d = 0; d < 59901; d++) {
+      state.hour += day;
+      dailyPeace(state, land);
+    }
+    expect(state.outcome?.kind).toBe('date');
+    expect(performance.now() - began).toBeLessThan(5000);
+  });
+});
+
+describe('saves', () => {
+  it('upgrades a version 10 save', () => {
+    const { state } = setup();
+    const old = JSON.parse(saveGame(state));
+    old.version = 10;
+    old.state.version = 10;
+    for (const key of ['occupation', 'conferences', 'peaceLog', 'endHour', 'outcome']) delete old.state[key];
+    for (const id of Object.keys(old.state.countries)) delete old.state.countries[id].overlord;
+    for (const id of Object.keys(old.state.states)) delete old.state.states[id].core;
+    const loaded = loadGame(JSON.stringify(old));
+    expect(loaded.endHour).toBe(hourOfYear(2100));
+    expect(loaded.states['AUT-001']!.core).toBe('AUT');
+    expect(saveGame(loaded)).toBe(saveGame(state));
+  });
+
+  it('a war to the finish plays out the same twice', () => {
+    const run = () => {
+      const { state, session } = setup(['DEU', 'AUT']);
+      session.aiCountries = ['AUT', 'DEU'];
+      session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'AUT' });
+      session.advance(120 * day);
+      return { print: session.fingerprint(), state };
+    };
+    const a = run(), b = run();
+    expect(a.state.peaceLog.map((l) => l.loser)).toEqual(['AUT']);
+    expect(a.print).toBe(b.print);
+  });
+});

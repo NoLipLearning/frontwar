@@ -159,7 +159,7 @@ select { font: inherit; color: var(--text); background: var(--raised); border: 1
 .legend { right: 378px; }
 .map-zoom { right: 330px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 6px; }
-.tabs button { flex: 1; font-size: 0.85rem; }
+.tabs button { flex: 1 1 30%; font-size: 0.85rem; }
 .ledger.plain tr:nth-child(3) td { font-weight: 400; border-top: none; }
 .queue-head.small { font-size: 0.78rem; margin-top: 4px; }
 .add-line { width: 100%; max-width: none; margin-top: 8px; }
@@ -234,3 +234,18 @@ button.danger:hover { background: #5a1f19; }
 .tech-closed { opacity: 0.3 !important; text-decoration: line-through; }
 .research-summary { flex: 0 0 auto; max-height: 30%; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 0.85rem; }
 .research-summary ul { margin: 0; padding-left: 18px; columns: 2; }
+
+/* War & peace */
+.surrender { display: grid; grid-template-columns: 7em 1fr auto; gap: 8px; align-items: center; margin: 4px 0; }
+.surrender-bar { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; }
+.surrender-bar > span { display: block; height: 100%; background: #c0573f; }
+.war h3, .conference h3 { margin: 10px 0 4px; font-size: 13px; }
+.conference { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
+.demands { margin: 4px 0 8px 18px; padding: 0; }
+.demands li { margin: 2px 0; }
+.offers button { text-align: left; }
+.log { margin: 4px 0; padding-left: 16px; font-size: 12px; }
+tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
+.outcome { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; min-width: 360px; }
+.outcome h1 { margin: 0 0 8px; }
+.fallen { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 19; }

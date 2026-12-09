@@ -2,6 +2,7 @@ import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, ty
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
+import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
 import type { CountryId, GameState, StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
 import type { ProvinceId, SeaId } from './world';
@@ -23,10 +24,12 @@ export type Command =
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
   | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
   | { type: 'unit.stop'; country: CountryId; unit: UnitId }
-  /** Open war at once. Justification, Alarm and allies arrive with the politics milestone. */
+  /** Open war at once, bringing in both sides' puppets. Justification, Alarm and allies arrive with the politics milestone. */
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
-  /** Ends a war where it stands; each side keeps the ground it holds. A placeholder for peace deals. */
+  /** A peace with no terms: the war stops and occupied ground goes back to its owners. Puppets follow their overlords. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
+  /** A winner's demands at the peace conference on a defeated country, in the order it wants them. Can be changed until the conference settles. */
+  | { type: 'peace.submit'; country: CountryId; loser: CountryId; demands: Demand[] }
   /** Send a fleet to another naval base its country holds. It sails there by the shortest way and enters port. */
   | { type: 'fleet.rebase'; country: CountryId; fleet: FleetId; base: ProvinceId }
   /** Put to sea along `path`: each sea zone must touch the one before it. The fleet stays in the last one. An empty path halts it. */
@@ -136,10 +139,25 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'diplomacy.declareWar':
       if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to declare war on' };
       if (atWar(state, command.country, command.target)) return { ok: false, reason: 'Already at war' };
+      if (country.overlord !== '') return { ok: false, reason: 'A puppet goes to war only with its overlord' };
+      if (state.countries[command.target]!.overlord === command.country) return { ok: false, reason: 'That country is your puppet' };
+      if (conferenceFor(state, command.target) || conferenceFor(state, command.country)) return { ok: false, reason: 'A peace conference is deciding that country\'s fate' };
+      if (warPairs(state, command.country, command.target).length === 0) return { ok: false, reason: 'Already at war' };
       return { ok: true };
     case 'diplomacy.makePeace':
       if (!atWar(state, command.country, command.target)) return { ok: false, reason: 'Not at war with that country' };
+      if (country.overlord !== '' || state.countries[command.target]!.overlord !== '') return { ok: false, reason: 'Peace is made by the overlords' };
       return { ok: true };
+    case 'peace.submit': {
+      const conference = conferenceFor(state, command.loser);
+      if (!conference || !conference.seats.some((s) => s.country === command.country)) return { ok: false, reason: 'You have no seat at a peace conference on that country' };
+      if (!Array.isArray(command.demands) || command.demands.length > 200) return { ok: false, reason: 'Too many demands' };
+      for (const d of command.demands) {
+        const ok = (d.kind === 'take' && typeof d.state === 'string') || d.kind === 'annex' || d.kind === 'puppet' || (d.kind === 'liberate' && typeof d.country === 'string');
+        if (!ok) return { ok: false, reason: 'Unknown demand' };
+      }
+      return { ok: true };
+    }
     case 'fleet.rebase': {
       const fleet = state.fleets[command.fleet];
       if (!fleet || fleet.owner !== command.country) return { ok: false, reason: 'No such fleet' };
@@ -279,13 +297,15 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     }
     case 'diplomacy.declareWar':
-      state.wars.push(warKey(command.country, command.target));
+      state.wars.push(...warPairs(state, command.country, command.target));
       state.wars.sort();
       break;
-    case 'diplomacy.makePeace': {
-      const key = warKey(command.country, command.target);
-      state.wars = state.wars.filter((w) => w !== key);
-      // Occupied provinces stay with whoever holds them.
+    case 'diplomacy.makePeace':
+      whitePeace(state, land, command.country, command.target);
+      break;
+    case 'peace.submit': {
+      const seat = conferenceFor(state, command.loser)!.seats.find((s) => s.country === command.country)!;
+      seat.demands = command.demands.map((d) => (d.kind === 'take' ? { kind: 'take', state: d.state } : d.kind === 'liberate' ? { kind: 'liberate', country: d.country } : { kind: d.kind }));
       break;
     }
     case 'fleet.rebase': {

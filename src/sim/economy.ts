@@ -64,7 +64,9 @@ export function workshopTotals(state: GameState): Record<CountryId, number> {
   const totals: Record<CountryId, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
-    totals[s.owner] = (totals[s.owner] ?? 0) + s.workshops;
+    const occ = state.occupation[id];
+    const user = occ ? occ.occupier : s.owner;
+    totals[user] = (totals[user] ?? 0) + (occ ? Math.floor((s.workshops * occ.yieldMilli) / MILLI) : s.workshops);
   }
   return totals;
 }
@@ -151,6 +153,8 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
       const target = state.states[project.state];
       // A state lost to another country takes its building sites with it.
       if (!target || target.owner !== countryId) return;
+      // Work stops on ground the enemy holds in full, and starts again when it is back.
+      if (state.occupation[project.state]) { unfinished.push(project); return; }
       project.progressMilli += ledger.projects[i]!.dailyMilli;
       if (project.progressMilli < rules.buildings[project.building].costMilli) {
         unfinished.push(project);
@@ -171,7 +175,9 @@ export function arsenalTotals(state: GameState): Record<CountryId, number> {
   const totals: Record<CountryId, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
-    totals[s.owner] = (totals[s.owner] ?? 0) + s.arsenals;
+    const occ = state.occupation[id];
+    const user = occ ? occ.occupier : s.owner;
+    totals[user] = (totals[user] ?? 0) + (occ ? Math.floor((s.arsenals * occ.yieldMilli) / MILLI) : s.arsenals);
   }
   return totals;
 }
@@ -298,12 +304,16 @@ function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>):
   const output = new Map<CountryId, number[]>();
   for (const id in state.states) {
     const s = state.states[id]!;
-    factories[s.owner] = (factories[s.owner] ?? 0) + s.workshops + s.arsenals;
+    // An occupied state works for the occupier, at the share its occupation yields.
+    const occ = state.occupation[id];
+    const user = occ ? occ.occupier : s.owner;
+    const share = (n: number) => (occ ? Math.floor((n * occ.yieldMilli) / MILLI) : n);
+    factories[user] = (factories[user] ?? 0) + share(s.workshops + s.arsenals);
     for (let r = 0; r < resources.length; r++) {
-      const amount = s.resources[resources[r]!];
+      const amount = share(s.resources[resources[r]!] ?? 0);
       if (!amount) continue;
-      let mine = output.get(s.owner);
-      if (!mine) output.set(s.owner, (mine = resources.map(() => 0)));
+      let mine = output.get(user);
+      if (!mine) output.set(user, (mine = resources.map(() => 0)));
       mine[r]! += amount;
     }
   }

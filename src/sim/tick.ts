@@ -5,6 +5,7 @@ import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTabl
 import { dailyAir } from './air';
 import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
+import { dailyPeace } from './peace';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { MILLI, sortedIds, type GameState } from './state';
 
@@ -37,6 +38,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyConvoys(state, land, supply);
       dailySeaBattles(state, land);
       dailyAir(state, land);
+      dailyPeace(state, land);
     }
   }
 }

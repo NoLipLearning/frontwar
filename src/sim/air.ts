@@ -246,7 +246,7 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
 
 /** The nearest airfield a country still holds, by state ID order, or '' when it has none. */
 function fallbackBase(state: GameState, country: CountryId): StateId {
-  for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country) return id;
+  for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country && !state.occupation[id]) return id;
   return '';
 }
 
@@ -263,7 +263,7 @@ export function dailyAir(state: GameState, land: LandData): void {
   if (ids.length === 0) return;
   for (const id of ids) {
     const wing = state.wings[id]!;
-    if (state.states[wing.base]?.owner === wing.owner) continue;
+    if (state.states[wing.base]?.owner === wing.owner && !state.occupation[wing.base]) continue;
     const refuge = fallbackBase(state, wing.owner);
     if (refuge === '') { delete state.wings[id]; continue; }
     wing.base = refuge;

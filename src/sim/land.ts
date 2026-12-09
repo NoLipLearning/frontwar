@@ -3,6 +3,7 @@ import type { IntelRules } from './intel';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
 import { techBonus, withBonus } from './research';
+import type { PeaceRules } from './peace';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 
@@ -130,10 +131,18 @@ export interface LandData {
   air?: AirRules;
   /** Intelligence rules. Without them no one spies. */
   intel?: IntelRules;
+  /** Rules for surrender, peace and occupation. Without them wars never end on their own. */
+  peace?: PeaceRules;
 }
 
-export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules, intel?: IntelRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, intel };
+/** Optional rule books for the systems added after the land war. Any left out are switched off. */
+export interface ExtraRules {
+  intel?: IntelRules;
+  peace?: PeaceRules;
+}
+
+export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules, extra: ExtraRules = {}): LandData {
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -739,7 +748,10 @@ export function hourlyCombat(state: GameState, land: LandData): void {
   }
 }
 
-/** A formation takes hold of the province it has just entered, and of the whole state once every province of it is taken. */
+/**
+ * A formation takes hold of the province it has just entered. The state stays its owner's
+ * however much of it is held: only a peace hands land over (see peace.ts).
+ */
 function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   const province = unit.province;
   const holder = controllerOf(state, land, province);
@@ -748,11 +760,6 @@ function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   const region = state.states[stateId]!;
   if (region.owner === unit.owner) delete state.control[province];
   else state.control[province] = unit.owner;
-  const provinces = land.provincesOfState[stateId] ?? [];
-  if (region.owner !== unit.owner && provinces.every((p) => state.control[p] === unit.owner)) {
-    region.owner = unit.owner;
-    for (const p of provinces) delete state.control[p];
-  }
 }
 
 /**

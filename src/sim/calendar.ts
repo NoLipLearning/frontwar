@@ -52,6 +52,9 @@ function daysFromCivil(year: number, month: number, day: number): number {
 }
 
 /** The game hour at 00:00 on 1 January of a year. Negative for years before 1936. */
+export const hourOfYear = (year: number): number => hourOfYearStart(year);
+
+/** The game hour at 00:00 on 1 January of a year. Negative for years before 1936. */
 export function hourOfYearStart(year: number): number {
   return (daysFromCivil(year, 1, 1) - EPOCH_1936_DAYS) * HOURS_PER_DAY;
 }

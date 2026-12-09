@@ -91,6 +91,14 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.atomicStrikes = [];
     return old;
   },
+  // 13 -> 14: surrender, peace conferences, occupation and the end of the game.
+  // Each state's home country is taken to be its owner when the save is loaded. The game ends in 2100.
+  13: (old) => {
+    for (const id of Object.keys(old.countries)) old.countries[id].overlord = '';
+    for (const id of Object.keys(old.states)) old.states[id].core = old.states[id].owner;
+    Object.assign(old, { occupation: {}, conferences: [], peaceLog: [], endHour: 1437624, outcome: null });
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {
