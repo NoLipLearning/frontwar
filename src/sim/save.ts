@@ -114,6 +114,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.diplomacy = { alarmMilli: 0, factions: {}, nextFactionId: 0, guarantees: [], pacts: [], offers: [], nextOfferId: 0, warStarters, events: [] };
     return old;
   },
+  // 15 -> 16: Agendas. Old saves start with nothing picked.
+  15: (old) => {
+    old.agendas = {};
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

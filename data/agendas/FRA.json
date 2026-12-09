@@ -1,0 +1,394 @@
+{
+ "id": "FRA",
+ "note": "FrontWar's own Agenda. Effects use the same units as the economy (resources in thousand tonnes a year). Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "fra_popular_front",
+   "x": 1,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "fra_national_union"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_popular_front",
+     "days": 0
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "fra_workplace_accords",
+   "x": 0,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "fra_popular_front"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "fra_nationalise_arms",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_popular_front"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "condition",
+     "condition": "fra_rearmament",
+     "days": 0
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "fra_aircraft_industry",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "fra_nationalise_arms"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 80
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 30
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "fra_national_union",
+   "x": 3,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "fra_popular_front"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_national_union",
+     "days": 0
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "fra_private_rearmament",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_national_union"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "fra_devaluation",
+   "x": 2,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "fra_popular_front",
+     "fra_national_union"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_cheap_franc",
+     "days": 365
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "fra_rearmament_plan",
+   "x": 2,
+   "y": 3,
+   "days": 105,
+   "requires": [
+    [
+     "fra_devaluation"
+    ],
+    [
+     "fra_nationalise_arms",
+     "fra_private_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 3
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "fra_armoured_reserve",
+   "x": 1,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "fra_rearmament_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 250
+    },
+    {
+     "type": "condition",
+     "condition": "fra_armoured_reserve",
+     "days": 0
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "fra_recovery_decrees",
+   "x": 3,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "fra_devaluation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_recovery_decrees",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "fra_war_footing",
+   "x": 3,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "fra_recovery_decrees",
+     "fra_rearmament_plan"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_war_footing",
+     "days": 0
+    }
+   ],
+   "ai": 60
+  },
+  {
+   "id": "fra_extend_fortified_line",
+   "x": 5,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_fortified_frontier",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 1,
+     "states": [
+      "FRA-008"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "fra_northern_border",
+   "x": 5,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_extend_fortified_line"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "states": [
+      "FRA-012",
+      "FRA-009"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "fra_colonial_troops",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_extend_fortified_line"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2500
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 150
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "fra_develop_empire",
+   "x": 7,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 25
+    },
+    {
+     "type": "slots",
+     "count": 2
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "fra_channel_entente",
+   "x": 7,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "fra_develop_empire"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "convoys",
+     "amount": 15
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "fra_eastern_pacts",
+   "x": 8,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "fra_develop_empire"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 75
+    }
+   ],
+   "ai": 15
+  }
+ ]
+}

@@ -1,0 +1,137 @@
+{
+ "note": "Which country uses which Agenda tree, the Conditions goals can start, and the limits. Modifiers are thousandths added to the normal value (100 = +10%).",
+ "countries": {
+  "DEU": "DEU",
+  "FRA": "FRA",
+  "POL": "POL",
+  "SUN": "SUN"
+ },
+ "conditions": {
+  "deu_rearming": {
+   "productionOutputMilli": 100
+  },
+  "deu_autarky": {
+   "constructionSpeedMilli": 100,
+   "civilianNeedsMilli": 20
+  },
+  "deu_rhine_garrisons": {
+   "defenceMilli": 50
+  },
+  "deu_armoured_doctrine": {
+   "attackMilli": 75
+  },
+  "deu_total_war": {
+   "productionOutputMilli": 150,
+   "civilianNeedsMilli": -60
+  },
+  "deu_officer_state": {
+   "dailyMandateMilli": 500,
+   "constructionSpeedMilli": 50
+  },
+  "deu_open_markets": {
+   "constructionSpeedMilli": 75
+  },
+  "fra_popular_front": {
+   "dailyMandateMilli": 250,
+   "civilianNeedsMilli": 40
+  },
+  "fra_national_union": {
+   "dailyMandateMilli": 200,
+   "constructionSpeedMilli": 50
+  },
+  "fra_cheap_franc": {
+   "constructionSpeedMilli": 100
+  },
+  "fra_fortified_frontier": {
+   "defenceMilli": 100
+  },
+  "fra_rearmament": {
+   "productionOutputMilli": 75
+  },
+  "fra_armoured_reserve": {
+   "attackMilli": 50
+  },
+  "fra_recovery_decrees": {
+   "constructionSpeedMilli": 75,
+   "civilianNeedsMilli": -40
+  },
+  "fra_war_footing": {
+   "productionOutputMilli": 150,
+   "civilianNeedsMilli": -40
+  },
+  "pol_central_district": {
+   "constructionSpeedMilli": 75
+  },
+  "pol_modernisation": {
+   "productionOutputMilli": 75
+  },
+  "pol_western_works": {
+   "defenceMilli": 100
+  },
+  "pol_colonels": {
+   "dailyMandateMilli": 250
+  },
+  "pol_parliament": {
+   "dailyMandateMilli": 150,
+   "constructionSpeedMilli": 50,
+   "civilianNeedsMilli": -20
+  },
+  "pol_mobilised": {
+   "productionOutputMilli": 100,
+   "defenceMilli": 50
+  },
+  "sun_plan_targets": {
+   "constructionSpeedMilli": 100
+  },
+  "sun_shock_workers": {
+   "productionOutputMilli": 75,
+   "civilianNeedsMilli": 20
+  },
+  "sun_deep_operations": {
+   "attackMilli": 75
+  },
+  "sun_purged_command": {
+   "attackMilli": -150,
+   "defenceMilli": -100,
+   "dailyMandateMilli": 300
+  },
+  "sun_spared_command": {
+   "dailyMandateMilli": -100,
+   "attackMilli": 25
+  },
+  "sun_fortified_districts": {
+   "defenceMilli": 100
+  },
+  "sun_third_plan": {
+   "productionOutputMilli": 75
+  },
+  "sun_great_patriotic": {
+   "productionOutputMilli": 150,
+   "civilianNeedsMilli": -60,
+   "defenceMilli": 50
+  },
+  "gen_construction_effort": {
+   "constructionSpeedMilli": 75
+  },
+  "gen_production_drive": {
+   "productionOutputMilli": 50
+  },
+  "gen_offensive_doctrine": {
+   "attackMilli": 50
+  },
+  "gen_defensive_doctrine": {
+   "defenceMilli": 75
+  },
+  "gen_national_unity": {
+   "dailyMandateMilli": 150
+  },
+  "gen_war_footing": {
+   "productionOutputMilli": 100,
+   "civilianNeedsMilli": -40
+  }
+ },
+ "rules": {
+  "maxQueue": 5,
+  "maxConditions": 24
+ }
+}

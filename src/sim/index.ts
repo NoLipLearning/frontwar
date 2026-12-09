@@ -18,3 +18,4 @@ export * from './research';
 export * from './peace';
 export * from './politics';
 export * from './politics-ai';
+export * from './agenda';

@@ -4,6 +4,7 @@ import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingSta
 import type { NavyRules } from './navy';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
+import { modifierOf } from './agenda';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 
@@ -575,7 +576,7 @@ export interface BattleSide {
   /** Organisation each engaged formation loses this hour, in thousandths. */
   orgLossMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; supplyMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; supplyMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -599,7 +600,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   return map;
 }
 
-function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
+function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number }): BattleSide {
   const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, lines: [] };
   let used = 0;
   for (const unit of units) {
@@ -607,13 +608,13 @@ function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitSt
     // The first formation always fits, however narrow the ground.
     if (unit.organisationMilli <= 0 || (side.engaged.length > 0 && used + w > width)) { side.reserve.push(unit.id); continue; }
     used += w;
-    const { base, terrainMilli, riverMilli } = strengthOf(unit);
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli);
+    const { base, terrainMilli, riverMilli, conditionMilli } = strengthOf(unit);
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli);
     const supplyMilli = supplyOf(supply, land, unit);
     const fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
     const power = Math.max(1, Math.floor((fed * modifier) / MILLI));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, supplyMilli, power });
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, conditionMilli, supplyMilli, power });
     side.power += power;
   }
   return side;
@@ -657,12 +658,14 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         base: researched(u, 'attack'),
         terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
+        conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
       };
     });
     const defence = fillSide(land, supply, defenders, width, (u) => ({
       base: researched(u, 'defence'),
       terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
       riverMilli: 0,
+      conditionMilli: modifierOf(state, u.owner, 'defenceMilli'),
     }));
     if (attack.engaged.length === 0) continue;
     if (land.air && Object.keys(state.wings).length > 0) {

@@ -1,6 +1,7 @@
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus, type ResearchRules } from './research';
 import { civilianNeedsFor, constructionBonusFor, type PoliticsRules } from './politics';
+import { modifierOf, type AgendaBook } from './agenda';
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
 export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure'] as const;
@@ -33,6 +34,8 @@ export interface EconomyRules {
   research?: ResearchRules;
   /** Politics and diplomacy (data/rules/politics.json). Without it, laws have no effect and Mandate is a flat daily sum. */
   politics?: PoliticsRules;
+  /** Agendas (national goal trees), from data/agendas. Not in economy.json: added when the game loads. */
+  agendas?: AgendaBook;
 }
 
 export type ResourceId = string;
@@ -88,6 +91,10 @@ export interface LedgerProject {
 
 /** Where a country's Workshops go, with every cause listed so the interface can explain it. */
 export interface EconomyLedger {
+  /** Share of Workshops serving the population, in thousandths, after Conditions. */
+  needsMilli: number;
+  /** Construction speed from Conditions, in thousandths. */
+  conditionSpeedMilli: number;
   workshops: number;
   civilianNeeds: number;
   available: number;
@@ -102,10 +109,12 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
   const workshops = (totals ?? workshopTotals(state))[countryId] ?? 0;
   // Round civilian needs up so a tiny economy cannot build with its only Workshop for free.
   // The economy law sets the share kept for civilian needs.
-  const needsMilli = (rules.politics && civilianNeedsFor(state, rules.politics, countryId)) ?? rules.civilianNeedsMilli;
+  const needsMilli = Math.max(0, ((rules.politics && civilianNeedsFor(state, rules.politics, countryId)) ?? rules.civilianNeedsMilli) + modifierOf(state, countryId, 'civilianNeedsMilli'));
   const civilianNeeds = Math.min(workshops, Math.ceil((workshops * needsMilli) / MILLI));
   // Trade law and advisors speed construction up or slow it down.
   const bonusMilli = rules.politics ? constructionBonusFor(state, rules.politics, countryId).totalMilli : 0;
+  // Conditions from Agendas.
+  const conditionSpeedMilli = modifierOf(state, countryId, 'constructionSpeedMilli');
   const available = workshops - civilianNeeds;
   let left = available;
   const projects: LedgerProject[] = [];
@@ -113,7 +122,7 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
     const assigned = Math.min(left, rules.maxWorkshopsPerProject);
     left -= assigned;
     const level = state.states[project.state]?.infrastructure ?? 0;
-    const speedMilli = MILLI + level * rules.infrastructureSpeedBonusMilli + techBonus(state, countryId, 'industry.construction') + bonusMilli;
+    const speedMilli = Math.max(0, MILLI + level * rules.infrastructureSpeedBonusMilli + techBonus(state, countryId, 'industry.construction') + bonusMilli + conditionSpeedMilli);
     const dailyMilli = Math.floor((assigned * rules.workshopOutputDailyMilli * speedMilli) / MILLI);
     const costMilli = rules.buildings[project.building].costMilli;
     const remaining = costMilli - project.progressMilli;
@@ -127,7 +136,7 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
       daysLeft: dailyMilli > 0 ? Math.ceil(remaining / dailyMilli) : -1,
     });
   }
-  return { workshops, civilianNeeds, available, assigned: available - left, idle: left, projects };
+  return { needsMilli, conditionSpeedMilli, workshops, civilianNeeds, available, assigned: available - left, idle: left, projects };
 }
 
 /** How many of a building are already queued for a state by its owner. */
@@ -203,6 +212,8 @@ export interface LedgerLine {
 
 /** Where a country's Arsenals go and what they turn out, with the figures behind each number. */
 export interface ProductionLedger {
+  /** Extra output from Conditions, in thousandths. */
+  bonusMilli: number;
   arsenals: number;
   assigned: number;
   idle: number;
@@ -211,7 +222,9 @@ export interface ProductionLedger {
 
 function lineDailyMilli(state: GameState, rules: EconomyRules, country: CountryId, line: ProductionLine): number {
   const output = withBonus(rules.arsenalOutputDailyMilli, techBonus(state, country, 'industry.arsenalOutput'));
-  return Math.floor((line.arsenals * output * line.efficiencyMilli) / MILLI);
+  const daily = Math.floor((line.arsenals * output * line.efficiencyMilli) / MILLI);
+  // Extra output from Agenda Conditions.
+  return Math.max(0, Math.floor((daily * (MILLI + modifierOf(state, country, 'productionOutputMilli'))) / MILLI));
 }
 
 /** Work one item takes a country, in thousandths. Newer generations from research cost more. */
@@ -229,6 +242,7 @@ export function lineEfficiencyCap(state: GameState, rules: EconomyRules, country
 export function productionLedger(state: GameState, rules: EconomyRules, countryId: CountryId, totals?: Record<CountryId, number>): ProductionLedger {
   const country = state.countries[countryId];
   const arsenals = (totals ?? arsenalTotals(state))[countryId] ?? 0;
+  const bonusMilli = modifierOf(state, countryId, 'productionOutputMilli');
   let assigned = 0;
   const lines: LedgerLine[] = [];
   for (const line of country?.production ?? []) {
@@ -245,7 +259,7 @@ export function productionLedger(state: GameState, rules: EconomyRules, countryI
       stock: country?.stockpile[line.equipment] ?? 0,
     });
   }
-  return { arsenals, assigned, idle: arsenals - assigned, lines };
+  return { arsenals, assigned, idle: arsenals - assigned, lines, bonusMilli };
 }
 
 /** Efficiency of a line after Arsenals are added: the newcomers start at the bottom and pull the average down. */
@@ -262,6 +276,7 @@ export function dailyProduction(state: GameState, rules: EconomyRules, ids: stri
     const country = state.countries[countryId]!;
     if (country.production.length === 0) continue;
     totals ??= arsenalTotals(state);
+    const bonusMilli = modifierOf(state, countryId, 'productionOutputMilli');
     // Arsenals lost with their states come off the last lines first.
     let over = country.production.reduce((sum, line) => sum + line.arsenals, 0) - (totals[countryId] ?? 0);
     for (let i = country.production.length - 1; i >= 0 && over > 0; i--) {

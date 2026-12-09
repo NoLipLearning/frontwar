@@ -5,6 +5,7 @@ import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './na
 import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
 import type { CountryId, GameState, StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
+import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 
@@ -55,7 +56,11 @@ export type Command =
   /** Take a technology out of its slot. The work done is kept for later. */
   | { type: 'research.stop'; country: CountryId; tech: string }
   /** Laws, advisors, war goals, guarantees and factions: see src/sim/politics.ts. */
-  | PoliticsCommand;
+  | PoliticsCommand
+  /** Pick an Agenda goal: it starts at once if nothing is under way, otherwise it joins the queue. */
+  | { type: 'agenda.pick'; country: CountryId; goal: string }
+  /** Drop the goal under way (index -1, its progress is lost) or a queued one. */
+  | { type: 'agenda.drop'; country: CountryId; index: number };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -251,6 +256,10 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'research.stop':
       if (!country.research.active.some((p) => p.tech === command.tech)) return { ok: false, reason: 'That technology is not being researched' };
       return { ok: true };
+    case 'agenda.pick':
+      return validatePick(state, rules.agendas, command.country, command.goal);
+    case 'agenda.drop':
+      return validateDrop(state, command.country, command.index);
   }
 }
 
@@ -380,6 +389,12 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'research.stop':
       stopResearch(state, command.country, command.tech);
+      break;
+    case 'agenda.pick':
+      pickGoal(state, rules.agendas!, command.country, command.goal);
+      break;
+    case 'agenda.drop':
+      dropGoal(state, rules.agendas, command.country, command.index);
       break;
   }
   return { ok: true };

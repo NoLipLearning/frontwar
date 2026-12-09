@@ -4,6 +4,8 @@ import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
+import { AgendaPanel } from './AgendaPanel';
+import { at } from './lang/agendas.en';
 import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
 import { TerrainEffects } from './TerrainEffects';
@@ -49,6 +51,7 @@ export function App() {
   const [showPeace, setShowPeace] = useState(0);
   const [outcomeSeen, setOutcomeSeen] = useState(-1);
   const [logSeen, setLogSeen] = useState(0);
+  const [agendaOpen, setAgendaOpen] = useState(false);
   game.setPlayer(player);
 
   // A surrender, a treaty or the end of the game pauses play and brings the news to the front.
@@ -82,6 +85,7 @@ export function App() {
       } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'Escape') {
+        setAgendaOpen(false);
         setSelected(0);
         setUnitId('');
         setFleetId('');
@@ -301,6 +305,9 @@ export function App() {
         onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
+          {game.ready && game.state.countries[player] && RULES.agendas && (
+            <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
+          )}
           {game.state.diplomacy && (
             <div className="alarm" data-testid="alarm" title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
               <span className="alarm-bar"><span style={{ width: `${game.state.diplomacy.alarmMilli / 10}%` }} /></span>
@@ -392,6 +399,10 @@ export function App() {
               {t('supply.room')}
             </div>
           </div>
+        )}
+
+        {agendaOpen && game.ready && game.state.countries[player] && RULES.agendas && (
+          <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} onClose={() => setAgendaOpen(false)} onNotice={flash} />
         )}
 
         {game.ready && game.state.countries[player] && (

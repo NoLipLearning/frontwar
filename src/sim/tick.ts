@@ -8,6 +8,7 @@ import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics } from './politics';
+import { dailyAgendas, modifierOf } from './agenda';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -31,7 +32,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
-    dailyUpdate(state, rules);
+    dailyUpdate(state, rules, land);
     if (land) {
       if (land.intel) dailyIntel(state, land.intel);
       const supply = supplyTable(state, land);
@@ -45,7 +46,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
 }
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
-function dailyUpdate(state: GameState, rules: EconomyRules): void {
+function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): void {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
   if (rules.politics) {
@@ -54,6 +55,12 @@ function dailyUpdate(state: GameState, rules: EconomyRules): void {
   } else {
     for (const id of ids) state.countries[id]!.mandateMilli += DAILY_MANDATE_MILLI;
   }
+  // Conditions from Agendas add to or take from the daily Mandate.
+  for (const id of ids) {
+    const extra = modifierOf(state, id, 'dailyMandateMilli');
+    if (extra !== 0) state.countries[id]!.mandateMilli = Math.max(0, state.countries[id]!.mandateMilli + extra);
+  }
+  dailyAgendas(state, rules.agendas, land, ids);
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);

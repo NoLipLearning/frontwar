@@ -27,7 +27,8 @@ describe('the army AI', () => {
     expect(worn).toBeGreaterThan(0);
     // Only legal orders were given: every command in the record was accepted when issued.
     expect(session.commandHistory().length).toBeGreaterThan(10);
-  });
+    // Four months of war for two armies: about 3 seconds locally, twice that on the shared build machines.
+  }, 30000);
 
   it('leaves a record that replays to the same game without the AI running', () => {
     const first = new GameSession(start(), rules, land);
@@ -38,5 +39,5 @@ describe('the army AI', () => {
     for (const command of first.commandHistory()) replay.schedule(command);
     replay.advance(first.state.hour);
     expect(replay.fingerprint()).toBe(first.fingerprint());
-  });
+  }, 30000);
 });

@@ -11,6 +11,7 @@ import { NetClient } from '../net/client';
 import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
 import politicsJson from '../../data/rules/politics.json';
 import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
+import { AGENDAS } from './agendaBook';
 import {
   GameSession,
   buildLandData,
@@ -51,7 +52,8 @@ export function defaultServerUrl(): string {
 
 export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
 export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
-export const RULES = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES };
+/** Economy rules, with research, politics and the Agendas attached so the simulation can find them. */
+export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;

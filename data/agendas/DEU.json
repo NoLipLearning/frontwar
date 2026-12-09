@@ -1,0 +1,526 @@
+{
+ "id": "DEU",
+ "note": "FrontWar's own Agenda. Effects use the same units as the economy (resources in thousand tonnes a year). Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "deu_rhineland",
+   "x": 0,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "atPeace"
+    }
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 75
+    },
+    {
+     "type": "condition",
+     "condition": "deu_rhine_garrisons",
+     "days": 0
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "deu_open_rearmament",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_rhineland"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "deu_rearming",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "deu_army_expansion",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_open_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 4000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 300
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 300
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_armoured_divisions",
+   "x": 0,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_army_expansion"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 300
+    },
+    {
+     "type": "condition",
+     "condition": "deu_armoured_doctrine",
+     "days": 0
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "deu_air_expansion",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_open_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 120
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 60
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 40
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "deu_merchant_fleet",
+   "x": 1,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "deu_air_expansion"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 25
+    }
+   ],
+   "ai": 8
+  },
+  {
+   "id": "deu_four_year_plan",
+   "x": 3,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "deu_autarky",
+     "days": 0
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "deu_synthetic_fuel",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_four_year_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 1000,
+     "states": [
+      "DEU-006"
+     ]
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "deu_state_steelworks",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_four_year_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 2,
+     "states": [
+      "DEU-004"
+     ]
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 1000,
+     "states": [
+      "DEU-004"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1,
+     "states": [
+      "DEU-004"
+     ]
+    }
+   ],
+   "ai": 33
+  },
+  {
+   "id": "deu_motorways",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_four_year_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 3,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "deu_industrial_buildup",
+   "x": 3,
+   "y": 2,
+   "days": 105,
+   "requires": [
+    [
+     "deu_synthetic_fuel",
+     "deu_state_steelworks"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 3
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_war_economy",
+   "x": 3,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_industrial_buildup"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "endCondition",
+     "condition": "deu_autarky"
+    },
+    {
+     "type": "condition",
+     "condition": "deu_total_war",
+     "days": 0
+    }
+   ],
+   "ai": 60
+  },
+  {
+   "id": "deu_revise_by_force",
+   "x": 5,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "deu_generals_restoration"
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "deu_union_with_austria",
+   "x": 5,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_revise_by_force"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    },
+    {
+     "type": "exists",
+     "country": "AUT"
+    },
+    {
+     "type": "atPeace"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "gone",
+     "country": "AUT"
+    }
+   ],
+   "effects": [
+    {
+     "type": "annex",
+     "country": "AUT"
+    }
+   ],
+   "ai": 70
+  },
+  {
+   "id": "deu_bohemia_moravia",
+   "x": 5,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_union_with_austria"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "ownedBy",
+     "state": "CSK-002",
+     "country": "CSK"
+    },
+    {
+     "type": "atPeace"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "gone",
+     "country": "CSK"
+    }
+   ],
+   "effects": [
+    {
+     "type": "takeStates",
+     "states": [
+      "CSK-001",
+      "CSK-002"
+     ]
+    }
+   ],
+   "ai": 70
+  },
+  {
+   "id": "deu_memel_return",
+   "x": 6,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "deu_union_with_austria"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "ownedBy",
+     "state": "LTU-002",
+     "country": "LTU"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "owns",
+     "state": "LTU-002"
+    }
+   ],
+   "effects": [
+    {
+     "type": "takeStates",
+     "states": [
+      "LTU-002"
+     ]
+    }
+   ],
+   "ai": 65
+  },
+  {
+   "id": "deu_generals_restoration",
+   "x": 7,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "deu_revise_by_force"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "deu_officer_state",
+     "days": 0
+    }
+   ],
+   "ai": 1
+  },
+  {
+   "id": "deu_western_detente",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_generals_restoration"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 150
+    },
+    {
+     "type": "convoys",
+     "amount": 30
+    }
+   ],
+   "ai": 1
+  },
+  {
+   "id": "deu_open_markets",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_western_detente"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "deu_open_markets",
+     "days": 0
+    },
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 400,
+     "fallback": "capital"
+    }
+   ],
+   "ai": 1
+  },
+  {
+   "id": "deu_restored_borders",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_western_detente"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    }
+   ],
+   "ai": 1
+  }
+ ]
+}
