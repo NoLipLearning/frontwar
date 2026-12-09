@@ -29,6 +29,8 @@ export interface AirRules {
   planes: Record<PlaneId, PlaneRule>;
   combat: {
     planesLostPer1000Attack: number;
+    /** Air attack each level of radar adds to the state owner's aircraft over the state, in thousandths. */
+    radarAttackPerLevelMilli?: number;
     supportMilliPer1000Points: number;
     maxSupportMilli: number;
   };
@@ -238,6 +240,10 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
       if (enemies.length === 0) continue;
       const mine = presence(rules, wings, [country], state);
       const theirs = presence(rules, wings, enemies, state);
+      // Radar: the state's owner sees the raid coming, and its aircraft hit harder over it.
+      const owner = state.states[target]?.owner ?? '';
+      const radar = (state.states[target]?.radar ?? 0) * (rules.combat.radarAttackPerLevelMilli ?? 0);
+      if (radar > 0 && enemies.includes(owner)) theirs.airAttack += Math.floor((presence(rules, wings, [owner], state).airAttack * radar) / MILLI);
       const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000)));
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }

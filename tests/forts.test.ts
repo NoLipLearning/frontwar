@@ -11,6 +11,7 @@ import {
   type TerrainRules,
   type UnitState,
   type WorldMap,
+  resourceLedger,
 } from '../src/sim';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -62,5 +63,31 @@ describe('forts', () => {
     const none = fight(0), three = fight(3);
     expect(three.lines[0]!.fortMilli).toBe(3 * land.rules.combat.fortDefencePerLevelMilli!);
     expect(three.power).toBeGreaterThan(none.power);
+  });
+});
+
+describe('coastal forts and refineries', () => {
+  const coastal = (id: string) => (land.provincesOfState[id] ?? []).some((p) => land.seaOf[p]! > 0);
+
+  it('coastal forts are built only in states with a coast', () => {
+    const { session } = setup([]);
+    const german = scenario.states.filter((s: { owner: string }) => s.owner === 'DEU').map((s: { id: string }) => s.id as string);
+    const inland = german.find((id: string) => !coastal(id))!, shore = german.find((id: string) => coastal(id))!;
+    expect(session.issue({ type: 'construction.add', country: 'DEU', state: inland, building: 'coastalFort' })).toEqual({ ok: false, reason: 'Coastal forts need a coast' });
+    expect(session.issue({ type: 'construction.add', country: 'DEU', state: shore, building: 'coastalFort' })).toEqual({ ok: true });
+    expect(session.issue({ type: 'construction.add', country: 'DEU', state: inland, building: 'radar' })).toEqual({ ok: true });
+  });
+
+  it('a refinery makes oil every day', () => {
+    const { session, state } = setup([]);
+    const id = scenario.states.find((s: { owner: string }) => s.owner === 'DEU').id as string;
+    const oil = () => resourceLedger(state, rules, 'DEU').find((l) => l.resource === 'oil')!.outputDaily;
+    const before = oil();
+    state.states[id]!.refineries = 2;
+    const yearly = 2 * rules.buildings.refinery.yieldsYearly!.oil!;
+    expect(oil() - before).toBeGreaterThanOrEqual(Math.floor((yearly * 1000) / 365) - 1);
+    const stock = state.countries.DEU!.resourceStock.oil ?? 0;
+    session.advance(24 * 10);
+    expect((state.countries.DEU!.resourceStock.oil ?? 0) - stock).toBeGreaterThan(Math.floor((yearly * 1000 * 9) / 365));
   });
 });

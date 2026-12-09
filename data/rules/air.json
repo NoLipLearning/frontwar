@@ -32,6 +32,8 @@
     }
   },
   "combat": {
+    "radarNote": "Each level of radar in a state adds radarAttackPerLevelMilli thousandths to the air attack of the state owner's aircraft in air battles over it.",
+    "radarAttackPerLevelMilli": 100,
     "planesLostPer1000Attack": 2,
     "supportMilliPer1000Points": 100,
     "maxSupportMilli": 250

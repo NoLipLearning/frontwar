@@ -81,6 +81,21 @@ describe('air missions', () => {
 });
 
 describe('air combat', () => {
+  it('radar makes the state owner\'s aircraft hit harder over it', () => {
+    const { session, state } = setup([{ owner: 'AAA', type: 'fighter', planes: 2000, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 2000, base: 'B-1' }]);
+    const [a, b] = Object.keys(state.wings).sort() as [string, string];
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    session.advance(1);
+    const raiderLosses = () => currentAirBattles(state, AIR)[0]!.sides.find((s) => s.country === 'AAA')!.losses;
+    const defenderLosses = () => currentAirBattles(state, AIR)[0]!.sides.find((s) => s.country === 'BBB')!.losses;
+    const before = raiderLosses(), unchanged = defenderLosses();
+    state.states['B-1']!.radar = 5;
+    expect(raiderLosses()).toBeGreaterThan(before);
+    expect(defenderLosses()).toBe(unchanged);
+  });
+
   it('costs both sides aircraft each day when they are at war over the same state', () => {
     const { session, state } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 50, base: 'B-1' }]);
     const [a, b] = Object.keys(state.wings).sort() as [string, string];

@@ -24,7 +24,7 @@ export interface LandingRules {
   dropRangeKm: number;
   /** Formations that may jump. */
   paratroopers: string[];
-  /** Organisation the troops arrive with, and less per fort level of the target state for a sea landing, in thousandths. */
+  /** Organisation the troops arrive with, and less per coastal fort level of the target state for a sea landing, in thousandths. */
   arriveOrgMilli: number;
   orgLossPerFortMilli: number;
   /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
@@ -137,7 +137,7 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     }
     const defended = Object.values(state.units).some((u) => u.province === landing.target && atWar(state, unit.owner, u.owner));
     if (defended) continue;
-    const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.forts ?? 0 : 0;
+    const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.coastalForts ?? 0 : 0;
     // Taken before the move, so the ground counts as the enemy's when the troops arrive.
     unit.province = landing.target;
     unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, rules.arriveOrgMilli - forts * rules.orgLossPerFortMilli));

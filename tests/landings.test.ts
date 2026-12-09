@@ -110,6 +110,19 @@ describe('landings', () => {
   });
 });
 
+describe('coastal forts', () => {
+  it('leave troops landing from the sea more disorganised', () => {
+    const { from, target } = crossing();
+    const { state, session, unit } = setup('infantry', from);
+    state.states[land.state[target]!]!.coastalForts = 3;
+    session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'sea' });
+    session.advance(24 * 7 + 1);
+    expect(unit.province).toBe(target);
+    const rules = land.rules.landings!;
+    expect(unit.organisationMilli).toBeLessThanOrEqual(rules.arriveOrgMilli - 3 * rules.orgLossPerFortMilli);
+  });
+});
+
 describe('the computer and the sea', () => {
   /** Britain at war with France, with one British formation standing where given. */
   const britain = (province: number) => setup('infantry', province);

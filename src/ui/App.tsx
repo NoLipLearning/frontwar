@@ -1,6 +1,6 @@
 import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf } from '../sim';
+import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -163,7 +163,7 @@ export function App() {
     );
   }
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir' | 'shipyard') =>
+  const canBuild = (building: Building) =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
 
   // Intelligence: how well the player can count foreign forces. Close up, formations are always seen.
@@ -627,20 +627,32 @@ export function App() {
                       <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
                       <dt>{t('state.antiAir')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })}</dd>
+                      <dt>{t('state.coastalForts')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.coastalForts ?? 0, max: RULES.buildings.coastalFort.maxLevel })}</dd>
+                      <dt>{t('state.radar')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })}</dd>
+                      <dt>{t('state.refineries')}</dt>
+                      <dd data-testid="state-refineries">{t('state.infrastructureValue', { n: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })}</dd>
                     </>
                   )}
                 </dl>
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
-                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir', 'coastalFort', 'radar', 'refinery'] as const).map((building) => {
                       const check = canBuild(building);
                       const why =
                         building === 'fort'
                           ? t('build.fortWhy', { n: (game.land?.rules.combat.fortDefencePerLevelMilli ?? 0) / 10, level: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })
                           : building === 'antiAir'
                             ? t('build.antiAirWhy', { n: (game.land?.rules.combat.antiAirPerLevelMilli ?? 0) / 10, level: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })
-                            : '';
+                            : building === 'coastalFort'
+                              ? t('build.coastalFortWhy', { n: (game.land?.rules.landings?.orgLossPerFortMilli ?? 0) / 10, level: region.coastalForts ?? 0, max: RULES.buildings.coastalFort.maxLevel })
+                              : building === 'radar'
+                                ? t('build.radarWhy', { n: (game.land?.air?.combat.radarAttackPerLevelMilli ?? 0) / 10, level: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })
+                                : building === 'refinery'
+                                  ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
+                                  : '';
                       return (
                         <button
                           key={building}

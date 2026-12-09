@@ -6,7 +6,7 @@ import { tradeWorkshops, type TradeRules } from './trade';
 import type { PopulationRules } from './population';
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
-export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir', 'shipyard'] as const;
+export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir', 'shipyard', 'coastalFort', 'radar', 'refinery'] as const;
 export type Building = (typeof BUILDINGS)[number];
 
 /** The level of a building that has levels (infrastructure, forts, anti-aircraft guns) in a state. */
@@ -15,6 +15,9 @@ export function buildingLevel(region: RegionState, building: Building): number {
   if (building === 'fort') return region.forts ?? 0;
   if (building === 'antiAir') return region.antiAir ?? 0;
   if (building === 'shipyard') return region.shipyards ?? 0;
+  if (building === 'coastalFort') return region.coastalForts ?? 0;
+  if (building === 'radar') return region.radar ?? 0;
+  if (building === 'refinery') return region.refineries ?? 0;
   return building === 'workshop' ? region.workshops : region.arsenals;
 }
 
@@ -28,7 +31,8 @@ export interface EconomyRules {
   maxQueueLength: number;
   /** Extra construction speed per infrastructure level in the state, in thousandths. */
   infrastructureSpeedBonusMilli: number;
-  buildings: Record<Building, { costMilli: number; usesSlot: boolean; maxLevel: number }>;
+  /** `yieldsYearly`: raw materials each level makes, in thousand tonnes a year (refineries make oil). */
+  buildings: Record<Building, { costMilli: number; usesSlot: boolean; maxLevel: number; yieldsYearly?: Record<ResourceId, number> }>;
   /** Production work one Arsenal does per day at full efficiency, in thousandths. */
   arsenalOutputDailyMilli: number;
   maxProductionLines: number;
@@ -207,6 +211,12 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
         target.shipyards = (target.shipyards ?? 0) + 1;
       } else if (project.building === 'antiAir') {
         target.antiAir = (target.antiAir ?? 0) + 1;
+      } else if (project.building === 'coastalFort') {
+        target.coastalForts = (target.coastalForts ?? 0) + 1;
+      } else if (project.building === 'radar') {
+        target.radar = (target.radar ?? 0) + 1;
+      } else if (project.building === 'refinery') {
+        target.refineries = (target.refineries ?? 0) + 1;
       } else {
         target.infrastructure += 1;
       }
@@ -351,7 +361,7 @@ export interface ResourceTotals {
 }
 
 /** One pass over every state. Order does not matter for a sum. */
-export function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>): ResourceTotals {
+export function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>, refined?: Record<ResourceId, number>): ResourceTotals {
   const factories: Record<CountryId, number> = {};
   const output = new Map<CountryId, number[]>();
   for (const id in state.states) {
@@ -362,7 +372,8 @@ export function resourceTotals(state: GameState, resources: ReadonlyArray<Resour
     const share = (n: number) => (occ ? Math.floor((n * occ.yieldMilli) / MILLI) : n);
     factories[user] = (factories[user] ?? 0) + share(s.workshops + s.arsenals);
     for (let r = 0; r < resources.length; r++) {
-      const amount = share(s.resources[resources[r]!] ?? 0);
+      // What the ground yields, and what the state's refineries make.
+      const amount = share((s.resources[resources[r]!] ?? 0) + (s.refineries && refined ? s.refineries * (refined[resources[r]!] ?? 0) : 0));
       if (!amount) continue;
       let mine = output.get(user);
       if (!mine) output.set(user, (mine = resources.map(() => 0)));
@@ -384,7 +395,7 @@ function dailyShare(yearlyThousandTonnes: number, day: number): number {
 /** A country's raw materials: what comes in, what its industry uses, and what is in store. */
 export function resourceLedger(state: GameState, rules: EconomyRules, countryId: CountryId, shared?: ResourceTotals): LedgerResource[] {
   const resources = Object.keys(rules.resources).sort();
-  const totals = shared ?? resourceTotals(state, resources);
+  const totals = shared ?? resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly);
   const factories = totals.factories[countryId] ?? 0;
   const country = state.countries[countryId];
   return resources.map((resource, r) => {
@@ -403,7 +414,7 @@ export function resourceLedger(state: GameState, rules: EconomyRules, countryId:
 export function dailyResources(state: GameState, rules: EconomyRules, day: number, ids: string[] = sortedIds(state.countries)): void {
   const resources = Object.keys(rules.resources).sort();
   const needs = resources.map((resource) => rules.resources[resource]!.needPerFactoryDailyTonnes);
-  const totals = resourceTotals(state, resources);
+  const totals = resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly);
   for (const countryId of ids) {
     const country = state.countries[countryId]!;
     const factories = totals.factories[countryId] ?? 0;

@@ -273,7 +273,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
   if (!trade || !own) return [];
   const commands: Command[] = [];
   let deals = own.trades?.length ?? 0;
-  round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort());
+  round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly);
   for (const line of resourceLedger(state, rules, country, round.totals)) {
     if (deals >= trade.maxDealsPerCountry) break;
     const per = trade.tonnesPerWorkshop[line.resource] ?? 0;

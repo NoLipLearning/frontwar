@@ -100,6 +100,12 @@ export interface RegionState {
   shipyards?: number;
   /** Anti-aircraft guns, level 0 to 5. Absent means none. They cut the air support the owner's enemies get over the state. */
   antiAir?: number;
+  /** Coastal forts, level 0 to 5. Absent means none. Troops landing from the sea in the state arrive more disorganised. */
+  coastalForts?: number;
+  /** Radar stations, level 0 to 5. Absent means none. The owner's aircraft fight better over the state. */
+  radar?: number;
+  /** Refineries, level 0 to 3. Absent means none. Each level makes oil. */
+  refineries?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
   /** The country whose home ground this was in 1936. It can be liberated back to it. */
@@ -209,6 +215,9 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (s.forts) states[s.id]!.forts = s.forts;
     if (s.antiAir) states[s.id]!.antiAir = s.antiAir;
     if (s.shipyards) states[s.id]!.shipyards = s.shipyards;
+    if (s.coastalForts) states[s.id]!.coastalForts = s.coastalForts;
+    if (s.radar) states[s.id]!.radar = s.radar;
+    if (s.refineries) states[s.id]!.refineries = s.refineries;
   }
   const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {

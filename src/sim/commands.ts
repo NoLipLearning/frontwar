@@ -162,8 +162,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };
       const rule = rules.buildings[command.building];
       if (rule.usesSlot && freeSlots(state, command.state) <= 0) return { ok: false, reason: 'No free building slots in that state' };
-      if (command.building === 'shipyard' && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
-        return { ok: false, reason: 'Shipyards need a coast' };
+      if ((command.building === 'shipyard' || command.building === 'coastalFort') && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
+        return { ok: false, reason: command.building === 'shipyard' ? 'Shipyards need a coast' : 'Coastal forts need a coast' };
       }
       if (rule.maxLevel > 0 && buildingLevel(target, command.building) + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
         return { ok: false, reason: 'Already at the highest level' };
