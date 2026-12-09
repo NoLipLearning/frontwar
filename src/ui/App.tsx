@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { MILLI, TERRAINS, formationRule, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { NavyPanel } from './NavyPanel';
@@ -81,7 +81,7 @@ export function App() {
       } else {
         const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
         // Counters are a shade darker than the country, so they stand out on its own ground.
-        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0 });
+        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: (game.land && formationRule(game.state, game.land, u.formation)?.unitType) || 'infantry', selected: u.id === unitId, marching: u.path.length > 0 });
       }
     }
   }
@@ -135,7 +135,7 @@ export function App() {
     const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
     if (!path) return flash(t('army.noRoute'));
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
-    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
+    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit, game.state)) }) : result.reason);
   };
   // Naval bases, each in the colour of whoever holds it, with the ships in port.
   const shipsAt = new Map<number, number>();
@@ -251,7 +251,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} selectedProvince={selected} placeName={placeName} />
           </aside>
         )}
 
@@ -286,6 +286,7 @@ export function App() {
               onPick={(id) => { setUnitId(id === unitId ? '' : id); setFleetId(''); }}
               onMarch={march}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+              onDesign={(template) => { if (unit) { const r = game.issue({ type: 'unit.setTemplate', country: unit.owner, unit: unit.id, template }); if (!r.ok) flash(r.reason); } }}
               battle={battle}
             />
           )}

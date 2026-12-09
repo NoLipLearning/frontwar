@@ -1,7 +1,8 @@
-import { MILLI, hoursToArrive, stepCost, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
+import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
 import { t, type TextKey } from './lang/en';
+import { designName } from './FormationsPanel';
 
-export const unitName = (unit: UnitState) => t('army.name', { kind: t(`formation.${unit.formation}` as TextKey), n: Number(unit.id.slice(1)) });
+export const unitName = (state: GameState, unit: UnitState) => t('army.name', { kind: designName(state, unit.formation), n: Number(unit.id.slice(1)) });
 
 export const duration = (hours: number) => (hours >= 24 ? t('army.days', { d: Math.floor(hours / 24), h: hours % 24 }) : t('army.hours', { h: hours }));
 
@@ -20,6 +21,8 @@ interface Props {
   onPick: (id: string) => void;
   onMarch: (province: number) => void;
   onStop: () => void;
+  /** Links the selected formation to another design. */
+  onDesign: (template: string) => void;
   /** The battle the selected formation, or the selected province, is in. */
   battle: Battle | undefined;
   /** How the selected formation is fed. */
@@ -29,10 +32,10 @@ interface Props {
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName }: Props) {
-  const rule = unit ? land.rules.formations[unit.formation] : undefined;
+export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, onDesign, battle, supply, portName }: Props) {
+  const rule = unit ? formationRule(state, land, unit.formation) : undefined;
   const next = unit?.path[0];
-  const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
+  const step = unit && next !== undefined ? stepCost(land, rule, unit.province, next) : null;
   const mine = unit?.owner === player;
   return (
     <section className="panel army" data-testid="army-panel">
@@ -46,7 +49,7 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
               {here.map((u) => (
                 <li key={u.id}>
                   <button className={u.id === unit?.id ? 'active' : ''} onClick={() => onPick(u.id)} data-testid="unit-row">
-                    <span>{unitName(u)}</span>
+                    <span>{unitName(state, u)}</span>
                     <span className="muted">{state.countries[u.owner]?.name}</span>
                   </button>
                 </li>
@@ -58,7 +61,7 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
       {unit && rule && (
         <div className="unit" data-testid="unit-details">
           <h2>{t('army.selected')}</h2>
-          <h1>{unitName(unit)}</h1>
+          <h1>{unitName(state, unit)}</h1>
           <dl>
             <dt>{t('army.country')}</dt>
             <dd>{state.countries[unit.owner]?.name}</dd>
@@ -98,6 +101,20 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
                 <dd data-testid="unit-supply" className={supply.supplyMilli < land.rules.supply.lowSupplyMilli ? 'bad' : ''}>{t('army.percent', { n: Math.floor(supply.supplyMilli / 10) })}</dd>
               </div>
             )}
+            <div style={{ display: 'contents', cursor: 'help' }} title={t('army.designWhy', { org: land.rules.designs.relinkOrganisationMilli / 10 })}>
+              <dt>{t('army.design')}</dt>
+              <dd>
+                {mine ? (
+                  <select value={unit.formation} onChange={(e) => onDesign(e.target.value)} data-testid="unit-design">
+                    {[...Object.keys(land.rules.standardFormations).sort(), ...sortedIds(state.templates).filter((id) => state.templates[id]!.owner === player)].map((id) => (
+                      <option key={id} value={id}>{designName(state, id)}</option>
+                    ))}
+                  </select>
+                ) : designName(state, unit.formation)}
+              </dd>
+            </div>
+            <dt>{t('army.width')}</dt>
+            <dd>{rule.width}</dd>
             <dt>{t('army.speed')}</dt>
             <dd>{t('army.speedValue', { km: rule.speedKmPerDay })}</dd>
             <dt>{t('army.orders')}</dt>
@@ -107,7 +124,7 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
             {unit.path.length > 0 && (
               <>
                 <dt>{t('army.arrives')}</dt>
-                <dd data-testid="unit-eta">{duration(hoursToArrive(land, unit))}</dd>
+                <dd data-testid="unit-eta">{duration(hoursToArrive(land, unit, state))}</dd>
               </>
             )}
             {step && (
@@ -163,7 +180,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), supply: Math.floor(line.supplyMilli / 10), power: line.power });
+      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), supply: Math.floor(line.supplyMilli / 10), power: line.power });
     })
     .join('\n');
   return (
