@@ -87,6 +87,8 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
                   link:
                     supply.link === 'sea'
                       ? t('army.supplyLink.sea', { home: portName(supply.homePort), far: supply.farPort ? portName(supply.farPort) : t('army.supplyBeach'), zones: supply.route.length, convoys: supply.convoys, owned: state.countries[unit.owner]?.convoys ?? 0, share: Math.floor(supply.linkMilli / 10) })
+                      : supply.pocket
+                        ? t('army.supplyLink.pocket', { share: Math.floor(supply.linkMilli / 10) })
                       : supply.link === 'none'
                         ? t('army.supplyLink.none', { share: Math.floor(supply.linkMilli / 10) })
                         : t('army.supplyLink.land'),
@@ -175,6 +177,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
       <strong>{label}</strong>
       <span>{t('battle.side', { power: side.power, n: side.engaged.length, reserve: side.reserve.length })}</span>
       {side.air.points > 0 && <span className="muted" data-testid="battle-air" title={t('battle.airWhy', { points: side.air.points, share: Math.floor(side.air.shareMilli / 10) })}>{t('battle.air', { n: side.air.milli / 10 })}</span>}
+      {side.armourMilli > 0 && <span className="muted" data-testid="battle-armour" title={t('battle.armourWhy', { hard: Math.floor(side.hardnessMilli / 10), pierce: Math.floor(side.piercingMilli / 10) })}>{t('battle.armour', { n: Math.floor(side.armourMilli / 10) })}</span>}
       {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}
     </p>
   );

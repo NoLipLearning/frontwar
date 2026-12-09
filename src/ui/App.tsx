@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel } from './EconomyPanel';
@@ -351,7 +351,7 @@ export function App() {
             <ArmyPanel
               portName={baseName}
               armyLabel={unitArmy ? armyName(unitArmy) : ''}
-              supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
+              supply={unit && game.land && supplyLines ? supplyLineOf(supplyLines, game.land, unit) : undefined}
               state={game.state}
               land={game.land}
               player={player}

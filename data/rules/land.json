@@ -12,7 +12,9 @@
       "width": 20,
       "equipment": {
         "infantry_kit": 1000
-      }
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
     },
     "motorised": {
       "unitType": "motorised",
@@ -24,7 +26,9 @@
       "equipment": {
         "infantry_kit": 800,
         "motor_transport": 300
-      }
+      },
+      "hardnessMilli": 100,
+      "piercingMilli": 150
     },
     "armour": {
       "unitType": "armour",
@@ -36,16 +40,19 @@
       "equipment": {
         "infantry_kit": 300,
         "light_tank": 200
-      }
+      },
+      "hardnessMilli": 700,
+      "piercingMilli": 600
     }
   },
   "combat": {
-    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats.",
+    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons.",
     "baseOrgLossMilli": 8,
     "maxOrgLossMilli": 120,
     "strengthLossShareMilli": 100,
     "orgRecoveryDailyMilli": 240,
-    "minModifierMilli": 100
+    "minModifierMilli": 100,
+    "armourCutMilli": 700
   },
   "supply": {
     "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only.",
