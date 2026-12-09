@@ -35,6 +35,13 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     for (const id of Object.keys(old.states)) old.states[id].resources = {};
     return old;
   },
+  // 4 -> 5: formations on the map were added. Old saves start with none.
+  4: (old) => {
+    old.units = {};
+    old.nextUnitId = 0;
+    old.marching = [];
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

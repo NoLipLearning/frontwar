@@ -402,6 +402,20 @@ async function main() {
   }
   for (const p of provinces) p.rivers.sort((x, y) => x[0] - y[0]);
 
+  // 6e. Distances. For every neighbour, the distance in kilometres between the two province
+  // centres along the Earth's surface. Armies use this to work out how long a march takes.
+  // It is worked out here, once, so that the game itself only ever handles whole numbers.
+  const lonLat = (p) => [((p.x / W) * 360 - 180) * (Math.PI / 180), latFromY(p.y) * (Math.PI / 180)];
+  const kmBetween = (a, b) => {
+    const [lonA, latA] = lonLat(a), [lonB, latB] = lonLat(b);
+    const h = Math.sin((latB - latA) / 2) ** 2 + Math.cos(latA) * Math.cos(latB) * Math.sin((lonB - lonA) / 2) ** 2;
+    return Math.max(5, Math.round(2 * 6371 * Math.asin(Math.sqrt(h))));
+  };
+  for (const p of provinces) {
+    // The lower ID always goes first, so both directions get exactly the same number.
+    p.km = p.neighbours.map((n) => (p.id < n ? kmBetween(p, provinces[n - 1]) : kmBetween(provinces[n - 1], p)));
+  }
+
   // 7. Write the outputs.
   const countryIds = [...new Set(states.map((s) => s.country))].sort();
   const countries = countryIds.map((id) => ({ id, name: countryNames.get(id) ?? id, colour: colourFor(id) }));

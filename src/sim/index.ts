@@ -9,3 +9,4 @@ export * from './state';
 export * from './tick';
 export * from './world';
 export * from './terrain';
+export * from './land';

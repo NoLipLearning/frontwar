@@ -5,8 +5,10 @@
  */
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
+import type { FormationId, UnitId, UnitState } from './land';
+import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -54,12 +56,19 @@ export interface GameState {
   countries: Record<CountryId, CountryState>;
   /** States of the map keyed by ID. */
   states: Record<StateId, RegionState>;
+  /** Formations on the map keyed by ID. Capped per country by the land rules. */
+  units: Record<UnitId, UnitState>;
+  /** The number given to the last formation created. IDs are never reused. */
+  nextUnitId: number;
+  /** IDs of formations with marching orders, in ID order, so idle armies cost nothing each hour. */
+  marching: UnitId[];
 }
 
 export interface NewGameOptions {
   seed: number;
   countries: ReadonlyArray<{ id: CountryId; name: string }>;
   states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
+  units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
@@ -72,13 +81,14 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  return {
-    version: STATE_VERSION,
-    hour: 0,
-    rngState: options.seed >>> 0,
-    countries,
-    states,
-  };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [] };
+  for (const u of options.units ?? []) {
+    if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
+    state.nextUnitId += 1;
+    const id = `U${String(state.nextUnitId).padStart(7, '0')}`;
+    state.units[id] = { id, owner: u.owner, formation: u.formation, province: u.province, strengthMilli: MILLI, path: [], progressMilli: 0 };
+  }
+  return state;
 }
 
 /** IDs of a record in stable, sorted order. Use this for every loop over game objects. */

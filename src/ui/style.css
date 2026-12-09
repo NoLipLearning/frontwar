@@ -110,3 +110,9 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 .effects dl { margin-top: 4px; font-size: 0.86rem; gap: 4px 14px; }
 .effects dt, .effects dd { cursor: help; }
 .side { max-height: calc(100% - 28px); overflow-y: auto; }
+.side { max-height: calc(100% - 28px); overflow-y: auto; scrollbar-width: thin; }
+.army h2 { margin: 0 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.army h1 { margin: 0; font-size: 1.05rem; }
+.units { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; }
+.units button { width: 100%; display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; text-align: left; }
+.unit { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }

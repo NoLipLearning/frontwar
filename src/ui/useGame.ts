@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import rulesJson from '../../data/rules/economy.json';
+import landJson from '../../data/rules/land.json';
+import terrainJson from '../../data/rules/terrain.json';
 import {
   GameSession,
+  buildLandData,
   createInitialState,
   loadGame,
   saveGame,
@@ -9,7 +12,12 @@ import {
   type CommandResult,
   type EconomyRules,
   type GameState,
+  type LandData,
+  type LandRules,
+  type NewGameOptions,
   type RegionState,
+  type TerrainRules,
+  type WorldMap,
 } from '../sim';
 
 const SAVE_KEY = 'frontwar.save';
@@ -18,10 +26,13 @@ const SAVE_KEY = 'frontwar.save';
 export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 
 export const RULES = rulesJson as unknown as EconomyRules;
+export const LAND_RULES = landJson as unknown as LandRules;
+export const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
 
 interface Scenario {
   countries: { id: string; name: string; populationThousands: number | null; incomePerPersonUsd: number | null; basis: string }[];
   states: RegionState[];
+  units?: NewGameOptions['units'];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -29,6 +40,7 @@ function newState(scenario: Scenario | null): GameState {
     seed: 1936,
     countries: scenario?.countries ?? [],
     states: scenario?.states ?? [],
+    units: scenario?.units ?? [],
   });
 }
 
@@ -41,6 +53,7 @@ export function useGame() {
   const sessionRef = useRef<GameSession>(null);
   if (sessionRef.current === null) sessionRef.current = new GameSession(newState(null), RULES);
   const scenarioRef = useRef<Scenario | null>(null);
+  const landRef = useRef<LandData | undefined>(undefined);
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -52,7 +65,7 @@ export function useGame() {
       .then((scenario) => {
         if (cancelled) return;
         scenarioRef.current = scenario;
-        sessionRef.current = new GameSession(newState(scenario), RULES);
+        sessionRef.current = new GameSession(newState(scenario), RULES, landRef.current);
         setReady(true);
       })
       .catch(() => setReady(true));
@@ -92,20 +105,27 @@ export function useGame() {
   const load = useCallback((): boolean => {
     const text = localStorage.getItem(SAVE_KEY);
     if (!text) return false;
-    sessionRef.current = new GameSession(loadGame(text), RULES);
+    sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
     setSpeed(0);
     redraw();
     return true;
   }, []);
 
   const restart = useCallback(() => {
-    sessionRef.current = new GameSession(newState(scenarioRef.current), RULES);
+    sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
     setSpeed(0);
+    redraw();
+  }, []);
+
+  /** Hands the loaded map to the simulation, so armies know the ground they march over. */
+  const setWorld = useCallback((world: WorldMap) => {
+    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES);
+    sessionRef.current!.land = landRef.current;
     redraw();
   }, []);
 
   const fingerprint = useCallback(() => sessionRef.current!.fingerprint(), []);
 
   const session = sessionRef.current;
-  return { state: session.state, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
+  return { state: session.state, land: session.land, setWorld, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
 }
