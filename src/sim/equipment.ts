@@ -22,7 +22,7 @@ export interface EquipmentLine {
 
 /**
  * The equipment picture for one country, for the Equipment tab. Pure: changes nothing.
- * Formations hold their equipment in proportion to their strength.
+ * Formations hold their equipment in proportion to their strength; air wings hold the aircraft fit to fly.
  */
 export function equipmentLedger(state: GameState, rules: EconomyRules, land: LandData | undefined, country: CountryId): EquipmentLine[] {
   const own = state.countries[country];
@@ -41,6 +41,14 @@ export function equipmentLedger(state: GameState, rules: EconomyRules, land: Lan
         missing[kind] = (missing[kind] ?? 0) + full - have;
       }
     }
+  }
+  // Aircraft: what the wings fly, and what they lack to be at full size.
+  for (const id in state.wings) {
+    const wing = state.wings[id]!;
+    if (wing.owner !== country) continue;
+    kinds.add(wing.type);
+    inUse[wing.type] = (inUse[wing.type] ?? 0) + wing.planes;
+    missing[wing.type] = (missing[wing.type] ?? 0) + Math.max(0, wing.size - wing.planes);
   }
   const made: Record<EquipmentId, { daily: number; arsenals: number }> = {};
   for (const line of productionLedger(state, rules, country).lines) {

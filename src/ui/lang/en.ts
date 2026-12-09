@@ -296,7 +296,7 @@ export const en = {
   'equipment.inUse': 'In use',
   'equipment.missing': 'Missing',
   'equipment.why': '{arsenals} Arsenals make it. Missing more than in store: {shortfall}.',
-  'equipment.note': 'In use is what your formations hold; Missing is what they lack to be at full strength. Formations refill from the store while they rest and are supplied. Red means the store cannot cover what is missing: put more Arsenals on it.',
+  'equipment.note': 'In use is what your formations and air wings hold; Missing is what they lack to be at full strength. Formations refill from the store while they rest and are supplied; wings take new aircraft from it every day. Red means the store cannot cover what is missing: put more Arsenals on it.',
   'tab.navy': 'Navy',
   'tab.air': 'Air',
   'tab.intel': 'Intelligence',

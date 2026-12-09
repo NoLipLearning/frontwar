@@ -121,4 +121,12 @@ describe('equipment', () => {
     expect(after.missing).toBe(land.rules.formations.infantry!.equipment.infantry_kit! / 2);
     expect(after.inUse).toBe(kit.inUse - after.missing);
   });
+
+  it('counts aircraft: what the wings fly and what they are short of', async () => {
+    const { equipmentLedger } = await import('../src/sim');
+    const state = start();
+    state.wings = { W1: { ...(Object.values(state.wings)[0] ?? { id: 'W1', mission: 'rest', target: '', base: '' }), id: 'W1', owner: 'DEU', type: 'fighter', planes: 60, size: 100 } as (typeof state.wings)[string] };
+    const fighters = equipmentLedger(state, rules, land, 'DEU').find((e) => e.equipment === 'fighter')!;
+    expect(fighters).toMatchObject({ inUse: 60, missing: 40 });
+  });
 });
