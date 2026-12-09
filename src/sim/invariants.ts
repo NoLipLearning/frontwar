@@ -84,6 +84,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[u.owner]) alarm('unknown-country', `formation ${id} belongs to ${u.owner}, which does not exist`);
     if (u.strengthMilli < 0 || u.strengthMilli > MILLI) alarm('strength-out-of-range', `formation ${id} is at ${u.strengthMilli / 10}% strength`);
     if (u.organisationMilli < 0 || u.organisationMilli > MILLI) alarm('strength-out-of-range', `formation ${id} is at ${u.organisationMilli / 10}% organisation`);
+    if (u.experienceMilli !== undefined && (u.experienceMilli < 0 || u.experienceMilli > MILLI)) alarm('strength-out-of-range', `formation ${id} has ${u.experienceMilli / 10}% experience`);
     if (land) {
       if (!land.state[u.province]) alarm('off-the-map', `formation ${id} stands in province ${u.province}, which is not land`);
       if (!formationRule(state, land, u.formation)) alarm('unknown-design', `formation ${id} uses design ${u.formation}, which does not exist`);

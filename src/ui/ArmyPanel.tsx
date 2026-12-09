@@ -41,6 +41,7 @@ interface Props {
 /** Formations in the selected province, and the details and orders of the selected formation. */
 export function ArmyPanel({ state, land, player, here, foreign = [], unit, selectedProvince, placeName, onPick, onMarch, onStop, onLand, onCancelLanding, onDesign, battle, supply, portName, armyLabel }: Props) {
   const rule = unit ? formationRule(state, land, unit.formation) : undefined;
+  const experience = land.rules.combat.experience;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, rule, unit.province, next) : null;
   const mine = unit?.owner === player;
@@ -83,6 +84,12 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
             <dd data-testid="unit-position">{placeName(unit.province)}</dd>
             <dt>{t('army.strength')}</dt>
             <dd>{t('army.strengthValue', { percent: Math.round(unit.strengthMilli / 10), men: rule.men.toLocaleString('en') })}</dd>
+            {experience && (
+              <div style={{ display: 'contents', cursor: 'help' }} title={t('army.experienceWhy', { gain: experience.gainHourlyMilli / 10, max: experience.maxBonusMilli / 10, now: Math.round(((unit.experienceMilli ?? 0) * experience.maxBonusMilli) / 10000) })}>
+                <dt>{t('army.experience')}</dt>
+                <dd data-testid="unit-experience">{t('army.experienceValue', { level: t(`army.experience.${Math.min(3, Math.floor((unit.experienceMilli ?? 0) / 250))}` as Parameters<typeof t>[0]), n: Math.round((unit.experienceMilli ?? 0) / 10) })}</dd>
+              </div>
+            )}
             <div style={{ display: 'contents', cursor: 'help' }} title={t('army.organisationWhy')}>
               <dt>{t('army.organisation')}</dt>
               <dd data-testid="unit-organisation">{t('army.percent', { n: Math.round(unit.organisationMilli / 10) })}</dd>

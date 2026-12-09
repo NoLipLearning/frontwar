@@ -300,6 +300,8 @@
   },
   "combat": {
     "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
+    "experienceNote": "Battle experience runs from 0 to 1000. A formation gains gainHourlyMilli each hour it fights and adds up to maxBonusMilli to its attack and defence when full. Replacements thin it out in proportion to the strength they restore.",
+    "experience": { "gainHourlyMilli": 2, "maxBonusMilli": 250 },
     "baseOrgLossMilli": 8,
     "maxOrgLossMilli": 120,
     "strengthLossShareMilli": 100,
@@ -354,7 +356,15 @@
     "readyOrganisationMilli": 600,
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
-    "targetSearchDepth": 200
+    "targetSearchDepth": 200,
+    "generalsNote": "Generals learn in battle. Each formation of the army that fights for an hour counts one hour, on the attack or in defence. skillHours: the hours (both kinds together) at which skill reaches 2, 3, 4 and 5. A trait is earned after its hours of its kind of fighting and adds its thousandths to the army's attack or defence.",
+    "skillHours": [3000, 10000, 25000, 60000],
+    "traits": {
+      "attacker": { "earn": "attack", "hours": 8000, "attackMilli": 50 },
+      "defender": { "earn": "defence", "hours": 8000, "defenceMilli": 50 },
+      "breakthrough": { "earn": "attack", "hours": 30000, "attackMilli": 50 },
+      "last_ditch": { "earn": "defence", "hours": 30000, "defenceMilli": 50 }
+    }
   },
   "landings": {
     "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays; enemy warships that outgun yours in the sea zone off the target beat them back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",

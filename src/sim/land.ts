@@ -5,7 +5,7 @@ import type { NavyRules } from './navy';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
-import { armyBonusMilli, armyOfUnits, type ArmyState, type Commander, type OperationRules } from './operations';
+import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, type ArmyState, type Commander, type OperationRules } from './operations';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
@@ -79,6 +79,8 @@ export interface SupplyRules {
 }
 
 export interface CombatRules {
+  /** Battle experience: gained by a formation each hour it fights, and the attack and defence it adds when full, in thousandths. */
+  experience?: { gainHourlyMilli: number; maxBonusMilli: number };
   /** Organisation both sides lose each hour at equal strength, in thousandths. */
   baseOrgLossMilli: number;
   maxOrgLossMilli: number;
@@ -140,6 +142,8 @@ export interface UnitState {
   path: ProvinceId[];
   /** Thousandths of an hour already marched towards the next province. */
   progressMilli: number;
+  /** Battle experience, 0 to 1000: gained in combat, thinned out by replacements. Absent = none. */
+  experienceMilli?: number;
 }
 
 /**
@@ -794,9 +798,10 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const ops = land.rules.operations;
   let armies: Map<UnitId, ArmyState> | undefined;
   const planOf = (attacking: boolean) => (u: UnitState) => {
-    if (!ops) return 0;
+    const veteran = experienceBonusMilli(combat, u);
+    if (!ops) return veteran;
     armies ??= armyOfUnits(state);
-    return armyBonusMilli(ops, armies.get(u.id), attacking);
+    return armyBonusMilli(ops, armies.get(u.id), attacking) + veteran;
   };
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
@@ -900,6 +905,8 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
   // At least a thousandth an hour: nobody fights for free.
   unit.strengthMilli = Math.max(1, unit.strengthMilli - Math.max(1, Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli) / MILLI)));
   unit.lastCombatHour = state.hour;
+  const experience = land.rules.combat.experience;
+  if (experience) unit.experienceMilli = Math.min(MILLI, (unit.experienceMilli ?? 0) + experience.gainHourlyMilli);
 }
 
 /** One hour of fighting. Losses are worked out for every battle first and then applied, so the order of battles never matters. */
@@ -909,6 +916,24 @@ export function hourlyCombat(state: GameState, land: LandData): void {
   for (const battle of battles) {
     for (const id of battle.attackers.engaged) hit(state, land, state.units[id]!, battle.attackers.orgLossMilli);
     for (const id of battle.defenders.engaged) hit(state, land, state.units[id]!, battle.defenders.orgLossMilli);
+  }
+  // Generals learn from the hour's fighting.
+  const ops = land.rules.operations;
+  if (ops && (ops.skillHours || ops.traits) && Object.keys(state.armies).length > 0) {
+    const armies = armyOfUnits(state);
+    const fought = new Map<ArmyState, [number, number]>();
+    const count = (id: UnitId, side: 0 | 1) => {
+      const army = armies.get(id);
+      if (!army) return;
+      const hours = fought.get(army) ?? [0, 0];
+      hours[side]++;
+      fought.set(army, hours);
+    };
+    for (const battle of battles) {
+      for (const id of battle.attackers.engaged) count(id, 0);
+      for (const id of battle.defenders.engaged) count(id, 1);
+    }
+    for (const [army, hours] of fought) generalLearns(ops, army.general, hours[0], hours[1]);
   }
   for (const battle of battles) {
     // Broken attackers halt where they stand.
@@ -1004,6 +1029,8 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       stock[kind] = Math.max(0, (stock[kind] ?? 0) - used);
     }
     country.manpower = Math.max(0, country.manpower - Math.ceil((rule.men * gain) / MILLI));
+    // Replacements are green: they thin out the formation's experience.
+    if (unit.experienceMilli) unit.experienceMilli = Math.floor((unit.experienceMilli * unit.strengthMilli) / (unit.strengthMilli + gain));
     unit.strengthMilli += gain;
   }
 }

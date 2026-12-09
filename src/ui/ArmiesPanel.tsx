@@ -79,6 +79,25 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               <dt>{t('ops.general')}</dt>
               <dd data-testid="army-general">{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></dd>
             </div>
+            {(ops.skillHours || ops.traits) && (
+              <>
+                <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.battleHoursWhy', { steps: (ops.skillHours ?? []).map((h) => h.toLocaleString('en')).join(', ') })}>
+                  <dt>{t('ops.battleHours')}</dt>
+                  <dd data-testid="army-hours">{t('ops.battleHoursValue', { attack: (army.general.attackHours ?? 0).toLocaleString('en'), defence: (army.general.defenceHours ?? 0).toLocaleString('en') })}</dd>
+                </div>
+                <dt>{t('ops.traits')}</dt>
+                <dd data-testid="army-traits">
+                  {(army.general.traits ?? []).length === 0
+                    ? t('ops.noTraits')
+                    : (army.general.traits ?? []).map((id, i) => {
+                        const rule = ops.traits?.[id];
+                        const name = t(`ops.trait.${id}` as Parameters<typeof t>[0]);
+                        const why = rule ? t('ops.traitWhy', { name, hours: rule.hours.toLocaleString('en'), kind: t(`ops.trait.kind.${rule.earn}` as Parameters<typeof t>[0]), bonus: ((rule.attackMilli ?? rule.defenceMilli ?? 0) / 10), what: t(rule.attackMilli ? 'ops.trait.what.attack' : 'ops.trait.what.defence') }) : name;
+                        return <span key={id} title={why} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{name}</span>;
+                      })}
+                </dd>
+              </>
+            )}
             <dt>{t('ops.plan')}</dt>
             <dd data-testid="army-plan">{planLabel(state, army)}</dd>
             <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.planningWhy', { daily: planningDailyMilli(ops, army) / 10, max: pct(planningMaxMilli(ops, army)), decay: ops.planningDecayDailyMilli / 10, defence: ops.planningDefenceShareMilli / 10 })}>
