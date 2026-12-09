@@ -207,3 +207,19 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
   }
   return commands;
 }
+
+/**
+ * The computer's intelligence service. In war it watches the first enemy in ID order and, with a
+ * bureau, works to break that enemy's codes. At peace it keeps what it has. It never changes the
+ * budget it started with.
+ */
+export function planIntelOrders(state: GameState, country: CountryId): Command[] {
+  const me = state.countries[country];
+  if (!me) return [];
+  const enemy = sortedIds(state.countries).find((id) => atWar(state, country, id));
+  if (!enemy) return [];
+  const orders: Command[] = [];
+  if (me.intelFocus !== enemy) orders.push({ type: 'intel.focus', country, target: enemy });
+  if (me.intelBureau > 0 && me.decryptTarget === '' && (me.codesBroken[enemy] ?? 0) === 0) orders.push({ type: 'intel.decrypt', country, target: enemy });
+  return orders;
+}

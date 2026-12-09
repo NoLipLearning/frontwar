@@ -1,0 +1,35 @@
+{
+  "note": "Balance numbers for intelligence. FrontWar's own values; change them here, not in code. Intel is a score from 0 to 100 that one country has on another, in four fields: army, navy, air and industry. It is worked out fresh from its causes whenever it is needed, so nothing about it is stored except the budget, the code-breaking work and the codes already broken.",
+  "maxLevel": 5,
+  "bureauCostDailyMilli": 100,
+  "counterCostDailyMilli": 100,
+  "points": {
+    "perBureauLevel": 8,
+    "focus": 15,
+    "sharedBorder": { "army": 20, "navy": 0, "air": 5, "industry": 5 },
+    "atWar": { "army": 10, "navy": 5, "air": 5, "industry": 0 },
+    "airRecon": { "army": 10, "navy": 0, "air": 15, "industry": 5 },
+    "navalContact": { "army": 0, "navy": 20, "air": 0, "industry": 0 },
+    "codesBroken": { "army": 25, "navy": 40, "air": 25, "industry": 25 }
+  },
+  "counterCutPerLevel": 6,
+  "decryption": {
+    "workNeededMilli": 400000,
+    "workPerBureauLevelMilli": 1000,
+    "breakLastsDays": 365
+  },
+  "estimates": {
+    "unknownBelow": 10,
+    "exactFrom": 95,
+    "spreadMilliPerMissingPoint": 6,
+    "detailFrom": 50,
+    "freshEveryDays": 7
+  },
+  "contactBlurBelow": 50,
+  "codesBrokenCombatMilli": 50,
+  "pointsNote": "A country's intel on another is the sum of: 8 per level of its own bureau (0 to 5); 15 more on the one country it chooses to focus on; points for a shared land border, being at war, aircraft flying missions over the other's land, and its fleets at sea meeting the other's fleets or coast; and big gains while it reads the other's codes. The other country's counter-intelligence takes 6 points per level off every field. The result is kept between 0 and 100.",
+  "decryptionNote": "Breaking a country's codes takes 400 days of work at bureau level 1 against no counter-intelligence. Each bureau level adds one day of work per day; each level of the other side's counter-intelligence divides the pace (level 2 against 2 takes 600 days, level 5 against 1 takes 160). A break lasts a year, after which the codes are changed and the work starts again.",
+  "estimatesNote": "Below intel 10 a figure is unknown. Above it, the player sees a range whose width is 0.6% of the true figure for every point of intel missing from 100, so intel 50 gives a range 60% as wide as the true figure. The true figure is somewhere in the range but not always in the middle, and the range shifts once a week. From intel 95 the figure is exact. From intel 50 the detail behind a figure is shown: formations by kind, ships by class, aircraft by type, what the Arsenals make.",
+  "contactNote": "Formations, fleets and airfields seen up close are always counted exactly: foreign formations in or next to a province where the player has formations. Elsewhere, with army intel under 50, the map shows a question mark instead of the number of foreign formations; navy and air intel do the same for ships and aircraft.",
+  "combatNote": "While a country reads its enemy's codes, its side in a land battle against that enemy is 5% stronger."
+}

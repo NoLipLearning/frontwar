@@ -41,6 +41,8 @@ export interface MapFleet {
   colour: [number, number, number];
   selected: boolean;
   sailing: boolean;
+  /** Foreign ships the player's intel cannot count: a question mark instead of the number. */
+  hidden?: boolean;
 }
 
 export interface MapBase {
@@ -50,6 +52,8 @@ export interface MapBase {
   /** An airfield rather than a naval base: drawn above the province with an aircraft on it. */
   air?: boolean;
   colour: [number, number, number];
+  /** Foreign ships or aircraft the player's intel cannot count. */
+  hidden?: boolean;
 }
 
 export interface MapUnit {
@@ -60,6 +64,8 @@ export interface MapUnit {
   formation: string;
   selected: boolean;
   marching: boolean;
+  /** Foreign formations the player's intel cannot count or name: a question mark, no symbol. */
+  hidden?: boolean;
 }
 
 /** Closest zoom. The map grid gets blocky beyond this; a finer grid can raise it later. */
@@ -302,7 +308,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             ctx.fillStyle = light ? '#12161b' : '#f4eede';
             ctx.font = '600 10px system-ui, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(String(fleet.ships), x + (fw - 6) / 2, y + fh / 2 + 0.5);
+            ctx.fillText(fleet.hidden ? '?' : String(fleet.ships), x + (fw - 6) / 2, y + fh / 2 + 0.5);
             if (fleet.sailing) {
               ctx.fillStyle = '#8fd0f0';
               ctx.beginPath();
@@ -345,9 +351,10 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
                 ctx.textAlign = 'left';
                 ctx.lineWidth = 3;
                 ctx.strokeStyle = 'rgba(12, 14, 17, 0.85)';
-                ctx.strokeText(String(base.ships), at.x + r + 3, cy + 0.5);
+                const label = base.hidden ? '?' : String(base.ships);
+                ctx.strokeText(label, at.x + r + 3, cy + 0.5);
                 ctx.fillStyle = '#f4eede';
-                ctx.fillText(String(base.ships), at.x + r + 3, cy + 0.5);
+                ctx.fillText(label, at.x + r + 3, cy + 0.5);
                 ctx.textAlign = 'center';
               }
             }
@@ -359,7 +366,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             const at = toScreen(unit.province, w, h);
             if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
             const x = Math.round(at.x - bw / 2), y = Math.round(at.y - bh / 2);
-            if (big && unit.count > 1) {
+            if (big && (unit.count > 1 || unit.hidden)) {
               ctx.fillStyle = 'rgba(12, 14, 17, 0.8)';
               ctx.fillRect(x + 3, y + 3, bw, bh);
             }
@@ -372,6 +379,12 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             const light = unit.colour[0] * 0.3 + unit.colour[1] * 0.6 + unit.colour[2] * 0.1 > 140;
             ctx.strokeStyle = ctx.fillStyle = light ? '#12161b' : '#f4eede';
             ctx.lineWidth = 1.2;
+            if (unit.hidden) {
+              ctx.font = '700 11px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('?', x + bw / 2, y + bh / 2 + 0.5);
+              continue;
+            }
             ctx.beginPath();
             const sx = x + 3, sy = y + 3, sw = 12, sh = bh - 6;
             if (unit.formation === 'armour') {
@@ -543,11 +556,11 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
   const supplyKey = supply.map((c) => c[0]).join(',');
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
-  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
+  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}${u.hidden ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
   useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
-  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}`).join(',');
+  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}${b.hidden ? 1 : 0}`).join(',');
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
-  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
+  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}${f.hidden ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);
   const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
   useEffect(() => api.current?.setControl(control), [controlKey, status]);

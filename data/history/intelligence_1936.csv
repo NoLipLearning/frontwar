@@ -1,0 +1,10 @@
+country_id,bureau,counter,reads_codes_of,reads_until,source_id,note
+POL,3,2,DEU,1938-12-15,WIKI_BIURO;WIKI_WW2_CRYPTO,"Cipher Bureau (Biuro Szyfrow) broke the German Army Enigma in December 1932 and read it until the Germans added two rotors on 15 December 1938."
+GBR,3,3,,,WIKI_WW2_CRYPTO,"Government Code and Cypher School, a long record on diplomatic codes; broke Italian naval Enigma in 1937 during the Spanish war (not given at the start)."
+FRA,3,2,,,WIKI_BIURO,"Deuxieme Bureau; its cipher section (Bertrand) bought Enigma documents from a German source from 1931 and passed them to Poland."
+DEU,3,3,,,WIKI_WW2_CRYPTO,"Abwehr, the navy's B-Dienst and the Forschungsamt; the B-Dienst worked on British naval codes from the mid-1930s (not given at the start)."
+SUN,4,4,,,WIKI_WW2_CRYPTO,"Large human networks of the NKVD foreign department and army intelligence abroad; a police state hard to watch from outside."
+ITA,2,2,,,WIKI_WW2_CRYPTO,"Military Intelligence Service (SIM), known for taking codes from foreign embassies in Rome."
+JPN,2,2,,,WIKI_WW2_CRYPTO,"Army and navy code-breaking sections; strong counter-intelligence at home."
+USA,1,1,,,WIKI_WW2_CRYPTO,"Peacetime cuts: the Black Chamber closed in 1929; the Army's Signal Intelligence Service was small (Japanese Purple was broken only in 1940)."
+CSK,2,1,,,WIKI_WW2_CRYPTO,"Military intelligence, 2nd department; well placed against Germany."

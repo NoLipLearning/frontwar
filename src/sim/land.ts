@@ -1,4 +1,5 @@
 import { MILLI, type CountryId, type GameState } from './state';
+import type { IntelRules } from './intel';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
@@ -126,10 +127,12 @@ export interface LandData {
   stateLat: number[];
   /** Air rules. Without them nothing flies. */
   air?: AirRules;
+  /** Intelligence rules. Without them no one spies. */
+  intel?: IntelRules;
 }
 
-export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air };
+export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules, intel?: IntelRules): LandData {
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, intel };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -556,6 +559,8 @@ export interface BattleSide {
   power: number;
   /** Air support: what it adds to strength in thousandths, the support points flown, and this side's share of the sky. */
   air: AirSupport;
+  /** Added to strength because this side reads the enemy's codes, in thousandths. */
+  intelMilli: number;
   /** Organisation each engaged formation loses this hour, in thousandths. */
   orgLossMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
@@ -584,7 +589,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
 }
 
 function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, orgLossMilli: 0, lines: [] };
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, lines: [] };
   let used = 0;
   for (const unit of units) {
     const w = land.rules.formations[unit.formation]?.width ?? 0;
@@ -658,6 +663,16 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
       }
+    }
+    if (land.intel && land.intel.codesBrokenCombatMilli > 0) {
+      const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
+      const a = owners(attack), d = owners(defence);
+      // A side reads the enemy's codes when any of its countries reads any of theirs.
+      const reads = (mine: string[], theirs: string[]) => mine.some((m) => theirs.some((t) => (state.countries[m]?.codesBroken[t] ?? 0) > 0));
+      if (reads(a, d)) attack.intelMilli = land.intel.codesBrokenCombatMilli;
+      if (reads(d, a)) defence.intelMilli = land.intel.codesBrokenCombatMilli;
+      attack.power = Math.floor((attack.power * (MILLI + attack.intelMilli)) / MILLI);
+      defence.power = Math.floor((defence.power * (MILLI + defence.intelMilli)) / MILLI);
     }
     const loss = (theirs: number, mine: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine))));
     // Defenders with no organisation left cannot hold: they are swept aside this hour.

@@ -8,9 +8,10 @@ import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } fro
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
+import type { StartingIntel } from './intel';
 import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -38,6 +39,17 @@ export interface CountryState {
   convoyLossMilli: number;
   /** Province of the capital, or 0 when none is on record. Supply flows from here. */
   capital: ProvinceId;
+  /** Intelligence bureau, level 0 to 5. Paid for in Mandate each day. */
+  intelBureau: number;
+  /** Counter-intelligence, level 0 to 5. Takes intel off everyone watching this country. Paid for in Mandate each day. */
+  intelCounter: number;
+  /** The one country the bureau concentrates on, or ''. */
+  intelFocus: CountryId;
+  /** The country whose codes the bureau is working to break, or '', and the work done, in thousandths of a day. */
+  decryptTarget: CountryId;
+  decryptMilli: number;
+  /** Countries whose codes this country reads, with the days left until they change them. At most one entry per country. */
+  codesBroken: Record<CountryId, number>;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -102,12 +114,14 @@ export interface NewGameOptions {
   fleets?: ReadonlyArray<StartingFleet>;
   airfields?: ReadonlyArray<{ state: StateId; level: number }>;
   wings?: ReadonlyArray<StartingWing>;
+  /** Intelligence services at the start. Countries not listed start with none. */
+  intel?: ReadonlyArray<StartingIntel>;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {} };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
@@ -140,6 +154,13 @@ export function createInitialState(options: NewGameOptions): GameState {
     state.nextWingId += 1;
     const id = wingId(state.nextWingId);
     state.wings[id] = newWing(id, w.owner, w.type, w.planes, w.base);
+  }
+  for (const i of options.intel ?? []) {
+    const c = countries[i.country];
+    if (!c) throw new Error(`Intelligence on record for unknown country ${i.country}`);
+    c.intelBureau = i.bureau;
+    c.intelCounter = i.counter;
+    for (const b of i.broken ?? []) if (countries[b.target] && b.days > 0) c.codesBroken[b.target] = b.days;
   }
   return state;
 }

@@ -14,6 +14,8 @@ interface Props {
   player: string;
   /** Formations standing in the selected province. */
   here: UnitState[];
+  /** Foreign formations here that the player's intel cannot pick out: one line per country, with an estimate. */
+  foreign?: { owner: string; text: string; why: string }[];
   unit: UnitState | undefined;
   selectedProvince: number;
   placeName: (province: number) => string;
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName }: Props) {
+export function ArmyPanel({ state, land, player, here, foreign = [], unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
@@ -39,7 +41,11 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
       {selectedProvince > 0 && (
         <>
           <h2>{t('army.here')}</h2>
+          {foreign.map((f) => (
+            <p key={f.owner} className="muted" title={f.why} data-testid="foreign-here">{f.text}</p>
+          ))}
           {here.length === 0 ? (
+            foreign.length > 0 ? null :
             <p className="muted">{t('army.noneHere')}</p>
           ) : (
             <ul className="units">
@@ -170,6 +176,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
     <p className="battle-side" title={why}>
       <strong>{label}</strong>
       <span>{t('battle.side', { power: side.power, n: side.engaged.length, reserve: side.reserve.length })}</span>
+      {side.intelMilli > 0 && <span className="good" data-testid="battle-codes" title={t('battle.codesWhy', { n: side.intelMilli / 10 })}>{t('battle.codes', { n: side.intelMilli / 10 })}</span>}
       {side.air.points > 0 && <span className="muted" data-testid="battle-air" title={t('battle.airWhy', { points: side.air.points, share: Math.floor(side.air.shareMilli / 10) })}>{t('battle.air', { n: side.air.milli / 10 })}</span>}
       {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}
     </p>

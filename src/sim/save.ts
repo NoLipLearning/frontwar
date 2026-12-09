@@ -76,6 +76,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
     return old;
   },
+  // 10 -> 11: intelligence. Countries in old saves start with no bureau and no broken codes.
+  10: (old) => {
+    for (const id of Object.keys(old.countries)) Object.assign(old.countries[id], { intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {} });
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

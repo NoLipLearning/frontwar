@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import rulesJson from '../../data/rules/economy.json';
 import airJson from '../../data/rules/air.json';
+import intelJson from '../../data/rules/intel.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
@@ -10,6 +11,7 @@ import {
   createInitialState,
   loadGame,
   type AirRules,
+  type IntelRules,
   saveGame,
   type Command,
   type CommandResult,
@@ -33,6 +35,7 @@ export const RULES = rulesJson as unknown as EconomyRules;
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;
+export const INTEL_RULES = intelJson as unknown as IntelRules;
 export const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
 
 interface Scenario {
@@ -44,6 +47,7 @@ interface Scenario {
   ports?: { province: number; name: string }[];
   airfields?: { state: string; level: number; names?: string[] }[];
   wings?: NewGameOptions['wings'];
+  intel?: NewGameOptions['intel'];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -57,6 +61,7 @@ function newState(scenario: Scenario | null): GameState {
     fleets: scenario?.fleets ?? [],
     airfields: scenario?.airfields ?? [],
     wings: scenario?.wings ?? [],
+    intel: scenario?.intel ?? [],
   });
 }
 
@@ -141,7 +146,7 @@ export function useGame() {
 
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
-    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES);
+    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES, INTEL_RULES);
     sessionRef.current!.land = landRef.current;
     redraw();
   }, []);
