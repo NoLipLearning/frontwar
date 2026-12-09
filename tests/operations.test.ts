@@ -178,8 +178,13 @@ describe('the computer and Operations', () => {
     // Every German formation is in an army.
     const inArmy = new Set(germanArmies.flatMap((a) => a.units));
     expect(Object.values(session.state.units).filter((u) => u.owner === 'DEU' && !inArmy.has(u.id))).toEqual([]);
-    session.advance(24 * 115);
-    expect(germanArmies.some((a) => session.state.armies[a.id]!.target > 0)).toBe(true);
+    // Offensives come and go as targets fall, so look for one over the months of war.
+    let offensive = false;
+    for (let day = 0; day < 115; day += 5) {
+      session.advance(24 * 5);
+      offensive ||= germanArmies.some((a) => (session.state.armies[a.id]?.target ?? 0) > 0);
+    }
+    expect(offensive).toBe(true);
     const taken = Object.values(session.state.control).filter((c) => c === 'DEU').length + scenario.states.filter((s: { owner: string; id: string }) => s.owner === 'POL' && session.state.states[s.id]!.owner === 'DEU').length;
     expect(taken).toBeGreaterThan(0);
     // Months of war on the whole map: GitHub's machines need longer than the default 5 seconds.

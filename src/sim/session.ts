@@ -10,6 +10,7 @@ import type { LandData } from './land';
 import { loadGame, saveGame } from './save';
 import { stepHour } from './tick';
 import { planPeaceDemands } from './peace';
+import { planTradeOrders, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
 
@@ -148,9 +149,15 @@ export class GameSession {
       // Once a month the computer looks over its industry.
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);
+        const tradeRound: TradeRound = {};
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planEconomyOrders(this.state, country, arsenals, this.rules)) this.record(command, this.aiSeq++);
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
+          for (const command of planTradeOrders(this.state, this.rules, country, this.land, tradeRound)) {
+            this.record(command, this.aiSeq++);
+            // A deal changes what sellers have to spare.
+            if (command.type === 'trade.buy') tradeRound.table = undefined;
+          }
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -170,6 +177,14 @@ export class GameSession {
           const commands = planResearchOrders(this.state, research, country, totals);
           if (commands.length === 0) this.researchIdle.set(country, picture);
           for (const command of commands) this.record(command, this.aiSeq++);
+        }
+      }
+      // The computer answers events put to it with what happened in history.
+      if (this.land?.events && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
+        for (const waiting of [...this.state.events.pending]) {
+          if (!this.aiCountries.includes(waiting.country)) continue;
+          const rule = this.land.events.events.find((e) => e.id === waiting.event);
+          if (rule) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: rule.historical }, this.aiSeq++);
         }
       }
       // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.

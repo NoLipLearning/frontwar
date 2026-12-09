@@ -1,5 +1,6 @@
+import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
+import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -37,6 +38,7 @@ export function App() {
   const game = useGame();
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<MapMode>('political');
+  const [decisionsOpen, setDecisionsOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [localPlayer, setLocalPlayer] = useState('DEU');
@@ -145,8 +147,8 @@ export function App() {
     );
   }
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
-    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
+  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir' | 'shipyard') =>
+    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
 
   // Intelligence: how well the player can count foreign forces. Close up, formations are always seen.
   const intelCtx = game.land && game.state.countries[player] ? intelContext(game.state, game.land, player) : undefined;
@@ -361,6 +363,7 @@ export function App() {
         onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
+          <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
           {game.ready && game.state.countries[player] && RULES.agendas && (
             <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
           )}
@@ -395,6 +398,7 @@ export function App() {
         <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: game.state.countries[player]!.name })}</div>
       )}
       <main className="content">
+        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
         <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
@@ -510,7 +514,7 @@ export function App() {
             <ArmyPanel
               portName={baseName}
               armyLabel={unitArmy ? armyName(unitArmy) : ''}
-              supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
+              supply={unit && game.land && supplyLines ? supplyLineOf(supplyLines, game.land, unit) : undefined}
               state={game.state}
               land={game.land}
               player={player}
@@ -522,6 +526,12 @@ export function App() {
               onPick={(id) => { sound.play('select'); setUnitId(id === unitId ? '' : id); setFleetId(''); }}
               onMarch={march}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+              onLand={(by) => {
+                if (!unit) return;
+                const result = game.issue({ type: 'unit.land', country: unit.owner, unit: unit.id, target: selected, by });
+                flash(result.ok ? t('landing.ordered') : result.reason);
+              }}
+              onCancelLanding={() => unit && game.issue({ type: 'unit.cancelLanding', country: unit.owner, unit: unit.id })}
               battle={battle}
             />
           )}
@@ -569,19 +579,31 @@ export function App() {
                       <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
                       <dt>{t('state.infrastructure')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
+                      <dt>{t('state.shipyards')}</dt>
+                      <dd>{region.shipyards ?? 0}</dd>
+                      <dt>{t('state.forts')}</dt>
+                      <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
+                      <dt>{t('state.antiAir')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })}</dd>
                     </>
                   )}
                 </dl>
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
-                    {(['workshop', 'arsenal', 'infrastructure'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
                       const check = canBuild(building);
+                      const why =
+                        building === 'fort'
+                          ? t('build.fortWhy', { n: (game.land?.rules.combat.fortDefencePerLevelMilli ?? 0) / 10, level: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })
+                          : building === 'antiAir'
+                            ? t('build.antiAirWhy', { n: (game.land?.rules.combat.antiAirPerLevelMilli ?? 0) / 10, level: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })
+                            : '';
                       return (
                         <button
                           key={building}
                           disabled={!check.ok}
-                          title={check.ok ? '' : region.owner !== player ? t('build.notYours') : check.reason}
+                          title={check.ok ? why : region.owner !== player ? t('build.notYours') : `${check.reason}${why ? `\n${why}` : ''}`}
                           onClick={() => { const r = game.issue({ type: 'construction.add', country: player, state: region.id, building }); sound.play(r.ok ? 'build' : 'error'); }}
                         >
                           {t(`build.${building}`)}

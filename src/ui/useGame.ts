@@ -3,6 +3,7 @@ import rulesJson from '../../data/rules/economy.json';
 import airJson from '../../data/rules/air.json';
 import intelJson from '../../data/rules/intel.json';
 import landJson from '../../data/rules/land.json';
+import eventsJson from '../../data/rules/events.json';
 import navyJson from '../../data/rules/navy.json';
 import researchJson from '../../data/rules/research.json';
 import peaceJson from '../../data/rules/peace.json';
@@ -24,6 +25,7 @@ import {
   type Command,
   type CommandResult,
   type EconomyRules,
+  type EventsData,
   type GameState,
   type LandData,
   type LandRules,
@@ -212,6 +214,7 @@ export function useGame() {
   const setWorld = useCallback((world: WorldMap) => {
     landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES, { intel: INTEL_RULES, peace: PEACE_RULES });
     landRef.current.commanders = scenarioRef.current?.commanders;
+    landRef.current.events = eventsJson as unknown as EventsData;
     sessionRef.current!.land = landRef.current;
     if (netRef.current?.session) netRef.current.session.land = landRef.current;
     redraw();

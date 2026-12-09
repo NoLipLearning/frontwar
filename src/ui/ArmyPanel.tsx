@@ -22,6 +22,9 @@ interface Props {
   onPick: (id: string) => void;
   onMarch: (province: number) => void;
   onStop: () => void;
+  /** Orders a landing on the selected province, from the sea or by parachute. */
+  onLand: (by: 'sea' | 'air') => void;
+  onCancelLanding: () => void;
   /** The battle the selected formation, or the selected province, is in. */
   battle: Battle | undefined;
   /** How the selected formation is fed. */
@@ -33,11 +36,12 @@ interface Props {
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, foreign = [], unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName, armyLabel }: Props) {
+export function ArmyPanel({ state, land, player, here, foreign = [], unit, selectedProvince, placeName, onPick, onMarch, onStop, onLand, onCancelLanding, battle, supply, portName, armyLabel }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
   const mine = unit?.owner === player;
+  const landing = unit ? state.landings?.find((l) => l.unit === unit.id) : undefined;
   return (
     <section className="panel army" data-testid="army-panel">
       {selectedProvince > 0 && (
@@ -93,6 +97,8 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                   link:
                     supply.link === 'sea'
                       ? t('army.supplyLink.sea', { home: portName(supply.homePort), far: supply.farPort ? portName(supply.farPort) : t('army.supplyBeach'), zones: supply.route.length, convoys: supply.convoys, owned: state.countries[unit.owner]?.convoys ?? 0, share: Math.floor(supply.linkMilli / 10) })
+                      : supply.pocket
+                        ? t('army.supplyLink.pocket', { share: Math.floor(supply.linkMilli / 10) })
                       : supply.link === 'none'
                         ? t('army.supplyLink.none', { share: Math.floor(supply.linkMilli / 10) })
                         : t('army.supplyLink.land'),
@@ -146,6 +152,27 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                 </button>
                 <button disabled={unit.path.length === 0} onClick={onStop}>{t('army.stop')}</button>
               </div>
+              {land.rules.landings && (
+                <div className="build">
+                  {landing ? (
+                    <>
+                      <p data-testid="unit-landing">{t(landing.by === 'sea' ? 'landing.preparingSea' : 'landing.preparingAir', { place: placeName(landing.target), time: duration(Math.max(0, landing.readyHour - state.hour)) })}</p>
+                      <button onClick={onCancelLanding}>{t('landing.cancel')}</button>
+                    </>
+                  ) : (
+                    <>
+                      <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('sea')} title={t('landing.seaWhy', { days: land.rules.landings.seaPrepDays, convoys: land.rules.landings.convoysPerLanding })} data-testid="unit-land-sea">
+                        {t('landing.sea')}
+                      </button>
+                      {land.rules.landings.paratroopers.includes(unit.formation) && (
+                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('air')} title={t('landing.airWhy', { days: land.rules.landings.airPrepDays, km: land.rules.landings.dropRangeKm })} data-testid="unit-land-air">
+                          {t('landing.air')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
               <p className="hint">{t('army.hint')}</p>
             </>
           ) : (
@@ -173,7 +200,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', power: line.power });
+      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', power: line.power });
     })
     .join('\n');
   return (
@@ -182,6 +209,8 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
       <span>{t('battle.side', { power: side.power, n: side.engaged.length, reserve: side.reserve.length })}</span>
       {side.intelMilli > 0 && <span className="good" data-testid="battle-codes" title={t('battle.codesWhy', { n: side.intelMilli / 10 })}>{t('battle.codes', { n: side.intelMilli / 10 })}</span>}
       {side.air.points > 0 && <span className="muted" data-testid="battle-air" title={t('battle.airWhy', { points: side.air.points, share: Math.floor(side.air.shareMilli / 10) })}>{t('battle.air', { n: side.air.milli / 10 })}</span>}
+      {side.antiAirMilli > 0 && <span className="muted">{t('battle.antiAir', { n: Math.floor(side.antiAirMilli / 10) })}</span>}
+      {side.armourMilli > 0 && <span className="muted" data-testid="battle-armour" title={t('battle.armourWhy', { hard: Math.floor(side.hardnessMilli / 10), pierce: Math.floor(side.piercingMilli / 10) })}>{t('battle.armour', { n: Math.floor(side.armourMilli / 10) })}</span>}
       {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}
     </p>
   );

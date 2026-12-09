@@ -12,7 +12,9 @@
       "width": 20,
       "equipment": {
         "infantry_kit": 1000
-      }
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
     },
     "motorised": {
       "unitType": "motorised",
@@ -24,7 +26,10 @@
       "equipment": {
         "infantry_kit": 800,
         "motor_transport": 300
-      }
+      },
+      "hardnessMilli": 100,
+      "piercingMilli": 150,
+      "fuelDailyTonnes": 60
     },
     "armour": {
       "unitType": "armour",
@@ -36,19 +41,38 @@
       "equipment": {
         "infantry_kit": 300,
         "light_tank": 200
-      }
+      },
+      "hardnessMilli": 700,
+      "piercingMilli": 600,
+      "fuelDailyTonnes": 100
+    },
+    "paratroopers": {
+      "unitType": "infantry",
+      "speedKmPerDay": 30,
+      "men": 10000,
+      "attack": 65,
+      "defence": 80,
+      "width": 20,
+      "equipment": {
+        "infantry_kit": 800
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
     }
   },
   "combat": {
-    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats.",
+    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
     "baseOrgLossMilli": 8,
     "maxOrgLossMilli": 120,
     "strengthLossShareMilli": 100,
     "orgRecoveryDailyMilli": 240,
-    "minModifierMilli": 100
+    "minModifierMilli": 100,
+    "armourCutMilli": 700,
+    "fortDefencePerLevelMilli": 150,
+    "antiAirPerLevelMilli": 120
   },
   "supply": {
-    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only.",
+    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
     "baseCapacity": 3,
     "capacityPerInfrastructure": 3,
     "foreignGroundMilli": 600,
@@ -59,7 +83,9 @@
     "cutOffMilli": 0,
     "noPortMilli": 500,
     "convoysPerFormation": 2,
-    "convoysPer1000Km": 1
+    "convoysPer1000Km": 1,
+    "outOfFuelMilli": 500,
+    "wingFuelDailyTonnes": 20
   },
   "convoys": {
     "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",
@@ -91,5 +117,18 @@
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
     "targetSearchDepth": 200
+  },
+  "landings": {
+    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays; enemy warships that outgun yours in the sea zone off the target beat them back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
+    "seaPrepDays": 7,
+    "airPrepDays": 3,
+    "convoysPerLanding": 10,
+    "dropRangeKm": 400,
+    "paratroopers": [
+      "paratroopers"
+    ],
+    "arriveOrgMilli": 300,
+    "orgLossPerFortMilli": 50,
+    "repulsedStrengthLossMilli": 250
   }
 }

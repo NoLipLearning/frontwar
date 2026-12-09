@@ -16,6 +16,7 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `navy_1936.csv` | country + ship class | warships built and building by class (battleship, carrier, heavy/light cruiser or cruiser, destroyer, submarine), with standard displacement in long tons where the source gives it. The British, French and Japanese cruiser, destroyer and submarine rows count only ships under the treaty age limit (`age_limit_years`) |
 | `merchant_fleet_1936.csv` | country + fleet area | merchant ships of 100 GRT and over on 1 July 1936 (Lloyd's Register) by propulsion: count and gross register tons; plus 1936 launches (shipbuilding output) |
 | `air_forces_1936.csv` | country + role + basis | aircraft and/or squadrons by role (fighter, bomber, transport_bomber, dive_bomber, torpedo_bomber, attack, reconnaissance, army_cooperation, naval, overseas, all). `basis` says what is counted: `first_line` (in combat units), `total` (whole inventory), `built`, `deployed` (sent to one theatre), or `programme_target` (planned strength at `date`). Dates outside 1936 are kept where nothing closer was found; read the note |
+| `fortifications_1936.csv` | fortified place | permanent fortifications standing or under way in 1936, as a point and a fort level (1 to 5) for the state around it. The level is a game judgement of how complete and strong the works were |
 | `airfields_1936.csv` | airfield | main military airfields and air headquarters with role; `coord_basis` says whether the point is the airfield itself (approximate) or the nearest town |
 | `capitals_1936.csv` | country | capital in 1936 (period name) with coordinates |
 | `commercial_ports_1936.csv` | port | main commercial ports of 1936 (168), period name and coordinates; military bases are in `naval_bases_1936.csv` |
@@ -168,3 +169,7 @@ Merchant fleets: the country rows of `merchant_fleet_1936.csv` add up exactly to
   (`WIKI_BIO`). Only Germany, France, Poland and the USSR so far. The skill rating (1 to 5) is a game estimate, not a
   historical figure: it reflects how each did as a field commander in 1939-41 where they got the chance. Armies take
   generals in the order of the file; once a country's list runs out its armies get unnamed commanders of skill 1.
+- **Fortifications** (`fortifications_1936.csv`): places and building dates from J. E. Kaufmann and H. W. Kaufmann,
+  *Fortress Europe: European Fortifications of World War II* (1999), and the English Wikipedia articles on each line.
+  Levels (1 to 5) are game estimates: 4 for the finished Maginot works around Metz, 1 for lines only begun by 1936.
+  The West Wall is left out: work on it started in 1936 after the Rhineland was reoccupied and mostly from 1938.

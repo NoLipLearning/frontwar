@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  buildLandData,
+  createInitialState,
+  currentBattles,
+  supplyLineOf,
+  supplyTable,
+  type EconomyRules,
+  type LandRules,
+  type TerrainRules,
+  type UnitState,
+  type WorldMap,
+} from '../src/sim';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const rules = read('data/rules/economy.json') as EconomyRules;
+const world = read('public/map/world.json') as WorldMap;
+const scenario = read('public/scenario/1936.json');
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
+const setup = (units: { owner: string; formation: string; province: number }[]) => {
+  const state = createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units });
+  return { session: new GameSession(state, rules, land), state, units: Object.values(state.units) as UnitState[] };
+};
+
+/** An inland French province, away from the capital, whose state has other provinces too. */
+const inland = () => {
+  const paris = scenario.countries.find((c: { id: string }) => c.id === 'FRA').capital as number;
+  for (const p of world.provinces) {
+    if (ownerOf(p.id) !== 'FRA' || p.id === paris || land.seaOf[p.id]! > 0) continue;
+    const others = land.provincesOfState[land.state[p.id]!]!.filter((q) => q !== p.id && !p.neighbours.includes(q));
+    if (others.length > 0 && p.neighbours.every((n) => n !== paris)) return { pocket: p.id, elsewhere: others[0]! };
+  }
+  throw new Error('no inland French province');
+};
+
+describe('encirclement', () => {
+  it('cuts off formations ringed by enemy-held ground, and only them', () => {
+    const { pocket, elsewhere } = inland();
+    const { session, state, units } = setup([
+      { owner: 'FRA', formation: 'infantry', province: pocket },
+      { owner: 'FRA', formation: 'infantry', province: elsewhere },
+    ]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    session.advance(1);
+    const trapped = units.find((u) => u.province === pocket)!, free = units.find((u) => u.province === elsewhere)!;
+    expect(supplyLineOf(supplyTable(state, land), land, trapped)!.pocket).toBeUndefined();
+    for (const n of land.neighbours[pocket]!) state.control[n] = 'DEU';
+    const table = supplyTable(state, land);
+    const line = supplyLineOf(table, land, trapped)!;
+    expect(line.pocket).toBe(true);
+    expect(line.supplyMilli).toBe(0);
+    expect(supplyLineOf(table, land, free)!.pocket).toBeUndefined();
+    expect(supplyLineOf(table, land, free)!.supplyMilli).toBe(1000);
+    // A day in the pocket wears the formation down.
+    const before = trapped.strengthMilli;
+    session.advance(24);
+    expect(trapped.strengthMilli).toBeLessThan(before);
+    // Peace lifts it.
+    session.issue({ type: 'diplomacy.makePeace', country: 'FRA', target: 'DEU' });
+    expect(supplyLineOf(supplyTable(state, land), land, trapped)!.pocket).toBeUndefined();
+  });
+});
+
+describe('armour', () => {
+  /** A German plains province next to a French plains one, no river. */
+  const border = () => {
+    for (const p of world.provinces) {
+      if (ownerOf(p.id) !== 'DEU') continue;
+      for (let i = 0; i < p.neighbours.length; i++) {
+        const n = p.neighbours[i]!;
+        if (ownerOf(n) === 'FRA' && land.terrain[n] === 'plains' && land.river[p.id]![i] === 0) return { german: p.id, french: n };
+      }
+    }
+    throw new Error('no border');
+  };
+  const battle = (formation: string) => {
+    const { german, french } = border();
+    const { session, units } = setup([{ owner: 'DEU', formation, province: german }, { owner: 'FRA', formation: 'infantry', province: french }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    session.issue({ type: 'unit.move', country: 'DEU', unit: units[0]!.id, path: [french] });
+    return currentBattles(session.state, land)[0]!;
+  };
+
+  it('cuts the losses of tanks fighting troops that cannot pierce them', () => {
+    const b = battle('armour');
+    const f = land.rules.formations, cut = land.rules.combat.armourCutMilli!;
+    expect(b.attackers.hardnessMilli).toBe(f.armour!.hardnessMilli);
+    expect(b.attackers.armourMilli).toBe(Math.floor(Math.floor((f.armour!.hardnessMilli! * (1000 - f.infantry!.piercingMilli!)) / 1000) * cut / 1000));
+    expect(b.defenders.armourMilli).toBe(0);
+    // Without the armour the tanks would lose more.
+    const raw = Math.floor((land.rules.combat.baseOrgLossMilli * b.defenders.power) / b.attackers.power);
+    expect(b.attackers.orgLossMilli).toBeLessThan(raw);
+  });
+
+  it('gives infantry no armour', () => {
+    expect(battle('infantry').attackers.armourMilli).toBe(0);
+  });
+});

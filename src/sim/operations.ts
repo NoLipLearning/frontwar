@@ -482,7 +482,10 @@ function growSector(land: LandData, army: ArmyState, cap: number, contacts: read
   for (const c of contacts) {
     if (army.enemy !== '' && c.enemy !== army.enemy) continue;
     const own = land.state[c.own]!, foe = land.state[c.foe]!;
-    if (sector.has(foe) && !sector.has(own)) add.add(own);
+    if (sector.has(own)) continue;
+    // Ground taken beyond the sector joins it: when it faces a sector state, or lies next to one
+    // (the first provinces taken inside an enemy state border the army's own starting states).
+    if (sector.has(foe) || land.neighbours[c.own]!.some((n) => sector.has(land.state[n]!))) add.add(own);
   }
   if (add.size === 0) return;
   // Ground the army has taken: the states it holds that were enemy states before. Cap by dropping the states touching no contact.

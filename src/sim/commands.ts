@@ -1,4 +1,4 @@
-import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
+import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
@@ -9,6 +9,9 @@ import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
+import { answerEvent, decisionCheck, takeDecision } from './events';
+import { checkDeal, shipyardCount } from './trade';
+import { cancelLanding, checkLanding, orderLanding } from './landings';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -81,7 +84,20 @@ export type Command =
   /** Start or halt an army's offensive. */
   | { type: 'army.execute'; country: CountryId; army: ArmyId; on: boolean }
   /** How much an army risks: how many attackers it wants per defender before going in. */
-  | { type: 'army.aggression'; country: CountryId; army: ArmyId; aggression: Aggression };
+  | { type: 'army.aggression'; country: CountryId; army: ArmyId; aggression: Aggression }
+  /** Answer an event put to this country with one of its options. */
+  | { type: 'event.answer'; country: CountryId; event: string; option: number }
+  /** Take a decision, paying its Mandate. */
+  | { type: 'decision.take'; country: CountryId; decision: string }
+  /** Buy a raw material every day from another country, paying in Workshops. */
+  | { type: 'trade.buy'; country: CountryId; resource: string; seller: CountryId; tonnesDaily: number }
+  | { type: 'trade.cancel'; country: CountryId; index: number }
+  /** Order a ship (or 'convoy') from the country's shipyards. */
+  | { type: 'shipyard.queue'; country: CountryId; kind: string }
+  | { type: 'shipyard.cancel'; country: CountryId; index: number }
+  /** Prepare a landing on an enemy province: from the sea (from a port) or by parachute (paratroopers at an airfield). */
+  | { type: 'unit.land'; country: CountryId; unit: UnitId; target: ProvinceId; by: 'sea' | 'air' }
+  | { type: 'unit.cancelLanding'; country: CountryId; unit: UnitId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -119,7 +135,10 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };
       const rule = rules.buildings[command.building];
       if (rule.usesSlot && freeSlots(state, command.state) <= 0) return { ok: false, reason: 'No free building slots in that state' };
-      if (rule.maxLevel > 0 && target.infrastructure + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
+      if (command.building === 'shipyard' && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
+        return { ok: false, reason: 'Shipyards need a coast' };
+      }
+      if (rule.maxLevel > 0 && buildingLevel(target, command.building) + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
         return { ok: false, reason: 'Already at the highest level' };
       }
       return { ok: true };
@@ -155,6 +174,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
       if (!land) return { ok: false, reason: 'There is no map to march on' };
       if (!Array.isArray(command.path) || command.path.length === 0) return { ok: false, reason: 'No destination' };
+      if (state.landings?.some((l) => l.unit === command.unit)) return { ok: false, reason: 'It is preparing a landing: call that off first' };
       if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
       let at = unit.province;
       for (const next of command.path) {
@@ -345,6 +365,37 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
           return { ok: true };
       }
     }
+    case 'event.answer': {
+      const rule = land?.events?.events.find((e) => e.id === command.event);
+      if (!rule || !state.events?.pending.some((p) => p.event === command.event && p.country === command.country)) return { ok: false, reason: 'No such event waiting for an answer' };
+      if (!Number.isInteger(command.option) || !rule.options[command.option]) return { ok: false, reason: 'No such option' };
+      return { ok: true };
+    }
+    case 'decision.take': {
+      const check = decisionCheck(state, land, command.country, command.decision);
+      return check.ok ? { ok: true } : check;
+    }
+    case 'trade.buy': {
+      const why = checkDeal(state, rules, command.country, { resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
+      return why ? { ok: false, reason: why } : { ok: true };
+    }
+    case 'trade.cancel':
+      return Number.isInteger(command.index) && country.trades?.[command.index] ? { ok: true } : { ok: false, reason: 'No such deal' };
+    case 'shipyard.queue':
+      if (!rules.trade?.ships[command.kind]) return { ok: false, reason: 'Unknown ship' };
+      if (command.kind !== 'convoy' && !land?.navy?.classes[command.kind]) return { ok: false, reason: 'Unknown ship' };
+      if (shipyardCount(state, command.country) === 0) return { ok: false, reason: 'You have no shipyards' };
+      if ((country.shipQueue?.length ?? 0) >= rules.trade.maxShipQueue) return { ok: false, reason: 'The ship queue is full' };
+      return { ok: true };
+    case 'shipyard.cancel':
+      return Number.isInteger(command.index) && country.shipQueue?.[command.index] ? { ok: true } : { ok: false, reason: 'No such ship on order' };
+    case 'unit.land': {
+      if (command.by !== 'sea' && command.by !== 'air') return { ok: false, reason: 'Unknown kind of landing' };
+      const why = checkLanding(state, land, command.country, command.unit, command.target, command.by);
+      return why ? { ok: false, reason: why } : { ok: true };
+    }
+    case 'unit.cancelLanding':
+      return state.landings?.some((l) => l.unit === command.unit && state.units[l.unit]?.owner === command.country) ? { ok: true } : { ok: false, reason: 'No landing to call off' };
   }
 }
 
@@ -529,6 +580,34 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'army.aggression':
       state.armies[command.army]!.aggression = command.aggression;
+      break;
+    case 'event.answer':
+      answerEvent(state, land!, land!.events!.events.find((e) => e.id === command.event)!, command.option);
+      break;
+    case 'decision.take': {
+      const check = decisionCheck(state, land, command.country, command.decision);
+      if (check.ok) takeDecision(state, land!, command.country, check.rule);
+      break;
+    }
+    case 'trade.buy':
+      (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
+      break;
+    case 'trade.cancel':
+      country.trades!.splice(command.index, 1);
+      if (country.trades!.length === 0) delete country.trades;
+      break;
+    case 'shipyard.queue':
+      (country.shipQueue ??= []).push({ kind: command.kind, progressMilli: 0 });
+      break;
+    case 'shipyard.cancel':
+      country.shipQueue!.splice(command.index, 1);
+      if (country.shipQueue!.length === 0) delete country.shipQueue;
+      break;
+    case 'unit.land':
+      orderLanding(state, land!, command.unit, command.target, command.by);
+      break;
+    case 'unit.cancelLanding':
+      cancelLanding(state, command.unit);
       break;
   }
   return { ok: true };

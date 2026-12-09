@@ -10,6 +10,9 @@ import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
 import { dailyOperations, runOperations } from './operations';
+import { dailyEvents } from './events';
+import { hourlyLandings } from './landings';
+import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -31,12 +34,14 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
     if (every > 0 && state.hour % every === 0) runOperations(state, land);
     hourlyCombat(state, land);
     hourlyMovement(state, land);
+    hourlyLandings(state, land);
     hourlySailing(state, land);
   }
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
-    dailyUpdate(state, rules, land);
+    const ids = dailyUpdate(state, rules, land);
+    dailyShipyards(state, rules, land, ids);
     if (land) {
       if (land.intel) dailyIntel(state, land.intel);
       const supply = supplyTable(state, land);
@@ -46,12 +51,14 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyAir(state, land);
       dailyPeace(state, land);
       dailyOperations(state, land);
+      dailyEvents(state, land);
+      dailyFuel(state, land);
     }
   }
 }
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
-function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): void {
+function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): string[] {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
   if (rules.politics) {
@@ -70,4 +77,8 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): vo
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
   if (rules.research) dailyResearch(state, rules.research, ids);
+  dailyTrade(state, ids);
+  // How short industry is of raw materials changes slowly: worked out once a week.
+  if ((state.hour / HOURS_PER_DAY) % 7 === 1) dailyShortages(state, rules, ids);
+  return ids;
 }
