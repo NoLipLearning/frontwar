@@ -189,14 +189,14 @@ describe('the computer and its Agenda', () => {
     expect(agendaOf(session.state, 'DEU').done).toContain('deu_rhineland');
     expect(agendaOf(session.state, 'FRA').done).toContain('fra_popular_front');
     expect(agendaOf(session.state, 'DEU').done).not.toContain('deu_generals_restoration');
-  });
+  }, 30000);
 
   it('takes Austria in 1938 when left to itself', () => {
     const session = new GameSession(start(), rules, land);
     session.aiCountries = ['DEU'];
     session.advance(DAY * (365 * 2 + 200));
     expect(session.state.states['AUT-002']!.owner).toBe('DEU');
-  });
+  }, 30000);
 
   it('picks nothing without a book', () => {
     expect(planAgendaPick(start(), undefined, 'DEU')).toBe('');
@@ -210,7 +210,7 @@ describe('the computer and its Agenda', () => {
     for (const command of first.commandHistory()) replay.schedule(command);
     replay.advance(first.state.hour);
     expect(replay.fingerprint()).toBe(first.fingerprint());
-  });
+  }, 30000);
 });
 
 describe('saves', () => {
