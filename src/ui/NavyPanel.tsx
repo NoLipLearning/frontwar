@@ -1,4 +1,4 @@
-import { fleetSize, hoursToPort, type FleetState, type GameState, type LandData, type SeaBattle } from '../sim';
+import { fleetDry, fleetFuel, fleetSize, hoursToPort, type FleetState, type GameState, type LandData, type SeaBattle } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES } from './useGame';
@@ -69,6 +69,11 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
             <dd>{shipList(fleet)}</dd>
             <dt>{t('fleet.where')}</dt>
             <dd data-testid="fleet-status">{fleetStatus(fleet, land, seaName, baseName)}</dd>
+            <dt>{t('fleet.fuel')}</dt>
+            <dd data-testid="fleet-fuel" title={t('fleet.fuelWhy')}>
+              {t('fleet.fuelDaily', { n: fleetFuel(NAVY_RULES, fleet) })}
+              {mine && fleetDry(NAVY_RULES, fleet, state) ? ` ${t('fleet.fuelOut')}` : ''}
+            </dd>
             <dt>{t('fleet.home')}</dt>
             <dd>{baseName(fleet.base)}</dd>
           </dl>

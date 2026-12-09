@@ -8,7 +8,10 @@ import {
   fingerprint,
   currentSeaBattles,
   findSeaPath,
+  fleetAttack,
   fleetCount,
+  fleetDry,
+  fleetFuel,
   fleetSea,
   fleetSize,
   fleetSpeed,
@@ -193,6 +196,35 @@ describe('sea battles', () => {
     expect(state.fleets[a.id]).toBeUndefined();
     expect(fleetSize(b)).toBeGreaterThan(5);
     expect(currentSeaBattles(state, land)).toEqual([]);
+  });
+
+  it('burn oil at sea but not in port, and fight and sail at half strength without it', () => {
+    const { state, session, north, a, b } = meet({ battleship: 2, destroyer: 4 }, { battleship: 2 });
+    b.sea = 0;
+    const daily = fleetFuel(navyRules, a);
+    expect(daily).toBe(2 * navyRules.classes.battleship!.fuelDailyTonnes! + 4 * navyRules.classes.destroyer!.fuelDailyTonnes!);
+    const burnedIn = (sea: number) => {
+      a.sea = sea;
+      state.countries.DEU!.resourceStock.oil = 100000;
+      const twin = JSON.parse(JSON.stringify(state)) as typeof state;
+      twin.fleets[a.id]!.sea = 0;
+      session.advance(24);
+      new GameSession(twin, rules, land).advance(24);
+      return twin.countries.DEU!.resourceStock.oil! - state.countries.DEU!.resourceStock.oil!;
+    };
+    expect(burnedIn(north)).toBe(daily);
+    expect(burnedIn(0)).toBe(0);
+    a.sea = north;
+    const full = fleetAttack(navyRules, a, state);
+    expect(fleetDry(navyRules, a, state)).toBe(false);
+    state.countries.DEU!.resourceStock.oil = 0;
+    expect(fleetDry(navyRules, a, state)).toBe(true);
+    expect(fleetAttack(navyRules, a, state)).toBe(Math.floor(full / 2));
+    const to = land.seaNeighbours[north]![0]!;
+    a.path = [to];
+    a.progressMilli = 0;
+    session.advance(1);
+    expect(a.progressMilli).toBe(navyRules.outOfFuelMilli);
   });
 
   it('replay identically', () => {
