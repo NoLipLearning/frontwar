@@ -348,7 +348,8 @@ function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, fro
 
 /** Sends a formation to a place on the line by the quickest way over its own country's ground. */
 function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId): boolean {
-  if (to === unit.province) return false;
+  // A formation preparing a landing waits at its port.
+  if (to === unit.province || state.landings?.some((l) => l.unit === unit.id)) return false;
   const path = findPath(state, land, unit.owner, unit.formation, unit.province, to, true);
   if (!path || path.length === 0) return false;
   unit.path = path;

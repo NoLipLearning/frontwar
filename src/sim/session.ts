@@ -1,4 +1,4 @@
-import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
@@ -200,6 +200,8 @@ export class GameSession {
           for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf })) this.record(command, this.aiSeq++);
           // A country at peace only calls its fleets home and rests its aircraft; one at war is handled in the daily round below.
           if (this.land && !fighting.has(country)) {
+            // Port guards take their places before a war, not after it starts.
+            for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
@@ -252,6 +254,10 @@ export class GameSession {
           if (!fighting.has(country)) continue;
           for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.record(command, this.aiSeq++);
+          if (hour % (HOURS_PER_DAY * 7) === 0) {
+            for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planLandingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          }
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);

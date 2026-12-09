@@ -367,6 +367,17 @@
     ],
     "arriveOrgMilli": 300,
     "orgLossPerFortMilli": 50,
-    "repulsedStrengthLossMilli": 250
+    "repulsedStrengthLossMilli": 250,
+    "aiNote": "The computer's landings, looked at once a week while at war. Formations with no enemy they can march to gather at a port. From there, with free convoys, each is sent to the nearest enemy port that has no defenders and no stronger enemy fleet offshore (nearest: the first searchKm ring that holds one).",
+    "ai": {
+      "maxAtOnce": 3,
+      "minStrengthMilli": 500,
+      "searchKm": [400, 800, 1500, 3000, 6000, 12000, 21000],
+      "gatherPerWeek": 3,
+      "guardShareMilli": 200,
+      "guardMax": 12,
+      "guardsPerRound": 4
+    },
+    "guardNote": "A landing needs an empty target, so the computer keeps one formation in each of its most industrial home ports: up to a fifth of its army and twelve ports. Guards stay out of its armies and are never sent on landings."
   }
 }

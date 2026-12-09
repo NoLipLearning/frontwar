@@ -10,6 +10,7 @@ import { availableTechs, chosenPath, researchSlots, type ResearchRules } from '.
 import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule } from './formations';
+import { convoysInLandings, seaPower } from './landings';
 import { MILLI } from './state';
 
 /**
@@ -86,8 +87,9 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   const waiting = new Map<ProvinceId, UnitState[]>();
   // Formations in an army follow its plan; only those outside one are moved here.
   const inArmy = Object.keys(state.armies).length > 0 ? armyOfUnits(state) : undefined;
+  const guards = new Set(portGuards(state, land, country, inArmy ?? new Map()).values());
   for (const unit of mine) {
-    if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI || inArmy?.has(unit.id)) continue;
+    if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI || inArmy?.has(unit.id) || guards.has(unit.id)) continue;
     const found = nearestEnemyGround(state, land, unit, worth);
     if (!found) continue;
     const defenders = enemiesAt.get(found.target) ?? 0;
@@ -316,6 +318,189 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
   return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count }];
 }
 
+/** True for a port in one of the country's own states that it still holds. */
+function isHomePort(state: GameState, land: LandData, country: CountryId, province: ProvinceId): boolean {
+  return state.states[land.state[province] ?? '']?.owner === country && controllerOf(state, land, province) === country;
+}
+
+/** The ports a country guards: its most industrial home ports (the capital's first), as many as a share of its army allows. */
+function guardedPorts(state: GameState, land: LandData, country: CountryId, formations: number): ProvinceId[] {
+  const ai = land.rules.landings?.ai;
+  const cap = ai ? Math.min(ai.guardMax, Math.floor((formations * ai.guardShareMilli) / MILLI)) : 0;
+  if (cap <= 0) return [];
+  const capital = state.countries[country]?.capital ?? 0;
+  const industry = (p: ProvinceId) => {
+    const region = state.states[land.state[p]!]!;
+    return region.workshops + region.arsenals + (land.state[p] === land.state[capital] ? 1000 : 0);
+  };
+  return state.ports.filter((p) => isHomePort(state, land, country, p)).sort((a, b) => industry(b) - industry(a) || a - b).slice(0, cap);
+}
+
+/**
+ * The country's port guards: for each port it guards, the first formation outside any army
+ * that stands there or is on its way there. Guards are left alone by the rest of the computer's play.
+ */
+export function portGuards(state: GameState, land: LandData, country: CountryId, inArmy: ReadonlyMap<string, unknown> = armyOfUnits(state)): Map<ProvinceId, string> {
+  const guards = new Map<ProvinceId, string>();
+  if (!land.rules.landings?.ai) return guards;
+  const ports = new Set(state.ports);
+  let formations = 0;
+  for (const id in state.units) {
+    const unit = state.units[id]!;
+    if (unit.owner !== country) continue;
+    formations++;
+    if (inArmy.has(id)) continue;
+    const at = unit.path.length > 0 ? unit.path[unit.path.length - 1]! : unit.province;
+    if (!ports.has(at)) continue;
+    // The lowest ID of those there, so the answer does not depend on the order formations are stored in.
+    const guard = guards.get(at);
+    if (guard === undefined || id < guard) guards.set(at, id);
+  }
+  if (guards.size === 0) return guards;
+  const guarded = new Set(guardedPorts(state, land, country, formations));
+  for (const port of [...guards.keys()]) if (!guarded.has(port)) guards.delete(port);
+  return guards;
+}
+
+/**
+ * The computer's port guards. A landing needs an empty target, so it keeps one formation in
+ * each port it guards. A port without a guard gets the nearest formation standing still,
+ * taken out of its army.
+ */
+export function planGuardOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const ai = land.rules.landings?.ai;
+  if (!ai) return [];
+  const mine = Object.keys(state.units).sort().map((id) => state.units[id]!).filter((u) => u.owner === country);
+  const ports = guardedPorts(state, land, country, mine.length);
+  if (ports.length === 0) return [];
+  const inArmy = armyOfUnits(state);
+  const guards = portGuards(state, land, country, inArmy);
+  const taken = new Set(guards.values());
+  for (const l of state.landings ?? []) taken.add(l.unit);
+  const commands: Command[] = [];
+  let left = ai.guardsPerRound;
+  const place = (p: ProvinceId) => {
+    const i = land.stateIndex[land.state[p]!];
+    return i === undefined ? undefined : { lon: land.stateLon[i]!, lat: land.stateLat[i]! };
+  };
+  for (const port of ports) {
+    if (left <= 0) break;
+    if (guards.has(port)) continue;
+    const here = place(port);
+    if (!here) continue;
+    // Nearest first, by map distance; formations outside an army before those in one.
+    const near = mine
+      .filter((u) => !taken.has(u.id) && u.path.length === 0 && controllerOf(state, land, u.province) === country)
+      .map((u) => {
+        const at = place(u.province) ?? here;
+        let lon = Math.abs(at.lon - here.lon);
+        if (lon > 18000) lon = 36000 - lon;
+        const lat = Math.abs(at.lat - here.lat);
+        return { unit: u, far: lon * lon + lat * lat + (inArmy.has(u.id) ? 1 : 0) };
+      })
+      .sort((a, b) => a.far - b.far || (a.unit.id < b.unit.id ? -1 : 1))
+      .slice(0, 3);
+    for (const { unit } of near) {
+      const path = unit.province === port ? [] : findPath(state, land, country, unit.formation, unit.province, port, true);
+      if (!path || path.length > land.rules.maxPathLength) continue;
+      if (inArmy.has(unit.id)) commands.push({ type: 'army.release', country, units: [unit.id] });
+      if (path.length > 0) commands.push({ type: 'unit.move', country, unit: unit.id, path });
+      taken.add(unit.id);
+      left--;
+      break;
+    }
+  }
+  return commands;
+}
+
+/** The nearest port the country holds that a formation can march to over its own ground, or 0. */
+function nearestOwnPort(state: GameState, land: LandData, unit: UnitState, ports: ReadonlySet<ProvinceId>): ProvinceId {
+  const seen = new Set<ProvinceId>([unit.province]);
+  let frontier = [unit.province];
+  for (let depth = 0; depth < 3 * SEARCH_DEPTH && frontier.length > 0; depth++) {
+    const next: ProvinceId[] = [];
+    for (const at of frontier) {
+      for (const n of land.neighbours[at]!) {
+        if (seen.has(n) || controllerOf(state, land, n) !== unit.owner) continue;
+        if (ports.has(n)) return n;
+        seen.add(n);
+        next.push(n);
+      }
+    }
+    frontier = next;
+  }
+  return 0;
+}
+
+/**
+ * The computer's landings from the sea, once a week while at war.
+ * - Formations that stand idle with no enemy ground they can march to are the ones it uses.
+ * - Those not at a port it holds are marched to the nearest one, a few each week.
+ * - Those at a port are sent, while it has free convoys, to the nearest enemy port with no
+ *   defenders and no stronger enemy fleet offshore. A port gives the landed troops supply.
+ */
+export function planLandingOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const rules = land.rules.landings, ai = rules?.ai, own = state.countries[country];
+  if (!rules || !ai || !own) return [];
+  const preparing = (state.landings ?? []).filter((l) => state.units[l.unit]?.owner === country);
+  let free = Math.min(ai.maxAtOnce - preparing.filter((l) => l.by === 'sea').length, Math.floor((own.convoys - convoysInLandings(state, land, country)) / Math.max(1, rules.convoysPerLanding)));
+  if (free <= 0) return [];
+  const ports = new Set(state.ports);
+  const busy = new Set(preparing.map((l) => l.unit));
+  for (const guard of portGuards(state, land, country).values()) busy.add(guard);
+  // Enemy ports with nobody in them.
+  const defended = new Set<ProvinceId>();
+  for (const id in state.units) if (atWar(state, country, state.units[id]!.owner)) defended.add(state.units[id]!.province);
+  const open = [...state.ports].sort((a, b) => a - b).filter((p) => {
+    const holder = controllerOf(state, land, p);
+    return holder !== undefined && holder !== '' && atWar(state, country, holder) && !defended.has(p) && land.seaOf[p] !== 0;
+  });
+  if (open.length === 0) return [];
+  const sent = new Map<ProvinceId, number>();
+  for (const l of preparing) sent.set(l.target, (sent.get(l.target) ?? 0) + 1);
+  const clear = new Map<number, boolean>();
+  const seaClear = (sea: number) => {
+    let ok = clear.get(sea);
+    if (ok === undefined) clear.set(sea, (ok = seaPower(state, land, sea, (o) => atWar(state, country, o)) <= seaPower(state, land, sea, (o) => o === country)));
+    return ok;
+  };
+  const commands: Command[] = [];
+  let gather = ai.gatherPerWeek;
+  for (const id of Object.keys(state.units).sort()) {
+    if (free <= 0 && gather <= 0) break;
+    const unit = state.units[id]!;
+    if (unit.owner !== country || unit.path.length > 0 || busy.has(id)) continue;
+    if (unit.strengthMilli < ai.minStrengthMilli || unit.organisationMilli < READY_ORGANISATION_MILLI) continue;
+    if (controllerOf(state, land, unit.province) !== country) continue;
+    if (!ports.has(unit.province)) {
+      if (gather <= 0 || nearestEnemyGround(state, land, unit)) continue;
+      const port = nearestOwnPort(state, land, unit, ports);
+      const path = port ? findPath(state, land, country, unit.formation, unit.province, port, true) : null;
+      if (path && path.length > 0 && path.length <= land.rules.maxPathLength) {
+        commands.push({ type: 'unit.move', country, unit: id, path });
+        gather--;
+      }
+      continue;
+    }
+    if (free <= 0 || nearestEnemyGround(state, land, unit)) continue;
+    const from = land.state[unit.province]!;
+    let target = 0;
+    for (const km of ai.searchKm) {
+      for (const p of open) {
+        if ((sent.get(p) ?? 0) >= 2 || !withinKm(land, from, land.state[p]!, km) || !seaClear(land.seaOf[p]!)) continue;
+        target = p;
+        break;
+      }
+      if (target) break;
+    }
+    if (!target) continue;
+    commands.push({ type: 'unit.land', country, unit: id, target, by: 'sea' });
+    sent.set(target, (sent.get(target) ?? 0) + 1);
+    free--;
+  }
+  return commands;
+}
+
 /**
  * The computer's peace offers, once a month. A war that has run for the rules' stalemate time
  * with neither side holding any of the other's land ends in a peace that changes nothing.
@@ -514,7 +699,8 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country);
   const inArmy = armyOfUnits(state);
   const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
-  const loose = sortedIds(state.units).map((id) => state.units[id]!).filter((u) => u.owner === country && !inArmy.has(u.id));
+  const guards = new Set(portGuards(state, land, country, inArmy).values());
+  const loose = sortedIds(state.units).map((id) => state.units[id]!).filter((u) => u.owner === country && !inArmy.has(u.id) && !guards.has(u.id));
   if (loose.length > 0) {
     loose.sort((a, b) => lonOf(a.province) - lonOf(b.province) || (a.id < b.id ? -1 : 1));
     let at = 0;

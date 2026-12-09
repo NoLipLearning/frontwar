@@ -6,6 +6,9 @@ import {
   controllerOf,
   createInitialState,
   newFleet,
+  planGuardOrders,
+  planLandingOrders,
+  portGuards,
   withinKm,
   type AirRules,
   type EconomyRules,
@@ -104,5 +107,78 @@ describe('landings', () => {
     expect(state.landings).toBeUndefined();
     session.advance(24 * 8);
     expect(unit.province).toBe(from);
+  });
+});
+
+describe('the computer and the sea', () => {
+  /** Britain at war with France, with one British formation standing where given. */
+  const britain = (province: number) => setup('infantry', province);
+  const britishPort = (state: { ports: number[] }) => [...state.ports].sort((a, b) => a - b).find((p) => ownerOf(p) === 'GBR' && ownerOf(land.neighbours[p]![0]!) === 'GBR')!;
+
+  it('sends an idle formation at a port to the nearest enemy port nobody defends, where no enemy fleet is stronger', () => {
+    const probe = britain(1);
+    const port = britishPort(probe.state);
+    const { state, unit } = britain(port);
+    const orders = planLandingOrders(state, land, 'GBR');
+    expect(orders).toHaveLength(1);
+    const order = orders[0] as { type: string; unit: string; target: number; by: string };
+    expect(order).toMatchObject({ type: 'unit.land', unit: unit.id, by: 'sea' });
+    expect(state.ports).toContain(order.target);
+    expect(state.countries[ownerOf(order.target)]!.overlord || ownerOf(order.target)).toBe('FRA');
+    // With defenders in that port it picks another; with a stronger enemy fleet offshore it stays away from that sea.
+    state.units['X1'] = { ...unit, id: 'X1', owner: 'FRA', province: order.target };
+    const second = planLandingOrders(state, land, 'GBR')[0] as { target: number };
+    expect(second.target).not.toBe(order.target);
+    const french = Object.keys(state.navalBases).map(Number).find((b) => ownerOf(b) === 'FRA')!;
+    state.fleets['F-test'] = { ...newFleet('F-test', 'FRA', french, { battleship: 4 }), sea: land.seaOf[second.target]! };
+    const third = planLandingOrders(state, land, 'GBR')[0] as { target: number } | undefined;
+    if (third) expect(land.seaOf[third.target]).not.toBe(land.seaOf[second.target]);
+    // No free convoys, no landing.
+    state.countries.GBR!.convoys = 0;
+    expect(planLandingOrders(state, land, 'GBR')).toEqual([]);
+  });
+
+  it('keeps a guard in its home ports, out of its armies and its landings', () => {
+    const probe = britain(1);
+    const port = britishPort(probe.state);
+    const inland = land.neighbours[port]!.find((n) => ownerOf(n) === 'GBR' && !probe.state.ports.includes(n))!;
+    const state = createInitialState({
+      seed: 3,
+      countries: scenario.countries,
+      states: scenario.states,
+      units: Array.from({ length: 6 }, () => ({ owner: 'GBR', formation: 'infantry', province: inland })),
+      navalBases: scenario.navalBases,
+      ports: scenario.ports,
+    });
+    const session = new GameSession(state, rules, land);
+    // Six formations: a fifth of them, one, goes to guard a port.
+    const orders = planGuardOrders(state, land, 'GBR');
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ type: 'unit.move', country: 'GBR' });
+    for (const order of orders) expect(session.issue(order)).toEqual({ ok: true });
+    session.advance(24 * 30);
+    const guards = portGuards(state, land, 'GBR');
+    expect(guards.size).toBe(1);
+    const [guarded, guard] = [...guards.entries()][0]!;
+    expect(state.units[guard]!.province).toBe(guarded);
+    expect(planGuardOrders(state, land, 'GBR')).toEqual([]);
+    // At war the guard is not sent across the sea, though it stands in a port.
+    session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'FRA' });
+    session.advance(1);
+    expect(planLandingOrders(state, land, 'GBR').some((c) => 'unit' in c && c.unit === guard)).toBe(false);
+  });
+
+  it('marches an idle formation inland to a port first, and lands in a game it plays', () => {
+    const probe = britain(1);
+    const port = britishPort(probe.state);
+    const inland = land.neighbours[port]!.find((n) => ownerOf(n) === 'GBR' && !probe.state.ports.includes(n))!;
+    const { state, session, unit } = britain(inland);
+    const march = planLandingOrders(state, land, 'GBR');
+    expect(march).toHaveLength(1);
+    expect(march[0]).toMatchObject({ type: 'unit.move', unit: unit.id });
+    session.aiCountries = ['GBR'];
+    session.advance(24 * 60);
+    expect(ownerOf(unit.province)).not.toBe('GBR');
+    expect(controllerOf(state, land, unit.province)).toBe('GBR');
   });
 });
