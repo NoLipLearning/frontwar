@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import { MILLI, TERRAINS, dateFromHour, formatDate, freeSlots, sortedIds, validateCommand } from '../sim';
+import terrainJson from '../../data/rules/terrain.json';
+import type { TerrainRules } from '../sim';
 import { EconomyPanel } from './EconomyPanel';
+import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
 import { MapCanvas } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { TERRAIN_COLOURS, industryColour, type MapMode } from './map/renderer';
 import { RULES, SPEED_HOURS_PER_SECOND, useGame } from './useGame';
+
+const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
 
 const MODES: MapMode[] = ['political', 'terrain', 'industry', 'states', 'provinces'];
 
@@ -148,6 +153,7 @@ export function App() {
                     </>
                   )}
                 </dl>
+                <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
                     {(['workshop', 'arsenal', 'infrastructure'] as const).map((building) => {
