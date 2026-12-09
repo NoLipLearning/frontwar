@@ -51,6 +51,8 @@ export interface EconomyRules {
   trade?: TradeRules;
   /** People: growth, manpower and what land is worth (data/rules/population.json). Absent: nobody is born or dies. */
   population?: PopulationRules;
+  /** When the computer turns from building Workshops to building Arsenals, in days after 1 January 1936. War also turns it. */
+  aiArsenalsFromDay?: number;
 }
 
 export type ResourceId = string;

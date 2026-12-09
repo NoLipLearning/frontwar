@@ -46,6 +46,8 @@ exact steps whenever something has to be done by hand.
 - `src/net/` multiplayer: `protocol.ts` (messages and how lockstep works), `client.ts` (`NetClient`, one player's connection; schedules every player's commands in the local `GameSession` at the hour the server gave them).
 - `server/relay.ts` the multiplayer relay (`npm run server`; `npm run host` builds and serves the game too). It keeps rooms, the lobby, the clock and the order of commands, and compares daily fingerprints. It never runs the simulation. Runs directly on Node (type stripping), so it imports `.ts` files with their extension and uses no TypeScript-only syntax such as enums.
 - `GameSession` keeps commands only since its last checkpoint (`checkpoint`, every `checkpointEveryDays`); replay from `checkpoint.save`. Within an hour: scheduled commands, then the computer's orders (`AI_SEQ_BASE`), then `stepHour`. The computer players run on every machine; never send their orders over the network.
+- `src/sim/stats.ts` country statistics over time for the Charts screen (`src/ui/ChartsScreen.tsx`). The history lives in `GameSession.stats`, beside the state and not in it, so it never changes the fingerprint or the save version. It thins itself (every other sample dropped, gap doubled) to stay under `STATS_CAP` samples until 2100.
+- Cheats are `cheat.*` commands in `src/sim/commands.ts`, typed in the test console (`src/ui/console.ts` parses a line, `src/ui/Console.tsx` shows it; open with the ` key). They go through the queue like any command, so replays work. `GameSession.allowCheats` must be false on every machine in multiplayer.
 - `data/rules/` balance numbers. `data/history/` real 1936 figures with sources. `data/map/` 1936 border mapping.
 
 ## Architecture rules (do not break these)

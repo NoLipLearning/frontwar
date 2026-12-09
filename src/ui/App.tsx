@@ -10,6 +10,8 @@ import { AgendaPanel } from './AgendaPanel';
 import { at } from './lang/agendas.en';
 import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
+import { ChartsScreen } from './ChartsScreen';
+import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { TopBar } from './TopBar';
 import { StatePeople } from './StatePeople';
@@ -59,6 +61,8 @@ export function App() {
   const [armyId, setArmyId] = useState('');
   const [draw, setDraw] = useState<DrawMode>('none');
   const [draft, setDraft] = useState<(string | number)[]>([]);
+  const [chartsOpen, setChartsOpen] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(false);
   game.setPlayer(player);
 
   // A surrender, a treaty or the end of the game pauses play and brings the news to the front.
@@ -81,8 +85,15 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.code === 'Space') {
+      // Typing in a box never moves the clock.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Backquote') {
+        e.preventDefault();
+        setConsoleOpen((open) => !open);
+      } else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        setChartsOpen((open) => !open);
+      } else if (e.code === 'Space') {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
       } else if (/^Digit[1-5]$/.test(e.code)) {
@@ -93,6 +104,7 @@ export function App() {
         game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'Escape') {
         setAgendaOpen(false);
+        setChartsOpen(false);
         setSelected(0);
         setUnitId('');
         setFleetId('');
@@ -378,6 +390,9 @@ export function App() {
           <button className={researchOpen ? 'active' : ''} onClick={() => setResearchOpen(!researchOpen)} title={rt('research.openWhy')} data-testid="research-open">
             {rt('research.open')} {game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}
           </button>
+          {game.running && <div className="running" role="status">{t('app.running', { days: Math.ceil(game.running.left / 24) })}</div>}
+          <button className={chartsOpen ? 'active' : ''} title={t('app.chartsHint')} onClick={() => setChartsOpen((o) => !o)} data-testid="open-charts">{t('app.charts')}</button>
+          <button className={consoleOpen ? 'active' : ''} title={t('app.consoleHint')} onClick={() => setConsoleOpen((o) => !o)} data-testid="open-console">{t('app.console')}</button>
           <button className={mpOpen ? 'active' : ''} onClick={() => setMpOpen(!mpOpen)} data-testid="mp-open">
             {t('app.multiplayer')}
             {game.net?.room ? ` (${game.net.room})` : ''}
@@ -703,6 +718,18 @@ export function App() {
         />
       )}
       {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
+      {chartsOpen && <ChartsScreen state={game.state} stats={game.stats} player={player} onClose={() => setChartsOpen(false)} />}
+      {consoleOpen && (
+        <Console
+          context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}
+          allowed={game.cheatsAllowed}
+          issue={game.issue}
+          runFor={game.runFor}
+          onTag={setPlayer}
+          fingerprint={game.fingerprint}
+          onClose={() => setConsoleOpen(false)}
+        />
+      )}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>
   );

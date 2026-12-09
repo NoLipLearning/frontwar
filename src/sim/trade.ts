@@ -105,9 +105,9 @@ export function checkDeal(state: GameState, rules: EconomyRules, buyer: CountryI
 }
 
 /** The country with the most of a resource to spare that will sell to `buyer`, or '' for none. */
-export function bestSeller(state: GameState, rules: EconomyRules, buyer: CountryId, resource: ResourceId, table = spareTable(state, rules)): { seller: CountryId; spare: number } {
+export function bestSeller(state: GameState, rules: EconomyRules, buyer: CountryId, resource: ResourceId, table = spareTable(state, rules), ids: readonly string[] = sortedIds(state.countries)): { seller: CountryId; spare: number } {
   let best = { seller: '', spare: 0 };
-  for (const id of sortedIds(state.countries)) {
+  for (const id of ids) {
     if (id === buyer || state.wars.includes(warKey(buyer, id))) continue;
     const spare = table[id]?.[resource] ?? 0;
     if (spare > best.spare) best = { seller: id, spare };
@@ -263,6 +263,8 @@ export interface TradeRound {
   table?: ReturnType<typeof spareTable>;
   yards?: Record<CountryId, number>;
   fuel?: Record<CountryId, number>;
+  /** Country IDs in order, shared by the round. */
+  ids?: string[];
 }
 
 export function planTradeOrders(state: GameState, rules: EconomyRules, country: CountryId, land?: LandData, round: TradeRound = {}): Command[] {
@@ -280,7 +282,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     const want = -line.balanceDaily - (own.trades ?? []).filter((d) => d.resource === line.resource).reduce((s, d) => s + d.tonnesDaily, 0);
     if (want <= 0) continue;
     round.table ??= spareTable(state, rules);
-    const { seller, spare } = bestSeller(state, rules, country, line.resource, round.table);
+    const { seller, spare } = bestSeller(state, rules, country, line.resource, round.table, (round.ids ??= sortedIds(state.countries)));
     const amount = Math.min(want, spare);
     if (seller === '' || amount <= 0) continue;
     commands.push({ type: 'trade.buy', country, resource: line.resource, seller, tonnesDaily: amount });
@@ -296,7 +298,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     const buying = (own.trades ?? []).filter((d) => d.resource === 'oil').reduce((sum, d) => sum + d.tonnesDaily, 0);
     if (burn > 0 && buying === 0 && (own.resourceStock.oil ?? 0) < burn * 90) {
       round.table ??= spareTable(state, rules);
-      const { seller, spare } = bestSeller(state, rules, country, 'oil', round.table);
+      const { seller, spare } = bestSeller(state, rules, country, 'oil', round.table, (round.ids ??= sortedIds(state.countries)));
       if (seller !== '' && spare > 0) commands.push({ type: 'trade.buy', country, resource: 'oil', seller, tonnesDaily: Math.min(burn, spare) });
     }
   }

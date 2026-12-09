@@ -20,6 +20,7 @@ import {
   createInitialState,
   grantStartingResearch,
   loadGame,
+  newStatsHistory,
   type AirRules,
   type IntelRules,
   saveGame,
@@ -29,6 +30,7 @@ import {
   type EventsData,
   type PopulationRules,
   type GameState,
+  isStatsHistory,
   type LandData,
   type LandRules,
   type NavyRules,
@@ -43,6 +45,8 @@ import {
 } from '../sim';
 
 const SAVE_KEY = 'frontwar.save';
+/** The Charts history is saved beside the game, not inside it, so it never changes the save format. */
+const STATS_KEY = 'frontwar.stats';
 
 export { SPEED_HOURS_PER_SECOND };
 
@@ -190,12 +194,23 @@ export function useGame() {
   const save = useCallback(() => {
     const session = netRef.current?.session ?? sessionRef.current!;
     localStorage.setItem(SAVE_KEY, saveGame(session.state));
+    localStorage.setItem(STATS_KEY, JSON.stringify(session.stats));
   }, []);
 
   const load = useCallback((): boolean => {
     const text = localStorage.getItem(SAVE_KEY);
     if (!text) return false;
     sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
+    try {
+      const stats = JSON.parse(localStorage.getItem(STATS_KEY) ?? 'null');
+      // Only history that ends where the save does belongs to it.
+      if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
+        sessionRef.current.stats = stats;
+        sessionRef.current.sampleStats();
+      }
+    } catch {
+      // A damaged history is dropped; the charts start again from the loaded date.
+    }
     setSpeed(0);
     redraw();
     return true;
@@ -219,7 +234,35 @@ export function useGame() {
     landRef.current.events = eventsJson as unknown as EventsData;
     sessionRef.current!.land = landRef.current;
     if (netRef.current?.session) netRef.current.session.land = landRef.current;
+    // The first sample was taken before the map arrived, so it lacks provinces: take it again.
+    const first = sessionRef.current!;
+    if (first.stats.hours.length === 1 && first.stats.hours[0] === first.state.hour) {
+      first.stats = newStatsHistory();
+      first.sampleStats();
+    }
     redraw();
+  }, []);
+
+  /** Runs the game forward as fast as the machine allows, a little each frame so the screen stays alive. Single player only. */
+  const [running, setRunning] = useState<{ left: number; total: number } | null>(null);
+  const runFor = useCallback((hours: number, done?: () => void) => {
+    if (netRef.current?.session) return;
+    setSpeed(0);
+    let left = hours;
+    setRunning({ left, total: hours });
+    const frame = () => {
+      const started = performance.now();
+      while (left > 0 && performance.now() - started < 30) {
+        const step = Math.min(24, left);
+        sessionRef.current!.advance(step);
+        left -= step;
+      }
+      setRunning(left > 0 ? { left, total: hours } : null);
+      redraw();
+      if (left > 0) requestAnimationFrame(frame);
+      else done?.();
+    };
+    requestAnimationFrame(frame);
   }, []);
 
   const fingerprint = useCallback(() => (netRef.current?.session ?? sessionRef.current!).fingerprint(), []);
@@ -235,5 +278,5 @@ export function useGame() {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, restart, net, connect, disconnect, startMultiplayer };
+  return { stats: session.stats, cheatsAllowed: session.allowCheats, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, restart, net, connect, disconnect, startMultiplayer };
 }

@@ -26,3 +26,4 @@ export * from './equipment';
 export * from './landings';
 export * from './formations';
 export * from './population';
+export * from './stats';

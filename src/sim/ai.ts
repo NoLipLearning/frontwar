@@ -1,6 +1,7 @@
 import { checkAtomicStrike, withinKm } from './air';
 import type { Command } from './commands';
-import { arsenalTotals, type EconomyRules } from './economy';
+import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
+import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
 import { landWorth, type PopulationRules } from './population';
@@ -137,6 +138,9 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
     }
     return commands;
   }
+  // New Arsenals join the first line; nothing else moves, so the other lines keep their efficiency.
+  const used = own.production.reduce((n, l) => n + l.arsenals, 0);
+  if (used < total) return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + total - used }];
   if (rules && total >= ATOMIC_MIN_ARSENALS && own.production.length < rules.maxProductionLines) {
     for (const id of Object.keys(rules.equipment).sort()) {
       const needs = rules.equipment[id]!.requires;
@@ -150,6 +154,49 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
       commands.push({ type: 'production.setArsenals', country, index, arsenals: share });
       break;
     }
+  }
+  return commands;
+}
+
+/**
+ * The computer's building. Once a month it queues enough sites to keep every free Workshop
+ * busy (each site takes at most `maxWorkshopsPerProject`). It builds Workshops early, to
+ * grow, and Arsenals from `aiArsenalsFromDay` or once at war, the way a country rearms.
+ * Sites go to the states with the best roads first (they build faster), ties by ID.
+ * With no free slot anywhere it improves roads instead.
+ */
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]> } = {}): Command[] {
+  const own = state.countries[country];
+  if (!own) return [];
+  const ledger = economyLedger(state, rules, country, totals, round.traded);
+  let wanted = Math.min(rules.maxQueueLength - own.construction.length, Math.ceil(ledger.idle / rules.maxWorkshopsPerProject));
+  if (wanted <= 0) return [];
+  const atWarNow = state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`));
+  const building: Building = atWarNow || state.hour >= (rules.aiArsenalsFromDay ?? Infinity) * HOURS_PER_DAY ? 'arsenal' : 'workshop';
+  // `round` carries what a whole round of countries shares, so it is worked out once.
+  const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
+    .sort((a, b) => state.states[b]!.infrastructure - state.states[a]!.infrastructure || (a < b ? -1 : 1));
+  const commands: Command[] = [];
+  const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
+  for (const id of mine) {
+    while (wanted > 0 && slots.get(id)! > 0) {
+      commands.push({ type: 'construction.add', country, state: id, building });
+      slots.set(id, slots.get(id)! - 1);
+      wanted--;
+    }
+  }
+  // No room left for factories: better roads in the states with the most industry.
+  const maxRoads = rules.buildings.infrastructure.maxLevel;
+  const queuedRoads = new Set(own.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  const byIndustry = [...mine].sort((a, b) => {
+    const x = state.states[a]!, y = state.states[b]!;
+    return y.workshops + y.arsenals - (x.workshops + x.arsenals) || (a < b ? -1 : 1);
+  });
+  for (const id of byIndustry) {
+    if (wanted <= 0) break;
+    if (queuedRoads.has(id) || state.states[id]!.infrastructure >= maxRoads) continue;
+    commands.push({ type: 'construction.add', country, state: id, building: 'infrastructure' });
+    wanted--;
   }
   return commands;
 }

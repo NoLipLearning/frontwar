@@ -28,6 +28,21 @@ function civilFromDays(daysSince1970: number): { year: number; month: number; da
   return { year, month, day };
 }
 
+/** Days from 1970-01-01 to a calendar date (the inverse of civilFromDays). */
+function daysFromCivil(year: number, month: number, day: number): number {
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (month > 2 ? month - 3 : month + 9) + 2) / 5) + day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+/** The game hour at midnight starting a calendar date. Dates before 1936 give negative hours. */
+export function hourFromDate(year: number, month: number, day: number): number {
+  return (daysFromCivil(year, month, day) - EPOCH_1936_DAYS) * HOURS_PER_DAY;
+}
+
 export function dateFromHour(hour: number): GameDate {
   const dayIndex = Math.floor(hour / HOURS_PER_DAY);
   const { year, month, day } = civilFromDays(EPOCH_1936_DAYS + dayIndex);
@@ -39,16 +54,6 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export function formatDate(date: GameDate): string {
   const hh = date.hour < 10 ? `0${date.hour}` : `${date.hour}`;
   return `${hh}:00, ${date.day} ${MONTHS[date.month - 1]} ${date.year}`;
-}
-
-/** Days from 1970-01-01 to a calendar date (proleptic Gregorian), integer arithmetic only. */
-function daysFromCivil(year: number, month: number, day: number): number {
-  const y = month <= 2 ? year - 1 : year;
-  const era = Math.floor(y / 400);
-  const yoe = y - era * 400;
-  const doy = Math.floor((153 * (month > 2 ? month - 3 : month + 9) + 2) / 5) + day - 1;
-  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-  return era * 146097 + doe - 719468;
 }
 
 /** The game hour at 00:00 on 1 January of a year. Negative for years before 1936. */

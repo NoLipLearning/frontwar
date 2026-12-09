@@ -1,5 +1,5 @@
 {
-  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths.",
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
   "civilianNeedsMilli": 300,
   "workshopOutputDailyMilli": 4000,
   "maxWorkshopsPerProject": 12,
@@ -118,5 +118,6 @@
         "costMilli": 16000000
       }
     }
-  }
+  },
+  "aiArsenalsFromDay": 731
 }

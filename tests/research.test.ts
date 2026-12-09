@@ -216,12 +216,13 @@ describe('research by the computer', () => {
     return session;
   };
 
-  it('works through the whole tree for every country from 1936 to 2100 quickly', () => {
+  it('works through the whole tree for every country from 1936 to 1966 quickly', () => {
     const session = world();
     const began = performance.now();
-    session.advance(59901 * 24);
-    // About 18 seconds on a laptop, most of it the economy; the shared build machines are slower.
-    expect(performance.now() - began).toBeLessThan(45000);
+    session.advance(10958 * 24);
+    // Thirty years: about 7 seconds on a laptop, most of it the economy; the shared build machines
+    // are slower. The run to 2100 with every system on is the stress tool's job (npm run stress).
+    expect(performance.now() - began).toBeLessThan(30000);
     expect(availableTechs(session.state, research, 'DEU')).toEqual([]);
     expect(session.state.countries.DEU!.research.active).toEqual([]);
   }, 120000);

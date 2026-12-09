@@ -1,10 +1,10 @@
-import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
-import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
+import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
+import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
-import type { CountryId, GameState, StateId } from './state';
+import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
 import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
@@ -100,7 +100,30 @@ export type Command =
   | { type: 'unit.land'; country: CountryId; unit: UnitId; target: ProvinceId; by: 'sea' | 'air' }
   | { type: 'unit.cancelLanding'; country: CountryId; unit: UnitId }
   /** Formation designs, recruiting and linking formations to designs: see formations.ts. */
-  | FormationCommand;
+  | FormationCommand
+  /*
+   * Cheats, for setting up a situation to test. They go through the queue like any command,
+   * so replays still work. `GameSession.allowCheats` refuses them (it is off in multiplayer).
+   * Amounts may be negative to take away; stocks never drop below zero.
+   */
+  | { type: 'cheat.equipment'; country: CountryId; equipment: EquipmentId; amount: number }
+  | { type: 'cheat.resource'; country: CountryId; resource: ResourceId; amount: number }
+  | { type: 'cheat.mandate'; country: CountryId; amount: number }
+  | { type: 'cheat.convoys'; country: CountryId; amount: number }
+  /** Hands a state to `country` at once, and clears its provinces of any occupation by that country. */
+  | { type: 'cheat.giveState'; country: CountryId; state: StateId }
+  /** Adds finished Workshops or Arsenals to one of `country`'s states, making room if needed. */
+  | { type: 'cheat.build'; country: CountryId; state: StateId; building: 'workshop' | 'arsenal'; amount: number }
+  /** Puts a new formation at full strength in a province. */
+  | { type: 'cheat.spawn'; country: CountryId; formation: string; province: ProvinceId };
+
+/** Largest amount one cheat may add or remove, so a typo cannot overflow a stockpile. */
+export const CHEAT_MAX_AMOUNT = 1_000_000_000;
+
+/** Whether a command is a cheat. Cheats are refused when cheats are off (multiplayer). */
+export function isCheat(command: Command): boolean {
+  return command.type.startsWith('cheat.');
+}
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -400,7 +423,44 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     }
     case 'unit.cancelLanding':
       return state.landings?.some((l) => l.unit === command.unit && state.units[l.unit]?.owner === command.country) ? { ok: true } : { ok: false, reason: 'No landing to call off' };
+    case 'cheat.equipment':
+      if (!rules.equipment[command.equipment]) return { ok: false, reason: 'Unknown equipment' };
+      return cheatAmount(command.amount);
+    case 'cheat.resource':
+      if (!rules.resources[command.resource]) return { ok: false, reason: 'Unknown resource' };
+      return cheatAmount(command.amount);
+    case 'cheat.mandate':
+    case 'cheat.convoys':
+      return cheatAmount(command.amount);
+    case 'cheat.giveState': {
+      const target = state.states[command.state];
+      if (!target) return { ok: false, reason: `Unknown state ${command.state}` };
+      if (target.owner === command.country) return { ok: false, reason: 'That state already belongs to this country' };
+      return { ok: true };
+    }
+    case 'cheat.build': {
+      const target = state.states[command.state];
+      if (!target) return { ok: false, reason: `Unknown state ${command.state}` };
+      if (target.owner !== command.country) return { ok: false, reason: 'That state belongs to another country' };
+      if (command.building !== 'workshop' && command.building !== 'arsenal') return { ok: false, reason: 'Only Workshops and Arsenals can be added' };
+      if (!Number.isInteger(command.amount) || command.amount === 0 || Math.abs(command.amount) > 1000) return { ok: false, reason: 'Amount must be a whole number from -1000 to 1000, not 0' };
+      return { ok: true };
+    }
+    case 'cheat.spawn': {
+      if (!land) return { ok: false, reason: 'The map is not loaded' };
+      if (!formationRule(state, land, command.formation)) return { ok: false, reason: 'Unknown formation' };
+      if (!Number.isInteger(command.province) || !land.state[command.province]) return { ok: false, reason: 'No such land province' };
+      if (unitCount(state, command.country) >= land.rules.maxUnitsPerCountry) return { ok: false, reason: 'That country has the most formations allowed' };
+      return { ok: true };
+    }
   }
+}
+
+function cheatAmount(amount: number): CommandResult {
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > CHEAT_MAX_AMOUNT) {
+    return { ok: false, reason: 'Amount must be a whole number, not 0, at most a billion either way' };
+  }
+  return { ok: true };
 }
 
 /** Applies a command. Invalid commands are ignored, identically on every machine. */
@@ -616,6 +676,38 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'unit.cancelLanding':
       cancelLanding(state, command.unit);
+      break;
+    case 'cheat.equipment':
+      country.stockpile[command.equipment] = Math.max(0, (country.stockpile[command.equipment] ?? 0) + command.amount);
+      break;
+    case 'cheat.resource':
+      country.resourceStock[command.resource] = Math.max(0, (country.resourceStock[command.resource] ?? 0) + command.amount);
+      break;
+    case 'cheat.mandate':
+      country.mandateMilli = Math.max(0, country.mandateMilli + command.amount * MILLI);
+      break;
+    case 'cheat.convoys':
+      country.convoys = Math.max(0, country.convoys + command.amount);
+      break;
+    case 'cheat.giveState': {
+      state.states[command.state]!.owner = command.country;
+      if (land) {
+        for (const p of land.provincesOfState[command.state] ?? []) {
+          if (state.control[p] === command.country) delete state.control[p];
+        }
+      }
+      break;
+    }
+    case 'cheat.build': {
+      const target = state.states[command.state]!;
+      const key = command.building === 'workshop' ? 'workshops' : 'arsenals';
+      const added = Math.max(-target[key], command.amount);
+      target[key] += added;
+      if (target.workshops + target.arsenals > target.slots) target.slots = target.workshops + target.arsenals;
+      break;
+    }
+    case 'cheat.spawn':
+      addUnit(state, command.country, command.formation, command.province);
       break;
   }
   return { ok: true };

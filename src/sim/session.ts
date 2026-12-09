@@ -1,16 +1,17 @@
-import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders, planTrainingOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
-import { arsenalTotals } from './economy';
+import { arsenalTotals, workshopTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
-import { applyCommand, compareScheduled, type Command, type CommandResult, type ScheduledCommand } from './commands';
+import { applyCommand, compareScheduled, isCheat, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
 import type { LandData } from './land';
 import { loadGame, saveGame } from './save';
 import { stepHour } from './tick';
 import { planPeaceDemands } from './peace';
-import { planTradeOrders, type TradeRound } from './trade';
+import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
 
@@ -65,6 +66,8 @@ export class GameSession {
    * nothing new to pick, so the daily look is skipped. Derived from the state only.
    */
   private researchIdle = new Map<string, string>();
+  /** Countries with nothing left to research, by how many technologies they had finished then. */
+  private researchOver = new Map<string, number>();
   /**
    * Countries the computer plays on this machine. Once a day it gives their armies orders
    * through `issue`, like a player would. In multiplayer every machine runs the same
@@ -79,11 +82,19 @@ export class GameSession {
   checkpointEveryDays = 365;
   /** Where the command history starts. Load `save` and schedule `commandHistory()` to replay. */
   checkpoint: Checkpoint;
+  /**
+   * Whether cheat commands are accepted. On for single player; multiplayer must turn it off
+   * on every machine, so a cheat from one player is refused everywhere alike.
+   */
+  allowCheats = true;
+  /** Country statistics over time for the Charts screen. Kept beside the state, not in it. */
+  stats: StatsHistory = newStatsHistory();
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
     this.state = state;
     this.checkpoint = { hour: state.hour, save: saveGame(state) };
+    this.sampleStats();
   }
 
   /**
@@ -93,6 +104,7 @@ export class GameSession {
    * instead, which gives each one an hour and order, and every machine `schedule`s it.
    */
   issue(command: Command): CommandResult {
+    if (isCheat(command) && !this.allowCheats) return { ok: false, reason: 'Cheats are off in this game' };
     return this.record(command, this.nextSeq++);
   }
 
@@ -107,6 +119,7 @@ export class GameSession {
    * A command for the current hour is applied at once, so a paused game shows it straight away.
    */
   schedule(scheduled: ScheduledCommand): void {
+    if (isCheat(scheduled.command) && !this.allowCheats) return;
     if (scheduled.hour < this.state.hour) {
       throw new Error(`Command for hour ${scheduled.hour} arrived after hour ${this.state.hour}`);
     }
@@ -150,6 +163,13 @@ export class GameSession {
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);
         const tradeRound: TradeRound = {};
+        const workshops = workshopTotals(this.state);
+        const build: { traded?: Record<string, number>; statesOf: Map<string, string[]> } = { statesOf: new Map() };
+        for (const id of sortedIds(this.state.states)) {
+          const owner = this.state.states[id]!.owner;
+          const list = build.statesOf.get(owner);
+          if (list) list.push(id); else build.statesOf.set(owner, [id]);
+        }
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planEconomyOrders(this.state, country, arsenals, this.rules)) this.record(command, this.aiSeq++);
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
@@ -157,8 +177,10 @@ export class GameSession {
             this.record(command, this.aiSeq++);
             // A deal changes what sellers have to spare.
             if (command.type === 'trade.buy') tradeRound.table = undefined;
+            build.traded = undefined;
           }
           if (this.land) for (const command of planTrainingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf })) this.record(command, this.aiSeq++);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -169,14 +191,19 @@ export class GameSession {
       // Each day the computer fills any research slot left empty.
       const research = this.rules.research;
       if (research && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0) {
-        const totals = factoryTotals(this.state);
+        // Worked out only if some country still has something to research: most of the years to 2100 nobody has.
+        let totals: ReturnType<typeof factoryTotals> | undefined;
         for (const country of [...this.aiCountries].sort()) {
           const r = this.state.countries[country]?.research;
           if (!r) continue;
-          const picture = `${r.done.length}|${r.active.length}|${researchSlots(this.state, research, country, totals).total}`;
+          if (r.active.length === 0 && this.researchOver.get(country) === r.done.length) continue;
+          totals ??= factoryTotals(this.state);
+          const slots = researchSlots(this.state, research, country, totals).total;
+          const picture = `${r.done.length}|${r.active.length}|${slots}`;
           if (this.researchIdle.get(country) === picture) continue;
           const commands = planResearchOrders(this.state, research, country, totals);
           if (commands.length === 0) this.researchIdle.set(country, picture);
+          if (commands.length === 0 && r.active.length === 0 && slots > 0) this.researchOver.set(country, r.done.length);
           for (const command of commands) this.record(command, this.aiSeq++);
         }
       }
@@ -223,7 +250,13 @@ export class GameSession {
       stepHour(this.state, [], this.rules, this.land);
       const every = this.checkpointEveryDays * HOURS_PER_DAY;
       if (every > 0 && this.state.hour % every === 0) this.takeCheckpoint();
+      this.sampleStats();
     }
+  }
+
+  /** Records the country statistics when a sample is due. Cheap: about once a week of game time. */
+  sampleStats(): void {
+    if (statsDue(this.stats, this.state.hour)) recordStats(this.stats, this.state.hour, measureCountries(this.state, this.land));
   }
 
   /** Saves the game as the new starting point for replays and drops the commands before it. */
