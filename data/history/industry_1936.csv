@@ -1,0 +1,58 @@
+country_id,gdp_per_capita_1936_intl_usd_2011,gdp_per_capita_1936_source_id,gdp_1938_billion_intl_usd_1990,gdp_1938_source_id,population_1938_millions,population_1938_source_id,note
+ARG,6236,MPD_2023,,,,,
+AUS,8792,MPD_2023,,,,,
+AUT,4774,MPD_2023,24.2,HARRISON_1998,6.8,HARRISON_1998,Maddison: modern Austria
+BEL,7831,MPD_2023,,,,,
+BGR,2209,MPD_2023,,,,,
+BOL,2230,MPD_2023,,,,,
+BRA,1591,MPD_2023,,,,,
+CAN,6574,MPD_2023,,,,,
+CHE,9302,MPD_2023,,,,,
+CHL,4584,MPD_2023,,,,,
+CHN,1065,MPD_2023,320.5,HARRISON_1998,411.7,HARRISON_1998,Maddison: includes Manchuria in the modern series; Harrison: excluding Manchuria
+COL,2780,MPD_2023,,,,,
+CRI,2550,MPD_2023,,,,,
+CSK,,,30.3,HARRISON_1998,10.5,HARRISON_1998,
+CUB,1913,MPD_2023,,,,,
+DEU,7095,MPD_2023,351.4,HARRISON_1998,68.6,HARRISON_1998,Maddison: modern-border series; Harrison: 1938 frontiers excluding Austria
+DNK,8886,MPD_2023,,,,,
+ECU,1908,MPD_2023,,,,,
+ESP,2872,MPD_2023,,,,,
+FIN,5227,MPD_2023,,,,,
+FRA,6765,MPD_2023,185.6,HARRISON_1998,42.0,HARRISON_1998,
+GBR,9620,MPD_2023,284.2,HARRISON_1998,47.5,HARRISON_1998,
+GRC,3913,MPD_2023,,,,,
+GTM,3674,MPD_2023,,,,,
+HND,1741,MPD_2023,,,,,
+HUN,4173,MPD_2023,,,,,
+IDN,1543,MPD_2023,,,,,Maddison: modern Indonesia
+IND,1111,MPD_2023,,,,,Maddison: modern India series
+IRL,4865,MPD_2023,,,,,
+ISL,4313,MPD_2023,,,,,
+ITA,4471,MPD_2023,140.8,HARRISON_1998,43.4,HARRISON_1998,
+JPN,3986,MPD_2023,169.4,HARRISON_1998,71.9,HARRISON_1998,
+KOR,1693,MPD_2023,,,,,Maddison: South Korea series (modern border)
+MEX,2444,MPD_2023,,,,,
+MMR,1336,MPD_2023,,,,,Maddison: modern Myanmar
+NGA,1074,MPD_2023,,,,,
+NIC,1583,MPD_2023,,,,,
+NLD,8273,MPD_2023,,,,,
+NOR,6432,MPD_2023,,,,,
+NZL,9309,MPD_2023,,,,,
+PAN,2507,MPD_2023,,,,,
+PER,3078,MPD_2023,,,,,
+PHL,2174,MPD_2023,,,,,
+POL,2590,MPD_2023,76.6,HARRISON_1998,35.1,HARRISON_1998,Maddison: modern-border series; interwar Poland lay further east and was poorer
+PRT,2428,MPD_2023,,,,,
+ROU,1585,MPD_2023,,,,,
+SLV,1572,MPD_2023,,,,,
+SUN,,,359,HARRISON_1998,,,Harrison: corrected Soviet series per Harrison's note
+SWE,7396,MPD_2023,,,,,
+TUR,2034,MPD_2023,,,,,
+TWN,2246,MPD_2023,,,,,
+URY,4790,MPD_2023,,,,,
+USA,10568,MPD_2023,800,HARRISON_1998,,,
+VEN,3904,MPD_2023,,,,,
+XML,2906,MPD_2023,,,,,Maddison: Malaysia series (modern border)
+ZAF,3048,MPD_2023,,,,,
+ZWE,910,MPD_2023,,,,,

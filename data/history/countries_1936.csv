@@ -1,0 +1,106 @@
+country_id,name_1936,status,overlord_id,note,source_id
+ALB,Albania,sovereign,,,GEN
+AND,Andorra,sovereign,,,GEN
+AUT,Austria,sovereign,,,GEN
+BEL,Belgium,sovereign,,,GEN
+BGR,Bulgaria,sovereign,,,GEN
+CHE,Switzerland,sovereign,,,GEN
+CSK,Czechoslovakia,sovereign,,Historic code.,GEN
+DEU,Germany,sovereign,,"Frontiers of 1936: includes the Saar (returned March 1935), excludes Austria.",GEN
+DNK,Denmark,sovereign,,,GEN
+ESP,Spain,sovereign,,Civil war begins July 1936; figures are for the whole country.,GEN
+EST,Estonia,sovereign,,,GEN
+FIN,Finland,sovereign,,,GEN
+FRA,France,sovereign,,Metropolitan France only; colonies listed separately.,GEN
+GBR,United Kingdom,sovereign,,"Great Britain and Northern Ireland; regions ENG_WAL, SCT, NIR used in population.",GEN
+GRC,Greece,sovereign,,,GEN
+HUN,Hungary,sovereign,,,GEN
+IRL,Ireland (Irish Free State),dominion,GBR,,GEN
+ISL,Iceland,sovereign,DNK,In personal union with Denmark.,GEN
+ITA,Italy,sovereign,,,GEN
+LIE,Liechtenstein,sovereign,,,GEN
+LTU,Lithuania,sovereign,,,GEN
+LUX,Luxembourg,sovereign,,,GEN
+LVA,Latvia,sovereign,,,GEN
+MCO,Monaco,sovereign,,,GEN
+NLD,Netherlands,sovereign,,,GEN
+NOR,Norway,sovereign,,Includes Spitsbergen (Svalbard) for coal.,GEN
+POL,Poland,sovereign,,Interwar frontiers.,GEN
+PRT,Portugal,sovereign,,,GEN
+ROU,Romania,sovereign,,,GEN
+SUN,Soviet Union,sovereign,,Historic code. 1936 frontiers.,GEN
+SWE,Sweden,sovereign,,,GEN
+TUR,Turkey,sovereign,,,GEN
+YUG,Yugoslavia,sovereign,,Historic code.,GEN
+XDZ,Free City of Danzig,free_city,,Invented code. Under League of Nations protection.,GEN
+MLT,Malta,colony,GBR,,GEN
+GIB,Gibraltar,colony,GBR,,GEN
+FRO,Faroe Islands,dependency,DNK,,GEN
+USA,United States,sovereign,,,GEN
+CAN,Canada,dominion,GBR,,GEN
+MEX,Mexico,sovereign,,,GEN
+CUB,Cuba,sovereign,,,GEN
+GTM,Guatemala,sovereign,,,GEN
+HND,Honduras,sovereign,,,GEN
+SLV,El Salvador,sovereign,,,GEN
+NIC,Nicaragua,sovereign,,,GEN
+CRI,Costa Rica,sovereign,,,GEN
+PAN,Panama,sovereign,,,GEN
+HTI,Haiti,sovereign,,,GEN
+DOM,Dominican Republic,sovereign,,,GEN
+TTO,Trinidad,colony,GBR,,GEN
+BRA,Brazil,sovereign,,,GEN
+ARG,Argentina,sovereign,,,GEN
+CHL,Chile,sovereign,,,GEN
+COL,Colombia,sovereign,,,GEN
+PER,Peru,sovereign,,,GEN
+URY,Uruguay,sovereign,,,GEN
+VEN,Venezuela,sovereign,,,GEN
+BOL,Bolivia,sovereign,,,GEN
+PRY,Paraguay,sovereign,,,GEN
+ECU,Ecuador,sovereign,,,GEN
+JPN,Japan,sovereign,,"Home islands. Korea, Formosa, Karafuto and Kwantung listed separately where data allow.",GEN
+KOR,Korea (Chosen),colony,JPN,Modern code used for the 1936 Japanese colony.,GEN
+TWN,Formosa,colony,JPN,Modern code used for the 1936 Japanese colony.,GEN
+XMC,Manchukuo,puppet,JPN,Invented code. Manchuria and Jehol.,GEN
+CHN,China,sovereign,,"Republic of China, excluding Manchuria.",GEN
+MNG,Mongolia (Outer),satellite,SUN,,GEN
+XTB,Tibet,de_facto_independent,,Invented code.,GEN
+IND,British India,colony,GBR,British provinces plus Indian States unless stated.,GEN
+MMR,Burma,colony,GBR,Part of British India until 1 April 1937; League lists it separately.,GEN
+XML,British Malaya,colony,GBR,"Invented code. Regions: Straits Settlements, Federated and Unfederated Malay States.",GEN
+XBN,British Borneo,colony,GBR,"Invented code. Sarawak, Brunei, North Borneo.",GEN
+IDN,Netherlands Indies,colony,NLD,Modern code used for the 1936 colony.,GEN
+XIC,French Indochina,colony,FRA,Invented code.,GEN
+PHL,Philippines,commonwealth,USA,,GEN
+THA,Siam,sovereign,,,GEN
+NPL,Nepal,sovereign,,,GEN
+AFG,Afghanistan,sovereign,,,GEN
+IRN,Iran,sovereign,,,GEN
+IRQ,Iraq,sovereign,,,GEN
+XAR,Arabia,sovereign,,"Invented code. League figure lumps Saudi Arabia, Oman, Kuwait, Yemen and Hadhramaut.",GEN
+BHR,Bahrain,protectorate,GBR,,GEN
+EGY,Egypt,sovereign,,,GEN
+ETH,Ethiopia,occupied,ITA,Occupied by Italy from May 1936.,GEN
+LBY,Libya,colony,ITA,,GEN
+DZA,Algeria,colony,FRA,,GEN
+MAR,French Morocco,protectorate,FRA,,GEN
+XSM,Spanish Morocco,protectorate,ESP,Invented code.,GEN
+ZAF,South Africa,dominion,GBR,,GEN
+ZWE,Southern Rhodesia,colony,GBR,Modern code used for the 1936 colony.,GEN
+NGA,Nigeria,colony,GBR,,GEN
+COD,Belgian Congo,colony,BEL,Modern code used for the 1936 colony.,GEN
+MOZ,Mozambique,colony,PRT,,GEN
+AUS,Australia,dominion,GBR,,GEN
+SLE,Sierra Leone,colony,GBR,,GEN
+TUN,Tunisia,protectorate,FRA,,GEN
+XNF,Newfoundland,dominion,GBR,Invented code. Under British commission government from 1934.,GEN
+CYP,Cyprus,colony,GBR,,GEN
+NCL,New Caledonia,colony,FRA,,GEN
+GUY,British Guiana,colony,GBR,Modern code used for the 1936 colony.,GEN
+SUR,Netherlands Guiana (Surinam),colony,NLD,Modern code used for the 1936 colony.,GEN
+LKA,Ceylon,colony,GBR,Modern code used for the 1936 colony.,GEN
+HKG,Hong Kong,colony,GBR,,GEN
+ZMB,Northern Rhodesia,colony,GBR,Modern code used for the 1936 colony.,GEN
+NAM,South West Africa,mandate,ZAF,Modern code used for the 1936 mandate.,GEN
+NZL,New Zealand,dominion,GBR,,GEN

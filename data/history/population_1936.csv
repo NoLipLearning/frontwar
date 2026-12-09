@@ -1,0 +1,90 @@
+country_id,region,population_thousands,date,area_thousand_km2,source_id,is_estimate,note
+ALB,,,1936-12-31,28,LON_SYB_1937,yes,1936 value garbled in OCR ('100?'); 1930 census 1003; latest estimate in 1938/39 edition 1120.
+AND,,,1936-12-31,0.5,LON_SYB_1937,no,No 1936 value printed.
+AUT,,6760,1936-12-31,84,LON_SYB_1937,no,
+BEL,,8331,1936-12-31,30,LON_SYB_1937,no,
+BGR,,6238,1936-12-31,103,LON_SYB_1937,no,
+CHE,,4174,1936-12-31,41,LON_SYB_1937,no,
+CSK,,15213,1936-12-31,140,LON_SYB_1937,no,
+DEU,,65336,1933-06-16,469,LON_SYB_1937,no,"Census of 16 June 1933 (1933 territory, without Saar). No 31.XII.1936 figure legible. Saar listed separately. Harrison (1998) gives 68.6 million for 1938 within 1938 frontiers excluding Austria."
+DEU,Saar,587,1936-12-31,1.9,LON_SYB_1937,yes,OCR flagged as doubtful.
+DNK,,3736,1936-12-31,43,LON_SYB_1937,no,
+FRO,,26,1936-12-31,1.4,LON_SYB_1937,no,
+XDZ,,405,1936-06,1.9,LON_SYB_1937,no,
+ESP,,25050,1936-12-31,503,LON_SYB_1937,no,
+EST,,1130,1936-12-31,,LON_SYB_1937,no,Printed area garbled (read 248); Estonia is about 48 thousand km2.
+FIN,,3603,1936-12-31,388,LON_SYB_1937,no,
+FRA,,41910,1936-12-31,551,LON_SYB_1937,no,
+GRC,,6933,1936-12-31,130,LON_SYB_1937,no,
+HUN,,8989,1936-12-31,93,LON_SYB_1937,no,
+IRL,,2954,1936-12-31,69,LON_SYB_1937,no,
+ISL,,117,1936-12-31,103,LON_SYB_1937,no,
+ITA,,42677,1936-12-31,310,LON_SYB_1937,no,
+LVA,,1965,1936-12-31,66,LON_SYB_1937,no,
+LIE,,12,1936-12-31,0.2,LON_SYB_1937,no,
+LTU,,2527,1936-12-31,56,LON_SYB_1937,no,
+LUX,,298,1936-12-31,2.6,LON_SYB_1937,no,
+MCO,,22,1936-12-31,0.002,LON_SYB_1937,no,
+NOR,,2894,1936-12-31,323,LON_SYB_1937,no,
+NLD,,8557,1936-12-31,,LON_SYB_1937,no,Printed area garbled ('34' / '234'); Netherlands is about 34 thousand km2.
+POL,,34221,1936-12-31,388,LON_SYB_1937,no,
+PRT,,7301,1936-12,89,LON_SYB_1937,yes,"Value printed in the Azores row, almost certainly the Portugal total misplaced by OCR. 1930 census 6360."
+ROU,,19423,1936-12-31,295,LON_SYB_1937,no,
+GBR,,47187,1936-12-31,244,LON_SYB_1937,no,
+GBR,England and Wales,40935,1936-12-31,151,LON_SYB_1937,no,
+GBR,Scotland,4972,1936-12-31,79,LON_SYB_1937,no,
+GBR,Northern Ireland,1280,1936-12-31,14,LON_SYB_1937,no,
+SWE,,6267,1936-12-31,449,LON_SYB_1937,no,
+SUN,,175500,1936-12-31,21176,LON_SYB_1937,yes,"Provisional estimate (asterisked). Census 17.XII.1926: 147028. Territory: Europe 5998, Asia 14993 thousand km2 (sub-rows do not sum to total as printed)."
+TUR,,16490,,763,LON_SYB_1937,yes,"Undated latest estimate. Turkey-in-Asia row: 15200, area 739."
+YUG,,15174,1936-12-31,248,LON_SYB_1937,no,
+MLT,,262,1936-12-31,0.3,LON_SYB_1937,no,
+GIB,,19,1936-12-31,0.3,LON_SYB_1937,no,
+USA,,128840,1936-12-31,,LON_SYB_1937,no,"Printed area garbled (17839, likely 7839). Official estimate June 1937: 129257."
+CAN,,11080,1936-12-31,,LON_SYB_1937,no,"Printed area garbled (19542, likely 9542)."
+MEX,,19003,1936-12-31,1969,LON_SYB_1937,no,
+BRA,,42395,1936-12-31,8511,LON_SYB_1937,yes,OCR read '442 395'; 42395 is the only plausible reading.
+ARG,,12562,1936-12-31,2793,LON_SYB_1937,no,
+CHL,,4552,1936-12-31,742,LON_SYB_1937,no,
+COL,,8760,1936-12-31,,LON_SYB_1937,yes,Population and area both flagged as doubtful in OCR.
+PER,,7000,1936-12-31,1249,LON_SYB_1937,yes,Round figure.
+URY,,2066,1936-12-31,187,LON_SYB_1937,no,
+VEN,,3428,1936-12,912,LON_SYB_1937,no,
+BOL,,3000,,1313,LON_SYB_1937,yes,Undated estimate; area doubtful in OCR.
+PRY,,950,1936-12-31,458,LON_SYB_1937,no,
+ECU,,3000,,455,LON_SYB_1937,yes,Undated estimate.
+CUB,,4370,1936-12-31,114,LON_SYB_1937,no,
+GTM,,2420,1936-12-31,110,LON_SYB_1937,no,
+HND,,1000,1936-12-31,154,LON_SYB_1937,no,
+SLV,,1632,1936-12-31,34,LON_SYB_1937,no,
+CRI,,592,1936-12-31,60,LON_SYB_1937,no,
+PAN,,535,1936-12-31,84,LON_SYB_1937,no,
+HTI,,2600,,26,LON_SYB_1937,yes,Undated estimate.
+NIC,,850,,128,LON_SYB_1937,yes,Undated estimate.
+DOM,,1520,1936-12-31,50,LON_SYB_1937,no,
+IND,,374200,1936-12-31,4684,LON_SYB_1937,yes,British India; printed with asterisk. Official figure Nov 1936: 371034.
+MMR,,15600,1936-12-31,605,LON_SYB_1937,no,
+JPN,,70500,1936-12-31,382,LON_SYB_1937,no,
+KOR,,23380,1936-12-31,221,LON_SYB_1937,no,
+TWN,,5310,1936-12-31,36,LON_SYB_1937,yes,Row jumbled in OCR; 1935 census 5213.
+XMC,,35340,1936-12,1303,LON_SYB_1937,no,"From a footnote: Manchuria and Jehol, territory 1303143 km2."
+CHN,,450000,,9800,LON_SYB_1937,yes,"Round, undated League figure. Area not legible; 9800 thousand km2 taken from Harrison (1998) Table 1-1, China excluding Manchuria."
+IRN,,15000,,1643,LON_SYB_1937,yes,Undated; footnote gives a range of 9 to 15 million.
+THA,,14400,1936-12-31,518,LON_SYB_1937,no,
+NPL,,5600,,140,LON_SYB_1937,yes,Undated estimate.
+AFG,,7000,,650,LON_SYB_1937,yes,Undated estimate.
+XAR,,7000,,2600,LON_SYB_1937,yes,Undated estimate for all of Arabia.
+EGY,,15860,1936-12-31,1000,LON_SYB_1937,no,
+ETH,,5500,,900,LON_SYB_1937,yes,"Undated, pre-occupation; League calls Ethiopian figures very approximate."
+LBY,,900,1936-12-31,1774,LON_SYB_1937,no,Census of 21 April 1936: 889.
+DZA,,7310,1936-12-31,2196,LON_SYB_1937,no,Census of 8 March 1936: 7235.
+MAR,,6360,1936-12-31,431,LON_SYB_1937,no,Census of 8 March 1936: 6296.
+XIC,,23150,1936-12-31,736,LON_SYB_1937,yes,Column alignment doubtful in OCR; 1 May 1936 figure 23030.
+PHL,,13350,1936-12-31,296,LON_SYB_1937,no,
+XML,Straits Settlements,1210,1936-12-31,4.0,LON_SYB_1937,no,
+XML,Federated Malay States,1900,1936-12-31,72,LON_SYB_1937,no,
+XML,Unfederated Malay States,1700,1936-12-31,60,LON_SYB_1937,no,
+IDN,,67400,,1904,LON_SYB_1937,yes,Undated latest estimate; census of 7 Oct 1930: 60727.
+AUS,,6807,1936-12-31,7704,LON_SYB_1937,no,
+ZAF,,9707,1936-12-31,1222,LON_SYB_1937,no,
+NZL,,1585,1936-12-31,268,LON_SYB_1937,no,

@@ -1,0 +1,69 @@
+country_id,base_name_1936,modern_name,lat,lon,kind,note,source_id
+GBR,Portsmouth,,50.8,-1.11,dockyard,Home Fleet main dockyard,GEN
+GBR,Devonport (Plymouth),,50.38,-4.18,dockyard,,GEN
+GBR,Chatham,,51.4,0.53,dockyard,,GEN
+GBR,Rosyth,,56.02,-3.45,dockyard,,GEN
+GBR,Scapa Flow,,58.9,-3.05,fleet_anchorage,wartime Home Fleet anchorage; few facilities in 1936,GEN
+GIB,Gibraltar,,36.14,-5.35,dockyard,,GEN
+MLT,Malta (Valletta),,35.9,14.52,dockyard,Mediterranean Fleet base,GEN
+EGY,Alexandria,,31.2,29.88,fleet_anchorage,British fleet used it from 1935,GEN
+XML,Singapore,,1.46,103.82,dockyard,"naval base under construction, graving dock opened 1938",GEN
+HKG,Hong Kong,,22.29,114.17,dockyard,,GEN
+LKA,Trincomalee,,8.55,81.23,naval_base,,GEN
+CAN,Halifax,,44.65,-63.57,dockyard,,GEN
+CAN,Esquimalt,,48.43,-123.43,dockyard,,GEN
+AUS,Sydney,,-33.85,151.23,dockyard,,GEN
+ZAF,Simonstown,,-34.19,18.43,dockyard,Royal Navy base,GEN
+FRA,Toulon,,43.1,5.93,dockyard,main Mediterranean base,GEN
+FRA,Brest,,48.38,-4.5,dockyard,main Atlantic base,GEN
+FRA,Cherbourg,,49.65,-1.62,dockyard,,GEN
+FRA,Lorient,,47.73,-3.37,dockyard,,GEN
+DZA,Mers-el-Kébir / Oran,,35.73,-0.7,naval_base,being developed from 1935,GEN
+TUN,Bizerte,,37.27,9.87,naval_base,,GEN
+XIC,Saigon,Ho Chi Minh City,10.77,106.71,naval_base,,GEN
+DEU,Kiel,,54.32,10.14,dockyard,Baltic station,GEN
+DEU,Wilhelmshaven,,53.52,8.13,dockyard,North Sea station,GEN
+DEU,Swinemünde,Świnoujście,53.91,14.25,naval_base,,GEN
+ITA,La Spezia,,44.1,9.83,dockyard,,GEN
+ITA,Taranto,,40.47,17.23,dockyard,main fleet base,GEN
+ITA,Naples,,40.84,14.26,naval_base,,GEN
+ITA,Venice,,45.43,12.34,dockyard,,GEN
+ITA,Brindisi,,40.64,17.95,naval_base,,GEN
+LBY,Tobruk,,32.08,23.97,naval_base,,GEN
+ITA,Augusta,,37.23,15.22,naval_base,Sicily,GEN
+SUN,Kronstadt,,59.99,29.77,dockyard,Baltic Fleet,GEN
+SUN,Sevastopol,,44.62,33.53,dockyard,Black Sea Fleet,GEN
+SUN,Murmansk / Polyarny,,69.2,33.45,naval_base,Northern Flotilla,GEN
+SUN,Vladivostok,,43.11,131.88,naval_base,Pacific Fleet,GEN
+JPN,Yokosuka,,35.28,139.67,dockyard,,GEN
+JPN,Kure,,34.24,132.56,dockyard,main fleet base,GEN
+JPN,Sasebo,,33.16,129.72,dockyard,,GEN
+JPN,Maizuru,,35.47,135.38,dockyard,,GEN
+USA,Norfolk,,36.95,-76.33,dockyard,,GEN
+USA,Philadelphia,,39.89,-75.18,dockyard,,GEN
+USA,New York (Brooklyn),,40.7,-73.97,dockyard,,GEN
+USA,Boston,,42.37,-71.05,dockyard,,GEN
+USA,San Diego,,32.7,-117.17,naval_base,fleet base,GEN
+USA,Puget Sound (Bremerton),,47.56,-122.63,dockyard,,GEN
+USA,Mare Island,,38.09,-122.27,dockyard,,GEN
+USA,Pearl Harbor,,21.35,-157.95,dockyard,Hawaii,GEN
+PHL,Cavite,,14.48,120.92,naval_base,US Asiatic Fleet,GEN
+PAN,Coco Solo / Balboa,,9.36,-79.9,naval_base,US Canal Zone,GEN
+NLD,Den Helder,,52.96,4.76,naval_base,,GEN
+IDN,Surabaya,,-7.2,112.73,naval_base,Netherlands East Indies,GEN
+ESP,Ferrol,,43.48,-8.24,dockyard,,GEN
+ESP,Cartagena,,37.6,-0.98,dockyard,,GEN
+POL,Gdynia,,54.53,18.55,naval_base,,GEN
+SWE,Karlskrona,,56.16,15.59,naval_base,,GEN
+TUR,Gölcük / Istanbul,,40.72,29.82,naval_base,,GEN
+GRC,Salamis,,37.95,23.5,naval_base,,GEN
+ROU,Constanța,,44.17,28.65,naval_base,,GEN
+YUG,Kotor (Boka Kotorska),,42.43,18.7,naval_base,,GEN
+FIN,Helsinki,,60.16,24.95,naval_base,,GEN
+NOR,Horten,,59.42,10.48,naval_base,,GEN
+DNK,Copenhagen,,55.69,12.6,naval_base,,GEN
+PRT,Lisbon,,38.7,-9.14,naval_base,,GEN
+ARG,Puerto Belgrano,,-38.89,-62.1,naval_base,,GEN
+BRA,Rio de Janeiro,,-22.89,-43.17,naval_base,,GEN
+CHL,Talcahuano,,-36.7,-73.11,naval_base,,GEN
+CHN,Shanghai (Kiangnan),,31.2,121.49,dockyard,,GEN
