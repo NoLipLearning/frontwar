@@ -1,6 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
-import { dailyConstruction, dailyProduction, type EconomyRules } from './economy';
+import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -26,9 +26,12 @@ function hourlyUpdate(_state: GameState): void {}
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
 function dailyUpdate(state: GameState, rules: EconomyRules): void {
-  for (const id of sortedIds(state.countries)) {
+  // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
+  const ids = sortedIds(state.countries);
+  for (const id of ids) {
     state.countries[id]!.mandateMilli += DAILY_MANDATE_MILLI;
   }
-  dailyConstruction(state, rules);
-  dailyProduction(state, rules);
+  dailyConstruction(state, rules, ids);
+  dailyProduction(state, rules, ids);
+  dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
 }

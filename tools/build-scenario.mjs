@@ -82,6 +82,20 @@ for (const row of readCsv('industry_1936.csv')) {
   }
 }
 
+// Yearly raw material output in thousand tonnes. Lignite counts at two ninths of hard coal,
+// the usual heat-value conversion. Countries with no steel figure yet have none.
+const LIGNITE_AS_COAL = 2 / 9;
+const resourceOutput = new Map();
+for (const row of readCsv('resources_1936.csv')) {
+  if (row.region !== '') continue;
+  const out = {
+    coal: Math.round(Number(row.coal_kt || 0) + Number(row.lignite_kt || 0) * LIGNITE_AS_COAL),
+    oil: Math.round(Number(row.crude_oil_kt || 0)),
+    steel: Math.round(Number(row.steel_kt || 0)),
+  };
+  resourceOutput.set(row.country_id, out);
+}
+
 const tier = (usd) => (usd >= 5500 ? 4 : usd >= 3000 ? 3 : usd >= 1500 ? 2 : 1);
 
 const statesOf = new Map();
@@ -131,12 +145,29 @@ for (const country of world.countries) {
     if (given[best] <= 0) break;
     given[best]--; arsenals[best]++; arsenalsLeft--;
   }
+  // Raw materials are spread over the states by their industry. An estimate until deposits are mapped.
+  const yearly = resourceOutput.get(country.id) ?? {};
+  const industry = given.map((w, i) => w + arsenals[i]);
+  const industryTotal = industry.reduce((a, b) => a + b, 0) || 1;
+  const biggest = industry.indexOf(Math.max(...industry));
+  const resources = list.map(() => ({}));
+  for (const [resource, amount] of Object.entries(yearly)) {
+    if (!amount) continue;
+    let handed = 0;
+    list.forEach((s, i) => {
+      const part = Math.floor((amount * industry[i]) / industryTotal);
+      if (part > 0) resources[i][resource] = part;
+      handed += part;
+    });
+    if (list.length > 0 && amount - handed > 0) resources[biggest][resource] = (resources[biggest][resource] ?? 0) + amount - handed;
+  }
   list.forEach((s, i) => {
     states.push({
       id: s.id,
       owner: country.id,
       workshops: given[i],
       arsenals: arsenals[i],
+      resources: resources[i],
       infrastructure,
       slots: Math.min(MAX_SLOTS, Math.ceil((given[i] + arsenals[i]) * 1.5) + 3),
     });

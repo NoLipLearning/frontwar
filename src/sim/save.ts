@@ -29,6 +29,12 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     for (const id of Object.keys(old.states)) old.states[id].arsenals = 0;
     return old;
   },
+  // 3 -> 4: raw materials were added.
+  3: (old) => {
+    for (const id of Object.keys(old.countries)) old.countries[id].resourceStock = {};
+    for (const id of Object.keys(old.states)) old.states[id].resources = {};
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

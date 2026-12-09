@@ -25,7 +25,11 @@ export interface EconomyRules {
   lineEfficiencyGainMilli: number;
   /** What can be produced, and the work one item takes, in thousandths. */
   equipment: Record<EquipmentId, { costMilli: number }>;
+  /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
+  resources: Record<ResourceId, { needPerFactoryDailyTonnes: number }>;
 }
+
+export type ResourceId = string;
 
 export type EquipmentId = string;
 
@@ -131,10 +135,10 @@ export function freeSlots(state: GameState, stateId: StateId): number {
 }
 
 /** Runs one day of construction for every country. */
-export function dailyConstruction(state: GameState, rules: EconomyRules): void {
+export function dailyConstruction(state: GameState, rules: EconomyRules, ids: string[] = sortedIds(state.countries)): void {
   // Counted once for the day. A Workshop finished today starts work tomorrow.
   let totals: Record<CountryId, number> | undefined;
-  for (const countryId of sortedIds(state.countries)) {
+  for (const countryId of ids) {
     const country = state.countries[countryId]!;
     if (country.construction.length === 0) continue;
     totals ??= workshopTotals(state);
@@ -224,9 +228,9 @@ export function blendedEfficiency(rules: EconomyRules, line: ProductionLine, ars
 }
 
 /** Runs one day of production for every country. */
-export function dailyProduction(state: GameState, rules: EconomyRules): void {
+export function dailyProduction(state: GameState, rules: EconomyRules, ids: string[] = sortedIds(state.countries)): void {
   let totals: Record<CountryId, number> | undefined;
-  for (const countryId of sortedIds(state.countries)) {
+  for (const countryId of ids) {
     const country = state.countries[countryId]!;
     if (country.production.length === 0) continue;
     totals ??= arsenalTotals(state);
@@ -249,6 +253,91 @@ export function dailyProduction(state: GameState, rules: EconomyRules): void {
       }
       const gap = rules.lineEfficiencyCapMilli - line.efficiencyMilli;
       if (gap > 0) line.efficiencyMilli += Math.max(1, Math.floor((gap * rules.lineEfficiencyGainMilli) / MILLI));
+    }
+  }
+}
+
+export interface LedgerResource {
+  resource: ResourceId;
+  /** Tonnes a day from the states the country holds. */
+  outputDaily: number;
+  /** Tonnes a day its Workshops and Arsenals use. */
+  needDaily: number;
+  balanceDaily: number;
+  /** Tonnes in store. */
+  stock: number;
+  factories: number;
+}
+
+interface ResourceTotals {
+  factories: Record<CountryId, number>;
+  /** Yearly output in thousand tonnes, by country, in the order of the resource list given. */
+  output: Map<CountryId, number[]>;
+}
+
+/** One pass over every state. Order does not matter for a sum. */
+function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>): ResourceTotals {
+  const factories: Record<CountryId, number> = {};
+  const output = new Map<CountryId, number[]>();
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    factories[s.owner] = (factories[s.owner] ?? 0) + s.workshops + s.arsenals;
+    for (let r = 0; r < resources.length; r++) {
+      const amount = s.resources[resources[r]!];
+      if (!amount) continue;
+      let mine = output.get(s.owner);
+      if (!mine) output.set(s.owner, (mine = resources.map(() => 0)));
+      mine[r]! += amount;
+    }
+  }
+  return { factories, output };
+}
+
+const DAYS_PER_YEAR = 365;
+
+/** Tonnes arriving on a given day, so that 365 days add up to exactly the yearly figure. */
+function dailyShare(yearlyThousandTonnes: number, day: number): number {
+  const yearly = yearlyThousandTonnes * 1000;
+  const d = day % DAYS_PER_YEAR;
+  return Math.floor((yearly * (d + 1)) / DAYS_PER_YEAR) - Math.floor((yearly * d) / DAYS_PER_YEAR);
+}
+
+/** A country's raw materials: what comes in, what its industry uses, and what is in store. */
+export function resourceLedger(state: GameState, rules: EconomyRules, countryId: CountryId): LedgerResource[] {
+  const resources = Object.keys(rules.resources).sort();
+  const totals = resourceTotals(state, resources);
+  const factories = totals.factories[countryId] ?? 0;
+  const country = state.countries[countryId];
+  return resources.map((resource, r) => {
+    const outputDaily = Math.floor(((totals.output.get(countryId)?.[r] ?? 0) * 1000) / DAYS_PER_YEAR);
+    const needDaily = factories * rules.resources[resource]!.needPerFactoryDailyTonnes;
+    return { resource, outputDaily, needDaily, balanceDaily: outputDaily - needDaily, stock: country?.resourceStock[resource] ?? 0, factories };
+  });
+}
+
+/**
+ * Runs one day of extraction and use for every country. A store never drops below zero.
+ * Shortages do not slow industry yet: that arrives together with trade, so that
+ * countries without their own coal or steel have a way to buy it.
+ */
+export function dailyResources(state: GameState, rules: EconomyRules, day: number, ids: string[] = sortedIds(state.countries)): void {
+  const resources = Object.keys(rules.resources).sort();
+  const needs = resources.map((resource) => rules.resources[resource]!.needPerFactoryDailyTonnes);
+  const totals = resourceTotals(state, resources);
+  for (const countryId of ids) {
+    const country = state.countries[countryId]!;
+    const factories = totals.factories[countryId] ?? 0;
+    const output = totals.output.get(countryId);
+    if (factories === 0 && !output) continue;
+    const stockpile = country.resourceStock;
+    for (let r = 0; r < resources.length; r++) {
+      const resource = resources[r]!;
+      const yearly = output ? output[r]! : 0;
+      const have = stockpile[resource] ?? 0;
+      // Nothing coming in and nothing in store: nothing can change today.
+      if (yearly === 0 && have === 0) continue;
+      const stock = have + dailyShare(yearly, day) - factories * needs[r]!;
+      stockpile[resource] = stock > 0 ? stock : 0;
     }
   }
 }
