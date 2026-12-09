@@ -1,4 +1,4 @@
-import { MILLI, hoursToArrive, stepCost, type GameState, type LandData, type UnitState } from '../sim';
+import { MILLI, hoursToArrive, stepCost, type Battle, type BattleSide, type GameState, type LandData, type UnitState } from '../sim';
 import { t, type TextKey } from './lang/en';
 
 export const unitName = (unit: UnitState) => t('army.name', { kind: t(`formation.${unit.formation}` as TextKey), n: Number(unit.id.slice(1)) });
@@ -19,10 +19,12 @@ interface Props {
   onPick: (id: string) => void;
   onMarch: (province: number) => void;
   onStop: () => void;
+  /** The battle the selected formation, or the selected province, is in. */
+  battle: Battle | undefined;
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop }: Props) {
+export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
@@ -59,6 +61,10 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
             <dd data-testid="unit-position">{placeName(unit.province)}</dd>
             <dt>{t('army.strength')}</dt>
             <dd>{t('army.strengthValue', { percent: Math.round(unit.strengthMilli / 10), men: rule.men.toLocaleString('en') })}</dd>
+            <div style={{ display: 'contents', cursor: 'help' }} title={t('army.organisationWhy')}>
+              <dt>{t('army.organisation')}</dt>
+              <dd data-testid="unit-organisation">{t('army.percent', { n: Math.round(unit.organisationMilli / 10) })}</dd>
+            </div>
             <dt>{t('army.speed')}</dt>
             <dd>{t('army.speedValue', { km: rule.speedKmPerDay })}</dd>
             <dt>{t('army.orders')}</dt>
@@ -104,6 +110,34 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
           )}
         </div>
       )}
+      {battle && (
+        <div className="unit battle" data-testid="battle">
+          <h2>{t('battle.title', { place: placeName(battle.province) })}</h2>
+          <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}</p>
+          <Side label={t('battle.attacking')} side={battle.attackers} state={state} />
+          <Side label={t('battle.defending')} side={battle.defenders} state={state} />
+          {battle.defenders.engaged.length === 0 && <p className="hint">{t('battle.swept')}</p>}
+        </div>
+      )}
     </section>
+  );
+}
+
+const percent = (milli: number) => `${milli > 0 ? '+' : milli < 0 ? '−' : ''}${Math.abs(milli) / 10}%`;
+
+/** One side of a battle. Hover for how each formation's strength was reached. */
+function Side({ label, side, state }: { label: string; side: BattleSide; state: GameState }) {
+  const why = side.lines
+    .map((line) => {
+      const u = state.units[line.unit];
+      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), power: line.power });
+    })
+    .join('\n');
+  return (
+    <p className="battle-side" title={why}>
+      <strong>{label}</strong>
+      <span>{t('battle.side', { power: side.power, n: side.engaged.length, reserve: side.reserve.length })}</span>
+      {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}
+    </p>
   );
 }

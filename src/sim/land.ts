@@ -13,6 +13,23 @@ export interface FormationRule {
   speedKmPerDay: number;
   /** Men at full strength. */
   men: number;
+  /** Strength when attacking and when defending. */
+  attack: number;
+  defence: number;
+  /** How much of the front it takes up. */
+  width: number;
+}
+
+export interface CombatRules {
+  /** Organisation both sides lose each hour at equal strength, in thousandths. */
+  baseOrgLossMilli: number;
+  maxOrgLossMilli: number;
+  /** Strength lost for each point of organisation lost, in thousandths. */
+  strengthLossShareMilli: number;
+  /** Organisation regained each day out of battle. */
+  orgRecoveryDailyMilli: number;
+  /** Terrain and rivers never cut a formation's strength below this share. */
+  minModifierMilli: number;
 }
 
 /** Balance numbers for armies, loaded from data/rules/land.json. */
@@ -21,6 +38,7 @@ export interface LandRules {
   /** Longest march, in provinces, one order may hold. Keeps saved games bounded. */
   maxPathLength: number;
   formations: Record<FormationId, FormationRule>;
+  combat: CombatRules;
 }
 
 /** One formation on the map. */
@@ -31,6 +49,10 @@ export interface UnitState {
   province: ProvinceId;
   /** Share of its full strength in men and equipment, in thousandths. */
   strengthMilli: number;
+  /** Readiness to fight, in thousandths. At zero the formation breaks. */
+  organisationMilli: number;
+  /** The last hour it fought, or -1. Organisation only returns after a day of quiet. */
+  lastCombatHour: number;
   /** Provinces still to march through, nearest first. Empty when standing still. */
   path: ProvinceId[];
   /** Thousandths of an hour already marched towards the next province. */
@@ -51,10 +73,12 @@ export interface LandData {
   km: number[][];
   /** For each neighbour: 0 no river, 1 river, 2 great river. */
   river: number[][];
+  provincesOfState: Record<string, ProvinceId[]>;
 }
 
 export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]] };
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {} };
+  for (const s of world.states) land.provincesOfState[s.id] = [...s.provinces].sort((a, b) => a - b);
   for (const p of world.provinces) {
     land.terrain[p.id] = p.terrain;
     land.state[p.id] = p.state;
@@ -96,10 +120,22 @@ export function stepCost(land: LandData, formation: FormationId, from: ProvinceI
   return { km, baseHoursMilli, terrain, terrainCostMilli, river, riverCostMilli, hoursMilli };
 }
 
-/** Whether a country's formations may stand in a province. For now: only on its own soil. War and access come with combat. */
+/** The key under which a war between two countries is kept: the two IDs in order. */
+export const warKey = (a: CountryId, b: CountryId) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+export function atWar(state: GameState, a: CountryId, b: CountryId): boolean {
+  return a !== b && state.wars.includes(warKey(a, b));
+}
+
+/** Who holds a province right now: an occupier if there is one, otherwise the owner of its state. */
+export function controllerOf(state: GameState, land: LandData, province: ProvinceId): CountryId | undefined {
+  return state.control[province] ?? state.states[land.state[province] ?? '']?.owner;
+}
+
+/** Whether a country's formations may march into a province: its own ground, or ground held by a country it is at war with. */
 export function canEnter(state: GameState, land: LandData, country: CountryId, province: ProvinceId): boolean {
-  const region = state.states[land.state[province] ?? ''];
-  return region !== undefined && region.owner === country;
+  const holder = controllerOf(state, land, province);
+  return holder !== undefined && (holder === country || atWar(state, country, holder));
 }
 
 /**
@@ -184,7 +220,7 @@ export function hoursToArrive(land: LandData, unit: UnitState): number {
 export function addUnit(state: GameState, owner: CountryId, formation: FormationId, province: ProvinceId): UnitState {
   state.nextUnitId += 1;
   const id = `U${String(state.nextUnitId).padStart(7, '0')}`;
-  const unit: UnitState = { id, owner, formation, province, strengthMilli: MILLI, path: [], progressMilli: 0 };
+  const unit: UnitState = { id, owner, formation, province, strengthMilli: MILLI, organisationMilli: MILLI, lastCombatHour: -1, path: [], progressMilli: 0 };
   state.units[id] = unit;
   return unit;
 }
@@ -203,27 +239,216 @@ export function setMarching(state: GameState, id: UnitId, marching: boolean): vo
   else if (!marching && present) list.splice(lo, 1);
 }
 
-/** One hour of marching for every formation that has orders. */
+/** One side of a battle, with the causes of its strength. */
+export interface BattleSide {
+  /** Formations fighting this hour, in ID order. */
+  engaged: UnitId[];
+  /** Formations waiting because the front is full. */
+  reserve: UnitId[];
+  /** Total strength after terrain and rivers. */
+  power: number;
+  /** Organisation each engaged formation loses this hour, in thousandths. */
+  orgLossMilli: number;
+  /** One line per engaged formation: its base strength and what the ground did to it. */
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; power: number }[];
+}
+
+/** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
+export interface Battle {
+  province: ProvinceId;
+  terrain: Terrain;
+  width: number;
+  attackers: BattleSide;
+  defenders: BattleSide;
+}
+
+/** Formations standing in each province that holds any. Built only when a war is on. */
+function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
+  const map = new Map<ProvinceId, UnitState[]>();
+  for (const id of Object.keys(state.units).sort()) {
+    const unit = state.units[id]!;
+    const list = map.get(unit.province);
+    if (list) list.push(unit);
+    else map.set(unit.province, [unit]);
+  }
+  return map;
+}
+
+function fillSide(land: LandData, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, orgLossMilli: 0, lines: [] };
+  let used = 0;
+  for (const unit of units) {
+    const w = land.rules.formations[unit.formation]?.width ?? 0;
+    // The first formation always fits, however narrow the ground.
+    if (unit.organisationMilli <= 0 || (side.engaged.length > 0 && used + w > width)) { side.reserve.push(unit.id); continue; }
+    used += w;
+    const { base, terrainMilli, riverMilli } = strengthOf(unit);
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli);
+    const power = Math.max(1, Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * modifier) / MILLI));
+    side.engaged.push(unit.id);
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, power });
+    side.power += power;
+  }
+  return side;
+}
+
+/** Every battle being fought this hour, in province order. */
+export function currentBattles(state: GameState, land: LandData): Battle[] {
+  if (state.wars.length === 0 || state.marching.length === 0) return [];
+  let standing: Map<ProvinceId, UnitState[]> | undefined;
+  const attacks = new Map<ProvinceId, UnitState[]>();
+  for (const id of state.marching) {
+    const unit = state.units[id];
+    const next = unit?.path[0];
+    if (!unit || next === undefined || unit.organisationMilli <= 0) continue;
+    const holder = controllerOf(state, land, next);
+    if (holder === undefined || !stepCost(land, unit.formation, unit.province, next)) continue;
+    standing ??= unitsByProvince(state);
+    if (!standing.get(next)?.some((d) => atWar(state, unit.owner, d.owner))) continue;
+    const list = attacks.get(next);
+    if (list) list.push(unit);
+    else attacks.set(next, [unit]);
+  }
+  const battles: Battle[] = [];
+  const combat = land.rules.combat;
+  for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
+    const attackers = attacks.get(province)!;
+    const defenders = standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner)));
+    const terrain = land.terrain[province]!;
+    const ground = land.terrainRules.terrain[terrain];
+    const width = ground.combatWidth;
+    const own = (u: UnitState) => land.terrainRules.unitTypes[land.rules.formations[u.formation]?.unitType ?? ''];
+    const attack = fillSide(land, attackers, width, (u) => {
+      const level = land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
+      const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
+      return {
+        base: land.rules.formations[u.formation]?.attack ?? 0,
+        terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
+        riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
+      };
+    });
+    const defence = fillSide(land, defenders, width, (u) => ({
+      base: land.rules.formations[u.formation]?.defence ?? 0,
+      terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
+      riverMilli: 0,
+    }));
+    if (attack.engaged.length === 0) continue;
+    const loss = (theirs: number, mine: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine))));
+    // Defenders with no organisation left cannot hold: they are swept aside this hour.
+    defence.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(attack.power, defence.power);
+    attack.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(defence.power, attack.power);
+    battles.push({ province, terrain, width, attackers: attack, defenders: defence });
+  }
+  return battles;
+}
+
+function removeUnit(state: GameState, id: UnitId): void {
+  setMarching(state, id, false);
+  delete state.units[id];
+}
+
+/** Takes organisation and some strength off a formation. */
+function hit(state: GameState, land: LandData, unit: UnitState, orgLossMilli: number): void {
+  unit.organisationMilli = Math.max(0, unit.organisationMilli - orgLossMilli);
+  // At least a thousandth an hour: nobody fights for free.
+  unit.strengthMilli = Math.max(1, unit.strengthMilli - Math.max(1, Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli) / MILLI)));
+  unit.lastCombatHour = state.hour;
+}
+
+/** One hour of fighting. Losses are worked out for every battle first and then applied, so the order of battles never matters. */
+export function hourlyCombat(state: GameState, land: LandData): void {
+  const battles = currentBattles(state, land);
+  if (battles.length === 0) return;
+  for (const battle of battles) {
+    for (const id of battle.attackers.engaged) hit(state, land, state.units[id]!, battle.attackers.orgLossMilli);
+    for (const id of battle.defenders.engaged) hit(state, land, state.units[id]!, battle.defenders.orgLossMilli);
+  }
+  for (const battle of battles) {
+    // Broken attackers halt where they stand.
+    for (const id of battle.attackers.engaged) {
+      const unit = state.units[id];
+      if (unit && unit.organisationMilli <= 0) {
+        unit.path = [];
+        unit.progressMilli = 0;
+        setMarching(state, id, false);
+      }
+    }
+    // Broken defenders fall back to the nearest ground their side holds, or surrender if there is none.
+    for (const id of [...battle.defenders.engaged, ...battle.defenders.reserve]) {
+      const unit = state.units[id];
+      if (!unit || unit.organisationMilli > 0 || unit.province !== battle.province) continue;
+      let refuge = 0;
+      for (const next of land.neighbours[battle.province]!) {
+        if (controllerOf(state, land, next) !== unit.owner) continue;
+        if (battle.attackers.engaged.some((a) => state.units[a]?.province === next)) continue;
+        if (refuge === 0 || next < refuge) refuge = next;
+      }
+      if (refuge === 0) removeUnit(state, id);
+      else {
+        unit.province = refuge;
+        unit.path = [];
+        unit.progressMilli = 0;
+        setMarching(state, id, false);
+      }
+    }
+  }
+}
+
+/** A formation takes hold of the province it has just entered, and of the whole state once every province of it is taken. */
+function takeControl(state: GameState, land: LandData, unit: UnitState): void {
+  const province = unit.province;
+  const holder = controllerOf(state, land, province);
+  if (holder === undefined || holder === unit.owner || !atWar(state, unit.owner, holder)) return;
+  const stateId = land.state[province]!;
+  const region = state.states[stateId]!;
+  if (region.owner === unit.owner) delete state.control[province];
+  else state.control[province] = unit.owner;
+  const provinces = land.provincesOfState[stateId] ?? [];
+  if (region.owner !== unit.owner && provinces.every((p) => state.control[p] === unit.owner)) {
+    region.owner = unit.owner;
+    for (const p of provinces) delete state.control[p];
+  }
+}
+
+/** Formations out of battle for a day get some organisation back. */
+export function dailyRecovery(state: GameState, land: LandData): void {
+  const gain = land.rules.combat.orgRecoveryDailyMilli;
+  for (const id in state.units) {
+    const unit = state.units[id]!;
+    if (unit.organisationMilli < MILLI && unit.lastCombatHour <= state.hour - 24) {
+      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + gain);
+    }
+  }
+}
+
+/** One hour of marching for every formation that has orders. Run after the hour's fighting. */
 export function hourlyMovement(state: GameState, land: LandData): void {
   if (state.marching.length === 0) return;
   let arrived: UnitId[] | undefined;
-  for (const id of state.marching) {
+  let standing: Map<ProvinceId, UnitState[]> | undefined;
+  for (const id of [...state.marching]) {
     const unit = state.units[id];
     const next = unit?.path[0];
     if (!unit || next === undefined) { (arrived ??= []).push(id); continue; }
     const step = stepCost(land, unit.formation, unit.province, next);
-    // The way ahead was lost, for example to another country: halt where it stands.
+    // The way ahead was lost, for example when peace was made: halt where it stands.
     if (!step || !canEnter(state, land, unit.owner, next)) {
       unit.path = [];
       unit.progressMilli = 0;
       (arrived ??= []).push(id);
       continue;
     }
+    // Enemy formations in the way must be beaten before anyone marches in.
+    if (state.wars.length > 0) {
+      standing ??= unitsByProvince(state);
+      if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) continue;
+    }
     unit.progressMilli += MILLI;
     if (unit.progressMilli >= step.hoursMilli) {
       unit.province = next;
       unit.path.shift();
       unit.progressMilli = 0;
+      if (state.wars.length > 0) { takeControl(state, land, unit); standing = undefined; }
       if (unit.path.length === 0) (arrived ??= []).push(id);
     }
   }

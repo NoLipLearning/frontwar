@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, validateCommand } from '../sim';
+import { MILLI, TERRAINS, atWar, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { TerrainEffects } from './TerrainEffects';
@@ -82,6 +82,10 @@ export function App() {
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
     flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
   };
+  const battles = game.land ? currentBattles(game.state, game.land) : [];
+  const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
+    ?? battles.find((b) => b.province === selected);
+  const occupier = selected > 0 ? game.state.countries[game.state.control[selected] ?? ''] : undefined;
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
     game.setWorld(data.world);
@@ -122,7 +126,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} units={mapUnits} route={route} onOrder={march} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -165,6 +169,7 @@ export function App() {
               onPick={(id) => setUnitId(id === unitId ? '' : id)}
               onMarch={march}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+              battle={battle}
             />
           )}
 
@@ -191,6 +196,12 @@ export function App() {
                     <>
                       <dt>{t('state.owner')}</dt>
                       <dd>{owner.name}</dd>
+                      {occupier && (
+                        <>
+                          <dt>{t('province.occupied')}</dt>
+                          <dd data-testid="province-occupier">{occupier.name}</dd>
+                        </>
+                      )}
                       <dt>{t('state.workshops')}</dt>
                       <dd data-testid="state-workshops">{region.workshops}</dd>
                       <dt>{t('state.arsenals')}</dt>
@@ -218,6 +229,19 @@ export function App() {
                         </button>
                       );
                     })}
+                  </div>
+                )}
+                {region && owner && region.owner !== player && game.state.countries[player] && (
+                  <div className="build" title={t('war.why')}>
+                    {atWar(game.state, player, region.owner) ? (
+                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); flash(t('war.peaceMade', { name: owner.name })); }}>
+                        {t('war.peace', { name: owner.name })}
+                      </button>
+                    ) : (
+                      <button className="danger" data-testid="declare-war" onClick={() => { game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(t('war.declared', { name: owner.name })); }}>
+                        {t('war.declare', { name: owner.name })}
+                      </button>
+                    )}
                   </div>
                 )}
               </>
