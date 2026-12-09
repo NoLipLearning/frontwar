@@ -150,6 +150,19 @@ export function App() {
       const holder = baseHolder(game.state, game.land.state, p);
       mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130] });
     }
+    // Airfields, each on the largest province of its state, with the aircraft based there.
+    const planesAt = new Map<string, number>();
+    for (const id of sortedIds(game.state.wings)) {
+      const wing = game.state.wings[id]!;
+      planesAt.set(wing.base, (planesAt.get(wing.base) ?? 0) + wing.planes);
+    }
+    for (const id of sortedIds(game.state.airfields)) {
+      const provinces = game.land.provincesOfState[id] ?? [];
+      if (provinces.length === 0) continue;
+      const heart = provinces.reduce((best, p) => (loaded.world.provinces[p - 1]!.area > loaded.world.provinces[best - 1]!.area ? p : best));
+      const owner = game.state.states[id]?.owner;
+      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: loaded.world.countries.find((c) => c.id === owner)?.colour ?? [90, 110, 130] });
+    }
   }
   const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
   const battles = game.land ? currentBattles(game.state, game.land) : [];
@@ -238,7 +251,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} />
           </aside>
         )}
 

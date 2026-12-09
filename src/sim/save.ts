@@ -71,6 +71,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.ports = Object.keys(old.navalBases).map(Number).sort((a: number, b: number) => a - b);
     return old;
   },
+  // 9 -> 10: airfields and air wings. Old saves have none.
+  9: (old) => {
+    Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

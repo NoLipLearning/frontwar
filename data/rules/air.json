@@ -1,0 +1,20 @@
+{
+  "note": "Balance numbers for the air war. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. Aircraft are whole types with no part designer.",
+  "maxWingsPerCountry": 80,
+  "wingSize": 100,
+  "planesPerAirfieldLevel": 200,
+  "maxAirfieldLevel": 10,
+  "reinforceDailyMilli": 20,
+  "planes": {
+    "fighter": { "airAttack": 10, "support": 0, "rangeKm": 600, "missions": ["superiority"] },
+    "close_support": { "airAttack": 1, "support": 10, "rangeKm": 600, "missions": ["support"] },
+    "bomber": { "airAttack": 2, "support": 4, "rangeKm": 1500, "missions": ["support"] }
+  },
+  "combat": {
+    "planesLostPer1000Attack": 2,
+    "supportMilliPer1000Points": 100,
+    "maxSupportMilli": 250
+  },
+  "rangeNote": "Range is measured from the middle of the wing's home state to the middle of the target state. Fighters of 1936 could fight about 300 km from their field and back; 600 km here allows for the size of states.",
+  "combatNote": "Each day, wings of countries at war over the same state fight. A side loses 2 aircraft for every 1,000 points of enemy air attack (aircraft times the type's air attack), at least 1. Ground support adds 10% to a side's strength in land battles in that state for every 1,000 support points, up to 25%, cut down by the enemy's share of air attack over the state."
+}

@@ -26,6 +26,21 @@
 //    formations come from data/history/formations_1936.csv; the rest are infantry.
 //    Formations are spread over a country's states in proportion to industry.
 //
+// 6. Air forces. A country's starting aircraft is, in order of preference: a first-line total
+//    dated 1935 or later in air_forces_1936.csv; the first aircraft figure in
+//    armed_forces_1936.csv; an older first-line total; or, where only air personnel is known,
+//    one aircraft for every 9 men (Japan's ratio; an estimate). Poland's and Czechoslovakia's
+//    totals are from 1939 and 1938, the nearest on record.
+//    Roles on record are folded into the game's three types: fighters; bombers (bomber,
+//    transport bomber, torpedo bomber, naval); close support (dive bomber, attack, army
+//    co-operation, reconnaissance). Where the record gives squadrons and not aircraft, the
+//    shares of squadrons are used. A part the record leaves open goes to the types it does not
+//    count. Every country with no roles on record is split 35% fighters, 30% close support, 35% bombers: an estimate near
+//    the average of the countries that do have a split. Aircraft are grouped in wings of 100.
+//    Airfields come from airfields_1936.csv, each in the state where it lies, and a country's
+//    wings go to its fields by role where the record gives one. A country with no airfield on
+//    record gets one in its capital's state and its most industrial states (an estimate).
+//
 // Countries with no figure in data/history get one Workshop and are marked as
 // placeholders in the output.
 
@@ -50,6 +65,10 @@ const MAX_ASSUMED_FORMATIONS = 30;
 const MIN_ESTIMATED_CONVOYS = 3;         // least given to a country with a port but no merchant fleet on record
 const GRT_PER_CONVOY = 25_000;           // merchant tonnage one convoy stands for
 const HEAVY_SHARE_OF_CRUISERS = 1 / 3;   // where the source does not split cruisers into heavy and light
+const MEN_PER_AIRCRAFT = 9;               // where only air personnel is on record (Japan: 9,122 men, 1,025 aircraft)
+const AIR_SHARES = [['fighter', 0.35], ['close_support', 0.3], ['bomber', 0.35]]; // where no split by role is on record
+const AIR_ROLE_TO_TYPE = { fighter: 'fighter', bomber: 'bomber', transport_bomber: 'bomber', torpedo_bomber: 'bomber', naval: 'bomber', dive_bomber: 'close_support', attack: 'close_support', army_cooperation: 'close_support', reconnaissance: 'close_support' };
+const AIRCRAFT_PER_AIRFIELD = 400;       // one starting airfield for this many aircraft
 const BASE_MAX_DISTANCE_PX = 60;         // a naval base further than this from any coast province is left out
 
 function readCsv(name) {
@@ -337,6 +356,111 @@ for (const c of sharers) {
   c.convoyBasis = 'estimate';
 }
 
+// Air forces and airfields.
+const airRules = JSON.parse(readFileSync(join(ROOT, 'data', 'rules', 'air.json'), 'utf8'));
+const airRows = readCsv('air_forces_1936.csv').filter((r) => r.basis === 'first_line');
+const aircraft = new Map();
+// 1. A first-line total dated 1935 or later.
+for (const row of airRows) {
+  if (row.role === 'all' && row.aircraft && row.date >= '1935' && !aircraft.has(row.country_id)) aircraft.set(row.country_id, { planes: Number(row.aircraft), basis: `${row.source_id} (${row.date})` });
+}
+// 2. The first aircraft figure in the armed forces file.
+const airMen = new Map();
+for (const row of readCsv('armed_forces_1936.csv')) {
+  if (row.branch !== 'air' && row.branch !== 'navy_air') continue;
+  if (row.measure === 'aircraft' && !aircraft.has(row.country_id)) aircraft.set(row.country_id, { planes: Number(row.value), basis: `${row.source_id} (${row.date})` });
+  if (row.measure === 'personnel') airMen.set(row.country_id, (airMen.get(row.country_id) ?? 0) + Number(row.value));
+}
+// 3. An older first-line total. 4. Air personnel.
+for (const row of airRows) {
+  if (row.role === 'all' && row.aircraft && !aircraft.has(row.country_id)) aircraft.set(row.country_id, { planes: Number(row.aircraft), basis: `${row.source_id} (${row.date})` });
+}
+for (const [id, men] of airMen) if (!aircraft.has(id)) aircraft.set(id, { planes: Math.round(men / MEN_PER_AIRCRAFT), basis: 'estimate from air personnel' });
+// Roles on record, folded into the game's three types. Aircraft counts are preferred to squadron counts.
+const roleWeights = new Map();
+for (const measure of ['aircraft', 'squadrons']) {
+  for (const row of airRows) {
+    const type = AIR_ROLE_TO_TYPE[row.role];
+    if (!type || !row[measure]) continue;
+    const mine = roleWeights.get(row.country_id) ?? { measure, total: 0, byType: {} };
+    if (mine.measure !== measure) continue;
+    roleWeights.set(row.country_id, mine);
+    mine.byType[type] = (mine.byType[type] ?? 0) + Number(row[measure]);
+  }
+  // The whole the roles are a part of: the sum of the rows, or the squadron total where the source gives one.
+  for (const [id, mine] of roleWeights) {
+    if (mine.measure !== measure || mine.total > 0) continue;
+    const whole = airRows.find((r) => r.country_id === id && r.role === 'all' && r[measure] && measure === 'squadrons');
+    mine.total = Math.max(whole ? Number(whole[measure]) : 0, Object.values(mine.byType).reduce((a, b) => a + b, 0));
+  }
+}
+/** A country's aircraft by type: the shares on record, and the default split for any part the record leaves open. */
+function splitByRole(id, planes) {
+  const mine = roleWeights.get(id);
+  const known = mine ? Object.values(mine.byType).reduce((a, b) => a + b, 0) : 0;
+  const open = mine ? (mine.total - known) / mine.total : 1;
+  // The open part goes to the types the record does not count, or to all three when it counts every one.
+  const unlisted = AIR_SHARES.filter(([type]) => !mine?.byType[type]);
+  const pool = unlisted.length > 0 ? unlisted : AIR_SHARES;
+  const poolSum = pool.reduce((sum, [, share]) => sum + share, 0);
+  return AIR_SHARES.map(([type]) => {
+    const openShare = (pool.find(([t]) => t === type)?.[1] ?? 0) / poolSum;
+    return [type, Math.round(planes * ((mine ? (mine.byType[type] ?? 0) / mine.total : 0) + open * openShare))];
+  });
+}
+const stateOfProvince = new Map(world.provinces.map((p) => [p.id, p.state]));
+// Airfields on record, each in the state of the nearest province of its country (or of whoever holds that ground).
+const knownFields = new Map(); // state -> { names, roles }
+for (const row of readCsv('airfields_1936.csv')) {
+  // On its own country's ground where that country is on the map; a point far from it is a mistake in the record and is left out.
+  const own = world.provinces.filter((p) => ownerOfState.get(p.state) === row.country_id);
+  const at = own.length > 0 ? nearest(own, row.lon, row.lat) : nearest(world.provinces, row.lon, row.lat);
+  if (!at) { console.warn(`  Airfield left out: ${row.airfield_1936}`); continue; }
+  const entry = knownFields.get(at.state) ?? { names: [], roles: [] };
+  knownFields.set(at.state, entry);
+  entry.names.push(row.airfield_1936);
+  entry.roles.push(AIR_ROLE_TO_TYPE[row.role] ?? '');
+}
+const airfields = [];
+const wings = [];
+for (const country of countries) {
+  const mine = states.filter((s) => s.owner === country.id).sort((a, b) => (b.workshops + b.arsenals) - (a.workshops + a.arsenals) || (a.id < b.id ? -1 : 1));
+  if (mine.length === 0) continue;
+  const force = aircraft.get(country.id);
+  const planes = force?.planes ?? 0;
+  let fields = mine.filter((s) => knownFields.has(s.id)).map((s) => s.id).sort();
+  const recorded = fields.length > 0;
+  if (!recorded) {
+    // No airfield on record: the capital's state, then the most industrial states.
+    const capitalState = stateOfProvince.get(country.capital);
+    if (capitalState && mine.some((s) => s.id === capitalState)) fields.push(capitalState);
+    for (const s of mine) {
+      if (fields.length >= Math.max(1, Math.ceil(planes / AIRCRAFT_PER_AIRFIELD))) break;
+      if (!fields.includes(s.id)) fields.push(s.id);
+    }
+  }
+  if (fields.length === 0) continue;
+  // Wings by type, each to the emptiest field, and for preference one the record gives that role.
+  const perField = fields.map(() => 0);
+  for (const [type, count] of splitByRole(country.id, planes)) {
+    let left = count;
+    while (left > 0) {
+      const size = Math.min(airRules.wingSize, left);
+      // A last handful of aircraft joins no wing: fewer than a quarter of a wing is left in store.
+      if (size < airRules.wingSize / 4) break;
+      const suited = fields.map((id, i) => i).filter((i) => knownFields.get(fields[i])?.roles.includes(type));
+      const pool = suited.length > 0 ? suited : fields.map((id, i) => i);
+      const pick = pool.reduce((best, i) => (perField[i] < perField[best] ? i : best));
+      wings.push({ owner: country.id, type, planes: size, base: fields[pick] });
+      perField[pick] += size;
+      left -= size;
+    }
+  }
+  fields.forEach((id, i) => airfields.push({ state: id, level: Math.min(airRules.maxAirfieldLevel, Math.ceil(perField[i] / airRules.planesPerAirfieldLevel) + 1), names: knownFields.get(id)?.names ?? [], basis: recorded ? 'airfields_1936.csv' : 'estimate' }));
+  if (force) { country.aircraft = planes; country.aircraftBasis = force.basis; country.aircraftRoles = roleWeights.has(country.id) ? `on record (${roleWeights.get(country.id).measure})` : 'estimate'; }
+}
+airfields.sort((a, b) => (a.state < b.state ? -1 : 1));
+
 const out = {
   note: 'Generated by tools/build-scenario.mjs from data/history. Do not edit by hand.',
   start: '1936-01-01',
@@ -352,10 +476,13 @@ const out = {
   navalBases,
   ports,
   fleets,
+  airfields,
+  wings,
 };
 mkdirSync(join(ROOT, 'public', 'scenario'), { recursive: true });
 writeFileSync(join(ROOT, 'public', 'scenario', '1936.json'), JSON.stringify(out));
 const known = countries.filter((c) => c.populationThousands && c.incomePerPersonUsd);
+console.log(`Air: ${wings.length} wings on ${airfields.length} airfields.`);
 console.log(`Scenario: ${countries.length} countries (${known.length} from historical figures), ${states.length} states, ${units.length} formations.`);
 for (const id of ['USA', 'DEU', 'GBR', 'SUN', 'FRA', 'JPN', 'ITA', 'POL', 'CSK']) {
   const c = countries.find((x) => x.id === id);

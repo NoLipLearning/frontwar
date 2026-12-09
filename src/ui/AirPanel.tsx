@@ -1,0 +1,108 @@
+import { airfieldCapacity, airfieldLoad, currentAirBattles, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { t, type TextKey } from './lang/en';
+import { AIR_RULES } from './useGame';
+
+interface Props {
+  state: GameState;
+  player: string;
+  issue: (command: Command) => CommandResult;
+  land: LandData | undefined;
+  stateName: (id: string) => string;
+  /** The state picked on the map, or '' when none is. Missions are flown over it. */
+  target: string;
+  /** The 1936 airfields on record in each state. */
+  airfieldNames: Record<string, string[]>;
+}
+
+export function wingStatus(wing: WingState, stateName: (id: string) => string): string {
+  return wing.mission === 'rest' ? t('air.resting', { base: stateName(wing.base) }) : t(`air.flying.${wing.mission}` as TextKey, { target: stateName(wing.target), base: stateName(wing.base) });
+}
+
+/** The country's aircraft by type, its airfields, and its wings with the mission each is flying. */
+export function AirPanel({ state, player, issue, land, stateName, target, airfieldNames }: Props) {
+  const wings = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === player);
+  const totals = planeTotals(state, player);
+  const fields = sortedIds(state.airfields).filter((id) => state.states[id]?.owner === player);
+  const battles = currentAirBattles(state, AIR_RULES).filter((b) => b.sides.some((s) => s.country === player));
+  const inRange = (wing: WingState) => !!land && target !== '' && withinKm(land, wing.base, target, AIR_RULES.planes[wing.type]?.rangeKm ?? 0);
+  const fly = (wing: WingState, mission: Mission) => issue({ type: 'wing.mission', country: player, wing: wing.id, mission, target: mission === 'rest' ? '' : target });
+  const reach = wings.filter((w) => w.planes > 0 && inRange(w));
+  return (
+    <div data-testid="air">
+      <table className="ledger">
+        <tbody>
+          {Object.keys(AIR_RULES.planes).map((id) => (
+            <tr key={id} title={t(`plane.${id}.why` as TextKey, { range: AIR_RULES.planes[id]!.rangeKm })}>
+              <th>{t(`plane.${id}.many` as TextKey)}</th>
+              <td data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString('en')}</td>
+            </tr>
+          ))}
+          <tr title={t('air.inStoreWhy', { percent: AIR_RULES.reinforceDailyMilli / 10 })}>
+            <th>{t('air.inStore')}</th>
+            <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString('en')}</td>
+          </tr>
+        </tbody>
+      </table>
+      {battles.map((b) => (
+        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack })}>
+          {t('air.battle', { place: stateName(b.state), lost: b.sides.find((s) => s.country === player)?.losses ?? 0, downed: b.sides.filter((s) => s.country !== player).reduce((n, s) => n + s.losses, 0) })}
+        </p>
+      ))}
+      <h2>{t('air.airfields')}</h2>
+      <ul className="queue">
+        {fields.map((id) => (
+          <li key={id} className="queue-head" title={t('air.airfieldWhy', { per: AIR_RULES.planesPerAirfieldLevel })}>
+            <span>
+              {stateName(id)}
+              <small className="muted" data-testid="airfield-names"> {airfieldNames[id] ? airfieldNames[id]!.join(', ') : t('air.airfieldAssumed')}</small>
+            </span>
+            <span className="muted">{t('air.airfieldLoad', { level: state.airfields[id]!, load: airfieldLoad(state, id), room: airfieldCapacity(state, AIR_RULES, id) })}</span>
+          </li>
+        ))}
+      </ul>
+      <h2>{t('air.wings')}</h2>
+      {wings.length === 0 && <p className="muted">{t('air.none')}</p>}
+      {wings.length > 0 && (
+        <div className="build">
+          <p className="muted" data-testid="air-target">{target === '' ? t('air.pickState') : t('air.target', { place: stateName(target), n: reach.length })}</p>
+          <button
+            disabled={reach.length === 0}
+            onClick={() => { for (const w of reach) fly(w, AIR_RULES.planes[w.type]!.missions[0]!); }}
+            data-testid="air-send-all"
+          >
+            {t('air.sendAll')}
+          </button>
+          <button onClick={() => { for (const w of wings) if (w.mission !== 'rest') fly(w, 'rest'); }} data-testid="air-rest-all">{t('air.restAll')}</button>
+        </div>
+      )}
+      <ul className="queue">
+        {wings.map((wing) => (
+          <li key={wing.id} data-testid="wing">
+            <div className="queue-head">
+              <strong>{t('air.wingName', { type: t(`plane.${wing.type}` as TextKey), n: Number(wing.id.slice(1)) })}</strong>
+              <span className={wing.planes < wing.size ? 'bad' : 'muted'}>{t('air.strength', { planes: wing.planes, size: wing.size })}</span>
+            </div>
+            <p data-testid="wing-status">{wingStatus(wing, stateName)}</p>
+            <div className="build">
+              {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
+                <button key={mission} disabled={!inRange(wing)} title={target === '' ? t('air.pickState') : inRange(wing) ? '' : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
+                  {t(`air.mission.${mission}` as TextKey)}
+                </button>
+              ))}
+              <button disabled={wing.mission === 'rest'} onClick={() => fly(wing, 'rest')}>{t('air.rest')}</button>
+              <label className="play-as">
+                {t('air.moveTo')}
+                <select value={wing.base} onChange={(e) => issue({ type: 'wing.rebase', country: player, wing: wing.id, base: e.target.value })} data-testid="wing-base">
+                  {fields.map((id) => (
+                    <option key={id} value={id} disabled={id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id)}>{stateName(id)}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">{t('air.note')}</p>
+    </div>
+  );
+}

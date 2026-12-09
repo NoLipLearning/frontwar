@@ -1,4 +1,4 @@
-import { planArmyOrders, planEconomyOrders, planFleetOrders } from './ai';
+import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders } from './ai';
 import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
@@ -62,13 +62,17 @@ export class GameSession {
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planEconomyOrders(this.state, country, arsenals)) this.issue(command);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
-          if (this.land && this.state.wars.length === 0) for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
+          if (this.land && this.state.wars.length === 0) {
+            for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
+            for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
+          }
         }
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);
           for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
+          for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
         }
       }
       const due = this.pending.filter((c) => c.hour === hour);

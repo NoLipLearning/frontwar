@@ -7,9 +7,10 @@
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
+import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
 import type { ProvinceId } from './world';
 
-export const STATE_VERSION = 9;
+export const STATE_VERSION = 10;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -82,6 +83,12 @@ export interface GameState {
   navalBases: Record<number, number>;
   /** Provinces with a port, naval or commercial, in number order. Supplies cross the sea between ports. */
   ports: ProvinceId[];
+  /** Airfields: state to level. An airfield belongs to whoever owns the state. */
+  airfields: Record<StateId, number>;
+  /** Air wings keyed by ID. Capped per country by the air rules. */
+  wings: Record<WingId, WingState>;
+  /** The number given to the last wing created. IDs are never reused. */
+  nextWingId: number;
 }
 
 export interface NewGameOptions {
@@ -93,6 +100,8 @@ export interface NewGameOptions {
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
   fleets?: ReadonlyArray<StartingFleet>;
+  airfields?: ReadonlyArray<{ state: StateId; level: number }>;
+  wings?: ReadonlyArray<StartingWing>;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
@@ -105,7 +114,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [] };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
@@ -120,6 +129,17 @@ export function createInitialState(options: NewGameOptions): GameState {
     state.nextFleetId += 1;
     const id = fleetId(state.nextFleetId);
     state.fleets[id] = newFleet(id, f.owner, f.base, f.ships);
+  }
+  for (const a of options.airfields ?? []) {
+    if (!states[a.state]) throw new Error(`An airfield is in unknown state ${a.state}`);
+    state.airfields[a.state] = a.level;
+  }
+  for (const w of options.wings ?? []) {
+    if (!countries[w.owner]) throw new Error(`An air wing belongs to unknown country ${w.owner}`);
+    if (state.airfields[w.base] === undefined) throw new Error(`An air wing of ${w.owner} starts in ${w.base}, which has no airfield`);
+    state.nextWingId += 1;
+    const id = wingId(state.nextWingId);
+    state.wings[id] = newWing(id, w.owner, w.type, w.planes, w.base);
   }
   return state;
 }

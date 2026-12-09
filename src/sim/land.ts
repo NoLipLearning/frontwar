@@ -1,4 +1,5 @@
 import { MILLI, type CountryId, type GameState } from './state';
+import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
@@ -120,10 +121,15 @@ export interface LandData {
   seaKm: number[][];
   /** Navy rules. Without them fleets cannot sail. */
   navy?: NavyRules;
+  /** The middle of each state, by state number, in hundredths of a degree. */
+  stateLon: number[];
+  stateLat: number[];
+  /** Air rules. Without them nothing flies. */
+  air?: AirRules;
 }
 
-export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy };
+export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules): LandData {
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -140,6 +146,12 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
   land.stateIds = Object.keys(land.provincesOfState).sort();
   land.stateIds.forEach((id, i) => { land.stateIndex[id] = i; });
   land.stateNeighbours = land.stateIds.map(() => []);
+  land.stateLon = land.stateIds.map(() => 0);
+  land.stateLat = land.stateIds.map(() => 0);
+  for (const s of world.states) {
+    land.stateLon[land.stateIndex[s.id]!] = s.lon ?? 0;
+    land.stateLat[land.stateIndex[s.id]!] = s.lat ?? 0;
+  }
   for (const p of world.provinces) {
     const a = land.stateIndex[p.state]!;
     for (const n of p.neighbours) {
@@ -540,8 +552,10 @@ export interface BattleSide {
   engaged: UnitId[];
   /** Formations waiting because the front is full. */
   reserve: UnitId[];
-  /** Total strength after terrain and rivers. */
+  /** Total strength after terrain, rivers, supply and air support. */
   power: number;
+  /** Air support: what it adds to strength in thousandths, the support points flown, and this side's share of the sky. */
+  air: AirSupport;
   /** Organisation each engaged formation loses this hour, in thousandths. */
   orgLossMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
@@ -570,7 +584,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
 }
 
 function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, orgLossMilli: 0, lines: [] };
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, orgLossMilli: 0, lines: [] };
   let used = 0;
   for (const unit of units) {
     const w = land.rules.formations[unit.formation]?.width ?? 0;
@@ -610,6 +624,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   if (attacks.size === 0) return battles;
   const supply = supplyTable(state, land);
   const combat = land.rules.combat;
+  let flying: Map<string, WingState[]> | undefined;
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
     const defenders = standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner)));
@@ -632,6 +647,18 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       riverMilli: 0,
     }));
     if (attack.engaged.length === 0) continue;
+    if (land.air && Object.keys(state.wings).length > 0) {
+      flying ??= wingsByTarget(state);
+      const overhead = flying.get(land.state[province]!);
+      if (overhead) {
+        const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
+        const a = owners(attack), d = owners(defence);
+        attack.air = airSupport(land.air, overhead, a, d);
+        defence.air = airSupport(land.air, overhead, d, a);
+        attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
+        defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
+      }
+    }
     const loss = (theirs: number, mine: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine))));
     // Defenders with no organisation left cannot hold: they are swept aside this hour.
     defence.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(attack.power, defence.power);

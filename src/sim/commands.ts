@@ -1,5 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
+import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
 import type { ProvinceId, SeaId } from './world';
@@ -28,7 +29,11 @@ export type Command =
   /** Send a fleet to another naval base its country holds. It sails there by the shortest way and enters port. */
   | { type: 'fleet.rebase'; country: CountryId; fleet: FleetId; base: ProvinceId }
   /** Put to sea along `path`: each sea zone must touch the one before it. The fleet stays in the last one. An empty path halts it. */
-  | { type: 'fleet.sail'; country: CountryId; fleet: FleetId; path: SeaId[] };
+  | { type: 'fleet.sail'; country: CountryId; fleet: FleetId; path: SeaId[] }
+  /** Give an air wing a mission over a state within its range, or rest it (target ''). */
+  | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
+  /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -142,6 +147,26 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       }
       return { ok: true };
     }
+    case 'wing.mission': {
+      const wing = state.wings[command.wing];
+      if (!wing || wing.owner !== command.country) return { ok: false, reason: 'No such air wing' };
+      if (!land?.air) return { ok: false, reason: 'The map is not loaded' };
+      if (command.mission === 'rest') return command.target === '' ? { ok: true } : { ok: false, reason: 'A resting wing has no target' };
+      const rule = land.air.planes[wing.type];
+      if (!rule || !rule.missions.includes(command.mission)) return { ok: false, reason: 'This kind of aircraft cannot fly that mission' };
+      if (land.stateIndex[command.target] === undefined) return { ok: false, reason: 'No such state' };
+      if (!withinKm(land, wing.base, command.target, rule.rangeKm)) return { ok: false, reason: 'That is out of range of the wing\'s airfield' };
+      return { ok: true };
+    }
+    case 'wing.rebase': {
+      const wing = state.wings[command.wing];
+      if (!wing || wing.owner !== command.country) return { ok: false, reason: 'No such air wing' };
+      if (!land?.air) return { ok: false, reason: 'The map is not loaded' };
+      if (wing.base === command.base) return { ok: false, reason: 'The wing is already there' };
+      if (state.airfields[command.base] === undefined || state.states[command.base]?.owner !== command.country) return { ok: false, reason: 'Your country holds no airfield there' };
+      if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
+      return { ok: true };
+    }
   }
 }
 
@@ -221,6 +246,20 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       fleet.path = [...command.path];
       fleet.progressMilli = 0;
       fleet.dockAt = 0;
+      break;
+    }
+    case 'wing.mission': {
+      const wing = state.wings[command.wing]!;
+      wing.mission = command.mission;
+      wing.target = command.target;
+      break;
+    }
+    case 'wing.rebase': {
+      // The wing lands at its new field and rests until it is given a mission from there.
+      const wing = state.wings[command.wing]!;
+      wing.base = command.base;
+      wing.mission = 'rest';
+      wing.target = '';
       break;
     }
   }

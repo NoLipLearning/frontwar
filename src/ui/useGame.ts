@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import rulesJson from '../../data/rules/economy.json';
+import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
@@ -8,6 +9,7 @@ import {
   buildLandData,
   createInitialState,
   loadGame,
+  type AirRules,
   saveGame,
   type Command,
   type CommandResult,
@@ -30,6 +32,7 @@ export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 export const RULES = rulesJson as unknown as EconomyRules;
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
+export const AIR_RULES = airJson as unknown as AirRules;
 export const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
 
 interface Scenario {
@@ -39,6 +42,8 @@ interface Scenario {
   navalBases?: { province: number; name: string; level: number }[];
   fleets?: NewGameOptions['fleets'];
   ports?: { province: number; name: string }[];
+  airfields?: { state: string; level: number; names?: string[] }[];
+  wings?: NewGameOptions['wings'];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -50,6 +55,8 @@ function newState(scenario: Scenario | null): GameState {
     navalBases: scenario?.navalBases ?? [],
     ports: scenario?.ports ?? [],
     fleets: scenario?.fleets ?? [],
+    airfields: scenario?.airfields ?? [],
+    wings: scenario?.wings ?? [],
   });
 }
 
@@ -134,7 +141,7 @@ export function useGame() {
 
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
-    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES);
+    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES);
     sessionRef.current!.land = landRef.current;
     redraw();
   }, []);
@@ -145,5 +152,7 @@ export function useGame() {
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
-  return { baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
+  const airfieldNames: Record<string, string[]> = {};
+  for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
+  return { airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
 }

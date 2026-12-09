@@ -1,3 +1,4 @@
+import { withinKm } from './air';
 import type { Command } from './commands';
 import { arsenalTotals } from './economy';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
@@ -157,6 +158,52 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     }
     const path = target ? findSeaPath(land, fleet.sea, target) : null;
     if (path && path.length > 0) commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path });
+  }
+  return commands;
+}
+
+/**
+ * The computer's handling of air wings.
+ * - At peace, every wing rests.
+ * - At war, each wing flies over the busiest state within its range where its country's formations
+ *   and the enemy's are in contact: fighters for air superiority, the rest in support of the army.
+ */
+export function planAirOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const rules = land.air;
+  if (!rules) return [];
+  const mine = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country);
+  if (mine.length === 0) return [];
+  const commands: Command[] = [];
+  const enemies = sortedIds(state.countries).filter((other) => atWar(state, country, other));
+  if (enemies.length === 0) {
+    for (const wing of mine) if (wing.mission !== 'rest') commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
+    return commands;
+  }
+  const own = land.stateIds.map(() => 0), hostile = land.stateIds.map(() => 0);
+  for (const id of Object.keys(state.units)) {
+    const unit = state.units[id]!;
+    const at = land.stateIndex[land.state[unit.province]!]!;
+    if (unit.owner === country) own[at]!++;
+    else if (enemies.includes(unit.owner)) hostile[at]!++;
+  }
+  // States where the two armies touch, busiest first.
+  const fronts: { id: string; score: number }[] = [];
+  land.stateIds.forEach((id, i) => {
+    if (own[i] === 0 && hostile[i] === 0) return;
+    const near = land.stateNeighbours[i]!;
+    const contact = (own[i]! > 0 && (hostile[i]! > 0 || near.some((n) => hostile[n]! > 0))) || (hostile[i]! > 0 && near.some((n) => own[n]! > 0));
+    if (contact) fronts.push({ id, score: own[i]! + hostile[i]! });
+  });
+  fronts.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  for (const wing of mine) {
+    const rule = rules.planes[wing.type];
+    const mission = rule?.missions[0];
+    const front = rule && mission && wing.planes > 0 ? fronts.find((f) => withinKm(land, wing.base, f.id, rule.rangeKm)) : undefined;
+    if (front && mission) {
+      if (wing.mission !== mission || wing.target !== front.id) commands.push({ type: 'wing.mission', country, wing: wing.id, mission, target: front.id });
+    } else if (wing.mission !== 'rest') {
+      commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
+    }
   }
   return commands;
 }
