@@ -2,35 +2,17 @@ country_id,branch,measure,value,date,source_id,is_estimate,note
 USA,army,personnel,151765,1936,PRESS_AYB_1936,no,138835 men + 12930 officers (regular army)
 USA,air,personnel,16847,1936,PRESS_AYB_1936,no,Army Air Corps
 USA,navy_air,personnel,13574,1936,PRESS_AYB_1936,no,Naval aviation
-USA,navy,battleships,15,1936-05-01,PRESS_AYB_1936,yes,OCR read 'lS'; 15 is the treaty-era figure
-USA,navy,aircraft_carriers,4,1936-05-01,PRESS_AYB_1936,no,plus 3 building
-USA,navy,cruisers,25,1936-05-01,PRESS_AYB_1936,no,first-line; plus 12 building
-USA,navy,destroyers,199,1936-05-01,PRESS_AYB_1936,no,plus 52 building
-USA,navy,submarines,11,1936-05-01,PRESS_AYB_1936,no,first-line only; plus 12 building
 SUN,all,personnel,1300000,1936,PRESS_AYB_1936,yes,"army, navy and air force combined; League could not verify"
-SUN,navy,battleships,4,1936,PRESS_AYB_1936,no,
-SUN,navy,cruisers,7,1936,PRESS_AYB_1936,no,
-SUN,navy,destroyers,35,1936,PRESS_AYB_1936,no,includes minelayers
-SUN,navy,submarines,26,1936,PRESS_AYB_1936,no,plus 12 building; widely thought an undercount
 DEU,army,personnel,550000,1936,PRESS_AYB_1936,yes,from unofficial publications; Germany published no figures
 DEU,army,personnel,600000,1936-12,PRESS_AYB_1936_DEC,yes,Dec 1936 press summary of the Year-Book; OCR doubtful
 DEU,army,personnel,530000,1936-04,SPECTATOR_1936,yes,"plus 30000 armed police, 40000 artillery, 200000 labour corps (press estimate)"
 DEU,air,aircraft,2000,1936-04,SPECTATOR_1936,yes,writer's rough estimate; April 1935: 1630 (1000 first line)
-DEU,navy,battleships,6,1936,PRESS_AYB_1936,no,includes old battleships and panzerschiffe; plus 2 building
-DEU,navy,cruisers,6,1936,PRESS_AYB_1936,no,plus 3 building
-DEU,navy,destroyers,13,1936,PRESS_AYB_1936,no,destroyers and torpedo boats; plus 16 building
-DEU,navy,submarines,20,1936,PRESS_AYB_1936,no,plus 16 building
 DEU,navy,personnel,34000,1935,SPECTATOR_1936,yes,
 FRA,army,personnel,642875,1935,PRESS_AYB_1936,no,homeland and colonies
 FRA,army,personnel,740000,1936-12,PRESS_AYB_1936_DEC,yes,Dec 1936 press summary of the Year-Book
 FRA,air,aircraft,1605,1936,PRESS_AYB_1936,no,"1210 homeland + 395 overseas, war types; plus 681 in schools"
 ITA,army,personnel,527606,1936,PRESS_AYB_1936,no,"502582 men + 25024 officers, mainland and overseas"
 ITA,air,aircraft,1861,1934-06-30,PRESS_AYB_1936,no,
-ITA,navy,battleships,4,1936,PRESS_AYB_1936,no,plus 2 building
-ITA,navy,aircraft_carriers,1,1936,PRESS_AYB_1936,no,seaplane carrier
-ITA,navy,cruisers,23,1936,PRESS_AYB_1936,no,plus 2 building
-ITA,navy,destroyers,103,1936,PRESS_AYB_1936,no,"scouts, destroyers and torpedo boats; plus 15 building"
-ITA,navy,submarines,62,1936,PRESS_AYB_1936,no,plus 16 building
 JPN,army,personnel,237608,1936,PRESS_AYB_1936,no,average daily effectives: 223511 men + 14097 officers
 JPN,air,personnel,9122,1936,PRESS_AYB_1936,no,
 JPN,air,aircraft,1025,1935,PRESS_AYB_1936,no,excluding trainers
@@ -38,3 +20,46 @@ GBR,army,personnel,196000,1936-12,PRESS_AYB_1936_DEC,yes,OCR doubtful; regular a
 GBR,air,aircraft,1430,1935-04,SPECTATOR_1936,yes,"OCR '1,43t'"
 FRA,air,aircraft,2286,1935-04,SPECTATOR_1936,yes,press count incl. reserves
 ITA,air,aircraft,1507,1935-04,SPECTATOR_1936,yes,
+SUN,army,personnel,1300000,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+SUN,army,reserves,15680000,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+DEU,army,personnel,600000,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+DEU,army,reserves,6100000,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+AUT,army,personnel,30000,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army; Treaty of St Germain limit
+AUT,army,reserves,1520000,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+FRA,army,personnel,684000,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+FRA,army,reserves,6365963,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+GBR,army,personnel,228362,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+GBR,army,reserves,396612,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+ITA,army,personnel,437368,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+ITA,army,reserves,7562632,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+POL,army,personnel,325456,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+POL,army,reserves,1721579,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+BEL,army,personnel,67848,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+BEL,army,reserves,600000,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+CHE,army,personnel,494,c.1936,FORWARD_MARCH_C1936,yes,"regular (peacetime) army; Switzerland is a militia, almost all strength is reserves"
+CHE,army,reserves,629600,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+HUN,army,personnel,35000,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army; Treaty of Trianon limit
+HUN,army,reserves,35000,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+JPN,army,personnel,248000,c.1936,FORWARD_MARCH_C1936,yes,regular (peacetime) army
+JPN,army,reserves,2062000,c.1936,FORWARD_MARCH_C1936,yes,trained reserves
+BGR,army,mobilisable,56000,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+GRC,army,mobilisable,583450,c.1936,FORWARD_MARCH_C1936,yes,inferred from the Balkan total; table interrupted the text
+YUG,army,mobilisable,1696629,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+ROU,army,mobilisable,1900827,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+TUR,army,mobilisable,665800,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+DNK,army,mobilisable,74900,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+NOR,army,mobilisable,330100,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+SWE,army,mobilisable,1028500,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+PRT,army,mobilisable,660000,c.1936,FORWARD_MARCH_C1936,yes,available for immediate mobilisation
+ESP,army,mobilisable,2312872,c.1936,FORWARD_MARCH_C1936,yes,before the civil war
+SUN,air,aircraft,4000,c.1936,FORWARD_MARCH_C1936,yes,"all military aircraft incl. reserves, rough estimate"
+DEU,air,aircraft,2500,c.1936,FORWARD_MARCH_C1936,yes,"all military aircraft incl. reserves, rough estimate; given as 2000-3000; goal 6000 by 1937"
+FRA,air,aircraft,4600,c.1936,FORWARD_MARCH_C1936,yes,"all military aircraft incl. reserves, rough estimate"
+GBR,air,aircraft,3600,c.1936,FORWARD_MARCH_C1936,yes,"all military aircraft incl. reserves, rough estimate"
+ITA,air,aircraft,2500,c.1936,FORWARD_MARCH_C1936,yes,"all military aircraft incl. reserves, rough estimate"
+JPN,air,aircraft,3000,c.1936,FORWARD_MARCH_C1936,yes,"all military aircraft incl. reserves, rough estimate"
+SUN,army,reserves,7000000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption; OCR doubtful
+ITA,army,reserves,5800000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
+DEU,army,reserves,1400000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
+FRA,army,reserves,1008000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
+GBR,army,reserves,500000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
