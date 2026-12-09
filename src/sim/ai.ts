@@ -9,7 +9,8 @@ import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
 import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
-import { formationRule } from './formations';
+import { equippedMilli, formationRule } from './formations';
+import { MILLI } from './state';
 
 /**
  * The computer's handling of armies. It only ever produces commands, the same ones a
@@ -110,6 +111,41 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   return commands;
 }
 
+/**
+ * Keeps a country's lines in step with what its standard division is made of (`needs`: pieces of
+ * each kind in one division). New Arsenals go to the kind it has the fewest divisions' worth of;
+ * with none new, one Arsenal a month moves there from the kind it has far more of. Without this
+ * a country piles up rifles while its new divisions wait for ever for their guns.
+ */
+function balanceLines(own: GameState['countries'][string], country: CountryId, spare: number, needs: Record<string, number>, maxLines: number): Command[] {
+  const kinds = Object.keys(needs).filter((k) => needs[k]! > 0).sort();
+  if (kinds.length === 0) return [];
+  const worth = (kind: string) => Math.floor(((own.stockpile[kind] ?? 0) * MILLI) / needs[kind]!);
+  const lineOf = (kind: string) => own.production.findIndex((l) => l.equipment === kind);
+  let scarce = kinds[0]!;
+  for (const kind of kinds) if (worth(kind) < worth(scarce)) scarce = kind;
+  const index = lineOf(scarce);
+  const room = own.production.length < maxLines;
+  if (spare > 0) {
+    if (index >= 0) return [{ type: 'production.setArsenals', country, index, arsenals: own.production[index]!.arsenals + spare }];
+    if (room) return [{ type: 'production.addLine', country, equipment: scarce }, { type: 'production.setArsenals', country, index: own.production.length, arsenals: spare }];
+    return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + spare }];
+  }
+  if (index < 0 && !room) return [];
+  let donor = -1, donorWorth = 0;
+  for (const kind of kinds) {
+    const line = lineOf(kind);
+    if (kind === scarce || line < 0 || own.production[line]!.arsenals < 1) continue;
+    // The richest kind gives; of two as rich, the line with more Arsenals.
+    if (donor < 0 || worth(kind) > donorWorth || (worth(kind) === donorWorth && own.production[line]!.arsenals > own.production[donor]!.arsenals)) { donor = line; donorWorth = worth(kind); }
+  }
+  if (donor < 0 || donorWorth < 2 * worth(scarce) + 2 * MILLI) return [];
+  const commands: Command[] = [{ type: 'production.setArsenals', country, index: donor, arsenals: own.production[donor]!.arsenals - 1 }];
+  if (index >= 0) commands.push({ type: 'production.setArsenals', country, index, arsenals: own.production[index]!.arsenals + 1 });
+  else commands.push({ type: 'production.addLine', country, equipment: scarce }, { type: 'production.setArsenals', country, index: own.production.length, arsenals: 1 });
+  return commands;
+}
+
 /** Arsenals a country needs before the computer spares some for atomic bombs. */
 const ATOMIC_MIN_ARSENALS = 20;
 /** Share of its Arsenals, in thousandths, the computer puts on atomic bombs. */
@@ -122,7 +158,7 @@ const ATOMIC_ARSENAL_SHARE_MILLI = 100;
  * - A country that has researched a weapon needing research (the atomic bomb) and has the industry
  *   to spare moves a tenth of its first line's Arsenals onto making it.
  */
-export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state), rules?: EconomyRules): Command[] {
+export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state), rules?: EconomyRules, needs?: Record<string, number>): Command[] {
   const own = state.countries[country];
   const total = arsenals[country] ?? 0;
   if (!own || total === 0) return [];
@@ -138,9 +174,14 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
     }
     return commands;
   }
-  // New Arsenals join the first line; nothing else moves, so the other lines keep their efficiency.
   const used = own.production.reduce((n, l) => n + l.arsenals, 0);
-  if (used < total) return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + total - used }];
+  if (needs) {
+    const balance = balanceLines(own, country, total - used, needs, rules?.maxProductionLines ?? 99);
+    if (balance.length > 0) return balance;
+  } else if (used < total) {
+    // New Arsenals join the first line; nothing else moves, so the other lines keep their efficiency.
+    return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + total - used }];
+  }
   if (rules && total >= ATOMIC_MIN_ARSENALS && own.production.length < rules.maxProductionLines) {
     for (const id of Object.keys(rules.equipment).sort()) {
       const needs = rules.equipment[id]!.requires;
@@ -231,13 +272,48 @@ const TRAINING_AT_WAR = 2;
  * divisions in training at its capital while it has the men. At peace it trains nothing, so
  * a quiet world does not fill up with formations on the way to 2100.
  */
-export function planTrainingOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+export function planTrainingOrders(state: GameState, land: LandData, country: CountryId, round: { factories?: number; army?: number } = {}): Command[] {
   const own = state.countries[country];
-  if (!own || own.capital === 0 || own.training.length >= TRAINING_AT_WAR) return [];
-  if (!state.wars.some((w) => w.split('|').includes(country))) return [];
+  if (!own || own.capital === 0) return [];
+  const ai = land.rules.training.ai;
+  const war = state.wars.some((w) => w.split('|').includes(country));
   const rule = formationRule(state, land, 'infantry');
-  if (!rule || own.manpower < rule.men * 2) return [];
-  return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count: 1 }];
+  if (!rule) return [];
+  if (!ai) {
+    if (!war || own.training.length >= TRAINING_AT_WAR || own.manpower < rule.men * 2) return [];
+    return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count: 1 }];
+  }
+  // At war a trained division still short of equipment goes to the front as it is.
+  if (war) {
+    for (let i = 0; i < own.training.length; i++) {
+      const order = own.training[i]!;
+      const design = order.daysLeft === 0 ? formationRule(state, land, order.template) : undefined;
+      if (design && equippedMilli(design, order) >= ai.deployEarlyMilli) return [{ type: 'training.deploy', country, index: i }];
+    }
+  }
+  let count = Math.min(land.rules.training.maxPerOrder, (war ? ai.queueAtWar : ai.queueAtPeace) - own.training.length);
+  // Only as many as there is equipment for, after what the divisions already in training still wait for.
+  const waiting: Record<string, number> = {};
+  for (const order of own.training) {
+    const design = formationRule(state, land, order.template);
+    if (design) for (const kind in design.equipment) waiting[kind] = (waiting[kind] ?? 0) + Math.max(0, design.equipment[kind]! - (order.equipment[kind] ?? 0));
+  }
+  for (const kind in rule.equipment) {
+    const need = rule.equipment[kind]!;
+    if (need > 0) count = Math.min(count, Math.floor(((own.stockpile[kind] ?? 0) - (waiting[kind] ?? 0)) / need) - (war ? 1 : 0));
+  }
+  if (war) count = Math.min(count, Math.floor(own.manpower / rule.men) - 1);
+  else {
+    // At peace: only once the world is uneasy enough for its kind of government, never more
+    // divisions than its industry can keep, and never the men it would need in a war.
+    const ideology = state.politics?.[country]?.ideology ?? 'default';
+    if ((state.diplomacy?.alarmMilli ?? 0) < (ai.peaceMinAlarmMilli[ideology] ?? ai.peaceMinAlarmMilli.default ?? 0)) return [];
+    const army = round.army ?? Object.keys(state.units).filter((id) => state.units[id]!.owner === country).length;
+    count = Math.min(count, Math.floor(((round.factories ?? 0) * ai.peaceFormationsPerFactoryMilli) / MILLI) - army - own.training.length);
+    count = Math.min(count, Math.floor((own.recruitable * (MILLI - ai.peaceManpowerReserveMilli)) / (MILLI * rule.men)) - army - own.training.length, Math.floor(own.manpower / rule.men) - 1);
+  }
+  if (count < 1) return [];
+  return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count }];
 }
 
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */

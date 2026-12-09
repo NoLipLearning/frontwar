@@ -166,11 +166,6 @@
     },
     {
       "country": "DEU",
-      "target": "CSK",
-      "notBefore": "1938-09-01"
-    },
-    {
-      "country": "DEU",
       "target": "POL",
       "notBefore": "1939-06-01"
     },

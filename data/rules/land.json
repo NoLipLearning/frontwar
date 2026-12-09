@@ -282,7 +282,16 @@
     "note": "Recruiting. Men are taken from the country's manpower when training starts. Equipment is taken from the stockpile each day, oldest order first. A trained formation with all its equipment takes the field on its own; one short of equipment can be sent out early at the strength its equipment allows.",
     "maxQueue": 40,
     "maxPerOrder": 10,
-    "minDeployMilli": 100
+    "minDeployMilli": 100,
+    "aiNote": "The computer's recruiting, looked at once a month. At peace it arms only once Alarm reaches the level for its kind of government, keeps at most three divisions for every two factories and leaves half its recruitable men uncalled. At war it trains as fast as men and equipment allow and sends out a trained division that has half its equipment.",
+    "ai": {
+      "queueAtWar": 8,
+      "queueAtPeace": 3,
+      "peaceFormationsPerFactoryMilli": 1500,
+      "peaceManpowerReserveMilli": 500,
+      "peaceMinAlarmMilli": { "fascist": 0, "communist": 0, "authoritarian": 300, "democratic": 500, "default": 300 },
+      "deployEarlyMilli": 500
+    }
   },
   "manpower": {
     "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",

@@ -63,6 +63,20 @@ export interface TrainingRules {
   maxPerOrder: number;
   /** A formation sent out early needs at least this share of its equipment, in thousandths. */
   minDeployMilli: number;
+  /** How the computer recruits. Without it, it trains two divisions at a time and only at war. */
+  ai?: {
+    /** Divisions it keeps in training at war and at peace. */
+    queueAtWar: number;
+    queueAtPeace: number;
+    /** At peace its army stops at this many divisions per factory (Workshops and Arsenals), in thousandths. */
+    peaceFormationsPerFactoryMilli: number;
+    /** At peace it leaves this share of its recruitable men uncalled, in thousandths. */
+    peaceManpowerReserveMilli: number;
+    /** Alarm at which a government of each ideology starts to arm at peace (`default` for the rest). */
+    peaceMinAlarmMilli: Record<string, number>;
+    /** At war it sends a trained division out with this share of its equipment, in thousandths. */
+    deployEarlyMilli: number;
+  };
 }
 
 export interface ManpowerRules {
