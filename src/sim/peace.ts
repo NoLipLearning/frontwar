@@ -49,6 +49,10 @@ export interface PeaceRules {
     uprisingReliefMilli: number;
   };
   victory: { dominationMilli: number; defaultEndYear: number };
+  /** A war between computer countries in which neither side holds any of the other's land ends after this many days. */
+  stalemate?: { days: number };
+  /** After a peace that changes nothing, the two sides cannot go to war with each other again for this many days. */
+  truceDays?: number;
 }
 
 /** What a winner can ask for at a peace conference. */
@@ -150,9 +154,14 @@ export function warPairs(state: GameState, attacker: CountryId, target: CountryI
 export function whitePeace(state: GameState, land: LandData | undefined, a: CountryId, b: CountryId): void {
   const sideA = new Set([a, ...puppetsOf(state, a)]);
   const sideB = new Set([b, ...puppetsOf(state, b)]);
+  const truceDays = land?.peace?.truceDays ?? 0;
+  const until = Math.floor(state.hour / 24) + truceDays;
   state.wars = state.wars.filter((key) => {
     const [x, y] = key.split('|') as [string, string];
-    return !((sideA.has(x) && sideB.has(y)) || (sideB.has(x) && sideA.has(y)));
+    const ended = (sideA.has(x) && sideB.has(y)) || (sideB.has(x) && sideA.has(y));
+    // The peace holds for a while: neither may attack the other again before the truce runs out.
+    if (ended && truceDays > 0 && state.diplomacy) (state.diplomacy.truces ??= {})[key] = until;
+    return !ended;
   });
   if (!land) return;
   for (const p of Object.keys(state.control)) {
@@ -160,6 +169,23 @@ export function whitePeace(state: GameState, land: LandData | undefined, a: Coun
     const owner = state.states[land.state[Number(p)] ?? '']?.owner ?? '';
     if ((sideA.has(holder) && sideB.has(owner)) || (sideB.has(holder) && sideA.has(owner))) delete state.control[Number(p)];
   }
+}
+
+/**
+ * The wars in which ground has changed hands: war keys between countries (a puppet counts as
+ * its overlord) where one side holds land of the other.
+ */
+export function warsWithGroundHeld(state: GameState, land: LandData): Set<string> {
+  const held = new Set<string>();
+  const top = (c: CountryId) => state.countries[c]?.overlord || c;
+  for (const p in state.control) {
+    const holder = state.control[Number(p)]!;
+    const owner = state.states[land.state[Number(p)] ?? '']?.owner;
+    if (owner === undefined || owner === holder) continue;
+    const a = top(holder), b = top(owner);
+    if (a !== b) held.add(warKey(a, b));
+  }
+  return held;
 }
 
 /** The conference deciding a country's fate, if one is sitting. */

@@ -1,4 +1,4 @@
-import { arsenalTotals, type EconomyRules } from './economy';
+import type { EconomyRules } from './economy';
 import { formationRule } from './formations';
 import type { LandData } from './land';
 import { MILLI, type GameState } from './state';
@@ -59,8 +59,9 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
 
   const arsenalsUsed: Record<string, number> = {};
   for (const id in state.countries) arsenalsUsed[id] = state.countries[id]!.production.reduce((n, l) => n + l.arsenals, 0);
-  // What a country can use: its own, and a share of those in states it occupies.
-  const arsenalsOwned = arsenalTotals(state);
+  // The most a country can have at work: its own Arsenals and those in states it occupies. Who may use
+  // an occupied Arsenal changes during a day and lines are trimmed the next, so both are allowed here.
+  const arsenalsOwned: Record<string, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
     if (!state.countries[s.owner]) alarm('unknown-country', `state ${id} belongs to ${s.owner}, which does not exist`);
@@ -68,6 +69,9 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (s.workshops + s.arsenals > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals} factories in ${s.slots} slots`);
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
+    arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
+    const occupier = state.occupation[id]?.occupier;
+    if (occupier && occupier !== s.owner) arsenalsOwned[occupier] = (arsenalsOwned[occupier] ?? 0) + s.arsenals;
   }
   for (const id in arsenalsUsed) {
     if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but has ${arsenalsOwned[id] ?? 0}`);

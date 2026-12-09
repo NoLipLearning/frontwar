@@ -8,9 +8,11 @@ import {
   dateFromHour,
   hourOfYear,
   loadGame,
+  planPeaceOrders,
   saveGame,
   standings,
   surrenderTable,
+  warsWithGroundHeld,
   workshopTotals,
   type AirRules,
   type EconomyRules,
@@ -294,5 +296,48 @@ describe('saves', () => {
     const a = run(), b = run();
     expect(a.state.peaceLog.map((l) => l.loser)).toEqual(['AUT']);
     expect(a.print).toBe(b.print);
+  });
+});
+
+describe('the computer and wars that go nowhere', () => {
+  const everyone = new Set<string>(scenario.countries.map((c: { id: string }) => c.id));
+  const offer = [{ type: 'diplomacy.makePeace', country: 'DEU', target: 'GBR' }];
+
+  it('ends a war that has lasted the stalemate time with no ground taken, and no other', () => {
+    const { state } = setup();
+    const days = peace.stalemate!.days;
+    state.wars = ['DEU|GBR'];
+    state.diplomacy.warSince = { 'DEU|GBR': 0 };
+    state.hour = (days - 1) * day;
+    expect(planPeaceOrders(state, land, 'DEU', everyone, warsWithGroundHeld(state, land))).toEqual([]);
+    state.hour = days * day;
+    expect(planPeaceOrders(state, land, 'DEU', everyone, warsWithGroundHeld(state, land))).toEqual(offer);
+    // One offer for each war: the second-named country leaves it to the first.
+    expect(planPeaceOrders(state, land, 'GBR', everyone, warsWithGroundHeld(state, land))).toEqual([]);
+    // Never with a player.
+    expect(planPeaceOrders(state, land, 'DEU', new Set(['DEU']), warsWithGroundHeld(state, land))).toEqual([]);
+    // Not while one side stands on the other's land.
+    state.control[land.provincesOfState[statesOf(state, 'GBR')[0]!]![0]!] = 'DEU';
+    expect(planPeaceOrders(state, land, 'DEU', everyone, warsWithGroundHeld(state, land))).toEqual([]);
+  });
+
+  it('a peace is followed by a truce: no new war between the two until it runs out', () => {
+    const { state, session } = setup();
+    state.wars = ['DEU|GBR'];
+    expect(session.issue({ type: 'diplomacy.makePeace', country: 'DEU', target: 'GBR' })).toEqual({ ok: true });
+    session.advance(day);
+    expect(state.wars).toEqual([]);
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' })).toEqual({ ok: false, reason: 'A truce holds with that country' });
+    state.hour += peace.truceDays! * day;
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' })).toEqual({ ok: true });
+  });
+
+  it('makes that peace in a game the computer plays', () => {
+    const { state, session } = setup();
+    session.aiCountries = [...everyone].sort();
+    state.wars = ['BOL|PRY'];
+    state.diplomacy.warSince = { 'BOL|PRY': -peace.stalemate!.days };
+    session.advance(31 * day);
+    expect(state.wars).toEqual([]);
   });
 });

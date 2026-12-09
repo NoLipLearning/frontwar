@@ -316,6 +316,27 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
   return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count }];
 }
 
+/**
+ * The computer's peace offers, once a month. A war that has run for the rules' stalemate time
+ * with neither side holding any of the other's land ends in a peace that changes nothing.
+ * Only wars between two computer countries end this way: a player decides for themselves.
+ * `held` is `warsWithGroundHeld`, worked out once for the whole round.
+ */
+export function planPeaceOrders(state: GameState, land: LandData, country: CountryId, computer: ReadonlySet<CountryId>, held: ReadonlySet<string>): Command[] {
+  const days = land.peace?.stalemate?.days, since = state.diplomacy?.warSince;
+  if (!days || !since || state.countries[country]?.overlord !== '') return [];
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  const commands: Command[] = [];
+  for (const key of state.wars) {
+    // The first-named country of each war speaks for it, so an offer is made once.
+    const [first, other] = key.split('|') as [string, string];
+    if (first !== country || !computer.has(other) || state.countries[other]?.overlord !== '') continue;
+    if (day - (since[key] ?? day) < days || held.has(key)) continue;
+    commands.push({ type: 'diplomacy.makePeace', country, target: other });
+  }
+  return commands;
+}
+
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */
 const FLEET_SEARCH_ZONES = 4;
 

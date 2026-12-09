@@ -9,7 +9,7 @@ import { researchSlots, startResearch, stopResearch, techIndex, techStatus } fro
 import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
-import { applyPoliticsCommand, canDeclareWar, declareWar, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
+import { applyPoliticsCommand, canDeclareWar, declareWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerEvent, decisionCheck, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
@@ -220,6 +220,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (rules.politics && state.politics[command.country]) return canDeclareWar(state, rules.politics, command.country, command.target);
       if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to declare war on' };
       if (atWar(state, command.country, command.target)) return { ok: false, reason: 'Already at war' };
+      if (underTruce(state, command.country, command.target)) return { ok: false, reason: 'A truce holds with that country' };
       if (country.overlord !== '') return { ok: false, reason: 'A puppet goes to war only with its overlord' };
       if (state.countries[command.target]!.overlord === command.country) return { ok: false, reason: 'That country is your puppet' };
       if (conferenceFor(state, command.target) || conferenceFor(state, command.country)) return { ok: false, reason: 'A peace conference is deciding that country\'s fate' };
