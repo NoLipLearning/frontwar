@@ -35,7 +35,7 @@ export interface ResearchRules {
   branches: string[];
   techs: TechRule[];
   start: { all: string[]; countries: Record<CountryId, string[]> };
-  ai: { branchOrder: string[]; paths: Record<CountryId, Record<string, string>> };
+  ai: { branchOrder: string[]; paths: Record<CountryId, Record<string, string>>; priority?: Record<CountryId, string[]> };
 }
 
 export interface ResearchProject {

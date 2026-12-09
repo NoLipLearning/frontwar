@@ -51,6 +51,10 @@
     },
     "bomber": {
       "costMilli": 34000
+    },
+    "atomic_bomb": {
+      "costMilli": 1500000,
+      "requires": "atomic_bomb"
     }
   },
   "resources": {

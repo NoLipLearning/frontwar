@@ -81,6 +81,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     for (const id of Object.keys(old.countries)) old.countries[id].research = { active: [], done: [], partial: {}, bonus: {} };
     return old;
   },
+  // 11 -> 12: atomic strikes are kept on record. Old saves have none.
+  11: (old) => {
+    old.atomicStrikes = [];
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

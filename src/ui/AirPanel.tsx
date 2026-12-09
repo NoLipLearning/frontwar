@@ -1,4 +1,4 @@
-import { airfieldCapacity, airfieldLoad, currentAirBattles, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 
@@ -27,6 +27,10 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const inRange = (wing: WingState) => !!land && target !== '' && withinKm(land, wing.base, target, AIR_RULES.planes[wing.type]?.rangeKm ?? 0);
   const fly = (wing: WingState, mission: Mission) => issue({ type: 'wing.mission', country: player, wing: wing.id, mission, target: mission === 'rest' ? '' : target });
   const reach = wings.filter((w) => w.planes > 0 && inRange(w));
+  const atomic = AIR_RULES.atomic;
+  const bombs = atomic ? state.countries[player]?.stockpile[atomic.equipment] ?? 0 : 0;
+  const strikes = (state.atomicStrikes ?? []).filter((s) => s.country === player || s.victim === player).slice(-5).reverse();
+  const countryName = (id: string) => state.countries[id]?.name ?? id;
   return (
     <div data-testid="air">
       <table className="ledger">
@@ -41,8 +45,23 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
             <th>{t('air.inStore')}</th>
             <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString('en')}</td>
           </tr>
+          {atomic && (bombs > 0 || strikes.length > 0) && (
+            <tr title={t('air.atomicStockWhy')}>
+              <th>{t('air.atomicStock')}</th>
+              <td data-testid="atomic-stock">{bombs.toLocaleString('en')}</td>
+            </tr>
+          )}
         </tbody>
       </table>
+      {strikes.length > 0 && (
+        <>
+          <h2>{t('air.atomicRecord')}</h2>
+          {strikes.map((s) => {
+            const values = { when: formatDate(dateFromHour(s.hour)), who: countryName(s.country), victim: countryName(s.victim), place: stateName(s.state) };
+            return <p key={`${s.hour}-${s.state}`} className={s.victim === player ? 'bad' : ''} data-testid="atomic-strike">{t(s.hit ? 'air.atomicHit' : 'air.atomicStopped', values)}</p>;
+          })}
+        </>
+      )}
       {battles.map((b) => (
         <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack })}>
           {t('air.battle', { place: stateName(b.state), lost: b.sides.find((s) => s.country === player)?.losses ?? 0, downed: b.sides.filter((s) => s.country !== player).reduce((n, s) => n + s.losses, 0) })}
@@ -90,6 +109,21 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
                 </button>
               ))}
               <button disabled={wing.mission === 'rest'} onClick={() => fly(wing, 'rest')}>{t('air.rest')}</button>
+              {atomic && land && bombs > 0 && atomic.carriers.includes(wing.type) && (() => {
+                const why = target === '' ? t('air.pickState') : checkAtomicStrike(state, land, player, wing.id, target);
+                const chance = why === '' ? atomicInterceptMilli(state, land, player, wing, target) / 10 : 0;
+                return (
+                  <button
+                    className="danger"
+                    disabled={why !== ''}
+                    title={why !== '' ? why : t('air.atomicWhy', { destroy: atomic.destroyMilli / 10, infra: atomic.infrastructureLost, field: atomic.airfieldLost, strength: atomic.strengthLossMilli / 10, chance })}
+                    onClick={() => issue({ type: 'wing.atomicStrike', country: player, wing: wing.id, target })}
+                    data-testid="wing-atomic"
+                  >
+                    {t('air.atomicDrop')}
+                  </button>
+                );
+              })()}
               <label className="play-as">
                 {t('air.moveTo')}
                 <select value={wing.base} onChange={(e) => issue({ type: 'wing.rebase', country: player, wing: wing.id, base: e.target.value })} data-testid="wing-base">

@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
@@ -35,6 +35,8 @@ export type Command =
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
   | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Send a bomber wing to drop an atomic bomb from the country's stock on an enemy state within its range. */
+  | { type: 'wing.atomicStrike'; country: CountryId; wing: WingId; target: StateId }
   /** Work on a technology in a research slot. With no slot it takes a free one; naming a busy slot replaces its project, which keeps the work done. */
   | { type: 'research.start'; country: CountryId; tech: string; slot?: number }
   /** Take a technology out of its slot. The work done is kept for later. */
@@ -90,6 +92,9 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       return { ok: true };
     case 'production.addLine':
       if (!rules.equipment[command.equipment]) return { ok: false, reason: 'Unknown equipment' };
+      if (rules.equipment[command.equipment]!.requires && !country.research.done.includes(rules.equipment[command.equipment]!.requires!)) {
+        return { ok: false, reason: 'Research it first' };
+      }
       if (country.production.length >= rules.maxProductionLines) return { ok: false, reason: 'No room for another production line' };
       return { ok: true };
     case 'production.setArsenals': {
@@ -171,6 +176,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (state.airfields[command.base] === undefined || state.states[command.base]?.owner !== command.country) return { ok: false, reason: 'Your country holds no airfield there' };
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
+    }
+    case 'wing.atomicStrike': {
+      if (!land) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkAtomicStrike(state, land, command.country, command.wing, command.target);
+      return why === '' ? { ok: true } : { ok: false, reason: why };
     }
     case 'research.start': {
       const research = rules.research;
@@ -286,6 +296,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.target = '';
       break;
     }
+    case 'wing.atomicStrike':
+      atomicStrike(state, land!, command.country, command.wing, command.target);
+      break;
     case 'research.start':
       startResearch(state, rules.research!, command.country, command.tech, command.slot ?? country.research.active.length);
       break;

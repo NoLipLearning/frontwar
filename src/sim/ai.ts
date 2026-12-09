@@ -1,6 +1,6 @@
-import { withinKm } from './air';
+import { checkAtomicStrike, withinKm } from './air';
 import type { Command } from './commands';
-import { arsenalTotals } from './economy';
+import { arsenalTotals, type EconomyRules } from './economy';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
 import { sortedIds, type CountryId, type GameState } from './state';
@@ -84,18 +84,65 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   return commands;
 }
 
+/** Arsenals a country needs before the computer spares some for atomic bombs. */
+const ATOMIC_MIN_ARSENALS = 20;
+/** Share of its Arsenals, in thousandths, the computer puts on atomic bombs. */
+const ATOMIC_ARSENAL_SHARE_MILLI = 100;
+
 /**
- * The computer's handling of industry, for now only this: Arsenals that make nothing
- * are put to work on infantry equipment, so its armies can be rebuilt.
+ * The computer's handling of industry, for now only this:
+ * - Arsenals that make nothing are put to work on infantry equipment, so its armies can be rebuilt.
+ * - A country that has researched a weapon needing research (the atomic bomb) and has the industry
+ *   to spare moves a tenth of its first line's Arsenals onto making it.
  */
-export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state)): Command[] {
+export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state), rules?: EconomyRules): Command[] {
   const own = state.countries[country];
   const total = arsenals[country] ?? 0;
-  if (!own || total === 0 || own.production.length > 0) return [];
-  return [
-    { type: 'production.addLine', country, equipment: 'infantry_kit' },
-    { type: 'production.setArsenals', country, index: 0, arsenals: total },
-  ];
+  if (!own || total === 0) return [];
+  if (own.production.length === 0) {
+    return [
+      { type: 'production.addLine', country, equipment: 'infantry_kit' },
+      { type: 'production.setArsenals', country, index: 0, arsenals: total },
+    ];
+  }
+  const commands: Command[] = [];
+  if (rules && total >= ATOMIC_MIN_ARSENALS && own.production.length < rules.maxProductionLines) {
+    for (const id of Object.keys(rules.equipment).sort()) {
+      const needs = rules.equipment[id]!.requires;
+      if (!needs || !own.research.done.includes(needs) || own.production.some((l) => l.equipment === id)) continue;
+      const first = own.production[0]!;
+      const share = Math.floor((total * ATOMIC_ARSENAL_SHARE_MILLI) / 1000);
+      if (share <= 0 || first.arsenals < share) break;
+      const index = own.production.length;
+      commands.push({ type: 'production.setArsenals', country, index: 0, arsenals: first.arsenals - share });
+      commands.push({ type: 'production.addLine', country, equipment: id });
+      commands.push({ type: 'production.setArsenals', country, index, arsenals: share });
+      break;
+    }
+  }
+  return commands;
+}
+
+/**
+ * The computer's atomic strikes: with a bomb in store, at war, it sends the first carrier wing
+ * in range against the enemy state with the most industry (Arsenals count double). One a day.
+ */
+export function planAtomicOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const atomic = land.air?.atomic;
+  if (!atomic || (state.countries[country]?.stockpile[atomic.equipment] ?? 0) < 1) return [];
+  const enemies = sortedIds(state.countries).filter((other) => other !== country && atWar(state, country, other));
+  if (enemies.length === 0) return [];
+  const targets = sortedIds(state.states)
+    .map((id) => state.states[id]!)
+    .filter((s) => enemies.includes(s.owner) && s.workshops + s.arsenals > 0)
+    .sort((a, b) => b.workshops + 2 * b.arsenals - (a.workshops + 2 * a.arsenals) || (a.id < b.id ? -1 : 1));
+  const carriers = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country && atomic.carriers.includes(w.type) && w.planes >= atomic.minPlanes);
+  for (const target of targets) {
+    for (const wing of carriers) {
+      if (checkAtomicStrike(state, land, country, wing.id, target.id) === '') return [{ type: 'wing.atomicStrike', country, wing: wing.id, target: target.id }];
+    }
+  }
+  return [];
 }
 
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */
@@ -222,7 +269,12 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
   const wanted = rules.ai.paths[country] ?? {};
   const firstPath = (group: string) => rules.techs.find((t) => t.path?.group === group)?.path?.name ?? '';
   const commands: Command[] = [];
-  for (const tech of availableTechs(state, rules, country)) {
+  // Technologies the rules ask this country to put first, in their order, then the rest.
+  const first = rules.ai.priority?.[country] ?? [];
+  const rank = (id: string) => (first.includes(id) ? first.indexOf(id) : first.length);
+  const options = availableTechs(state, rules, country);
+  if (first.length > 0) options.sort((a, b) => rank(a.id) - rank(b.id));
+  for (const tech of options) {
     if (commands.length >= free) break;
     if (tech.path) {
       const group = tech.path.group;
