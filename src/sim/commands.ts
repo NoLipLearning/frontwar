@@ -33,7 +33,13 @@ export type Command =
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
-  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Set the levels of the intelligence bureau and of counter-intelligence, each 0 to 5. */
+  | { type: 'intel.budget'; country: CountryId; bureau: number; counter: number }
+  /** Concentrate the bureau on one other country, or on none (''). */
+  | { type: 'intel.focus'; country: CountryId; target: CountryId }
+  /** Start breaking another country's codes, or stop (''). Work done on an earlier target is lost. */
+  | { type: 'intel.decrypt'; country: CountryId; target: CountryId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -167,6 +173,24 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
     }
+    case 'intel.budget': {
+      if (!land?.intel) return { ok: false, reason: 'The map is not loaded' };
+      const max = land.intel.maxLevel;
+      const fine = (n: number) => Number.isInteger(n) && n >= 0 && n <= max;
+      if (!fine(command.bureau) || !fine(command.counter)) return { ok: false, reason: `Levels go from 0 to ${max}` };
+      return { ok: true };
+    }
+    case 'intel.focus':
+      if (command.target === '') return { ok: true };
+      if (command.target === command.country || !state.countries[command.target]) return { ok: false, reason: 'Pick another country' };
+      return { ok: true };
+    case 'intel.decrypt':
+      if (command.target === '') return { ok: true };
+      if (command.target === command.country || !state.countries[command.target]) return { ok: false, reason: 'Pick another country' };
+      if (country.intelBureau <= 0) return { ok: false, reason: 'Code-breaking needs an intelligence bureau' };
+      if ((country.codesBroken[command.target] ?? 0) > 0) return { ok: false, reason: 'Their codes are already being read' };
+      if (country.decryptTarget === command.target) return { ok: false, reason: 'The bureau is already working on them' };
+      return { ok: true };
   }
 }
 
@@ -260,6 +284,21 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.base = command.base;
       wing.mission = 'rest';
       wing.target = '';
+      break;
+    }
+    case 'intel.budget': {
+      const country = state.countries[command.country]!;
+      country.intelBureau = command.bureau;
+      country.intelCounter = command.counter;
+      break;
+    }
+    case 'intel.focus':
+      state.countries[command.country]!.intelFocus = command.target;
+      break;
+    case 'intel.decrypt': {
+      const country = state.countries[command.country]!;
+      country.decryptTarget = command.target;
+      country.decryptMilli = 0;
       break;
     }
   }

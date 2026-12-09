@@ -90,7 +90,7 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 .build button { flex: 1; font-size: 0.85rem; white-space: nowrap; }
 .legend { right: 378px; }
 .map-zoom { right: 330px; }
-.tabs { display: flex; gap: 4px; margin: 10px 0 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 6px; }
 .tabs button { flex: 1; font-size: 0.85rem; }
 .ledger.plain tr:nth-child(3) td { font-weight: 400; border-top: none; }
 .queue-head.small { font-size: 0.78rem; margin-top: 4px; }
@@ -120,3 +120,7 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 button.danger { border-color: #a3382e; color: #ffb4a8; }
 button.danger:hover { background: #5a1f19; }
 [data-testid="navy"] .ledger th::first-letter { text-transform: uppercase; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { padding: 0 7px; }
+.intel-table tbody tr { cursor: pointer; }
+.intel-table tbody tr.picked td { background: #2c3644; }

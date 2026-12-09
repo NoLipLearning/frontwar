@@ -20,6 +20,7 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `capitals_1936.csv` | country | capital in 1936 (period name) with coordinates |
 | `commercial_ports_1936.csv` | port | main commercial ports of 1936 (168), period name and coordinates; military bases are in `naval_bases_1936.csv` |
 | `naval_bases_1936.csv` | naval base | main dockyards, naval bases and fleet anchorages with coordinates (approximate, for placing on the map) |
+| `intelligence_1936.csv` | country | intelligence bureau and counter-intelligence ratings (0 to 5) at the start, and codes already being read with the date they change. These are game ratings judged from the record, not measured figures; countries not listed start with none |
 
 Conventions:
 
@@ -83,6 +84,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `WIKI_IJNAS` | Wikipedia, "Imperial Japanese Navy Air Service" (after Evans and Peattie, *Kaigun*, 1997, p.334). | https://en.wikipedia.org/wiki/Imperial_Japanese_Navy_Air_Service | CC BY-SA 4.0 (facts only taken) | End-1937 Navy totals |
 | `WIKI_REGIA` | Wikipedia, "Regia Aeronautica" (after Neulen 2000). | https://en.wikipedia.org/wiki/Regia_Aeronautica | CC BY-SA 4.0 (facts only taken) | East Africa deployment 1935-36 |
 | `GEN` | General historical record (status of territories on 1 January 1936; naval base locations; capital and port choices, airfields marked GEN and their approximate coordinates, and a few coordinates Natural Earth lacks (Tetuan, Dunkirk, La Guaira); British, French and Japanese capital ships and carriers). | | | Statuses are simplified for the game and should be reviewed with the map work. |
+| `WIKI_BIURO` | Wikipedia, "Cipher Bureau (Poland)". | https://en.wikipedia.org/wiki/Cipher_Bureau_(Poland) | CC BY-SA; facts only, cited | Enigma broken December 1932; two extra rotors 15 December 1938. |
+| `WIKI_WW2_CRYPTO` | Wikipedia, "World War II cryptography". | https://en.wikipedia.org/wiki/World_War_II_cryptography | CC BY-SA; facts only, cited | Overview of each country's code-breaking services. |
 
 ## Cross-checks done
 
