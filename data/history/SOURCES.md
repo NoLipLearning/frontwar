@@ -19,6 +19,8 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `airfields_1936.csv` | airfield | main military airfields and air headquarters with role; `coord_basis` says whether the point is the airfield itself (approximate) or the nearest town |
 | `capitals_1936.csv` | country | capital in 1936 (period name) with coordinates |
 | `commercial_ports_1936.csv` | port | main commercial ports of 1936 (168), period name and coordinates; military bases are in `naval_bases_1936.csv` |
+| `politics_1936.csv` | country | government type on 1 January 1936 (democratic, fascist, communist, authoritarian), head of state, head of government, ruling party, support for each ideology (%), stability and war support (%), the three starting laws, next general election. See "Politics and treaties" below |
+| `treaties_1936.csv` | treaty or war | factions, defence pacts and wars in force on 1 January 1936, with date signed |
 | `naval_bases_1936.csv` | naval base | main dockyards, naval bases and fleet anchorages with coordinates (approximate, for placing on the map) |
 
 Conventions:
@@ -49,6 +51,29 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `XSM` | Spanish Morocco |
 | `XBE` | All British dominions and colonies together (only in `merchant_fleet_1936.csv`; not a country) |
 | `XOT` | All other countries together (only in `merchant_fleet_1936.csv`; not a country) |
+
+## Politics and treaties
+
+Leaders in office on 1 January 1936 were read from the Wikipedia list "List of state leaders in 1936"
+(https://en.wikipedia.org/wiki/List_of_state_leaders_in_1936, read via a mirror in December 2026) and
+checked against general histories; January changes are noted in the row (Laval resigned 22 January;
+George V died 20 January). Government type is FrontWar's own classification: "authoritarian" covers
+monarchies, military regimes and one-party states without a mass ideology (Poland's Sanation, Turkey,
+Portugal's Estado Novo, Japan's military-led cabinets). Support figures, stability and war support are
+FrontWar's own estimates from the last elections before 1936 and the known strength of each movement
+(e.g. Rex 11.5% in Belgium in May 1936, the Sudeten German Party's 1935 vote, the Popular Front's 1936
+wins): they are game values, not polls, and are marked as such. Starting laws follow each country's
+1936 service law (universal male conscription on the Continent, volunteers in Britain, the dominions
+and the United States; armies limited by treaty in Austria, Hungary and Bulgaria) and trade regime
+(Germany's 1934 New Plan, Italy's autarky after the 1935 sanctions, the Soviet foreign-trade monopoly).
+
+Treaties: Franco-Polish alliance (1921), Franco-Czechoslovak alliance (1924), Franco-Soviet and
+Czechoslovak-Soviet mutual assistance treaties (1935), Little Entente (1920-21), Balkan Pact (1934),
+Polish-Romanian alliance (1921), Estonian-Latvian alliance (1923), Anglo-Portuguese alliance (1386).
+Left out on purpose: the Locarno guarantees (renounced by Germany in March 1936 and never acted on),
+the Italo-Albanian Tirana treaties (Italy invaded Albania in 1939 regardless), non-aggression pacts
+(no game effect yet), the Baltic Entente of 1934 (consultation only). The British Commonwealth is
+started as a faction because all four dominions declared war beside Britain in 1939; Ireland is not in it.
 
 ## Sources
 

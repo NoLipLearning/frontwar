@@ -4,6 +4,7 @@ import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } f
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
 import type { ProvinceId, SeaId } from './world';
+import { applyPoliticsCommand, canDeclareWar, declareWar, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -22,7 +23,10 @@ export type Command =
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
   | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
   | { type: 'unit.stop'; country: CountryId; unit: UnitId }
-  /** Open war at once. Justification, Alarm and allies arrive with the politics milestone. */
+  /**
+   * Declare war. With politics loaded it needs a war goal (see `diplomacy.justify`) and calls in
+   * factions, pacts and guarantors on both sides; without politics it opens a plain war at once.
+   */
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** Ends a war where it stands; each side keeps the ground it holds. A placeholder for peace deals. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
@@ -33,7 +37,9 @@ export type Command =
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
-  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Laws, advisors, war goals, guarantees and factions: see src/sim/politics.ts. */
+  | PoliticsCommand;
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -48,6 +54,7 @@ export type CommandResult = { ok: true } | { ok: false; reason: string };
 export function validateCommand(state: GameState, command: Command, rules: EconomyRules, land?: LandData): CommandResult {
   const country = state.countries[command.country];
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
+  if (isPoliticsCommand(command)) return validatePoliticsCommand(state, rules.politics, command);
   switch (command.type) {
     case 'country.spendMandate':
       if (!Number.isInteger(command.amountMilli) || command.amountMilli <= 0) {
@@ -118,6 +125,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       return { ok: true };
     }
     case 'diplomacy.declareWar':
+      if (rules.politics && state.politics[command.country]) return canDeclareWar(state, rules.politics, command.country, command.target);
       if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to declare war on' };
       if (atWar(state, command.country, command.target)) return { ok: false, reason: 'Already at war' };
       return { ok: true };
@@ -175,6 +183,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   const result = validateCommand(state, command, rules, land);
   if (!result.ok) return result;
   const country = state.countries[command.country]!;
+  if (isPoliticsCommand(command)) {
+    applyPoliticsCommand(state, rules.politics!, command);
+    return { ok: true };
+  }
   switch (command.type) {
     case 'country.spendMandate':
       country.mandateMilli -= command.amountMilli;
@@ -221,8 +233,13 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     }
     case 'diplomacy.declareWar':
+      if (rules.politics && state.politics[command.country]) {
+        declareWar(state, rules.politics, command.country, command.target);
+        break;
+      }
       state.wars.push(warKey(command.country, command.target));
       state.wars.sort();
+      state.diplomacy.warStarters[warKey(command.country, command.target)] = command.country;
       break;
     case 'diplomacy.makePeace': {
       const key = warKey(command.country, command.target);

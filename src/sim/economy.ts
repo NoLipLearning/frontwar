@@ -1,4 +1,5 @@
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { civilianNeedsFor, constructionBonusFor, type PoliticsRules } from './politics';
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
 export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure'] as const;
@@ -27,6 +28,8 @@ export interface EconomyRules {
   equipment: Record<EquipmentId, { costMilli: number }>;
   /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
   resources: Record<ResourceId, { needPerFactoryDailyTonnes: number }>;
+  /** Politics and diplomacy (data/rules/politics.json). Without it, laws have no effect and Mandate is a flat daily sum. */
+  politics?: PoliticsRules;
 }
 
 export type ResourceId = string;
@@ -93,7 +96,11 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
   const country = state.countries[countryId];
   const workshops = (totals ?? workshopTotals(state))[countryId] ?? 0;
   // Round civilian needs up so a tiny economy cannot build with its only Workshop for free.
-  const civilianNeeds = Math.min(workshops, Math.ceil((workshops * rules.civilianNeedsMilli) / MILLI));
+  // The economy law sets the share kept for civilian needs.
+  const needsMilli = (rules.politics && civilianNeedsFor(state, rules.politics, countryId)) ?? rules.civilianNeedsMilli;
+  const civilianNeeds = Math.min(workshops, Math.ceil((workshops * needsMilli) / MILLI));
+  // Trade law and advisors speed construction up or slow it down.
+  const bonusMilli = rules.politics ? constructionBonusFor(state, rules.politics, countryId).totalMilli : 0;
   const available = workshops - civilianNeeds;
   let left = available;
   const projects: LedgerProject[] = [];
@@ -101,7 +108,7 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
     const assigned = Math.min(left, rules.maxWorkshopsPerProject);
     left -= assigned;
     const level = state.states[project.state]?.infrastructure ?? 0;
-    const speedMilli = MILLI + level * rules.infrastructureSpeedBonusMilli;
+    const speedMilli = MILLI + level * rules.infrastructureSpeedBonusMilli + bonusMilli;
     const dailyMilli = Math.floor((assigned * rules.workshopOutputDailyMilli * speedMilli) / MILLI);
     const costMilli = rules.buildings[project.building].costMilli;
     const remaining = costMilli - project.progressMilli;

@@ -1,0 +1,961 @@
+import { HOURS_PER_DAY } from './calendar';
+import { workshopTotals } from './economy';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+
+/**
+ * Politics and diplomacy: governments, Mandate, laws, advisors, Alarm (world tension),
+ * factions, defence pacts, guarantees and justified war goals.
+ *
+ * All of it lives in `GameState.politics` (one entry per country) and `GameState.diplomacy`.
+ * Every number the player sees here comes from a function that also returns its causes
+ * (`Breakdown`), so the interface can explain it in a tooltip.
+ */
+
+export type Ideology = string;
+export const LAW_GROUPS = ['conscription', 'economy', 'trade'] as const;
+export type LawGroup = (typeof LAW_GROUPS)[number];
+
+export interface LawNeeds {
+  /** Only while at war. */
+  atWar?: boolean;
+  /** War support at least this, unless at war (thousandths). */
+  warSupportMilli?: number;
+  /** A democracy at peace also needs this much Alarm (thousandths). */
+  democracyAlarmMilli?: number;
+}
+
+export interface LawRule {
+  id: string;
+  stabilityMilli: number;
+  needs?: LawNeeds;
+  /** Conscription: share of the population that can be called up (thousandths). */
+  recruitableMilli?: number;
+  /** Economy: share of Workshops kept busy with civilian needs (thousandths). */
+  civilianNeedsMilli?: number;
+  /** Trade: change to construction speed (thousandths). */
+  constructionMilli?: number;
+  /** Trade: share of raw materials offered for export, for the trade system (thousandths). */
+  exportMilli?: number;
+}
+
+export interface AdvisorRule {
+  id: string;
+  costMilli: number;
+  mandateDailyMilli?: number;
+  stabilityMilli?: number;
+  warSupportMilli?: number;
+  constructionMilli?: number;
+  /** Change to the time a war goal takes (thousandths; -250 is 25% faster). */
+  justifyDaysMilli?: number;
+  /** Raises the popularity of this ideology each month. */
+  promote?: Ideology;
+}
+
+export interface Ambition {
+  country: CountryId;
+  target: CountryId;
+  /** "YYYY-MM-DD": the computer will not act on it earlier. */
+  notBefore: string;
+  /** Only once the target is already at war with someone. */
+  onlyIfTargetAtWar?: boolean;
+  /** Strength wanted over the target's side, in thousandths. Defaults to the AI rule. */
+  minRatioMilli?: number;
+}
+
+export interface DiplomacyAiRules {
+  affinityMilli: Record<Ideology, Record<Ideology, number>>;
+  acceptFactionAffinityMilli: number;
+  threatenedAcceptAffinityMilli: number;
+  mandateReserveMilli: number;
+  lawAlarmMilli: Record<string, number>;
+  guaranteeMinAlarmMilli: number;
+  guaranteeMinWorkshops: number;
+  factionMinWorkshops: number;
+  factionMinAlarmMilli: number;
+  /** Alarm a country of each ideology waits for before joining a faction. */
+  joinMinAlarmMilli: Record<Ideology, number>;
+  /** "YYYY-MM-DD" before which a country will not found a faction. */
+  factionNotBefore: Record<CountryId, string>;
+  /** "YYYY-MM-DD" before which a country gives no guarantees and joins no faction (isolation). */
+  commitmentsNotBefore: Record<CountryId, string>;
+  strengthRatioMilli: number;
+  factionNames: Record<string, string>;
+  leanings: Record<CountryId, CountryId[]>;
+  ambitions: Ambition[];
+}
+
+/** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
+export interface PoliticsRules {
+  ideologies: Ideology[];
+  mandate: { baseDailyMilli: number; capMilli: number; stabilityPivotMilli: number; lowStabilityLossMilli: number; highStabilityGainMilli: number };
+  stability: { atWarMilli: number; defendingMilli: number; subjectDefaultMilli: number };
+  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number };
+  lawChangeCostMilli: number;
+  laws: Record<LawGroup, LawRule[]>;
+  maxAdvisors: number;
+  advisors: AdvisorRule[];
+  popularity: { promoteMonthlyMilli: number; rulingMonthlyMilli: number; electionWinMilli: number; takeoverMinPopularityMilli: number; takeoverMaxStabilityMilli: number };
+  alarm: { justifyBaseMilli: number; justifyPerTenWorkshopsMilli: number; justifyMaxMilli: number; declareMultiplier: number; declareWithoutGoalMilli: number; warMonthlyMilli: number; decayEveryDays: number; decayMilli: number };
+  justify: { costMilli: number; baseDays: number; daysPerTenWorkshops: number; maxDays: number; maxAtOnce: number; warGoalDays: number; minAlarmMilli: Record<Ideology, number> };
+  guarantee: { costMilli: number; max: number };
+  faction: { createCostMilli: number; maxMembers: number; offerDays: number; maxOffers: number; maxNameLength: number; minAlarmToCreateMilli: Record<Ideology, number> };
+  /** Days between general elections in a democracy. */
+  electionEveryDays?: number;
+  ai?: DiplomacyAiRules;
+}
+
+export interface Justification {
+  target: CountryId;
+  daysLeft: number;
+  totalDays: number;
+}
+
+export interface WarGoal {
+  target: CountryId;
+  /** Last day (days since 1 January 1936) on which it can be used. */
+  untilDay: number;
+}
+
+/** One country's government and home politics. */
+export interface PoliticsState {
+  ideology: Ideology;
+  headOfState: string;
+  headOfGovernment: string;
+  party: string;
+  /** Support for each ideology, in thousandths; adds up to 1000. */
+  popularity: Record<Ideology, number>;
+  /** Stability and war support before laws, advisors and war (thousandths). */
+  stabilityBaseMilli: number;
+  warSupportBaseMilli: number;
+  laws: Record<LawGroup, string>;
+  advisors: string[];
+  /** The country this one answers to (colony, protectorate, satellite), or ''. */
+  overlord: CountryId;
+  /** Day of the next general election, or -1. Only democracies hold them. */
+  nextElectionDay: number;
+  populationThousands: number;
+  justifying: Justification[];
+  warGoals: WarGoal[];
+}
+
+export interface Faction {
+  id: string;
+  name: string;
+  leader: CountryId;
+  /** Members in ID order, the leader included. */
+  members: CountryId[];
+}
+
+/** An invitation into a faction (from its leader) or a request to join (to its leader). */
+export interface Offer {
+  id: number;
+  kind: 'invite' | 'request';
+  from: CountryId;
+  to: CountryId;
+  faction: string;
+  untilDay: number;
+}
+
+export type PoliticalEventKind =
+  | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
+  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor';
+
+/** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
+export interface PoliticalEvent {
+  day: number;
+  kind: PoliticalEventKind;
+  a: CountryId;
+  b: CountryId;
+  /** Extra detail: an ideology, a law, a faction name. */
+  detail: string;
+}
+
+export interface DiplomacyState {
+  /** Alarm: how close the world feels to a general war, in thousandths. */
+  alarmMilli: number;
+  factions: Record<string, Faction>;
+  nextFactionId: number;
+  /** Guarantees as "GUARANTOR>GUARANTEED", sorted. */
+  guarantees: string[];
+  /** Defence pacts as pairs "A|B" (A before B), sorted. */
+  pacts: string[];
+  /** Open offers, oldest first. Capped by the faction rules. */
+  offers: Offer[];
+  nextOfferId: number;
+  /** Who started each war, by war key. Entries leave with the war. */
+  warStarters: Record<string, CountryId>;
+  events: PoliticalEvent[];
+}
+
+export const MAX_EVENTS = 100;
+export const DAYS_PER_MONTH = 30;
+
+export function emptyDiplomacy(alarmMilli = 0): DiplomacyState {
+  return { alarmMilli, factions: {}, nextFactionId: 0, guarantees: [], pacts: [], offers: [], nextOfferId: 0, warStarters: {}, events: [] };
+}
+
+/** What a new game starts with. Built by tools/build-scenario.mjs from data/history. */
+export interface StartingPolitics {
+  country: CountryId;
+  ideology: Ideology;
+  headOfState?: string;
+  headOfGovernment?: string;
+  party?: string;
+  popularity: Record<Ideology, number>;
+  stabilityMilli: number;
+  warSupportMilli: number;
+  laws: Record<LawGroup, string>;
+  overlord?: CountryId;
+  nextElectionDay?: number;
+  populationThousands?: number;
+}
+
+export interface PoliticsSetup {
+  alarmMilli: number;
+  countries: ReadonlyArray<StartingPolitics>;
+  factions?: ReadonlyArray<{ name: string; leader: CountryId; members: CountryId[] }>;
+  pacts?: ReadonlyArray<[CountryId, CountryId]>;
+  guarantees?: ReadonlyArray<[CountryId, CountryId]>;
+  /** Wars already under way: the side that started it first. */
+  wars?: ReadonlyArray<[CountryId, CountryId]>;
+}
+
+const pairKey = (a: CountryId, b: CountryId) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const guaranteeKey = (by: CountryId, of: CountryId) => `${by}>${of}`;
+
+/** Puts the starting politics into a new game. Countries with no record get a quiet default. */
+export function setupPolitics(state: GameState, setup: PoliticsSetup): void {
+  state.diplomacy = emptyDiplomacy(setup.alarmMilli);
+  const given = new Map(setup.countries.map((c) => [c.country, c]));
+  for (const id of sortedIds(state.countries)) {
+    const c = given.get(id);
+    state.politics[id] = {
+      ideology: c?.ideology ?? 'authoritarian',
+      headOfState: c?.headOfState ?? '',
+      headOfGovernment: c?.headOfGovernment ?? '',
+      party: c?.party ?? '',
+      popularity: { ...(c?.popularity ?? { authoritarian: MILLI }) },
+      stabilityBaseMilli: c?.stabilityMilli ?? 500,
+      warSupportBaseMilli: c?.warSupportMilli ?? 100,
+      laws: { ...(c?.laws ?? { conscription: 'volunteer', economy: 'civilian', trade: 'open_trade' }) },
+      advisors: [],
+      overlord: c?.overlord && state.countries[c.overlord] ? c.overlord : '',
+      nextElectionDay: c?.nextElectionDay ?? -1,
+      populationThousands: c?.populationThousands ?? 0,
+      justifying: [],
+      warGoals: [],
+    };
+  }
+  for (const f of setup.factions ?? []) {
+    const members = f.members.filter((m) => state.countries[m] && !factionOf(state, m)).sort();
+    if (!members.includes(f.leader)) continue;
+    const id = `F${++state.diplomacy.nextFactionId}`;
+    state.diplomacy.factions[id] = { id, name: f.name, leader: f.leader, members };
+  }
+  const pacts = new Set<string>();
+  for (const [a, b] of setup.pacts ?? []) if (a !== b && state.countries[a] && state.countries[b]) pacts.add(pairKey(a, b));
+  state.diplomacy.pacts = [...pacts].sort();
+  const guarantees = new Set<string>();
+  for (const [a, b] of setup.guarantees ?? []) if (a !== b && state.countries[a] && state.countries[b]) guarantees.add(guaranteeKey(a, b));
+  state.diplomacy.guarantees = [...guarantees].sort();
+  for (const [a, b] of setup.wars ?? []) {
+    if (a === b || !state.countries[a] || !state.countries[b]) continue;
+    const key = pairKey(a, b);
+    if (!state.wars.includes(key)) state.wars.push(key);
+    state.diplomacy.warStarters[key] = a;
+  }
+  state.wars.sort();
+}
+
+// ---------------------------------------------------------------- relations
+
+export function isAtWar(state: GameState, a: CountryId, b: CountryId): boolean {
+  return a !== b && state.wars.includes(pairKey(a, b));
+}
+
+export function atWarAtAll(state: GameState, country: CountryId): boolean {
+  for (const w of state.wars) if (w.startsWith(`${country}|`) || w.endsWith(`|${country}`)) return true;
+  return false;
+}
+
+export function enemiesOf(state: GameState, country: CountryId): CountryId[] {
+  const out: CountryId[] = [];
+  for (const w of state.wars) {
+    const [a, b] = w.split('|') as [string, string];
+    if (a === country) out.push(b);
+    else if (b === country) out.push(a);
+  }
+  return out.sort();
+}
+
+/** True when the country is at war and someone else started at least one of its wars. */
+export function isDefending(state: GameState, country: CountryId): boolean {
+  for (const w of state.wars) {
+    if (!(w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) continue;
+    const starter = state.diplomacy.warStarters[w];
+    if (starter !== undefined && starter !== country) return true;
+  }
+  return false;
+}
+
+export function factionOf(state: GameState, country: CountryId): Faction | undefined {
+  for (const id of sortedIds(state.diplomacy.factions)) {
+    const f = state.diplomacy.factions[id]!;
+    if (f.members.includes(country)) return f;
+  }
+  return undefined;
+}
+
+export function sameFaction(state: GameState, a: CountryId, b: CountryId): boolean {
+  const f = factionOf(state, a);
+  return !!f && f.members.includes(b);
+}
+
+export function hasPact(state: GameState, a: CountryId, b: CountryId): boolean {
+  return state.diplomacy.pacts.includes(pairKey(a, b));
+}
+
+export function pactPartners(state: GameState, country: CountryId): CountryId[] {
+  const out: CountryId[] = [];
+  for (const p of state.diplomacy.pacts) {
+    const [a, b] = p.split('|') as [string, string];
+    if (a === country) out.push(b);
+    else if (b === country) out.push(a);
+  }
+  return out;
+}
+
+export function guarantees(state: GameState, by: CountryId, of: CountryId): boolean {
+  return state.diplomacy.guarantees.includes(guaranteeKey(by, of));
+}
+
+export function guarantorsOf(state: GameState, country: CountryId): CountryId[] {
+  const out: CountryId[] = [];
+  for (const g of state.diplomacy.guarantees) {
+    const [by, of] = g.split('>') as [string, string];
+    if (of === country) out.push(by);
+  }
+  return out;
+}
+
+export function guaranteedBy(state: GameState, country: CountryId): CountryId[] {
+  const out: CountryId[] = [];
+  for (const g of state.diplomacy.guarantees) {
+    const [by, of] = g.split('>') as [string, string];
+    if (by === country) out.push(of);
+  }
+  return out;
+}
+
+export function overlordOf(state: GameState, country: CountryId): CountryId {
+  return state.politics[country]?.overlord ?? '';
+}
+
+export function subjectsOf(state: GameState, country: CountryId): CountryId[] {
+  return sortedIds(state.politics).filter((id) => state.politics[id]!.overlord === country);
+}
+
+/** Countries that are friends in war: same faction, a pact, a guarantee either way, or overlord and subject. */
+export function areAllied(state: GameState, a: CountryId, b: CountryId): boolean {
+  return (
+    sameFaction(state, a, b) ||
+    hasPact(state, a, b) ||
+    guarantees(state, a, b) ||
+    guarantees(state, b, a) ||
+    overlordOf(state, a) === b ||
+    overlordOf(state, b) === a
+  );
+}
+
+/** Has `by` a usable war goal on `target` today? */
+export function hasWarGoal(state: GameState, by: CountryId, target: CountryId): boolean {
+  return state.politics[by]?.warGoals.some((g) => g.target === target) ?? false;
+}
+
+export function isJustifying(state: GameState, by: CountryId, target: CountryId): boolean {
+  return state.politics[by]?.justifying.some((j) => j.target === target) ?? false;
+}
+
+function today(state: GameState): number {
+  return Math.floor(state.hour / HOURS_PER_DAY);
+}
+
+// ---------------------------------------------------------------- numbers with their causes
+
+export interface BreakdownPart {
+  /** Language key of the cause, e.g. 'politics.cause.base'. */
+  key: string;
+  milli: number;
+  /** Extra word for the cause (a law or advisor ID). */
+  detail?: string;
+}
+
+export interface Breakdown {
+  totalMilli: number;
+  parts: BreakdownPart[];
+}
+
+function clampMilli(n: number): number {
+  return n < 0 ? 0 : n > MILLI ? MILLI : n;
+}
+
+export function lawRule(rules: PoliticsRules, group: LawGroup, id: string): LawRule | undefined {
+  return rules.laws[group].find((l) => l.id === id);
+}
+
+export function advisorRule(rules: PoliticsRules, id: string): AdvisorRule | undefined {
+  return rules.advisors.find((a) => a.id === id);
+}
+
+export function stabilityOf(state: GameState, rules: PoliticsRules, country: CountryId): Breakdown {
+  const p = state.politics[country];
+  if (!p) return { totalMilli: rules.stability.subjectDefaultMilli, parts: [] };
+  const parts: BreakdownPart[] = [{ key: 'base', milli: p.stabilityBaseMilli }];
+  for (const group of LAW_GROUPS) {
+    const law = lawRule(rules, group, p.laws[group]);
+    if (law && law.stabilityMilli !== 0) parts.push({ key: 'law', milli: law.stabilityMilli, detail: law.id });
+  }
+  for (const id of p.advisors) {
+    const a = advisorRule(rules, id);
+    if (a?.stabilityMilli) parts.push({ key: 'advisor', milli: a.stabilityMilli, detail: id });
+  }
+  if (atWarAtAll(state, country)) {
+    parts.push({ key: 'atWar', milli: rules.stability.atWarMilli });
+    if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.stability.defendingMilli });
+  }
+  return { totalMilli: clampMilli(parts.reduce((s, x) => s + x.milli, 0)), parts };
+}
+
+export function warSupportOf(state: GameState, rules: PoliticsRules, country: CountryId): Breakdown {
+  const p = state.politics[country];
+  if (!p) return { totalMilli: 0, parts: [] };
+  const parts: BreakdownPart[] = [{ key: 'base', milli: p.warSupportBaseMilli }];
+  const fromAlarm = Math.floor((state.diplomacy.alarmMilli * rules.warSupport.fromAlarmMilli) / MILLI);
+  if (fromAlarm !== 0) parts.push({ key: 'alarm', milli: fromAlarm });
+  for (const id of p.advisors) {
+    const a = advisorRule(rules, id);
+    if (a?.warSupportMilli) parts.push({ key: 'advisor', milli: a.warSupportMilli, detail: id });
+  }
+  if (atWarAtAll(state, country)) {
+    parts.push({ key: 'atWar', milli: rules.warSupport.atWarMilli });
+    if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.warSupport.defendingMilli });
+  }
+  return { totalMilli: clampMilli(parts.reduce((s, x) => s + x.milli, 0)), parts };
+}
+
+/** Mandate gained each day: the base, advisors, then a change for high or low stability. */
+export function mandateGainOf(state: GameState, rules: PoliticsRules, country: CountryId): Breakdown {
+  const p = state.politics[country];
+  const parts: BreakdownPart[] = [{ key: 'base', milli: rules.mandate.baseDailyMilli }];
+  if (!p) return { totalMilli: rules.mandate.baseDailyMilli, parts };
+  for (const id of p.advisors) {
+    const a = advisorRule(rules, id);
+    if (a?.mandateDailyMilli) parts.push({ key: 'advisor', milli: a.mandateDailyMilli, detail: id });
+  }
+  const before = parts.reduce((s, x) => s + x.milli, 0);
+  const stability = stabilityOf(state, rules, country).totalMilli;
+  const pivot = rules.mandate.stabilityPivotMilli;
+  // Below the pivot, lose up to lowStabilityLoss of the gain at zero stability; above it, gain up to highStabilityGain at full.
+  const factor = stability < pivot
+    ? -Math.floor((rules.mandate.lowStabilityLossMilli * (pivot - stability)) / pivot)
+    : Math.floor((rules.mandate.highStabilityGainMilli * (stability - pivot)) / (MILLI - pivot));
+  const change = Math.trunc((before * factor) / MILLI);
+  if (change !== 0) parts.push({ key: 'stability', milli: change });
+  return { totalMilli: Math.max(0, before + change), parts };
+}
+
+/** Share of the population the conscription law lets the country call up (thousandths). */
+export function recruitableMilli(state: GameState, rules: PoliticsRules, country: CountryId): number {
+  const p = state.politics[country];
+  return (p && lawRule(rules, 'conscription', p.laws.conscription)?.recruitableMilli) ?? 0;
+}
+
+/** People who may be called up, in thousands. Used by recruiting once it arrives. */
+export function recruitableThousands(state: GameState, rules: PoliticsRules, country: CountryId): number {
+  const p = state.politics[country];
+  return p ? Math.floor((p.populationThousands * recruitableMilli(state, rules, country)) / MILLI) : 0;
+}
+
+/** Share of Workshops kept on civilian needs, set by the economy law. */
+export function civilianNeedsFor(state: GameState, rules: PoliticsRules, country: CountryId): number | undefined {
+  const p = state.politics?.[country];
+  if (!p) return undefined;
+  return lawRule(rules, 'economy', p.laws.economy)?.civilianNeedsMilli;
+}
+
+/** Change to construction speed from trade law and advisors (thousandths, 0 = none). */
+export function constructionBonusFor(state: GameState, rules: PoliticsRules, country: CountryId): Breakdown {
+  const p = state.politics?.[country];
+  const parts: BreakdownPart[] = [];
+  if (p) {
+    const law = lawRule(rules, 'trade', p.laws.trade);
+    if (law?.constructionMilli) parts.push({ key: 'law', milli: law.constructionMilli, detail: law.id });
+    for (const id of p.advisors) {
+      const a = advisorRule(rules, id);
+      if (a?.constructionMilli) parts.push({ key: 'advisor', milli: a.constructionMilli, detail: id });
+    }
+  }
+  return { totalMilli: parts.reduce((s, x) => s + x.milli, 0), parts };
+}
+
+// ---------------------------------------------------------------- Alarm and war goals
+
+/** Alarm raised by justifying a war goal on `target`: more for a bigger target, up to a cap. */
+export function justifyAlarmMilli(state: GameState, rules: PoliticsRules, target: CountryId, workshops?: Record<CountryId, number>): number {
+  const w = (workshops ?? workshopTotals(state))[target] ?? 0;
+  return Math.min(rules.alarm.justifyMaxMilli, rules.alarm.justifyBaseMilli + Math.floor(w / 10) * rules.alarm.justifyPerTenWorkshopsMilli);
+}
+
+/** Days a war goal on `target` takes for `country`. */
+export function justifyDays(state: GameState, rules: PoliticsRules, country: CountryId, target: CountryId, workshops?: Record<CountryId, number>): number {
+  const w = (workshops ?? workshopTotals(state))[target] ?? 0;
+  let days = Math.min(rules.justify.maxDays, rules.justify.baseDays + Math.floor(w / 10) * rules.justify.daysPerTenWorkshops);
+  let changeMilli = 0;
+  for (const id of state.politics[country]?.advisors ?? []) changeMilli += advisorRule(rules, id)?.justifyDaysMilli ?? 0;
+  days = Math.floor((days * (MILLI + changeMilli)) / MILLI);
+  return Math.max(1, days);
+}
+
+function raiseAlarm(state: GameState, amount: number): void {
+  state.diplomacy.alarmMilli = clampMilli(state.diplomacy.alarmMilli + amount);
+}
+
+function logEvent(state: GameState, kind: PoliticalEventKind, a: CountryId, b = '', detail = ''): void {
+  state.diplomacy.events.push({ day: today(state), kind, a, b, detail });
+  if (state.diplomacy.events.length > MAX_EVENTS) state.diplomacy.events.splice(0, state.diplomacy.events.length - MAX_EVENTS);
+}
+
+// ---------------------------------------------------------------- going to war
+
+/** Who fights on each side if `attacker` declares war on `target`. */
+export function warSides(state: GameState, attacker: CountryId, target: CountryId): { attackers: CountryId[]; defenders: CountryId[] } {
+  const attackers = new Set<CountryId>([attacker]);
+  for (const s of subjectsOf(state, attacker)) attackers.add(s);
+  const myFaction = factionOf(state, attacker);
+  // An attack drags the whole faction in only when its leader makes it.
+  if (myFaction && myFaction.leader === attacker) for (const m of myFaction.members) attackers.add(m);
+
+  const defenders = new Set<CountryId>([target]);
+  for (const s of subjectsOf(state, target)) defenders.add(s);
+  for (const m of factionOf(state, target)?.members ?? []) defenders.add(m);
+  for (const g of guarantorsOf(state, target)) defenders.add(g);
+  for (const p of pactPartners(state, target)) defenders.add(p);
+  // Those who join bring their own factions and subjects, until nothing changes.
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const d of [...defenders].sort()) {
+      const more = [...(factionOf(state, d)?.members ?? []), ...subjectsOf(state, d)];
+      for (const m of more) if (!defenders.has(m)) { defenders.add(m); grew = true; }
+    }
+  }
+  for (const a of [...attackers].sort()) {
+    for (const s of subjectsOf(state, a)) attackers.add(s);
+  }
+  // Anyone pulled both ways stays out, except the two countries at the heart of it.
+  for (const c of [...attackers]) {
+    if (c !== attacker && defenders.has(c)) { attackers.delete(c); if (c !== target) defenders.delete(c); }
+  }
+  defenders.delete(attacker);
+  attackers.delete(target);
+  return { attackers: [...attackers].sort(), defenders: [...defenders].sort() };
+}
+
+/** Can `country` declare war on `target` now? Gives the reason when not. */
+export function canDeclareWar(state: GameState, rules: PoliticsRules, country: CountryId, target: CountryId): { ok: true } | { ok: false; reason: string } {
+  if (!state.countries[target] || target === country) return { ok: false, reason: 'No such country to declare war on' };
+  if (isAtWar(state, country, target)) return { ok: false, reason: 'Already at war' };
+  if (overlordOf(state, country)) return { ok: false, reason: 'A country that answers to an overlord cannot declare war' };
+  if (overlordOf(state, target)) return { ok: false, reason: 'That country answers to an overlord: declare war on the overlord instead' };
+  if (areAllied(state, country, target)) return { ok: false, reason: 'You are allied with that country' };
+  if (hasWarGoal(state, country, target)) return { ok: true };
+  // A war goal is not needed against a country preparing war on you,
+  if (hasWarGoal(state, target, country) || isJustifying(state, target, country)) return { ok: true };
+  // or against a country already fighting your friends.
+  for (const enemy of enemiesOf(state, target)) if (areAllied(state, country, enemy)) return { ok: true };
+  void rules;
+  return { ok: false, reason: 'You need a war goal on that country first (Justify)' };
+}
+
+/** Opens the war and calls in everyone bound to either side. */
+export function declareWar(state: GameState, rules: PoliticsRules, country: CountryId, target: CountryId): void {
+  const usedGoal = hasWarGoal(state, country, target);
+  const sides = warSides(state, country, target);
+  for (const a of sides.attackers) {
+    for (const d of sides.defenders) {
+      if (a === d || isAtWar(state, a, d)) continue;
+      const key = pairKey(a, d);
+      state.wars.push(key);
+      state.diplomacy.warStarters[key] = a;
+    }
+  }
+  state.wars.sort();
+  const alarm = justifyAlarmMilli(state, rules, target) * rules.alarm.declareMultiplier + (usedGoal ? 0 : rules.alarm.declareWithoutGoalMilli);
+  raiseAlarm(state, alarm);
+  const p = state.politics[country];
+  if (p) p.warGoals = p.warGoals.filter((g) => g.target !== target);
+  // Guarantees between enemies end.
+  state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => {
+    const [by, of] = g.split('>') as [string, string];
+    return !isAtWar(state, by, of);
+  });
+  logEvent(state, 'war', country, target);
+  for (const c of [...sides.attackers, ...sides.defenders]) if (c !== country && c !== target && !overlordOf(state, c)) logEvent(state, 'joinedWar', c, sides.attackers.includes(c) ? country : target);
+}
+
+// ---------------------------------------------------------------- commands
+
+export type PoliticsCommand =
+  | { type: 'politics.setLaw'; country: CountryId; group: LawGroup; law: string }
+  | { type: 'politics.hireAdvisor'; country: CountryId; advisor: string }
+  | { type: 'politics.dismissAdvisor'; country: CountryId; advisor: string }
+  /** Start preparing a war goal against a country. It takes days, costs Mandate and raises Alarm. */
+  | { type: 'diplomacy.justify'; country: CountryId; target: CountryId }
+  | { type: 'diplomacy.cancelJustify'; country: CountryId; target: CountryId }
+  /** Promise to fight for a country if it is attacked. */
+  | { type: 'diplomacy.guarantee'; country: CountryId; target: CountryId }
+  | { type: 'diplomacy.endGuarantee'; country: CountryId; target: CountryId }
+  | { type: 'diplomacy.createFaction'; country: CountryId; name: string }
+  /** The leader of a faction invites a country into it. */
+  | { type: 'diplomacy.invite'; country: CountryId; target: CountryId }
+  /** Ask the leader of a faction to be let in. */
+  | { type: 'diplomacy.askToJoin'; country: CountryId; faction: string }
+  | { type: 'diplomacy.answer'; country: CountryId; offer: number; accept: boolean }
+  | { type: 'diplomacy.leaveFaction'; country: CountryId };
+
+export function isPoliticsCommand(command: { type: string }): command is PoliticsCommand {
+  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace');
+}
+
+type Result = { ok: true } | { ok: false; reason: string };
+const ok: Result = { ok: true };
+const no = (reason: string): Result => ({ ok: false, reason });
+
+/** Whether the law's conditions are met (cost aside). */
+export function lawAllowed(state: GameState, rules: PoliticsRules, country: CountryId, law: LawRule): Result {
+  const needs = law.needs;
+  if (!needs) return ok;
+  const war = atWarAtAll(state, country);
+  if (needs.atWar && !war) return no('Only in wartime');
+  if (needs.warSupportMilli !== undefined && warSupportOf(state, rules, country).totalMilli < needs.warSupportMilli && !(war && !needs.atWar)) {
+    return no(`Needs war support of ${needs.warSupportMilli / 10}%`);
+  }
+  if (!war && needs.democracyAlarmMilli !== undefined && state.politics[country]?.ideology === 'democratic' && state.diplomacy.alarmMilli < needs.democracyAlarmMilli) {
+    return no(`A democracy at peace needs Alarm of ${needs.democracyAlarmMilli / 10}%`);
+  }
+  return ok;
+}
+
+function canJoinFaction(state: GameState, rules: PoliticsRules, country: CountryId, faction: Faction): Result {
+  if (!state.countries[country]) return no('No such country');
+  if (overlordOf(state, country)) return no('That country answers to an overlord');
+  if (factionOf(state, country)) return no('Already in a faction');
+  if (faction.members.length >= rules.faction.maxMembers) return no('The faction is full');
+  for (const m of faction.members) if (isAtWar(state, m, country)) return no('At war with a member of the faction');
+  return ok;
+}
+
+export function validatePoliticsCommand(state: GameState, rules: PoliticsRules | undefined, command: PoliticsCommand): Result {
+  if (!rules) return no('Politics are not loaded');
+  const country = state.countries[command.country];
+  const p = state.politics[command.country];
+  if (!country || !p) return no(`Unknown country ${command.country}`);
+  const mandate = country.mandateMilli;
+  const subject = p.overlord !== '';
+  switch (command.type) {
+    case 'politics.setLaw': {
+      if (!LAW_GROUPS.includes(command.group)) return no('Unknown law');
+      const law = lawRule(rules, command.group, command.law);
+      if (!law) return no('Unknown law');
+      if (p.laws[command.group] === command.law) return no('That law is already in force');
+      if (mandate < rules.lawChangeCostMilli) return no('Not enough Mandate');
+      return lawAllowed(state, rules, command.country, law);
+    }
+    case 'politics.hireAdvisor': {
+      const a = advisorRule(rules, command.advisor);
+      if (!a) return no('Unknown advisor');
+      if (p.advisors.includes(a.id)) return no('Already hired');
+      if (p.advisors.length >= rules.maxAdvisors) return no('No room for another advisor');
+      if (mandate < a.costMilli) return no('Not enough Mandate');
+      return ok;
+    }
+    case 'politics.dismissAdvisor':
+      return p.advisors.includes(command.advisor) ? ok : no('No such advisor');
+    case 'diplomacy.justify': {
+      const t = command.target;
+      if (subject) return no('A country that answers to an overlord has no foreign policy of its own');
+      if (!state.countries[t] || t === command.country) return no('No such country');
+      if (overlordOf(state, t)) return no('That country answers to an overlord: justify against the overlord instead');
+      if (isAtWar(state, command.country, t)) return no('Already at war');
+      if (areAllied(state, command.country, t)) return no('You are allied with that country');
+      if (isJustifying(state, command.country, t) || hasWarGoal(state, command.country, t)) return no('Already done');
+      if (p.justifying.length >= rules.justify.maxAtOnce) return no('Already preparing as many war goals as you can');
+      const need = rules.justify.minAlarmMilli[p.ideology] ?? 0;
+      if (state.diplomacy.alarmMilli < need) return no(`Your government needs Alarm of ${need / 10}% to prepare a war`);
+      if (mandate < rules.justify.costMilli) return no('Not enough Mandate');
+      return ok;
+    }
+    case 'diplomacy.cancelJustify':
+      return isJustifying(state, command.country, command.target) ? ok : no('Not preparing a war goal on that country');
+    case 'diplomacy.guarantee': {
+      const t = command.target;
+      if (subject) return no('A country that answers to an overlord has no foreign policy of its own');
+      if (!state.countries[t] || t === command.country) return no('No such country');
+      if (overlordOf(state, t)) return no('That country answers to an overlord');
+      if (guarantees(state, command.country, t)) return no('Already guaranteed');
+      if (isAtWar(state, command.country, t)) return no('You are at war with that country');
+      if (atWarAtAll(state, t)) return no('That country is already at war');
+      if (guaranteedBy(state, command.country).length >= rules.guarantee.max) return no('You cannot promise any more');
+      if (hasWarGoal(state, command.country, t) || isJustifying(state, command.country, t)) return no('You are preparing war on that country');
+      if (mandate < rules.guarantee.costMilli) return no('Not enough Mandate');
+      return ok;
+    }
+    case 'diplomacy.endGuarantee':
+      return guarantees(state, command.country, command.target) ? ok : no('No such guarantee');
+    case 'diplomacy.createFaction': {
+      if (subject) return no('A country that answers to an overlord has no foreign policy of its own');
+      if (factionOf(state, command.country)) return no('Already in a faction');
+      const name = command.name.trim();
+      if (name.length === 0 || name.length > rules.faction.maxNameLength) return no(`The name must be 1 to ${rules.faction.maxNameLength} characters`);
+      const need = rules.faction.minAlarmToCreateMilli[p.ideology] ?? 0;
+      if (state.diplomacy.alarmMilli < need) return no(`Your government needs Alarm of ${need / 10}% to found a faction`);
+      if (mandate < rules.faction.createCostMilli) return no('Not enough Mandate');
+      return ok;
+    }
+    case 'diplomacy.invite': {
+      const f = factionOf(state, command.country);
+      if (!f || f.leader !== command.country) return no('Only the leader of a faction can invite');
+      if (command.target === command.country) return no('No such country');
+      if (state.diplomacy.offers.some((o) => o.faction === f.id && (o.to === command.target || o.from === command.target))) return no('Already asked');
+      if (state.diplomacy.offers.length >= rules.faction.maxOffers) return no('Too many open offers');
+      return canJoinFaction(state, rules, command.target, f);
+    }
+    case 'diplomacy.askToJoin': {
+      const f = state.diplomacy.factions[command.faction];
+      if (!f) return no('No such faction');
+      if (state.diplomacy.offers.some((o) => o.faction === f.id && (o.from === command.country || o.to === command.country))) return no('Already asked');
+      if (state.diplomacy.offers.length >= rules.faction.maxOffers) return no('Too many open offers');
+      return canJoinFaction(state, rules, command.country, f);
+    }
+    case 'diplomacy.answer': {
+      const offer = state.diplomacy.offers.find((o) => o.id === command.offer);
+      if (!offer || offer.to !== command.country) return no('No such offer');
+      if (!command.accept) return ok;
+      const f = state.diplomacy.factions[offer.faction];
+      if (!f) return no('That faction no longer exists');
+      return canJoinFaction(state, rules, offer.kind === 'invite' ? offer.to : offer.from, f);
+    }
+    case 'diplomacy.leaveFaction':
+      return factionOf(state, command.country) ? ok : no('Not in a faction');
+  }
+}
+
+function joinFaction(state: GameState, faction: Faction, country: CountryId): void {
+  faction.members = [...faction.members, country].sort();
+  // Joining a faction at war means joining its leader's wars.
+  for (const enemy of enemiesOf(state, faction.leader)) {
+    if (enemy === country || isAtWar(state, country, enemy) || faction.members.includes(enemy)) continue;
+    const key = pairKey(country, enemy);
+    state.wars.push(key);
+    state.diplomacy.warStarters[key] = country;
+  }
+  state.wars.sort();
+  // Other offers for the newcomer are void now.
+  state.diplomacy.offers = state.diplomacy.offers.filter((o) => !((o.kind === 'invite' && o.to === country) || (o.kind === 'request' && o.from === country)));
+  logEvent(state, 'factionJoined', country, faction.leader, faction.name);
+}
+
+function leaveFaction(state: GameState, country: CountryId): void {
+  const f = factionOf(state, country);
+  if (!f) return;
+  f.members = f.members.filter((m) => m !== country);
+  logEvent(state, 'factionLeft', country, f.leader, f.name);
+  if (f.members.length === 0) {
+    delete state.diplomacy.factions[f.id];
+    state.diplomacy.offers = state.diplomacy.offers.filter((o) => o.faction !== f.id);
+    return;
+  }
+  if (f.leader === country) {
+    // The member with the most Workshops takes over; ties go to the first by ID.
+    const w = workshopTotals(state);
+    let best = f.members[0]!;
+    for (const m of f.members) if ((w[m] ?? 0) > (w[best] ?? 0)) best = m;
+    f.leader = best;
+    state.diplomacy.offers = state.diplomacy.offers.filter((o) => o.faction !== f.id);
+  }
+}
+
+export function applyPoliticsCommand(state: GameState, rules: PoliticsRules, command: PoliticsCommand): void {
+  const country = state.countries[command.country]!;
+  const p = state.politics[command.country]!;
+  switch (command.type) {
+    case 'politics.setLaw':
+      country.mandateMilli -= rules.lawChangeCostMilli;
+      p.laws[command.group] = command.law;
+      break;
+    case 'politics.hireAdvisor':
+      country.mandateMilli -= advisorRule(rules, command.advisor)!.costMilli;
+      p.advisors.push(command.advisor);
+      break;
+    case 'politics.dismissAdvisor':
+      p.advisors = p.advisors.filter((a) => a !== command.advisor);
+      break;
+    case 'diplomacy.justify': {
+      const workshops = workshopTotals(state);
+      country.mandateMilli -= rules.justify.costMilli;
+      const days = justifyDays(state, rules, command.country, command.target, workshops);
+      p.justifying.push({ target: command.target, daysLeft: days, totalDays: days });
+      raiseAlarm(state, justifyAlarmMilli(state, rules, command.target, workshops));
+      logEvent(state, 'justify', command.country, command.target);
+      break;
+    }
+    case 'diplomacy.cancelJustify':
+      p.justifying = p.justifying.filter((j) => j.target !== command.target);
+      break;
+    case 'diplomacy.guarantee':
+      country.mandateMilli -= rules.guarantee.costMilli;
+      state.diplomacy.guarantees = [...state.diplomacy.guarantees, guaranteeKey(command.country, command.target)].sort();
+      logEvent(state, 'guarantee', command.country, command.target);
+      break;
+    case 'diplomacy.endGuarantee':
+      state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => g !== guaranteeKey(command.country, command.target));
+      logEvent(state, 'guaranteeEnded', command.country, command.target);
+      break;
+    case 'diplomacy.createFaction': {
+      country.mandateMilli -= rules.faction.createCostMilli;
+      const id = `F${++state.diplomacy.nextFactionId}`;
+      const name = command.name.trim();
+      state.diplomacy.factions[id] = { id, name, leader: command.country, members: [command.country] };
+      logEvent(state, 'factionCreated', command.country, '', name);
+      break;
+    }
+    case 'diplomacy.invite': {
+      const f = factionOf(state, command.country)!;
+      state.diplomacy.offers.push({ id: ++state.diplomacy.nextOfferId, kind: 'invite', from: command.country, to: command.target, faction: f.id, untilDay: today(state) + rules.faction.offerDays });
+      break;
+    }
+    case 'diplomacy.askToJoin': {
+      const f = state.diplomacy.factions[command.faction]!;
+      state.diplomacy.offers.push({ id: ++state.diplomacy.nextOfferId, kind: 'request', from: command.country, to: f.leader, faction: f.id, untilDay: today(state) + rules.faction.offerDays });
+      break;
+    }
+    case 'diplomacy.answer': {
+      const offer = state.diplomacy.offers.find((o) => o.id === command.offer)!;
+      state.diplomacy.offers = state.diplomacy.offers.filter((o) => o.id !== offer.id);
+      if (command.accept) joinFaction(state, state.diplomacy.factions[offer.faction]!, offer.kind === 'invite' ? offer.to : offer.from);
+      break;
+    }
+    case 'diplomacy.leaveFaction':
+      leaveFaction(state, command.country);
+      break;
+  }
+}
+
+// ---------------------------------------------------------------- the daily round
+
+/** Moves `amount` thousandths of support to `to`, taken from the others in proportion. Keeps the total. */
+export function shiftPopularity(popularity: Record<Ideology, number>, ideologies: ReadonlyArray<Ideology>, to: Ideology, amount: number): void {
+  const others = ideologies.filter((i) => i !== to);
+  const pool = others.reduce((s, i) => s + (popularity[i] ?? 0), 0);
+  const move = Math.min(amount, pool);
+  if (move <= 0) return;
+  let taken = 0;
+  for (const i of others) {
+    const share = Math.floor(((popularity[i] ?? 0) * move) / pool);
+    popularity[i] = (popularity[i] ?? 0) - share;
+    taken += share;
+  }
+  // Rounding leftovers come from the largest other ideology, the first by order on a tie.
+  while (taken < move) {
+    let biggest = others[0]!;
+    for (const i of others) if ((popularity[i] ?? 0) > (popularity[biggest] ?? 0)) biggest = i;
+    if ((popularity[biggest] ?? 0) <= 0) break;
+    popularity[biggest] = popularity[biggest]! - 1;
+    taken += 1;
+  }
+  popularity[to] = (popularity[to] ?? 0) + taken;
+}
+
+function mostPopular(p: PoliticsState, ideologies: ReadonlyArray<Ideology>): Ideology {
+  let best = ideologies[0]!;
+  for (const i of ideologies) if ((p.popularity[i] ?? 0) > (p.popularity[best] ?? 0)) best = i;
+  return best;
+}
+
+function changeGovernment(state: GameState, country: CountryId, ideology: Ideology, kind: 'election' | 'takeover'): void {
+  const p = state.politics[country]!;
+  p.ideology = ideology;
+  p.headOfGovernment = '';
+  p.party = '';
+  // A new government starts afresh abroad: plans for war are dropped.
+  p.justifying = [];
+  logEvent(state, kind, country, '', ideology);
+}
+
+/** One day of politics for every country: Mandate, war goals, elections, Alarm, offers. */
+export function dailyPolitics(state: GameState, rules: PoliticsRules, ids: string[] = sortedIds(state.countries)): void {
+  const day = today(state) - 1; // the day that has just ended
+  const month = day % DAYS_PER_MONTH === 0;
+  for (const id of ids) {
+    const country = state.countries[id]!;
+    const p = state.politics[id];
+    if (!p) {
+      country.mandateMilli = Math.min(rules.mandate.capMilli, country.mandateMilli + rules.mandate.baseDailyMilli);
+      continue;
+    }
+    country.mandateMilli = Math.min(rules.mandate.capMilli, country.mandateMilli + mandateGainOf(state, rules, id).totalMilli);
+
+    if (p.justifying.length > 0) {
+      const still: Justification[] = [];
+      for (const j of p.justifying) {
+        // A plan against a country now allied, gone or already at war is dropped.
+        if (!state.countries[j.target] || areAllied(state, id, j.target) || isAtWar(state, id, j.target)) continue;
+        j.daysLeft -= 1;
+        if (j.daysLeft > 0) still.push(j);
+        else {
+          p.warGoals.push({ target: j.target, untilDay: day + rules.justify.warGoalDays });
+          logEvent(state, 'warGoal', id, j.target);
+        }
+      }
+      p.justifying = still;
+    }
+    if (p.warGoals.length > 0) p.warGoals = p.warGoals.filter((g) => g.untilDay >= day && state.countries[g.target] !== undefined);
+
+    if (p.ideology === 'democratic' && p.nextElectionDay >= 0 && p.nextElectionDay <= day) {
+      const winner = mostPopular(p, rules.ideologies);
+      p.nextElectionDay = day + (rules.electionEveryDays ?? 1461);
+      if (winner !== p.ideology && (p.popularity[winner] ?? 0) >= rules.popularity.electionWinMilli) changeGovernment(state, id, winner, 'election');
+      // An election that changes nothing is not news.
+    }
+
+    if (month) {
+      for (const a of p.advisors) {
+        const promote = advisorRule(rules, a)?.promote;
+        if (promote) shiftPopularity(p.popularity, rules.ideologies, promote, rules.popularity.promoteMonthlyMilli);
+      }
+      shiftPopularity(p.popularity, rules.ideologies, p.ideology, rules.popularity.rulingMonthlyMilli);
+      if (p.ideology !== 'democratic') {
+        const rival = mostPopular(p, rules.ideologies);
+        if (
+          rival !== p.ideology &&
+          (p.popularity[rival] ?? 0) >= rules.popularity.takeoverMinPopularityMilli &&
+          stabilityOf(state, rules, id).totalMilli <= rules.popularity.takeoverMaxStabilityMilli
+        ) {
+          changeGovernment(state, id, rival, 'takeover');
+          if (rival === 'democratic') p.nextElectionDay = day + (rules.electionEveryDays ?? 1461);
+        }
+      }
+    }
+  }
+
+  const d = state.diplomacy;
+  if (state.wars.length > 0) {
+    // Each country waging a war it started keeps the world on edge, month after month.
+    if (month) raiseAlarm(state, rules.alarm.warMonthlyMilli * new Set(Object.values(d.warStarters)).size);
+  } else if (d.alarmMilli > 0 && rules.alarm.decayEveryDays > 0 && day % rules.alarm.decayEveryDays === 0) {
+    d.alarmMilli = Math.max(0, d.alarmMilli - rules.alarm.decayMilli);
+  }
+  if (d.offers.length > 0) d.offers = d.offers.filter((o) => o.untilDay >= day && state.diplomacy.factions[o.faction] !== undefined);
+  // Forget who started wars that have ended (peace is made outside this module).
+  for (const key of Object.keys(d.warStarters)) if (!state.wars.includes(key)) delete d.warStarters[key];
+}

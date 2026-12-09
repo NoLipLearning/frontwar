@@ -1,4 +1,5 @@
 import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders } from './ai';
+import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
 import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
@@ -61,12 +62,19 @@ export class GameSession {
         const arsenals = arsenalTotals(this.state);
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planEconomyOrders(this.state, country, arsenals)) this.issue(command);
+          if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.issue(command);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
             for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
           }
         }
+      }
+      // Faction offers to the computer's countries are answered the day they arrive.
+      if (this.rules.politics?.ai && this.state.diplomacy.offers.length > 0 && hour % HOURS_PER_DAY === 0) {
+        const ai = new Set(this.aiCountries);
+        const to = [...new Set(this.state.diplomacy.offers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
+        for (const country of to) for (const command of planOfferAnswers(this.state, this.rules.politics, country)) this.issue(command);
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         for (const country of [...this.aiCountries].sort()) {

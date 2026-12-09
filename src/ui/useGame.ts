@@ -4,6 +4,8 @@ import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
+import politicsJson from '../../data/rules/politics.json';
+import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import {
   GameSession,
   buildLandData,
@@ -19,6 +21,8 @@ import {
   type LandRules,
   type NavyRules,
   type NewGameOptions,
+  type PoliticsRules,
+  type PoliticsSetup,
   type RegionState,
   type TerrainRules,
   type WorldMap,
@@ -29,7 +33,8 @@ const SAVE_KEY = 'frontwar.save';
 /** Game hours simulated per second of real time at each speed. Speed 0 is paused. */
 export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 
-export const RULES = rulesJson as unknown as EconomyRules;
+export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
+export const RULES = { ...rulesJson, politics: POLITICS_RULES } as unknown as EconomyRules;
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;
@@ -44,6 +49,7 @@ interface Scenario {
   ports?: { province: number; name: string }[];
   airfields?: { state: string; level: number; names?: string[] }[];
   wings?: NewGameOptions['wings'];
+  politics?: PoliticsSetup;
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -57,6 +63,7 @@ function newState(scenario: Scenario | null): GameState {
     fleets: scenario?.fleets ?? [],
     airfields: scenario?.airfields ?? [],
     wings: scenario?.wings ?? [],
+    politics: scenario?.politics,
   });
 }
 

@@ -9,8 +9,9 @@ import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
 import type { ProvinceId } from './world';
+import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup, type PoliticsState } from './politics';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -89,6 +90,10 @@ export interface GameState {
   wings: Record<WingId, WingState>;
   /** The number given to the last wing created. IDs are never reused. */
   nextWingId: number;
+  /** Each country's government, laws and advisors. */
+  politics: Record<CountryId, PoliticsState>;
+  /** Alarm, factions, pacts, guarantees and offers between countries. */
+  diplomacy: DiplomacyState;
 }
 
 export interface NewGameOptions {
@@ -102,6 +107,8 @@ export interface NewGameOptions {
   fleets?: ReadonlyArray<StartingFleet>;
   airfields?: ReadonlyArray<{ state: StateId; level: number }>;
   wings?: ReadonlyArray<StartingWing>;
+  /** Governments, treaties and wars at the start. Without it every country gets a quiet default. */
+  politics?: PoliticsSetup;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
@@ -114,7 +121,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, politics: {}, diplomacy: emptyDiplomacy() };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
@@ -141,6 +148,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     const id = wingId(state.nextWingId);
     state.wings[id] = newWing(id, w.owner, w.type, w.planes, w.base);
   }
+  setupPolitics(state, options.politics ?? { alarmMilli: 0, countries: [] });
   return state;
 }
 

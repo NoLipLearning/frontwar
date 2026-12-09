@@ -120,3 +120,21 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 button.danger { border-color: #a3382e; color: #ffb4a8; }
 button.danger:hover { background: #5a1f19; }
 [data-testid="navy"] .ledger th::first-letter { text-transform: uppercase; }
+
+/* Politics and diplomacy */
+.tabs { flex-wrap: wrap; }
+.popularity { display: flex; height: 12px; border-radius: 3px; overflow: hidden; margin: 6px 0; background: #333; }
+.popularity span { display: block; height: 100%; }
+.legend-inline { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.law-group h3 { font-size: 0.85rem; margin: 8px 0 4px; color: var(--muted); font-weight: 600; }
+.law-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.law-options button { font-size: 0.8rem; padding: 4px 6px; }
+.law-options button.active { outline: 2px solid #dcb84a; }
+.diplomacy-target h3 { margin: 4px 0; }
+.news { list-style: none; padding: 0; margin: 0; font-size: 0.85rem; max-height: 220px; overflow-y: auto; }
+.news li { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.alarm { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: help; white-space: nowrap; }
+.alarm-bar { display: inline-block; width: 70px; height: 8px; background: #333; border-radius: 4px; overflow: hidden; }
+.alarm-bar span { display: block; height: 100%; background: linear-gradient(90deg, #d9b44a, #c0392b); }
+.good { color: #8fd18f; }

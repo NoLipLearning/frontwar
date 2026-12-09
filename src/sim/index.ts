@@ -13,3 +13,5 @@ export * from './land';
 export * from './ai';
 export * from './navy';
 export * from './air';
+export * from './politics';
+export * from './politics-ai';

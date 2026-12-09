@@ -541,7 +541,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setSelected(selected), [selected]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
-  const supplyKey = supply.map((c) => c[0]).join(',');
+  const supplyKey = supply.map((c) => c.join('.')).join(',');
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
   const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
   useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);

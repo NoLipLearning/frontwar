@@ -76,6 +76,21 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
     return old;
   },
+  // 10 -> 11: politics and diplomacy. Old saves get a quiet default government for every country.
+  10: (old) => {
+    old.politics = {};
+    for (const id of Object.keys(old.countries).sort()) {
+      old.politics[id] = {
+        ideology: 'authoritarian', headOfState: '', headOfGovernment: '', party: '', popularity: { authoritarian: 1000 },
+        stabilityBaseMilli: 500, warSupportBaseMilli: 100, laws: { conscription: 'volunteer', economy: 'civilian', trade: 'open_trade' },
+        advisors: [], overlord: '', nextElectionDay: -1, populationThousands: 0, justifying: [], warGoals: [],
+      };
+    }
+    const warStarters: Record<string, string> = {};
+    for (const w of old.wars ?? []) warStarters[w] = w.split('|')[0];
+    old.diplomacy = { alarmMilli: 0, factions: {}, nextFactionId: 0, guarantees: [], pacts: [], offers: [], nextOfferId: 0, warStarters, events: [] };
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

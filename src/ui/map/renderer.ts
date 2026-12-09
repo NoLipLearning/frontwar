@@ -2,7 +2,9 @@ import type { LoadedWorld } from './loadWorld';
 
 import type { Terrain } from '../../sim';
 
-export type MapMode = 'political' | 'terrain' | 'industry' | 'supply' | 'states' | 'provinces';
+export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'supply' | 'states' | 'provinces';
+/** Map modes coloured state by state from a list supplied by the interface. */
+const LISTED: ReadonlyArray<MapMode> = ['supply', 'ideology', 'diplomacy'];
 
 /** Map colours for each kind of ground. */
 export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
@@ -227,13 +229,13 @@ export class MapRenderer {
       const s = stateIndexOf[id]!;
       const c = this.control[id] ?? countryIndexOf[id]!;
       const [r, g, b] =
-        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : mode === 'supply' ? this.supply[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
+        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : LISTED.includes(mode) ? this.supply[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
       let shade = 1;
       if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
       if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
       const o = id * 4;
-      const tone = mode === 'terrain' || mode === 'industry' || mode === 'supply' ? (v: number) => v : soften;
+      const tone = mode === 'terrain' || mode === 'industry' || LISTED.includes(mode) ? (v: number) => v : soften;
       pal[o] = tone(r * shade);
       pal[o + 1] = tone(g * shade);
       pal[o + 2] = tone(b * shade);
@@ -265,7 +267,7 @@ export class MapRenderer {
   /** Updates the colours behind the supply map mode. */
   setSupply(colours: [number, number, number][]): void {
     this.supply = colours;
-    if (this.mode === 'supply') this.setMode('supply');
+    if (LISTED.includes(this.mode)) this.setMode(this.mode);
   }
 
   getMode(): MapMode {

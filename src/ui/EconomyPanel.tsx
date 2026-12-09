@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { MILLI, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, civilianNeedsFor, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
+import { DiplomacyPanel } from './DiplomacyPanel';
+import { PoliticsPanel } from './PoliticsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
 
@@ -24,6 +26,8 @@ interface Props {
   airTarget: string;
   /** The 1936 airfields on record in each state. */
   airfieldNames: Record<string, string[]>;
+  /** The country owning the province picked on the map, for diplomacy. */
+  diplomacyTarget: string;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -31,14 +35,14 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy' | 'air'>('construction');
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, diplomacyTarget }: Props) {
+  const [tab, setTab] = useState<'politics' | 'diplomacy' | 'construction' | 'production' | 'resources' | 'navy' | 'air'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
   const rows: [string, number, string][] = [
     [t('economy.workshops'), ledger.workshops, t('economy.workshopsWhy')],
-    [t('economy.civilianNeeds'), -ledger.civilianNeeds, t('economy.civilianNeedsWhy', { share: RULES.civilianNeedsMilli / 10 })],
+    [t('economy.civilianNeeds'), -ledger.civilianNeeds, t('economy.civilianNeedsWhy', { share: ((RULES.politics && civilianNeedsFor(state, RULES.politics, player)) ?? RULES.civilianNeedsMilli) / 10 })],
     [t('economy.available'), ledger.available, t('economy.availableWhy')],
     [t('economy.assigned'), ledger.assigned, t('economy.assignedWhy', { max: RULES.maxWorkshopsPerProject })],
     [t('economy.idle'), ledger.idle, t('economy.idleWhy')],
@@ -57,12 +61,14 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
         </select>
       </label>
       <div className="tabs" role="tablist">
-        {(['construction', 'production', 'resources', 'navy', 'air'] as const).map((id) => (
+        {(['politics', 'diplomacy', 'construction', 'production', 'resources', 'navy', 'air'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             {t(`tab.${id}`)}
           </button>
         ))}
       </div>
+      {tab === 'politics' && <PoliticsPanel state={state} player={player} issue={issue} />}
+      {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} />}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (

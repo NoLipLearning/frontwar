@@ -4,6 +4,7 @@ import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules }
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
 import { dailySeaBattles, hourlySailing } from './navy';
+import { dailyPolitics } from './politics';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -42,8 +43,11 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
 function dailyUpdate(state: GameState, rules: EconomyRules): void {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
-  for (const id of ids) {
-    state.countries[id]!.mandateMilli += DAILY_MANDATE_MILLI;
+  if (rules.politics) {
+    // Mandate, war goals, elections and Alarm (src/sim/politics.ts).
+    dailyPolitics(state, rules.politics, ids);
+  } else {
+    for (const id of ids) state.countries[id]!.mandateMilli += DAILY_MANDATE_MILLI;
   }
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);

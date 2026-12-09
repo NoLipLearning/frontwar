@@ -1,0 +1,246 @@
+import { HOURS_PER_DAY, dayFromText } from './calendar';
+import type { Command } from './commands';
+import { workshopTotals } from './economy';
+import {
+  LAW_GROUPS,
+  advisorRule,
+  areAllied,
+  atWarAtAll,
+  canDeclareWar,
+  enemiesOf,
+  factionOf,
+  guarantees,
+  hasWarGoal,
+  isAtWar,
+  isJustifying,
+  lawAllowed,
+  overlordOf,
+  stabilityOf,
+  validatePoliticsCommand,
+  warSides,
+  type DiplomacyAiRules,
+  type Offer,
+  type PoliticsCommand,
+  type PoliticsRules,
+} from './politics';
+import { sortedIds, type CountryId, type GameState } from './state';
+
+/**
+ * The computer's politics and diplomacy. Like the army AI it only produces commands, the same
+ * ones a player gives. It acts once a month (laws, advisors, guarantees, factions, war goals)
+ * and answers faction offers every day.
+ */
+
+function affinity(ai: DiplomacyAiRules, a: string, b: string): number {
+  return ai.affinityMilli[a]?.[b] ?? 0;
+}
+
+function leansTo(ai: DiplomacyAiRules, country: CountryId, other: CountryId): boolean {
+  return ai.leanings[country]?.includes(other) ?? false;
+}
+
+/** Someone is preparing war on the country, or already has a war goal on it. */
+export function isThreatened(state: GameState, country: CountryId): boolean {
+  for (const id of sortedIds(state.politics)) {
+    if (id === country) continue;
+    if (hasWarGoal(state, id, country) || isJustifying(state, id, country)) return true;
+  }
+  return false;
+}
+
+function valid(state: GameState, rules: PoliticsRules, command: PoliticsCommand): boolean {
+  return validatePoliticsCommand(state, rules, command).ok;
+}
+
+/** Formations each country has on the map: the computer's rough measure of strength. */
+function armySizes(state: GameState): Record<CountryId, number> {
+  const out: Record<CountryId, number> = {};
+  for (const id in state.units) {
+    const owner = state.units[id]!.owner;
+    out[owner] = (out[owner] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** Would the country say yes to joining this faction (or let this applicant in, when it leads)? */
+export function wouldJoin(state: GameState, rules: PoliticsRules, country: CountryId, leader: CountryId): boolean {
+  const ai = rules.ai;
+  const me = state.politics[country];
+  const them = state.politics[leader];
+  if (!ai || !me || !them) return false;
+  if (isolated(state, ai, country)) return false;
+  const need = ai.joinMinAlarmMilli[me.ideology] ?? 0;
+  if (state.diplomacy.alarmMilli < need && !atWarAtAll(state, country)) return false;
+  if (leansTo(ai, country, leader)) return true;
+  const a = affinity(ai, me.ideology, them.ideology);
+  if (a >= ai.acceptFactionAffinityMilli) return true;
+  return (isThreatened(state, country) || atWarAtAll(state, country)) && a >= ai.threatenedAcceptAffinityMilli;
+}
+
+function isolated(state: GameState, ai: DiplomacyAiRules, country: CountryId): boolean {
+  const until = ai.commitmentsNotBefore[country];
+  return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < dayFromText(until);
+}
+
+function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, applicant: CountryId): boolean {
+  const ai = rules.ai;
+  const me = state.politics[leader];
+  const them = state.politics[applicant];
+  if (!ai || !me || !them) return false;
+  // Already fighting the same enemies: welcome.
+  const theirEnemies = enemiesOf(state, applicant);
+  if (theirEnemies.length > 0 && theirEnemies.every((e) => isAtWar(state, leader, e))) return true;
+  // Otherwise only a like-minded country, and only once the world is tense enough for this government.
+  if (state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0)) return false;
+  if (affinity(ai, me.ideology, them.ideology) < ai.acceptFactionAffinityMilli) return false;
+  // No being dragged into an applicant's war with a large power or a faction that is not already ours.
+  const workshops = workshopTotals(state);
+  for (const enemy of enemiesOf(state, applicant)) {
+    if (isAtWar(state, leader, enemy)) continue;
+    if ((workshops[enemy] ?? 0) >= ai.factionMinWorkshops || factionOf(state, enemy)) return false;
+  }
+  return true;
+}
+
+/** Answers to the faction offers waiting for this country. Cheap: run daily. */
+export function planOfferAnswers(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
+  const out: Command[] = [];
+  const mine: Offer[] = state.diplomacy.offers.filter((o) => o.to === country);
+  for (const offer of mine) {
+    const faction = state.diplomacy.factions[offer.faction];
+    let accept = false;
+    if (faction) accept = offer.kind === 'invite' ? wouldJoin(state, rules, country, faction.leader) : wouldAdmit(state, rules, country, offer.from);
+    out.push({ type: 'diplomacy.answer', country, offer: offer.id, accept });
+    if (accept) break; // one yes a day; later offers may no longer fit
+  }
+  return out;
+}
+
+/** The computer's monthly look at its government and the world. */
+export function planPoliticsOrders(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
+  const ai = rules.ai;
+  const p = state.politics[country];
+  const c = state.countries[country];
+  if (!ai || !p || !c) return [];
+  const out: Command[] = [];
+  let mandate = c.mandateMilli;
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  const alarm = state.diplomacy.alarmMilli;
+  const war = atWarAtAll(state, country);
+  const reserve = ai.mandateReserveMilli;
+
+  // 1. Laws: move up the scale as danger grows; at most one change a month.
+  if (mandate >= rules.lawChangeCostMilli + reserve) {
+    for (const group of LAW_GROUPS) {
+      if (group === 'trade') continue;
+      const ladder = rules.laws[group];
+      const at = ladder.findIndex((l) => l.id === p.laws[group]);
+      const next = ladder[at + 1];
+      if (!next) continue;
+      const wanted = war || (ai.lawAlarmMilli[next.id] !== undefined ? alarm >= ai.lawAlarmMilli[next.id]! : !next.needs && alarm >= 200 && group === 'economy');
+      if (!wanted || !lawAllowed(state, rules, country, next).ok) continue;
+      out.push({ type: 'politics.setLaw', country, group, law: next.id });
+      mandate -= rules.lawChangeCostMilli;
+      break;
+    }
+  }
+
+  // 2. Advisors: what the country needs most.
+  if (p.advisors.length < rules.maxAdvisors) {
+    const stability = stabilityOf(state, rules, country).totalMilli;
+    const ambitious = ai.ambitions.some((a) => a.country === country);
+    const wish = [
+      ...(stability < 400 ? ['interior_minister'] : []),
+      ...(war || alarm >= 400 ? ['war_minister'] : []),
+      'party_organiser',
+      ...(ambitious ? ['foreign_minister'] : []),
+      'planning_minister',
+      ...(war ? [] : ['interior_minister']),
+    ];
+    for (const id of wish) {
+      const rule = advisorRule(rules, id);
+      if (!rule || p.advisors.includes(id) || mandate < rule.costMilli + reserve) continue;
+      out.push({ type: 'politics.hireAdvisor', country, advisor: id });
+      mandate -= rule.costMilli;
+      break;
+    }
+  }
+
+  if (overlordOf(state, country)) return out;
+  const workshops = workshopTotals(state);
+  const mySize = workshops[country] ?? 0;
+
+  // 3. Factions: ask to join one led by a country we lean to, or found one when big enough.
+  if (!factionOf(state, country)) {
+    let asked = false;
+    for (const leader of ai.leanings[country] ?? []) {
+      const f = factionOf(state, leader);
+      if (!f || f.leader !== leader || !wouldJoin(state, rules, country, leader)) continue;
+      const cmd: PoliticsCommand = { type: 'diplomacy.askToJoin', country, faction: f.id };
+      if (valid(state, rules, cmd)) { out.push(cmd); asked = true; break; }
+    }
+    const notBefore = ai.factionNotBefore[country];
+    const leaderOfMine = (ai.leanings[country] ?? []).some((l) => factionOf(state, l)?.leader === l);
+    if (!asked && !leaderOfMine && !isolated(state, ai, country) && mySize >= ai.factionMinWorkshops && alarm >= ai.factionMinAlarmMilli && (!notBefore || day >= dayFromText(notBefore))) {
+      const name = (ai.factionNames[country] ?? ai.factionNames.default ?? 'Alliance of {leader}').replace('{leader}', c.name);
+      const cmd: PoliticsCommand = { type: 'diplomacy.createFaction', country, name };
+      if (mandate >= rules.faction.createCostMilli + reserve && valid(state, rules, cmd)) {
+        out.push(cmd);
+        mandate -= rules.faction.createCostMilli;
+      }
+    }
+  }
+
+  // 4. Guarantees: a large democracy shields countries that someone else is preparing to attack.
+  if (p.ideology === 'democratic' && !isolated(state, ai, country) && mySize >= ai.guaranteeMinWorkshops && alarm >= ai.guaranteeMinAlarmMilli) {
+    let given = 0;
+    for (const aggressor of sortedIds(state.politics)) {
+      const ap = state.politics[aggressor]!;
+      if (aggressor === country || ap.ideology === 'democratic' || areAllied(state, country, aggressor)) continue;
+      const targets = [...ap.justifying.map((j) => j.target), ...ap.warGoals.map((g) => g.target)];
+      for (const target of targets) {
+        if (given >= 1 || target === country || guarantees(state, country, target)) continue;
+        const tp = state.politics[target];
+        if (!tp || affinity(ai, p.ideology, tp.ideology) < ai.threatenedAcceptAffinityMilli) continue;
+        const cmd: PoliticsCommand = { type: 'diplomacy.guarantee', country, target };
+        if (mandate >= rules.guarantee.costMilli + reserve && valid(state, rules, cmd)) {
+          out.push(cmd);
+          mandate -= rules.guarantee.costMilli;
+          given += 1;
+        }
+      }
+    }
+  }
+
+  // 5. Ambitions: prepare a war goal, then use it when strong enough.
+  const armies = armySizes(state);
+  for (const amb of ai.ambitions) {
+    if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
+    const target = amb.target;
+    if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target)) continue;
+    if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;
+    // Only one new war at a time: finish what is under way first, unless it is going well.
+    if (war && !hasWarGoal(state, country, target)) continue;
+    if (hasWarGoal(state, country, target)) {
+      // The computer weighs its side against the target and the target's own faction. It gambles that
+      // pacts and guarantees will not all be honoured with full force, as the aggressors of the 1930s did.
+      const sides = warSides(state, country, target);
+      const ours = sides.attackers.reduce((n, x) => n + (armies[x] ?? 0), 0);
+      const core = new Set([target, ...(factionOf(state, target)?.members ?? [])]);
+      const theirs = sides.defenders.filter((x) => core.has(x) || overlordOf(state, x) === target).reduce((n, x) => n + (armies[x] ?? 0), 0);
+      const ratio = amb.minRatioMilli ?? ai.strengthRatioMilli;
+      if (ours * 1000 >= theirs * ratio && canDeclareWar(state, rules, country, target).ok) {
+        out.push({ type: 'diplomacy.declareWar', country, target });
+        break;
+      }
+      continue;
+    }
+    const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
+    if (!isJustifying(state, country, target) && mandate >= rules.justify.costMilli && valid(state, rules, cmd)) {
+      out.push(cmd);
+      mandate -= rules.justify.costMilli;
+      break;
+    }
+  }
+  return out;
+}

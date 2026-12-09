@@ -40,3 +40,20 @@ export function formatDate(date: GameDate): string {
   const hh = date.hour < 10 ? `0${date.hour}` : `${date.hour}`;
   return `${hh}:00, ${date.day} ${MONTHS[date.month - 1]} ${date.year}`;
 }
+
+/** Days since 1 January 1936 for a calendar date (the inverse of `dateFromHour`, by whole days). */
+export function dayFromDate(year: number, month: number, day: number): number {
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const mp = month > 2 ? month - 3 : month + 9;
+  const doy = Math.floor((153 * mp + 2) / 5) + day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468 - EPOCH_1936_DAYS;
+}
+
+/** Days since 1 January 1936 for a "YYYY-MM-DD" text, or -1 when it cannot be read. */
+export function dayFromText(text: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  return m ? dayFromDate(Number(m[1]), Number(m[2]), Number(m[3])) : -1;
+}
