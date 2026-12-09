@@ -7,6 +7,7 @@ import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral
 import type { ProvinceId, SeaId } from './world';
 import { answerEvent, decisionCheck, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
+import { cancelLanding, checkLanding, orderLanding } from './landings';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -66,7 +67,10 @@ export type Command =
   | { type: 'trade.cancel'; country: CountryId; index: number }
   /** Order a ship (or 'convoy') from the country's shipyards. */
   | { type: 'shipyard.queue'; country: CountryId; kind: string }
-  | { type: 'shipyard.cancel'; country: CountryId; index: number };
+  | { type: 'shipyard.cancel'; country: CountryId; index: number }
+  /** Prepare a landing on an enemy province: from the sea (from a port) or by parachute (paratroopers at an airfield). */
+  | { type: 'unit.land'; country: CountryId; unit: UnitId; target: ProvinceId; by: 'sea' | 'air' }
+  | { type: 'unit.cancelLanding'; country: CountryId; unit: UnitId };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -139,6 +143,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
       if (!land) return { ok: false, reason: 'There is no map to march on' };
       if (!Array.isArray(command.path) || command.path.length === 0) return { ok: false, reason: 'No destination' };
+      if (state.landings?.some((l) => l.unit === command.unit)) return { ok: false, reason: 'It is preparing a landing: call that off first' };
       if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
       let at = unit.province;
       for (const next of command.path) {
@@ -291,6 +296,13 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       return { ok: true };
     case 'shipyard.cancel':
       return Number.isInteger(command.index) && country.shipQueue?.[command.index] ? { ok: true } : { ok: false, reason: 'No such ship on order' };
+    case 'unit.land': {
+      if (command.by !== 'sea' && command.by !== 'air') return { ok: false, reason: 'Unknown kind of landing' };
+      const why = checkLanding(state, land, command.country, command.unit, command.target, command.by);
+      return why ? { ok: false, reason: why } : { ok: true };
+    }
+    case 'unit.cancelLanding':
+      return state.landings?.some((l) => l.unit === command.unit && state.units[l.unit]?.owner === command.country) ? { ok: true } : { ok: false, reason: 'No landing to call off' };
   }
 }
 
@@ -456,6 +468,12 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'shipyard.cancel':
       country.shipQueue!.splice(command.index, 1);
       if (country.shipQueue!.length === 0) delete country.shipQueue;
+      break;
+    case 'unit.land':
+      orderLanding(state, land!, command.unit, command.target, command.by);
+      break;
+    case 'unit.cancelLanding':
+      cancelLanding(state, command.unit);
       break;
   }
   return { ok: true };

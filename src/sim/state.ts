@@ -7,6 +7,7 @@
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { EventsState } from './events';
 import type { TradeDeal } from './trade';
+import type { Landing } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
@@ -112,6 +113,8 @@ export interface GameState {
   nextArmyId: number;
   /** Events waiting for an answer and answered, and decisions taken. Absent until the first event fires. */
   events?: EventsState;
+  /** Landings being prepared, in the order they were ordered. Absent when none. */
+  landings?: Landing[];
 }
 
 export interface NewGameOptions {

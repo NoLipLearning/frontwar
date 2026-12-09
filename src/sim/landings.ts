@@ -1,0 +1,134 @@
+import { HOURS_PER_DAY } from './calendar';
+import { atWar, controllerOf, setMarching, takeControl, type LandData, type UnitId } from './land';
+import { withinKm } from './air';
+import type { CountryId, GameState } from './state';
+import type { ProvinceId } from './world';
+
+/**
+ * Landings from the sea and drops by parachute, kept simple.
+ *
+ * - A sea landing starts from a port the country holds and goes to an enemy coast. It ties up
+ *   convoys as transports while it is prepared, and goes in after `seaPrepDays`. If enemy warships
+ *   outgun the country's own in the sea zone off the target, it is beaten back with losses.
+ * - A parachute drop needs paratroopers standing in a state with an airfield, and a target within
+ *   `dropRangeKm`. It goes in after `airPrepDays`.
+ * - Either way the target must be empty of enemy formations when the troops arrive, or the attempt
+ *   is called off. Troops land disorganised, the more so against coastal forts.
+ */
+
+export interface LandingRules {
+  seaPrepDays: number;
+  airPrepDays: number;
+  /** Convoys a sea landing ties up while it is prepared. */
+  convoysPerLanding: number;
+  dropRangeKm: number;
+  /** Formations that may jump. */
+  paratroopers: string[];
+  /** Organisation the troops arrive with, and less per fort level of the target state for a sea landing, in thousandths. */
+  arriveOrgMilli: number;
+  orgLossPerFortMilli: number;
+  /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
+  repulsedStrengthLossMilli: number;
+}
+
+export interface Landing {
+  unit: UnitId;
+  target: ProvinceId;
+  readyHour: number;
+  by: 'sea' | 'air';
+}
+
+/** Convoys a country has tied up in landings being prepared. */
+export function convoysInLandings(state: GameState, land: LandData, country: CountryId): number {
+  const per = land.rules.landings?.convoysPerLanding ?? 0;
+  return (state.landings ?? []).filter((l) => l.by === 'sea' && state.units[l.unit]?.owner === country).length * per;
+}
+
+/** Why a landing cannot be ordered, or null if it can. */
+export function checkLanding(state: GameState, land: LandData | undefined, country: CountryId, unitId: UnitId, target: ProvinceId, by: 'sea' | 'air'): string | null {
+  const rules = land?.rules.landings;
+  if (!land || !rules) return 'Landings are not in this game';
+  const unit = state.units[unitId];
+  if (!unit || unit.owner !== country) return 'No such formation';
+  if ((state.landings ?? []).some((l) => l.unit === unitId)) return 'Already preparing a landing';
+  if (!Number.isInteger(target) || target <= 0 || target >= land.neighbours.length) return 'No such province';
+  const holder = controllerOf(state, land, target);
+  if (!holder || !atWar(state, country, holder)) return 'The target must be held by a country you are at war with';
+  if (by === 'sea') {
+    if (!state.ports.includes(unit.province) || controllerOf(state, land, unit.province) !== country) return 'Sea landings start from a port you hold';
+    if (!land.seaOf[target]) return 'The target must be on the coast';
+    if (state.countries[country]!.convoys - convoysInLandings(state, land, country) < rules.convoysPerLanding) return `Needs ${rules.convoysPerLanding} free convoys as transports`;
+  } else {
+    if (!rules.paratroopers.includes(unit.formation)) return 'Only paratroopers can jump';
+    const from = land.state[unit.province]!;
+    if (!state.airfields[from] || state.states[from]?.owner !== country) return 'Paratroopers jump from a state with an airfield you own';
+    if (!withinKm(land, from, land.state[target]!, rules.dropRangeKm)) return `The target is more than ${rules.dropRangeKm} km away`;
+  }
+  return null;
+}
+
+/** Starts preparing a landing the caller has checked. The formation stops where it is. */
+export function orderLanding(state: GameState, land: LandData, unitId: UnitId, target: ProvinceId, by: 'sea' | 'air'): void {
+  const rules = land.rules.landings!;
+  const unit = state.units[unitId]!;
+  unit.path = [];
+  unit.progressMilli = 0;
+  setMarching(state, unitId, false);
+  const days = by === 'sea' ? rules.seaPrepDays : rules.airPrepDays;
+  (state.landings ??= []).push({ unit: unitId, target, readyHour: state.hour + days * HOURS_PER_DAY, by });
+}
+
+export function cancelLanding(state: GameState, unitId: UnitId): void {
+  if (!state.landings) return;
+  state.landings = state.landings.filter((l) => l.unit !== unitId);
+  if (state.landings.length === 0) delete state.landings;
+}
+
+/** Ship strength of one side in a sea zone: the sum of its ships' attack. */
+function seaPower(state: GameState, land: LandData, sea: number, side: (owner: CountryId) => boolean): number {
+  let power = 0;
+  for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    if (fleet.sea !== sea || !side(fleet.owner)) continue;
+    for (const kind in fleet.ships) power += fleet.ships[kind]! * (land.navy?.classes[kind]?.attack ?? 0);
+  }
+  return power;
+}
+
+/** Every hour: landings whose time has come go in. */
+export function hourlyLandings(state: GameState, land: LandData): void {
+  const list = state.landings;
+  if (!list || list.length === 0) return;
+  const rules = land.rules.landings!;
+  const due = list.filter((l) => l.readyHour <= state.hour);
+  if (due.length === 0) return;
+  state.landings = list.filter((l) => l.readyHour > state.hour);
+  for (const landing of due) {
+    const unit = state.units[landing.unit];
+    if (!unit) continue;
+    const holder = controllerOf(state, land, landing.target);
+    // Peace was made, or the target is already ours: nothing to do.
+    if (!holder || !atWar(state, unit.owner, holder)) continue;
+    if (landing.by === 'sea') {
+      const sea = land.seaOf[landing.target]!;
+      const enemy = seaPower(state, land, sea, (o) => atWar(state, unit.owner, o));
+      const own = seaPower(state, land, sea, (o) => o === unit.owner);
+      if (enemy > own) {
+        unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.repulsedStrengthLossMilli);
+        unit.organisationMilli = 0;
+        unit.lastCombatHour = state.hour;
+        continue;
+      }
+    }
+    const defended = Object.values(state.units).some((u) => u.province === landing.target && atWar(state, unit.owner, u.owner));
+    if (defended) continue;
+    const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.forts ?? 0 : 0;
+    // Taken before the move, so the ground counts as the enemy's when the troops arrive.
+    unit.province = landing.target;
+    unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, rules.arriveOrgMilli - forts * rules.orgLossPerFortMilli));
+    unit.lastCombatHour = state.hour;
+    // The ground is taken as if the formation had marched in.
+    takeControl(state, land, unit);
+  }
+  if (state.landings.length === 0) delete state.landings;
+}

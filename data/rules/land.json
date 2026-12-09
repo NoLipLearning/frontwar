@@ -45,6 +45,19 @@
       "hardnessMilli": 700,
       "piercingMilli": 600,
       "fuelDailyTonnes": 100
+    },
+    "paratroopers": {
+      "unitType": "infantry",
+      "speedKmPerDay": 30,
+      "men": 10000,
+      "attack": 65,
+      "defence": 80,
+      "width": 20,
+      "equipment": {
+        "infantry_kit": 800
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
     }
   },
   "combat": {
@@ -104,5 +117,18 @@
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
     "targetSearchDepth": 200
+  },
+  "landings": {
+    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays; enemy warships that outgun yours in the sea zone off the target beat them back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
+    "seaPrepDays": 7,
+    "airPrepDays": 3,
+    "convoysPerLanding": 10,
+    "dropRangeKm": 400,
+    "paratroopers": [
+      "paratroopers"
+    ],
+    "arriveOrgMilli": 300,
+    "orgLossPerFortMilli": 50,
+    "repulsedStrengthLossMilli": 250
   }
 }

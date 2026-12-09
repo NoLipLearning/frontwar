@@ -5,6 +5,7 @@ import { armyBonusMilli, armyOfUnits, type ArmyState, type Commander, type Opera
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
+import type { LandingRules } from './landings';
 
 export type FormationId = string;
 export type UnitId = string;
@@ -98,6 +99,8 @@ export interface LandRules {
   convoys: ConvoyRules;
   /** Armies and Operations. Without them there are no battle plans. */
   operations?: OperationRules;
+  /** Landings from the sea and by parachute. Without them there are none. */
+  landings?: LandingRules;
 }
 
 /** One formation on the map. */
@@ -864,7 +867,7 @@ export function hourlyCombat(state: GameState, land: LandData): void {
 }
 
 /** A formation takes hold of the province it has just entered, and of the whole state once every province of it is taken. */
-function takeControl(state: GameState, land: LandData, unit: UnitState): void {
+export function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   const province = unit.province;
   const holder = controllerOf(state, land, province);
   if (holder === undefined || holder === unit.owner || !atWar(state, unit.owner, holder)) return;

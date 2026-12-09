@@ -17,3 +17,4 @@ export * from './operations';
 export * from './events';
 export * from './trade';
 export * from './equipment';
+export * from './landings';

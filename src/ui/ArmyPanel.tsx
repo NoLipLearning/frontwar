@@ -20,6 +20,9 @@ interface Props {
   onPick: (id: string) => void;
   onMarch: (province: number) => void;
   onStop: () => void;
+  /** Orders a landing on the selected province, from the sea or by parachute. */
+  onLand: (by: 'sea' | 'air') => void;
+  onCancelLanding: () => void;
   /** The battle the selected formation, or the selected province, is in. */
   battle: Battle | undefined;
   /** How the selected formation is fed. */
@@ -31,11 +34,12 @@ interface Props {
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName, armyLabel }: Props) {
+export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, onLand, onCancelLanding, battle, supply, portName, armyLabel }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
   const mine = unit?.owner === player;
+  const landing = unit ? state.landings?.find((l) => l.unit === unit.id) : undefined;
   return (
     <section className="panel army" data-testid="army-panel">
       {selectedProvince > 0 && (
@@ -142,6 +146,27 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
                 </button>
                 <button disabled={unit.path.length === 0} onClick={onStop}>{t('army.stop')}</button>
               </div>
+              {land.rules.landings && (
+                <div className="build">
+                  {landing ? (
+                    <>
+                      <p data-testid="unit-landing">{t(landing.by === 'sea' ? 'landing.preparingSea' : 'landing.preparingAir', { place: placeName(landing.target), time: duration(Math.max(0, landing.readyHour - state.hour)) })}</p>
+                      <button onClick={onCancelLanding}>{t('landing.cancel')}</button>
+                    </>
+                  ) : (
+                    <>
+                      <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('sea')} title={t('landing.seaWhy', { days: land.rules.landings.seaPrepDays, convoys: land.rules.landings.convoysPerLanding })} data-testid="unit-land-sea">
+                        {t('landing.sea')}
+                      </button>
+                      {land.rules.landings.paratroopers.includes(unit.formation) && (
+                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('air')} title={t('landing.airWhy', { days: land.rules.landings.airPrepDays, km: land.rules.landings.dropRangeKm })} data-testid="unit-land-air">
+                          {t('landing.air')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
               <p className="hint">{t('army.hint')}</p>
             </>
           ) : (

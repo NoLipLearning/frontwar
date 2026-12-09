@@ -6,6 +6,7 @@ import { dailyAir } from './air';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyOperations, runOperations } from './operations';
 import { dailyEvents } from './events';
+import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
 import { MILLI, sortedIds, type GameState } from './state';
 
@@ -28,6 +29,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
     if (every > 0 && state.hour % every === 0) runOperations(state, land);
     hourlyCombat(state, land);
     hourlyMovement(state, land);
+    hourlyLandings(state, land);
     hourlySailing(state, land);
   }
 

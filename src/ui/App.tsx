@@ -366,6 +366,12 @@ export function App() {
               onPick={(id) => { setUnitId(id === unitId ? '' : id); setFleetId(''); }}
               onMarch={march}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+              onLand={(by) => {
+                if (!unit) return;
+                const result = game.issue({ type: 'unit.land', country: unit.owner, unit: unit.id, target: selected, by });
+                flash(result.ok ? t('landing.ordered') : result.reason);
+              }}
+              onCancelLanding={() => unit && game.issue({ type: 'unit.cancelLanding', country: unit.owner, unit: unit.id })}
               battle={battle}
             />
           )}
