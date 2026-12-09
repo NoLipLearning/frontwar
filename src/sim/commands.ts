@@ -3,6 +3,7 @@ import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type Uni
 import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
+import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
 
 /**
@@ -33,7 +34,27 @@ export type Command =
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
-  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Raise a new army from formations, under the next general on record. They leave any army they were in. */
+  | { type: 'army.create'; country: CountryId; units: UnitId[] }
+  /** Put formations into an army. They leave any army they were in. */
+  | { type: 'army.assign'; country: CountryId; army: ArmyId; units: UnitId[] }
+  /** Take formations out of their armies. */
+  | { type: 'army.release'; country: CountryId; units: UnitId[] }
+  /** Stand an army down. Its formations stay where they are, under no army. */
+  | { type: 'army.disband'; country: CountryId; army: ArmyId }
+  /** Give an army a front: the border with `enemy` ('' for every country at war), within `sector` (states; empty for all of it). */
+  | { type: 'army.front'; country: CountryId; army: ArmyId; enemy: CountryId; sector: StateId[] }
+  /** Give an army a defensive line: provinces of its own country's ground to hold. */
+  | { type: 'army.line'; country: CountryId; army: ArmyId; provinces: ProvinceId[] }
+  /** Draw an offensive arrow from an army's front to a target province (0 removes it). */
+  | { type: 'army.arrow'; country: CountryId; army: ArmyId; target: ProvinceId; style: ArrowStyle }
+  /** Take away an army's plan. Its formations stay where they are. */
+  | { type: 'army.clearPlan'; country: CountryId; army: ArmyId }
+  /** Start or halt an army's offensive. */
+  | { type: 'army.execute'; country: CountryId; army: ArmyId; on: boolean }
+  /** How much an army risks: how many attackers it wants per defender before going in. */
+  | { type: 'army.aggression'; country: CountryId; army: ArmyId; aggression: Aggression };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -167,6 +188,70 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
     }
+    case 'army.create':
+    case 'army.assign':
+    case 'army.release': {
+      const ops = land?.rules.operations;
+      if (!ops) return { ok: false, reason: 'The map is not loaded' };
+      if (!Array.isArray(command.units) || command.units.length === 0) return { ok: false, reason: 'No formations chosen' };
+      if (new Set(command.units).size !== command.units.length) return { ok: false, reason: 'A formation is listed twice' };
+      for (const id of command.units) if (state.units[id]?.owner !== command.country) return { ok: false, reason: 'No such formation' };
+      if (command.type === 'army.release') return { ok: true };
+      if (command.type === 'army.create') {
+        let count = 0;
+        for (const id in state.armies) if (state.armies[id]!.owner === command.country) count++;
+        if (count >= ops.maxArmiesPerCountry) return { ok: false, reason: `A country can have at most ${ops.maxArmiesPerCountry} armies` };
+        if (command.units.length > ops.maxUnitsPerArmy) return { ok: false, reason: `An army can hold at most ${ops.maxUnitsPerArmy} formations` };
+        return { ok: true };
+      }
+      const army = state.armies[command.army];
+      if (!army || army.owner !== command.country) return { ok: false, reason: 'No such army' };
+      if (new Set([...army.units, ...command.units]).size > ops.maxUnitsPerArmy) return { ok: false, reason: `An army can hold at most ${ops.maxUnitsPerArmy} formations` };
+      return { ok: true };
+    }
+    case 'army.disband':
+    case 'army.front':
+    case 'army.line':
+    case 'army.arrow':
+    case 'army.clearPlan':
+    case 'army.execute':
+    case 'army.aggression': {
+      const ops = land?.rules.operations;
+      if (!ops || !land) return { ok: false, reason: 'The map is not loaded' };
+      const army = state.armies[command.army];
+      if (!army || army.owner !== command.country) return { ok: false, reason: 'No such army' };
+      switch (command.type) {
+        case 'army.front':
+          if (command.enemy !== '' && (!state.countries[command.enemy] || command.enemy === command.country)) return { ok: false, reason: 'No such country to face' };
+          if (!Array.isArray(command.sector) || command.sector.length > ops.maxSectorStates) return { ok: false, reason: `A sector can hold at most ${ops.maxSectorStates} states` };
+          for (const s of command.sector) if (land.stateIndex[s] === undefined) return { ok: false, reason: 'No such state' };
+          if (new Set(command.sector).size !== command.sector.length) return { ok: false, reason: 'A state is listed twice' };
+          return { ok: true };
+        case 'army.line':
+          if (!Array.isArray(command.provinces) || command.provinces.length === 0) return { ok: false, reason: 'Paint at least one province' };
+          if (command.provinces.length > ops.maxLineProvinces) return { ok: false, reason: `A line can hold at most ${ops.maxLineProvinces} provinces` };
+          if (new Set(command.provinces).size !== command.provinces.length) return { ok: false, reason: 'A province is listed twice' };
+          for (const p of command.provinces) {
+            if (!Number.isInteger(p) || !land.neighbours[p] || p <= 0) return { ok: false, reason: 'No such province' };
+            if (state.states[land.state[p]!]?.owner !== command.country && state.control[p] !== command.country) return { ok: false, reason: 'A defensive line must be drawn on ground your country holds' };
+          }
+          return { ok: true };
+        case 'army.arrow':
+          if (army.plan !== 'front') return { ok: false, reason: 'Give the army a front before drawing an offensive' };
+          if (!ARROW_STYLES.includes(command.style)) return { ok: false, reason: 'Unknown kind of offensive' };
+          if (command.target === 0) return { ok: true };
+          if (!Number.isInteger(command.target) || command.target < 0 || !land.neighbours[command.target]) return { ok: false, reason: 'No such province' };
+          if ((state.control[command.target] ?? state.states[land.state[command.target]!]?.owner) === command.country) return { ok: false, reason: 'The target must be ground your country does not hold' };
+          return { ok: true };
+        case 'army.execute':
+          if (command.on && (army.plan !== 'front' || army.target === 0)) return { ok: false, reason: 'Draw an offensive arrow first' };
+          return { ok: true };
+        case 'army.aggression':
+          return AGGRESSIONS.includes(command.aggression) ? { ok: true } : { ok: false, reason: 'Unknown setting' };
+        default:
+          return { ok: true };
+      }
+    }
   }
 }
 
@@ -262,6 +347,55 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.target = '';
       break;
     }
+    case 'army.create': {
+      state.nextArmyId += 1;
+      country.armiesRaised += 1;
+      const army = newArmy(armyId(state.nextArmyId), command.country, country.armiesRaised, nextGeneral(state, land!, command.country));
+      state.armies[army.id] = army;
+      addUnitsToArmy(state, army, command.units);
+      break;
+    }
+    case 'army.assign':
+      addUnitsToArmy(state, state.armies[command.army]!, command.units);
+      break;
+    case 'army.release':
+      releaseUnits(state, command.units);
+      break;
+    case 'army.disband':
+      delete state.armies[command.army];
+      break;
+    case 'army.front': {
+      const army = state.armies[command.army]!;
+      // Facing the same enemy again keeps the planning done; a new enemy starts it afresh.
+      if (army.plan !== 'front' || army.enemy !== command.enemy) { army.planningMilli = 0; army.target = 0; army.executing = false; }
+      army.plan = 'front';
+      army.enemy = command.enemy;
+      army.sector = [...command.sector].sort();
+      army.line = [];
+      break;
+    }
+    case 'army.line': {
+      const army = state.armies[command.army]!;
+      if (army.plan !== 'line') army.planningMilli = 0;
+      Object.assign(army, { plan: 'line', enemy: '', sector: [], line: [...command.provinces], target: 0, executing: false });
+      break;
+    }
+    case 'army.arrow': {
+      const army = state.armies[command.army]!;
+      army.target = command.target;
+      army.style = command.style;
+      if (command.target === 0) army.executing = false;
+      break;
+    }
+    case 'army.clearPlan':
+      Object.assign(state.armies[command.army]!, { plan: 'none', enemy: '', sector: [], line: [], target: 0, executing: false, planningMilli: 0 });
+      break;
+    case 'army.execute':
+      state.armies[command.army]!.executing = command.on;
+      break;
+    case 'army.aggression':
+      state.armies[command.army]!.aggression = command.aggression;
+      break;
   }
   return { ok: true };
 }

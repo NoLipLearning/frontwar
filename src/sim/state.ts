@@ -9,8 +9,9 @@ import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
 import type { ProvinceId } from './world';
+import type { ArmyId, ArmyState } from './operations';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -38,6 +39,8 @@ export interface CountryState {
   convoyLossMilli: number;
   /** Province of the capital, or 0 when none is on record. Supply flows from here. */
   capital: ProvinceId;
+  /** Armies raised so far; numbers the next one. */
+  armiesRaised: number;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -89,6 +92,10 @@ export interface GameState {
   wings: Record<WingId, WingState>;
   /** The number given to the last wing created. IDs are never reused. */
   nextWingId: number;
+  /** Armies keyed by ID. Capped per country by the operation rules. */
+  armies: Record<ArmyId, ArmyState>;
+  /** The number given to the last army created. IDs are never reused. */
+  nextArmyId: number;
 }
 
 export interface NewGameOptions {
@@ -107,14 +114,14 @@ export interface NewGameOptions {
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, armiesRaised: 0 };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;

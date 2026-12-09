@@ -33,6 +33,22 @@ interface Props {
   seaBattles: number[];
   /** Convoy routes to draw, each a list of sea zones. */
   convoyRoutes: number[][];
+  /** The player's Operations: fronts, defensive lines and offensive arrows. */
+  plans: MapPlan[];
+  /** Provinces to mark while a sector is being drawn. */
+  marks: number[];
+}
+
+export interface MapPlan {
+  /** Where the front runs: each pair is our province and the enemy province across the border. */
+  pairs: [number, number][];
+  /** A defensive line, in the order painted. */
+  line: number[];
+  /** An offensive arrow: from the middle of these front provinces to the target (0 for none). */
+  from: number[];
+  to: number;
+  selected: boolean;
+  executing: boolean;
 }
 
 export interface MapFleet {
@@ -67,13 +83,16 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
+  // Read through a ref, because what a click does changes while drawing plans.
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +109,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
         let mapBases: MapBase[] = [];
+        let mapPlans: MapPlan[] = [], mapMarks: number[] = [];
         let mapFleets: MapFleet[] = [], mapSeaRoute: number[] = [], mapSeaBattles: number[] = [], mapConvoyRoutes: number[][] = [];
 
         // Miller projection, matching tools/build-map.mjs.
@@ -178,10 +198,127 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           else if (dx < -W / 2) dx += W;
           return { x: dx * view.zoom + w / 2, y: (p.y - view.cy) * view.zoom + h / 2 };
         };
+        /** An offensive arrow: from the middle of the front provinces it starts from to its target. */
+        const drawArrow = (ctx: CanvasRenderingContext2D, w: number, h: number, plan: MapPlan, size: number) => {
+          if (plan.to <= 0 || plan.from.length === 0) return;
+          let fx = 0, fy = 0;
+          for (const id of plan.from) {
+            const at = toScreen(id, w, h);
+            fx += at.x;
+            fy += at.y;
+          }
+          fx /= plan.from.length;
+          fy /= plan.from.length;
+          const to = toScreen(plan.to, w, h);
+          const dx = to.x - fx, dy = to.y - fy, len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+          // A broad arrow with a slight bow, ending in a head at the target.
+          const bend = Math.min(40, len * 0.12);
+          const cx = fx + dx / 2 + nx * bend, cy = fy + dy / 2 + ny * bend;
+          const head = Math.max(12, Math.min(26, size * 2.2));
+          const ex = to.x - ux * head, ey = to.y - uy * head;
+          const fill = plan.executing ? '#e0483a' : plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.quadraticCurveTo(cx, cy, ex, ey);
+          ctx.strokeStyle = 'rgba(12, 14, 17, 0.75)';
+          ctx.lineWidth = 11;
+          ctx.stroke();
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = 7;
+          if (!plan.executing) ctx.setLineDash([14, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(to.x, to.y);
+          ctx.lineTo(ex + nx * head * 0.6, ey + ny * head * 0.6);
+          ctx.lineTo(ex - nx * head * 0.6, ey - ny * head * 0.6);
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(12, 14, 17, 0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        };
+        /** Operations: a toothed line along each front, a dashed line for each defensive line, and offensive arrows. */
+        const drawPlans = (ctx: CanvasRenderingContext2D, w: number, h: number, arrows: boolean) => {
+          const size = Math.max(5, Math.min(16, 7 * view.zoom));
+          // Unselected plans first, so the selected army's is on top.
+          for (const plan of [...mapPlans].sort((a, b) => Number(a.selected) - Number(b.selected))) {
+            const colour = plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
+            if (arrows) {
+              drawArrow(ctx, w, h, plan, size);
+              continue;
+            }
+            for (const [a, b] of plan.pairs) {
+              const pa = toScreen(a, w, h), pb = toScreen(b, w, h);
+              const dx = pb.x - pa.x, dy = pb.y - pa.y, len = Math.hypot(dx, dy) || 1;
+              const mx = pa.x + dx * 0.45, my = pa.y + dy * 0.45;
+              if (mx < -40 || mx > w + 40 || my < -40 || my > h + 40) continue;
+              const half = Math.min(len * 0.4, size * 1.6), nx = -dy / len, ny = dx / len;
+              ctx.beginPath();
+              ctx.moveTo(mx + nx * half, my + ny * half);
+              ctx.lineTo(mx - nx * half, my - ny * half);
+              ctx.strokeStyle = 'rgba(12, 14, 17, 0.75)';
+              ctx.lineWidth = 6;
+              ctx.stroke();
+              ctx.strokeStyle = colour;
+              ctx.lineWidth = 3;
+              ctx.stroke();
+              // A tooth pointing at the enemy.
+              ctx.beginPath();
+              ctx.moveTo(mx + nx * size * 0.5, my + ny * size * 0.5);
+              ctx.lineTo(mx + (dx / len) * size * 0.8, my + (dy / len) * size * 0.8);
+              ctx.lineTo(mx - nx * size * 0.5, my - ny * size * 0.5);
+              ctx.closePath();
+              ctx.fillStyle = colour;
+              ctx.fill();
+            }
+            if (plan.line.length > 0) {
+              ctx.beginPath();
+              plan.line.forEach((id, i) => {
+                const at = toScreen(id, w, h);
+                if (i === 0) ctx.moveTo(at.x, at.y);
+                else ctx.lineTo(at.x, at.y);
+              });
+              ctx.strokeStyle = 'rgba(12, 14, 17, 0.7)';
+              ctx.lineWidth = 6;
+              ctx.stroke();
+              ctx.strokeStyle = plan.selected ? '#6fb6ff' : 'rgba(170, 205, 240, 0.85)';
+              ctx.lineWidth = 3;
+              ctx.setLineDash([9, 5]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              for (const id of plan.line) {
+                const at = toScreen(id, w, h);
+                ctx.beginPath();
+                ctx.rect(at.x - 4, at.y - 4, 8, 8);
+                ctx.fillStyle = plan.selected ? '#6fb6ff' : 'rgba(170, 205, 240, 0.85)';
+                ctx.fill();
+                ctx.strokeStyle = '#0c0e11';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+            }
+          }
+          if (arrows) return;
+          for (const id of mapMarks) {
+            const at = toScreen(id, w, h);
+            ctx.beginPath();
+            ctx.moveTo(at.x, at.y - 9); ctx.lineTo(at.x + 7, at.y); ctx.lineTo(at.x, at.y + 9); ctx.lineTo(at.x - 7, at.y);
+            ctx.closePath();
+            ctx.fillStyle = '#ff7a45';
+            ctx.fill();
+            ctx.strokeStyle = '#0c0e11';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        };
         const drawUnits = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
           ctx.letterSpacing = '0px';
           // Bursts sit just above the counter of the province's defenders.
           const bhOffset = view.zoom >= 1.1 ? 17 : 6;
+          drawPlans(ctx, w, h, false);
           if (mapRoute.length > 1) {
             ctx.beginPath();
             mapRoute.forEach((id, i) => {
@@ -393,6 +530,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
               ctx.fill();
             }
           }
+          // Offensive arrows over the counters, so they read clearly.
+          drawPlans(ctx, w, h, true);
         };
 
         const loop = () => {
@@ -446,7 +585,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           const had = pointers.delete(e.pointerId);
           if (had && pointers.size === 0 && moved < 5 && e.type === 'pointerup') {
             const at = local(e);
-            onSelect(provinceAt(at.x, at.y));
+            selectRef.current(provinceAt(at.x, at.y));
           }
         };
         const onContext = (e: MouseEvent) => {
@@ -495,6 +634,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
           setUnits: (u, r, b) => { mapUnits = u; mapRoute = r; mapBattles = b; dirty = true; },
           setBases: (b) => { mapBases = b; dirty = true; },
+          setPlans: (p, m) => { mapPlans = p; mapMarks = m; dirty = true; },
           setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; dirty = true; },
           setControl: (c) => {
             const index: Record<number, number> = {};
@@ -549,6 +689,8 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
   const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);
+  const plansKey = plans.map((p) => `${p.pairs.map((x) => x.join('>')).join(',')}|${p.line.join(',')}|${p.from.join(',')}>${p.to}|${p.selected ? 1 : 0}${p.executing ? 1 : 0}`).join(';') + '#' + marks.join(',');
+  useEffect(() => api.current?.setPlans(plans, marks), [plansKey, status]);
   const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
   useEffect(() => api.current?.setControl(control), [controlKey, status]);
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { MILLI, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
@@ -24,6 +24,8 @@ interface Props {
   airTarget: string;
   /** The 1936 airfields on record in each state. */
   airfieldNames: Record<string, string[]>;
+  /** The Armies tab, built by the app, which holds what it needs. */
+  armies: ReactNode;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -31,8 +33,8 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy' | 'air'>('construction');
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, armies }: Props) {
+  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'armies' | 'navy' | 'air'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
@@ -57,12 +59,13 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
         </select>
       </label>
       <div className="tabs" role="tablist">
-        {(['construction', 'production', 'resources', 'navy', 'air'] as const).map((id) => (
+        {(['construction', 'production', 'resources', 'armies', 'navy', 'air'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             {t(`tab.${id}`)}
           </button>
         ))}
       </div>
+      {tab === 'armies' && armies}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (

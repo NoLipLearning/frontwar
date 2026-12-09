@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
+import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { NavyPanel } from './NavyPanel';
 import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
-import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
+import { MapCanvas, type MapBase, type MapFleet, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
 import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
@@ -22,6 +23,9 @@ export function App() {
   const [debugOpen, setDebugOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
+  const [armyId, setArmyId] = useState('');
+  const [draw, setDraw] = useState<DrawMode>('none');
+  const [draft, setDraft] = useState<(string | number)[]>([]);
   game.setPlayer(player);
 
   useEffect(() => {
@@ -35,6 +39,7 @@ export function App() {
         setSelected(0);
         setUnitId('');
         setFleetId('');
+        setDraw('none');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -169,6 +174,57 @@ export function App() {
   const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
     ?? battles.find((b) => b.province === selected);
   const occupier = selected > 0 ? game.state.countries[game.state.control[selected] ?? ''] : undefined;
+  // Armies and Operations: drawing plans on the map, and the plans to show.
+  const army = game.state.armies[armyId]?.owner === player ? game.state.armies[armyId] : undefined;
+  const startDraw = (next: DrawMode) => {
+    setDraw(next);
+    setDraft(next === 'sector' && army ? [...army.sector] : next === 'line' && army ? [...army.line] : []);
+  };
+  const finishDraw = () => {
+    if (army && draw === 'sector') {
+      const r = game.issue({ type: 'army.front', country: player, army: army.id, enemy: army.enemy, sector: draft as string[] });
+      flash(r.ok ? t('ops.frontSet') : r.reason);
+    } else if (army && draw === 'line') {
+      const r = game.issue({ type: 'army.line', country: player, army: army.id, provinces: draft as number[] });
+      flash(r.ok ? t('ops.frontSet') : r.reason);
+    }
+    setDraw('none');
+  };
+  const toggle = (item: string | number) => setDraft((list) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]));
+  const pick = (id: number) => {
+    if (draw !== 'none' && army && game.land && id > 0) {
+      if (draw === 'sector') toggle(game.land.state[id]!);
+      else if (draw === 'line') toggle(id);
+      else {
+        const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
+        flash(r.ok ? t('ops.arrowSet') : r.reason);
+        setDraw('none');
+      }
+      return;
+    }
+    setSelected(id);
+  };
+  const mapPlans: MapPlan[] = [];
+  let marks: number[] = [];
+  const ops = game.land?.rules.operations;
+  const shownArmies = game.land && ops ? sortedIds(game.state.armies).map((id) => game.state.armies[id]!).filter((a) => a.owner === player && (a.plan !== 'none' || (a.id === armyId && draw === 'line'))) : [];
+  if (game.land && ops && shownArmies.length > 0) {
+    const land = game.land;
+    const held = holders(game.state, land);
+    const contacts = contactsOf(land, held, player);
+    for (const a of shownArmies) {
+      const drafting = a.id === armyId && draw !== 'none' && draw !== 'arrow';
+      const shown = drafting && draw === 'sector' ? { ...a, sector: draft as string[] } : drafting && draw === 'line' ? { ...a, plan: 'line' as const, line: draft as number[], target: 0 } : a;
+      const hops = shown.target ? targetHopsOf(land, shown.target, ops.targetSearchDepth) : undefined;
+      // Only the parts of the line the army can get to, as it will carry the plan out.
+      const picture = operationPicture(game.state, land, shown, held, contacts, hops, shown.plan === 'line' ? undefined : reachOf(game.state, land, shown, held));
+      const far = (p: number) => (hops && hops[p]! >= 0 ? hops[p]! : 1 << 20);
+      const from = !hops ? [] : picture.spearhead.length > 0 ? picture.spearhead : [...picture.front].sort((x, y) => far(x) - far(y) || x - y).slice(0, 3);
+      mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId, executing: a.executing });
+    }
+    if (draw === 'sector') marks = (draft as string[]).map((s) => land.provincesOfState[s]?.[0] ?? 0).filter((p) => p > 0);
+  }
+  const unitArmy = unit ? armyOfUnits(game.state).get(unit.id) : undefined;
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
     game.setWorld(data.world);
@@ -209,7 +265,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={pick} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -251,7 +307,26 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames}
+              armies={game.land && (
+                <ArmiesPanel
+                  state={game.state}
+                  land={game.land}
+                  player={player}
+                  issue={game.issue}
+                  flash={flash}
+                  armyId={armyId}
+                  onPickArmy={(id) => { setArmyId(id); setDraw('none'); }}
+                  here={here}
+                  unit={unit}
+                  draw={draw}
+                  draft={draft}
+                  onDraw={startDraw}
+                  onFinishDraw={finishDraw}
+                  placeName={placeName}
+                />
+              )}
+            />
           </aside>
         )}
 
@@ -275,6 +350,7 @@ export function App() {
           {game.land && (selected > 0 || unit) && (
             <ArmyPanel
               portName={baseName}
+              armyLabel={unitArmy ? armyName(unitArmy) : ''}
               supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
               state={game.state}
               land={game.land}
@@ -409,6 +485,7 @@ export function App() {
           </details>
         </aside>
       </main>
+      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>
   );

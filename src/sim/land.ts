@@ -1,6 +1,7 @@
 import { MILLI, type CountryId, type GameState } from './state';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
+import { armyBonusMilli, armyOfUnits, type ArmyState, type Commander, type OperationRules } from './operations';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 
@@ -75,6 +76,8 @@ export interface LandRules {
   combat: CombatRules;
   supply: SupplyRules;
   convoys: ConvoyRules;
+  /** Armies and Operations. Without them there are no battle plans. */
+  operations?: OperationRules;
 }
 
 /** One formation on the map. */
@@ -126,6 +129,8 @@ export interface LandData {
   stateLat: number[];
   /** Air rules. Without them nothing flies. */
   air?: AirRules;
+  /** Generals on record for each country, for its armies in turn. */
+  commanders?: Record<CountryId, Commander[]>;
 }
 
 export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules): LandData {
@@ -212,13 +217,17 @@ export function canEnter(state: GameState, land: LandData, country: CountryId, p
   return holder !== undefined && (holder === country || atWar(state, country, holder));
 }
 
+const canEnterGround = (state: GameState, land: LandData, country: CountryId, province: ProvinceId) => canEnter(state, land, country, province);
+
 /**
  * The quickest march from one province to another, as the list of provinces to pass
- * through (ending at the destination), or null when there is no way. Equal routes are
+ * through (ending at the destination), or null when there is no way. With `ownGroundOnly`
+ * it keeps to ground the country holds, as formations moving along their own line do. Equal routes are
  * settled by province ID, so every machine picks the same one.
  */
-export function findPath(state: GameState, land: LandData, country: CountryId, formation: FormationId, from: ProvinceId, to: ProvinceId): ProvinceId[] | null {
+export function findPath(state: GameState, land: LandData, country: CountryId, formation: FormationId, from: ProvinceId, to: ProvinceId, ownGroundOnly = false): ProvinceId[] | null {
   if (from === to) return [];
+  const canEnter = ownGroundOnly ? (_s: GameState, _l: LandData, c: CountryId, p: ProvinceId) => controllerOf(state, land, p) === c : canEnterGround;
   if (!land.neighbours[from] || !land.neighbours[to] || !canEnter(state, land, country, to)) return null;
   const size = land.neighbours.length;
   const best = new Array<number>(size).fill(-1);
@@ -559,7 +568,7 @@ export interface BattleSide {
   /** Organisation each engaged formation loses this hour, in thousandths. */
   orgLossMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; supplyMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; supplyMilli: number; planMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -583,7 +592,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   return map;
 }
 
-function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
+function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }, planOf: (u: UnitState) => number): BattleSide {
   const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, orgLossMilli: 0, lines: [] };
   let used = 0;
   for (const unit of units) {
@@ -595,9 +604,11 @@ function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitSt
     const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli);
     const supplyMilli = supplyOf(supply, land, unit);
     const fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
-    const power = Math.max(1, Math.floor((fed * modifier) / MILLI));
+    // The general and the plan come on top of the ground.
+    const planMilli = planOf(unit);
+    const power = Math.max(1, Math.floor((Math.floor((fed * modifier) / MILLI) * (MILLI + planMilli)) / MILLI));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, supplyMilli, power });
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, supplyMilli, planMilli, power });
     side.power += power;
   }
   return side;
@@ -625,6 +636,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const supply = supplyTable(state, land);
   const combat = land.rules.combat;
   let flying: Map<string, WingState[]> | undefined;
+  const ops = land.rules.operations;
+  let armies: Map<UnitId, ArmyState> | undefined;
+  const planOf = (attacking: boolean) => (u: UnitState) => {
+    if (!ops) return 0;
+    armies ??= armyOfUnits(state);
+    return armyBonusMilli(ops, armies.get(u.id), attacking);
+  };
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
     const defenders = standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner)));
@@ -640,12 +658,12 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
       };
-    });
+    }, planOf(true));
     const defence = fillSide(land, supply, defenders, width, (u) => ({
       base: land.rules.formations[u.formation]?.defence ?? 0,
       terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
       riverMilli: 0,
-    }));
+    }), planOf(false));
     if (attack.engaged.length === 0) continue;
     if (land.air && Object.keys(state.wings).length > 0) {
       flying ??= wingsByTarget(state);
@@ -670,6 +688,11 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
 
 function removeUnit(state: GameState, id: UnitId): void {
   setMarching(state, id, false);
+  // A lost formation leaves its army too.
+  for (const a in state.armies) {
+    const army = state.armies[a]!;
+    if (army.units.includes(id)) army.units = army.units.filter((u) => u !== id);
+  }
   delete state.units[id];
 }
 

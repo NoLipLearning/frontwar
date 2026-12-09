@@ -44,6 +44,7 @@ interface Scenario {
   ports?: { province: number; name: string }[];
   airfields?: { state: string; level: number; names?: string[] }[];
   wings?: NewGameOptions['wings'];
+  commanders?: LandData['commanders'];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -82,6 +83,7 @@ export function useGame() {
       .then((scenario) => {
         if (cancelled) return;
         scenarioRef.current = scenario;
+        if (landRef.current) landRef.current.commanders = scenario.commanders;
         sessionRef.current = new GameSession(newState(scenario), RULES, landRef.current);
         setReady(true);
       })
@@ -142,6 +144,7 @@ export function useGame() {
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
     landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES);
+    landRef.current.commanders = scenarioRef.current?.commanders;
     sessionRef.current!.land = landRef.current;
     redraw();
   }, []);

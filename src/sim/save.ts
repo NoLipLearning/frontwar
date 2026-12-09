@@ -76,6 +76,12 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
     return old;
   },
+  // 10 -> 11: armies and Operations. Old saves have none.
+  10: (old) => {
+    Object.assign(old, { armies: {}, nextArmyId: 0 });
+    for (const id of Object.keys(old.countries)) old.countries[id].armiesRaised = 0;
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

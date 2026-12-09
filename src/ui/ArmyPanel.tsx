@@ -26,10 +26,12 @@ interface Props {
   supply: SupplyLine | undefined;
   /** The name of the port in a province. */
   portName: (province: number) => string;
+  /** The army the selected formation belongs to, by name, or ''. */
+  armyLabel: string;
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName }: Props) {
+export function ArmyPanel({ state, land, player, here, unit, selectedProvince, placeName, onPick, onMarch, onStop, battle, supply, portName, armyLabel }: Props) {
   const rule = unit ? land.rules.formations[unit.formation] : undefined;
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, unit.formation, unit.province, next) : null;
@@ -62,6 +64,8 @@ export function ArmyPanel({ state, land, player, here, unit, selectedProvince, p
           <dl>
             <dt>{t('army.country')}</dt>
             <dd>{state.countries[unit.owner]?.name}</dd>
+            <dt>{t('ops.inArmy')}</dt>
+            <dd data-testid="unit-army">{armyLabel || t('ops.noArmy')}</dd>
             <dt>{t('army.at')}</dt>
             <dd data-testid="unit-position">{placeName(unit.province)}</dd>
             <dt>{t('army.strength')}</dt>
@@ -163,7 +167,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), supply: Math.floor(line.supplyMilli / 10), power: line.power });
+      return t('battle.line', { name: u ? unitName(u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', power: line.power });
     })
     .join('\n');
   return (

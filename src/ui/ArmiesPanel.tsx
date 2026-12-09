@@ -1,0 +1,210 @@
+import { AGGRESSIONS, armyBonusMilli, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
+import { ordinal, t, type TextKey } from './lang/en';
+import { unitName } from './ArmyPanel';
+
+export type DrawMode = 'none' | 'sector' | 'line' | 'arrow';
+
+export const armyName = (army: ArmyState) => t('ops.armyName', { n: ordinal(army.number) });
+export const generalName = (army: ArmyState) => (army.general.name ? army.general.name : t('ops.generalUnnamed', { army: armyName(army) }));
+const stars = (skill: number) => '★'.repeat(skill) + '☆'.repeat(Math.max(0, 5 - skill));
+const pct = (milli: number) => Math.round(milli / 10);
+
+interface Props {
+  state: GameState;
+  land: LandData;
+  player: string;
+  issue: (command: Command) => CommandResult;
+  flash: (text: string) => void;
+  armyId: string;
+  onPickArmy: (id: string) => void;
+  /** The player's formations in the selected province. */
+  here: UnitState[];
+  /** The selected formation, if it is the player's. */
+  unit: UnitState | undefined;
+  draw: DrawMode;
+  /** What is being drawn: states for a sector, provinces for a line. */
+  draft: (string | number)[];
+  onDraw: (mode: DrawMode) => void;
+  onFinishDraw: () => void;
+  placeName: (province: number) => string;
+}
+
+/** The player's armies and their Operations: fronts, defensive lines and offensives. */
+export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, placeName }: Props) {
+  const ops = land.rules.operations;
+  if (!ops) return null;
+  const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
+  const army = state.armies[armyId]?.owner === player ? state.armies[armyId] : undefined;
+  const run = (command: Command, done?: string) => {
+    const r = issue(command);
+    flash(r.ok ? done ?? '' : r.reason);
+    return r.ok;
+  };
+  const armyOf = new Map<string, ArmyState>();
+  for (const a of armies) for (const u of a.units) armyOf.set(u, a);
+  const loose = sortedIds(state.units).filter((id) => state.units[id]!.owner === player && !armyOf.has(id));
+  // Countries the player's ground touches, for the front.
+  const neighbours = [...new Set(contactsOf(land, holders(state, land), player).map((c) => c.enemy))].sort((a, b) => (state.countries[a]?.name ?? a).localeCompare(state.countries[b]?.name ?? b, 'en'));
+  const mineHere = here.filter((u) => u.owner === player).map((u) => u.id);
+  return (
+    <div data-testid="armies">
+      <p className="hint">{t('ops.intro', { max: ops.maxUnitsPerArmy })}</p>
+      <div className="build">
+        <button disabled={mineHere.length === 0} title={t('ops.raiseHereWhy')} onClick={() => run({ type: 'army.create', country: player, units: mineHere.slice(0, ops.maxUnitsPerArmy) }, t('ops.raised')) && onPickArmy(armyIdOf(state.nextArmyId))} data-testid="army-raise-here">
+          {t('ops.raiseHere', { n: mineHere.length })}
+        </button>
+        <button disabled={loose.length === 0} title={t('ops.raiseLooseWhy')} onClick={() => run({ type: 'army.create', country: player, units: loose.slice(0, ops.maxUnitsPerArmy) }, t('ops.raised')) && onPickArmy(armyIdOf(state.nextArmyId))}>
+          {t('ops.raiseLoose', { n: Math.min(loose.length, ops.maxUnitsPerArmy) })}
+        </button>
+      </div>
+      {armies.length === 0 ? (
+        <p className="muted">{t('ops.none')}</p>
+      ) : (
+        <ul className="units">
+          {armies.map((a) => (
+            <li key={a.id}>
+              <button className={a.id === army?.id ? 'active' : ''} onClick={() => onPickArmy(a.id === army?.id ? '' : a.id)} data-testid="army-row">
+                <span>{armyName(a)} <small>{t('ops.formations', { n: a.units.length })}</small></span>
+                <span className="muted">{planLabel(state, a)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {army && (
+        <div className="unit" data-testid="army-details">
+          <h2>{armyName(army)}</h2>
+          <dl>
+            <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })}>
+              <dt>{t('ops.general')}</dt>
+              <dd data-testid="army-general">{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></dd>
+            </div>
+            <dt>{t('ops.plan')}</dt>
+            <dd data-testid="army-plan">{planLabel(state, army)}</dd>
+            <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.planningWhy', { daily: planningDailyMilli(ops, army) / 10, max: pct(planningMaxMilli(ops, army)), decay: ops.planningDecayDailyMilli / 10, defence: ops.planningDefenceShareMilli / 10 })}>
+              <dt>{t('ops.planning')}</dt>
+              <dd data-testid="army-planning">{t('ops.planningValue', { now: pct(army.planningMilli), max: pct(planningMaxMilli(ops, army)) })}</dd>
+            </div>
+            <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.bonusWhy')}>
+              <dt>{t('ops.bonus')}</dt>
+              <dd>{t('ops.bonusValue', { atk: pct(armyBonusMilli(ops, army, true)), def: pct(armyBonusMilli(ops, army, false)) })}</dd>
+            </div>
+          </dl>
+          <h2>{t('ops.formationsTitle')}</h2>
+          <ul className="queue">
+            {army.units.slice(0, 30).map((id) => {
+              const u = state.units[id];
+              return u ? (
+                <li key={id} className="queue-head">
+                  <span>{unitName(u)}</span>
+                  <span className="muted">{placeName(u.province)}{u.path.length > 0 ? ' →' : ''}</span>
+                </li>
+              ) : null;
+            })}
+          </ul>
+          <div className="build">
+            <button disabled={!unit || unit.owner !== player || army.units.includes(unit.id)} onClick={() => unit && run({ type: 'army.assign', country: player, army: army.id, units: [unit.id] }, t('ops.added'))}>{t('ops.addSelected')}</button>
+            <button disabled={mineHere.filter((id) => !army.units.includes(id)).length === 0} onClick={() => run({ type: 'army.assign', country: player, army: army.id, units: mineHere.filter((id) => !army.units.includes(id)) }, t('ops.added'))}>{t('ops.addHere')}</button>
+            <button disabled={!unit || !army.units.includes(unit.id)} onClick={() => unit && run({ type: 'army.release', country: player, units: [unit.id] }, t('ops.removed'))}>{t('ops.removeSelected')}</button>
+          </div>
+
+          <h2>{t('ops.frontTitle')}</h2>
+          <p className="hint">{t('ops.frontHint')}</p>
+          <label className="play-as">
+            {t('ops.facing')}
+            <select
+              value={army.plan === 'front' ? army.enemy || '*' : ''}
+              onChange={(e) => e.target.value !== '' && run({ type: 'army.front', country: player, army: army.id, enemy: e.target.value === '*' ? '' : e.target.value, sector: army.plan === 'front' ? army.sector : [] }, t('ops.frontSet'))}
+              data-testid="army-enemy"
+            >
+              <option value="">{t('ops.facingNone')}</option>
+              <option value="*">{t('ops.facingAll')}</option>
+              {neighbours.map((id) => (
+                <option key={id} value={id}>{state.countries[id]?.name ?? id}</option>
+              ))}
+            </select>
+          </label>
+          {army.plan === 'front' && (
+            <p className="hint" data-testid="army-sector">
+              {army.sector.length === 0 ? t('ops.sectorAll') : t('ops.sectorSome', { n: army.sector.length })}
+            </p>
+          )}
+          <div className="build">
+            {draw === 'sector' ? (
+              <>
+                <button className="active" onClick={onFinishDraw} data-testid="sector-done">{t('ops.sectorDone', { n: draft.length })}</button>
+                <button onClick={() => onDraw('none')}>{t('ops.cancel')}</button>
+              </>
+            ) : (
+              <button disabled={army.plan !== 'front'} title={t('ops.sectorWhy')} onClick={() => onDraw('sector')}>{t('ops.sectorDraw')}</button>
+            )}
+            {army.plan === 'front' && army.sector.length > 0 && draw !== 'sector' && (
+              <button onClick={() => run({ type: 'army.front', country: player, army: army.id, enemy: army.enemy, sector: [] }, t('ops.frontSet'))}>{t('ops.sectorClear')}</button>
+            )}
+          </div>
+
+          <h2>{t('ops.lineTitle')}</h2>
+          <div className="build">
+            {draw === 'line' ? (
+              <>
+                <button className="active" onClick={onFinishDraw} disabled={draft.length === 0} data-testid="line-done">{t('ops.lineDone', { n: draft.length })}</button>
+                <button onClick={() => onDraw('none')}>{t('ops.cancel')}</button>
+              </>
+            ) : (
+              <button title={t('ops.lineWhy')} onClick={() => onDraw('line')} data-testid="line-draw">{t('ops.lineDraw')}</button>
+            )}
+          </div>
+
+          <h2>{t('ops.offensiveTitle')}</h2>
+          <div className="build">
+            {draw === 'arrow' ? (
+              <button className="active" onClick={() => onDraw('none')}>{t('ops.arrowPick')}</button>
+            ) : (
+              <button disabled={army.plan !== 'front'} title={t('ops.arrowWhy')} onClick={() => onDraw('arrow')} data-testid="arrow-draw">{army.target ? t('ops.arrowRedraw') : t('ops.arrowDraw')}</button>
+            )}
+            {army.target > 0 && <button onClick={() => run({ type: 'army.arrow', country: player, army: army.id, target: 0, style: army.style }, t('ops.arrowRemoved'))}>{t('ops.arrowRemove')}</button>}
+          </div>
+          {army.target > 0 && (
+            <>
+              <p className="hint">{t('ops.target', { place: placeName(army.target) })}</p>
+              <div className="build" role="group">
+                {(['broad', 'spearhead'] as const).map((style) => (
+                  <button key={style} className={army.style === style ? 'active' : ''} title={t(`ops.style.${style}.why` as TextKey, { n: ops.spearheadProvinces })} onClick={() => run({ type: 'army.arrow', country: player, army: army.id, target: army.target, style })}>
+                    {t(`ops.style.${style}` as TextKey)}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="build" role="group">
+            {AGGRESSIONS.map((level) => (
+              <button key={level} className={army.aggression === level ? 'active' : ''} title={t(`ops.aggression.${level}.why` as TextKey, { odds: ops.oddsMilli[level] / 1000 })} onClick={() => run({ type: 'army.aggression', country: player, army: army.id, aggression: level })}>
+                {t(`ops.aggression.${level}` as TextKey)}
+              </button>
+            ))}
+          </div>
+          <div className="build">
+            {army.executing ? (
+              <button onClick={() => run({ type: 'army.execute', country: player, army: army.id, on: false }, t('ops.halted'))} data-testid="army-halt">{t('ops.halt')}</button>
+            ) : (
+              <button className="danger" disabled={army.target === 0} title={t('ops.executeWhy')} onClick={() => run({ type: 'army.execute', country: player, army: army.id, on: true }, t('ops.executed'))} data-testid="army-execute">{t('ops.execute')}</button>
+            )}
+            <button disabled={army.plan === 'none'} onClick={() => run({ type: 'army.clearPlan', country: player, army: army.id }, t('ops.cleared'))}>{t('ops.clear')}</button>
+            <button onClick={() => { run({ type: 'army.disband', country: player, army: army.id }, t('ops.disbanded')); onPickArmy(''); }}>{t('ops.disband')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function planLabel(state: GameState, army: ArmyState): string {
+  if (army.plan === 'line') return t('ops.planLine', { n: army.line.length });
+  if (army.plan === 'front') {
+    const facing = army.enemy ? state.countries[army.enemy]?.name ?? army.enemy : t('ops.allEnemies');
+    if (army.executing) return t('ops.planAttacking', { name: facing });
+    if (army.target) return t('ops.planReady', { name: facing });
+    return t('ops.planFront', { name: facing });
+  }
+  return t('ops.planNone');
+}

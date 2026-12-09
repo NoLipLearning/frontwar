@@ -120,3 +120,11 @@ select { font: inherit; color: var(--text); background: #262e38; border: 1px sol
 button.danger { border-color: #a3382e; color: #ffb4a8; }
 button.danger:hover { background: #5a1f19; }
 [data-testid="navy"] .ledger th::first-letter { text-transform: uppercase; }
+.notice.draw-hint { bottom: 64px; background: #ff7a45; }
+.stars { color: var(--accent); letter-spacing: 1px; font-size: 0.8rem; }
+[data-testid="armies"] .units button small { color: var(--muted); margin-left: 4px; }
+[data-testid="armies"] .units button > span:last-child { font-size: 0.78rem; text-align: right; }
+[data-testid="armies"] .queue { max-height: 160px; overflow-y: auto; gap: 4px; }
+[data-testid="armies"] .queue li { padding: 4px 8px; cursor: default; }
+.tabs { flex-wrap: wrap; }
+.units button.active small, .units button.active .muted { color: #3a2a0c; }
