@@ -4,6 +4,7 @@ import airJson from '../../data/rules/air.json';
 import intelJson from '../../data/rules/intel.json';
 import landJson from '../../data/rules/land.json';
 import eventsJson from '../../data/rules/events.json';
+import populationJson from '../../data/rules/population.json';
 import navyJson from '../../data/rules/navy.json';
 import researchJson from '../../data/rules/research.json';
 import peaceJson from '../../data/rules/peace.json';
@@ -26,6 +27,7 @@ import {
   type CommandResult,
   type EconomyRules,
   type EventsData,
+  type PopulationRules,
   type GameState,
   type LandData,
   type LandRules,
@@ -55,7 +57,7 @@ export function defaultServerUrl(): string {
 export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
 export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
 /** Economy rules, with research, politics and the Agendas attached so the simulation can find them. */
-export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS };
+export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS, population: populationJson as unknown as PopulationRules };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;

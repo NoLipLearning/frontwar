@@ -25,3 +25,4 @@ export * from './trade';
 export * from './equipment';
 export * from './landings';
 export * from './formations';
+export * from './population';

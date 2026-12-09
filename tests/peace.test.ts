@@ -278,6 +278,8 @@ describe('saves', () => {
     expect(loaded.states['AUT-001']!.core).toBe('AUT');
     // Manpower in an old save is a guess from the size of the army; everything else must match.
     for (const id of Object.keys(loaded.countries)) Object.assign(loaded.countries[id]!, { manpower: state.countries[id]!.manpower, recruitable: state.countries[id]!.recruitable });
+    // An old save has no census either: its states come back empty.
+    for (const id of Object.keys(loaded.states)) Object.assign(loaded.states[id]!, { population: state.states[id]!.population, births: state.states[id]!.births, deaths: state.states[id]!.deaths });
     expect(saveGame(loaded)).toBe(saveGame(state));
   });
 

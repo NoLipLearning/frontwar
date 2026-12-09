@@ -3,6 +3,7 @@ import { civilianNeedsFor, constructionBonusFor, type PoliticsRules } from './po
 import { modifierOf, type AgendaBook } from './agenda';
 import { MILLI, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
 import { tradeWorkshops, type TradeRules } from './trade';
+import type { PopulationRules } from './population';
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
 export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir', 'shipyard'] as const;
@@ -48,6 +49,8 @@ export interface EconomyRules {
   agendas?: AgendaBook;
   /** Trade, shortages, shipyards and fuel (src/sim/trade.ts). Without them none of these apply. */
   trade?: TradeRules;
+  /** People: growth, manpower and what land is worth (data/rules/population.json). Absent: nobody is born or dies. */
+  population?: PopulationRules;
 }
 
 export type ResourceId = string;

@@ -57,6 +57,9 @@
 //    are taken off it. 3% is FrontWar's own figure for peacetime service laws: it lets
 //    Germany call up about 2 million men before any new law.
 //
+// 7. People and raw materials by state: see the "People" and "Raw materials where they are mined"
+//    sections near the end of this file.
+//
 // Countries with no figure in data/history get one Workshop and are marked as
 // placeholders in the output.
 
@@ -613,6 +616,147 @@ for (const c of countries) {
   c.stockpile = Object.fromEntries(Object.entries(mine).sort().map(([kind, n]) => [kind, Math.round(n * STOCK_SHARE)]));
 }
 
+// People. Each country's 1936 total (League of Nations) is shared out over its states in the
+// proportions of the regional census returns in population_regions.csv. A region with a point
+// goes to the state nearest that point; a region with a list of states is spread over them by
+// built-up land; rows sharing a group are scaled to the group's (total) row. Where the regions do not cover a whole country (a "(rest of country)" row), the
+// rest of the total goes to the states no region reaches. A country with no regional returns is
+// spread by built-up land (80%) and land area (20%): an estimate, marked so in the output.
+// Births and deaths per 10,000 a year come from vital_rates_1936.csv; a country with no figure
+// takes the rates usual for its income in the 1930s (an estimate, see RATES_BY_INCOME).
+const RATES_BY_INCOME = [[5500, 170, 115], [3000, 220, 140], [1500, 300, 180], [0, 380, 240]]; // [income from, births, deaths]
+const POP_AREA_SHARE = 0.2;
+const vital = new Map();
+for (const row of readCsv('vital_rates_1936.csv')) vital.set(row.country_id, { births: Math.round(Number(row.births_per_1000) * 10), deaths: Math.round(Number(row.deaths_per_1000) * 10), basis: row.source_id });
+const regionRows = new Map();
+for (const row of readCsv('population_regions.csv')) {
+  if (!regionRows.has(row.country_id)) regionRows.set(row.country_id, []);
+  regionRows.get(row.country_id).push(row);
+}
+const stateById = new Map(world.states.map((s) => [s.id, s]));
+const areaOfState = new Map(world.states.map((s) => [s.id, s.provinces.reduce((sum, id) => sum + provinceArea.get(id), 0)]));
+/** Largest-remainder split of a whole number by weights, ties by state ID. */
+function apportion(total, ids, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum <= 0 || ids.length === 0) return ids.map(() => 0);
+  const exact = weights.map((w) => (total * w) / sum);
+  const given = exact.map(Math.floor);
+  let left = total - given.reduce((a, b) => a + b, 0);
+  const order = ids.map((_, i) => i).sort((a, b) => (exact[b] - given[b]) - (exact[a] - given[a]) || (ids[a] < ids[b] ? -1 : 1));
+  for (let k = 0; left > 0; k++, left--) given[order[k % order.length]]++;
+  return given;
+}
+const builtWeight = (list) => {
+  const built = list.reduce((a, s) => a + stateById.get(s.id).builtUp, 0);
+  const area = list.reduce((a, s) => a + areaOfState.get(s.id), 0) || 1;
+  return list.map((s) => (built > 0 ? (1 - POP_AREA_SHARE) * stateById.get(s.id).builtUp / built : 0) + POP_AREA_SHARE * areaOfState.get(s.id) / area);
+};
+let censusStates = 0;
+for (const country of countries) {
+  const mine = states.filter((s) => s.owner === country.id);
+  if (mine.length === 0) continue;
+  const total = (country.populationThousands ?? 0) * 1000;
+  const rows = regionRows.get(country.id) ?? [];
+  const weight = new Map(mine.map((s) => [s.id, 0]));
+  let partial = false;
+  // Rows sharing a group are scaled to the group's own total row, where there is one.
+  const groupScale = new Map();
+  for (const row of rows) {
+    if (row.region !== '(total)') continue;
+    const sum = rows.filter((r) => r.group === row.group && r.region !== '(total)').reduce((a, r) => a + Number(r.population), 0);
+    if (sum > 0) groupScale.set(row.group, Number(row.population) / sum);
+  }
+  for (const row of rows) {
+    if (row.region === '(rest of country)') { partial = true; continue; }
+    if (row.region === '(total)') continue;
+    const people = Number(row.population) * (groupScale.get(row.group) ?? 1);
+    if (row.states) {
+      // "Name" spreads by built-up land; "Name*6" gives the state that many parts instead (an estimate).
+      const parts = new Map(row.states.split(';').map((x) => { const [name, n] = x.split('*'); return [name, n ? Number(n) : 0]; }));
+      const targets = mine.filter((s) => parts.has(stateById.get(s.id).name));
+      if (targets.length === 0) throw new Error(`population_regions.csv: no state named ${row.states} in ${country.id}`);
+      const fixed = targets.some((s) => parts.get(stateById.get(s.id).name) > 0);
+      const w = fixed ? targets.map((s) => parts.get(stateById.get(s.id).name)) : builtWeight(targets);
+      const wSum = w.reduce((a, b) => a + b, 0) || 1;
+      for (let i = 0; i < w.length; i++) w[i] /= wSum;
+      targets.forEach((s, i) => weight.set(s.id, weight.get(s.id) + people * w[i]));
+    } else {
+      const at = nearest(world.provinces.filter((p) => ownerOfState.get(p.state) === country.id), row.lon, row.lat);
+      if (!at) throw new Error(`population_regions.csv: ${row.region} is off the map of ${country.id}`);
+      weight.set(at.state, weight.get(at.state) + people);
+    }
+  }
+  const covered = mine.filter((s) => weight.get(s.id) > 0);
+  let people;
+  if (rows.length === 0 || covered.length === 0) {
+    people = apportion(total, mine.map((s) => s.id), builtWeight(mine));
+  } else if (partial) {
+    const inRows = Math.min(total, Math.round(covered.reduce((a, s) => a + weight.get(s.id), 0)));
+    const rest = mine.filter((s) => weight.get(s.id) === 0);
+    const a = apportion(inRows, covered.map((s) => s.id), covered.map((s) => weight.get(s.id)));
+    const b = apportion(total - inRows, rest.map((s) => s.id), builtWeight(rest));
+    const byId = new Map([...covered.map((s, i) => [s.id, a[i]]), ...rest.map((s, i) => [s.id, b[i]])]);
+    people = mine.map((s) => byId.get(s.id));
+  } else {
+    // Regions cover the whole country. A state no region point reached gets a quarter of what its
+    // built-up land would give it, so that no state is left empty by the placing of points.
+    const empty = mine.filter((s) => weight.get(s.id) === 0);
+    const census = covered.reduce((a, s) => a + weight.get(s.id), 0);
+    if (empty.length > 0) {
+      const w = builtWeight(mine);
+      mine.forEach((s, i) => { if (weight.get(s.id) === 0) weight.set(s.id, (census * w[i]) / 4); });
+      console.warn(`  ${country.id}: no census region falls in ${empty.map((s) => stateById.get(s.id).name).join(', ')}; given an estimate`);
+    }
+    people = apportion(total, mine.map((s) => s.id), mine.map((s) => weight.get(s.id)));
+  }
+  const rates = vital.get(country.id) ?? (() => {
+    const [, births, deaths] = RATES_BY_INCOME.find(([from]) => (country.incomePerPersonUsd ?? 0) >= from);
+    return { births, deaths, basis: 'estimate' };
+  })();
+  mine.forEach((s, i) => Object.assign(s, { population: people[i], births: rates.births, deaths: rates.deaths }));
+  country.populationBasis = rows.length > 0 ? (partial ? 'census regions, part of the country' : 'census regions') : 'estimate';
+  country.vitalRatesBasis = rates.basis;
+  if (rows.length > 0) censusStates += covered.length;
+}
+
+// Raw materials where they are mined. A country's coal, lignite and oil found in resource_sites_1936.csv
+// is put in the state of each site; what the sites leave over is spread by industry, as before.
+const siteRows = new Map();
+for (const row of readCsv('resource_sites_1936.csv')) {
+  if (!siteRows.has(row.country_id)) siteRows.set(row.country_id, []);
+  siteRows.get(row.country_id).push(row);
+}
+const rawOutput = new Map();
+for (const row of readCsv('resources_1936.csv')) {
+  if (row.region === '') rawOutput.set(row.country_id, { coal: Number(row.coal_kt || 0), lignite: Number(row.lignite_kt || 0), oil: Number(row.crude_oil_kt || 0) });
+}
+for (const [countryId, sites] of [...siteRows].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+  const mine = states.filter((s) => s.owner === countryId);
+  const raw = rawOutput.get(countryId);
+  if (mine.length === 0 || !raw) continue;
+  const industry = mine.map((s) => s.workshops + s.arsenals + 1);
+  const placed = { coal: mine.map(() => 0), lignite: mine.map(() => 0), oil: mine.map(() => 0) };
+  for (const kind of ['coal', 'lignite', 'oil']) {
+    let left = raw[kind];
+    for (const row of sites.filter((r) => r.resource === kind)) {
+      const amount = row.share_pct ? (raw[kind] * Number(row.share_pct)) / 100 : Number(row.amount_kt);
+      const at = nearest(world.provinces.filter((p) => ownerOfState.get(p.state) === countryId), row.lon, row.lat);
+      if (!at) { console.warn(`  Resource site left out: ${row.site}`); continue; }
+      const take = Math.min(left, amount);
+      placed[kind][mine.findIndex((s) => s.id === at.state)] += take;
+      left -= take;
+    }
+    const rest = apportion(Math.max(0, Math.round(left)), mine.map((s) => s.id), industry);
+    rest.forEach((n, i) => { placed[kind][i] += n; });
+  }
+  mine.forEach((s, i) => {
+    const coal = Math.round(placed.coal[i] + placed.lignite[i] * LIGNITE_AS_COAL);
+    const oil = Math.round(placed.oil[i]);
+    if (coal > 0) s.resources.coal = coal; else delete s.resources.coal;
+    if (oil > 0) s.resources.oil = oil; else delete s.resources.oil;
+  });
+}
+console.log(`People: ${censusStates} states from census regions; the rest estimated.`);
 
 const out = {
   note: 'Generated by tools/build-scenario.mjs from data/history. Do not edit by hand.',
@@ -622,6 +766,8 @@ const out = {
     usdPerWorkshop: USD_PER_WORKSHOP,
     usd1990To2011: USD_1990_TO_2011,
     stateSplit: 'Within a country, by built-up land (modern extent) with 5% by land area. An estimate.',
+    peopleSplit: 'Each country\'s 1936 total shared out by regional census returns (population_regions.csv); otherwise by built-up land (80%) and land area (20%), an estimate.',
+    resourceSites: 'Coal, lignite and oil placed at their mining districts where resource_sites_1936.csv has them; the rest spread by industry.',
   },
   countries,
   states,

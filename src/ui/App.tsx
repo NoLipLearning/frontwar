@@ -12,17 +12,18 @@ import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
 import { TerrainEffects } from './TerrainEffects';
 import { TopBar } from './TopBar';
+import { StatePeople } from './StatePeople';
 import { sound } from './audio/sound';
 import { ResearchScreen } from './ResearchScreen';
 import { rt } from './lang/research.en';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
+import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
 
-const MODES: MapMode[] = ['political', 'ideology', 'diplomacy', 'terrain', 'industry', 'supply', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'ideology', 'diplomacy', 'terrain', 'industry', 'people', 'supply', 'states', 'provinces'];
 
 /** Colours of the Diplomacy map mode, seen from the player's country. */
 const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat' | 'neutral', [number, number, number]> = {
@@ -114,6 +115,7 @@ export function App() {
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
+  const peopleColours = loaded && mode === 'people' ? loaded.world.states.map((s) => peopleColour(game.state.states[s.id]?.population ?? 0)) : [];
   // Supply: worked out only while it is on screen.
   const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
   const seaLines = supplyLines ? [...supplyLines.values()].filter((l) => l.country === player && l.link === 'sea') : [];
@@ -399,7 +401,7 @@ export function App() {
       )}
       <main className="content">
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
-        <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -440,6 +442,17 @@ export function App() {
               <div key={n} className="legend-row">
                 <span className="legend-swatch" style={{ background: `rgb(${industryColour(n).join(',')})` }} />
                 {n === 0 ? t('industry.none') : n === 15 ? t('industry.many') : n}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === 'people' && (
+          <div className="legend panel">
+            {[0, 1_000_000, 4_000_000, 8_000_000].map((n) => (
+              <div key={n} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${peopleColour(n).join(',')})` }} />
+                {n === 0 ? t('people.none') : n === 8_000_000 ? t('people.many') : t('people.millions', { n: n / 1_000_000 })}
               </div>
             ))}
           </div>
@@ -572,6 +585,7 @@ export function App() {
                           <dd>{t('peace.occupation', { compliance: Math.round(game.state.occupation[region.id]!.complianceMilli / 10), resistance: Math.round(game.state.occupation[region.id]!.resistanceMilli / 10), yield: Math.round(game.state.occupation[region.id]!.yieldMilli / 10) })}</dd>
                         </>
                       )}
+                      <StatePeople region={region} />
                       <dt>{t('state.workshops')}</dt>
                       <dd data-testid="state-workshops">{region.workshops}</dd>
                       <dt>{t('state.arsenals')}</dt>

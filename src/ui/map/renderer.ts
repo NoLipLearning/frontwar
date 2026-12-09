@@ -2,7 +2,7 @@ import type { LoadedWorld } from './loadWorld';
 
 import type { Terrain } from '../../sim';
 
-export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'supply' | 'states' | 'provinces';
+export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces';
 /** Map modes coloured state by state from a list supplied by the interface. */
 const LISTED: ReadonlyArray<MapMode> = ['supply', 'ideology', 'diplomacy'];
 
@@ -34,7 +34,7 @@ const GROUND: Record<Terrain, { colour: [number, number, number]; rugged: number
 };
 
 /** How much the map mode's colour covers the ground: countries let the land show through. */
-const BLEND: Record<MapMode, number> = { political: 0.7, states: 0.72, provinces: 0.72, terrain: 0.45, industry: 0.86, supply: 0.86, ideology: 0.86, diplomacy: 0.86 };
+const BLEND: Record<MapMode, number> = { political: 0.7, states: 0.72, provinces: 0.72, terrain: 0.45, industry: 0.86, people: 0.86, supply: 0.86, ideology: 0.86, diplomacy: 0.86 };
 
 export interface MapView {
   /** Map grid position at the centre of the screen. */
@@ -292,6 +292,8 @@ export class MapRenderer {
   private industry: number[] = [];
   /** A colour per state, in the order of the world's state list. Used by the supply map mode. */
   private supply: [number, number, number][] = [];
+  /** A colour per state, in the order of the world's state list. Used by the people map mode. */
+  private people: [number, number, number][] = [];
   /** Country index of the occupier, for provinces held by someone other than their owner. */
   private control: Record<number, number> = {};
 
@@ -356,13 +358,13 @@ export class MapRenderer {
       const s = stateIndexOf[id]!;
       const c = this.control[id] ?? countryIndexOf[id]!;
       const [r, g, b] =
-        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : LISTED.includes(mode) ? this.supply[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
+        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : LISTED.includes(mode) ? this.supply[s] ?? SUPPLY_NONE : mode === 'people' ? this.people[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
       let shade = 1;
       if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
       if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
       const o = id * 4;
-      const tone = mode === 'terrain' || mode === 'industry' || LISTED.includes(mode) ? (v: number) => v : soften;
+      const tone = mode === 'terrain' || mode === 'industry' || mode === 'people' || LISTED.includes(mode) ? (v: number) => v : soften;
       pal[o] = tone(r * shade);
       pal[o + 1] = tone(g * shade);
       pal[o + 2] = tone(b * shade);
@@ -397,6 +399,12 @@ export class MapRenderer {
   setIndustry(workshopsByState: number[]): void {
     this.industry = workshopsByState;
     if (this.mode === 'industry') this.setMode('industry');
+  }
+
+  /** Updates the colours behind the people map mode. */
+  setPeople(colours: [number, number, number][]): void {
+    this.people = colours;
+    if (this.mode === 'people') this.setMode('people');
   }
 
   /** Updates the colours behind the supply map mode. */
@@ -459,6 +467,13 @@ export function industryColour(workshops: number): [number, number, number] {
   if (workshops <= 0) return [70, 78, 88];
   const k = Math.min(1, workshops / 15);
   return [Math.round(120 + 125 * k), Math.round(96 + 110 * k), Math.round(70 - 10 * k)];
+}
+
+/** People map colours: slate for empty land through teal to pale cyan for 8 million or more. */
+export function peopleColour(people: number): [number, number, number] {
+  if (people <= 0) return [70, 78, 88];
+  const k = Math.min(1, people / 8_000_000);
+  return [Math.round(60 + 110 * k), Math.round(92 + 140 * k), Math.round(100 + 130 * k)];
 }
 
 const SUPPLY_NONE: [number, number, number] = [70, 78, 88];

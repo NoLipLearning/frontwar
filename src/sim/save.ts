@@ -139,6 +139,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
+  // 18 -> 19: people. Old saves have no census, so their states start empty and do not grow.
+  18: (old) => {
+    for (const id of Object.keys(old.states)) Object.assign(old.states[id], { population: 0, births: 0, deaths: 0 });
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

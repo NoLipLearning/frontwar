@@ -7,6 +7,7 @@ import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
 import { dailyTraining } from './formations';
+import { isNewYear, yearlyPopulation } from './population';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
@@ -78,6 +79,7 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
+  if (rules.population && isNewYear(state.hour)) yearlyPopulation(state, rules.population);
   if (rules.research) dailyResearch(state, rules.research, ids);
   dailyTrade(state, ids);
   // How short industry is of raw materials changes slowly: worked out once a week.

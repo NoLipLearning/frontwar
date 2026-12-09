@@ -3,6 +3,7 @@ import type { Command } from './commands';
 import { arsenalTotals, type EconomyRules } from './economy';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
+import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
 import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
@@ -22,29 +23,49 @@ const READY_ORGANISATION_MILLI = 600;
 /** Attackers wanted for each defender before an attack goes in. */
 const ODDS = 2;
 
-/** The nearest province held by an enemy, and the province from which it would be entered. */
-function nearestEnemyGround(state: GameState, land: LandData, unit: UnitState): { target: ProvinceId; from: ProvinceId } | null {
+/**
+ * The nearest province held by an enemy, and the province from which it would be entered.
+ * Of the enemy provinces equally near, it picks the one in the state worth most (people,
+ * industry, raw materials), so armies head for land worth taking. Ties go to the first found.
+ */
+function nearestEnemyGround(state: GameState, land: LandData, unit: UnitState, worth?: (province: ProvinceId) => number): { target: ProvinceId; from: ProvinceId } | null {
   const seen = new Set<ProvinceId>([unit.province]);
   let frontier = [unit.province];
   for (let depth = 0; depth < SEARCH_DEPTH && frontier.length > 0; depth++) {
     const next: ProvinceId[] = [];
+    let best: { target: ProvinceId; from: ProvinceId; worth: number } | null = null;
     for (const at of frontier) {
       // Neighbour lists are in ID order, so the first find is the same on every machine.
       for (const n of land.neighbours[at]!) {
         if (seen.has(n) || !canEnter(state, land, unit.owner, n)) continue;
         seen.add(n);
-        if (controllerOf(state, land, n) !== unit.owner) return { target: n, from: at };
+        if (controllerOf(state, land, n) !== unit.owner) {
+          if (!worth) return { target: n, from: at };
+          const w = worth(n);
+          if (!best || w > best.worth) best = { target: n, from: at, worth: w };
+          continue;
+        }
         next.push(n);
       }
     }
+    if (best) return { target: best.target, from: best.from };
     frontier = next;
   }
   return null;
 }
 
 /** Orders for one country's idle formations for the coming day. Empty when it is at peace. */
-export function planArmyOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+export function planArmyOrders(state: GameState, land: LandData, country: CountryId, worthRules?: PopulationRules): Command[] {
   if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return [];
+  const worthOfState = new Map<string, number>();
+  const worth = worthRules
+    ? (province: ProvinceId) => {
+        const id = land.state[province] ?? '';
+        let w = worthOfState.get(id);
+        if (w === undefined) worthOfState.set(id, (w = state.states[id] ? landWorth(state.states[id]!, worthRules) : 0));
+        return w;
+      }
+    : undefined;
   const mine: UnitState[] = [];
   const enemiesAt = new Map<ProvinceId, number>();
   const committed = new Map<ProvinceId, number>();
@@ -65,7 +86,7 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   const inArmy = Object.keys(state.armies).length > 0 ? armyOfUnits(state) : undefined;
   for (const unit of mine) {
     if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI || inArmy?.has(unit.id)) continue;
-    const found = nearestEnemyGround(state, land, unit);
+    const found = nearestEnemyGround(state, land, unit, worth);
     if (!found) continue;
     const defenders = enemiesAt.get(found.target) ?? 0;
     if (found.from !== unit.province) {

@@ -19,7 +19,7 @@ import { emptyResearch, type CountryResearch } from './research';
 import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 18;
+export const STATE_VERSION = 19;
 
 /** The year a new game names its winner, unless the players choose another. Play can go on after it. */
 export const DEFAULT_END_YEAR = 2100;
@@ -104,6 +104,11 @@ export interface RegionState {
   resources: Record<ResourceId, number>;
   /** The country whose home ground this was in 1936. It can be liberated back to it. */
   core: CountryId;
+  /** People living in the state. They stay with the state when it changes hands. */
+  population: number;
+  /** Live births and deaths a year per 10,000 people (190 is 19.0 per thousand). */
+  births: number;
+  deaths: number;
 }
 
 export interface GameState {
@@ -178,7 +183,7 @@ export interface NewGameOptions {
   countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId; resourceStock?: Record<ResourceId, number>; stockpile?: Record<EquipmentId, number>; manpower?: number; recruitable?: number }>;
   /** Commercial ports. Naval bases count as ports too. */
   ports?: ReadonlyArray<{ province: ProvinceId }>;
-  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'core'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
+  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'core' | 'population' | 'births' | 'deaths'> & { arsenals?: number; resources?: Record<ResourceId, number>; population?: number; births?: number; deaths?: number }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
   fleets?: ReadonlyArray<StartingFleet>;
@@ -200,7 +205,7 @@ export function createInitialState(options: NewGameOptions): GameState {
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
-    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.owner };
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.owner, population: s.population ?? 0, births: s.births ?? 0, deaths: s.deaths ?? 0 };
     if (s.forts) states[s.id]!.forts = s.forts;
     if (s.antiAir) states[s.id]!.antiAir = s.antiAir;
     if (s.shipyards) states[s.id]!.shipyards = s.shipyards;
