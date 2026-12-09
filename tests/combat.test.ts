@@ -28,7 +28,8 @@ const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
-const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, { ...read('data/rules/terrain.json'), weather: undefined } as TerrainRules);
+// Seasons are switched off here so marches and battles take the same time in every month; tests/terrain.test.ts covers them.
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 
 /** A German province next to a French one, with no river between and the French side of the given terrain. */

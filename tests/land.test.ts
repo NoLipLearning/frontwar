@@ -20,7 +20,8 @@ const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
-const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, { ...read('data/rules/terrain.json'), weather: undefined } as TerrainRules);
+// Seasons are switched off here so marches and battles take the same time in every month; tests/terrain.test.ts covers them.
 
 const start = (): GameState => createInitialState({ seed: 3, countries: scenario.countries, states: scenario.states, units: scenario.units });
 const german = (state: GameState, formation = 'infantry') => Object.values(state.units).find((u) => u.owner === 'DEU' && u.formation === formation)!;

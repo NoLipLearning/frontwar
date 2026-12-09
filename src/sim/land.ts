@@ -6,7 +6,8 @@ import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
 import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, type ArmyState, type Commander, type OperationRules } from './operations';
-import type { RiverSize, TerrainRules, UnitType } from './terrain';
+import { weatherAt, type RiverSize, type TerrainRules, type UnitType, type Weather } from './terrain';
+import { dateFromHour } from './calendar';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
 import type { LandingRules } from './landings';
@@ -360,8 +361,14 @@ export function hoursToArrive(land: LandData, unit: UnitState, state?: GameState
   const rule = state ? formationRule(state, land, unit.formation) : land.rules.formations[unit.formation];
   let hours = -Math.floor(unit.progressMilli / MILLI);
   let at = unit.province;
+  const weather = state ? land.terrainRules.weather : undefined;
+  const month = weather && state ? dateFromHour(state.hour).month : 1;
   for (const next of unit.path) {
-    hours += Math.ceil((stepCost(land, rule, at, next)?.hoursMilli ?? 0) / MILLI);
+    let cost = stepCost(land, rule, at, next)?.hoursMilli ?? 0;
+    // With today's weather on the way; a long march may meet another season.
+    const ahead = weather && state ? weatherOf(state, land, next, month) : 'clear';
+    if (ahead !== 'clear') cost = Math.floor((cost * (MILLI + weather!.effects[ahead].movementCostMilli)) / MILLI);
+    hours += Math.ceil(cost / MILLI);
     at = next;
   }
   return unit.path.length === 0 ? 0 : Math.max(1, hours);
@@ -796,6 +803,8 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
   const ops = land.rules.operations;
+  const seasons = land.terrainRules.weather;
+  let monthNow: number | undefined;
   let armies: Map<UnitId, ArmyState> | undefined;
   const planOf = (attacking: boolean) => (u: UnitState) => {
     const veteran = experienceBonusMilli(combat, u);
@@ -810,6 +819,9 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     const ground = land.terrainRules.terrain[terrain];
     const width = ground.combatWidth;
     const own = (u: UnitState) => land.terrainRules.unitTypes[formationRule(state, land, u.formation)?.unitType ?? ''];
+    // Mud and snow weaken the attack.
+    const sky = seasons ? weatherOf(state, land, province, (monthNow ??= dateFromHour(state.hour).month)) : 'clear';
+    const weatherAttack = sky === 'clear' ? 0 : seasons!.effects[sky].attackMilli;
     const researched = (u: UnitState, value: 'attack' | 'defence') => {
       const rule = formationRule(state, land, u.formation);
       return withBonus(rule?.[value] ?? 0, techBonus(state, u.owner, `land.${rule?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
@@ -819,7 +831,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
       return {
         base: researched(u, 'attack'),
-        terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
+        terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0) + weatherAttack,
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
         conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
       };
@@ -1035,11 +1047,21 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
   }
 }
 
+/** The weather over a province now: it follows from the date and how far north or south the province's state lies. */
+export function weatherOf(state: GameState, land: LandData, province: ProvinceId, month = dateFromHour(state.hour).month): Weather {
+  const rules = land.terrainRules.weather;
+  if (!rules) return 'clear';
+  const index = land.stateIndex[land.state[province] ?? ''];
+  return index === undefined ? 'clear' : weatherAt(rules, land.stateLat[index]!, month);
+}
+
 /** One hour of marching for every formation that has orders. Run after the hour's fighting. */
 export function hourlyMovement(state: GameState, land: LandData): void {
   if (state.marching.length === 0) return;
   let arrived: UnitId[] | undefined;
   let standing: Map<ProvinceId, UnitState[]> | undefined;
+  const weather = land.terrainRules.weather;
+  let month: number | undefined;
   for (const id of [...state.marching]) {
     const unit = state.units[id];
     const next = unit?.path[0];
@@ -1057,7 +1079,9 @@ export function hourlyMovement(state: GameState, land: LandData): void {
       standing ??= unitsByProvince(state);
       if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) continue;
     }
-    unit.progressMilli += MILLI;
+    // Mud and snow on the ground ahead slow the march.
+    const ahead = weather ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';
+    unit.progressMilli += ahead === 'clear' ? MILLI : Math.floor((MILLI * MILLI) / (MILLI + weather!.effects[ahead].movementCostMilli));
     if (unit.progressMilli >= step.hoursMilli) {
       unit.province = next;
       unit.path.shift();

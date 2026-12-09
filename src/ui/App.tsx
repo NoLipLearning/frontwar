@@ -1,6 +1,6 @@
 import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
+import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -582,6 +582,16 @@ export function App() {
                   <dd>{t('province.stateProvinces', { n: state.provinces.length })}</dd>
                   <dt>{t('province.terrain')}</dt>
                   <dd data-testid="province-terrain">{t(`terrain.${province.terrain}`)}</dd>
+                  {game.land?.terrainRules.weather && (() => {
+                    const sky = weatherOf(game.state, game.land!, province.id);
+                    const effect = sky === 'clear' ? undefined : game.land!.terrainRules.weather!.effects[sky];
+                    return (
+                      <div style={{ display: 'contents', cursor: 'help' }} title={effect ? t('province.weatherWhy', { slower: effect.movementCostMilli / 10, attack: -effect.attackMilli / 10 }) : t('province.weatherClearWhy')}>
+                        <dt>{t('province.weather')}</dt>
+                        <dd data-testid="province-weather">{t(`weather.${sky}`)}</dd>
+                      </div>
+                    );
+                  })()}
                   <dt>{t('province.coast')}</dt>
                   <dd>{province.coastal ? t('province.coastal') : t('province.inland')}</dd>
                   <dt>{t('province.neighbours')}</dt>
