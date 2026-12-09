@@ -1,0 +1,40 @@
+country_id,role,aircraft,squadrons,basis,date,source_id,is_estimate,note
+DEU,bomber,372,,first_line,1936-08-01,WARHISTORY_LW_1936,no,"Do 11, Do 23"
+DEU,transport_bomber,450,,first_line,1936-08-01,WARHISTORY_LW_1936,no,Ju 52 used as auxiliary bombers
+DEU,dive_bomber,51,,first_line,1936-08-01,WARHISTORY_LW_1936,no,He 50 dive-bomber trainers
+DEU,fighter,251,,first_line,1936-08-01,WARHISTORY_LW_1936,no,"Ar 64, Ar 65, He 51"
+DEU,reconnaissance,320,,first_line,1936-08-01,WARHISTORY_LW_1936,no,"long-range, He 45"
+DEU,army_cooperation,270,,first_line,1936-08-01,WARHISTORY_LW_1936,no,"short-range reconnaissance, He 46"
+DEU,naval,119,,first_line,1936-08-01,WARHISTORY_LW_1936,no,"He 38, Do 16, He 59, Do 18, He 51W"
+DEU,all,1833,,first_line,1936-08-01,WARHISTORY_LW_1936,no,"sum of the rows above; secondary compilation, not an official return"
+GBR,all,1180,,first_line,1935-12-18,HANSARD_1935_DEC_AIR,no,"present establishment; some units not yet at full strength. May 1935: 1,015"
+GBR,all,,61,first_line,1935-12-11,HANSARD_1935_HOME_SQN,no,squadrons stationed at home (UK)
+GBR,bomber,,33,first_line,1935-12-11,HANSARD_1935_HOME_SQN,no,bombing squadrons among the 61 at home; the other 28 are fighters and army co-operation (split not given)
+GBR,bomber,240,20,programme_target,1939-03-31,RAFWEB_EXPANSION,no,Scheme F (approved Feb 1936) heavy bombers
+GBR,torpedo_bomber,32,2,programme_target,1939-03-31,RAFWEB_EXPANSION,no,Scheme F
+GBR,fighter,420,30,programme_target,1939-03-31,RAFWEB_EXPANSION,no,Scheme F; includes 10 squadrons for the Field Force
+GBR,army_cooperation,296,24,programme_target,1939-03-31,RAFWEB_EXPANSION,no,Scheme F reconnaissance and army co-operation
+GBR,overseas,468,37,programme_target,1939-03-31,RAFWEB_EXPANSION,no,"Scheme F, all roles outside the UK"
+GBR,all,2204,,programme_target,1939-03-31,RAFWEB_EXPANSION,no,"Scheme F front-line total. Scheme F also lists medium bombers and Fleet Air Arm, but the web copy does not show which scheme those cells belong to"
+GBR,all,850,,first_line,1934-02-20,HANSARD_1934_AIR,no,
+FRA,all,1650,,first_line,1934-02-20,HANSARD_1934_AIR,no,
+USA,all,1050,,first_line,1934-02-20,HANSARD_1934_AIR,yes,"printed as 1,000-1,100; midpoint"
+SUN,all,1400,,first_line,1934-02-20,HANSARD_1934_AIR,yes,"printed as 1,300-1,500; midpoint"
+USA,all,855,,total,1936,WIKI_USAAC,no,Army Air Corps total inventory (not first-line); Navy aircraft not included
+USA,fighter,,21,first_line,1933,WIKI_USAAC,no,pursuit squadrons
+USA,army_cooperation,,13,first_line,1933,WIKI_USAAC,no,observation squadrons
+USA,bomber,,12,first_line,1933,WIKI_USAAC,no,bombardment squadrons
+USA,attack,,4,first_line,1933,WIKI_USAAC,no,attack (ground-attack) squadrons
+POL,fighter,355,,built,1936,WIKI_POLISH_AF,yes,"upper bound: 150 P.7a + 30 P.11a + 175 P.11c built by 1936, training units included"
+POL,fighter,170,,first_line,1939-09-01,WIKI_POLISH_AF,no,P.11 140 + P.7 30 in combat units (Stachiewicz); for scale only
+POL,bomber,156,,first_line,1939-09-01,WIKI_POLISH_AF,no,PZL.23B light bombers 120 + PZL.37 medium bombers 36; neither type was in service in 1936
+POL,army_cooperation,95,,first_line,1939-09-01,WIKI_POLISH_AF,no,R-XIII 55 + RWD-14 40
+POL,all,421,,first_line,1939-09-01,WIKI_POLISH_AF,no,771 including reserves and schools
+CSK,fighter,252,,first_line,1938-09,STURMVOGEL_MUNICH,no,"in squadrons, excluding reserves (Titz); plus 10 night fighters"
+CSK,bomber,94,,first_line,1938-09,STURMVOGEL_MUNICH,no,
+CSK,army_cooperation,160,,first_line,1938-09,STURMVOGEL_MUNICH,no,observation
+CSK,all,516,,first_line,1938-09,STURMVOGEL_MUNICH,no,"sum of rows above plus night fighters; 1,010 including reserves on 1 Sept 1938. Wikipedia: 650 front-line of 1,300 in late 1938"
+JPN,naval,563,,total,1937-12-31,WIKI_IJNAS,no,"Navy land-based aircraft (Evans and Peattie 1997, p.334)"
+JPN,carrier,332,,total,1937-12-31,WIKI_IJNAS,no,Navy aircraft aboard carriers
+JPN,naval_all,895,,total,1937-12-31,WIKI_IJNAS,no,"all Navy aircraft, 39 air groups; Army air service not included"
+ITA,all,386,,deployed,1936-05,WIKI_REGIA,no,most aircraft deployed in East Africa at the end of the Ethiopian war (Neulen 2000)
