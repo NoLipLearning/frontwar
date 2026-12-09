@@ -1,6 +1,7 @@
 import { MILLI, type CountryId, type GameState } from './state';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
+import { techBonus, withBonus } from './research';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 
@@ -350,7 +351,7 @@ export function supplyDemandMilli(land: LandData, unit: UnitState): number {
 export function supplyCapacityMilli(state: GameState, land: LandData, country: CountryId, stateId: string): number {
   const rules = land.rules.supply;
   const region = state.states[stateId];
-  const full = (rules.baseCapacity + (region?.infrastructure ?? 0) * rules.capacityPerInfrastructure) * MILLI;
+  const full = withBonus((rules.baseCapacity + (region?.infrastructure ?? 0) * rules.capacityPerInfrastructure) * MILLI, techBonus(state, country, 'supply.capacity'));
   return region?.owner === country ? full : Math.floor((full * rules.foreignGroundMilli) / MILLI);
 }
 
@@ -511,8 +512,9 @@ export function dailyConvoys(state: GameState, land: LandData, table: Map<string
           if (role === 'screen') screens += fleet.ships[kind]!;
         }
         const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
-        raid.set(r, (raid.get(r) ?? 0) + subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli);
-        raid.set(e, (raid.get(e) ?? 0) + screens * land.rules.convoys.escortPerScreenMilli);
+        const raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid'));
+        raid.set(r, (raid.get(r) ?? 0) + raiding);
+        raid.set(e, (raid.get(e) ?? 0) + withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort')));
       }
     }
     let loss = 0;
@@ -632,17 +634,19 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     const ground = land.terrainRules.terrain[terrain];
     const width = ground.combatWidth;
     const own = (u: UnitState) => land.terrainRules.unitTypes[land.rules.formations[u.formation]?.unitType ?? ''];
+    const researched = (u: UnitState, value: 'attack' | 'defence') =>
+      withBonus(land.rules.formations[u.formation]?.[value] ?? 0, techBonus(state, u.owner, `land.${land.rules.formations[u.formation]?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
     const attack = fillSide(land, supply, attackers, width, (u) => {
       const level = land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
       return {
-        base: land.rules.formations[u.formation]?.attack ?? 0,
+        base: researched(u, 'attack'),
         terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
       };
     });
     const defence = fillSide(land, supply, defenders, width, (u) => ({
-      base: land.rules.formations[u.formation]?.defence ?? 0,
+      base: researched(u, 'defence'),
       terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
       riverMilli: 0,
     }));
@@ -653,8 +657,8 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       if (overhead) {
         const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
         const a = owners(attack), d = owners(defence);
-        attack.air = airSupport(land.air, overhead, a, d);
-        defence.air = airSupport(land.air, overhead, d, a);
+        attack.air = airSupport(land.air, overhead, a, d, state);
+        defence.air = airSupport(land.air, overhead, d, a, state);
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
       }
@@ -755,7 +759,8 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const supply = supplyOf(table, land, unit);
     const rested = unit.lastCombatHour <= state.hour - 24;
     if (rested && unit.organisationMilli < MILLI) {
-      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((combat.orgRecoveryDailyMilli * supply) / MILLI));
+      const recovery = withBonus(combat.orgRecoveryDailyMilli, techBonus(state, unit.owner, 'land.orgRecovery'));
+      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((recovery * supply) / MILLI));
     }
     if (supply < rules.lowSupplyMilli) unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.attritionDailyMilli);
     else if (rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
@@ -767,7 +772,8 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const stock = state.countries[unit.owner]?.stockpile;
     const needs = land.rules.formations[unit.formation]?.equipment;
     if (!stock || !needs) continue;
-    let gain = Math.min(MILLI - unit.strengthMilli, Math.floor((rules.reinforceDailyMilli * supplyOf(table, land, unit)) / MILLI));
+    const reinforce = withBonus(rules.reinforceDailyMilli, techBonus(state, unit.owner, 'land.reinforce'));
+    let gain = Math.min(MILLI - unit.strengthMilli, Math.floor((reinforce * supplyOf(table, land, unit)) / MILLI));
     // Cut the day's rebuilding back to what the scarcest kind of equipment allows.
     for (const kind of Object.keys(needs).sort()) {
       const perPoint = needs[kind]!;

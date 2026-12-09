@@ -3,6 +3,7 @@ import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type Uni
 import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
+import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
 import type { ProvinceId, SeaId } from './world';
 
 /**
@@ -33,7 +34,11 @@ export type Command =
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
-  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Work on a technology in a research slot. With no slot it takes a free one; naming a busy slot replaces its project, which keeps the work done. */
+  | { type: 'research.start'; country: CountryId; tech: string; slot?: number }
+  /** Take a technology out of its slot. The work done is kept for later. */
+  | { type: 'research.stop'; country: CountryId; tech: string };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -167,6 +172,25 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
     }
+    case 'research.start': {
+      const research = rules.research;
+      if (!research) return { ok: false, reason: 'There is no research in this game' };
+      if (typeof command.tech !== 'string' || !techIndex(research).has(command.tech)) return { ok: false, reason: 'No such technology' };
+      const status = techStatus(state, research, command.country, command.tech);
+      if (status === 'done') return { ok: false, reason: 'Already researched' };
+      if (status === 'active') return { ok: false, reason: 'Already being researched' };
+      if (status === 'closed') return { ok: false, reason: 'Your country has taken another path in this group' };
+      if (status === 'locked') return { ok: false, reason: 'Research what it builds on first' };
+      const slots = researchSlots(state, research, command.country).total;
+      const busy = country.research.active.length;
+      if (command.slot === undefined) return busy < slots ? { ok: true } : { ok: false, reason: 'Every research slot is busy' };
+      if (!Number.isInteger(command.slot) || command.slot < 0 || command.slot >= slots) return { ok: false, reason: 'No such research slot' };
+      if (command.slot > busy) return { ok: false, reason: 'Fill the slots in order' };
+      return { ok: true };
+    }
+    case 'research.stop':
+      if (!country.research.active.some((p) => p.tech === command.tech)) return { ok: false, reason: 'That technology is not being researched' };
+      return { ok: true };
   }
 }
 
@@ -262,6 +286,12 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.target = '';
       break;
     }
+    case 'research.start':
+      startResearch(state, rules.research!, command.country, command.tech, command.slot ?? country.research.active.length);
+      break;
+    case 'research.stop':
+      stopResearch(state, command.country, command.tech);
+      break;
   }
   return { ok: true };
 }

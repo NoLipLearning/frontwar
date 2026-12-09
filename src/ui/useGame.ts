@@ -3,11 +3,13 @@ import rulesJson from '../../data/rules/economy.json';
 import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
+import researchJson from '../../data/rules/research.json';
 import terrainJson from '../../data/rules/terrain.json';
 import {
   GameSession,
   buildLandData,
   createInitialState,
+  grantStartingResearch,
   loadGame,
   type AirRules,
   saveGame,
@@ -20,6 +22,7 @@ import {
   type NavyRules,
   type NewGameOptions,
   type RegionState,
+  type ResearchRules,
   type TerrainRules,
   type WorldMap,
 } from '../sim';
@@ -29,7 +32,8 @@ const SAVE_KEY = 'frontwar.save';
 /** Game hours simulated per second of real time at each speed. Speed 0 is paused. */
 export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
 
-export const RULES = rulesJson as unknown as EconomyRules;
+export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
+export const RULES = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;
@@ -47,7 +51,7 @@ interface Scenario {
 }
 
 function newState(scenario: Scenario | null): GameState {
-  return createInitialState({
+  const state = createInitialState({
     seed: 1936,
     countries: scenario?.countries ?? [],
     states: scenario?.states ?? [],
@@ -58,6 +62,8 @@ function newState(scenario: Scenario | null): GameState {
     airfields: scenario?.airfields ?? [],
     wings: scenario?.wings ?? [],
   });
+  grantStartingResearch(state, RESEARCH_RULES);
+  return state;
 }
 
 /**
