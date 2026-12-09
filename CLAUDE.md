@@ -32,6 +32,8 @@ exact steps whenever something has to be done by hand.
 - Supply link and convoys live in `src/sim/land.ts` (`supplyTable`, `dailyConvoys`): a state must reach the capital overland or by sea between ports. Capitals and ports come from `data/history/capitals_1936.csv` and `commercial_ports_1936.csv`.
 - `src/sim/air.ts` air wings (aircraft of one type at an airfield), airfields by state, missions over a state within range, daily air combat and support for land battles. Rules in `data/rules/air.json`. Flying distances use each state's centre (`lon`, `lat` in `world.json`, hundredths of a degree) and a cosine table, so no trigonometry runs in the simulation.
 - `src/sim/ai.ts` the computer's play. It only produces `Command`s, issued once a day by `GameSession` for the countries in `aiCountries`. Never let it change state directly.
+- `src/sim/stats.ts` country statistics over time for the Charts screen (`src/ui/ChartsScreen.tsx`). The history lives in `GameSession.stats`, beside the state and not in it, so it never changes the fingerprint or the save version. It thins itself (every other sample dropped, gap doubled) to stay under `STATS_CAP` samples until 2100.
+- Cheats are `cheat.*` commands in `src/sim/commands.ts`, typed in the test console (`src/ui/console.ts` parses a line, `src/ui/Console.tsx` shows it; open with the ` key). They go through the queue like any command, so replays work. `GameSession.allowCheats` must be false on every machine in multiplayer.
 - `data/rules/` balance numbers. `data/history/` real 1936 figures with sources. `data/map/` 1936 border mapping.
 
 ## Architecture rules (do not break these)

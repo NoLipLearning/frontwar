@@ -1,7 +1,8 @@
 import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders } from './ai';
 import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
-import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
+import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
+import { applyCommand, isCheat, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
 import type { LandData } from './land';
@@ -24,10 +25,18 @@ export class GameSession {
    * leaves it empty, because the recorded commands already hold what the computer did.
    */
   aiCountries: string[] = [];
+  /**
+   * Whether cheat commands are accepted. On for single player; multiplayer must turn it off
+   * on every machine, so a cheat from one player is refused everywhere alike.
+   */
+  allowCheats = true;
+  /** Country statistics over time for the Charts screen. Kept beside the state, not in it. */
+  stats: StatsHistory = newStatsHistory();
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
     this.state = state;
+    this.sampleStats();
   }
 
   /**
@@ -37,6 +46,7 @@ export class GameSession {
    * short delay instead, so every machine applies it at the same hour.
    */
   issue(command: Command): CommandResult {
+    if (isCheat(command) && !this.allowCheats) return { ok: false, reason: 'Cheats are off in this game' };
     const result = applyCommand(this.state, command, this.rules, this.land);
     if (result.ok) this.history.push({ hour: this.state.hour, seq: this.nextSeq++, command });
     return result;
@@ -44,6 +54,7 @@ export class GameSession {
 
   /** Queues a command that already has its hour and order, as a replay or the network supplies it. */
   schedule(scheduled: ScheduledCommand): void {
+    if (isCheat(scheduled.command) && !this.allowCheats) return;
     if (scheduled.hour < this.state.hour) {
       throw new Error(`Command for hour ${scheduled.hour} arrived after hour ${this.state.hour}`);
     }
@@ -78,7 +89,13 @@ export class GameSession {
       const due = this.pending.filter((c) => c.hour === hour);
       if (due.length > 0) this.pending = this.pending.filter((c) => c.hour !== hour);
       stepHour(this.state, due, this.rules, this.land);
+      this.sampleStats();
     }
+  }
+
+  /** Records the country statistics when a sample is due. Cheap: about once a week of game time. */
+  sampleStats(): void {
+    if (statsDue(this.stats, this.state.hour)) recordStats(this.stats, this.state.hour, measureCountries(this.state, this.land));
   }
 
   /** Every command issued so far. With the starting state, this reproduces the whole game. */
