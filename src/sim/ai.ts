@@ -1,4 +1,5 @@
 import type { Command } from './commands';
+import { arsenalTotals } from './economy';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import type { CountryId, GameState } from './state';
 import type { ProvinceId } from './world';
@@ -78,4 +79,18 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
     for (const unit of ready) commands.push({ type: 'unit.move', country, unit: unit.id, path: [target] });
   }
   return commands;
+}
+
+/**
+ * The computer's handling of industry, for now only this: Arsenals that make nothing
+ * are put to work on infantry equipment, so its armies can be rebuilt.
+ */
+export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state)): Command[] {
+  const own = state.countries[country];
+  const total = arsenals[country] ?? 0;
+  if (!own || total === 0 || own.production.length > 0) return [];
+  return [
+    { type: 'production.addLine', country, equipment: 'infantry_kit' },
+    { type: 'production.setArsenals', country, index: 0, arsenals: total },
+  ];
 }

@@ -1,0 +1,151 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  MILLI,
+  buildLandData,
+  createInitialState,
+  currentBattles,
+  fingerprint,
+  planEconomyOrders,
+  supplyDemandMilli,
+  supplyKey,
+  supplyTable,
+  type EconomyRules,
+  type LandRules,
+  type TerrainRules,
+  type UnitState,
+  type WorldMap,
+} from '../src/sim';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const rules = read('data/rules/economy.json') as EconomyRules;
+const world = read('public/map/world.json') as WorldMap;
+const scenario = read('public/scenario/1936.json');
+const landRules = read('data/rules/land.json') as LandRules;
+const terrainRules = read('data/rules/terrain.json') as TerrainRules;
+const land = buildLandData(world, landRules, terrainRules);
+const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
+const supply = landRules.supply;
+
+/** A province of the given owner, optionally of one terrain. */
+const provinceOf = (owner: string, terrain?: string) => {
+  const found = world.provinces.find((p) => ownerOf(p.id) === owner && (!terrain || land.terrain[p.id] === terrain));
+  if (!found) throw new Error(`No ${terrain ?? ''} province for ${owner}`);
+  return found.id;
+};
+
+const setup = (units: { owner: string; formation: string; province: number }[]) => {
+  const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units });
+  const session = new GameSession(state, rules, land);
+  return { session, state, units: Object.values(state.units) as UnitState[] };
+};
+const many = (n: number, owner: string, province: number) => Array.from({ length: n }, () => ({ owner, formation: 'infantry', province }));
+
+describe('supply', () => {
+  it('feeds as many formations as the region\'s infrastructure allows', () => {
+    const province = provinceOf('DEU', 'plains');
+    const stateId = land.state[province]!;
+    const { state } = setup(many(1, 'DEU', province));
+    const infrastructure = state.states[stateId]!.infrastructure;
+    const line = supplyTable(state, land).get(supplyKey('DEU', stateId))!;
+    expect(line.capacityMilli).toBe((supply.baseCapacity + infrastructure * supply.capacityPerInfrastructure) * MILLI);
+    expect(line.supplyMilli).toBe(MILLI);
+
+    const fits = line.capacityMilli / MILLI;
+    const crowded = setup(many(fits * 2, 'DEU', province));
+    const packed = supplyTable(crowded.state, land).get(supplyKey('DEU', stateId))!;
+    expect(packed.formations).toBe(fits * 2);
+    expect(packed.supplyMilli).toBe(MILLI / 2);
+  });
+
+  it('asks for more on ground that lets less through', () => {
+    const { units } = setup([
+      { owner: 'DEU', formation: 'infantry', province: provinceOf('DEU', 'plains') },
+      { owner: 'DEU', formation: 'infantry', province: provinceOf('DEU', 'mountain') },
+    ]);
+    const [plain, mountain] = units.map((u) => supplyDemandMilli(land, u));
+    expect(plain).toBe(MILLI);
+    expect(mountain!).toBeGreaterThan(plain!);
+    expect(mountain).toBe(Math.floor((MILLI * MILLI) / terrainRules.terrain.mountain!.supplyMilli));
+  });
+
+  it('gives less on foreign ground', () => {
+    const province = provinceOf('FRA', 'plains');
+    const stateId = land.state[province]!;
+    const { state } = setup([{ owner: 'DEU', formation: 'infantry', province }, { owner: 'FRA', formation: 'infantry', province: provinceOf('FRA', 'plains') }]);
+    const table = supplyTable(state, land);
+    const guest = table.get(supplyKey('DEU', stateId))!, host = table.get(supplyKey('FRA', stateId))!;
+    expect(guest.foreign).toBe(true);
+    expect(guest.capacityMilli).toBe(Math.floor((host.capacityMilli * supply.foreignGroundMilli) / MILLI));
+  });
+
+  it('makes hungry formations fight worse', () => {
+    let pair: { german: number; french: number } | undefined;
+    for (const p of world.provinces) {
+      if (ownerOf(p.id) !== 'DEU' || pair) continue;
+      const n = p.neighbours.find((x) => ownerOf(x) === 'FRA' && land.terrain[x] === 'plains');
+      if (n !== undefined) pair = { german: p.id, french: n };
+    }
+    const { german, french } = pair!;
+    const fight = (crowd: number) => {
+      const { session, state, units } = setup([...many(crowd, 'DEU', german), { owner: 'FRA', formation: 'infantry', province: french }]);
+      session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+      session.issue({ type: 'unit.move', country: 'DEU', unit: units[0]!.id, path: [french] });
+      return currentBattles(state, land)[0]!.attackers.lines[0]!;
+    };
+    const fed = fight(1), hungry = fight(60);
+    expect(fed.supplyMilli).toBe(MILLI);
+    expect(hungry.supplyMilli).toBeLessThan(supply.lowSupplyMilli);
+    expect(hungry.power).toBeLessThan(fed.power);
+  });
+
+  it('wears down formations left with under half their supply', () => {
+    const province = provinceOf('DEU', 'plains');
+    const { session, units } = setup(many(60, 'DEU', province));
+    session.advance(24 * 5);
+    expect(units[0]!.strengthMilli).toBe(MILLI - 5 * supply.attritionDailyMilli);
+  });
+});
+
+describe('reinforcement', () => {
+  const weakened = (stock: number) => {
+    const { session, state, units } = setup(many(2, 'DEU', provinceOf('DEU', 'plains')));
+    for (const u of units) u.strengthMilli = 500;
+    state.countries.DEU!.stockpile = { infantry_kit: stock };
+    return { session, state, units };
+  };
+
+  it('rebuilds rested formations from the equipment stockpile', () => {
+    const { session, state, units } = weakened(10_000);
+    session.advance(24);
+    const perDay = Math.ceil((landRules.formations.infantry!.equipment.infantry_kit! * supply.reinforceDailyMilli) / MILLI);
+    expect(units.map((u) => u.strengthMilli)).toEqual([500 + supply.reinforceDailyMilli, 500 + supply.reinforceDailyMilli]);
+    expect(state.countries.DEU!.stockpile.infantry_kit).toBe(10_000 - 2 * perDay);
+  });
+
+  it('stops when the stockpile is empty, lowest ID first', () => {
+    const { session, state, units } = weakened(5);
+    session.advance(24 * 3);
+    expect(state.countries.DEU!.stockpile.infantry_kit).toBe(0);
+    expect(units[0]!.strengthMilli).toBeGreaterThan(500);
+    expect(units[0]!.strengthMilli).toBeLessThan(500 + supply.reinforceDailyMilli);
+    expect(units[1]!.strengthMilli).toBe(500);
+  });
+
+  it('the computer puts idle Arsenals to work, and games with it still replay', () => {
+    const { session, state } = setup([]);
+    expect(planEconomyOrders(state, 'DEU').map((c) => c.type)).toEqual(['production.addLine', 'production.setArsenals']);
+    session.aiCountries = ['DEU', 'FRA'];
+    session.advance(24 * 40);
+    expect(state.countries.DEU!.production.length).toBe(1);
+    expect(state.countries.DEU!.stockpile.infantry_kit ?? 0).toBeGreaterThan(0);
+    expect(planEconomyOrders(state, 'DEU')).toEqual([]);
+
+    const again = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [] });
+    const replay = new GameSession(again, rules, land);
+    for (const entry of session.commandHistory()) replay.schedule(entry);
+    replay.advance(24 * 40);
+    expect(fingerprint(again)).toBe(fingerprint(state));
+  });
+});

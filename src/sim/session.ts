@@ -1,4 +1,5 @@
-import { planArmyOrders } from './ai';
+import { planArmyOrders, planEconomyOrders } from './ai';
+import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
@@ -55,6 +56,13 @@ export class GameSession {
   advance(hours: number): void {
     for (let i = 0; i < hours; i++) {
       const hour = this.state.hour;
+      // Once a month the computer looks over its industry.
+      if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
+        const arsenals = arsenalTotals(this.state);
+        for (const country of [...this.aiCountries].sort()) {
+          for (const command of planEconomyOrders(this.state, country, arsenals)) this.issue(command);
+        }
+      }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);

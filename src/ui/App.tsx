@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, atWar, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, validateCommand } from '../sim';
+import { MILLI, TERRAINS, atWar, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
 import { MapCanvas, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { TERRAIN_COLOURS, industryColour, type MapMode } from './map/renderer';
+import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
 import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 
-const MODES: MapMode[] = ['political', 'terrain', 'industry', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
 
 export function App() {
   const game = useGame();
@@ -49,6 +49,14 @@ export function App() {
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
+  // Supply: worked out only while it is on screen.
+  const supplyLines = game.land && (mode === 'supply' || game.state.units[unitId]) ? supplyTable(game.state, game.land) : undefined;
+  const supplyColours =
+    loaded && game.land && supplyLines && mode === 'supply'
+      ? loaded.world.states.map((s) =>
+          supplyColour(supplyLines.get(supplyKey(player, s.id))?.supplyMilli, game.land!.rules.supply.lowSupplyMilli, supplyCapacityMilli(game.state, game.land!, player, s.id) / MILLI),
+        )
+      : [];
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
   const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
@@ -127,7 +135,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -151,6 +159,21 @@ export function App() {
           </div>
         )}
 
+        {mode === 'supply' && (
+          <div className="legend panel">
+            {(['full', 'short', 'starving'] as const).map((k) => (
+              <div key={k} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${SUPPLY_COLOURS[k].join(',')})` }} />
+                {t(`supply.${k}`)}
+              </div>
+            ))}
+            <div className="legend-row">
+              <span className="legend-swatch" style={{ background: `rgb(${supplyColour(undefined, 0, 24).join(',')})` }} />
+              {t('supply.room')}
+            </div>
+          </div>
+        )}
+
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
             <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} />
@@ -160,6 +183,7 @@ export function App() {
         <aside className="side">
           {game.land && (selected > 0 || unit) && (
             <ArmyPanel
+              supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
               state={game.state}
               land={game.land}
               player={player}
