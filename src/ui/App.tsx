@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand, researchSlots } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
 import { NavyPanel } from './NavyPanel';
 import { TerrainEffects } from './TerrainEffects';
-import { t } from './lang/en';
+import { ResearchScreen } from './ResearchScreen';
+import { rt } from './lang/research.en';
+import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
-import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
+import { RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 
 const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
 
@@ -20,6 +22,7 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [player, setPlayer] = useState('DEU');
   const [debugOpen, setDebugOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
   game.setPlayer(player);
@@ -201,6 +204,9 @@ export function App() {
             </button>
           ))}
         </div>
+        <button className={researchOpen ? 'active' : ''} onClick={() => setResearchOpen(!researchOpen)} title={rt('research.openWhy')} data-testid="research-open">
+          {rt('research.open')} {game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}
+        </button>
         <div className="actions">
           <button onClick={() => { game.save(); flash(t('app.saved')); }}>{t('app.save')}</button>
           <button onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
@@ -409,6 +415,17 @@ export function App() {
           </details>
         </aside>
       </main>
+      {researchOpen && (
+        <ResearchScreen
+          state={game.state}
+          player={player}
+          rules={RESEARCH_RULES}
+          issue={game.issue}
+          onClose={() => setResearchOpen(false)}
+          equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)}
+          flash={flash}
+        />
+      )}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>
   );
