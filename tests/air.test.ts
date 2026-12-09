@@ -34,7 +34,7 @@ function setup(wings: { owner: string; type: string; planes: number; base: strin
   const region = (id: string, owner: string) => ({ id, owner, workshops: 1, infrastructure: 5, slots: 5 });
   const state = createInitialState({
     seed: 1,
-    countries: [{ id: 'AAA', name: 'A' }, { id: 'BBB', name: 'B' }],
+    countries: [{ id: 'AAA', name: 'A', resourceStock: { oil: 100000 } }, { id: 'BBB', name: 'B', resourceStock: { oil: 100000 } }],
     states: [region('A-1', 'AAA'), region('B-1', 'BBB'), region('B-2', 'BBB')],
     units,
     airfields: [{ state: 'A-1', level: 5 }, { state: 'B-1', level: 5 }, { state: 'B-2', level: 1 }],

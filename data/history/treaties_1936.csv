@@ -1,0 +1,12 @@
+kind,leader,members,name,signed,note
+faction,GBR,GBR CAN AUS NZL ZAF,British Commonwealth,1931-12-11,"Not a formal alliance: the Statute of Westminster made the dominions free to choose, but all four declared war alongside Britain in September 1939. Ireland, also a dominion, stayed neutral and is left out."
+pact,,FRA POL,Franco-Polish alliance,1921-02-19,Mutual defence; renewed by the 1925 Locarno guarantee treaty.
+pact,,FRA CSK,Franco-Czechoslovak alliance,1924-01-25,Treaty of alliance and friendship; mutual guarantee signed at Locarno in 1925.
+pact,,FRA SUN,Franco-Soviet treaty of mutual assistance,1935-05-02,Ratified by France in February-March 1936.
+pact,,CSK SUN,Czechoslovak-Soviet treaty of mutual assistance,1935-05-16,Binding only if France also came to Czechoslovakia's aid; the game treats it as a plain pact.
+pact,,CSK ROU YUG,Little Entente,1921-06-07,Defensive alliance aimed at Hungary.
+pact,,GRC ROU TUR YUG,Balkan Pact,1934-02-09,Mutual guarantee of the Balkan frontiers.
+pact,,POL ROU,Polish-Romanian alliance,1921-03-03,Aimed at a Soviet attack.
+pact,,EST LVA,Estonian-Latvian defensive alliance,1923-11-01,
+pact,,GBR PRT,Anglo-Portuguese alliance,1386-05-09,Treaty of Windsor; renewed many times.
+war,ITA,ITA ETH,Second Italo-Ethiopian War,1935-10-03,Italy invaded on 3 October 1935; Addis Ababa fell 5 May 1936.

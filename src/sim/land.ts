@@ -1,13 +1,21 @@
 import { MILLI, type CountryId, type GameState } from './state';
+import type { IntelRules } from './intel';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
+import { techBonus, withBonus } from './research';
+import type { PeaceRules } from './peace';
+import { modifierOf } from './agenda';
+import { armyBonusMilli, armyOfUnits, type ArmyState, type Commander, type OperationRules } from './operations';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
+import type { EventsData } from './events';
+import type { LandingRules } from './landings';
+import { deriveFormation, formationRule, type Composition, type DesignRules, type ManpowerRules, type PartRule, type TrainingRules } from './formations';
 
 export type FormationId = string;
 export type UnitId = string;
 
-/** A kind of division. Fixed for now; the Formation designer comes later. */
+/** The numbers of a Formation design, worked out from its battalions (see formations.ts). */
 export interface FormationRule {
   /** Which row of the terrain rules applies to it. */
   unitType: UnitType;
@@ -22,6 +30,18 @@ export interface FormationRule {
   width: number;
   /** Equipment it holds at full strength. Lost strength is rebuilt from the country's stockpile of these. */
   equipment: Record<string, number>;
+  /** Oil it burns a day on the march or in battle, in tonnes. Without fuel it fights at `supply.outOfFuelMilli`. */
+  fuelDailyTonnes?: number;
+  /** How much of it is armoured, in thousandths (tanks high, infantry none). Armour shrugs off fire the enemy cannot pierce. */
+  hardnessMilli?: number;
+  /** How well it can knock out armour, in thousandths (anti-tank guns and tanks high). */
+  piercingMilli?: number;
+  /** Average organisation of its parts. Higher loses organisation more slowly in battle. */
+  organisation: number;
+  /** Supply it uses, in thousandths of a standard division. */
+  supplyMilli: number;
+  /** Days a new one spends in training. */
+  trainingDays: number;
 }
 
 export interface ConvoyRules {
@@ -52,6 +72,10 @@ export interface SupplyRules {
   convoysPer1000Km: number;
   /** Strength a fully supplied formation can rebuild in a day. */
   reinforceDailyMilli: number;
+  /** Share of strength formations that burn fuel keep when their country's oil is gone, in thousandths. */
+  outOfFuelMilli?: number;
+  /** Oil an air wing on a mission burns a day, in tonnes. Air support halves without it. */
+  wingFuelDailyTonnes?: number;
 }
 
 export interface CombatRules {
@@ -64,6 +88,15 @@ export interface CombatRules {
   orgRecoveryDailyMilli: number;
   /** Terrain and rivers never cut a formation's strength below this share. */
   minModifierMilli: number;
+  /**
+   * Armour: a side's losses are cut by its hardness times the share of it the enemy cannot pierce,
+   * times this, in thousandths. Fully armoured against an enemy with no anti-tank, losses fall by this share.
+   */
+  armourCutMilli?: number;
+  /** Defence added per fort level for the state owner's formations defending there, in thousandths. */
+  fortDefencePerLevelMilli?: number;
+  /** Air support for the owner's enemies cut per anti-aircraft level over the state, in thousandths. */
+  antiAirPerLevelMilli?: number;
 }
 
 /** Balance numbers for armies, loaded from data/rules/land.json. */
@@ -71,10 +104,24 @@ export interface LandRules {
   maxUnitsPerCountry: number;
   /** Longest march, in provinces, one order may hold. Keeps saved games bounded. */
   maxPathLength: number;
+  /** The standard designs' numbers. Not in land.json: worked out by `buildLandData` from `standardFormations`. */
   formations: Record<FormationId, FormationRule>;
+  battalions: Record<string, PartRule>;
+  support: Record<string, PartRule>;
+  /** Which part's terrain row a design takes: the first in this list that any of its parts has. */
+  unitTypePriority: string[];
+  /** Designs every country can use from the start. Their IDs are those of the 1936 armies. */
+  standardFormations: Record<FormationId, Composition>;
+  designs: DesignRules;
+  training: TrainingRules;
+  manpower: ManpowerRules;
   combat: CombatRules;
   supply: SupplyRules;
   convoys: ConvoyRules;
+  /** Armies and Operations. Without them there are no battle plans. */
+  operations?: OperationRules;
+  /** Landings from the sea and by parachute. Without them there are none. */
+  landings?: LandingRules;
 }
 
 /** One formation on the map. */
@@ -126,10 +173,27 @@ export interface LandData {
   stateLat: number[];
   /** Air rules. Without them nothing flies. */
   air?: AirRules;
+  /** Intelligence rules. Without them no one spies. */
+  intel?: IntelRules;
+  /** Rules for surrender, peace and occupation. Without them wars never end on their own. */
+  peace?: PeaceRules;
+  /** Generals on record for each country, for its armies in turn. */
+  commanders?: Record<CountryId, Commander[]>;
+  /** Historical events and decisions (data/rules/events.json). Without them none fire. */
+  events?: EventsData;
 }
 
-export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air };
+/** Optional rule books for the systems added after the land war. Any left out are switched off. */
+export interface ExtraRules {
+  intel?: IntelRules;
+  peace?: PeaceRules;
+}
+
+export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules, extra: ExtraRules = {}): LandData {
+  const formations: Record<FormationId, FormationRule> = {};
+  for (const id of Object.keys(rules.standardFormations ?? {}).sort()) formations[id] = deriveFormation(rules, rules.standardFormations[id]!);
+  rules = { ...rules, formations };
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -176,9 +240,12 @@ export interface StepCost {
   hoursMilli: number;
 }
 
-/** How long a formation takes to march from a province into a neighbouring one, or null if they do not touch. */
-export function stepCost(land: LandData, formation: FormationId, from: ProvinceId, to: ProvinceId): StepCost | null {
-  const rule = land.rules.formations[formation];
+/**
+ * How long a formation takes to march from a province into a neighbouring one, or null if they do not touch.
+ * `formation` is a design's numbers (`formationRule`), or the ID of a standard design.
+ */
+export function stepCost(land: LandData, formation: FormationId | FormationRule | undefined, from: ProvinceId, to: ProvinceId): StepCost | null {
+  const rule = typeof formation === 'string' ? land.rules.formations[formation] : formation;
   const index = land.neighbours[from]?.indexOf(to) ?? -1;
   if (!rule || index < 0) return null;
   const km = land.km[from]![index]!;
@@ -212,13 +279,18 @@ export function canEnter(state: GameState, land: LandData, country: CountryId, p
   return holder !== undefined && (holder === country || atWar(state, country, holder));
 }
 
+const canEnterGround = (state: GameState, land: LandData, country: CountryId, province: ProvinceId) => canEnter(state, land, country, province);
+
 /**
  * The quickest march from one province to another, as the list of provinces to pass
- * through (ending at the destination), or null when there is no way. Equal routes are
+ * through (ending at the destination), or null when there is no way. With `ownGroundOnly`
+ * it keeps to ground the country holds, as formations moving along their own line do. Equal routes are
  * settled by province ID, so every machine picks the same one.
  */
-export function findPath(state: GameState, land: LandData, country: CountryId, formation: FormationId, from: ProvinceId, to: ProvinceId): ProvinceId[] | null {
+export function findPath(state: GameState, land: LandData, country: CountryId, formation: FormationId, from: ProvinceId, to: ProvinceId, ownGroundOnly = false): ProvinceId[] | null {
+  const rule = formationRule(state, land, formation);
   if (from === to) return [];
+  const canEnter = ownGroundOnly ? (_s: GameState, _l: LandData, c: CountryId, p: ProvinceId) => controllerOf(state, land, p) === c : canEnterGround;
   if (!land.neighbours[from] || !land.neighbours[to] || !canEnter(state, land, country, to)) return null;
   const size = land.neighbours.length;
   const best = new Array<number>(size).fill(-1);
@@ -262,7 +334,7 @@ export function findPath(state: GameState, land: LandData, country: CountryId, f
     if (at === to) break;
     for (const next of land.neighbours[at]!) {
       if (done[next] || !canEnter(state, land, country, next)) continue;
-      const step = stepCost(land, formation, at, next);
+      const step = stepCost(land, rule, at, next);
       if (!step) continue;
       const total = cost + step.hoursMilli;
       if (best[next] === -1 || total < best[next]! || (total === best[next] && at < previous[next]!)) {
@@ -280,11 +352,12 @@ export function findPath(state: GameState, land: LandData, country: CountryId, f
 }
 
 /** Hours left until a marching formation arrives. Zero when it is standing still. Each step ends on a whole hour. */
-export function hoursToArrive(land: LandData, unit: UnitState): number {
+export function hoursToArrive(land: LandData, unit: UnitState, state?: GameState): number {
+  const rule = state ? formationRule(state, land, unit.formation) : land.rules.formations[unit.formation];
   let hours = -Math.floor(unit.progressMilli / MILLI);
   let at = unit.province;
   for (const next of unit.path) {
-    hours += Math.ceil((stepCost(land, unit.formation, at, next)?.hoursMilli ?? 0) / MILLI);
+    hours += Math.ceil((stepCost(land, rule, at, next)?.hoursMilli ?? 0) / MILLI);
     at = next;
   }
   return unit.path.length === 0 ? 0 : Math.max(1, hours);
@@ -336,28 +409,43 @@ export interface SupplyLine {
   homePort: ProvinceId;
   farPort: ProvinceId;
   convoys: number;
+  /** True for formations encircled inside their state: no way back to the capital through ground their country holds. */
+  pocket?: boolean;
 }
 
 export const supplyKey = (country: CountryId, stateId: string) => `${country}|${stateId}`;
 
-/** A formation's need: 1, or more where the ground lets less supply through. */
-export function supplyDemandMilli(land: LandData, unit: UnitState): number {
+/** A formation's need: its design's supply use (1 for a standard division), more where the ground lets less supply through. */
+export function supplyDemandMilli(land: LandData, unit: UnitState, state?: GameState): number {
   const flow = land.terrainRules.terrain[land.terrain[unit.province]!]?.supplyMilli ?? MILLI;
-  return Math.floor((MILLI * MILLI) / Math.max(1, flow));
+  const use = (state ? formationRule(state, land, unit.formation) : land.rules.formations[unit.formation])?.supplyMilli ?? MILLI;
+  return Math.floor((use * MILLI) / Math.max(1, flow));
 }
 
 /** How many formations a state can feed for one country, in thousandths. Less on foreign ground. */
 export function supplyCapacityMilli(state: GameState, land: LandData, country: CountryId, stateId: string): number {
   const rules = land.rules.supply;
   const region = state.states[stateId];
-  const full = (rules.baseCapacity + (region?.infrastructure ?? 0) * rules.capacityPerInfrastructure) * MILLI;
+  const full = withBonus((rules.baseCapacity + (region?.infrastructure ?? 0) * rules.capacityPerInfrastructure) * MILLI, techBonus(state, country, 'supply.capacity'));
   return region?.owner === country ? full : Math.floor((full * rules.foreignGroundMilli) / MILLI);
 }
 
-/** States a country can move supplies through: those it owns, and those where it holds ground or has formations. */
+/**
+ * States a country can move supplies through: those it owns, and those where it holds ground or has formations.
+ * An owned state the enemy has overrun completely is shut, so armies on the far side of it are cut off (a pocket).
+ */
 function openStates(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[]): Uint8Array {
   const open = new Uint8Array(land.stateIds.length);
   land.stateIds.forEach((id, i) => { if (state.states[id]?.owner === country) open[i] = 1; });
+  // Count the provinces of each owned state held by someone else; a state lost in full is shut.
+  let lost: Map<number, number> | undefined;
+  for (const key of Object.keys(state.control).sort((a, b) => Number(a) - Number(b))) {
+    const holder = state.control[Number(key)];
+    const at = land.stateIndex[land.state[Number(key)]!]!;
+    if (holder === country) continue;
+    if (state.states[land.stateIds[at]!]?.owner === country) (lost ??= new Map()).set(at, (lost.get(at) ?? 0) + 1);
+  }
+  if (lost) for (const [at, n] of lost) if (n >= (land.provincesOfState[land.stateIds[at]!]?.length ?? 0)) open[at] = 0;
   for (const p in state.control) if (state.control[p] === country) open[land.stateIndex[land.state[Number(p)]!]!] = 1;
   for (const line of lines) open[land.stateIndex[line.state]!] = 1;
   return open;
@@ -470,18 +558,62 @@ export function supplyTable(state: GameState, land: LandData): Map<string, Suppl
       if (list) list.push(line);
       else byCountry.set(unit.owner, [line]);
     }
-    line.demandMilli += supplyDemandMilli(land, unit);
+    line.demandMilli += supplyDemandMilli(land, unit, state);
     line.formations += 1;
   }
   for (const [country, lines] of byCountry) {
     lines.sort((a, b) => (a.state < b.state ? -1 : 1));
     linkToCapital(state, land, country, lines);
   }
+  for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table);
   for (const line of table.values()) {
     const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI);
     line.supplyMilli = line.demandMilli <= reaches ? MILLI : Math.floor((reaches * MILLI) / line.demandMilli);
   }
   return table;
+}
+
+/** The key for formations trapped in a pocket: kept apart from the rest of their state. */
+export const pocketKey = (country: CountryId, province: ProvinceId) => `${country}|#${province}`;
+
+/**
+ * Encirclement, province by province. For a country at war, supplies spread from its capital
+ * (and from any port it holds, if it has convoys) through the provinces it holds. Formations
+ * standing in a province they cannot reach are in a pocket: they get the cut-off share only,
+ * whatever their state's link. Their need is taken off their state's line and kept under
+ * `pocketKey`, so the rest of the state is fed as before.
+ */
+function findPockets(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], table: Map<string, SupplyLine>): void {
+  if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return;
+  const capital = state.countries[country]?.capital ?? 0;
+  if (capital === 0 || controllerOf(state, land, capital) !== country) return;
+  const count = land.neighbours.length;
+  const reached = new Uint8Array(count);
+  const queue: ProvinceId[] = [capital];
+  reached[capital] = 1;
+  if ((state.countries[country]?.convoys ?? 0) > 0 && land.navy) {
+    for (const p of state.ports) if (!reached[p] && controllerOf(state, land, p) === country) { reached[p] = 1; queue.push(p); }
+  }
+  while (queue.length > 0) {
+    const at = queue.pop()!;
+    for (const n of land.neighbours[at]!) {
+      if (!reached[n] && controllerOf(state, land, n) === country) { reached[n] = 1; queue.push(n); }
+    }
+  }
+  const linked = new Set(lines.filter((l) => l.link !== 'none').map((l) => l.state));
+  for (const id of Object.keys(state.units).sort()) {
+    const unit = state.units[id]!;
+    if (unit.owner !== country || reached[unit.province] || !linked.has(land.state[unit.province]!)) continue;
+    const stateId = land.state[unit.province]!;
+    const home = table.get(supplyKey(country, stateId))!;
+    const need = supplyDemandMilli(land, unit);
+    home.demandMilli -= need;
+    home.formations -= 1;
+    const key = pocketKey(country, unit.province);
+    const pocket = table.get(key);
+    if (pocket) { pocket.demandMilli += need; pocket.formations += 1; continue; }
+    table.set(key, { ...home, route: [], homePort: 0, farPort: 0, convoys: 0, demandMilli: need, formations: 1, link: 'none', linkMilli: land.rules.supply.cutOffMilli, pocket: true });
+  }
 }
 
 /**
@@ -511,8 +643,9 @@ export function dailyConvoys(state: GameState, land: LandData, table: Map<string
           if (role === 'screen') screens += fleet.ships[kind]!;
         }
         const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
-        raid.set(r, (raid.get(r) ?? 0) + subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli);
-        raid.set(e, (raid.get(e) ?? 0) + screens * land.rules.convoys.escortPerScreenMilli);
+        const raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid'));
+        raid.set(r, (raid.get(r) ?? 0) + raiding);
+        raid.set(e, (raid.get(e) ?? 0) + withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort')));
       }
     }
     let loss = 0;
@@ -537,7 +670,12 @@ export function dailyConvoys(state: GameState, land: LandData, table: Map<string
 }
 
 export function supplyOf(table: Map<string, SupplyLine>, land: LandData, unit: UnitState): number {
-  return table.get(supplyKey(unit.owner, land.state[unit.province]!))?.supplyMilli ?? MILLI;
+  return supplyLineOf(table, land, unit)?.supplyMilli ?? MILLI;
+}
+
+/** The supply line feeding one formation: its pocket if it is encircled, otherwise its state's. */
+export function supplyLineOf(table: Map<string, SupplyLine>, land: LandData, unit: UnitState): SupplyLine | undefined {
+  return table.get(pocketKey(unit.owner, unit.province)) ?? table.get(supplyKey(unit.owner, land.state[unit.province]!));
 }
 
 /** How hard a formation fights for its supply: full when fed, down to the minimum with nothing. */
@@ -556,10 +694,18 @@ export interface BattleSide {
   power: number;
   /** Air support: what it adds to strength in thousandths, the support points flown, and this side's share of the sky. */
   air: AirSupport;
+  /** Added to strength because this side reads the enemy's codes, in thousandths. */
+  intelMilli: number;
   /** Organisation each engaged formation loses this hour, in thousandths. */
   orgLossMilli: number;
+  /** Average hardness and piercing of the engaged formations, and how much the armour cut this side's losses, in thousandths. */
+  hardnessMilli: number;
+  piercingMilli: number;
+  armourMilli: number;
+  /** How much the state's anti-aircraft guns cut this side's air support, in thousandths. */
+  antiAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; supplyMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; supplyMilli: number; planMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -583,22 +729,33 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   return map;
 }
 
-function fillSide(land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number }): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, orgLossMilli: 0, lines: [] };
+function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number }, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean): BattleSide {
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lines: [] };
+  let hard = 0, pierce = 0;
   let used = 0;
   for (const unit of units) {
-    const w = land.rules.formations[unit.formation]?.width ?? 0;
+    const w = formationRule(state, land, unit.formation)?.width ?? 0;
     // The first formation always fits, however narrow the ground.
     if (unit.organisationMilli <= 0 || (side.engaged.length > 0 && used + w > width)) { side.reserve.push(unit.id); continue; }
     used += w;
-    const { base, terrainMilli, riverMilli } = strengthOf(unit);
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli);
+    const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0 } = strengthOf(unit);
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli);
     const supplyMilli = supplyOf(supply, land, unit);
-    const fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
-    const power = Math.max(1, Math.floor((fed * modifier) / MILLI));
+    let fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
+    // Tanks and lorries with no fuel left fight at a fraction of their strength.
+    if (dry?.(unit)) fed = Math.floor((fed * (land.rules.supply.outOfFuelMilli ?? MILLI)) / MILLI);
+    // The general and the plan come on top of the ground.
+    const planMilli = planOf(unit);
+    const power = Math.max(1, Math.floor((Math.floor((fed * modifier) / MILLI) * (MILLI + planMilli)) / MILLI));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, supplyMilli, power });
+    hard += formationRule(state, land, unit.formation)?.hardnessMilli ?? 0;
+    pierce += formationRule(state, land, unit.formation)?.piercingMilli ?? 0;
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, conditionMilli, fortMilli, supplyMilli, planMilli, power });
     side.power += power;
+  }
+  if (side.engaged.length > 0) {
+    side.hardnessMilli = Math.floor(hard / side.engaged.length);
+    side.piercingMilli = Math.floor(pierce / side.engaged.length);
   }
   return side;
 }
@@ -613,7 +770,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     const next = unit?.path[0];
     if (!unit || next === undefined || unit.organisationMilli <= 0) continue;
     const holder = controllerOf(state, land, next);
-    if (holder === undefined || !stepCost(land, unit.formation, unit.province, next)) continue;
+    if (holder === undefined || !stepCost(land, formationRule(state, land, unit.formation), unit.province, next)) continue;
     standing ??= unitsByProvince(state);
     if (!standing.get(next)?.some((d) => atWar(state, unit.owner, d.owner))) continue;
     const list = attacks.get(next);
@@ -624,28 +781,45 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   if (attacks.size === 0) return battles;
   const supply = supplyTable(state, land);
   const combat = land.rules.combat;
+  const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
+  const ops = land.rules.operations;
+  let armies: Map<UnitId, ArmyState> | undefined;
+  const planOf = (attacking: boolean) => (u: UnitState) => {
+    if (!ops) return 0;
+    armies ??= armyOfUnits(state);
+    return armyBonusMilli(ops, armies.get(u.id), attacking);
+  };
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
     const defenders = standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner)));
     const terrain = land.terrain[province]!;
     const ground = land.terrainRules.terrain[terrain];
     const width = ground.combatWidth;
-    const own = (u: UnitState) => land.terrainRules.unitTypes[land.rules.formations[u.formation]?.unitType ?? ''];
-    const attack = fillSide(land, supply, attackers, width, (u) => {
+    const own = (u: UnitState) => land.terrainRules.unitTypes[formationRule(state, land, u.formation)?.unitType ?? ''];
+    const researched = (u: UnitState, value: 'attack' | 'defence') => {
+      const rule = formationRule(state, land, u.formation);
+      return withBonus(rule?.[value] ?? 0, techBonus(state, u.owner, `land.${rule?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
+    };
+    const attack = fillSide(state, land, supply, attackers, width, (u) => {
       const level = land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
       return {
-        base: land.rules.formations[u.formation]?.attack ?? 0,
+        base: researched(u, 'attack'),
         terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
+        conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
       };
-    });
-    const defence = fillSide(land, supply, defenders, width, (u) => ({
-      base: land.rules.formations[u.formation]?.defence ?? 0,
+    }, planOf(true), dry);
+    const region = state.states[land.state[province]!];
+    const defence = fillSide(state, land, supply, defenders, width, (u) => ({
+      base: researched(u, 'defence'),
       terrainMilli: ground.defenceMilli + (own(u)?.[terrain]?.defenceMilli ?? 0),
       riverMilli: 0,
-    }));
+      conditionMilli: modifierOf(state, u.owner, 'defenceMilli'),
+      // Forts serve the state's owner only.
+      fortMilli: region?.owner === u.owner ? (region.forts ?? 0) * (combat.fortDefencePerLevelMilli ?? 0) : 0,
+    }), planOf(false), dry);
     if (attack.engaged.length === 0) continue;
     if (land.air && Object.keys(state.wings).length > 0) {
       flying ??= wingsByTarget(state);
@@ -653,28 +827,67 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       if (overhead) {
         const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
         const a = owners(attack), d = owners(defence);
-        attack.air = airSupport(land.air, overhead, a, d);
-        defence.air = airSupport(land.air, overhead, d, a);
+        attack.air = airSupport(land.air, overhead, a, d, state);
+        defence.air = airSupport(land.air, overhead, d, a, state);
+        // Aircraft with no fuel fly half as much.
+        for (const [side, owners] of [[attack, a], [defence, d]] as const) {
+          if ((land.rules.supply.wingFuelDailyTonnes ?? 0) > 0 && owners.every((o) => (state.countries[o]?.resourceStock.oil ?? 0) <= 0)) side.air.milli = Math.floor(side.air.milli / 2);
+        }
+        // The owner's anti-aircraft guns cut the support its enemies get over the state.
+        const guns = Math.min(MILLI, (region?.antiAir ?? 0) * (combat.antiAirPerLevelMilli ?? 0));
+        for (const [side, owners] of [[attack, a], [defence, d]] as const) {
+          if (guns === 0 || !region || owners.includes(region.owner) || !owners.some((o) => atWar(state, o, region.owner))) continue;
+          side.antiAirMilli = guns;
+          side.air.milli = Math.floor((side.air.milli * (MILLI - guns)) / MILLI);
+        }
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
       }
     }
-    const loss = (theirs: number, mine: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine))));
+    // Armour the other side cannot pierce cuts this side's losses.
+    const armour = (mine: BattleSide, theirs: BattleSide) => Math.floor((Math.floor((mine.hardnessMilli * Math.max(0, MILLI - theirs.piercingMilli)) / MILLI) * (combat.armourCutMilli ?? 0)) / MILLI);
+    attack.armourMilli = armour(attack, defence);
+    defence.armourMilli = armour(defence, attack);
+    const loss = (theirs: number, mine: number, cut: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine)) * (MILLI - cut)) / MILLI)));
+    if (land.intel && land.intel.codesBrokenCombatMilli > 0) {
+      const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
+      const a = owners(attack), d = owners(defence);
+      // A side reads the enemy's codes when any of its countries reads any of theirs.
+      const reads = (mine: string[], theirs: string[]) => mine.some((m) => theirs.some((t) => (state.countries[m]?.codesBroken[t] ?? 0) > 0));
+      if (reads(a, d)) attack.intelMilli = land.intel.codesBrokenCombatMilli;
+      if (reads(d, a)) defence.intelMilli = land.intel.codesBrokenCombatMilli;
+      attack.power = Math.floor((attack.power * (MILLI + attack.intelMilli)) / MILLI);
+      defence.power = Math.floor((defence.power * (MILLI + defence.intelMilli)) / MILLI);
+    }
     // Defenders with no organisation left cannot hold: they are swept aside this hour.
-    defence.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(attack.power, defence.power);
-    attack.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(defence.power, attack.power);
+    defence.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(attack.power, defence.power, defence.armourMilli);
+    attack.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(defence.power, attack.power, attack.armourMilli);
     battles.push({ province, terrain, width, attackers: attack, defenders: defence });
   }
   return battles;
 }
 
-function removeUnit(state: GameState, id: UnitId): void {
+/** Takes a formation off the map, out of the marching list and out of its army. */
+export function removeUnit(state: GameState, id: UnitId): void {
   setMarching(state, id, false);
+  // A lost formation leaves its army too.
+  for (const a in state.armies) {
+    const army = state.armies[a]!;
+    if (army.units.includes(id)) army.units = army.units.filter((u) => u !== id);
+  }
   delete state.units[id];
 }
 
+/** Organisation a formation loses from a side's loss this hour: less for a design with high organisation, more for a low one. */
+export function orgLossFor(state: GameState, land: LandData, unit: UnitState, orgLossMilli: number): number {
+  const organisation = formationRule(state, land, unit.formation)?.organisation ?? 0;
+  if (organisation <= 0) return orgLossMilli;
+  return Math.max(1, Math.floor((orgLossMilli * land.rules.designs.referenceOrganisation) / organisation));
+}
+
 /** Takes organisation and some strength off a formation. */
-function hit(state: GameState, land: LandData, unit: UnitState, orgLossMilli: number): void {
+function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: number): void {
+  const orgLossMilli = orgLossFor(state, land, unit, sideLossMilli);
   unit.organisationMilli = Math.max(0, unit.organisationMilli - orgLossMilli);
   // At least a thousandth an hour: nobody fights for free.
   unit.strengthMilli = Math.max(1, unit.strengthMilli - Math.max(1, Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli) / MILLI)));
@@ -720,8 +933,11 @@ export function hourlyCombat(state: GameState, land: LandData): void {
   }
 }
 
-/** A formation takes hold of the province it has just entered, and of the whole state once every province of it is taken. */
-function takeControl(state: GameState, land: LandData, unit: UnitState): void {
+/**
+ * A formation takes hold of the province it has just entered. The state stays its owner's
+ * however much of it is held: only a peace hands land over (see peace.ts).
+ */
+export function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   const province = unit.province;
   const holder = controllerOf(state, land, province);
   if (holder === undefined || holder === unit.owner || !atWar(state, unit.owner, holder)) return;
@@ -729,11 +945,6 @@ function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   const region = state.states[stateId]!;
   if (region.owner === unit.owner) delete state.control[province];
   else state.control[province] = unit.owner;
-  const provinces = land.provincesOfState[stateId] ?? [];
-  if (region.owner !== unit.owner && provinces.every((p) => state.control[p] === unit.owner)) {
-    region.owner = unit.owner;
-    for (const p of provinces) delete state.control[p];
-  }
 }
 
 /**
@@ -755,7 +966,8 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const supply = supplyOf(table, land, unit);
     const rested = unit.lastCombatHour <= state.hour - 24;
     if (rested && unit.organisationMilli < MILLI) {
-      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((combat.orgRecoveryDailyMilli * supply) / MILLI));
+      const recovery = withBonus(combat.orgRecoveryDailyMilli, techBonus(state, unit.owner, 'land.orgRecovery'));
+      unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((recovery * supply) / MILLI));
     }
     if (supply < rules.lowSupplyMilli) unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.attritionDailyMilli);
     else if (rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
@@ -764,10 +976,15 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
   // In ID order, so that when the stockpile runs short every machine gives it to the same formations.
   for (const id of rebuilding.sort()) {
     const unit = state.units[id]!;
-    const stock = state.countries[unit.owner]?.stockpile;
-    const needs = land.rules.formations[unit.formation]?.equipment;
-    if (!stock || !needs) continue;
-    let gain = Math.min(MILLI - unit.strengthMilli, Math.floor((rules.reinforceDailyMilli * supplyOf(table, land, unit)) / MILLI));
+    const country = state.countries[unit.owner];
+    const stock = country?.stockpile;
+    const rule = formationRule(state, land, unit.formation);
+    const needs = rule?.equipment;
+    if (!country || !stock || !needs) continue;
+    const reinforce = withBonus(rules.reinforceDailyMilli, techBonus(state, unit.owner, 'land.reinforce'));
+    let gain = Math.min(MILLI - unit.strengthMilli, Math.floor((reinforce * supplyOf(table, land, unit)) / MILLI));
+    // Men come from the manpower pool, like equipment from the stockpile.
+    if (rule.men > 0) gain = Math.min(gain, Math.floor((country.manpower * MILLI) / rule.men));
     // Cut the day's rebuilding back to what the scarcest kind of equipment allows.
     for (const kind of Object.keys(needs).sort()) {
       const perPoint = needs[kind]!;
@@ -778,6 +995,7 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       const used = Math.ceil((needs[kind]! * gain) / MILLI);
       stock[kind] = Math.max(0, (stock[kind] ?? 0) - used);
     }
+    country.manpower = Math.max(0, country.manpower - Math.ceil((rule.men * gain) / MILLI));
     unit.strengthMilli += gain;
   }
 }
@@ -791,7 +1009,7 @@ export function hourlyMovement(state: GameState, land: LandData): void {
     const unit = state.units[id];
     const next = unit?.path[0];
     if (!unit || next === undefined) { (arrived ??= []).push(id); continue; }
-    const step = stepCost(land, unit.formation, unit.province, next);
+    const step = stepCost(land, formationRule(state, land, unit.formation), unit.province, next);
     // The way ahead was lost, for example when peace was made: halt where it stands.
     if (!step || !canEnter(state, land, unit.owner, next)) {
       unit.path = [];

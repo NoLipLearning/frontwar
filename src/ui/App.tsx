@@ -1,46 +1,121 @@
-import { useEffect, useState } from 'react';
-import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
+import { EventsPanel } from './EventsPanel';
+import { useEffect, useRef, useState } from 'react';
+import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
+import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
+import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel } from './EconomyPanel';
+import { MultiplayerPanel } from './MultiplayerPanel';
+import { AgendaPanel } from './AgendaPanel';
+import { at } from './lang/agendas.en';
 import { NavyPanel } from './NavyPanel';
+import { describe } from './PeacePanel';
+import { ChartsScreen } from './ChartsScreen';
+import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
-import { t } from './lang/en';
-import { MapCanvas, type MapBase, type MapFleet, type MapUnit } from './map/MapCanvas';
+import { TopBar } from './TopBar';
+import { StatePeople } from './StatePeople';
+import { sound } from './audio/sound';
+import { ResearchScreen } from './ResearchScreen';
+import { rt } from './lang/research.en';
+import { en as EN_KEYS, t, type TextKey } from './lang/en';
+import { MapCanvas, type MapBase, type MapFleet, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, supplyColour, type MapMode } from './map/renderer';
-import { RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
+import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
+import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
+import { showEstimate } from './IntelPanel';
 
-const MODES: MapMode[] = ['political', 'terrain', 'industry', 'supply', 'states', 'provinces'];
+const MODES: MapMode[] = ['political', 'ideology', 'diplomacy', 'terrain', 'industry', 'people', 'supply', 'states', 'provinces'];
+
+/** Colours of the Diplomacy map mode, seen from the player's country. */
+const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat' | 'neutral', [number, number, number]> = {
+  you: [222, 186, 74],
+  faction: [70, 150, 90],
+  friend: [120, 180, 200],
+  enemy: [190, 55, 45],
+  threat: [215, 130, 60],
+  neutral: [125, 125, 120],
+};
 
 export function App() {
   const game = useGame();
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<MapMode>('political');
+  const [decisionsOpen, setDecisionsOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
-  const [player, setPlayer] = useState('DEU');
+  const [localPlayer, setLocalPlayer] = useState('DEU');
+  const [mpOpen, setMpOpen] = useState(false);
+  // In multiplayer the country is the one picked in the lobby.
+  const online = game.net !== null && game.net.started;
+  const player = online ? game.net!.country : localPlayer;
+  const setPlayer = online ? (id: string) => game.net!.pick(id) : setLocalPlayer;
   const [debugOpen, setDebugOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
+  const [showPeace, setShowPeace] = useState(0);
+  const [outcomeSeen, setOutcomeSeen] = useState(-1);
+  const [logSeen, setLogSeen] = useState(0);
+  const [agendaOpen, setAgendaOpen] = useState(false);
+  const [armyId, setArmyId] = useState('');
+  const [draw, setDraw] = useState<DrawMode>('none');
+  const [draft, setDraft] = useState<(string | number)[]>([]);
+  const [chartsOpen, setChartsOpen] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(false);
   game.setPlayer(player);
+
+  // A surrender, a treaty or the end of the game pauses play and brings the news to the front.
+  const seat = game.state.conferences.find((c) => c.seats.some((s) => s.country === player) && !c.seats.find((s) => s.country === player)!.demands);
+  const lastTreaty = game.state.peaceLog.at(-1);
+  useEffect(() => {
+    if (!seat) return;
+    game.setSpeed(0);
+    setShowPeace((n) => n + 1);
+    flash(t('war.surrendered', { name: game.state.countries[seat.loser]?.name ?? seat.loser }));
+  }, [seat?.loser, seat?.openedHour]);
+  useEffect(() => {
+    if (!lastTreaty || lastTreaty.hour === logSeen) return;
+    setLogSeen(lastTreaty.hour);
+    if (game.state.hour - lastTreaty.hour < 48) flash(describe(lastTreaty, (id) => game.state.countries[id]?.name ?? id, (id) => loaded?.world.states.find((s) => s.id === id)?.name ?? id));
+  }, [lastTreaty?.hour]);
+  useEffect(() => {
+    if (game.state.outcome && game.state.outcome.hour !== outcomeSeen) game.setSpeed(0);
+  }, [game.state.outcome?.hour]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Space') {
+      // Typing in a box never moves the clock.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Backquote') {
+        e.preventDefault();
+        setConsoleOpen((open) => !open);
+      } else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        setChartsOpen((open) => !open);
+      } else if (e.code === 'Space') {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
       } else if (/^Digit[1-5]$/.test(e.code)) {
         game.setSpeed(Number(e.code.slice(5)));
+      } else if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+        game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
+      } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'Escape') {
+        setAgendaOpen(false);
+        setChartsOpen(false);
         setSelected(0);
         setUnitId('');
         setFleetId('');
+        setDraw('none');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [game]);
 
+  const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   const flash = (text: string) => {
     setNotice(text);
     setTimeout(() => setNotice(''), 2500);
@@ -52,6 +127,7 @@ export function App() {
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
+  const peopleColours = loaded && mode === 'people' ? loaded.world.states.map((s) => peopleColour(game.state.states[s.id]?.population ?? 0)) : [];
   // Supply: worked out only while it is on screen.
   const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
   const seaLines = supplyLines ? [...supplyLines.values()].filter((l) => l.country === player && l.link === 'sea') : [];
@@ -61,31 +137,79 @@ export function App() {
           supplyColour(supplyLines.get(supplyKey(player, s.id))?.supplyMilli, game.land!.rules.supply.lowSupplyMilli, supplyCapacityMilli(game.state, game.land!, player, s.id) / MILLI),
         )
       : [];
+  // Ideology and Diplomacy map modes: one colour per state, from the owner's government or its ties to the player.
+  const relationOf = (owner: string): keyof typeof RELATION_COLOURS => {
+    if (owner === player) return 'you';
+    if (atWar(game.state, player, owner)) return 'enemy';
+    if (factionOf(game.state, player)?.members.includes(owner)) return 'faction';
+    if (areAllied(game.state, player, owner)) return 'friend';
+    if (hasWarGoal(game.state, owner, player) || isJustifying(game.state, owner, player)) return 'threat';
+    return 'neutral';
+  };
+  if (loaded && (mode === 'ideology' || mode === 'diplomacy')) {
+    const memo = new Map<string, [number, number, number]>();
+    supplyColours.push(
+      ...loaded.world.states.map((s) => {
+        const owner = game.state.states[s.id]?.owner ?? s.country;
+        let colour = memo.get(owner);
+        if (!colour) {
+          colour = mode === 'ideology' ? IDEOLOGY_COLOURS[game.state.politics[owner]?.ideology ?? ''] ?? [128, 128, 128] : RELATION_COLOURS[relationOf(owner)];
+          memo.set(owner, colour);
+        }
+        return colour;
+      }),
+    );
+  }
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure') =>
-    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
+  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir' | 'shipyard') =>
+    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
+
+  // Intelligence: how well the player can count foreign forces. Close up, formations are always seen.
+  const intelCtx = game.land && game.state.countries[player] ? intelContext(game.state, game.land, player) : undefined;
+  const reports = new Map<string, IntelReport>();
+  const intelOn = (country: string): IntelReport | undefined => {
+    if (!intelCtx || country === player) return undefined;
+    let r = reports.get(country);
+    if (!r) reports.set(country, (r = intelReport(game.state, INTEL_RULES, intelCtx, player, country)));
+    return r;
+  };
+  const blurred = (country: string, field: IntelField) => (intelOn(country)?.levels[field] ?? 100) < INTEL_RULES.contactBlurBelow;
+  const contact = game.land && intelCtx ? contactProvinces(game.state, game.land, player) : new Set<number>();
+  const ownSeas = new Set(sortedIds(game.state.fleets).map((id) => game.state.fleets[id]!).filter((f) => f.owner === player && f.sea > 0).map((f) => f.sea));
 
   // Armies: what stands where, the selected formation and its orders.
   const unit = game.state.units[unitId];
-  const here = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
+  const everyoneHere = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
+  const unseenHere = (u: { owner: string }) => !contact.has(selected) && blurred(u.owner, 'army');
+  const here = everyoneHere.filter((u) => !unseenHere(u));
+  const foreignHere = [...new Set(everyoneHere.filter(unseenHere).map((u) => u.owner))].sort().map((owner) => {
+    const level = intelOn(owner)?.levels.army ?? 0;
+    const n = everyoneHere.filter((u) => u.owner === owner).length;
+    const name = game.state.countries[owner]?.name ?? owner;
+    return { owner, text: t('intel.foreignHere', { name, n: showEstimate(estimate(INTEL_RULES, n, level, `${player}|${owner}|here${selected}`, game.state.hour)) }), why: t('intel.foreignHereWhy', { name, level }) };
+  });
   const placeName = (id: number) => (loaded ? loaded.world.states[loaded.stateIndexOf[id]!]?.name ?? '' : '');
   const stacks = new Map<number, MapUnit>();
   if (loaded) {
     for (const id of sortedIds(game.state.units)) {
       const u = game.state.units[id]!;
       const stack = stacks.get(u.province);
+      const unseen = u.owner !== player && !contact.has(u.province) && blurred(u.owner, 'army');
       if (stack) {
+        stack.hidden ||= unseen;
+        stack.organisation! += u.organisationMilli / MILLI;
+        stack.strength! += u.strengthMilli / MILLI;
         stack.count += 1;
         stack.selected ||= u.id === unitId;
         stack.marching ||= u.path.length > 0;
       } else {
         const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
         // Counters are a shade darker than the country, so they stand out on its own ground.
-        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: u.formation, selected: u.id === unitId, marching: u.path.length > 0 });
+        stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: (game.land && formationRule(game.state, game.land, u.formation)?.unitType) || 'infantry', selected: u.id === unitId, marching: u.path.length > 0, hidden: unseen, organisation: u.organisationMilli / MILLI, strength: u.strengthMilli / MILLI });
       }
     }
   }
-  const mapUnits = [...stacks.values()];
+  const mapUnits = [...stacks.values()].map((s) => ({ ...s, organisation: s.organisation! / s.count, strength: s.strength! / s.count }));
   const route = unit && unit.path.length > 0 ? [unit.province, ...unit.path] : [];
   // Fleets: the selected one, those at sea by zone, and sea battles.
   const fleet = game.state.fleets[fleetId];
@@ -104,7 +228,7 @@ export function App() {
         entry.selected ||= f.id === fleetId;
         entry.sailing ||= f.path.length > 0;
       } else {
-        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: loaded.world.countries.find((c) => c.id === f.owner)?.colour ?? [128, 128, 128], selected: f.id === fleetId, sailing: f.path.length > 0 });
+        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: loaded.world.countries.find((c) => c.id === f.owner)?.colour ?? [128, 128, 128], selected: f.id === fleetId, sailing: f.path.length > 0, hidden: f.owner !== player && !ownSeas.has(f.sea) && blurred(f.owner, 'navy') });
       }
     }
   }
@@ -113,13 +237,15 @@ export function App() {
   const seaRoute = fleet && fleet.sea > 0 && fleet.path.length > 0 ? [fleet.sea, ...fleet.path] : [];
   const sail = (sea: number) => {
     if (!fleet || !game.land) return;
-    if (fleet.owner !== player) return flash(t('fleet.notYours'));
+    if (fleet.owner !== player) return (sound.play('error'), flash(t('fleet.notYours')));
     const path = findSeaPath(game.land, fleetSea(game.land, fleet), sea);
-    if (!path) return flash(t('fleet.noRoute'));
+    if (!path) return (sound.play('error'), flash(t('fleet.noRoute')));
     const result = game.issue({ type: 'fleet.sail', country: player, fleet: fleet.id, path });
+    sound.play(result.ok ? 'order' : 'error');
     flash(result.ok ? t('army.ordered', { time: duration(hoursToPort(game.land, fleet)) }) : result.reason);
   };
   const pickFleet = (id: string) => {
+    sound.play('select');
     setFleetId(id === fleetId ? '' : id);
     setUnitId('');
   };
@@ -128,14 +254,16 @@ export function App() {
     if (target < 0) return sail(-target);
     if (fleet && !unit && game.land && game.state.navalBases[target] !== undefined) {
       const result = game.issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: target });
+      sound.play(result.ok ? 'order' : 'error');
       return flash(result.ok ? t('army.ordered', { time: duration(hoursToPort(game.land, fleet)) }) : result.reason);
     }
     if (!unit || !game.land || target === unit.province) return;
-    if (unit.owner !== player) return flash(t('army.notYours'));
+    if (unit.owner !== player) return (sound.play('error'), flash(t('army.notYours')));
     const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
-    if (!path) return flash(t('army.noRoute'));
+    if (!path) return (sound.play('error'), flash(t('army.noRoute')));
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
-    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit)) }) : result.reason);
+    sound.play(result.ok ? 'order' : 'error');
+    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit, game.state)) }) : result.reason);
   };
   // Naval bases, each in the colour of whoever holds it, with the ships in port.
   const shipsAt = new Map<number, number>();
@@ -148,7 +276,7 @@ export function App() {
     for (const key of Object.keys(game.state.navalBases)) {
       const p = Number(key);
       const holder = baseHolder(game.state, game.land.state, p);
-      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130] });
+      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130], hidden: !!holder && holder !== player && blurred(holder, 'navy') });
     }
     // Airfields, each on the largest province of its state, with the aircraft based there.
     const planesAt = new Map<string, number>();
@@ -161,14 +289,72 @@ export function App() {
       if (provinces.length === 0) continue;
       const heart = provinces.reduce((best, p) => (loaded.world.provinces[p - 1]!.area > loaded.world.provinces[best - 1]!.area ? p : best));
       const owner = game.state.states[id]?.owner;
-      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: loaded.world.countries.find((c) => c.id === owner)?.colour ?? [90, 110, 130] });
+      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: loaded.world.countries.find((c) => c.id === owner)?.colour ?? [90, 110, 130], hidden: !!owner && owner !== player && blurred(owner, 'air') });
     }
   }
   const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
   const battles = game.land ? currentBattles(game.state, game.land) : [];
   const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
     ?? battles.find((b) => b.province === selected);
+  // A rumble of guns when a new battle starts somewhere the player is fighting.
+  const battleCount = useRef(0);
+  const ownBattles = battles.filter((b) => [...b.attackers.engaged, ...b.defenders.engaged].some((id) => game.state.units[id]?.owner === player)).length;
+  useEffect(() => {
+    if (ownBattles > battleCount.current) sound.play('battle');
+    battleCount.current = ownBattles;
+  }, [ownBattles]);
   const occupier = selected > 0 ? game.state.countries[game.state.control[selected] ?? ''] : undefined;
+  // Armies and Operations: drawing plans on the map, and the plans to show.
+  const army = game.state.armies[armyId]?.owner === player ? game.state.armies[armyId] : undefined;
+  const startDraw = (next: DrawMode) => {
+    setDraw(next);
+    setDraft(next === 'sector' && army ? [...army.sector] : next === 'line' && army ? [...army.line] : []);
+  };
+  const finishDraw = () => {
+    if (army && draw === 'sector') {
+      const r = game.issue({ type: 'army.front', country: player, army: army.id, enemy: army.enemy, sector: draft as string[] });
+      flash(r.ok ? t('ops.frontSet') : r.reason);
+    } else if (army && draw === 'line') {
+      const r = game.issue({ type: 'army.line', country: player, army: army.id, provinces: draft as number[] });
+      flash(r.ok ? t('ops.frontSet') : r.reason);
+    }
+    setDraw('none');
+  };
+  const toggle = (item: string | number) => setDraft((list) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]));
+  const pick = (id: number) => {
+    if (draw !== 'none' && army && game.land && id > 0) {
+      if (draw === 'sector') toggle(game.land.state[id]!);
+      else if (draw === 'line') toggle(id);
+      else {
+        const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
+        flash(r.ok ? t('ops.arrowSet') : r.reason);
+        setDraw('none');
+      }
+      return;
+    }
+    setSelected(id);
+  };
+  const mapPlans: MapPlan[] = [];
+  let marks: number[] = [];
+  const ops = game.land?.rules.operations;
+  const shownArmies = game.land && ops ? sortedIds(game.state.armies).map((id) => game.state.armies[id]!).filter((a) => a.owner === player && (a.plan !== 'none' || (a.id === armyId && draw === 'line'))) : [];
+  if (game.land && ops && shownArmies.length > 0) {
+    const land = game.land;
+    const held = holders(game.state, land);
+    const contacts = contactsOf(land, held, player);
+    for (const a of shownArmies) {
+      const drafting = a.id === armyId && draw !== 'none' && draw !== 'arrow';
+      const shown = drafting && draw === 'sector' ? { ...a, sector: draft as string[] } : drafting && draw === 'line' ? { ...a, plan: 'line' as const, line: draft as number[], target: 0 } : a;
+      const hops = shown.target ? targetHopsOf(land, shown.target, ops.targetSearchDepth) : undefined;
+      // Only the parts of the line the army can get to, as it will carry the plan out.
+      const picture = operationPicture(game.state, land, shown, held, contacts, hops, shown.plan === 'line' ? undefined : reachOf(game.state, land, shown, held));
+      const far = (p: number) => (hops && hops[p]! >= 0 ? hops[p]! : 1 << 20);
+      const from = !hops ? [] : picture.spearhead.length > 0 ? picture.spearhead : [...picture.front].sort((x, y) => far(x) - far(y) || x - y).slice(0, 3);
+      mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId, executing: a.executing });
+    }
+    if (draw === 'sector') marks = (draft as string[]).map((s) => land.provincesOfState[s]?.[0] ?? 0).filter((p) => p > 0);
+  }
+  const unitArmy = unit ? armyOfUnits(game.state).get(unit.id) : undefined;
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
     game.setWorld(data.world);
@@ -176,40 +362,61 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand">FRONTWAR</div>
-        <div className="date" data-testid="date">{formatDate(dateFromHour(game.state.hour))}</div>
-        <div className="speed" role="group" aria-label="Game speed">
-          <button className={game.speed === 0 ? 'active' : ''} onClick={() => game.setSpeed(0)} title={t('app.pauseHint')}>
-            {t('app.pause')}
+      <TopBar
+        hour={game.state.hour}
+        speed={game.speed}
+        speeds={SPEED_HOURS_PER_SECOND.length - 1}
+        onSpeed={game.setSpeed}
+        playerName={playerCountry?.name ?? player}
+        playerColour={playerCountry?.colour}
+        modes={MODES}
+        mode={mode}
+        onMode={setMode}
+        onSave={() => { game.save(); sound.play('confirm'); flash(t('app.saved')); }}
+        onLoad={() => { const ok = game.load(); sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.loaded') : t('app.noSave')); }}
+        onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
+        online={online}
+        extra={<>
+          <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
+          {game.ready && game.state.countries[player] && RULES.agendas && (
+            <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
+          )}
+          {game.state.diplomacy && (
+            <div className="alarm" data-testid="alarm" title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
+              <span className="alarm-bar"><span style={{ width: `${game.state.diplomacy.alarmMilli / 10}%` }} /></span>
+              {t('alarm.label', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(0) })}
+            </div>
+          )}
+          <button className={researchOpen ? 'active' : ''} onClick={() => setResearchOpen(!researchOpen)} title={rt('research.openWhy')} data-testid="research-open">
+            {rt('research.open')} {game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}
           </button>
-          {SPEED_HOURS_PER_SECOND.slice(1).map((_, i) => (
-            <button
-              key={i + 1}
-              className={game.speed === i + 1 ? 'active' : ''}
-              onClick={() => game.setSpeed(i + 1)}
-              title={t('app.speedHint', { n: i + 1 })}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
-        <div className="modes" role="group" aria-label={t('map.mode')}>
-          {MODES.map((m) => (
-            <button key={m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)}>
-              {t(`map.mode.${m}`)}
-            </button>
-          ))}
-        </div>
-        <div className="actions">
-          <button onClick={() => { game.save(); flash(t('app.saved')); }}>{t('app.save')}</button>
-          <button onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
-          <button onClick={() => { game.restart(); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
-        </div>
-      </header>
+          {game.running && <div className="running" role="status">{t('app.running', { days: Math.ceil(game.running.left / 24) })}</div>}
+          <button className={chartsOpen ? 'active' : ''} title={t('app.chartsHint')} onClick={() => setChartsOpen((o) => !o)} data-testid="open-charts">{t('app.charts')}</button>
+          <button className={consoleOpen ? 'active' : ''} title={t('app.consoleHint')} onClick={() => setConsoleOpen((o) => !o)} data-testid="open-console">{t('app.console')}</button>
+          <button className={mpOpen ? 'active' : ''} onClick={() => setMpOpen(!mpOpen)} data-testid="mp-open">
+            {t('app.multiplayer')}
+            {game.net?.room ? ` (${game.net.room})` : ''}
+          </button>
+        </>}
+      />
 
+      {game.state.outcome && game.state.outcome.hour !== outcomeSeen && (
+        <div className="outcome panel" data-testid="outcome">
+          <h1>
+            {game.state.outcome.kind === 'domination'
+              ? t('outcome.domination', { name: game.state.countries[game.state.outcome.country]?.name ?? '' })
+              : t('outcome.date', { year: dateFromHour(game.state.outcome.hour).year, name: game.state.countries[game.state.outcome.country]?.name ?? '' })}
+          </h1>
+          {game.state.outcome.country === player && <p>{t('outcome.youWon')}</p>}
+          <button onClick={() => setOutcomeSeen(game.state.outcome!.hour)}>{t('outcome.continue')}</button>
+        </div>
+      )}
+      {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
+        <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: game.state.countries[player]!.name })}</div>
+      )}
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
+        <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -222,12 +429,45 @@ export function App() {
           </div>
         )}
 
+        {mode === 'ideology' && (
+          <div className="legend panel">
+            {Object.keys(IDEOLOGY_COLOURS).map((i) => (
+              <div key={i} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${IDEOLOGY_COLOURS[i]!.join(',')})` }} />
+                {ideologyName(i)}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === 'diplomacy' && (
+          <div className="legend panel">
+            {(Object.keys(RELATION_COLOURS) as (keyof typeof RELATION_COLOURS)[]).map((k) => (
+              <div key={k} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${RELATION_COLOURS[k].join(',')})` }} />
+                {t(`legend.${k}`)}
+              </div>
+            ))}
+          </div>
+        )}
+
         {mode === 'industry' && (
           <div className="legend panel">
             {[0, 1, 5, 10, 15].map((n) => (
               <div key={n} className="legend-row">
                 <span className="legend-swatch" style={{ background: `rgb(${industryColour(n).join(',')})` }} />
                 {n === 0 ? t('industry.none') : n === 15 ? t('industry.many') : n}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === 'people' && (
+          <div className="legend panel">
+            {[0, 1_000_000, 4_000_000, 8_000_000].map((n) => (
+              <div key={n} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${peopleColour(n).join(',')})` }} />
+                {n === 0 ? t('people.none') : n === 8_000_000 ? t('people.many') : t('people.millions', { n: n / 1_000_000 })}
               </div>
             ))}
           </div>
@@ -249,13 +489,39 @@ export function App() {
           </div>
         )}
 
+        {agendaOpen && game.ready && game.state.countries[player] && RULES.agendas && (
+          <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} onClose={() => setAgendaOpen(false)} onNotice={flash} />
+        )}
+
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} showPeace={showPeace} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''}
+              armies={game.land && (
+                <ArmiesPanel
+                  state={game.state}
+                  land={game.land}
+                  player={player}
+                  issue={game.issue}
+                  flash={flash}
+                  armyId={armyId}
+                  onPickArmy={(id) => { setArmyId(id); setDraw('none'); }}
+                  here={here}
+                  unit={unit}
+                  draw={draw}
+                  draft={draft}
+                  onDraw={startDraw}
+                  onFinishDraw={finishDraw}
+                  placeName={placeName}
+                />
+              )}
+            />
           </aside>
         )}
 
         <aside className="side">
+          {mpOpen && (
+            <MultiplayerPanel net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
+          )}
           {game.land && (seaSelected > 0 || fleet) && (
             <NavyPanel
               state={game.state}
@@ -275,17 +541,26 @@ export function App() {
           {game.land && (selected > 0 || unit) && (
             <ArmyPanel
               portName={baseName}
-              supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
+              armyLabel={unitArmy ? armyName(unitArmy) : ''}
+              supply={unit && game.land && supplyLines ? supplyLineOf(supplyLines, game.land, unit) : undefined}
               state={game.state}
               land={game.land}
               player={player}
               here={here}
+              foreign={foreignHere}
               unit={unit}
               selectedProvince={selected}
               placeName={placeName}
-              onPick={(id) => { setUnitId(id === unitId ? '' : id); setFleetId(''); }}
+              onPick={(id) => { sound.play('select'); setUnitId(id === unitId ? '' : id); setFleetId(''); }}
               onMarch={march}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
+              onLand={(by) => {
+                if (!unit) return;
+                const result = game.issue({ type: 'unit.land', country: unit.owner, unit: unit.id, target: selected, by });
+                flash(result.ok ? t('landing.ordered') : result.reason);
+              }}
+              onCancelLanding={() => unit && game.issue({ type: 'unit.cancelLanding', country: unit.owner, unit: unit.id })}
+              onDesign={(template) => { if (unit) { const r = game.issue({ type: 'unit.setTemplate', country: unit.owner, unit: unit.id, template }); if (!r.ok) flash(r.reason); } }}
               battle={battle}
             />
           )}
@@ -319,6 +594,13 @@ export function App() {
                           <dd data-testid="province-occupier">{occupier.name}</dd>
                         </>
                       )}
+                      {game.state.occupation[region.id] && (
+                        <>
+                          <dt>{t('province.occupation')}</dt>
+                          <dd>{t('peace.occupation', { compliance: Math.round(game.state.occupation[region.id]!.complianceMilli / 10), resistance: Math.round(game.state.occupation[region.id]!.resistanceMilli / 10), yield: Math.round(game.state.occupation[region.id]!.yieldMilli / 10) })}</dd>
+                        </>
+                      )}
+                      <StatePeople region={region} />
                       <dt>{t('state.workshops')}</dt>
                       <dd data-testid="state-workshops">{region.workshops}</dd>
                       <dt>{t('state.arsenals')}</dt>
@@ -327,20 +609,32 @@ export function App() {
                       <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
                       <dt>{t('state.infrastructure')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
+                      <dt>{t('state.shipyards')}</dt>
+                      <dd>{region.shipyards ?? 0}</dd>
+                      <dt>{t('state.forts')}</dt>
+                      <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
+                      <dt>{t('state.antiAir')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })}</dd>
                     </>
                   )}
                 </dl>
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
-                    {(['workshop', 'arsenal', 'infrastructure'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
                       const check = canBuild(building);
+                      const why =
+                        building === 'fort'
+                          ? t('build.fortWhy', { n: (game.land?.rules.combat.fortDefencePerLevelMilli ?? 0) / 10, level: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })
+                          : building === 'antiAir'
+                            ? t('build.antiAirWhy', { n: (game.land?.rules.combat.antiAirPerLevelMilli ?? 0) / 10, level: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })
+                            : '';
                       return (
                         <button
                           key={building}
                           disabled={!check.ok}
-                          title={check.ok ? '' : region.owner !== player ? t('build.notYours') : check.reason}
-                          onClick={() => game.issue({ type: 'construction.add', country: player, state: region.id, building })}
+                          title={check.ok ? why : region.owner !== player ? t('build.notYours') : `${check.reason}${why ? `\n${why}` : ''}`}
+                          onClick={() => { const r = game.issue({ type: 'construction.add', country: player, state: region.id, building }); sound.play(r.ok ? 'build' : 'error'); }}
                         >
                           {t(`build.${building}`)}
                         </button>
@@ -351,14 +645,17 @@ export function App() {
                 {region && owner && region.owner !== player && game.state.countries[player] && (
                   <div className="build" title={t('war.why')}>
                     {atWar(game.state, player, region.owner) ? (
-                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); flash(t('war.peaceMade', { name: owner.name })); }}>
+                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); sound.play('peace'); flash(t('war.peaceMade', { name: owner.name })); }}>
                         {t('war.peace', { name: owner.name })}
                       </button>
-                    ) : (
-                      <button className="danger" data-testid="declare-war" onClick={() => { game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(t('war.declared', { name: owner.name })); }}>
-                        {t('war.declare', { name: owner.name })}
-                      </button>
-                    )}
+                    ) : (() => {
+                      const check = validateCommand(game.state, { type: 'diplomacy.declareWar', country: player, target: region.owner }, RULES);
+                      return (
+                        <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: owner.name }) : r.reason); }}>
+                          {t('war.declare', { name: owner.name })}
+                        </button>
+                      );
+                    })()}
                   </div>
                 )}
               </>
@@ -409,6 +706,30 @@ export function App() {
           </details>
         </aside>
       </main>
+      {researchOpen && (
+        <ResearchScreen
+          state={game.state}
+          player={player}
+          rules={RESEARCH_RULES}
+          issue={game.issue}
+          onClose={() => setResearchOpen(false)}
+          equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)}
+          flash={flash}
+        />
+      )}
+      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
+      {chartsOpen && <ChartsScreen state={game.state} stats={game.stats} player={player} onClose={() => setChartsOpen(false)} />}
+      {consoleOpen && (
+        <Console
+          context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}
+          allowed={game.cheatsAllowed}
+          issue={game.issue}
+          runFor={game.runFor}
+          onTag={setPlayer}
+          fingerprint={game.fingerprint}
+          onClose={() => setConsoleOpen(false)}
+        />
+      )}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>
   );

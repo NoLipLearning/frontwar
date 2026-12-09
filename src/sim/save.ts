@@ -76,6 +76,74 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
     return old;
   },
+  // 10 -> 11: intelligence. Countries in old saves start with no bureau and no broken codes.
+  10: (old) => {
+    for (const id of Object.keys(old.countries)) Object.assign(old.countries[id], { intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {} });
+    return old;
+  },
+  // 11 -> 12: research. Old saves start with nothing researched, not even the 1936 basics.
+  11: (old) => {
+    for (const id of Object.keys(old.countries)) old.countries[id].research = { active: [], done: [], partial: {}, bonus: {} };
+    return old;
+  },
+  // 12 -> 13: atomic strikes are kept on record. Old saves have none.
+  12: (old) => {
+    old.atomicStrikes = [];
+    return old;
+  },
+  // 13 -> 14: surrender, peace conferences, occupation and the end of the game.
+  // Each state's home country is taken to be its owner when the save is loaded. The game ends in 2100.
+  13: (old) => {
+    for (const id of Object.keys(old.countries)) old.countries[id].overlord = '';
+    for (const id of Object.keys(old.states)) old.states[id].core = old.states[id].owner;
+    Object.assign(old, { occupation: {}, conferences: [], peaceLog: [], endHour: 1437624, outcome: null });
+    return old;
+  },
+  // 14 -> 15: politics and diplomacy. Old saves get a quiet default government for every country.
+  14: (old) => {
+    old.politics = {};
+    for (const id of Object.keys(old.countries).sort()) {
+      old.politics[id] = {
+        ideology: 'authoritarian', headOfState: '', headOfGovernment: '', party: '', popularity: { authoritarian: 1000 },
+        stabilityBaseMilli: 500, warSupportBaseMilli: 100, laws: { conscription: 'volunteer', economy: 'civilian', trade: 'open_trade' },
+        advisors: [], overlord: '', nextElectionDay: -1, populationThousands: 0, justifying: [], warGoals: [],
+      };
+    }
+    const warStarters: Record<string, string> = {};
+    for (const w of old.wars ?? []) warStarters[w] = w.split('|')[0];
+    old.diplomacy = { alarmMilli: 0, factions: {}, nextFactionId: 0, guarantees: [], pacts: [], offers: [], nextOfferId: 0, warStarters, events: [] };
+    return old;
+  },
+  // 15 -> 16: Agendas. Old saves start with nothing picked.
+  15: (old) => {
+    old.agendas = {};
+    return old;
+  },
+  // 16 -> 17: armies and Operations. Old saves have none.
+  16: (old) => {
+    Object.assign(old, { armies: {}, nextArmyId: 0 });
+    for (const id of Object.keys(old.countries)) old.countries[id].armiesRaised = 0;
+    return old;
+  },
+  // 17 -> 18: Formation designs, recruiting and manpower were added. Old saves have no population
+  // figures, so each country's pool is taken as the men in its army (15,000 a formation), a guess.
+  17: (old) => {
+    old.templates = {};
+    old.nextTemplateId = 0;
+    const men: Record<string, number> = {};
+    for (const id of Object.keys(old.units)) men[old.units[id].owner] = (men[old.units[id].owner] ?? 0) + 15000;
+    for (const id of Object.keys(old.countries)) {
+      old.countries[id].training = [];
+      old.countries[id].manpower = men[id] ?? 0;
+      old.countries[id].recruitable = men[id] ?? 0;
+    }
+    return old;
+  },
+  // 18 -> 19: people. Old saves have no census, so their states start empty and do not grow.
+  18: (old) => {
+    for (const id of Object.keys(old.states)) Object.assign(old.states[id], { population: 0, births: 0, deaths: 0 });
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

@@ -2,7 +2,9 @@ import type { LoadedWorld } from './loadWorld';
 
 import type { Terrain } from '../../sim';
 
-export type MapMode = 'political' | 'terrain' | 'industry' | 'supply' | 'states' | 'provinces';
+export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces';
+/** Map modes coloured state by state from a list supplied by the interface. */
+const LISTED: ReadonlyArray<MapMode> = ['supply', 'ideology', 'diplomacy'];
 
 /** Map colours for each kind of ground. */
 export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
@@ -15,6 +17,24 @@ export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
   ice: [226, 232, 236],
   urban: [176, 120, 110],
 };
+
+/**
+ * The natural look of each kind of ground under the map mode's colour, and how rugged it is
+ * (0 to 255): the shader raises shaded hills and ridges in proportion. Our own palette.
+ */
+const GROUND: Record<Terrain, { colour: [number, number, number]; rugged: number }> = {
+  plains: { colour: [150, 160, 112], rugged: 14 },
+  hills: { colour: [146, 142, 104], rugged: 120 },
+  mountain: { colour: [128, 116, 100], rugged: 255 },
+  desert: { colour: [212, 190, 142], rugged: 40 },
+  tundra: { colour: [146, 152, 140], rugged: 46 },
+  marsh: { colour: [104, 128, 106], rugged: 6 },
+  ice: { colour: [232, 236, 240], rugged: 70 },
+  urban: { colour: [168, 150, 136], rugged: 10 },
+};
+
+/** How much the map mode's colour covers the ground: countries let the land show through. */
+const BLEND: Record<MapMode, number> = { political: 0.7, states: 0.72, provinces: 0.72, terrain: 0.45, industry: 0.86, people: 0.86, supply: 0.86, ideology: 0.86, diplomacy: 0.86 };
 
 export interface MapView {
   /** Map grid position at the centre of the screen. */
@@ -31,8 +51,8 @@ in vec2 a_pos;
 void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
 
 // The whole map is one rectangle. For every screen pixel the shader looks up which
-// province is there, colours it from the palette, and draws borders where the province,
-// state or country changes between neighbouring samples.
+// province is there, paints its ground (colour and shaded relief from the province's
+// terrain), lays the map mode's colour over it, and draws borders, rivers and coasts.
 const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
@@ -50,7 +70,35 @@ uniform float u_dpr;
 uniform ivec2 u_size;
 uniform int u_selected;
 uniform int u_hover;
+uniform float u_blend;   // how strongly the map mode's colour covers the ground (1 = not at all visible)
 out vec4 outColour;
+
+// ---- Noise. Only for looks: nothing here feeds the simulation. ----
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// Layered noise that leaves out layers too fine to show at this zoom, so the map does not shimmer.
+float fbm(vec2 p, float zoom, bool ridged) {
+  float sum = 0.0, amp = 0.5, freq = 1.0, norm = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float period = zoom / freq;           // screen pixels per noise cell
+    float fade = smoothstep(1.5, 4.0, period);
+    float n = vnoise(p * freq + float(i) * 19.7);
+    if (ridged) n = 1.0 - abs(2.0 * n - 1.0);
+    sum += n * amp * fade;
+    norm += amp * fade;
+    freq *= 2.03;
+    amp *= 0.5;
+  }
+  return norm > 0.0 ? sum / norm : 0.5;
+}
 
 int idAt(vec2 p) {
   ivec2 q = ivec2(floor(p));
@@ -68,21 +116,41 @@ ivec2 metaOf(int id) {
   vec4 m = texelFetch(u_palette, ivec2(id, 1), 0) * 255.0 + 0.5;
   return ivec2(int(m.r) + int(m.g) * 256, int(m.b));
 }
+// Row 2 of the palette: the province's ground colour, and in alpha how rugged it is.
+vec4 groundOf(int id) { return texelFetch(u_palette, ivec2(id, 2), 0); }
+float riverAt(vec2 p) {
+  ivec2 q = ivec2(floor(p));
+  if (q.y < 0 || q.y >= u_size.y) return 0.0;
+  q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
+  return texelFetch(u_rivers, q, 0).r;
+}
+
+// Height of the ground: rolling everywhere, sharp ridges where the land is rugged.
+float heightAt(vec2 p, float rugged, float zoom) {
+  float base = fbm(p * 0.045, zoom * 22.0, false);
+  float ridges = fbm(p * 0.11 + 7.0, zoom * 9.0, true);
+  return base * 0.55 + rugged * ridges;
+}
 
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) - u_res * 0.5;
-  vec2 p = u_centre + screen / u_scale;
+  vec2 raw = u_centre + screen / u_scale;
+  float zoom = u_scale / u_dpr;           // CSS pixels per map cell
+  // The map grid is square cells. Bending the lookups a little turns the cell steps of
+  // coasts, borders and rivers into natural wiggles when zoomed in.
+  float wob = smoothstep(1.2, 3.0, zoom);
+  vec2 p = raw + (vec2(vnoise(raw * 0.23), vnoise(raw * 0.23 + 31.7)) - 0.5) * wob * 0.9
+               + (vec2(vnoise(raw * 0.61 + 5.1), vnoise(raw * 0.61 + 47.3)) - 0.5) * wob * 0.55;
   int id = idAt(p);
 
-  float px = 1.0 / u_scale;                 // one device pixel, in map cells
+  float px = 1.0 / u_scale;               // one device pixel, in map cells
   float thin = max(0.5, 0.8 * u_dpr * px);
-  float thick = max(0.5, 1.5 * u_dpr * px);
-  float shore = max(1.0, 5.0 * u_dpr * px);
-  float zoom = u_scale / u_dpr;
+  float thick = max(0.5, 1.6 * u_dpr * px);
+  float band = max(1.0, 5.0 * u_dpr * px);
 
   ivec2 meta = metaOf(id);
-  bool provEdge = false, stateEdge = false, countryEdge = false, coast = false, selEdge = false;
-  vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
+  bool provEdge = false, stateEdge = false, countryEdge = false, coast = false, selEdge = false, nearBorder = false;
+  vec2 dirs[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7));
   for (int i = 0; i < 4; i++) {
     int a = idAt(p + dirs[i] * thin);
     if (a != id && a != 0 && id != 0) {
@@ -99,11 +167,19 @@ void main() {
 
   vec3 colour;
   if (id == 0) {
+    // Sea: deep blue offshore, lighter over the shelf near land, with a faint swell.
     float lat = clamp(p.y / float(u_size.y), 0.0, 1.0);
-    colour = mix(vec3(0.105, 0.180, 0.240), vec3(0.085, 0.150, 0.215), abs(lat - 0.55) * 1.6);
-    bool nearLand = false;
-    for (int i = 0; i < 4; i++) if (idAt(p + dirs[i] * shore) != 0) nearLand = true;
-    if (nearLand) colour = mix(colour, vec3(0.170, 0.270, 0.330), 0.55);
+    vec3 deep = mix(vec3(0.090, 0.165, 0.225), vec3(0.070, 0.130, 0.190), abs(lat - 0.55) * 1.6);
+    float shelf = 0.0;
+    for (int i = 0; i < 8; i++) {
+      if (idAt(p + dirs[i] * 3.0) != 0) shelf += 0.09;
+      if (idAt(p + dirs[i] * 9.0) != 0) shelf += 0.035;
+    }
+    for (int i = 0; i < 4; i++) if (idAt(p + dirs[i] * band) != 0) shelf += 0.12;
+    shelf = clamp(shelf, 0.0, 1.0);
+    colour = mix(deep, vec3(0.175, 0.300, 0.350), shelf * 0.8);
+    float swell = fbm(raw * 0.06, zoom * 16.0, false);
+    colour *= 0.93 + 0.12 * swell;
     // Sea zones: a faint line where one zone meets the next, and a tint on the one picked.
     int sea = seaAt(p);
     if (sea != 0) {
@@ -114,55 +190,110 @@ void main() {
       }
       if (sea == u_hoverSea) colour = mix(colour, vec3(0.45, 0.62, 0.78), 0.12);
       if (sea == u_selSea) colour = mix(colour, vec3(0.50, 0.70, 0.86), 0.22);
-      if (seaEdge) colour = mix(colour, vec3(0.42, 0.56, 0.68), 0.38 * smoothstep(0.25, 0.6, zoom));
+      if (seaEdge) colour = mix(colour, vec3(0.42, 0.56, 0.68), 0.30 * smoothstep(0.25, 0.6, zoom));
       if (seaSel) colour = vec3(0.98, 0.80, 0.36);
     }
   } else {
-    colour = texelFetch(u_palette, ivec2(id, 0), 0).rgb;
-    if (provEdge) colour = mix(colour, colour * 0.72, smoothstep(1.3, 2.6, zoom));
-    if (stateEdge) colour = mix(colour, colour * 0.52, smoothstep(0.30, 0.75, zoom));
-    if (countryEdge) colour = vec3(0.075, 0.070, 0.065);
+    // Land: the ground first (its colour and relief), then the map mode's colour over it.
+    vec4 ground = groundOf(id);
+    // Ruggedness is averaged with the ground around, so mountains rise instead of starting at a cliff.
+    float rugged = ground.a;
+    for (int i = 0; i < 4; i++) {
+      int n = idAt(p + dirs[i] * 4.0);
+      rugged += n != 0 ? groundOf(n).a : 0.0;
+    }
+    rugged /= 5.0;
+    float e = 0.9;
+    float h0 = heightAt(raw, rugged, zoom);
+    float hx = heightAt(raw + vec2(e, 0.0), rugged, zoom);
+    float hy = heightAt(raw + vec2(0.0, e), rugged, zoom);
+    vec3 normal = normalize(vec3((h0 - hx) * 7.0, (h0 - hy) * 7.0, 1.0));
+    float light = clamp(dot(normal, normalize(vec3(-0.55, -0.65, 0.75))), 0.0, 1.0);
+    float relief = 0.72 + 0.42 * light;
+    vec3 groundColour = ground.rgb * mix(0.92, 1.06, fbm(raw * 0.19, zoom * 5.0, false));
+    // High ground pales towards bare rock and snow.
+    groundColour = mix(groundColour, vec3(0.80, 0.78, 0.74), smoothstep(0.55, 0.95, h0) * rugged * 0.6);
+    vec3 paint = texelFetch(u_palette, ivec2(id, 0), 0).rgb;
+    colour = mix(groundColour, paint, u_blend) * relief;
+
+    if (provEdge) colour = mix(colour, colour * 0.74, smoothstep(1.3, 2.6, zoom));
+    if (stateEdge) colour = mix(colour, colour * 0.55, smoothstep(0.30, 0.75, zoom));
+    // A band of stronger colour inside each country's border, as on a printed atlas.
+    for (int i = 0; i < 4; i++) {
+      int b = idAt(p + dirs[i] * band);
+      if (b != 0 && metaOf(b).y != meta.y) nearBorder = true;
+    }
+    if (nearBorder) colour = mix(colour, paint * 0.78, 0.38 * u_blend);
+    if (countryEdge) colour = vec3(0.070, 0.064, 0.058);
     if (id == u_hover) colour = mix(colour, vec3(1.0), 0.14);
-    if (id == u_selected) colour = mix(colour, vec3(1.0, 0.93, 0.70), 0.32);
-  }
-  if (id != 0) {
-    ivec2 q = ivec2(floor(p));
-    q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
-    float river = (q.y >= 0 && q.y < u_size.y) ? texelFetch(u_rivers, q, 0).r : 0.0;
-    // Great rivers are drawn three cells wide and in a stronger blue, so the Rhine or the
-    // Volga reads at a glance as a bigger obstacle than a stream. Small rivers stay one cell wide.
-    float great = river > 0.9 ? 1.0 : 0.0;
-    for (int dy = -1; dy <= 1 && great < 0.5; dy++) {
-      for (int dx = -1; dx <= 1; dx++) {
-        ivec2 n = q + ivec2(dx, dy);
-        n.x = ((n.x % u_size.x) + u_size.x) % u_size.x;
-        if (n.y >= 0 && n.y < u_size.y && texelFetch(u_rivers, n, 0).r > 0.9) great = 1.0;
+    if (id == u_selected) colour = mix(colour, vec3(1.0, 0.93, 0.70), 0.30);
+
+    // Rivers. The distance to the nearest river cell gives a smooth line instead of cell
+    // steps. Great rivers are wider and a stronger blue, so the Rhine or the Volga reads at
+    // a glance as a bigger obstacle than a stream.
+    float dGreat = 9.0, dSmall = 9.0;
+    vec2 cell = floor(p);
+    float rv[25];
+    for (int i = 0; i < 25; i++) rv[i] = riverAt(cell + vec2(float(i % 5 - 2), float(i / 5 - 2)));
+    // Each river cell joins its river neighbours with a straight stroke.
+    ivec2 links[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(-1, 1));
+    for (int i = 0; i < 25; i++) {
+      float r = rv[i];
+      if (r < 0.3) continue;
+      ivec2 g = ivec2(i % 5, i / 5);
+      vec2 a = cell + vec2(g - 2) + 0.5;
+      float d = length(p - a);
+      float dg = r > 0.9 ? d : 9.0;
+      float ds = r > 0.9 ? 9.0 : d;
+      for (int k = 0; k < 4; k++) {
+        ivec2 h = g + links[k];
+        if (h.x < 0 || h.x > 4 || h.y > 4) continue;
+        float r2 = rv[h.y * 5 + h.x];
+        if (r2 < 0.3) continue;
+        vec2 b = cell + vec2(h - 2) + 0.5;
+        vec2 ab = b - a;
+        float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+        float dd = length(p - a - ab * t);
+        if (r > 0.9 && r2 > 0.9) dg = min(dg, dd); else ds = min(ds, dd);
       }
+      dGreat = min(dGreat, dg);
+      dSmall = min(dSmall, ds);
     }
-    if (great > 0.5) {
-      // The middle of a great river is lighter than its banks.
-      vec3 water = river > 0.9 ? vec3(0.22, 0.42, 0.60) : vec3(0.11, 0.24, 0.38);
-      colour = mix(colour, water, smoothstep(0.30, 0.60, zoom) * 0.95);
-    } else if (river > 0.3) {
-      colour = mix(colour, vec3(0.20, 0.33, 0.44), smoothstep(0.9, 1.6, zoom) * 0.6);
+    float aa = 1.2 * px * u_dpr;
+    float wGreat = max(1.1, 1.3 * px * u_dpr);
+    float wSmall = max(0.28, 0.65 * px * u_dpr);
+    float greatInk = (1.0 - smoothstep(wGreat - aa, wGreat + aa, dGreat)) * smoothstep(0.30, 0.60, zoom);
+    float smallInk = (1.0 - smoothstep(wSmall - aa, wSmall + aa, dSmall)) * smoothstep(0.9, 1.6, zoom) * 0.75;
+    if (greatInk > 0.0) {
+      // A darker bank and a lighter middle.
+      vec3 water = mix(vec3(0.27, 0.48, 0.64), vec3(0.15, 0.30, 0.44), smoothstep(wGreat * 0.4, wGreat, dGreat));
+      colour = mix(colour, water, greatInk * 0.95);
     }
+    colour = mix(colour, vec3(0.22, 0.38, 0.52), smallInk * (1.0 - greatInk));
   }
-  if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.75);
+  if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.72);
   if (selEdge) colour = vec3(0.98, 0.80, 0.36);
+  // Paper grain and a soft darkening towards the screen edges.
+  colour *= 0.975 + 0.05 * hash12(floor(gl_FragCoord.xy / max(1.0, u_dpr)));
+  vec2 v = (gl_FragCoord.xy / u_res) - 0.5;
+  colour *= 1.0 - 0.28 * dot(v, v);
   outColour = vec4(colour, 1.0);
 }`;
+
 
 export class MapRenderer {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private paletteTexture: WebGLTexture;
-  private palette = new Uint8Array(PALETTE_WIDTH * 2 * 4);
+  private palette = new Uint8Array(PALETTE_WIDTH * 3 * 4);
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private mode: MapMode = 'political';
   /** Workshops per state, in the order of the world's state list. Used by the industry map mode. */
   private industry: number[] = [];
   /** A colour per state, in the order of the world's state list. Used by the supply map mode. */
   private supply: [number, number, number][] = [];
+  /** A colour per state, in the order of the world's state list. Used by the people map mode. */
+  private people: [number, number, number][] = [];
   /** Country index of the occupier, for provinces held by someone other than their owner. */
   private control: Record<number, number> = {};
 
@@ -178,7 +309,7 @@ export class MapRenderer {
 
     this.program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(this.program);
-    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_selSea', 'u_hoverSea']) {
+    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_selSea', 'u_hoverSea', 'u_blend']) {
       this.uniforms[name] = gl.getUniformLocation(this.program, name);
     }
 
@@ -227,13 +358,13 @@ export class MapRenderer {
       const s = stateIndexOf[id]!;
       const c = this.control[id] ?? countryIndexOf[id]!;
       const [r, g, b] =
-        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : mode === 'supply' ? this.supply[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
+        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : LISTED.includes(mode) ? this.supply[s] ?? SUPPLY_NONE : mode === 'people' ? this.people[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
       let shade = 1;
       if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
       if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
       const o = id * 4;
-      const tone = mode === 'terrain' || mode === 'industry' || mode === 'supply' ? (v: number) => v : soften;
+      const tone = mode === 'terrain' || mode === 'industry' || mode === 'people' || LISTED.includes(mode) ? (v: number) => v : soften;
       pal[o] = tone(r * shade);
       pal[o + 1] = tone(g * shade);
       pal[o + 2] = tone(b * shade);
@@ -243,11 +374,19 @@ export class MapRenderer {
       pal[m + 1] = s >> 8;
       pal[m + 2] = c;
       pal[m + 3] = 255;
+      const gi = (PALETTE_WIDTH * 2 + id) * 4;
+      const ground = GROUND[province.terrain] ?? GROUND.plains;
+      pal[gi] = ground.colour[0];
+      pal[gi + 1] = ground.colour[1];
+      pal[gi + 2] = ground.colour[2];
+      pal[gi + 3] = ground.rugged;
     }
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 3, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+    gl.useProgram(this.program);
+    gl.uniform1f(this.uniforms.u_blend!, BLEND[mode]);
   }
 
   /** Shows occupied provinces in the occupier's colour. */
@@ -262,10 +401,16 @@ export class MapRenderer {
     if (this.mode === 'industry') this.setMode('industry');
   }
 
+  /** Updates the colours behind the people map mode. */
+  setPeople(colours: [number, number, number][]): void {
+    this.people = colours;
+    if (this.mode === 'people') this.setMode('people');
+  }
+
   /** Updates the colours behind the supply map mode. */
   setSupply(colours: [number, number, number][]): void {
     this.supply = colours;
-    if (this.mode === 'supply') this.setMode('supply');
+    if (LISTED.includes(this.mode)) this.setMode(this.mode);
   }
 
   getMode(): MapMode {
@@ -322,6 +467,13 @@ export function industryColour(workshops: number): [number, number, number] {
   if (workshops <= 0) return [70, 78, 88];
   const k = Math.min(1, workshops / 15);
   return [Math.round(120 + 125 * k), Math.round(96 + 110 * k), Math.round(70 - 10 * k)];
+}
+
+/** People map colours: slate for empty land through teal to pale cyan for 8 million or more. */
+export function peopleColour(people: number): [number, number, number] {
+  if (people <= 0) return [70, 78, 88];
+  const k = Math.min(1, people / 8_000_000);
+  return [Math.round(60 + 110 * k), Math.round(92 + 140 * k), Math.round(100 + 130 * k)];
 }
 
 const SUPPLY_NONE: [number, number, number] = [70, 78, 88];

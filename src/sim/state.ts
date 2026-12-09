@@ -5,12 +5,27 @@
  */
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
+import type { EventsState } from './events';
+import type { TradeDeal } from './trade';
+import type { Landing } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
-import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
+import { newWing, wingId, type AtomicStrikeRecord, type StartingWing, type WingId, type WingState } from './air';
+import type { StartingIntel } from './intel';
+import type { TemplateId, TemplateState, TrainingOrder } from './formations';
 import type { ProvinceId } from './world';
+import { emptyResearch, type CountryResearch } from './research';
 
-export const STATE_VERSION = 10;
+import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
+import { hourOfYear } from './calendar';
+
+export const STATE_VERSION = 19;
+
+/** The year a new game names its winner, unless the players choose another. Play can go on after it. */
+export const DEFAULT_END_YEAR = 2100;
+import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup, type PoliticsState } from './politics';
+import type { AgendaState } from './agenda';
+import type { ArmyId, ArmyState } from './operations';
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -33,11 +48,40 @@ export interface CountryState {
   resourceStock: Record<ResourceId, number>;
   /** Merchant convoys free for trade and for supplying armies overseas. */
   convoys: number;
+  /** Raw materials bought from other countries, paid for in Workshops. Absent when none. */
+  trades?: TradeDeal[];
+  /** Ships ordered from the country's shipyards, front first. Absent when none. */
+  shipQueue?: { kind: string; progressMilli: number }[];
+  /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */
+  industryMilli?: number;
   /** Convoys lost to raiders so far, and the part of the next one already lost, in thousandths. */
   convoysSunk: number;
   convoyLossMilli: number;
   /** Province of the capital, or 0 when none is on record. Supply flows from here. */
   capital: ProvinceId;
+  /** Intelligence bureau, level 0 to 5. Paid for in Mandate each day. */
+  intelBureau: number;
+  /** Counter-intelligence, level 0 to 5. Takes intel off everyone watching this country. Paid for in Mandate each day. */
+  intelCounter: number;
+  /** The one country the bureau concentrates on, or ''. */
+  intelFocus: CountryId;
+  /** The country whose codes the bureau is working to break, or '', and the work done, in thousandths of a day. */
+  decryptTarget: CountryId;
+  decryptMilli: number;
+  /** Countries whose codes this country reads, with the days left until they change them. At most one entry per country. */
+  codesBroken: Record<CountryId, number>;
+  /** Research slots, finished technologies and the bonuses they give. */
+  research: CountryResearch;
+  /** The country this one is a puppet of, or '' when it is independent. */
+  overlord: CountryId;
+  /** Armies raised so far; numbers the next one. */
+  armiesRaised: number;
+  /** Men who can be called up now, for new formations and to refill losses. */
+  manpower: number;
+  /** Men the country could call up in all; manpower grows each month by a share of this. */
+  recruitable: number;
+  /** Formations in training, oldest first. Capped by the land rules. */
+  training: TrainingOrder[];
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -50,8 +94,21 @@ export interface RegionState {
   infrastructure: number;
   /** How many Workshops and Arsenals together the state has room for. */
   slots: number;
+  /** Fortifications, level 0 to 5. Absent means none. They strengthen the owner's formations defending in the state. */
+  forts?: number;
+  /** Shipyards: they build warships and convoys. Absent means none. */
+  shipyards?: number;
+  /** Anti-aircraft guns, level 0 to 5. Absent means none. They cut the air support the owner's enemies get over the state. */
+  antiAir?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
+  /** The country whose home ground this was in 1936. It can be liberated back to it. */
+  core: CountryId;
+  /** People living in the state. They stay with the state when it changes hands. */
+  population: number;
+  /** Live births and deaths a year per 10,000 people (190 is 19.0 per thousand). */
+  births: number;
+  deaths: number;
 }
 
 export interface GameState {
@@ -89,32 +146,71 @@ export interface GameState {
   wings: Record<WingId, WingState>;
   /** The number given to the last wing created. IDs are never reused. */
   nextWingId: number;
+  /** The latest atomic strikes, oldest first. Capped by the air rules. */
+  atomicStrikes: AtomicStrikeRecord[];
+  /** States held in full by an enemy, with how settled they are. Rebuilt each day from `control`. */
+  occupation: Record<StateId, Occupation>;
+  /** Peace conferences waiting for the winners' demands, oldest first. One per defeated country at most. */
+  conferences: Conference[];
+  /** What the last peace conferences decided, newest last. Capped by the peace rules. */
+  peaceLog: PeaceRecord[];
+  /** The hour the game names its winner if nobody has won before. */
+  endHour: number;
+  /** How the game was won, once it has been. Play can go on afterwards. */
+  outcome: Outcome | null;
+  /** Each country's government, laws and advisors. */
+  politics: Record<CountryId, PoliticsState>;
+  /** Alarm, factions, pacts, guarantees and offers between countries. */
+  diplomacy: DiplomacyState;
+  /** Each country's Agenda: the goal under way, the queue, what is done and its Conditions. Made on first use. */
+  agendas: Record<CountryId, AgendaState>;
+  /** Armies keyed by ID. Capped per country by the operation rules. */
+  armies: Record<ArmyId, ArmyState>;
+  /** The number given to the last army created. IDs are never reused. */
+  nextArmyId: number;
+  /** Events waiting for an answer and answered, and decisions taken. Absent until the first event fires. */
+  events?: EventsState;
+  /** Landings being prepared, in the order they were ordered. Absent when none. */
+  landings?: Landing[];
+  /** Countries' own Formation designs keyed by ID. Capped per country by the land rules. */
+  templates: Record<TemplateId, TemplateState>;
+  /** The number given to the last design created. IDs are never reused. */
+  nextTemplateId: number;
 }
 
 export interface NewGameOptions {
   seed: number;
-  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId }>;
+  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId; resourceStock?: Record<ResourceId, number>; stockpile?: Record<EquipmentId, number>; manpower?: number; recruitable?: number }>;
   /** Commercial ports. Naval bases count as ports too. */
   ports?: ReadonlyArray<{ province: ProvinceId }>;
-  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
+  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'core' | 'population' | 'births' | 'deaths'> & { arsenals?: number; resources?: Record<ResourceId, number>; population?: number; births?: number; deaths?: number }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
   fleets?: ReadonlyArray<StartingFleet>;
   airfields?: ReadonlyArray<{ state: StateId; level: number }>;
   wings?: ReadonlyArray<StartingWing>;
+  /** Intelligence services at the start. Countries not listed start with none. */
+  intel?: ReadonlyArray<StartingIntel>;
+  /** The year the game names its winner if nobody has won before. 2100 when not given. */
+  endYear?: number;
+  /** Governments, treaties and wars at the start. Without it every country gets a quiet default. */
+  politics?: PoliticsSetup;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: { ...(c.stockpile ?? {}) }, resourceStock: { ...(c.resourceStock ?? {}) }, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, manpower: c.manpower ?? 0, recruitable: c.recruitable ?? 0, training: [], intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {}, research: emptyResearch(), overlord: '', armiesRaised: 0 };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
-    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.owner, population: s.population ?? 0, births: s.births ?? 0, deaths: s.deaths ?? 0 };
+    if (s.forts) states[s.id]!.forts = s.forts;
+    if (s.antiAir) states[s.id]!.antiAir = s.antiAir;
+    if (s.shipyards) states[s.id]!.shipyards = s.shipyards;
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
@@ -141,6 +237,14 @@ export function createInitialState(options: NewGameOptions): GameState {
     const id = wingId(state.nextWingId);
     state.wings[id] = newWing(id, w.owner, w.type, w.planes, w.base);
   }
+  for (const i of options.intel ?? []) {
+    const c = countries[i.country];
+    if (!c) throw new Error(`Intelligence on record for unknown country ${i.country}`);
+    c.intelBureau = i.bureau;
+    c.intelCounter = i.counter;
+    for (const b of i.broken ?? []) if (countries[b.target] && b.days > 0) c.codesBroken[b.target] = b.days;
+  }
+  setupPolitics(state, options.politics ?? { alarmMilli: 0, countries: [] });
   return state;
 }
 

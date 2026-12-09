@@ -1,10 +1,15 @@
-import { withinKm } from './air';
+import { checkAtomicStrike, withinKm } from './air';
 import type { Command } from './commands';
-import { arsenalTotals } from './economy';
+import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
+import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
+import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
+import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
+import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
+import { formationRule } from './formations';
 
 /**
  * The computer's handling of armies. It only ever produces commands, the same ones a
@@ -19,29 +24,49 @@ const READY_ORGANISATION_MILLI = 600;
 /** Attackers wanted for each defender before an attack goes in. */
 const ODDS = 2;
 
-/** The nearest province held by an enemy, and the province from which it would be entered. */
-function nearestEnemyGround(state: GameState, land: LandData, unit: UnitState): { target: ProvinceId; from: ProvinceId } | null {
+/**
+ * The nearest province held by an enemy, and the province from which it would be entered.
+ * Of the enemy provinces equally near, it picks the one in the state worth most (people,
+ * industry, raw materials), so armies head for land worth taking. Ties go to the first found.
+ */
+function nearestEnemyGround(state: GameState, land: LandData, unit: UnitState, worth?: (province: ProvinceId) => number): { target: ProvinceId; from: ProvinceId } | null {
   const seen = new Set<ProvinceId>([unit.province]);
   let frontier = [unit.province];
   for (let depth = 0; depth < SEARCH_DEPTH && frontier.length > 0; depth++) {
     const next: ProvinceId[] = [];
+    let best: { target: ProvinceId; from: ProvinceId; worth: number } | null = null;
     for (const at of frontier) {
       // Neighbour lists are in ID order, so the first find is the same on every machine.
       for (const n of land.neighbours[at]!) {
         if (seen.has(n) || !canEnter(state, land, unit.owner, n)) continue;
         seen.add(n);
-        if (controllerOf(state, land, n) !== unit.owner) return { target: n, from: at };
+        if (controllerOf(state, land, n) !== unit.owner) {
+          if (!worth) return { target: n, from: at };
+          const w = worth(n);
+          if (!best || w > best.worth) best = { target: n, from: at, worth: w };
+          continue;
+        }
         next.push(n);
       }
     }
+    if (best) return { target: best.target, from: best.from };
     frontier = next;
   }
   return null;
 }
 
 /** Orders for one country's idle formations for the coming day. Empty when it is at peace. */
-export function planArmyOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+export function planArmyOrders(state: GameState, land: LandData, country: CountryId, worthRules?: PopulationRules): Command[] {
   if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return [];
+  const worthOfState = new Map<string, number>();
+  const worth = worthRules
+    ? (province: ProvinceId) => {
+        const id = land.state[province] ?? '';
+        let w = worthOfState.get(id);
+        if (w === undefined) worthOfState.set(id, (w = state.states[id] ? landWorth(state.states[id]!, worthRules) : 0));
+        return w;
+      }
+    : undefined;
   const mine: UnitState[] = [];
   const enemiesAt = new Map<ProvinceId, number>();
   const committed = new Map<ProvinceId, number>();
@@ -58,9 +83,11 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   const commands: Command[] = [];
   // Formations waiting next to a defended province, by that province, so they can go in together.
   const waiting = new Map<ProvinceId, UnitState[]>();
+  // Formations in an army follow its plan; only those outside one are moved here.
+  const inArmy = Object.keys(state.armies).length > 0 ? armyOfUnits(state) : undefined;
   for (const unit of mine) {
-    if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI) continue;
-    const found = nearestEnemyGround(state, land, unit);
+    if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI || inArmy?.has(unit.id)) continue;
+    const found = nearestEnemyGround(state, land, unit, worth);
     if (!found) continue;
     const defenders = enemiesAt.get(found.target) ?? 0;
     if (found.from !== unit.province) {
@@ -83,18 +110,134 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   return commands;
 }
 
+/** Arsenals a country needs before the computer spares some for atomic bombs. */
+const ATOMIC_MIN_ARSENALS = 20;
+/** Share of its Arsenals, in thousandths, the computer puts on atomic bombs. */
+const ATOMIC_ARSENAL_SHARE_MILLI = 100;
+
 /**
- * The computer's handling of industry, for now only this: Arsenals that make nothing
- * are put to work on infantry equipment, so its armies can be rebuilt.
+ * The computer's handling of industry, for now only this:
+ * - Arsenals that make nothing are put to work on what its standard divisions are made of
+ *   (infantry equipment, artillery and support equipment), so its armies can be rebuilt and new ones trained.
+ * - A country that has researched a weapon needing research (the atomic bomb) and has the industry
+ *   to spare moves a tenth of its first line's Arsenals onto making it.
  */
-export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state)): Command[] {
+export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state), rules?: EconomyRules): Command[] {
   const own = state.countries[country];
   const total = arsenals[country] ?? 0;
-  if (!own || total === 0 || own.production.length > 0) return [];
-  return [
-    { type: 'production.addLine', country, equipment: 'infantry_kit' },
-    { type: 'production.setArsenals', country, index: 0, arsenals: total },
-  ];
+  if (!own || total === 0) return [];
+  const commands: Command[] = [];
+  if (own.production.length === 0) {
+    const artillery = Math.floor((total * 25) / 100), support = Math.floor((total * 10) / 100);
+    const lines: Array<[string, number]> = [['infantry_kit', total - artillery - support], ['artillery', artillery], ['support_kit', support]];
+    for (const [equipment, count] of lines) {
+      if (count <= 0) continue;
+      const index = commands.length / 2;
+      commands.push({ type: 'production.addLine', country, equipment });
+      commands.push({ type: 'production.setArsenals', country, index, arsenals: count });
+    }
+    return commands;
+  }
+  // New Arsenals join the first line; nothing else moves, so the other lines keep their efficiency.
+  const used = own.production.reduce((n, l) => n + l.arsenals, 0);
+  if (used < total) return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + total - used }];
+  if (rules && total >= ATOMIC_MIN_ARSENALS && own.production.length < rules.maxProductionLines) {
+    for (const id of Object.keys(rules.equipment).sort()) {
+      const needs = rules.equipment[id]!.requires;
+      if (!needs || !own.research.done.includes(needs) || own.production.some((l) => l.equipment === id)) continue;
+      const first = own.production[0]!;
+      const share = Math.floor((total * ATOMIC_ARSENAL_SHARE_MILLI) / 1000);
+      if (share <= 0 || first.arsenals < share) break;
+      const index = own.production.length;
+      commands.push({ type: 'production.setArsenals', country, index: 0, arsenals: first.arsenals - share });
+      commands.push({ type: 'production.addLine', country, equipment: id });
+      commands.push({ type: 'production.setArsenals', country, index, arsenals: share });
+      break;
+    }
+  }
+  return commands;
+}
+
+/**
+ * The computer's building. Once a month it queues enough sites to keep every free Workshop
+ * busy (each site takes at most `maxWorkshopsPerProject`). It builds Workshops early, to
+ * grow, and Arsenals from `aiArsenalsFromDay` or once at war, the way a country rearms.
+ * Sites go to the states with the best roads first (they build faster), ties by ID.
+ * With no free slot anywhere it improves roads instead.
+ */
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]> } = {}): Command[] {
+  const own = state.countries[country];
+  if (!own) return [];
+  const ledger = economyLedger(state, rules, country, totals, round.traded);
+  let wanted = Math.min(rules.maxQueueLength - own.construction.length, Math.ceil(ledger.idle / rules.maxWorkshopsPerProject));
+  if (wanted <= 0) return [];
+  const atWarNow = state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`));
+  const building: Building = atWarNow || state.hour >= (rules.aiArsenalsFromDay ?? Infinity) * HOURS_PER_DAY ? 'arsenal' : 'workshop';
+  // `round` carries what a whole round of countries shares, so it is worked out once.
+  const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
+    .sort((a, b) => state.states[b]!.infrastructure - state.states[a]!.infrastructure || (a < b ? -1 : 1));
+  const commands: Command[] = [];
+  const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
+  for (const id of mine) {
+    while (wanted > 0 && slots.get(id)! > 0) {
+      commands.push({ type: 'construction.add', country, state: id, building });
+      slots.set(id, slots.get(id)! - 1);
+      wanted--;
+    }
+  }
+  // No room left for factories: better roads in the states with the most industry.
+  const maxRoads = rules.buildings.infrastructure.maxLevel;
+  const queuedRoads = new Set(own.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  const byIndustry = [...mine].sort((a, b) => {
+    const x = state.states[a]!, y = state.states[b]!;
+    return y.workshops + y.arsenals - (x.workshops + x.arsenals) || (a < b ? -1 : 1);
+  });
+  for (const id of byIndustry) {
+    if (wanted <= 0) break;
+    if (queuedRoads.has(id) || state.states[id]!.infrastructure >= maxRoads) continue;
+    commands.push({ type: 'construction.add', country, state: id, building: 'infrastructure' });
+    wanted--;
+  }
+  return commands;
+}
+
+/**
+ * The computer's atomic strikes: with a bomb in store, at war, it sends the first carrier wing
+ * in range against the enemy state with the most industry (Arsenals count double). One a day.
+ */
+export function planAtomicOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const atomic = land.air?.atomic;
+  if (!atomic || (state.countries[country]?.stockpile[atomic.equipment] ?? 0) < 1) return [];
+  const enemies = sortedIds(state.countries).filter((other) => other !== country && atWar(state, country, other));
+  if (enemies.length === 0) return [];
+  const targets = sortedIds(state.states)
+    .map((id) => state.states[id]!)
+    .filter((s) => enemies.includes(s.owner) && s.workshops + s.arsenals > 0)
+    .sort((a, b) => b.workshops + 2 * b.arsenals - (a.workshops + 2 * a.arsenals) || (a.id < b.id ? -1 : 1));
+  const carriers = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country && atomic.carriers.includes(w.type) && w.planes >= atomic.minPlanes);
+  for (const target of targets) {
+    for (const wing of carriers) {
+      if (checkAtomicStrike(state, land, country, wing.id, target.id) === '') return [{ type: 'wing.atomicStrike', country, wing: wing.id, target: target.id }];
+    }
+  }
+  return [];
+}
+
+/** Formations the computer keeps in training at once while at war. */
+const TRAINING_AT_WAR = 2;
+
+/**
+ * The computer's recruiting, once a month: at war, it keeps a couple of standard infantry
+ * divisions in training at its capital while it has the men. At peace it trains nothing, so
+ * a quiet world does not fill up with formations on the way to 2100.
+ */
+export function planTrainingOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const own = state.countries[country];
+  if (!own || own.capital === 0 || own.training.length >= TRAINING_AT_WAR) return [];
+  if (!state.wars.some((w) => w.split('|').includes(country))) return [];
+  const rule = formationRule(state, land, 'infantry');
+  if (!rule || own.manpower < rule.men * 2) return [];
+  return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count: 1 }];
 }
 
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */
@@ -127,11 +270,11 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
   for (const id of sortedIds(state.fleets)) {
     const f = state.fleets[id]!;
     if (f.sea === 0) continue;
-    if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f));
-    else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f));
+    if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
+    else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
   }
   for (const fleet of mine) {
-    const attack = fleetAttack(rules, fleet);
+    const attack = fleetAttack(rules, fleet, state);
     if (attack === 0 || land.seaOf[fleet.base] === 0) continue;
     if (fleet.sea === 0) {
       commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path: [] });
@@ -206,4 +349,188 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     }
   }
   return commands;
+}
+
+/**
+ * The computer's intelligence service. In war it watches the first enemy in ID order and, with a
+ * bureau, works to break that enemy's codes. At peace it keeps what it has. It never changes the
+ * budget it started with.
+ */
+export function planIntelOrders(state: GameState, country: CountryId): Command[] {
+  const me = state.countries[country];
+  if (!me) return [];
+  const enemy = sortedIds(state.countries).find((id) => atWar(state, country, id));
+  if (!enemy) return [];
+  const orders: Command[] = [];
+  if (me.intelFocus !== enemy) orders.push({ type: 'intel.focus', country, target: enemy });
+  if (me.intelBureau > 0 && me.decryptTarget === '' && (me.codesBroken[enemy] ?? 0) === 0) orders.push({ type: 'intel.decrypt', country, target: enemy });
+  return orders;
+}
+
+/**
+ * Research for a country the computer plays: fill every free slot with the earliest technology
+ * it can start, branches in the order the rules give, keeping to the doctrine paths set for the
+ * country (the first path in the rules when none is set).
+ */
+export function planResearchOrders(state: GameState, rules: ResearchRules, country: CountryId, totals?: Record<CountryId, number>): Command[] {
+  const research = state.countries[country]?.research;
+  if (!research) return [];
+  const free = researchSlots(state, rules, country, totals).total - research.active.length;
+  if (free <= 0) return [];
+  const wanted = rules.ai.paths[country] ?? {};
+  const firstPath = (group: string) => rules.techs.find((t) => t.path?.group === group)?.path?.name ?? '';
+  const commands: Command[] = [];
+  // Technologies the rules ask this country to put first, in their order, then the rest.
+  const first = rules.ai.priority?.[country] ?? [];
+  const rank = (id: string) => (first.includes(id) ? first.indexOf(id) : first.length);
+  const options = availableTechs(state, rules, country);
+  if (first.length > 0) options.sort((a, b) => rank(a.id) - rank(b.id));
+  for (const tech of options) {
+    if (commands.length >= free) break;
+    if (tech.path) {
+      const group = tech.path.group;
+      // Always the same path per group, so two picks in one round can never clash.
+      if (tech.path.name !== (chosenPath(state, rules, country, group) || wanted[group] || firstPath(group))) continue;
+    }
+    commands.push({ type: 'research.start', country, tech: tech.id });
+  }
+  return commands;
+}
+
+/**
+ * The computer's use of armies and Operations, once a day while its country is at war.
+ * - Formations outside an army join one: existing armies are topped up, then new ones are raised,
+ *   grouped west to east so each army stands together.
+ * - Each army is given a front against an enemy it touches. Armies are shared out between enemies
+ *   by the length of each border, and along one border each army takes its own sector.
+ * - Each front gets an offensive arrow at the enemy's capital, or failing that its most industrial
+ *   state; armies with armour or motorised formations drive as a spearhead.
+ * - An army attacks once its planning is well built or it clearly outnumbers the enemy facing it,
+ *   and halts to rest when its formations are worn out.
+ */
+export function planOperations(state: GameState, land: LandData, country: CountryId): Command[] {
+  const ops = land.rules.operations;
+  if (!ops) return [];
+  const enemies = sortedIds(state.countries).filter((other) => atWar(state, country, other));
+  if (enemies.length === 0) return [];
+  const commands: Command[] = [];
+  const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country);
+  const inArmy = armyOfUnits(state);
+  const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
+  const loose = sortedIds(state.units).map((id) => state.units[id]!).filter((u) => u.owner === country && !inArmy.has(u.id));
+  if (loose.length > 0) {
+    loose.sort((a, b) => lonOf(a.province) - lonOf(b.province) || (a.id < b.id ? -1 : 1));
+    let at = 0;
+    for (const army of armies) {
+      const room = ops.maxUnitsPerArmy - army.units.length;
+      if (room <= 0 || at >= loose.length) continue;
+      const units = loose.slice(at, at + room).map((u) => u.id);
+      at += units.length;
+      commands.push({ type: 'army.assign', country, army: army.id, units });
+    }
+    for (let n = armies.length; at < loose.length && n < ops.maxArmiesPerCountry; n++) {
+      const units = loose.slice(at, at + ops.maxUnitsPerArmy).map((u) => u.id);
+      at += units.length;
+      commands.push({ type: 'army.create', country, units });
+    }
+  }
+  if (armies.length === 0) return commands;
+  const held = holders(state, land);
+  const contacts = contactsOf(land, held, country).filter((c) => enemies.includes(c.enemy));
+  if (contacts.length === 0) return commands;
+  // The border with each enemy: our states along it, west to east (or north to south when it runs that way).
+  const byEnemy = new Map<CountryId, Contact[]>();
+  for (const c of contacts) {
+    const list = byEnemy.get(c.enemy);
+    if (list) list.push(c);
+    else byEnemy.set(c.enemy, [c]);
+  }
+  const fronts = [...byEnemy.keys()].sort((a, b) => byEnemy.get(b)!.length - byEnemy.get(a)!.length || (a < b ? -1 : 1));
+  // Armies per enemy, in proportion to the length of each border, at least one each while armies last.
+  const share = new Map<CountryId, number>(fronts.map((e) => [e, 0]));
+  for (let i = 0; i < armies.length; i++) {
+    let best = fronts[0]!;
+    for (const e of fronts) if (share.get(e)! * byEnemy.get(best)!.length < share.get(best)! * byEnemy.get(e)!.length) best = e;
+    // Each enemy gets one before any gets two.
+    const empty = fronts.find((e) => share.get(e) === 0);
+    const pick = empty ?? best;
+    share.set(pick, share.get(pick)! + 1);
+  }
+  // Armies, west to east by where their formations stand, are handed out to enemies in order and to sectors along each border.
+  const centre = (army: ArmyState) => {
+    let sum = 0;
+    for (const u of army.units) sum += lonOf(state.units[u]!.province);
+    return army.units.length > 0 ? Math.floor(sum / army.units.length) : 0;
+  };
+  const ordered = [...armies].sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+  let next = 0;
+  for (const enemy of fronts) {
+    const count = share.get(enemy)!;
+    if (count === 0) continue;
+    const mine = ordered.slice(next, next + count);
+    next += count;
+    const states = [...new Set(byEnemy.get(enemy)!.map((c) => land.state[c.own]!))];
+    const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
+    const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));
+    states.sort((a, b) => (spanLon >= spanLat ? lon(a) - lon(b) : lat(b) - lat(a)) || (a < b ? -1 : 1));
+    mine.forEach((army, i) => {
+      // One army takes the whole border; several split it into sectors of roughly equal length.
+      const sector = mine.length === 1 ? [] : states.slice(Math.floor((i * states.length) / mine.length), Math.floor(((i + 1) * states.length) / mine.length)).slice(0, ops.maxSectorStates);
+      if (mine.length > 1 && sector.length === 0) return;
+      if (army.plan !== 'front' || army.enemy !== enemy) {
+        commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
+        return;
+      }
+      planOffensive(state, land, army, enemy, held, commands);
+    });
+  }
+  return commands;
+}
+
+function planOffensive(state: GameState, land: LandData, army: ArmyState, enemy: CountryId, held: CountryId[], commands: Command[]): void {
+  const ops = land.rules.operations!;
+  const country = army.owner;
+  if (army.target === 0 || held[army.target] === country) {
+    let target = state.countries[enemy]?.capital ?? 0;
+    if (target === 0 || held[target] !== enemy) {
+      // The capital is lost or unknown: the enemy's most industrial state it still holds.
+      target = 0;
+      let best = -1;
+      for (const id of sortedIds(state.states)) {
+        const region = state.states[id]!;
+        const first = land.provincesOfState[id]?.find((p) => held[p] === enemy);
+        if (first === undefined) continue;
+        const industry = region.workshops + region.arsenals;
+        if (industry > best) { best = industry; target = first; }
+      }
+    }
+    if (target === 0) return;
+    const fast = army.units.filter((u) => state.units[u]?.formation !== 'infantry').length;
+    commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= 3 ? 'spearhead' : 'broad' });
+    return;
+  }
+  let organisation = 0, enemiesNear = 0;
+  for (const u of army.units) organisation += state.units[u]!.organisationMilli;
+  organisation = army.units.length > 0 ? Math.floor(organisation / army.units.length) : 0;
+  if (army.executing) {
+    // Worn out: halt, rest and plan again.
+    if (organisation < 300) commands.push({ type: 'army.execute', country, army: army.id, on: false });
+    return;
+  }
+  if (organisation < 700) return;
+  const front = new Set<ProvinceId>();
+  for (const u of army.units) front.add(state.units[u]!.province);
+  for (const id of Object.keys(state.units)) {
+    const u = state.units[id]!;
+    if (u.owner === enemy && land.neighbours[u.province]!.some((n) => front.has(n))) enemiesNear++;
+  }
+  // Wait for the plan to be mostly built, then go if the war as a whole is not lost or this army clearly outnumbers what faces it.
+  const planned = army.planningMilli * 10 >= planningMaxMilli(ops, army) * 6;
+  let ours = 0, theirs = 0;
+  for (const id in state.units) {
+    const owner = state.units[id]!.owner;
+    if (owner === country) ours++;
+    else if (owner === enemy) theirs++;
+  }
+  if (planned && (ours * 5 >= theirs * 4 || army.units.length * 2 >= enemiesNear * 3)) commands.push({ type: 'army.execute', country, army: army.id, on: true });
 }

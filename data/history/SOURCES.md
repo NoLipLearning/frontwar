@@ -16,10 +16,14 @@ arsenals, resource units, manpower) is done by the game's conversion rule, not h
 | `navy_1936.csv` | country + ship class | warships built and building by class (battleship, carrier, heavy/light cruiser or cruiser, destroyer, submarine), with standard displacement in long tons where the source gives it. The British, French and Japanese cruiser, destroyer and submarine rows count only ships under the treaty age limit (`age_limit_years`) |
 | `merchant_fleet_1936.csv` | country + fleet area | merchant ships of 100 GRT and over on 1 July 1936 (Lloyd's Register) by propulsion: count and gross register tons; plus 1936 launches (shipbuilding output) |
 | `air_forces_1936.csv` | country + role + basis | aircraft and/or squadrons by role (fighter, bomber, transport_bomber, dive_bomber, torpedo_bomber, attack, reconnaissance, army_cooperation, naval, overseas, all). `basis` says what is counted: `first_line` (in combat units), `total` (whole inventory), `built`, `deployed` (sent to one theatre), or `programme_target` (planned strength at `date`). Dates outside 1936 are kept where nothing closer was found; read the note |
+| `fortifications_1936.csv` | fortified place | permanent fortifications standing or under way in 1936, as a point and a fort level (1 to 5) for the state around it. The level is a game judgement of how complete and strong the works were |
 | `airfields_1936.csv` | airfield | main military airfields and air headquarters with role; `coord_basis` says whether the point is the airfield itself (approximate) or the nearest town |
 | `capitals_1936.csv` | country | capital in 1936 (period name) with coordinates |
 | `commercial_ports_1936.csv` | port | main commercial ports of 1936 (168), period name and coordinates; military bases are in `naval_bases_1936.csv` |
+| `politics_1936.csv` | country | government type on 1 January 1936 (democratic, fascist, communist, authoritarian), head of state, head of government, ruling party, support for each ideology (%), stability and war support (%), the three starting laws, next general election. See "Politics and treaties" below |
+| `treaties_1936.csv` | treaty or war | factions, defence pacts and wars in force on 1 January 1936, with date signed |
 | `naval_bases_1936.csv` | naval base | main dockyards, naval bases and fleet anchorages with coordinates (approximate, for placing on the map) |
+| `intelligence_1936.csv` | country | intelligence bureau and counter-intelligence ratings (0 to 5) at the start, and codes already being read with the date they change. These are game ratings judged from the record, not measured figures; countries not listed start with none |
 
 Conventions:
 
@@ -49,6 +53,29 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `XSM` | Spanish Morocco |
 | `XBE` | All British dominions and colonies together (only in `merchant_fleet_1936.csv`; not a country) |
 | `XOT` | All other countries together (only in `merchant_fleet_1936.csv`; not a country) |
+
+## Politics and treaties
+
+Leaders in office on 1 January 1936 were read from the Wikipedia list "List of state leaders in 1936"
+(https://en.wikipedia.org/wiki/List_of_state_leaders_in_1936, read via a mirror in December 2026) and
+checked against general histories; January changes are noted in the row (Laval resigned 22 January;
+George V died 20 January). Government type is FrontWar's own classification: "authoritarian" covers
+monarchies, military regimes and one-party states without a mass ideology (Poland's Sanation, Turkey,
+Portugal's Estado Novo, Japan's military-led cabinets). Support figures, stability and war support are
+FrontWar's own estimates from the last elections before 1936 and the known strength of each movement
+(e.g. Rex 11.5% in Belgium in May 1936, the Sudeten German Party's 1935 vote, the Popular Front's 1936
+wins): they are game values, not polls, and are marked as such. Starting laws follow each country's
+1936 service law (universal male conscription on the Continent, volunteers in Britain, the dominions
+and the United States; armies limited by treaty in Austria, Hungary and Bulgaria) and trade regime
+(Germany's 1934 New Plan, Italy's autarky after the 1935 sanctions, the Soviet foreign-trade monopoly).
+
+Treaties: Franco-Polish alliance (1921), Franco-Czechoslovak alliance (1924), Franco-Soviet and
+Czechoslovak-Soviet mutual assistance treaties (1935), Little Entente (1920-21), Balkan Pact (1934),
+Polish-Romanian alliance (1921), Estonian-Latvian alliance (1923), Anglo-Portuguese alliance (1386).
+Left out on purpose: the Locarno guarantees (renounced by Germany in March 1936 and never acted on),
+the Italo-Albanian Tirana treaties (Italy invaded Albania in 1939 regardless), non-aggression pacts
+(no game effect yet), the Baltic Entente of 1934 (consultation only). The British Commonwealth is
+started as a faction because all four dominions declared war beside Britain in 1939; Ireland is not in it.
 
 ## Sources
 
@@ -83,6 +110,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | `WIKI_IJNAS` | Wikipedia, "Imperial Japanese Navy Air Service" (after Evans and Peattie, *Kaigun*, 1997, p.334). | https://en.wikipedia.org/wiki/Imperial_Japanese_Navy_Air_Service | CC BY-SA 4.0 (facts only taken) | End-1937 Navy totals |
 | `WIKI_REGIA` | Wikipedia, "Regia Aeronautica" (after Neulen 2000). | https://en.wikipedia.org/wiki/Regia_Aeronautica | CC BY-SA 4.0 (facts only taken) | East Africa deployment 1935-36 |
 | `GEN` | General historical record (status of territories on 1 January 1936; naval base locations; capital and port choices, airfields marked GEN and their approximate coordinates, and a few coordinates Natural Earth lacks (Tetuan, Dunkirk, La Guaira); British, French and Japanese capital ships and carriers). | | | Statuses are simplified for the game and should be reviewed with the map work. |
+| `WIKI_BIURO` | Wikipedia, "Cipher Bureau (Poland)". | https://en.wikipedia.org/wiki/Cipher_Bureau_(Poland) | CC BY-SA; facts only, cited | Enigma broken December 1932; two extra rotors 15 December 1938. |
+| `WIKI_WW2_CRYPTO` | Wikipedia, "World War II cryptography". | https://en.wikipedia.org/wiki/World_War_II_cryptography | CC BY-SA; facts only, cited | Overview of each country's code-breaking services. |
 
 ## Cross-checks done
 
@@ -136,3 +165,33 @@ Merchant fleets: the country rows of `merchant_fleet_1936.csv` add up exactly to
   Netherlands Indies, China, Iran and Arabia are undated estimates.
 - **GDP for 1936 within 1936 frontiers**: Maddison per head is modern borders; Harrison is 1938. The conversion step
   should decide how to combine them (for example Harrison's 1938 totals scaled back by each country's Maddison 1936-1938 growth).
+- **Commanders** (`commanders_1936.csv`): names and 1936 posts from the English Wikipedia biography of each general
+  (`WIKI_BIO`). Only Germany, France, Poland and the USSR so far. The skill rating (1 to 5) is a game estimate, not a
+  historical figure: it reflects how each did as a field commander in 1939-41 where they got the chance. Armies take
+  generals in the order of the file; once a country's list runs out its armies get unnamed commanders of skill 1.
+- **Fortifications** (`fortifications_1936.csv`): places and building dates from J. E. Kaufmann and H. W. Kaufmann,
+  *Fortress Europe: European Fortifications of World War II* (1999), and the English Wikipedia articles on each line.
+  Levels (1 to 5) are game estimates: 4 for the finished Maginot works around Metz, 1 for lines only begun by 1936.
+  The West Wall is left out: work on it started in 1936 after the Rhineland was reoccupied and mostly from 1938.
+
+### Added for population and resource sites (2026-12-09)
+
+| File | One row per | Contents |
+|---|---|---|
+| `population_regions.csv` | census region | population of a region at its census, with a point (`lon`, `lat`) or a list of map states (`states`, names separated by `;`) it falls in. A country's 1936 total from `population_1936.csv` is shared out in the proportions these give. A `(rest of country)` row means the regions listed do not cover the whole country: the rest of the total goes to the states no region reaches. Rows sharing a `group` are scaled to that group's `(total)` row (used to bring the 1937 Soviet regions to the 1939 republic totals). |
+| `vital_rates_1936.csv` | country | live births and deaths per 1,000 people in 1936 (1935 where 1936 is not printed) |
+| `resource_sites_1936.csv` | mining or oil district | where a country's coal, lignite or oil comes from: a share of its national output (`share_pct`) or an amount (`amount_kt`), with a point. Output not placed this way is spread over the country's states by industry, as before. |
+
+| source_id | Citation | Where read | Terms | Notes |
+|---|---|---|---|---|
+| `SJDR_1934_POP` | Statistisches Reichsamt, *Statistisches Jahrbuch für das Deutsche Reich* 1934, section I table 1, "Gebietseinteilung, Fläche und Bevölkerung des Deutschen Reichs und der Länder 1933, 1925 und 1910" (final results of the census of 16 June 1933). | https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1934/pdf/514401303_0053.pdf | Public domain (official statistics, 1934) | OCR text; provinces checked to sum to the Prussian total 39,934,011 and Länder to the Reich total 65,218,461. |
+| `SJDR_1935_POP` | as above, 1935 edition: Saar census of 25 June 1935 (812,030 persons present). | https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1935/pdf/514401303_0056.pdf | Public domain | |
+| `SJDR_1937_VITAL` | as above, 1937 edition, "Internationale Übersichten", table 7 "Eheschließungen, Geburten und Sterbefälle" (pp. 19-20). | https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1937/pdf/514401303_0690.pdf and `_0691.pdf` | Public domain | OCR text checked row by row (births less deaths equals the printed natural increase). No 1935-36 rates for the USSR, Yugoslavia, China or Albania. |
+| `MRS_1939` | Główny Urząd Statystyczny, *Mały rocznik statystyczny 1939*, Warsaw 1939: population of the voivodeships at the census of 9 December 1931, in thousands. | Read via Wikipedia, "Subdivisions of the Second Polish Republic" (table "Polish voivodeships in the interbellum"), December 2026 | Facts only | Rounded to hundreds of people. |
+| `US_CENSUS_1940` | US Bureau of the Census, Sixteenth Census of the United States, 1940: population of the states. | Read via Wikipedia, "1940 United States census", December 2026 | Public domain (US government) | 1940 figures used only for each state's share of the 1936 total. |
+| `USSR_CENSUS_1937` | All-Union census of 6 January 1937 (results suppressed at the time, published 1990s): population of the RSFSR regions and the Ukrainian SSR. | https://www.marxists.org/history/ussr/government/1937/census/distribution.htm | Facts only | Only the RSFSR regions and the Ukrainian SSR total, Vinnitsa and Kiev oblasts are on the page. 1937 regions are larger than today's oblasts, so each is spread over the map states listed. |
+| `USSBS_COAL` | United States Strategic Bombing Survey coal tables, German hard coal and lignite output by district, year March 1938 to March 1939. | Read via https://panzerworld.com/german-coal-statistics | Facts only | Used only for each district's share; no 1936 split by district was found. |
+| `ZAVOICO_1937` / `ZAVOICO_1938` | B. B. Zavoico, "Russian Oil Industry in 1936" and "... in 1937", AIME *Transactions* (Petroleum Development and Technology), 1937 and 1938. | Abstracts at https://onemine.org/documents/production-foreign-russian-oil-industry-in-1936 and https://onemine.org/documents/papers-production-foregin-russian-oil-industry-in-1937 | Facts only | |
+| `ZAVOICO_ROU_1937` | "Oil Development in Rumania during 1936", AIME *Transactions*, 1937. | Abstract at https://onemine.org/documents/production-foreign-oil-development-in-rumania-during-1936 | Facts only | |
+| `WIKI_SIBERIA` | Wikipedia, "Siberian natural resources" (read December 2026). | https://en.wikipedia.org/wiki/Siberian_natural_resources | CC BY-SA 4.0 (facts only) | Weak, partly unsourced article; replace with a primary source when one is found. |
+| `FRUS_1939_CENSUS` | US Embassy Moscow (Grummon) to the Secretary of State, 7 June 1939, No. 2383, table "Population of Constituent Republics of the U.S.S.R." (census of 17 January 1939), in *Foreign Relations of the United States: The Soviet Union, 1933-1939*, doc. 587. | https://history.state.gov/historicaldocuments/frus1933-39/d587 | Public domain (US government) | USSR total 170,467,186, as also in *Nature* 144, 67 (1939). |

@@ -1,0 +1,78 @@
+/**
+ * The multiplayer messages between the game and the relay server (`server/relay.ts`).
+ *
+ * How a multiplayer game stays in step (deterministic lockstep with a relay):
+ * - Every machine runs the whole simulation. Only commands cross the network, never state.
+ * - The server is the clock and the referee. It gives each command an hour and a sequence
+ *   number, sends it to everyone, and tells everyone how far they may run (`go`). Nobody
+ *   simulates past that hour, so every command reaches every machine before its hour.
+ * - The server lets the game run at the chosen speed, but never more than a short lead
+ *   ahead of the slowest player, so a slow computer slows the game instead of falling behind.
+ * - The computer players run on every machine from the same state, so their orders agree
+ *   without being sent.
+ * - Once a day every machine sends a fingerprint of its state. If one differs from the
+ *   host's, the server reports which part of the game differs and the host's game is
+ *   sent to that player, who carries on from it.
+ *
+ * This file is plain TypeScript with no imports at run time, so the server can load it directly.
+ */
+import type { Command, ScheduledCommand } from '../sim/commands';
+import type { AiChange, SessionSnapshot } from '../sim/session';
+
+/** Bumped whenever a message changes shape. A server refuses players on another version. */
+export const NET_VERSION = 1;
+
+/** Game hours per second of real time at each speed. Speed 0 is paused. */
+export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
+
+/** How often machines compare fingerprints, in game hours. */
+export const CHECK_EVERY_HOURS = 24;
+
+/** The most game hours the server lets the game run ahead of the slowest player. */
+export function maxLeadHours(speed: number): number {
+  return Math.max(24, SPEED_HOURS_PER_SECOND[speed] ?? 0);
+}
+
+export interface PlayerInfo {
+  id: number;
+  name: string;
+  /** Country chosen in the lobby, '' for none (watching). */
+  country: string;
+  connected: boolean;
+}
+
+/** Messages from a player to the server. */
+export type ClientMessage =
+  /** First message on a new connection. No room code creates a new room. */
+  | { type: 'hello'; version: number; name: string; room?: string }
+  | { type: 'pick'; country: string }
+  /** Host only: starts the game from this save (a new game or a loaded one) at its hour. */
+  | { type: 'start'; save: string; hour: number }
+  /** Host only: speed 1 to 5. Anyone may pause (speed 0) and resume. */
+  | { type: 'speed'; speed: number }
+  | { type: 'command'; command: Command }
+  /** The hour this machine has reached. */
+  | { type: 'at'; hour: number }
+  /** Fingerprints of each part of the state at the start of `hour`. */
+  | { type: 'check'; hour: number; parts: Record<string, string> }
+  /** Host only: the game as it stands, for players who join or must resync. */
+  | { type: 'snapshot'; to: number[]; snapshot: SessionSnapshot }
+  | { type: 'chat'; text: string };
+
+/** Messages from the server to players. */
+export type ServerMessage =
+  | { type: 'welcome'; you: number; room: string }
+  | { type: 'lobby'; host: number; players: PlayerInfo[]; started: boolean; speed: number }
+  /** The game begins (or this player joins it) from this snapshot. */
+  | { type: 'begin'; snapshot: SessionSnapshot }
+  | ({ type: 'command' } & ScheduledCommand)
+  /** Players may simulate until the start of this hour. */
+  | { type: 'go'; until: number }
+  | { type: 'speed'; speed: number; by: number }
+  | ({ type: 'control' } & AiChange)
+  /** Host only: send a snapshot to these players. */
+  | { type: 'snapshotWanted'; to: number[] }
+  /** These players' games differed from the host's at `hour`, in these parts. They are being resynced. */
+  | { type: 'desync'; hour: number; players: number[]; parts: string[] }
+  | { type: 'chat'; from: number; text: string }
+  | { type: 'error'; message: string };

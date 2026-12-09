@@ -2,53 +2,306 @@
   "note": "Balance numbers for armies. Speeds are kilometres a day on good ground; terrain and rivers slow them (data/rules/terrain.json). Attack and defence are strength in battle. Width is how much of the front a formation takes up; a province's combat width (terrain.json) limits how many fight at once.",
   "maxUnitsPerCountry": 600,
   "maxPathLength": 300,
-  "formations": {
+  "formationsNote": "Formations (division designs) are built from battalions and support companies. A design's men, attack, defence, width, equipment and supply use are the sums of its parts; its speed is that of its slowest battalion (support companies keep up with any design); its organisation is the average of all its parts; its training time is the longest of its battalions. The 1936 armies of the great powers organised a division as three regiments of three infantry battalions with an artillery regiment and divisional engineer, reconnaissance and signals units; the standard designs follow that shape. Values are FrontWar's own. Hardness is the average of the battalions' hardness; piercing is 40% of the best battalion's plus 60% of the average; daily fuel is the sum.",
+  "battalions": {
     "infantry": {
       "unitType": "infantry",
+      "men": 1400,
+      "width": 2,
+      "attack": 4,
+      "defence": 10,
+      "organisation": 60,
       "speedKmPerDay": 30,
-      "men": 15000,
-      "attack": 60,
-      "defence": 100,
-      "width": 20,
+      "supplyMilli": 80,
+      "trainingDays": 90,
       "equipment": {
-        "infantry_kit": 1000
-      }
+        "infantry_kit": 100
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
+    },
+    "mountaineers": {
+      "unitType": "mountain_infantry",
+      "men": 1300,
+      "width": 2,
+      "attack": 4,
+      "defence": 10,
+      "organisation": 60,
+      "speedKmPerDay": 30,
+      "supplyMilli": 85,
+      "trainingDays": 150,
+      "equipment": {
+        "infantry_kit": 110,
+        "support_kit": 5
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
+    },
+    "cavalry": {
+      "unitType": "cavalry",
+      "men": 1000,
+      "width": 2,
+      "attack": 4,
+      "defence": 7,
+      "organisation": 70,
+      "speedKmPerDay": 45,
+      "supplyMilli": 90,
+      "trainingDays": 120,
+      "equipment": {
+        "infantry_kit": 90
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 100
     },
     "motorised": {
       "unitType": "motorised",
+      "men": 1300,
+      "width": 2,
+      "attack": 4,
+      "defence": 9,
+      "organisation": 60,
       "speedKmPerDay": 150,
-      "men": 14000,
-      "attack": 70,
-      "defence": 90,
-      "width": 20,
+      "supplyMilli": 110,
+      "trainingDays": 120,
       "equipment": {
-        "infantry_kit": 800,
-        "motor_transport": 300
+        "infantry_kit": 90,
+        "motor_transport": 30
+      },
+      "hardnessMilli": 100,
+      "piercingMilli": 150,
+      "fuelDailyTonnes": 6
+    },
+    "artillery": {
+      "unitType": "",
+      "men": 700,
+      "width": 1,
+      "attack": 10,
+      "defence": 3,
+      "organisation": 20,
+      "speedKmPerDay": 30,
+      "supplyMilli": 100,
+      "trainingDays": 120,
+      "equipment": {
+        "artillery": 12,
+        "infantry_kit": 20
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 250
+    },
+    "motorised_artillery": {
+      "unitType": "",
+      "men": 700,
+      "width": 1,
+      "attack": 10,
+      "defence": 3,
+      "organisation": 20,
+      "speedKmPerDay": 150,
+      "supplyMilli": 120,
+      "trainingDays": 120,
+      "equipment": {
+        "artillery": 12,
+        "motor_transport": 20,
+        "infantry_kit": 20
+      },
+      "hardnessMilli": 100,
+      "piercingMilli": 250,
+      "fuelDailyTonnes": 4
+    },
+    "light_armour": {
+      "unitType": "armour",
+      "men": 600,
+      "width": 2,
+      "attack": 20,
+      "defence": 6,
+      "organisation": 30,
+      "speedKmPerDay": 100,
+      "supplyMilli": 160,
+      "trainingDays": 150,
+      "equipment": {
+        "light_tank": 50,
+        "infantry_kit": 20
+      },
+      "hardnessMilli": 1000,
+      "piercingMilli": 600,
+      "fuelDailyTonnes": 12
+    },
+    "paratroopers": {
+      "unitType": "infantry",
+      "men": 1100,
+      "width": 2,
+      "attack": 5,
+      "defence": 9,
+      "organisation": 70,
+      "speedKmPerDay": 30,
+      "supplyMilli": 80,
+      "trainingDays": 180,
+      "equipment": {
+        "infantry_kit": 90
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 150
+    }
+  },
+  "support": {
+    "engineers": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 1,
+      "defence": 3,
+      "organisation": 30,
+      "speedKmPerDay": 0,
+      "supplyMilli": 40,
+      "trainingDays": 0,
+      "equipment": {
+        "support_kit": 15,
+        "infantry_kit": 10
+      }
+    },
+    "recon": {
+      "unitType": "",
+      "men": 200,
+      "width": 0,
+      "attack": 3,
+      "defence": 1,
+      "organisation": 30,
+      "speedKmPerDay": 0,
+      "supplyMilli": 40,
+      "trainingDays": 0,
+      "equipment": {
+        "support_kit": 10,
+        "infantry_kit": 10
+      }
+    },
+    "support_artillery": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 4,
+      "defence": 1,
+      "organisation": 20,
+      "speedKmPerDay": 0,
+      "supplyMilli": 40,
+      "trainingDays": 0,
+      "equipment": {
+        "artillery": 8,
+        "infantry_kit": 10
+      }
+    },
+    "logistics": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 0,
+      "defence": 0,
+      "organisation": 20,
+      "speedKmPerDay": 0,
+      "supplyMilli": -100,
+      "trainingDays": 0,
+      "equipment": {
+        "motor_transport": 20,
+        "support_kit": 5
+      },
+      "fuelDailyTonnes": 2
+    }
+  },
+  "unitTypePriority": [
+    "armour",
+    "infantry",
+    "mountain_infantry",
+    "cavalry",
+    "motorised"
+  ],
+  "standardFormations": {
+    "infantry": {
+      "battalions": {
+        "infantry": 9,
+        "artillery": 2
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
+      }
+    },
+    "motorised": {
+      "battalions": {
+        "motorised": 9,
+        "motorised_artillery": 2
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
       }
     },
     "armour": {
-      "unitType": "armour",
-      "speedKmPerDay": 100,
-      "men": 12000,
-      "attack": 140,
-      "defence": 70,
-      "width": 20,
-      "equipment": {
-        "infantry_kit": 300,
-        "light_tank": 200
+      "battalions": {
+        "light_armour": 4,
+        "motorised": 5,
+        "motorised_artillery": 1
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
       }
+    },
+    "cavalry": {
+      "battalions": {
+        "cavalry": 6
+      },
+      "support": {
+        "recon": 1,
+        "support_artillery": 1
+      }
+    },
+    "mountain": {
+      "battalions": {
+        "mountaineers": 6,
+        "artillery": 2
+      },
+      "support": {
+        "engineers": 1
+      }
+    },
+    "paratroopers": {
+      "battalions": {
+        "paratroopers": 9
+      },
+      "support": {}
     }
   },
+  "designs": {
+    "note": "Limits on a country's own Formation designs.",
+    "maxPerCountry": 40,
+    "maxBattalions": 25,
+    "maxSupport": 5,
+    "maxNameLength": 40,
+    "referenceOrganisation": 50,
+    "relinkOrganisationMilli": 500
+  },
+  "training": {
+    "note": "Recruiting. Men are taken from the country's manpower when training starts. Equipment is taken from the stockpile each day, oldest order first. A trained formation with all its equipment takes the field on its own; one short of equipment can be sent out early at the strength its equipment allows.",
+    "maxQueue": 40,
+    "maxPerOrder": 10,
+    "minDeployMilli": 100
+  },
+  "manpower": {
+    "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
+    "recruitableShareMilli": 30,
+    "growthYearlyMilli": 20
+  },
   "combat": {
-    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats.",
+    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
     "baseOrgLossMilli": 8,
     "maxOrgLossMilli": 120,
     "strengthLossShareMilli": 100,
     "orgRecoveryDailyMilli": 240,
-    "minModifierMilli": 100
+    "minModifierMilli": 100,
+    "armourCutMilli": 700,
+    "fortDefencePerLevelMilli": 150,
+    "antiAirPerLevelMilli": 120
   },
   "supply": {
-    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only.",
+    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
     "baseCapacity": 3,
     "capacityPerInfrastructure": 3,
     "foreignGroundMilli": 600,
@@ -59,12 +312,52 @@
     "cutOffMilli": 0,
     "noPortMilli": 500,
     "convoysPerFormation": 2,
-    "convoysPer1000Km": 1
+    "convoysPer1000Km": 1,
+    "outOfFuelMilli": 500,
+    "wingFuelDailyTonnes": 20
   },
   "convoys": {
     "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",
     "raidPerSubmarineMilli": 150,
     "raidPerShipMilli": 40,
     "escortPerScreenMilli": 100
+  },
+  "operations": {
+    "note": "Armies and Operations (battle plans). Planning: thousandths of attack gained a day while an army holds its plan, up to the maximum; defence gets a share. Odds: the strength an attack must bring, against the defenders' strength on that ground, before it goes in, in thousandths (bold always attacks). Skill runs 1 to 5.",
+    "maxArmiesPerCountry": 40,
+    "maxUnitsPerArmy": 24,
+    "maxSectorStates": 40,
+    "maxLineProvinces": 80,
+    "executeEveryHours": 6,
+    "planningDailyMilli": 20,
+    "planningMaxMilli": 300,
+    "planningDailyPerSkillMilli": 5,
+    "planningMaxPerSkillMilli": 20,
+    "planningDecayDailyMilli": 20,
+    "planningDefenceShareMilli": 500,
+    "skillAttackMilli": 25,
+    "skillDefenceMilli": 25,
+    "oddsMilli": {
+      "careful": 1500,
+      "balanced": 1000,
+      "bold": 0
+    },
+    "readyOrganisationMilli": 600,
+    "spearheadProvinces": 3,
+    "spearheadWeight": 4,
+    "targetSearchDepth": 200
+  },
+  "landings": {
+    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays; enemy warships that outgun yours in the sea zone off the target beat them back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
+    "seaPrepDays": 7,
+    "airPrepDays": 3,
+    "convoysPerLanding": 10,
+    "dropRangeKm": 400,
+    "paratroopers": [
+      "paratroopers"
+    ],
+    "arriveOrgMilli": 300,
+    "orgLossPerFortMilli": 50,
+    "repulsedStrengthLossMilli": 250
   }
 }

@@ -1,0 +1,448 @@
+{
+ "id": "SUN",
+ "note": "FrontWar's own Agenda. Effects use the same units as the economy (resources in thousand tonnes a year). Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "sun_second_plan",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_plan_targets",
+     "days": 0
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "sun_magnitka",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "sun_second_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 1000,
+     "states": [
+      "SUN-057"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1,
+     "states": [
+      "SUN-057"
+     ]
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "sun_caspian_oil",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "sun_second_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 3000,
+     "states": [
+      "SUN-024"
+     ]
+    }
+   ],
+   "ai": 33
+  },
+  {
+   "id": "sun_double_track",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "sun_second_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 4,
+     "states": [
+      "SUN-044",
+      "SUN-030",
+      "SUN-091",
+      "SUN-097"
+     ]
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "sun_eastern_base",
+   "x": 0,
+   "y": 2,
+   "days": 105,
+   "requires": [
+    [
+     "sun_magnitka"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 4,
+     "states": [
+      "SUN-062",
+      "SUN-057",
+      "SUN-084",
+      "SUN-056",
+      "SUN-074",
+      "SUN-073"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "states": [
+      "SUN-062",
+      "SUN-057",
+      "SUN-084",
+      "SUN-056"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2,
+     "states": [
+      "SUN-062",
+      "SUN-057",
+      "SUN-084",
+      "SUN-056"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "sun_shock_workers",
+   "x": 2,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "sun_second_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_shock_workers",
+     "days": 0
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "sun_third_plan",
+   "x": 1,
+   "y": 3,
+   "days": 105,
+   "requires": [
+    [
+     "sun_eastern_base",
+     "sun_caspian_oil"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "endCondition",
+     "condition": "sun_plan_targets"
+    },
+    {
+     "type": "condition",
+     "condition": "sun_third_plan",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 3
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "sun_evacuation_plans",
+   "x": 1,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "sun_third_plan"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_great_patriotic",
+     "days": 0
+    },
+    {
+     "type": "slots",
+     "count": 4,
+     "states": [
+      "SUN-062",
+      "SUN-057",
+      "SUN-084",
+      "SUN-056"
+     ]
+    }
+   ],
+   "ai": 60
+  },
+  {
+   "id": "sun_deep_operations",
+   "x": 4,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_deep_operations",
+     "days": 0
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "sun_purge",
+   "x": 4,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "sun_deep_operations"
+    ]
+   ],
+   "exclusive": [
+    "sun_spare_officers"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1937
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_purged_command",
+     "days": 730
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "sun_spare_officers",
+   "x": 6,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "sun_deep_operations"
+    ]
+   ],
+   "exclusive": [
+    "sun_purge"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_spared_command",
+     "days": 0
+    }
+   ],
+   "ai": 2
+  },
+  {
+   "id": "sun_rebuild_command",
+   "x": 4,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "sun_purge"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "endCondition",
+     "condition": "sun_purged_command"
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "sun_mass_tanks",
+   "x": 5,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "sun_purge",
+     "sun_spare_officers"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 600
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "sun_air_modernisation",
+   "x": 6,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "sun_purge",
+     "sun_spare_officers"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 250
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 120
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 60
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "sun_fortified_districts",
+   "x": 8,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_fortified_districts",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "states": [
+      "SUN-004",
+      "SUN-091"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "sun_reserve_armies",
+   "x": 8,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "sun_fortified_districts"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 8000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 600
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "sun_northern_sea_route",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 15
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 1,
+     "states": [
+      "SUN-034"
+     ]
+    }
+   ],
+   "ai": 12
+  }
+ ]
+}

@@ -11,6 +11,8 @@ interface Props {
   onLoaded: (world: LoadedWorld) => void;
   /** Workshops per state, in world order, for the industry map mode. */
   industry: number[];
+  /** A colour per state, in world order, for the people map mode. */
+  people: [number, number, number][];
   /** A colour per state, in world order, for the supply map mode. */
   supply: [number, number, number][];
   /** Formations to draw, one entry per province that holds any. */
@@ -33,6 +35,22 @@ interface Props {
   seaBattles: number[];
   /** Convoy routes to draw, each a list of sea zones. */
   convoyRoutes: number[][];
+  /** The player's Operations: fronts, defensive lines and offensive arrows. */
+  plans: MapPlan[];
+  /** Provinces to mark while a sector is being drawn. */
+  marks: number[];
+}
+
+export interface MapPlan {
+  /** Where the front runs: each pair is our province and the enemy province across the border. */
+  pairs: [number, number][];
+  /** A defensive line, in the order painted. */
+  line: number[];
+  /** An offensive arrow: from the middle of these front provinces to the target (0 for none). */
+  from: number[];
+  to: number;
+  selected: boolean;
+  executing: boolean;
 }
 
 export interface MapFleet {
@@ -41,6 +59,8 @@ export interface MapFleet {
   colour: [number, number, number];
   selected: boolean;
   sailing: boolean;
+  /** Foreign ships the player's intel cannot count: a question mark instead of the number. */
+  hidden?: boolean;
 }
 
 export interface MapBase {
@@ -50,16 +70,23 @@ export interface MapBase {
   /** An airfield rather than a naval base: drawn above the province with an aircraft on it. */
   air?: boolean;
   colour: [number, number, number];
+  /** Foreign ships or aircraft the player's intel cannot count. */
+  hidden?: boolean;
 }
 
 export interface MapUnit {
   province: number;
   count: number;
   colour: [number, number, number];
-  /** What the top formation of the stack is, for the symbol on the counter. */
+  /** What kind of troops the top formation of the stack is (its design's terrain row), for the symbol on the counter. */
   formation: string;
   selected: boolean;
   marching: boolean;
+  /** Foreign formations the player's intel cannot count or name: a question mark, no symbol. */
+  hidden?: boolean;
+  /** Average organisation and strength of the formations here, 0 to 1. Drawn as bars under the counter. */
+  organisation?: number;
+  strength?: number;
 }
 
 /** Closest zoom. The map grid gets blocky beyond this; a finer grid can raise it later. */
@@ -67,13 +94,16 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes }: Props) {
+export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
+  // Read through a ref, because what a click does changes while drawing plans.
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +120,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
         let mapBases: MapBase[] = [];
+        let mapPlans: MapPlan[] = [], mapMarks: number[] = [];
         let mapFleets: MapFleet[] = [], mapSeaRoute: number[] = [], mapSeaBattles: number[] = [], mapConvoyRoutes: number[][] = [];
 
         // Miller projection, matching tools/build-map.mjs.
@@ -178,10 +209,127 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           else if (dx < -W / 2) dx += W;
           return { x: dx * view.zoom + w / 2, y: (p.y - view.cy) * view.zoom + h / 2 };
         };
+        /** An offensive arrow: from the middle of the front provinces it starts from to its target. */
+        const drawArrow = (ctx: CanvasRenderingContext2D, w: number, h: number, plan: MapPlan, size: number) => {
+          if (plan.to <= 0 || plan.from.length === 0) return;
+          let fx = 0, fy = 0;
+          for (const id of plan.from) {
+            const at = toScreen(id, w, h);
+            fx += at.x;
+            fy += at.y;
+          }
+          fx /= plan.from.length;
+          fy /= plan.from.length;
+          const to = toScreen(plan.to, w, h);
+          const dx = to.x - fx, dy = to.y - fy, len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+          // A broad arrow with a slight bow, ending in a head at the target.
+          const bend = Math.min(40, len * 0.12);
+          const cx = fx + dx / 2 + nx * bend, cy = fy + dy / 2 + ny * bend;
+          const head = Math.max(12, Math.min(26, size * 2.2));
+          const ex = to.x - ux * head, ey = to.y - uy * head;
+          const fill = plan.executing ? '#e0483a' : plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.quadraticCurveTo(cx, cy, ex, ey);
+          ctx.strokeStyle = 'rgba(12, 14, 17, 0.75)';
+          ctx.lineWidth = 11;
+          ctx.stroke();
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = 7;
+          if (!plan.executing) ctx.setLineDash([14, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(to.x, to.y);
+          ctx.lineTo(ex + nx * head * 0.6, ey + ny * head * 0.6);
+          ctx.lineTo(ex - nx * head * 0.6, ey - ny * head * 0.6);
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(12, 14, 17, 0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        };
+        /** Operations: a toothed line along each front, a dashed line for each defensive line, and offensive arrows. */
+        const drawPlans = (ctx: CanvasRenderingContext2D, w: number, h: number, arrows: boolean) => {
+          const size = Math.max(5, Math.min(16, 7 * view.zoom));
+          // Unselected plans first, so the selected army's is on top.
+          for (const plan of [...mapPlans].sort((a, b) => Number(a.selected) - Number(b.selected))) {
+            const colour = plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
+            if (arrows) {
+              drawArrow(ctx, w, h, plan, size);
+              continue;
+            }
+            for (const [a, b] of plan.pairs) {
+              const pa = toScreen(a, w, h), pb = toScreen(b, w, h);
+              const dx = pb.x - pa.x, dy = pb.y - pa.y, len = Math.hypot(dx, dy) || 1;
+              const mx = pa.x + dx * 0.45, my = pa.y + dy * 0.45;
+              if (mx < -40 || mx > w + 40 || my < -40 || my > h + 40) continue;
+              const half = Math.min(len * 0.4, size * 1.6), nx = -dy / len, ny = dx / len;
+              ctx.beginPath();
+              ctx.moveTo(mx + nx * half, my + ny * half);
+              ctx.lineTo(mx - nx * half, my - ny * half);
+              ctx.strokeStyle = 'rgba(12, 14, 17, 0.75)';
+              ctx.lineWidth = 6;
+              ctx.stroke();
+              ctx.strokeStyle = colour;
+              ctx.lineWidth = 3;
+              ctx.stroke();
+              // A tooth pointing at the enemy.
+              ctx.beginPath();
+              ctx.moveTo(mx + nx * size * 0.5, my + ny * size * 0.5);
+              ctx.lineTo(mx + (dx / len) * size * 0.8, my + (dy / len) * size * 0.8);
+              ctx.lineTo(mx - nx * size * 0.5, my - ny * size * 0.5);
+              ctx.closePath();
+              ctx.fillStyle = colour;
+              ctx.fill();
+            }
+            if (plan.line.length > 0) {
+              ctx.beginPath();
+              plan.line.forEach((id, i) => {
+                const at = toScreen(id, w, h);
+                if (i === 0) ctx.moveTo(at.x, at.y);
+                else ctx.lineTo(at.x, at.y);
+              });
+              ctx.strokeStyle = 'rgba(12, 14, 17, 0.7)';
+              ctx.lineWidth = 6;
+              ctx.stroke();
+              ctx.strokeStyle = plan.selected ? '#6fb6ff' : 'rgba(170, 205, 240, 0.85)';
+              ctx.lineWidth = 3;
+              ctx.setLineDash([9, 5]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              for (const id of plan.line) {
+                const at = toScreen(id, w, h);
+                ctx.beginPath();
+                ctx.rect(at.x - 4, at.y - 4, 8, 8);
+                ctx.fillStyle = plan.selected ? '#6fb6ff' : 'rgba(170, 205, 240, 0.85)';
+                ctx.fill();
+                ctx.strokeStyle = '#0c0e11';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+            }
+          }
+          if (arrows) return;
+          for (const id of mapMarks) {
+            const at = toScreen(id, w, h);
+            ctx.beginPath();
+            ctx.moveTo(at.x, at.y - 9); ctx.lineTo(at.x + 7, at.y); ctx.lineTo(at.x, at.y + 9); ctx.lineTo(at.x - 7, at.y);
+            ctx.closePath();
+            ctx.fillStyle = '#ff7a45';
+            ctx.fill();
+            ctx.strokeStyle = '#0c0e11';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        };
         const drawUnits = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
           ctx.letterSpacing = '0px';
           // Bursts sit just above the counter of the province's defenders.
           const bhOffset = view.zoom >= 1.1 ? 17 : 6;
+          drawPlans(ctx, w, h, false);
           if (mapRoute.length > 1) {
             ctx.beginPath();
             mapRoute.forEach((id, i) => {
@@ -302,7 +450,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
             ctx.fillStyle = light ? '#12161b' : '#f4eede';
             ctx.font = '600 10px system-ui, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(String(fleet.ships), x + (fw - 6) / 2, y + fh / 2 + 0.5);
+            ctx.fillText(fleet.hidden ? '?' : String(fleet.ships), x + (fw - 6) / 2, y + fh / 2 + 0.5);
             if (fleet.sailing) {
               ctx.fillStyle = '#8fd0f0';
               ctx.beginPath();
@@ -345,54 +493,90 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
                 ctx.textAlign = 'left';
                 ctx.lineWidth = 3;
                 ctx.strokeStyle = 'rgba(12, 14, 17, 0.85)';
-                ctx.strokeText(String(base.ships), at.x + r + 3, cy + 0.5);
+                const label = base.hidden ? '?' : String(base.ships);
+                ctx.strokeText(label, at.x + r + 3, cy + 0.5);
                 ctx.fillStyle = '#f4eede';
-                ctx.fillText(String(base.ships), at.x + r + 3, cy + 0.5);
+                ctx.fillText(label, at.x + r + 3, cy + 0.5);
                 ctx.textAlign = 'center';
               }
             }
           }
-          // Far out, formations are dots. Closer in, they are counters with a symbol and a count.
-          const big = view.zoom >= 1.1;
-          const bw = big ? 26 : 7, bh = big ? 17 : 7;
+          // Far out, formations are dots. Closer in, they are counters: a plate in the
+          // country's colour, a light box with the military symbol for the kind of formation,
+          // the number of formations, and bars for organisation (green) and strength (pale).
+          // Full counters only once zoomed in enough for them not to bury the map.
+          const big = view.zoom >= 1.7;
+          const bw = big ? 34 : view.zoom >= 1.1 ? 11 : 7, bh = big ? 18 : 7;
           for (const unit of mapUnits) {
             const at = toScreen(unit.province, w, h);
-            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            if (at.x < -40 || at.x > w + 40 || at.y < -40 || at.y > h + 40) continue;
             const x = Math.round(at.x - bw / 2), y = Math.round(at.y - bh / 2);
-            if (big && unit.count > 1) {
-              ctx.fillStyle = 'rgba(12, 14, 17, 0.8)';
-              ctx.fillRect(x + 3, y + 3, bw, bh);
+            if (big && unit.count > 1 && !unit.hidden) {
+              // A second plate peeking out behind means more than one formation.
+              ctx.fillStyle = 'rgba(12, 14, 17, 0.85)';
+              ctx.fillRect(x + 3, y - 3, bw, bh);
+              ctx.fillStyle = `rgb(${unit.colour.map((v) => Math.round(v * 0.7)).join(',')})`;
+              ctx.fillRect(x + 2, y - 2, bw, bh);
             }
             ctx.fillStyle = `rgb(${unit.colour.join(',')})`;
             ctx.fillRect(x, y, bw, bh);
             ctx.lineWidth = unit.selected ? 2.5 : 1.2;
             ctx.strokeStyle = unit.selected ? '#f2c94c' : 'rgba(12, 14, 17, 0.95)';
-            ctx.strokeRect(x, y, bw, bh);
+            ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, bh - 1);
             if (!big) continue;
-            const light = unit.colour[0] * 0.3 + unit.colour[1] * 0.6 + unit.colour[2] * 0.1 > 140;
-            ctx.strokeStyle = ctx.fillStyle = light ? '#12161b' : '#f4eede';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            const sx = x + 3, sy = y + 3, sw = 12, sh = bh - 6;
-            if (unit.formation === 'armour') {
-              ctx.ellipse(sx + sw / 2, sy + sh / 2, sw / 2, sh / 2 - 1, 0, 0, Math.PI * 2);
-            } else {
-              ctx.moveTo(sx, sy); ctx.lineTo(sx + sw, sy + sh);
-              ctx.moveTo(sx + sw, sy); ctx.lineTo(sx, sy + sh);
-              if (unit.formation === 'motorised') { ctx.moveTo(sx + sw / 2, sy); ctx.lineTo(sx + sw / 2, sy + sh); }
+            // The symbol box, drawn in dark ink on paper so it reads on any country colour.
+            const sx = x + 3, sy = y + 3, sw = 16, sh = bh - 6;
+            ctx.fillStyle = '#efe8d6';
+            ctx.fillRect(sx, sy, sw, sh);
+            ctx.strokeStyle = '#1b1d20';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
+            if (unit.hidden) {
+              // Too little intelligence to count or name them: a question mark, no symbol or bars.
+              ctx.fillStyle = '#1b1d20';
+              ctx.font = '700 11px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('?', sx + sw / 2, y + bh / 2 + 0.5);
+              continue;
             }
+            ctx.beginPath();
+            if (unit.formation === 'armour') {
+              ctx.ellipse(sx + sw / 2, sy + sh / 2, sw / 2 - 3, sh / 2 - 2.5, 0, 0, Math.PI * 2);
+            } else {
+              ctx.moveTo(sx + 1, sy + 1); ctx.lineTo(sx + sw - 1, sy + sh - 1);
+              ctx.moveTo(sx + sw - 1, sy + 1); ctx.lineTo(sx + 1, sy + sh - 1);
+              if (unit.formation === 'motorised') { ctx.moveTo(sx + sw / 2, sy + 1); ctx.lineTo(sx + sw / 2, sy + sh - 1); }
+            }
+            ctx.lineWidth = 1.3;
             ctx.stroke();
-            ctx.font = '600 10px system-ui, sans-serif';
-            ctx.textAlign = 'right';
-            ctx.fillText(String(unit.count), x + bw - 2, y + bh / 2 + 0.5);
+            const light = unit.colour[0] * 0.3 + unit.colour[1] * 0.6 + unit.colour[2] * 0.1 > 140;
+            ctx.fillStyle = light ? '#12161b' : '#f4eede';
+            ctx.font = '700 11px system-ui, sans-serif';
             ctx.textAlign = 'center';
+            ctx.fillText(String(unit.count), x + sw + 3 + (bw - sw - 3) / 2, y + bh / 2 + 0.5);
+            // Organisation and strength, under the plate.
+            const bars: [number | undefined, string][] = [[unit.organisation, '#6cc46a'], [unit.strength, '#d8d2c0']];
+            bars.forEach(([value, colour], i) => {
+              if (value === undefined) return;
+              const by = y + bh + 1 + i * 3;
+              ctx.fillStyle = 'rgba(12, 14, 17, 0.9)';
+              ctx.fillRect(x, by, bw, 3);
+              ctx.fillStyle = colour;
+              ctx.fillRect(x + 1, by + 0.5, Math.max(0, Math.round((bw - 2) * Math.min(1, value))), 2);
+            });
             if (unit.marching) {
               ctx.fillStyle = '#f2c94c';
+              ctx.strokeStyle = 'rgba(12, 14, 17, 0.9)';
+              ctx.lineWidth = 1;
               ctx.beginPath();
-              ctx.moveTo(x + bw + 2, y + bh / 2 - 4); ctx.lineTo(x + bw + 7, y + bh / 2); ctx.lineTo(x + bw + 2, y + bh / 2 + 4);
+              ctx.moveTo(x + bw + 2, y + bh / 2 - 5); ctx.lineTo(x + bw + 8, y + bh / 2); ctx.lineTo(x + bw + 2, y + bh / 2 + 5);
+              ctx.closePath();
               ctx.fill();
+              ctx.stroke();
             }
           }
+          // Offensive arrows over the counters, so they read clearly.
+          drawPlans(ctx, w, h, true);
         };
 
         const loop = () => {
@@ -446,7 +630,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           const had = pointers.delete(e.pointerId);
           if (had && pointers.size === 0 && moved < 5 && e.type === 'pointerup') {
             const at = local(e);
-            onSelect(provinceAt(at.x, at.y));
+            selectRef.current(provinceAt(at.x, at.y));
           }
         };
         const onContext = (e: MouseEvent) => {
@@ -492,9 +676,11 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
           setSelected: (id) => { selectedId = id; dirty = true; },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
+          setPeople: (v) => { renderer.setPeople(v); dirty = true; },
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
           setUnits: (u, r, b) => { mapUnits = u; mapRoute = r; mapBattles = b; dirty = true; },
           setBases: (b) => { mapBases = b; dirty = true; },
+          setPlans: (p, m) => { mapPlans = p; mapMarks = m; dirty = true; },
           setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; dirty = true; },
           setControl: (c) => {
             const index: Record<number, number> = {};
@@ -541,14 +727,18 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, supply
   useEffect(() => api.current?.setSelected(selected), [selected]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
-  const supplyKey = supply.map((c) => c[0]).join(',');
+  const peopleKey = people.map((c) => c.join('.')).join(',');
+  useEffect(() => api.current?.setPeople(people), [peopleKey, status]);
+  const supplyKey = supply.map((c) => c.join('.')).join(',');
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
-  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
+  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}${u.hidden ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
   useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
-  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}`).join(',');
+  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}${b.hidden ? 1 : 0}`).join(',');
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
-  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
+  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}${f.hidden ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);
+  const plansKey = plans.map((p) => `${p.pairs.map((x) => x.join('>')).join(',')}|${p.line.join(',')}|${p.from.join(',')}>${p.to}|${p.selected ? 1 : 0}${p.executing ? 1 : 0}`).join(';') + '#' + marks.join(',');
+  useEffect(() => api.current?.setPlans(plans, marks), [plansKey, status]);
   const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
   useEffect(() => api.current?.setControl(control), [controlKey, status]);
 

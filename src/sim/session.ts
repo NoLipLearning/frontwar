@@ -1,89 +1,293 @@
-import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders } from './ai';
-import { arsenalTotals } from './economy';
+import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
+import { factoryTotals, researchSlots } from './research';
+import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
+import { arsenalTotals, workshopTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
-import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
+import { applyCommand, compareScheduled, isCheat, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
 import type { LandData } from './land';
+import { loadGame, saveGame } from './save';
 import { stepHour } from './tick';
-import type { GameState } from './state';
+import { planPeaceDemands } from './peace';
+import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
+import { planAgendaPick } from './agenda';
+import { sortedIds, type CountryId, type GameState } from './state';
+
+/**
+ * Sequence numbers for the computer's own commands start here, so within one hour every
+ * player command (numbered by this machine or by the multiplayer server, always lower)
+ * comes first and the computer's orders follow, in the order the computer gave them.
+ */
+export const AI_SEQ_BASE = 1_000_000_000_000;
+
+/** A starting point for replays: the saved game at an hour. The command history starts here. */
+export interface Checkpoint {
+  hour: number;
+  save: string;
+}
+
+/** A change in who the computer plays, taking effect at the start of an hour. */
+export interface AiChange {
+  hour: number;
+  /** Countries played by people from that hour on. The computer plays every other country. */
+  humans: CountryId[];
+}
+
+/** Everything another machine needs to continue this exact game (multiplayer joins and resyncs). */
+export interface SessionSnapshot {
+  save: string;
+  pending: ScheduledCommand[];
+  aiCountries: CountryId[];
+  aiChanges: AiChange[];
+}
 
 /**
  * Owns a running game: the state, the queue of commands waiting to take effect,
- * and the record of every command issued. Single player and multiplayer both go
- * through this queue, so multiplayer adds a transport and nothing else.
+ * and the record of commands since the last checkpoint. Single player and multiplayer
+ * both go through this queue, so multiplayer adds a transport and nothing else.
+ *
+ * Order inside one game hour H, the same on every machine:
+ *   1. commands scheduled for H, by sequence number (players first, see AI_SEQ_BASE);
+ *   2. the computer's orders for H (daily or monthly);
+ *   3. the hour itself (`stepHour`).
  */
 export class GameSession {
-  readonly state: GameState;
+  state: GameState;
   private pending: ScheduledCommand[] = [];
   private history: ScheduledCommand[] = [];
   private nextSeq = 0;
+  private aiSeq = AI_SEQ_BASE;
+  private aiChanges: AiChange[] = [];
+  /**
+   * Countries whose research the computer found nothing to add to, with the research
+   * picture at that moment (finished, active, slots). While it is unchanged there is
+   * nothing new to pick, so the daily look is skipped. Derived from the state only.
+   */
+  private researchIdle = new Map<string, string>();
+  /** Countries with nothing left to research, by how many technologies they had finished then. */
+  private researchOver = new Map<string, number>();
   /**
    * Countries the computer plays on this machine. Once a day it gives their armies orders
-   * through `issue`, like a player would. In multiplayer only the host sets this. A replay
-   * leaves it empty, because the recorded commands already hold what the computer did.
+   * through `issue`, like a player would. In multiplayer every machine runs the same
+   * computer players, so their orders never cross the network. A replay leaves it empty,
+   * because the recorded commands already hold what the computer did.
    */
   aiCountries: string[] = [];
+  /**
+   * Every this many game days the session saves a checkpoint and forgets older commands,
+   * so the record stays small however long the game runs (architecture rule 9). 0 turns it off.
+   */
+  checkpointEveryDays = 365;
+  /** Where the command history starts. Load `save` and schedule `commandHistory()` to replay. */
+  checkpoint: Checkpoint;
+  /**
+   * Whether cheat commands are accepted. On for single player; multiplayer must turn it off
+   * on every machine, so a cheat from one player is refused everywhere alike.
+   */
+  allowCheats = true;
+  /** Country statistics over time for the Charts screen. Kept beside the state, not in it. */
+  stats: StatsHistory = newStatsHistory();
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
     this.state = state;
+    this.checkpoint = { hour: state.hour, save: saveGame(state) };
+    this.sampleStats();
   }
 
   /**
    * Issues a command from this machine. It is applied at once, between two hours, and
    * recorded against the current hour. A replay applies it at the start of that same
-   * hour, which gives the identical result. Multiplayer will use `schedule` with a
-   * short delay instead, so every machine applies it at the same hour.
+   * hour, which gives the identical result. Multiplayer sends commands to the server
+   * instead, which gives each one an hour and order, and every machine `schedule`s it.
    */
   issue(command: Command): CommandResult {
+    if (isCheat(command) && !this.allowCheats) return { ok: false, reason: 'Cheats are off in this game' };
+    return this.record(command, this.nextSeq++);
+  }
+
+  private record(command: Command, seq: number): CommandResult {
     const result = applyCommand(this.state, command, this.rules, this.land);
-    if (result.ok) this.history.push({ hour: this.state.hour, seq: this.nextSeq++, command });
+    if (result.ok) this.history.push({ hour: this.state.hour, seq, command });
     return result;
   }
 
-  /** Queues a command that already has its hour and order, as a replay or the network supplies it. */
+  /**
+   * Queues a command that already has its hour and order, as a replay or the network supplies it.
+   * A command for the current hour is applied at once, so a paused game shows it straight away.
+   */
   schedule(scheduled: ScheduledCommand): void {
+    if (isCheat(scheduled.command) && !this.allowCheats) return;
     if (scheduled.hour < this.state.hour) {
       throw new Error(`Command for hour ${scheduled.hour} arrived after hour ${this.state.hour}`);
     }
     this.pending.push(scheduled);
     this.history.push(scheduled);
-    if (scheduled.seq >= this.nextSeq) this.nextSeq = scheduled.seq + 1;
+    if (scheduled.seq >= this.nextSeq && scheduled.seq < AI_SEQ_BASE) this.nextSeq = scheduled.seq + 1;
+    if (scheduled.hour === this.state.hour) this.applyDue();
+  }
+
+  /** From `hour` on, people play `humans` and the computer plays every other country. */
+  scheduleAiChange(change: AiChange): void {
+    if (change.hour < this.state.hour) throw new Error(`Control change for hour ${change.hour} arrived after hour ${this.state.hour}`);
+    this.aiChanges.push(change);
+    this.aiChanges.sort((a, b) => a.hour - b.hour);
+    if (change.hour === this.state.hour) this.applyAiChanges();
+  }
+
+  private applyAiChanges(): void {
+    while (this.aiChanges.length > 0 && this.aiChanges[0]!.hour <= this.state.hour) {
+      const humans = new Set(this.aiChanges.shift()!.humans);
+      this.aiCountries = sortedIds(this.state.countries).filter((id) => !humans.has(id));
+    }
+  }
+
+  /** Applies every queued command for the current hour, in order. */
+  private applyDue(): void {
+    const hour = this.state.hour;
+    if (!this.pending.some((c) => c.hour === hour)) return;
+    const due = this.pending.filter((c) => c.hour === hour).sort(compareScheduled);
+    this.pending = this.pending.filter((c) => c.hour !== hour);
+    for (const scheduled of due) applyCommand(this.state, scheduled.command, this.rules, this.land);
   }
 
   /** Advances the game by a number of hours. */
   advance(hours: number): void {
     for (let i = 0; i < hours; i++) {
       const hour = this.state.hour;
+      this.applyAiChanges();
+      this.applyDue();
       // Once a month the computer looks over its industry.
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);
+        const tradeRound: TradeRound = {};
+        const workshops = workshopTotals(this.state);
+        const build: { traded?: Record<string, number>; statesOf: Map<string, string[]> } = { statesOf: new Map() };
+        for (const id of sortedIds(this.state.states)) {
+          const owner = this.state.states[id]!.owner;
+          const list = build.statesOf.get(owner);
+          if (list) list.push(id); else build.statesOf.set(owner, [id]);
+        }
         for (const country of [...this.aiCountries].sort()) {
-          for (const command of planEconomyOrders(this.state, country, arsenals)) this.issue(command);
+          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules)) this.record(command, this.aiSeq++);
+          if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
+          for (const command of planTradeOrders(this.state, this.rules, country, this.land, tradeRound)) {
+            this.record(command, this.aiSeq++);
+            // A deal changes what sellers have to spare.
+            if (command.type === 'trade.buy') tradeRound.table = undefined;
+            build.traded = undefined;
+          }
+          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf })) this.record(command, this.aiSeq++);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
-            for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
-            for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
+            for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
         }
       }
-      if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
+      // Each day the computer fills any research slot left empty.
+      const research = this.rules.research;
+      if (research && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0) {
+        // Worked out only if some country still has something to research: most of the years to 2100 nobody has.
+        let totals: ReturnType<typeof factoryTotals> | undefined;
         for (const country of [...this.aiCountries].sort()) {
-          for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);
-          for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
-          for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
+          const r = this.state.countries[country]?.research;
+          if (!r) continue;
+          if (r.active.length === 0 && this.researchOver.get(country) === r.done.length) continue;
+          totals ??= factoryTotals(this.state);
+          const slots = researchSlots(this.state, research, country, totals).total;
+          const picture = `${r.done.length}|${r.active.length}|${slots}`;
+          if (this.researchIdle.get(country) === picture) continue;
+          const commands = planResearchOrders(this.state, research, country, totals);
+          if (commands.length === 0) this.researchIdle.set(country, picture);
+          if (commands.length === 0 && r.active.length === 0 && slots > 0) this.researchOver.set(country, r.done.length);
+          for (const command of commands) this.record(command, this.aiSeq++);
         }
       }
-      const due = this.pending.filter((c) => c.hour === hour);
-      if (due.length > 0) this.pending = this.pending.filter((c) => c.hour !== hour);
-      stepHour(this.state, due, this.rules, this.land);
+      // The computer answers events put to it with what happened in history.
+      if (this.land?.events && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
+        for (const waiting of [...this.state.events.pending]) {
+          if (!this.aiCountries.includes(waiting.country)) continue;
+          const rule = this.land.events.events.find((e) => e.id === waiting.event);
+          if (rule) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: rule.historical }, this.aiSeq++);
+        }
+      }
+      // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.
+      if (this.rules.agendas && this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 7) === 0) {
+        for (const country of [...this.aiCountries].sort()) {
+          const goal = planAgendaPick(this.state, this.rules.agendas, country);
+          if (goal) this.record({ type: 'agenda.pick', country, goal }, this.aiSeq++);
+        }
+      }
+      // Faction offers to the computer's countries are answered the day they arrive.
+      if (this.rules.politics?.ai && this.state.diplomacy.offers.length > 0 && hour % HOURS_PER_DAY === 0) {
+        const ai = new Set(this.aiCountries);
+        const to = [...new Set(this.state.diplomacy.offers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
+        for (const country of to) for (const command of planOfferAnswers(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
+      }
+      if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
+        for (const country of [...this.aiCountries].sort()) {
+          for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.record(command, this.aiSeq++);
+          for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);
+          for (const command of planAtomicOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+        }
+      }
+      // The computer states its demands at any peace conference where it has a seat.
+      if (this.land?.peace && this.aiCountries.length > 0 && this.state.conferences.length > 0 && hour % HOURS_PER_DAY === 0) {
+        for (const conference of [...this.state.conferences]) {
+          for (const seat of conference.seats) {
+            if (seat.demands !== null || !this.aiCountries.includes(seat.country)) continue;
+            this.record({ type: 'peace.submit', country: seat.country, loser: conference.loser, demands: planPeaceDemands(this.state, this.land, this.land.peace, conference, seat.country) }, this.aiSeq++);
+          }
+        }
+      }
+      stepHour(this.state, [], this.rules, this.land);
+      const every = this.checkpointEveryDays * HOURS_PER_DAY;
+      if (every > 0 && this.state.hour % every === 0) this.takeCheckpoint();
+      this.sampleStats();
     }
   }
 
-  /** Every command issued so far. With the starting state, this reproduces the whole game. */
+  /** Records the country statistics when a sample is due. Cheap: about once a week of game time. */
+  sampleStats(): void {
+    if (statsDue(this.stats, this.state.hour)) recordStats(this.stats, this.state.hour, measureCountries(this.state, this.land));
+  }
+
+  /** Saves the game as the new starting point for replays and drops the commands before it. */
+  takeCheckpoint(): void {
+    const hour = this.state.hour;
+    this.checkpoint = { hour, save: saveGame(this.state) };
+    this.history = this.history.filter((c) => c.hour >= hour);
+  }
+
+  /** Every command since the checkpoint. With the checkpoint's save, this reproduces the game. */
   commandHistory(): ReadonlyArray<ScheduledCommand> {
     return this.history;
+  }
+
+  /** What another machine needs to carry on this game from exactly here. */
+  snapshot(): SessionSnapshot {
+    return {
+      save: saveGame(this.state),
+      pending: [...this.pending].sort(compareScheduled),
+      aiCountries: [...this.aiCountries],
+      aiChanges: this.aiChanges.map((c) => ({ hour: c.hour, humans: [...c.humans] })),
+    };
+  }
+
+  /** Builds a session that carries on from another machine's snapshot. */
+  static fromSnapshot(snapshot: SessionSnapshot, rules: EconomyRules, land?: LandData): GameSession {
+    const session = new GameSession(loadGame(snapshot.save), rules, land);
+    session.aiCountries = [...snapshot.aiCountries];
+    for (const change of snapshot.aiChanges) session.scheduleAiChange(change);
+    for (const command of snapshot.pending) session.schedule(command);
+    return session;
   }
 
   fingerprint(): string {

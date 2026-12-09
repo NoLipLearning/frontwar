@@ -6,9 +6,30 @@
   "maxAirfieldLevel": 10,
   "reinforceDailyMilli": 20,
   "planes": {
-    "fighter": { "airAttack": 10, "support": 0, "rangeKm": 600, "missions": ["superiority"] },
-    "close_support": { "airAttack": 1, "support": 10, "rangeKm": 600, "missions": ["support"] },
-    "bomber": { "airAttack": 2, "support": 4, "rangeKm": 1500, "missions": ["support"] }
+    "fighter": {
+      "airAttack": 10,
+      "support": 0,
+      "rangeKm": 600,
+      "missions": [
+        "superiority"
+      ]
+    },
+    "close_support": {
+      "airAttack": 1,
+      "support": 10,
+      "rangeKm": 600,
+      "missions": [
+        "support"
+      ]
+    },
+    "bomber": {
+      "airAttack": 2,
+      "support": 4,
+      "rangeKm": 1500,
+      "missions": [
+        "support"
+      ]
+    }
   },
   "combat": {
     "planesLostPer1000Attack": 2,
@@ -16,5 +37,21 @@
     "maxSupportMilli": 250
   },
   "rangeNote": "Range is measured from the middle of the wing's home state to the middle of the target state. Fighters of 1936 could fight about 300 km from their field and back; 600 km here allows for the size of states.",
-  "combatNote": "Each day, wings of countries at war over the same state fight. A side loses 2 aircraft for every 1,000 points of enemy air attack (aircraft times the type's air attack), at least 1. Ground support adds 10% to a side's strength in land battles in that state for every 1,000 support points, up to 25%, cut down by the enemy's share of air attack over the state."
+  "combatNote": "Each day, wings of countries at war over the same state fight. A side loses 2 aircraft for every 1,000 points of enemy air attack (aircraft times the type's air attack), at least 1. Ground support adds 10% to a side's strength in land battles in that state for every 1,000 support points, up to 25%, cut down by the enemy's share of air attack over the state.",
+  "atomic": {
+    "equipment": "atomic_bomb",
+    "carriers": [
+      "bomber"
+    ],
+    "minPlanes": 10,
+    "maxInterceptMilli": 600,
+    "interceptLossMilli": 300,
+    "destroyMilli": 500,
+    "infrastructureLost": 2,
+    "airfieldLost": 3,
+    "strengthLossMilli": 500,
+    "populationLostMilli": 100,
+    "maxRecord": 20
+  },
+  "atomicNote": "An atomic strike uses one bomb from the stockpile and one bomber wing of at least 10 aircraft within range of an enemy state. Enemy aircraft flying over the target can stop it: the chance is their share of the air attack there against the bomber wing's, never more than 60%; a stopped strike costs the wing 30% of its aircraft and the bomb. A strike that gets through destroys half the state's Workshops, Arsenals and the aircraft based there, takes 2 levels of infrastructure and 3 of airfield, and every formation in the state loses half its strength and all its organisation. FrontWar's own values: one bomb wrecks an industrial state but does not end a war on its own. One bomb takes 1,500 days of Arsenal work (about 44 bombers), so even a great power makes only a few a year, as the United States did in 1945-1947. A strike that lands also kills populationLostMilli thousandths of the people of the state."
 }

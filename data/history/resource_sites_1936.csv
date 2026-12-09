@@ -1,0 +1,19 @@
+country_id,resource,site,share_pct,amount_kt,year,lon,lat,source_id,note
+DEU,coal,Ruhr,67.7,,1938,7.2,51.5,USSBS_COAL,126.9 of 187.5 million tons (year March 1938 to March 1939); nearest split by district to 1936
+DEU,coal,Aachen,4.1,,1938,6.2,50.85,USSBS_COAL,7.6 of 187.5
+DEU,coal,Saar,7.7,,1938,6.95,49.3,USSBS_COAL,14.5 of 187.5
+DEU,coal,Upper Silesia,14.3,,1938,18.8,50.3,USSBS_COAL,26.9 of 187.5 (German Upper Silesia before October 1939)
+DEU,coal,Lower Silesia,2.9,,1938,16.3,50.8,USSBS_COAL,5.5 of 187.5 (Waldenburg)
+DEU,lignite,Central Germany,43.6,,1938,12.0,51.3,USSBS_COAL,87.0 of 199.6 million tons (Halle-Leipzig)
+DEU,lignite,Rhineland,29.5,,1938,6.6,50.9,USSBS_COAL,58.9 of 199.6 (Ville west of Cologne)
+DEU,lignite,East of the Elbe,26.2,,1938,14.2,51.6,USSBS_COAL,52.2 of 199.6 (point placed in Lower Lusatia; the source does not split this area)
+SUN,oil,Baku,77.2,,1937,49.9,40.4,ZAVOICO_1938,77.21 per cent of 1937 output
+SUN,oil,Grozny,11.4,,1936,45.7,43.3,ZAVOICO_1937,about 23.0 of 201.5 million barrels in 1936
+SUN,oil,Emba,,466,1937,53.0,47.0,WIKI_SIBERIA,tonnes in 1937 as given; weak source
+SUN,oil,Sakhalin (Okha),,470,1936,142.9,53.6,WIKI_SIBERIA,tonnes in 1936 as given; weak source
+SUN,coal,Kuznetsk basin,,17300,1936,86.5,54.0,WIKI_SIBERIA,weak source; same page gives 17.3 million tonnes for 1937 in its text
+SUN,coal,East Urals,,8080,1937,61.4,55.2,WIKI_SIBERIA,weak source
+SUN,coal,Karaganda,,3937,1937,73.1,49.8,WIKI_SIBERIA,weak source
+SUN,coal,Cheremkhovo,,3000,1937,103.1,53.15,WIKI_SIBERIA,about 3 million tonnes; weak source
+SUN,coal,Artem and Suchan,,2700,1937,132.2,43.4,WIKI_SIBERIA,2110 + 590 thousand tonnes; weak source
+ROU,oil,Prahova and Dambovita,99,,1936,25.9,44.95,ZAVOICO_ROU_1937,'99 per cent of output comes from the Dambovita and Prahova districts'

@@ -1,0 +1,248 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  agendaOf,
+  assembleAgendaBook,
+  buildLandData,
+  checkAgendaBook,
+  createInitialState,
+  economyLedger,
+  loadGame,
+  modifierOf,
+  planAgendaPick,
+  saveGame,
+  STATE_VERSION,
+  type AgendaBook,
+  type AgendaTree,
+  type EconomyRules,
+  type LandRules,
+  type TerrainRules,
+  type WorldMap,
+} from '../src/sim';
+import { agendaEn } from '../src/ui/lang/agendas.en';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const book: AgendaBook = assembleAgendaBook(
+  read('data/agendas/index.json'),
+  ['DEU', 'FRA', 'POL', 'SUN', 'generic'].map((id) => read(`data/agendas/${id}.json`) as AgendaTree),
+);
+const rules: EconomyRules = { ...(read('data/rules/economy.json') as EconomyRules), agendas: book };
+const scenario = read('public/scenario/1936.json');
+const world = read('public/map/world.json') as WorldMap;
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+const start = () =>
+  createInitialState({ seed: 11, countries: scenario.countries, states: scenario.states, units: scenario.units });
+const DAY = 24;
+
+const days = (goal: string) => {
+  for (const tree of Object.values(book.trees)) for (const g of tree.goals) if (g.id === goal) return g.days;
+  throw new Error(goal);
+};
+
+describe('the Agenda data', () => {
+  it('has no mistakes: every goal, Condition and state it names exists', () => {
+    expect(checkAgendaBook(book, new Set(world.states.map((s) => s.id)))).toEqual([]);
+  });
+
+  it('gives Germany, France, Poland and the Soviet Union their own trees, and everyone else the generic one', () => {
+    expect(book.countries).toEqual({ DEU: 'DEU', FRA: 'FRA', POL: 'POL', SUN: 'SUN' });
+    expect(book.trees['generic']!.goals.length).toBeGreaterThan(10);
+  });
+
+  it('has a name and description for every goal and a name for every Condition', () => {
+    const missing: string[] = [];
+    for (const tree of Object.values(book.trees)) for (const g of tree.goals) for (const key of [`goal.${g.id}`, `goal.${g.id}.desc`]) if (!agendaEn[key]) missing.push(key);
+    for (const id of Object.keys(book.conditions)) if (!agendaEn[`condition.${id}`]) missing.push(`condition.${id}`);
+    expect(missing).toEqual([]);
+  });
+
+  it('catches a broken tree', () => {
+    const broken = assembleAgendaBook(read('data/agendas/index.json'), [
+      { id: 'generic', goals: [{ id: 'a', x: 0, y: 0, days: 3, effects: [], ai: 1, requires: [['b']], exclusive: ['c'] }, { id: 'c', x: 0, y: 0, days: 7, effects: [], ai: 1 }] },
+    ]);
+    const problems = checkAgendaBook(broken);
+    expect(problems.some((p) => p.includes('at least 7'))).toBe(true);
+    expect(problems.some((p) => p.includes('unknown goal b'))).toBe(true);
+    expect(problems.some((p) => p.includes('must name each other'))).toBe(true);
+    expect(problems.some((p) => p.includes('share a place'))).toBe(true);
+  });
+});
+
+describe('working through an Agenda', () => {
+  it('starts a goal, completes it after its days and pays out', () => {
+    const session = new GameSession(start(), rules, land);
+    const before = session.state.states['DEU-004']!;
+    const { slots, resources } = { slots: before.slots, resources: { ...before.resources } };
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_four_year_plan' }).ok).toBe(true);
+    expect(agendaOf(session.state, 'DEU').current).toBe('deu_four_year_plan');
+    session.advance(DAY * days('deu_four_year_plan'));
+    const agenda = agendaOf(session.state, 'DEU');
+    expect(agenda.done).toEqual(['deu_four_year_plan']);
+    expect(agenda.current).toBe('');
+    expect(modifierOf(session.state, 'DEU', 'constructionSpeedMilli')).toBe(100);
+
+    session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_state_steelworks' });
+    session.advance(DAY * days('deu_state_steelworks'));
+    const after = session.state.states['DEU-004']!;
+    expect(after.slots).toBe(slots + 2);
+    expect(after.resources['steel']).toBe((resources['steel'] ?? 0) + 1000);
+  });
+
+  it('refuses goals whose parents are not done or queued, and rivals of a chosen goal', () => {
+    const session = new GameSession(start(), rules, land);
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_synthetic_fuel' }).ok).toBe(false);
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_revise_by_force' }).ok).toBe(true);
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_generals_restoration' }).ok).toBe(false);
+    // Another country's goal is not in Germany's tree.
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'fra_popular_front' }).ok).toBe(false);
+    // Countries without a tree of their own use the generic one.
+    expect(session.issue({ type: 'agenda.pick', country: 'BEL', goal: 'gen_industrial_investment' }).ok).toBe(true);
+  });
+
+  it('queues goals behind the one under way, children included, and starts the next the day one ends', () => {
+    const session = new GameSession(start(), rules, land);
+    session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_four_year_plan' });
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_synthetic_fuel' }).ok).toBe(true);
+    expect(agendaOf(session.state, 'DEU').queue).toEqual(['deu_synthetic_fuel']);
+    session.advance(DAY * days('deu_four_year_plan'));
+    expect(agendaOf(session.state, 'DEU').current).toBe('deu_synthetic_fuel');
+  });
+
+  it('dropping a goal drops the queued goals that needed it', () => {
+    const session = new GameSession(start(), rules, land);
+    session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_four_year_plan' });
+    session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_synthetic_fuel' });
+    session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_rhineland' });
+    expect(session.issue({ type: 'agenda.drop', country: 'DEU', index: -1 }).ok).toBe(true);
+    // The fuel works needed the plan, so only the Rhineland is left, and it starts at once.
+    const agenda = agendaOf(session.state, 'DEU');
+    expect(agenda.current).toBe('deu_rhineland');
+    expect(agenda.queue).toEqual([]);
+  });
+
+  it('holds goals to their dates and conditions', () => {
+    const session = new GameSession(start(), rules, land);
+    session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_revise_by_force' });
+    session.advance(DAY * days('deu_revise_by_force'));
+    // Union with Austria waits for 1938.
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_union_with_austria' }).ok).toBe(false);
+    // A wartime goal needs a war.
+    expect(session.issue({ type: 'agenda.pick', country: 'POL', goal: 'pol_defence_fund' }).ok).toBe(true);
+    session.advance(DAY * days('pol_defence_fund'));
+    session.issue({ type: 'agenda.pick', country: 'POL', goal: 'pol_six_year_plan' });
+    session.advance(DAY * days('pol_six_year_plan'));
+    expect(session.issue({ type: 'agenda.pick', country: 'POL', goal: 'pol_mobilisation' }).ok).toBe(false);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    expect(session.issue({ type: 'agenda.pick', country: 'POL', goal: 'pol_mobilisation' }).ok).toBe(true);
+  });
+
+  it('annexing a country hands over its states, formations and stores', () => {
+    const state = start();
+    state.hour = DAY * 365 * 2 + DAY; // 1938
+    state.agendas['DEU'] = { current: '', daysDone: 0, queue: [], done: ['deu_revise_by_force'], conditions: [] };
+    const session = new GameSession(state, rules, land);
+    const austrianUnits = Object.values(state.units).filter((u) => u.owner === 'AUT').length;
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_union_with_austria' }).ok).toBe(true);
+    session.advance(DAY * days('deu_union_with_austria'));
+    expect(session.state.states['AUT-001']!.owner).toBe('DEU');
+    expect(session.state.states['AUT-002']!.owner).toBe('DEU');
+    expect(Object.values(session.state.units).filter((u) => u.owner === 'AUT').length).toBe(0);
+    expect(Object.values(session.state.units).filter((u) => u.owner === 'DEU').length).toBeGreaterThanOrEqual(austrianUnits);
+  });
+
+  it('skips a goal history has already settled, with no reward', () => {
+    const state = start();
+    state.hour = DAY * 365 * 3 + DAY; // 1939
+    state.states['LTU-002']!.owner = 'DEU';
+    state.agendas['DEU'] = { current: '', daysDone: 0, queue: [], done: ['deu_revise_by_force', 'deu_union_with_austria'], conditions: [] };
+    const session = new GameSession(state, rules, land);
+    expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_memel_return' }).ok).toBe(true);
+    expect(agendaOf(session.state, 'DEU').done).toContain('deu_memel_return');
+    expect(agendaOf(session.state, 'DEU').current).toBe('');
+  });
+});
+
+describe('Conditions', () => {
+  it('change construction, production, civilian needs and Mandate, and expire on time', () => {
+    const state = start();
+    const before = economyLedger(state, rules, 'FRA');
+    state.agendas['FRA'] = { current: '', daysDone: 0, queue: [], done: [], conditions: [{ id: 'fra_recovery_decrees', untilDay: 10, modifiers: { constructionSpeedMilli: 75, civilianNeedsMilli: -40, dailyMandateMilli: 1000 } }] };
+    const after = economyLedger(state, rules, 'FRA');
+    expect(after.civilianNeeds).toBeLessThan(before.civilianNeeds);
+    expect(after.conditionSpeedMilli).toBe(75);
+    const session = new GameSession(state, rules, land);
+    const mandate = state.countries['FRA']!.mandateMilli;
+    session.advance(DAY);
+    expect(session.state.countries['FRA']!.mandateMilli - mandate).toBe(2000 + 1000);
+    session.advance(DAY * 10);
+    expect(agendaOf(session.state, 'FRA').conditions).toEqual([]);
+  });
+});
+
+describe('the computer and its Agenda', () => {
+  it('follows the historical path and keeps working through goals', () => {
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = ['DEU', 'FRA', 'POL', 'SUN', 'BEL'];
+    session.advance(DAY * 365);
+    for (const id of ['DEU', 'FRA', 'POL', 'SUN', 'BEL']) expect(agendaOf(session.state, id).done.length, id).toBeGreaterThanOrEqual(4);
+    expect(agendaOf(session.state, 'DEU').done).toContain('deu_rhineland');
+    expect(agendaOf(session.state, 'FRA').done).toContain('fra_popular_front');
+    expect(agendaOf(session.state, 'DEU').done).not.toContain('deu_generals_restoration');
+  }, 30000);
+
+  it('takes Austria in 1938 when left to itself', () => {
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = ['DEU'];
+    session.advance(DAY * (365 * 2 + 200));
+    expect(session.state.states['AUT-002']!.owner).toBe('DEU');
+  }, 30000);
+
+  it('picks nothing without a book', () => {
+    expect(planAgendaPick(start(), undefined, 'DEU')).toBe('');
+  });
+
+  it('leaves a record that replays to the same game', () => {
+    const first = new GameSession(start(), rules, land);
+    first.aiCountries = ['DEU', 'SUN', 'POL'];
+    first.advance(DAY * 200);
+    const replay = new GameSession(start(), rules, land);
+    for (const command of first.commandHistory()) replay.schedule(command);
+    replay.advance(first.state.hour);
+    expect(replay.fingerprint()).toBe(first.fingerprint());
+  }, 30000);
+});
+
+describe('saves', () => {
+  it('keep Agenda progress, and old saves load with none', () => {
+    const session = new GameSession(start(), rules, land);
+    session.issue({ type: 'agenda.pick', country: 'POL', goal: 'pol_central_district' });
+    session.advance(DAY * 3);
+    const loaded = loadGame(saveGame(session.state));
+    expect(loaded.agendas['POL']!.daysDone).toBe(3);
+    const old = JSON.parse(saveGame(start()));
+    old.version = 10;
+    delete old.state.agendas;
+    old.state.version = 10;
+    const upgraded = loadGame(JSON.stringify(old));
+    expect(upgraded.version).toBe(STATE_VERSION);
+    expect(upgraded.agendas).toEqual({});
+  });
+});
+
+describe('the long run', () => {
+  // Thirty years with every country on its Agenda. The whole-world run to 2100 lives in the economy tests;
+  // Agendas add only a weekly pick and a daily step there, but this keeps their cost in view.
+  it('runs every country on its Agenda for thirty years quickly, and nothing grows without bound', () => {
+    const session = new GameSession(createInitialState({ seed: 3, countries: scenario.countries, states: scenario.states }), rules);
+    session.aiCountries = scenario.countries.map((c: { id: string }) => c.id);
+    const began = performance.now();
+    session.advance(365 * 30 * 24);
+    expect(performance.now() - began).toBeLessThan(30000);
+    // Everything the trees hold is bounded: done lists never outgrow their tree.
+    for (const [id, agenda] of Object.entries(session.state.agendas)) {
+      const size = (book.trees[book.countries[id] ?? 'generic']!).goals.length;
+      expect(agenda.done.length, id).toBeLessThanOrEqual(size);
+    }
+  }, 60000);
+});

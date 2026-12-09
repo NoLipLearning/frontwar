@@ -1,0 +1,323 @@
+{
+ "id": "generic",
+ "note": "FrontWar's own Agenda. Effects use the same units as the economy (resources in thousand tonnes a year). Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "gen_industrial_investment",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gen_construction_effort",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gen_industrial_investment"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gen_construction_effort",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gen_roads_and_rails",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gen_industrial_investment"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "gen_mineral_surveys",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gen_industrial_investment"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 100
+    },
+    {
+     "type": "resource",
+     "resource": "coal",
+     "amount": 500
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "gen_arms_factories",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gen_construction_effort",
+     "gen_roads_and_rails"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gen_production_drive",
+   "x": 1,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "gen_arms_factories"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gen_production_drive",
+     "days": 0
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "gen_army_reform",
+   "x": 4,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 600
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 30
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "gen_field_artillery",
+   "x": 4,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "gen_army_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 40
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "gen_offensive_doctrine",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gen_field_artillery"
+    ]
+   ],
+   "exclusive": [
+    "gen_defensive_doctrine"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gen_offensive_doctrine",
+     "days": 0
+    }
+   ],
+   "ai": 10
+  },
+  {
+   "id": "gen_defensive_doctrine",
+   "x": 5,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gen_field_artillery"
+    ]
+   ],
+   "exclusive": [
+    "gen_offensive_doctrine"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gen_defensive_doctrine",
+     "days": 0
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "gen_armour_trials",
+   "x": 4,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "gen_offensive_doctrine",
+     "gen_defensive_doctrine"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 30
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 60
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "gen_air_arm",
+   "x": 6,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 20
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "gen_bomber_arm",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gen_air_arm"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 10
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 10
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "gen_national_unity",
+   "x": 8,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gen_national_unity",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gen_merchant_fleet",
+   "x": 8,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "gen_national_unity"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 5
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "gen_war_footing",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gen_national_unity"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gen_war_footing",
+     "days": 0
+    }
+   ],
+   "ai": 60
+  }
+ ]
+}

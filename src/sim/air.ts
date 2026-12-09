@@ -1,5 +1,7 @@
 import type { LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { techBonus, withBonus } from './research';
+import { randomInt } from './rng';
 
 export type WingId = string;
 export type PlaneId = string;
@@ -30,6 +32,43 @@ export interface AirRules {
     supportMilliPer1000Points: number;
     maxSupportMilli: number;
   };
+  /** The atomic bomb: who can carry it and what it does. Without this block there are no atomic strikes. */
+  atomic?: AtomicRules;
+}
+
+export interface AtomicRules {
+  /** The equipment used up by each strike. */
+  equipment: string;
+  /** Aircraft types that can carry it. */
+  carriers: PlaneId[];
+  /** Aircraft a wing needs fit to fly before it can make a strike. */
+  minPlanes: number;
+  /** The highest chance, in thousandths, that enemy aircraft over the target stop the strike. */
+  maxInterceptMilli: number;
+  /** Part of the carrying wing's aircraft lost when the strike is stopped, in thousandths. */
+  interceptLossMilli: number;
+  /** Part of the target state's Workshops, Arsenals and aircraft based there destroyed, in thousandths. */
+  destroyMilli: number;
+  /** Levels of infrastructure and airfield lost. */
+  infrastructureLost: number;
+  airfieldLost: number;
+  /** Strength lost by every formation in the state, in thousandths. Their organisation is lost entirely. */
+  strengthLossMilli: number;
+  /** Part of the people of the target state killed, in thousandths. Absent = none. */
+  populationLostMilli?: number;
+  /** Strikes kept on record, newest last. */
+  maxRecord: number;
+}
+
+/** One atomic strike on record. */
+export interface AtomicStrikeRecord {
+  hour: number;
+  country: CountryId;
+  /** The country whose state was the target. */
+  victim: CountryId;
+  state: StateId;
+  /** False when enemy aircraft stopped it. */
+  hit: boolean;
 }
 
 /** An air wing: aircraft of one type flying from one airfield. */
@@ -135,15 +174,17 @@ export function wingsByTarget(state: GameState): Map<StateId, WingState[]> {
   return map;
 }
 
-export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>): AirPresence {
+/** Aircraft, air attack and support points of some countries' wings. With `state`, research bonuses count. */
+export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>, state?: GameState): AirPresence {
   const total: AirPresence = { planes: 0, airAttack: 0, support: 0 };
   for (const wing of wings) {
     if (!owners.includes(wing.owner)) continue;
     const rule = rules.planes[wing.type];
     if (!rule) continue;
     total.planes += wing.planes;
-    total.airAttack += wing.planes * rule.airAttack;
-    if (wing.mission === 'support') total.support += wing.planes * rule.support;
+    const bonus = (value: 'airAttack' | 'support') => (state ? techBonus(state, wing.owner, `air.${wing.type}.${value}`) + techBonus(state, wing.owner, `air.all.${value}`) : 0);
+    total.airAttack += withBonus(wing.planes * rule.airAttack, bonus('airAttack'));
+    if (wing.mission === 'support') total.support += withBonus(wing.planes * rule.support, bonus('support'));
   }
   return total;
 }
@@ -162,10 +203,10 @@ export interface AirSupport {
  * Air support for one side of a land battle in a state.
  * Support points raise strength; enemy air attack over the same state cuts that down in proportion.
  */
-export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | undefined, side: ReadonlyArray<CountryId>, enemy: ReadonlyArray<CountryId>): AirSupport {
+export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | undefined, side: ReadonlyArray<CountryId>, enemy: ReadonlyArray<CountryId>, state?: GameState): AirSupport {
   if (!wings) return { milli: 0, points: 0, shareMilli: MILLI };
-  const mine = presence(rules, wings, side);
-  const theirs = presence(rules, wings, enemy);
+  const mine = presence(rules, wings, side, state);
+  const theirs = presence(rules, wings, enemy, state);
   const shareMilli = theirs.airAttack === 0 ? MILLI : Math.floor((mine.airAttack * MILLI) / (mine.airAttack + theirs.airAttack));
   const raw = Math.floor((mine.support * rules.combat.supportMilliPer1000Points) / 1000);
   const milli = Math.min(rules.combat.maxSupportMilli, Math.floor((raw * shareMilli) / MILLI));
@@ -195,8 +236,8 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
     for (const country of owners) {
       const enemies = owners.filter((o) => atWarWith(state, country, o));
       if (enemies.length === 0) continue;
-      const mine = presence(rules, wings, [country]);
-      const theirs = presence(rules, wings, enemies);
+      const mine = presence(rules, wings, [country], state);
+      const theirs = presence(rules, wings, enemies, state);
       const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000)));
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }
@@ -207,7 +248,7 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
 
 /** The nearest airfield a country still holds, by state ID order, or '' when it has none. */
 function fallbackBase(state: GameState, country: CountryId): StateId {
-  for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country) return id;
+  for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country && !state.occupation[id]) return id;
   return '';
 }
 
@@ -224,7 +265,7 @@ export function dailyAir(state: GameState, land: LandData): void {
   if (ids.length === 0) return;
   for (const id of ids) {
     const wing = state.wings[id]!;
-    if (state.states[wing.base]?.owner === wing.owner) continue;
+    if (state.states[wing.base]?.owner === wing.owner && !state.occupation[wing.base]) continue;
     const refuge = fallbackBase(state, wing.owner);
     if (refuge === '') { delete state.wings[id]; continue; }
     wing.base = refuge;
@@ -262,4 +303,75 @@ export function dailyAir(state: GameState, land: LandData): void {
     wing.planes += add;
     stock[wing.type] = have - add;
   }
+}
+
+/** Why a wing cannot make an atomic strike on a state now, or '' when it can. */
+export function checkAtomicStrike(state: GameState, land: LandData, country: CountryId, wingId: WingId, target: StateId): string {
+  const atomic = land.air?.atomic;
+  if (!atomic) return 'There are no atomic weapons in this game';
+  const wing = state.wings[wingId];
+  if (!wing || wing.owner !== country) return 'No such air wing';
+  if (!atomic.carriers.includes(wing.type)) return 'This kind of aircraft cannot carry an atomic bomb';
+  if (wing.planes < atomic.minPlanes) return `The wing needs at least ${atomic.minPlanes} aircraft fit to fly`;
+  const victim = state.states[target]?.owner;
+  if (!victim || land.stateIndex[target] === undefined) return 'No such state';
+  if (victim === country || !atWarWith(state, country, victim)) return 'Only a state of a country you are at war with can be struck';
+  if (!withinKm(land, wing.base, target, land.air!.planes[wing.type]?.rangeKm ?? 0)) return 'That is out of range of the wing\'s airfield';
+  if ((state.countries[country]?.stockpile[atomic.equipment] ?? 0) < 1) return 'There is no atomic bomb in store';
+  return '';
+}
+
+/**
+ * The chance, in thousandths, that the enemy stops a strike: the enemy's share of the air attack
+ * over the target against the carrying wing's own, up to the rules' limit.
+ */
+export function atomicInterceptMilli(state: GameState, land: LandData, country: CountryId, wing: WingState, target: StateId): number {
+  const rules = land.air!;
+  const atomic = rules.atomic!;
+  const over = wingsByTarget(state).get(target) ?? [];
+  const enemies = [...new Set(over.map((w) => w.owner))].filter((o) => atWarWith(state, country, o)).sort();
+  const theirs = presence(rules, over, enemies, state).airAttack;
+  if (theirs === 0) return 0;
+  const mine = presence(rules, [wing], [country], state).airAttack;
+  return Math.min(atomic.maxInterceptMilli, Math.floor((theirs * MILLI) / (theirs + mine)));
+}
+
+/**
+ * Drops one atomic bomb. Check it first with `checkAtomicStrike`.
+ * The bomb is used up either way. If enemy aircraft over the target stop it, the wing loses aircraft.
+ * Otherwise the state loses part of its Workshops, Arsenals and aircraft, levels of infrastructure and airfield,
+ * and every formation there loses strength and all its organisation.
+ */
+export function atomicStrike(state: GameState, land: LandData, country: CountryId, wingId: WingId, target: StateId): boolean {
+  const atomic = land.air!.atomic!;
+  const wing = state.wings[wingId]!;
+  const stock = state.countries[country]!.stockpile;
+  stock[atomic.equipment] = (stock[atomic.equipment] ?? 0) - 1;
+  const region = state.states[target]!;
+  const victim = region.owner;
+  const chance = atomicInterceptMilli(state, land, country, wing, target);
+  const hit = chance === 0 || randomInt(state, MILLI) >= chance;
+  const cut = (n: number) => n - Math.floor((n * (MILLI - atomic.destroyMilli)) / MILLI);
+  if (!hit) {
+    wing.planes -= Math.min(wing.planes, Math.max(1, Math.floor((wing.planes * atomic.interceptLossMilli) / MILLI)));
+  } else {
+    region.workshops -= cut(region.workshops);
+    region.arsenals -= cut(region.arsenals);
+    region.infrastructure = Math.max(0, region.infrastructure - atomic.infrastructureLost);
+    region.population -= Math.floor((region.population * (atomic.populationLostMilli ?? 0)) / MILLI);
+    if (state.airfields[target] !== undefined) state.airfields[target] = Math.max(0, state.airfields[target]! - atomic.airfieldLost);
+    for (const id of sortedIds(state.wings)) {
+      const based = state.wings[id]!;
+      if (based.base === target) based.planes -= cut(based.planes);
+    }
+    for (const id of sortedIds(state.units)) {
+      const unit = state.units[id]!;
+      if (land.state[unit.province] !== target) continue;
+      unit.strengthMilli = Math.floor((unit.strengthMilli * (MILLI - atomic.strengthLossMilli)) / MILLI);
+      unit.organisationMilli = 0;
+    }
+  }
+  state.atomicStrikes.push({ hour: state.hour, country, victim, state: target, hit });
+  if (state.atomicStrikes.length > atomic.maxRecord) state.atomicStrikes.splice(0, state.atomicStrikes.length - atomic.maxRecord);
+  return hit;
 }

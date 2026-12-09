@@ -1,0 +1,305 @@
+import { HOURS_PER_DAY, hourOfYearStart } from './calendar';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+
+/**
+ * Research: a country works on a few technologies at a time, one per research slot.
+ * Finished technologies add bonuses (better whole-item equipment, faster industry,
+ * doctrines). The bonuses are summed into `research.bonus` whenever a technology
+ * finishes, so the rules that use them only look a number up.
+ */
+
+/** One technology, from data/rules/research.json. */
+export interface TechRule {
+  id: string;
+  branch: string;
+  /** The year it was first fielded. Working on it earlier costs more time, later less. */
+  year: number;
+  /** Days of one research slot at normal speed. */
+  days: number;
+  /** Every one of these must be finished first. */
+  requires: string[];
+  /** Mutually exclusive paths: once a country takes one path of a group, the others close. */
+  path?: { group: string; name: string };
+  /** A new generation of a whole equipment type. No part designers. */
+  model?: { family: string; generation: number };
+  /** Bonuses, in thousandths (research.slots in whole slots). */
+  effects: Record<string, number>;
+}
+
+export interface ResearchRules {
+  slots: { base: number; byFactories: { factories: number; slots: number }[]; max: number };
+  aheadPerYearMilli: number;
+  aheadMaxMilli: number;
+  behindPerYearMilli: number;
+  behindMaxMilli: number;
+  branches: string[];
+  techs: TechRule[];
+  start: { all: string[]; countries: Record<CountryId, string[]> };
+  ai: { branchOrder: string[]; paths: Record<CountryId, Record<string, string>>; priority?: Record<CountryId, string[]> };
+}
+
+export interface ResearchProject {
+  tech: string;
+  /** Work done, in thousandths of a slot-day. */
+  progressMilli: number;
+}
+
+export interface CountryResearch {
+  /** What the slots are working on, one entry per busy slot. */
+  active: ResearchProject[];
+  /** Finished technologies, sorted. */
+  done: string[];
+  /** Work kept from technologies taken out of a slot. At most one entry per technology, so it is bounded. */
+  partial: Record<string, number>;
+  /** All finished technologies' effects added up, by effect key. Rebuilt whenever one finishes. */
+  bonus: Record<string, number>;
+}
+
+export function emptyResearch(): CountryResearch {
+  return { active: [], done: [], partial: {}, bonus: {} };
+}
+
+const DAYS_PER_YEAR = 365;
+
+const indexes = new WeakMap<ResearchRules, Map<string, TechRule>>();
+
+/** Technologies by ID. Built once per rules object; derived from the rules only, so it cannot affect determinism. */
+export function techIndex(rules: ResearchRules): Map<string, TechRule> {
+  let index = indexes.get(rules);
+  if (!index) {
+    index = new Map(rules.techs.map((t) => [t.id, t]));
+    indexes.set(rules, index);
+  }
+  return index;
+}
+
+/** A research bonus a country has, in thousandths (0 when none). Cheap: one lookup. */
+export function techBonus(state: GameState, country: CountryId, key: string): number {
+  return state.countries[country]?.research?.bonus[key] ?? 0;
+}
+
+/** Scales a value by a bonus in thousandths: 100 means +10%. Never below zero. */
+export function withBonus(value: number, bonusMilli: number): number {
+  return Math.max(0, Math.floor((value * (MILLI + bonusMilli)) / MILLI));
+}
+
+/** Adds up the effects of every finished technology. */
+export function researchBonus(rules: ResearchRules, done: ReadonlyArray<string>): Record<string, number> {
+  const index = techIndex(rules);
+  const bonus: Record<string, number> = {};
+  for (const id of done) {
+    const tech = index.get(id);
+    if (!tech) continue;
+    for (const key of Object.keys(tech.effects).sort()) bonus[key] = (bonus[key] ?? 0) + tech.effects[key]!;
+  }
+  return bonus;
+}
+
+/** Workshops and Arsenals of every country, in one pass. A sum, so order does not matter. */
+export function factoryTotals(state: GameState): Record<CountryId, number> {
+  const totals: Record<CountryId, number> = {};
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    totals[s.owner] = (totals[s.owner] ?? 0) + s.workshops + s.arsenals;
+  }
+  return totals;
+}
+
+/** How many research slots a country has, and why. */
+export interface SlotBreakdown {
+  base: number;
+  /** Slots from the size of industry, on top of the base. */
+  fromIndustry: number;
+  factories: number;
+  /** Factories needed for the next slot, or 0 when industry gives no more. */
+  nextAt: number;
+  fromResearch: number;
+  total: number;
+}
+
+export function researchSlots(state: GameState, rules: ResearchRules, country: CountryId, totals?: Record<CountryId, number>): SlotBreakdown {
+  const factories = (totals ?? factoryTotals(state))[country] ?? 0;
+  let industry = rules.slots.base;
+  let nextAt = 0;
+  for (const step of rules.slots.byFactories) {
+    if (factories >= step.factories) industry = Math.max(industry, step.slots);
+    else if (nextAt === 0) nextAt = step.factories;
+  }
+  const fromResearch = techBonus(state, country, 'research.slots');
+  const total = Math.max(1, Math.min(rules.slots.max, industry + fromResearch));
+  return { base: rules.slots.base, fromIndustry: industry - rules.slots.base, factories, nextAt, fromResearch, total };
+}
+
+export type TechStatus = 'done' | 'active' | 'available' | 'locked' | 'closed';
+
+/** Whether a country can work on a technology. `closed` means another path of its group was taken. */
+export function techStatus(state: GameState, rules: ResearchRules, country: CountryId, id: string): TechStatus {
+  const research = state.countries[country]?.research;
+  const tech = techIndex(rules).get(id);
+  if (!research || !tech) return 'locked';
+  if (research.done.includes(id)) return 'done';
+  if (research.active.some((p) => p.tech === id)) return 'active';
+  if (tech.path && pathTaken(rules, research, tech.path.group, tech.path.name)) return 'closed';
+  return tech.requires.every((r) => research.done.includes(r)) ? 'available' : 'locked';
+}
+
+/** True when the country has finished or is working on a technology of another path in the group. */
+function pathTaken(rules: ResearchRules, research: CountryResearch, group: string, name: string): boolean {
+  const index = techIndex(rules);
+  const other = (id: string) => {
+    const p = index.get(id)?.path;
+    return !!p && p.group === group && p.name !== name;
+  };
+  return research.done.some(other) || research.active.some((p) => other(p.tech));
+}
+
+/** The path a country has taken in a group, or '' when none yet. */
+export function chosenPath(state: GameState, rules: ResearchRules, country: CountryId, group: string): string {
+  const research = state.countries[country]?.research;
+  if (!research) return '';
+  const index = techIndex(rules);
+  for (const id of [...research.done, ...research.active.map((p) => p.tech)]) {
+    const p = index.get(id)?.path;
+    if (p && p.group === group) return p.name;
+  }
+  return '';
+}
+
+/** What the date does to a technology's cost, and the day's work it gets. */
+export interface ResearchPace {
+  /** Extra time for working ahead of the year, in thousandths. */
+  aheadMilli: number;
+  /** Time saved for working behind the year, in thousandths. */
+  behindMilli: number;
+  /** Research speed from finished technologies, in thousandths. */
+  speedMilli: number;
+  /** Work done per day, in thousandths of a slot-day. */
+  dailyMilli: number;
+  costMilli: number;
+}
+
+export function researchPace(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, hour = state.hour): ResearchPace {
+  const days = Math.floor((hourOfYearStart(tech.year) - hour) / HOURS_PER_DAY);
+  const aheadMilli = days > 0 ? Math.min(rules.aheadMaxMilli, Math.floor((days * rules.aheadPerYearMilli) / DAYS_PER_YEAR)) : 0;
+  const behindMilli = days < 0 ? Math.min(rules.behindMaxMilli, Math.floor((-days * rules.behindPerYearMilli) / DAYS_PER_YEAR)) : 0;
+  const speedMilli = techBonus(state, country, 'research.speed');
+  const timeMilli = Math.max(1, MILLI + aheadMilli - behindMilli);
+  const dailyMilli = Math.max(1, Math.floor((MILLI * (MILLI + speedMilli)) / timeMilli));
+  return { aheadMilli, behindMilli, speedMilli, dailyMilli, costMilli: tech.days * MILLI };
+}
+
+/** Whole days left on a project at today's pace. */
+export function daysToFinish(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, progressMilli: number): number {
+  const pace = researchPace(state, rules, country, tech);
+  return Math.ceil(Math.max(0, pace.costMilli - progressMilli) / pace.dailyMilli);
+}
+
+/** The newest generation of an equipment family a country has, or 0 when it has none on record. */
+export function modelGeneration(state: GameState, rules: ResearchRules, country: CountryId, family: string): number {
+  const research = state.countries[country]?.research;
+  if (!research) return 0;
+  const index = techIndex(rules);
+  let best = 0;
+  for (const id of research.done) {
+    const model = index.get(id)?.model;
+    if (model && model.family === family && model.generation > best) best = model.generation;
+  }
+  return best;
+}
+
+function finish(rules: ResearchRules, research: CountryResearch, id: string): void {
+  if (!research.done.includes(id)) {
+    research.done.push(id);
+    research.done.sort();
+  }
+  delete research.partial[id];
+  research.bonus = researchBonus(rules, research.done);
+}
+
+/** Gives every country what it knew on 1 January 1936. Call once, on a new game. */
+export function grantStartingResearch(state: GameState, rules: ResearchRules): void {
+  const index = techIndex(rules);
+  for (const id of sortedIds(state.countries)) {
+    const research = state.countries[id]!.research;
+    for (const tech of [...rules.start.all, ...(rules.start.countries[id] ?? [])]) {
+      if (!index.has(tech)) throw new Error(`Starting technology ${tech} of ${id} is not in the research rules`);
+      if (!research.done.includes(tech)) research.done.push(tech);
+    }
+    research.done.sort();
+    research.bonus = researchBonus(rules, research.done);
+  }
+}
+
+/** Puts a technology in a slot. Work done on it earlier is picked up again. The project it replaces keeps its work. */
+export function startResearch(state: GameState, rules: ResearchRules, country: CountryId, tech: string, slot: number): void {
+  const research = state.countries[country]!.research;
+  const project: ResearchProject = { tech, progressMilli: research.partial[tech] ?? 0 };
+  delete research.partial[tech];
+  const old = research.active[slot];
+  if (old) {
+    if (old.progressMilli > 0) research.partial[old.tech] = old.progressMilli;
+    research.active[slot] = project;
+  } else {
+    research.active.push(project);
+  }
+}
+
+/** Takes a technology out of its slot, keeping the work done. */
+export function stopResearch(state: GameState, country: CountryId, tech: string): void {
+  const research = state.countries[country]!.research;
+  const i = research.active.findIndex((p) => p.tech === tech);
+  if (i < 0) return;
+  const [old] = research.active.splice(i, 1);
+  if (old!.progressMilli > 0) research.partial[old!.tech] = old!.progressMilli;
+}
+
+/** One day of research for every country. */
+export function dailyResearch(state: GameState, rules: ResearchRules, ids: string[] = sortedIds(state.countries)): void {
+  let totals: Record<CountryId, number> | undefined;
+  for (const id of ids) {
+    const research = state.countries[id]!.research;
+    if (research.active.length === 0) continue;
+    totals ??= factoryTotals(state);
+    // A country that has lost industry loses slots: the last projects wait, keeping their work.
+    const slots = researchSlots(state, rules, id, totals).total;
+    while (research.active.length > slots) {
+      const old = research.active.pop()!;
+      if (old.progressMilli > 0) research.partial[old.tech] = old.progressMilli;
+    }
+    const index = techIndex(rules);
+    const finished: string[] = [];
+    for (const project of research.active) {
+      const tech = index.get(project.tech);
+      if (!tech) continue;
+      const pace = researchPace(state, rules, id, tech);
+      project.progressMilli += pace.dailyMilli;
+      if (project.progressMilli >= pace.costMilli) finished.push(project.tech);
+    }
+    if (finished.length === 0) continue;
+    research.active = research.active.filter((p) => !finished.includes(p.tech));
+    for (const tech of finished) finish(rules, research, tech);
+  }
+}
+
+/** Technologies a country could start now, in the order the computer prefers them. One pass over the tree. */
+export function availableTechs(state: GameState, rules: ResearchRules, country: CountryId): TechRule[] {
+  const research = state.countries[country]?.research;
+  if (!research) return [];
+  const index = techIndex(rules);
+  const known = new Set(research.done);
+  for (const p of research.active) known.add(p.tech);
+  const finished = new Set(research.done);
+  // The path taken in each group, from finished and active technologies.
+  const taken = new Map<string, string>();
+  for (const id of known) {
+    const p = index.get(id)?.path;
+    if (p && !taken.has(p.group)) taken.set(p.group, p.name);
+  }
+  const branchRank = (b: string) => {
+    const i = rules.ai.branchOrder.indexOf(b);
+    return i < 0 ? rules.ai.branchOrder.length : i;
+  };
+  return rules.techs
+    .filter((t) => !known.has(t.id) && (!t.path || (taken.get(t.path.group) ?? t.path.name) === t.path.name) && t.requires.every((r) => finished.has(r)))
+    .sort((a, b) => a.year - b.year || branchRank(a.branch) - branchRank(b.branch) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
