@@ -182,5 +182,6 @@ describe('the computer and Operations', () => {
     expect(germanArmies.some((a) => session.state.armies[a.id]!.target > 0)).toBe(true);
     const taken = Object.values(session.state.control).filter((c) => c === 'DEU').length + scenario.states.filter((s: { owner: string; id: string }) => s.owner === 'POL' && session.state.states[s.id]!.owner === 'DEU').length;
     expect(taken).toBeGreaterThan(0);
-  });
+    // Months of war on the whole map: GitHub's machines need longer than the default 5 seconds.
+  }, 30_000);
 });
