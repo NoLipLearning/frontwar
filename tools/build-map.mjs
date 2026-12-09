@@ -3,7 +3,7 @@
 //   node tools/build-map.mjs
 //
 // Outputs:
-//   public/map/provinces.png  every pixel's province ID, encoded in the red and green channels
+//   public/map/provinces.png  every pixel's province ID in the red and green channels, rivers in blue
 //   public/map/world.json     countries, states, provinces, and which provinces touch
 //
 // Pipeline: regional boundaries are rasterised to a grid, small regions are merged into
@@ -128,6 +128,12 @@ async function main() {
   regions.forEach((f, i) => {
     for (const rings of polygonsOf(f.geometry)) fillPolygon(regionAt, rings, i + 1);
   });
+
+  // 1b. Large lakes become water. They are remembered so their shores do not count as sea coast.
+  const lakeAt = new Uint8Array(W * H);
+  const lakes = (await fetchCached('ne_10m_lakes.geojson')).features.filter((f) => f.geometry && f.properties.scalerank <= 1);
+  for (const f of lakes) for (const rings of polygonsOf(f.geometry)) fillPolygon(lakeAt, rings, 1);
+  for (let i = 0; i < W * H; i++) if (lakeAt[i]) regionAt[i] = 0;
 
   // 2. Measure regions.
   const n = regions.length + 1;
@@ -293,8 +299,9 @@ async function main() {
     const down = y + 1 < H ? provinceAt[(y + 1) * W + x] : a;
     for (const b of [right, down]) {
       if (a === b) continue;
-      if (a === 0) provinces[b - 1].coastal = true;
-      else if (b === 0) provinces[a - 1].coastal = true;
+      const lake = lakeAt[y * W + x] || lakeAt[y * W + ((x + 1) % W)] || (y + 1 < H && lakeAt[(y + 1) * W + x]);
+      if (a === 0) { if (!lake) provinces[b - 1].coastal = true; }
+      else if (b === 0) { if (!lake) provinces[a - 1].coastal = true; }
       else pairs.add(a < b ? a * 65536 + b : b * 65536 + a);
     }
   }
@@ -304,6 +311,64 @@ async function main() {
   }
   for (const p of provinces) p.neighbours.sort((a, b) => a - b);
 
+  // 6b. Terrain. Physical regions are painted onto the grid, later layers over earlier ones,
+  // and each province takes the terrain that covers most of it.
+  const TERRAINS = ['plains', 'hills', 'desert', 'tundra', 'marsh', 'mountain', 'ice', 'urban'];
+  const CLASS_TERRAIN = {
+    Plateau: 'hills', Foothills: 'hills', Desert: 'desert', Tundra: 'tundra', Wetlands: 'marsh', Delta: 'marsh', 'Range/mtn': 'mountain',
+  };
+  const terrainAt = new Uint8Array(W * H);
+  const physical = (await fetchCached('ne_10m_geography_regions_polys.geojson')).features.filter((f) => f.geometry);
+  for (const terrain of ['hills', 'desert', 'tundra', 'marsh', 'mountain']) {
+    for (const f of physical) {
+      if (CLASS_TERRAIN[f.properties.FEATURECLA] !== terrain) continue;
+      for (const rings of polygonsOf(f.geometry)) fillPolygon(terrainAt, rings, TERRAINS.indexOf(terrain));
+    }
+  }
+  for (const f of (await fetchCached('ne_10m_glaciated_areas.geojson')).features) {
+    for (const rings of polygonsOf(f.geometry)) fillPolygon(terrainAt, rings, TERRAINS.indexOf('ice'));
+  }
+  const urbanAt = new Uint8Array(W * H);
+  for (const f of (await fetchCached('ne_10m_urban_areas.geojson')).features) {
+    for (const rings of polygonsOf(f.geometry)) fillPolygon(urbanAt, rings, 1);
+  }
+  const tally = provinces.map(() => new Float64Array(TERRAINS.length));
+  const urbanCount = new Float64Array(provinces.length);
+  for (let i = 0; i < W * H; i++) {
+    const id = provinceAt[i];
+    if (!id) continue;
+    tally[id - 1][terrainAt[i]]++;
+    if (urbanAt[i]) urbanCount[id - 1]++;
+  }
+  provinces.forEach((p, i) => {
+    const counts = tally[i];
+    let best = 0;
+    for (let t = 1; t < TERRAINS.length; t++) if (counts[t] > counts[best]) best = t;
+    // Built-up land wins when it covers three tenths of the province, whatever lies under it.
+    p.terrain = urbanCount[i] >= p.area * 0.3 ? 'urban' : TERRAINS[best];
+  });
+
+  // 6c. Rivers, drawn into the blue channel of the map image: 255 for great rivers, 128 for others.
+  const riverAt = new Uint8Array(W * H);
+  const rivers = (await fetchCached('ne_10m_rivers_lake_centerlines.geojson')).features.filter((f) => f.geometry && f.properties.scalerank <= 7);
+  for (const f of rivers) {
+    const value = f.properties.scalerank <= 3 ? 255 : 128;
+    const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const line of lines) {
+      for (let i = 0; i + 1 < line.length; i++) {
+        const x0 = projX(line[i][0]), y0 = projY(line[i][1]), x1 = projX(line[i + 1][0]), y1 = projY(line[i + 1][1]);
+        if (Math.abs(x1 - x0) > W / 2) continue; // crosses the edge of the map
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2));
+        for (let k = 0; k <= steps; k++) {
+          const x = Math.floor(x0 + ((x1 - x0) * k) / steps), y = Math.floor(y0 + ((y1 - y0) * k) / steps);
+          if (x < 0 || x >= W || y < 0 || y >= H) continue;
+          const at = y * W + x;
+          if (provinceAt[at] && riverAt[at] < value) riverAt[at] = value;
+        }
+      }
+    }
+  }
+
   // 7. Write the outputs.
   const countryIds = [...new Set(states.map((s) => s.country))].sort();
   const countries = countryIds.map((id) => ({ id, name: countryNames.get(id) ?? id, colour: colourFor(id) }));
@@ -312,7 +377,7 @@ async function main() {
   for (let i = 0; i < W * H; i++) {
     png.data[i * 4] = provinceAt[i] & 255;
     png.data[i * 4 + 1] = provinceAt[i] >> 8;
-    png.data[i * 4 + 2] = 0;
+    png.data[i * 4 + 2] = riverAt[i];
     png.data[i * 4 + 3] = 255;
   }
   await new Promise((resolve, reject) => png.pack().pipe(createWriteStream(join(OUT, 'provinces.png'))).on('finish', resolve).on('error', reject));

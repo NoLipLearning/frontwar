@@ -5,6 +5,10 @@
 export type ProvinceId = number;
 export type StateId = string;
 
+/** Kinds of ground. Combat and movement rules will read these from data. */
+export const TERRAINS = ['plains', 'hills', 'mountain', 'desert', 'tundra', 'marsh', 'ice', 'urban'] as const;
+export type Terrain = (typeof TERRAINS)[number];
+
 export interface WorldCountry {
   id: string;
   name: string;
@@ -26,7 +30,9 @@ export interface WorldProvince {
   y: number;
   /** Size in map grid cells. */
   area: number;
+  /** True when the province touches the sea. Lake shores do not count. */
   coastal: boolean;
+  terrain: Terrain;
   neighbours: ProvinceId[];
 }
 
@@ -67,6 +73,7 @@ export function validateWorld(world: WorldMap): string[] {
     if (province.x < 0 || province.x >= world.width || province.y < 0 || province.y >= world.height) {
       problems.push(`Province ${province.id} has its centre off the map`);
     }
+    if (!TERRAINS.includes(province.terrain)) problems.push(`Province ${province.id} has unknown terrain ${String(province.terrain)}`);
     if (province.area <= 0) problems.push(`Province ${province.id} has no area`);
   });
   for (const state of world.states) {

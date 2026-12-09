@@ -1,6 +1,20 @@
 import type { LoadedWorld } from './loadWorld';
 
-export type MapMode = 'political' | 'states' | 'provinces';
+import type { Terrain } from '../../sim';
+
+export type MapMode = 'political' | 'terrain' | 'states' | 'provinces';
+
+/** Map colours for each kind of ground. */
+export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
+  plains: [142, 163, 104],
+  hills: [163, 150, 104],
+  mountain: [122, 108, 96],
+  desert: [214, 190, 132],
+  tundra: [150, 160, 150],
+  marsh: [92, 128, 116],
+  ice: [226, 232, 236],
+  urban: [176, 120, 110],
+};
 
 export interface MapView {
   /** Map grid position at the centre of the screen. */
@@ -24,6 +38,7 @@ precision highp float;
 precision highp int;
 precision highp usampler2D;
 uniform usampler2D u_ids;
+uniform sampler2D u_rivers;
 uniform sampler2D u_palette;
 uniform vec2 u_res;
 uniform vec2 u_centre;
@@ -88,6 +103,13 @@ void main() {
     if (id == u_hover) colour = mix(colour, vec3(1.0), 0.14);
     if (id == u_selected) colour = mix(colour, vec3(1.0, 0.93, 0.70), 0.32);
   }
+  if (id != 0) {
+    ivec2 q = ivec2(floor(p));
+    q.x = ((q.x % u_size.x) + u_size.x) % u_size.x;
+    float river = (q.y >= 0 && q.y < u_size.y) ? texelFetch(u_rivers, q, 0).r : 0.0;
+    float show = river > 0.9 ? smoothstep(0.35, 0.7, zoom) : river > 0.3 ? smoothstep(0.9, 1.6, zoom) : 0.0;
+    colour = mix(colour, vec3(0.150, 0.250, 0.330), show * 0.85);
+  }
   if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.75);
   if (selEdge) colour = vec3(0.98, 0.80, 0.36);
   outColour = vec4(colour, 1.0);
@@ -113,7 +135,7 @@ export class MapRenderer {
 
     this.program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(this.program);
-    for (const name of ['u_ids', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover']) {
+    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover']) {
       this.uniforms[name] = gl.getUniformLocation(this.program, name);
     }
 
@@ -129,6 +151,12 @@ export class MapRenderer {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16UI, world.width, world.height, 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, ids);
     nearest(gl);
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, world.width, world.height, 0, gl.RED, gl.UNSIGNED_BYTE, data.rivers);
+    nearest(gl);
+    gl.uniform1i(this.uniforms.u_rivers!, 2);
 
     gl.activeTexture(gl.TEXTURE1);
     this.paletteTexture = gl.createTexture()!;
@@ -149,15 +177,16 @@ export class MapRenderer {
       const id = province.id;
       const s = stateIndexOf[id]!;
       const c = countryIndexOf[id]!;
-      const [r, g, b] = world.countries[c]!.colour;
+      const [r, g, b] = mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : world.countries[c]!.colour;
       // Vary the country's colour a little per state or province so they can be told apart.
       let shade = 1;
       if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
       if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
       const o = id * 4;
-      pal[o] = soften(r * shade);
-      pal[o + 1] = soften(g * shade);
-      pal[o + 2] = soften(b * shade);
+      const tone = mode === 'terrain' ? (v: number) => v : soften;
+      pal[o] = tone(r * shade);
+      pal[o + 1] = tone(g * shade);
+      pal[o + 2] = tone(b * shade);
       pal[o + 3] = 255;
       const m = (PALETTE_WIDTH + id) * 4;
       pal[m] = s & 255;

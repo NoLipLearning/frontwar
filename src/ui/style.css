@@ -67,3 +67,6 @@ code { color: var(--accent); font-size: 0.95rem; }
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
   background: var(--accent); color: #1a1408; padding: 8px 16px; border-radius: 4px; font-weight: 600;
 }
+.legend { position: absolute; right: 64px; bottom: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 0.85rem; }
+.legend-row { display: flex; align-items: center; gap: 8px; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.4); }
