@@ -54,6 +54,7 @@ export function useGame() {
   if (sessionRef.current === null) sessionRef.current = new GameSession(newState(null), RULES);
   const scenarioRef = useRef<Scenario | null>(null);
   const landRef = useRef<LandData | undefined>(undefined);
+  const playerRef = useRef('');
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -117,6 +118,11 @@ export function useGame() {
     redraw();
   }, []);
 
+  /** Tells the game which country the person is playing. The computer moves the armies of all the others. */
+  const setPlayer = useCallback((player: string) => {
+    playerRef.current = player;
+  }, []);
+
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
     landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES);
@@ -127,5 +133,7 @@ export function useGame() {
   const fingerprint = useCallback(() => sessionRef.current!.fingerprint(), []);
 
   const session = sessionRef.current;
-  return { state: session.state, land: session.land, setWorld, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
+  // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
+  session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
+  return { state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
 }

@@ -190,7 +190,7 @@ export const en = {
   'war.atWar': 'At war with {name}',
   'war.declared': 'War declared on {name}',
   'war.peaceMade': 'Peace made with {name}',
-  'war.why': 'For now war is declared at once and has no cost. Justifications, Alarm and allies arrive with politics.',
+  'war.why': 'For now war is declared at once and has no cost. Justifications, Alarm and allies arrive with politics. The computer commands the armies of every country you are not playing.',
   'province.occupied': 'Occupied by',
   'army.noRoute': 'No route. Formations can enter their own ground and the ground of countries they are at war with.',
   'debug.country': 'Country',
