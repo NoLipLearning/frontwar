@@ -106,3 +106,19 @@ describe('fuel', () => {
     expect(power()).toBeLessThan(full);
   });
 });
+
+describe('equipment', () => {
+  it('starts 1936 with a reserve in store, and shows stock, use and what is missing', async () => {
+    const { equipmentLedger } = await import('../src/sim');
+    const session = new GameSession(start(), rules, land);
+    const kit = equipmentLedger(session.state, rules, land, 'DEU').find((e) => e.equipment === 'infantry_kit')!;
+    expect(kit.stock).toBeGreaterThan(0);
+    expect(kit.inUse).toBeGreaterThan(kit.stock);
+    expect(kit.missing).toBe(0);
+    const unit = Object.values(session.state.units).find((u) => u.owner === 'DEU' && u.formation === 'infantry')!;
+    unit.strengthMilli = 500;
+    const after = equipmentLedger(session.state, rules, land, 'DEU').find((e) => e.equipment === 'infantry_kit')!;
+    expect(after.missing).toBe(land.rules.formations.infantry!.equipment.infantry_kit! / 2);
+    expect(after.inUse).toBe(kit.inUse - after.missing);
+  });
+});

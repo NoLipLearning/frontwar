@@ -16,3 +16,4 @@ export * from './air';
 export * from './operations';
 export * from './events';
 export * from './trade';
+export * from './equipment';

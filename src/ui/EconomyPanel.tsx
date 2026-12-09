@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { MILLI, bestSeller, dealWorkshops, shipyardCount, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { fleetStatus, shipList } from './NavyPanel';
@@ -34,7 +34,7 @@ const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximum
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
 export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, armies }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'armies' | 'navy' | 'air'>('construction');
+  const [tab, setTab] = useState<'construction' | 'production' | 'equipment' | 'resources' | 'armies' | 'navy' | 'air'>('construction');
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
@@ -60,13 +60,34 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
         </select>
       </label>
       <div className="tabs" role="tablist">
-        {(['construction', 'production', 'resources', 'armies', 'navy', 'air'] as const).map((id) => (
+        {(['construction', 'production', 'equipment', 'resources', 'armies', 'navy', 'air'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             {t(`tab.${id}`)}
           </button>
         ))}
       </div>
       {tab === 'armies' && armies}
+      {tab === 'equipment' && (
+        <>
+          <table className="resources" data-testid="equipment">
+            <thead>
+              <tr><th>{t('equipment.kind')}</th><th className="num">{t('equipment.stock')}</th><th className="num">{t('equipment.made')}</th><th className="num">{t('equipment.inUse')}</th><th className="num">{t('equipment.missing')}</th></tr>
+            </thead>
+            <tbody>
+              {equipmentLedger(state, RULES, land, player).map((e) => (
+                <tr key={e.equipment} data-testid={`equipment-${e.equipment}`} title={t('equipment.why', { arsenals: e.arsenals, shortfall: e.shortfall.toLocaleString('en') })}>
+                  <td>{equipmentName(e.equipment)}</td>
+                  <td className="num">{e.stock.toLocaleString('en')}</td>
+                  <td className="num">{(e.madeDailyMilli / MILLI).toFixed(2)}</td>
+                  <td className="num">{e.inUse.toLocaleString('en')}</td>
+                  <td className={`num ${e.shortfall > 0 ? 'bad' : e.missing > 0 ? '' : 'good'}`}>{e.missing.toLocaleString('en')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint">{t('equipment.note')}</p>
+        </>
+      )}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && RULES.trade && (
         <div data-testid="shipyards">
