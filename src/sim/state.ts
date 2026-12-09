@@ -4,9 +4,9 @@
  * All quantities are whole numbers (rule 6). Fractions are stored in thousandths.
  */
 
-import type { ConstructionProject } from './economy';
+import type { ConstructionProject, EquipmentId, ProductionLine } from './economy';
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -21,6 +21,10 @@ export interface CountryState {
   mandateMilli: number;
   /** Building sites, worked on in this order. Capped by the economy rules. */
   construction: ConstructionProject[];
+  /** Production lines. Capped by the economy rules. */
+  production: ProductionLine[];
+  /** Finished equipment in store, by kind. */
+  stockpile: Record<EquipmentId, number>;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -28,9 +32,10 @@ export interface RegionState {
   id: StateId;
   owner: CountryId;
   workshops: number;
+  arsenals: number;
   /** Roads and railways, level 0 to 5. */
   infrastructure: number;
-  /** How many Workshops the state has room for. */
+  /** How many Workshops and Arsenals together the state has room for. */
   slots: number;
 }
 
@@ -50,18 +55,18 @@ export interface GameState {
 export interface NewGameOptions {
   seed: number;
   countries: ReadonlyArray<{ id: CountryId; name: string }>;
-  states?: ReadonlyArray<RegionState>;
+  states?: ReadonlyArray<Omit<RegionState, 'arsenals'> & { arsenals?: number }>;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [] };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {} };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
-    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, infrastructure: s.infrastructure, slots: s.slots };
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots };
   }
   return {
     version: STATE_VERSION,

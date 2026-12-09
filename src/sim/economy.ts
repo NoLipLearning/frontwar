@@ -1,7 +1,7 @@
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 
-/** Things that can be built in a state. Arsenals and Shipyards arrive with production lines. */
-export const BUILDINGS = ['workshop', 'infrastructure'] as const;
+/** Things that can be built in a state. Shipyards arrive with the navy. */
+export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure'] as const;
 export type Building = (typeof BUILDINGS)[number];
 
 /** Balance numbers, loaded from data/rules/economy.json. */
@@ -15,6 +15,27 @@ export interface EconomyRules {
   /** Extra construction speed per infrastructure level in the state, in thousandths. */
   infrastructureSpeedBonusMilli: number;
   buildings: Record<Building, { costMilli: number; usesSlot: boolean; maxLevel: number }>;
+  /** Production work one Arsenal does per day at full efficiency, in thousandths. */
+  arsenalOutputDailyMilli: number;
+  maxProductionLines: number;
+  /** A new line, or Arsenals new to a line, start at this efficiency (thousandths). */
+  lineEfficiencyStartMilli: number;
+  lineEfficiencyCapMilli: number;
+  /** Each day a line closes this share (thousandths) of its gap to the cap. */
+  lineEfficiencyGainMilli: number;
+  /** What can be produced, and the work one item takes, in thousandths. */
+  equipment: Record<EquipmentId, { costMilli: number }>;
+}
+
+export type EquipmentId = string;
+
+/** Arsenals making one kind of equipment. They get better at it the longer they keep at it. */
+export interface ProductionLine {
+  equipment: EquipmentId;
+  arsenals: number;
+  efficiencyMilli: number;
+  /** Work done towards the next item, in thousandths. */
+  progressMilli: number;
 }
 
 export interface ConstructionProject {
@@ -106,7 +127,7 @@ export function queuedCount(state: GameState, stateId: StateId, building: Buildi
 export function freeSlots(state: GameState, stateId: StateId): number {
   const s = state.states[stateId];
   if (!s) return 0;
-  return s.slots - s.workshops - queuedCount(state, stateId, 'workshop');
+  return s.slots - s.workshops - s.arsenals - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal');
 }
 
 /** Runs one day of construction for every country. */
@@ -128,10 +149,106 @@ export function dailyConstruction(state: GameState, rules: EconomyRules): void {
         unfinished.push(project);
       } else if (project.building === 'workshop') {
         target.workshops += 1;
+      } else if (project.building === 'arsenal') {
+        target.arsenals += 1;
       } else {
         target.infrastructure += 1;
       }
     });
     country.construction = unfinished;
+  }
+}
+
+/** Arsenals of every country, counted in one pass. Order does not matter for a sum. */
+export function arsenalTotals(state: GameState): Record<CountryId, number> {
+  const totals: Record<CountryId, number> = {};
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    totals[s.owner] = (totals[s.owner] ?? 0) + s.arsenals;
+  }
+  return totals;
+}
+
+export interface LedgerLine {
+  equipment: EquipmentId;
+  arsenals: number;
+  efficiencyMilli: number;
+  /** Work done per day, in thousandths. */
+  dailyMilli: number;
+  /** Items finished per day, in thousandths of an item. */
+  itemsDailyMilli: number;
+  costMilli: number;
+  stock: number;
+}
+
+/** Where a country's Arsenals go and what they turn out, with the figures behind each number. */
+export interface ProductionLedger {
+  arsenals: number;
+  assigned: number;
+  idle: number;
+  lines: LedgerLine[];
+}
+
+function lineDailyMilli(rules: EconomyRules, line: ProductionLine): number {
+  return Math.floor((line.arsenals * rules.arsenalOutputDailyMilli * line.efficiencyMilli) / MILLI);
+}
+
+/** Works out a country's production today. Pure: changes nothing. */
+export function productionLedger(state: GameState, rules: EconomyRules, countryId: CountryId, totals?: Record<CountryId, number>): ProductionLedger {
+  const country = state.countries[countryId];
+  const arsenals = (totals ?? arsenalTotals(state))[countryId] ?? 0;
+  let assigned = 0;
+  const lines: LedgerLine[] = [];
+  for (const line of country?.production ?? []) {
+    assigned += line.arsenals;
+    const costMilli = rules.equipment[line.equipment]?.costMilli ?? 0;
+    const dailyMilli = lineDailyMilli(rules, line);
+    lines.push({
+      equipment: line.equipment,
+      arsenals: line.arsenals,
+      efficiencyMilli: line.efficiencyMilli,
+      dailyMilli,
+      itemsDailyMilli: costMilli > 0 ? Math.floor((dailyMilli * MILLI) / costMilli) : 0,
+      costMilli,
+      stock: country?.stockpile[line.equipment] ?? 0,
+    });
+  }
+  return { arsenals, assigned, idle: arsenals - assigned, lines };
+}
+
+/** Efficiency of a line after Arsenals are added: the newcomers start at the bottom and pull the average down. */
+export function blendedEfficiency(rules: EconomyRules, line: ProductionLine, arsenals: number): number {
+  if (arsenals <= line.arsenals || arsenals === 0) return line.efficiencyMilli;
+  const added = arsenals - line.arsenals;
+  return Math.floor((line.efficiencyMilli * line.arsenals + rules.lineEfficiencyStartMilli * added) / arsenals);
+}
+
+/** Runs one day of production for every country. */
+export function dailyProduction(state: GameState, rules: EconomyRules): void {
+  let totals: Record<CountryId, number> | undefined;
+  for (const countryId of sortedIds(state.countries)) {
+    const country = state.countries[countryId]!;
+    if (country.production.length === 0) continue;
+    totals ??= arsenalTotals(state);
+    // Arsenals lost with their states come off the last lines first.
+    let over = country.production.reduce((sum, line) => sum + line.arsenals, 0) - (totals[countryId] ?? 0);
+    for (let i = country.production.length - 1; i >= 0 && over > 0; i--) {
+      const cut = Math.min(over, country.production[i]!.arsenals);
+      country.production[i]!.arsenals -= cut;
+      over -= cut;
+    }
+    for (const line of country.production) {
+      if (line.arsenals === 0) continue;
+      const cost = rules.equipment[line.equipment]?.costMilli ?? 0;
+      if (cost <= 0) continue;
+      line.progressMilli += lineDailyMilli(rules, line);
+      const made = Math.floor(line.progressMilli / cost);
+      if (made > 0) {
+        line.progressMilli -= made * cost;
+        country.stockpile[line.equipment] = (country.stockpile[line.equipment] ?? 0) + made;
+      }
+      const gap = rules.lineEfficiencyCapMilli - line.efficiencyMilli;
+      if (gap > 0) line.efficiencyMilli += Math.max(1, Math.floor((gap * rules.lineEfficiencyGainMilli) / MILLI));
+    }
   }
 }

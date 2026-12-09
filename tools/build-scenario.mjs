@@ -15,6 +15,9 @@
 //    The source for built-up land is modern, so this split is an estimate until
 //    regional 1936 figures are compiled.
 //
+// 4. A tenth of each country's industry starts as Arsenals, placed in its most
+//    industrial states. This is a placeholder, the same for every country.
+//
 // Countries with no figure in data/history get one Workshop and are marked as
 // placeholders in the output.
 
@@ -29,6 +32,9 @@ const USD_PER_WORKSHOP = 6_500_000_000;  // industrial income one Workshop stand
 const USD_1990_TO_2011 = 1.57;           // price-level bridge, from countries present in both sources
 const AREA_SHARE = 0.05;                 // part of a country's industry spread by land area rather than built-up land
 const MAX_SLOTS = 30;
+// Share of a country's industry that starts as Arsenals. A flat placeholder: it will be replaced
+// by each country's 1936 military spending share once that is compiled in data/history.
+const ARSENAL_SHARE = 0.1;
 
 function readCsv(name) {
   const [header, ...lines] = readFileSync(join(ROOT, 'data', 'history', name), 'utf8').trim().split(/\r?\n/);
@@ -98,7 +104,8 @@ for (const country of world.countries) {
     name: country.name,
     populationThousands: people ?? null,
     incomePerPersonUsd: pay?.usd ?? null,
-    workshops,
+    workshops: workshops - (workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0),
+    arsenals: workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0,
     basis: known ? `League of Nations Statistical Year-Book (population); ${pay.basis} (income)` : 'placeholder: no figure compiled yet',
   });
 
@@ -113,13 +120,25 @@ for (const country of world.countries) {
   let left = workshops - given.reduce((a, b) => a + b, 0);
   const order = exact.map((v, i) => i).sort((a, b) => (exact[b] - given[b]) - (exact[a] - given[a]) || (list[a].id < list[b].id ? -1 : 1));
   for (const i of order) { if (left <= 0) break; given[i]++; left--; }
+  // Arsenals go one at a time to the states with the most industry left.
+  let arsenalsLeft = workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0;
+  const arsenals = given.map(() => 0);
+  while (arsenalsLeft > 0) {
+    let best = 0;
+    for (let i = 1; i < given.length; i++) {
+      if (given[i] - arsenals[i] * 9 > given[best] - arsenals[best] * 9) best = i;
+    }
+    if (given[best] <= 0) break;
+    given[best]--; arsenals[best]++; arsenalsLeft--;
+  }
   list.forEach((s, i) => {
     states.push({
       id: s.id,
       owner: country.id,
       workshops: given[i],
+      arsenals: arsenals[i],
       infrastructure,
-      slots: Math.min(MAX_SLOTS, Math.ceil(given[i] * 1.5) + 3),
+      slots: Math.min(MAX_SLOTS, Math.ceil((given[i] + arsenals[i]) * 1.5) + 3),
     });
   });
 }
@@ -143,5 +162,5 @@ const known = countries.filter((c) => c.populationThousands && c.incomePerPerson
 console.log(`Scenario: ${countries.length} countries (${known.length} from historical figures), ${states.length} states.`);
 for (const id of ['USA', 'DEU', 'GBR', 'SUN', 'FRA', 'JPN', 'ITA', 'POL', 'CSK']) {
   const c = countries.find((x) => x.id === id);
-  if (c) console.log(`  ${c.name}: ${c.workshops} Workshops`);
+  if (c) console.log(`  ${c.name}: ${c.workshops} Workshops, ${c.arsenals} Arsenals`);
 }

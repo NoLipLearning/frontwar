@@ -1,4 +1,4 @@
-import { BUILDINGS, freeSlots, queuedCount, type Building, type EconomyRules } from './economy';
+import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import type { CountryId, GameState, StateId } from './state';
 
 /**
@@ -11,7 +11,10 @@ export type Command =
   | { type: 'country.rename'; country: CountryId; name: string }
   | { type: 'construction.add'; country: CountryId; state: StateId; building: Building }
   | { type: 'construction.cancel'; country: CountryId; index: number }
-  | { type: 'construction.move'; country: CountryId; from: number; to: number };
+  | { type: 'construction.move'; country: CountryId; from: number; to: number }
+  | { type: 'production.addLine'; country: CountryId; equipment: EquipmentId }
+  | { type: 'production.setArsenals'; country: CountryId; index: number; arsenals: number }
+  | { type: 'production.removeLine'; country: CountryId; index: number };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -61,6 +64,21 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
         return { ok: false, reason: 'No such building site' };
       }
       return { ok: true };
+    case 'production.addLine':
+      if (!rules.equipment[command.equipment]) return { ok: false, reason: 'Unknown equipment' };
+      if (country.production.length >= rules.maxProductionLines) return { ok: false, reason: 'No room for another production line' };
+      return { ok: true };
+    case 'production.setArsenals': {
+      const line = country.production[command.index];
+      if (!Number.isInteger(command.index) || !line) return { ok: false, reason: 'No such production line' };
+      if (!Number.isInteger(command.arsenals) || command.arsenals < 0) return { ok: false, reason: 'Arsenals must be a whole number, zero or more' };
+      const others = country.production.reduce((sum, l) => sum + l.arsenals, 0) - line.arsenals;
+      if (others + command.arsenals > (arsenalTotals(state)[command.country] ?? 0)) return { ok: false, reason: 'Not enough free Arsenals' };
+      return { ok: true };
+    }
+    case 'production.removeLine':
+      if (!Number.isInteger(command.index) || !country.production[command.index]) return { ok: false, reason: 'No such production line' };
+      return { ok: true };
   }
 }
 
@@ -87,6 +105,18 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.construction.splice(command.to, 0, project!);
       break;
     }
+    case 'production.addLine':
+      country.production.push({ equipment: command.equipment, arsenals: 0, efficiencyMilli: rules.lineEfficiencyStartMilli, progressMilli: 0 });
+      break;
+    case 'production.setArsenals': {
+      const line = country.production[command.index]!;
+      line.efficiencyMilli = blendedEfficiency(rules, line, command.arsenals);
+      line.arsenals = command.arsenals;
+      break;
+    }
+    case 'production.removeLine':
+      country.production.splice(command.index, 1);
+      break;
   }
   return { ok: true };
 }

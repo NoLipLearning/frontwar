@@ -20,6 +20,15 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.states = {};
     return old;
   },
+  // 2 -> 3: Arsenals, production lines and equipment stockpiles were added.
+  2: (old) => {
+    for (const id of Object.keys(old.countries)) {
+      old.countries[id].production = [];
+      old.countries[id].stockpile = {};
+    }
+    for (const id of Object.keys(old.states)) old.states[id].arsenals = 0;
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {
