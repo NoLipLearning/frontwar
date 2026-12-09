@@ -3,6 +3,7 @@ import { applyCommand, compareScheduled, type ScheduledCommand } from './command
 import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
+import { dailyPeace } from './peace';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { MILLI, sortedIds, type GameState } from './state';
 
@@ -34,6 +35,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyConvoys(state, land, supply);
       dailySeaBattles(state, land);
       dailyAir(state, land);
+      dailyPeace(state, land);
     }
   }
 }

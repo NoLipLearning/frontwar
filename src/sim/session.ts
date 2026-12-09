@@ -6,6 +6,7 @@ import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
 import type { LandData } from './land';
 import { stepHour } from './tick';
+import { planPeaceDemands } from './peace';
 import type { GameState } from './state';
 
 /**
@@ -73,6 +74,15 @@ export class GameSession {
           for (const command of planArmyOrders(this.state, this.land, country)) this.issue(command);
           for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);
           for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
+        }
+      }
+      // The computer states its demands at any peace conference where it has a seat.
+      if (this.land?.peace && this.aiCountries.length > 0 && this.state.conferences.length > 0 && hour % HOURS_PER_DAY === 0) {
+        for (const conference of [...this.state.conferences]) {
+          for (const seat of conference.seats) {
+            if (seat.demands !== null || !this.aiCountries.includes(seat.country)) continue;
+            this.issue({ type: 'peace.submit', country: seat.country, loser: conference.loser, demands: planPeaceDemands(this.state, this.land, this.land.peace, conference, seat.country) });
+          }
         }
       }
       const due = this.pending.filter((c) => c.hour === hour);

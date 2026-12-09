@@ -61,7 +61,7 @@ describe('war', () => {
     expect(units[0]!.province).toBe(german);
   });
 
-  it('occupies undefended ground, and takes the state once all of it is held', () => {
+  it('occupies undefended ground; the state stays its owner\'s until a peace says otherwise', () => {
     const { german, french } = border('plains');
     const { session, state, units } = setup([{ owner: 'DEU', formation: 'armour', province: german }]);
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
@@ -75,8 +75,8 @@ describe('war', () => {
       while (unit.path.length > 0 && guard++ < 5000) session.advance(1);
       if (target === french && rest.length > 1) expect(controllerOf(state, land, french)).toBe('DEU');
     }
-    expect(state.states[stateId]!.owner).toBe('DEU');
-    expect(rest.some((p) => state.control[p] !== undefined)).toBe(false);
+    expect(state.states[stateId]!.owner).toBe('FRA');
+    expect(rest.every((p) => state.control[p] === 'DEU')).toBe(true);
   });
 });
 

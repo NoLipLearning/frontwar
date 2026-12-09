@@ -1,0 +1,45 @@
+{
+  "note": "Balance numbers for surrender, peace conferences, occupation and the end of the game. Shares are in thousandths (1000 = 100%). A state's worth is baseWeight plus weight for each Workshop and Arsenal in it; the state holding the capital is worth capitalWeight more. These worths drive surrender, the points spent at a peace conference, and the standings.",
+  "worth": {
+    "baseWeight": 1,
+    "perWorkshop": 1,
+    "perArsenal": 1,
+    "capitalWeight": 10
+  },
+  "surrender": {
+    "note": "A country at war gives up when the worth of its ground held by enemies, as a share of all it owns, reaches surrenderAtMilli. Losing the capital province adds capitalLostMilli on top.",
+    "surrenderAtMilli": 800,
+    "capitalLostMilli": 150
+  },
+  "conference": {
+    "note": "Each winner gets points: joinShareMilli of the loser's whole worth for taking part, plus heldValueMilli times the worth it holds. Demands cost worth: a state the winner holds in full costs heldDiscountMilli of its worth. Winners pick one demand at a time, most points first. Anything left goes back to the loser. Winners who have not chosen when the deadline passes have their advisers choose for them.",
+    "deadlineDays": 30,
+    "joinShareMilli": 150,
+    "heldValueMilli": 1300,
+    "heldDiscountMilli": 600,
+    "annexCostMilli": 1000,
+    "puppetCostMilli": 500,
+    "liberateCostMilli": 300,
+    "maxDemands": 80,
+    "aiAnnexShareMilli": 700,
+    "logLength": 20
+  },
+  "occupation": {
+    "note": "A state held in full by an enemy is occupied. It works for the occupier at a yield between yieldBaseMilli and yieldMaxMilli, rising with compliance and cut by resistance. Resistance grows each day and each of the occupier's formations in the state pushes it down. Compliance grows while resistance stays under calmMilli and falls when it is above. At uprisingMilli, while the owner still fights on, the partisans free a province and resistance drops by uprisingReliefMilli. A state that was the occupier's own in 1936 does not resist.",
+    "startResistanceMilli": 100,
+    "resistanceDailyMilli": 6,
+    "suppressPerFormationMilli": 4,
+    "complianceDailyMilli": 2,
+    "complianceLossDailyMilli": 3,
+    "calmMilli": 250,
+    "yieldBaseMilli": 150,
+    "yieldMaxMilli": 750,
+    "uprisingMilli": 800,
+    "uprisingReliefMilli": 400
+  },
+  "victory": {
+    "note": "The game names a winner when one country, together with its puppets, owns dominationMilli of the world's worth, or when the end year arrives (the largest country then leads). Play can go on afterwards.",
+    "dominationMilli": 600,
+    "defaultEndYear": 2100
+  }
+}

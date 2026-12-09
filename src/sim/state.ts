@@ -8,9 +8,14 @@ import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } fro
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
+import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import type { ProvinceId } from './world';
+import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
+
+/** The year a new game names its winner, unless the players choose another. Play can go on after it. */
+export const DEFAULT_END_YEAR = 2100;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -38,6 +43,8 @@ export interface CountryState {
   convoyLossMilli: number;
   /** Province of the capital, or 0 when none is on record. Supply flows from here. */
   capital: ProvinceId;
+  /** The country this one is a puppet of, or '' when it is independent. */
+  overlord: CountryId;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -52,6 +59,8 @@ export interface RegionState {
   slots: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
+  /** The country whose home ground this was in 1936. It can be liberated back to it. */
+  core: CountryId;
 }
 
 export interface GameState {
@@ -89,6 +98,16 @@ export interface GameState {
   wings: Record<WingId, WingState>;
   /** The number given to the last wing created. IDs are never reused. */
   nextWingId: number;
+  /** States held in full by an enemy, with how settled they are. Rebuilt each day from `control`. */
+  occupation: Record<StateId, Occupation>;
+  /** Peace conferences waiting for the winners' demands, oldest first. One per defeated country at most. */
+  conferences: Conference[];
+  /** What the last peace conferences decided, newest last. Capped by the peace rules. */
+  peaceLog: PeaceRecord[];
+  /** The hour the game names its winner if nobody has won before. */
+  endHour: number;
+  /** How the game was won, once it has been. Play can go on afterwards. */
+  outcome: Outcome | null;
 }
 
 export interface NewGameOptions {
@@ -96,25 +115,27 @@ export interface NewGameOptions {
   countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId }>;
   /** Commercial ports. Naval bases count as ports too. */
   ports?: ReadonlyArray<{ province: ProvinceId }>;
-  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
+  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'core'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
   fleets?: ReadonlyArray<StartingFleet>;
   airfields?: ReadonlyArray<{ state: StateId; level: number }>;
   wings?: ReadonlyArray<StartingWing>;
+  /** The year the game names its winner if nobody has won before. 2100 when not given. */
+  endYear?: number;
 }
 
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, overlord: '' };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
-    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.owner };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
