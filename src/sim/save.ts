@@ -76,6 +76,20 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     Object.assign(old, { airfields: {}, wings: {}, nextWingId: 0 });
     return old;
   },
+  // 10 -> 11: Formation designs, recruiting and manpower were added. Old saves have no population
+  // figures, so each country's pool is taken as the men in its army (15,000 a formation), a guess.
+  10: (old) => {
+    old.templates = {};
+    old.nextTemplateId = 0;
+    const men: Record<string, number> = {};
+    for (const id of Object.keys(old.units)) men[old.units[id].owner] = (men[old.units[id].owner] ?? 0) + 15000;
+    for (const id of Object.keys(old.countries)) {
+      old.countries[id].training = [];
+      old.countries[id].manpower = men[id] ?? 0;
+      old.countries[id].recruitable = men[id] ?? 0;
+    }
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

@@ -112,14 +112,14 @@ describe('reinforcement', () => {
   const weakened = (stock: number) => {
     const { session, state, units } = setup(many(2, 'DEU', provinceOf('DEU', 'plains')));
     for (const u of units) u.strengthMilli = 500;
-    state.countries.DEU!.stockpile = { infantry_kit: stock };
+    state.countries.DEU!.stockpile = { infantry_kit: stock, artillery: 10_000, support_kit: 10_000 };
     return { session, state, units };
   };
 
   it('rebuilds rested formations from the equipment stockpile', () => {
     const { session, state, units } = weakened(10_000);
     session.advance(24);
-    const perDay = Math.ceil((landRules.formations.infantry!.equipment.infantry_kit! * supply.reinforceDailyMilli) / MILLI);
+    const perDay = Math.ceil((land.rules.formations.infantry!.equipment.infantry_kit! * supply.reinforceDailyMilli) / MILLI);
     expect(units.map((u) => u.strengthMilli)).toEqual([500 + supply.reinforceDailyMilli, 500 + supply.reinforceDailyMilli]);
     expect(state.countries.DEU!.stockpile.infantry_kit).toBe(10_000 - 2 * perDay);
   });
@@ -135,10 +135,10 @@ describe('reinforcement', () => {
 
   it('the computer puts idle Arsenals to work, and games with it still replay', () => {
     const { session, state } = setup([]);
-    expect(planEconomyOrders(state, 'DEU').map((c) => c.type)).toEqual(['production.addLine', 'production.setArsenals']);
+    expect(planEconomyOrders(state, 'DEU').map((c) => c.type)).toEqual(['production.addLine', 'production.setArsenals', 'production.addLine', 'production.setArsenals']);
     session.aiCountries = ['DEU', 'FRA'];
     session.advance(24 * 40);
-    expect(state.countries.DEU!.production.length).toBe(1);
+    expect(state.countries.DEU!.production.map((l) => l.equipment)).toEqual(['infantry_kit', 'artillery']);
     expect(state.countries.DEU!.stockpile.infantry_kit ?? 0).toBeGreaterThan(0);
     expect(planEconomyOrders(state, 'DEU')).toEqual([]);
 

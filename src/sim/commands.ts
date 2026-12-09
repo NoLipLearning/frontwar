@@ -2,6 +2,7 @@ import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, ty
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
+import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
 import type { CountryId, GameState, StateId } from './state';
 import type { ProvinceId, SeaId } from './world';
 
@@ -33,7 +34,9 @@ export type Command =
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
-  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId };
+  | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Formation designs, recruiting and linking formations to designs: see formations.ts. */
+  | FormationCommand;
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -48,6 +51,7 @@ export type CommandResult = { ok: true } | { ok: false; reason: string };
 export function validateCommand(state: GameState, command: Command, rules: EconomyRules, land?: LandData): CommandResult {
   const country = state.countries[command.country];
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
+  if (isFormationCommand(command)) return validateFormationCommand(state, command, land);
   switch (command.type) {
     case 'country.spendMandate':
       if (!Number.isInteger(command.amountMilli) || command.amountMilli <= 0) {
@@ -106,7 +110,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
       let at = unit.province;
       for (const next of command.path) {
-        if (!Number.isInteger(next) || !stepCost(land, unit.formation, at, next)) return { ok: false, reason: 'The route is broken' };
+        if (!Number.isInteger(next) || !stepCost(land, formationRule(state, land, unit.formation), at, next)) return { ok: false, reason: 'The route is broken' };
         if (!canEnter(state, land, command.country, next)) return { ok: false, reason: 'Formations can only enter their own ground or that of a country they are at war with' };
         at = next;
       }
@@ -175,6 +179,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   const result = validateCommand(state, command, rules, land);
   if (!result.ok) return result;
   const country = state.countries[command.country]!;
+  if (isFormationCommand(command)) {
+    applyFormationCommand(state, command, land!);
+    return { ok: true };
+  }
   switch (command.type) {
     case 'country.spendMandate':
       country.mandateMilli -= command.amountMilli;
@@ -264,6 +272,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     }
   }
   return { ok: true };
+}
+
+function isFormationCommand(command: Command): command is FormationCommand {
+  return command.type.startsWith('template.') || command.type.startsWith('training.') || command.type === 'unit.setTemplate';
 }
 
 /** Stable ordering for commands due in the same hour. */

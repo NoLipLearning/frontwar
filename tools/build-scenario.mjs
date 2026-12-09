@@ -41,6 +41,11 @@
 //    wings go to its fields by role where the record gives one. A country with no airfield on
 //    record gets one in its capital's state and its most industrial states (an estimate).
 //
+// 7. Manpower. 3% of the 1936 population (League of Nations Statistical Year-Book) can be
+//    called up, the share set in data/rules/land.json; the men already in the starting army
+//    are taken off it. 3% is FrontWar's own figure for peacetime service laws: it lets
+//    Germany call up about 2 million men before any new law.
+//
 // Countries with no figure in data/history get one Workshop and are marked as
 // placeholders in the output.
 
@@ -254,6 +259,17 @@ for (const country of countries) {
     const provinces = provincesOfState.get(s.id);
     for (let n = 0; n < counts[i]; n++) units.push({ owner: country.id, formation: kinds[next++], province: provinces[n % provinces.length] });
   });
+}
+
+// Manpower. Men a country can still call up: a share of its 1936 population (data/rules/land.json,
+// manpower.recruitableShareMilli), less the army already serving. With no population figure,
+// the serving army is taken as the whole recruitable pool.
+const MANPOWER = JSON.parse(readFileSync(join(ROOT, 'data', 'rules', 'land.json'), 'utf8')).manpower;
+for (const country of countries) {
+  const serving = (country.formations ?? 0) * MEN_PER_FORMATION;
+  const pool = country.populationThousands ? Math.round((country.populationThousands * 1000 * MANPOWER.recruitableShareMilli) / 1000) : serving;
+  country.recruitable = Math.max(pool, serving);
+  country.manpower = Math.max(0, pool - serving);
 }
 
 // Navies. Ships that are built, by class, from navy_1936.csv. Ships still building arrive with Shipyards.

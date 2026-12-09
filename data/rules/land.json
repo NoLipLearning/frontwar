@@ -2,42 +2,252 @@
   "note": "Balance numbers for armies. Speeds are kilometres a day on good ground; terrain and rivers slow them (data/rules/terrain.json). Attack and defence are strength in battle. Width is how much of the front a formation takes up; a province's combat width (terrain.json) limits how many fight at once.",
   "maxUnitsPerCountry": 600,
   "maxPathLength": 300,
-  "formations": {
+  "formationsNote": "Formations (division designs) are built from battalions and support companies. A design's men, attack, defence, width, equipment and supply use are the sums of its parts; its speed is that of its slowest battalion (support companies keep up with any design); its organisation is the average of all its parts; its training time is the longest of its battalions. The 1936 armies of the great powers organised a division as three regiments of three infantry battalions with an artillery regiment and divisional engineer, reconnaissance and signals units; the standard designs follow that shape. Values are FrontWar's own.",
+  "battalions": {
     "infantry": {
       "unitType": "infantry",
+      "men": 1400,
+      "width": 2,
+      "attack": 4,
+      "defence": 10,
+      "organisation": 60,
       "speedKmPerDay": 30,
-      "men": 15000,
-      "attack": 60,
-      "defence": 100,
-      "width": 20,
+      "supplyMilli": 80,
+      "trainingDays": 90,
       "equipment": {
-        "infantry_kit": 1000
+        "infantry_kit": 100
+      }
+    },
+    "mountaineers": {
+      "unitType": "mountain_infantry",
+      "men": 1300,
+      "width": 2,
+      "attack": 4,
+      "defence": 10,
+      "organisation": 60,
+      "speedKmPerDay": 30,
+      "supplyMilli": 85,
+      "trainingDays": 150,
+      "equipment": {
+        "infantry_kit": 110,
+        "support_kit": 5
+      }
+    },
+    "cavalry": {
+      "unitType": "cavalry",
+      "men": 1000,
+      "width": 2,
+      "attack": 4,
+      "defence": 7,
+      "organisation": 70,
+      "speedKmPerDay": 45,
+      "supplyMilli": 90,
+      "trainingDays": 120,
+      "equipment": {
+        "infantry_kit": 90
       }
     },
     "motorised": {
       "unitType": "motorised",
+      "men": 1300,
+      "width": 2,
+      "attack": 4,
+      "defence": 9,
+      "organisation": 60,
       "speedKmPerDay": 150,
-      "men": 14000,
-      "attack": 70,
-      "defence": 90,
-      "width": 20,
+      "supplyMilli": 110,
+      "trainingDays": 120,
       "equipment": {
-        "infantry_kit": 800,
-        "motor_transport": 300
+        "infantry_kit": 90,
+        "motor_transport": 30
+      }
+    },
+    "artillery": {
+      "unitType": "",
+      "men": 700,
+      "width": 1,
+      "attack": 10,
+      "defence": 3,
+      "organisation": 20,
+      "speedKmPerDay": 30,
+      "supplyMilli": 100,
+      "trainingDays": 120,
+      "equipment": {
+        "artillery": 12,
+        "infantry_kit": 20
+      }
+    },
+    "motorised_artillery": {
+      "unitType": "",
+      "men": 700,
+      "width": 1,
+      "attack": 10,
+      "defence": 3,
+      "organisation": 20,
+      "speedKmPerDay": 150,
+      "supplyMilli": 120,
+      "trainingDays": 120,
+      "equipment": {
+        "artillery": 12,
+        "motor_transport": 20,
+        "infantry_kit": 20
+      }
+    },
+    "light_armour": {
+      "unitType": "armour",
+      "men": 600,
+      "width": 2,
+      "attack": 20,
+      "defence": 6,
+      "organisation": 30,
+      "speedKmPerDay": 100,
+      "supplyMilli": 160,
+      "trainingDays": 150,
+      "equipment": {
+        "light_tank": 50,
+        "infantry_kit": 20
+      }
+    }
+  },
+  "support": {
+    "engineers": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 1,
+      "defence": 3,
+      "organisation": 30,
+      "speedKmPerDay": 0,
+      "supplyMilli": 40,
+      "trainingDays": 0,
+      "equipment": {
+        "support_kit": 15,
+        "infantry_kit": 10
+      }
+    },
+    "recon": {
+      "unitType": "",
+      "men": 200,
+      "width": 0,
+      "attack": 3,
+      "defence": 1,
+      "organisation": 30,
+      "speedKmPerDay": 0,
+      "supplyMilli": 40,
+      "trainingDays": 0,
+      "equipment": {
+        "support_kit": 10,
+        "infantry_kit": 10
+      }
+    },
+    "support_artillery": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 4,
+      "defence": 1,
+      "organisation": 20,
+      "speedKmPerDay": 0,
+      "supplyMilli": 40,
+      "trainingDays": 0,
+      "equipment": {
+        "artillery": 8,
+        "infantry_kit": 10
+      }
+    },
+    "logistics": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 0,
+      "defence": 0,
+      "organisation": 20,
+      "speedKmPerDay": 0,
+      "supplyMilli": -100,
+      "trainingDays": 0,
+      "equipment": {
+        "motor_transport": 20,
+        "support_kit": 5
+      }
+    }
+  },
+  "unitTypePriority": [
+    "armour",
+    "infantry",
+    "mountain_infantry",
+    "cavalry",
+    "motorised"
+  ],
+  "standardFormations": {
+    "infantry": {
+      "battalions": {
+        "infantry": 9,
+        "artillery": 2
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
+      }
+    },
+    "motorised": {
+      "battalions": {
+        "motorised": 9,
+        "motorised_artillery": 2
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
       }
     },
     "armour": {
-      "unitType": "armour",
-      "speedKmPerDay": 100,
-      "men": 12000,
-      "attack": 140,
-      "defence": 70,
-      "width": 20,
-      "equipment": {
-        "infantry_kit": 300,
-        "light_tank": 200
+      "battalions": {
+        "light_armour": 4,
+        "motorised": 5,
+        "motorised_artillery": 1
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
+      }
+    },
+    "cavalry": {
+      "battalions": {
+        "cavalry": 6
+      },
+      "support": {
+        "recon": 1,
+        "support_artillery": 1
+      }
+    },
+    "mountain": {
+      "battalions": {
+        "mountaineers": 6,
+        "artillery": 2
+      },
+      "support": {
+        "engineers": 1
       }
     }
+  },
+  "designs": {
+    "note": "Limits on a country's own Formation designs.",
+    "maxPerCountry": 40,
+    "maxBattalions": 25,
+    "maxSupport": 5,
+    "maxNameLength": 40,
+    "referenceOrganisation": 50,
+    "relinkOrganisationMilli": 500
+  },
+  "training": {
+    "note": "Recruiting. Men are taken from the country's manpower when training starts. Equipment is taken from the stockpile each day, oldest order first. A trained formation with all its equipment takes the field on its own; one short of equipment can be sent out early at the strength its equipment allows.",
+    "maxQueue": 40,
+    "maxPerOrder": 10,
+    "minDeployMilli": 100
+  },
+  "manpower": {
+    "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
+    "recruitableShareMilli": 30,
+    "growthYearlyMilli": 20
   },
   "combat": {
     "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats.",
