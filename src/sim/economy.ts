@@ -24,8 +24,8 @@ export interface EconomyRules {
   lineEfficiencyCapMilli: number;
   /** Each day a line closes this share (thousandths) of its gap to the cap. */
   lineEfficiencyGainMilli: number;
-  /** What can be produced, and the work one item takes, in thousandths. */
-  equipment: Record<EquipmentId, { costMilli: number }>;
+  /** What can be produced, the work one item takes in thousandths, and the technology needed first, if any. */
+  equipment: Record<EquipmentId, { costMilli: number; requires?: string }>;
   /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
   resources: Record<ResourceId, { needPerFactoryDailyTonnes: number }>;
   /** Research rules, from data/rules/research.json. Without them nobody researches. */

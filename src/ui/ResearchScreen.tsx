@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MILLI, daysToFinish, modelGeneration, researchPace, researchSlots, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
-import { effectText, rt } from './lang/research.en';
+import { effectText, researchText, rt } from './lang/research.en';
 
 interface Props {
   state: GameState;
@@ -101,6 +101,7 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
             .map((key) => ({ key, ...effectText(key, tech.effects[key]!, equipmentName) }))
             .sort((a, b) => Number(b.good) - Number(a.good))
             .map((e) => <span key={e.key} className={e.good ? 'good' : 'bad'}>{e.text}</span>)}
+          {`techNote.${tech.id}` in researchText && <span className="muted" data-testid={`tech-note-${tech.id}`}>{rt(`techNote.${tech.id}`)}</span>}
         </span>
         <span className="tech-foot">
           <span>{statusText}</span>

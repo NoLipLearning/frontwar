@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId } from './economy';
 import { atWar, canEnter, setMarching, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, withinKm, type Mission, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import type { CountryId, GameState, StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
@@ -41,6 +41,8 @@ export type Command =
   | { type: 'intel.focus'; country: CountryId; target: CountryId }
   /** Start breaking another country's codes, or stop (''). Work done on an earlier target is lost. */
   | { type: 'intel.decrypt'; country: CountryId; target: CountryId }
+  /** Send a bomber wing to drop an atomic bomb from the country's stock on an enemy state within its range. */
+  | { type: 'wing.atomicStrike'; country: CountryId; wing: WingId; target: StateId }
   /** Work on a technology in a research slot. With no slot it takes a free one; naming a busy slot replaces its project, which keeps the work done. */
   | { type: 'research.start'; country: CountryId; tech: string; slot?: number }
   /** Take a technology out of its slot. The work done is kept for later. */
@@ -96,6 +98,9 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       return { ok: true };
     case 'production.addLine':
       if (!rules.equipment[command.equipment]) return { ok: false, reason: 'Unknown equipment' };
+      if (rules.equipment[command.equipment]!.requires && !country.research.done.includes(rules.equipment[command.equipment]!.requires!)) {
+        return { ok: false, reason: 'Research it first' };
+      }
       if (country.production.length >= rules.maxProductionLines) return { ok: false, reason: 'No room for another production line' };
       return { ok: true };
     case 'production.setArsenals': {
@@ -196,6 +201,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if ((country.codesBroken[command.target] ?? 0) > 0) return { ok: false, reason: 'Their codes are already being read' };
       if (country.decryptTarget === command.target) return { ok: false, reason: 'The bureau is already working on them' };
       return { ok: true };
+    case 'wing.atomicStrike': {
+      if (!land) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkAtomicStrike(state, land, command.country, command.wing, command.target);
+      return why === '' ? { ok: true } : { ok: false, reason: why };
+    }
     case 'research.start': {
       const research = rules.research;
       if (!research) return { ok: false, reason: 'There is no research in this game' };
@@ -325,6 +335,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.decryptMilli = 0;
       break;
     }
+    case 'wing.atomicStrike':
+      atomicStrike(state, land!, command.country, command.wing, command.target);
+      break;
     case 'research.start':
       startResearch(state, rules.research!, command.country, command.tech, command.slot ?? country.research.active.length);
       break;

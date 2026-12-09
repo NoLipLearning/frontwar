@@ -136,7 +136,11 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           <select className="add-line" value="" data-testid="add-line" aria-label={t('production.add')}
             onChange={(e) => e.target.value && issue({ type: 'production.addLine', country: player, equipment: e.target.value })}>
             <option value="">{t('production.add')}</option>
-            {Object.keys(RULES.equipment).map((id) => <option key={id} value={id}>{equipmentName(id)}</option>)}
+            {Object.keys(RULES.equipment).map((id) => {
+              const needs = RULES.equipment[id]!.requires;
+              const locked = !!needs && !(state.countries[player]?.research.done.includes(needs) ?? false);
+              return <option key={id} value={id} disabled={locked}>{locked ? t('production.needsResearch', { name: equipmentName(id) }) : equipmentName(id)}</option>;
+            })}
           </select>
         </>
       )}

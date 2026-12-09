@@ -7,12 +7,12 @@
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
-import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
+import { newWing, wingId, type AtomicStrikeRecord, type StartingWing, type WingId, type WingState } from './air';
 import type { StartingIntel } from './intel';
 import type { ProvinceId } from './world';
 import { emptyResearch, type CountryResearch } from './research';
 
-export const STATE_VERSION = 12;
+export const STATE_VERSION = 13;
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -104,6 +104,8 @@ export interface GameState {
   wings: Record<WingId, WingState>;
   /** The number given to the last wing created. IDs are never reused. */
   nextWingId: number;
+  /** The latest atomic strikes, oldest first. Capped by the air rules. */
+  atomicStrikes: AtomicStrikeRecord[];
 }
 
 export interface NewGameOptions {
@@ -131,7 +133,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, atomicStrikes: [] };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;

@@ -1,4 +1,4 @@
-import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planEconomyOrders, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders } from './ai';
 import { factoryTotals, researchSlots } from './research';
 import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
@@ -146,7 +146,7 @@ export class GameSession {
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);
         for (const country of [...this.aiCountries].sort()) {
-          for (const command of planEconomyOrders(this.state, country, arsenals)) this.record(command, this.aiSeq++);
+          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules)) this.record(command, this.aiSeq++);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -174,6 +174,7 @@ export class GameSession {
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);
+          for (const command of planAtomicOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
         }
       }
       stepHour(this.state, [], this.rules, this.land);
