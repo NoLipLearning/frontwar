@@ -23,6 +23,14 @@ export interface FormationRule {
   equipment: Record<string, number>;
 }
 
+export interface ConvoyRules {
+  /** Thousandths of a convoy sunk each day by one enemy submarine, or one other warship, in a zone of the route. */
+  raidPerSubmarineMilli: number;
+  raidPerShipMilli: number;
+  /** Raiding cancelled by each of the route owner's own screens in the zone. */
+  escortPerScreenMilli: number;
+}
+
 export interface SupplyRules {
   /** Formations a state feeds with no infrastructure at all. */
   baseCapacity: number;
@@ -34,6 +42,13 @@ export interface SupplyRules {
   attritionDailyMilli: number;
   /** A formation with no supply at all fights at this share of its strength. */
   minCombatMilli: number;
+  /** Share of capacity that reaches a state with no link to the capital. */
+  cutOffMilli: number;
+  /** Share that gets ashore where the far end of a sea link has no port. */
+  noPortMilli: number;
+  /** Convoys a sea link ties up for each formation it feeds, plus more for each 1,000 km of route. */
+  convoysPerFormation: number;
+  convoysPer1000Km: number;
   /** Strength a fully supplied formation can rebuild in a day. */
   reinforceDailyMilli: number;
 }
@@ -58,6 +73,7 @@ export interface LandRules {
   formations: Record<FormationId, FormationRule>;
   combat: CombatRules;
   supply: SupplyRules;
+  convoys: ConvoyRules;
 }
 
 /** One formation on the map. */
@@ -95,6 +111,10 @@ export interface LandData {
   provincesOfState: Record<string, ProvinceId[]>;
   /** For each province: the sea zone it looks out on, or 0. */
   seaOf: number[];
+  /** States by number, for quick searches: the number of each state ID, and the states each one touches. */
+  stateIndex: Record<string, number>;
+  stateIds: string[];
+  stateNeighbours: number[][];
   /** For each sea zone (by ID; entry 0 is unused): the zones it touches and the kilometres to each. */
   seaNeighbours: number[][];
   seaKm: number[][];
@@ -103,7 +123,7 @@ export interface LandData {
 }
 
 export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules): LandData {
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy };
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -117,6 +137,17 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
     land.seaOf[p.id] = p.sea ?? 0;
     land.river[p.id] = p.neighbours.map((n) => p.rivers.find(([other]) => other === n)?.[1] ?? 0);
   }
+  land.stateIds = Object.keys(land.provincesOfState).sort();
+  land.stateIds.forEach((id, i) => { land.stateIndex[id] = i; });
+  land.stateNeighbours = land.stateIds.map(() => []);
+  for (const p of world.provinces) {
+    const a = land.stateIndex[p.state]!;
+    for (const n of p.neighbours) {
+      const b = land.stateIndex[land.state[n]!]!;
+      if (a !== b && !land.stateNeighbours[a]!.includes(b)) land.stateNeighbours[a]!.push(b);
+    }
+  }
+  for (const list of land.stateNeighbours) list.sort((x, y) => x - y);
   return land;
 }
 
@@ -284,6 +315,15 @@ export interface SupplyLine {
   formations: number;
   /** Share of need that is met, in thousandths, at most 1000. */
   supplyMilli: number;
+  /** How the state is joined to the capital: overland, by sea, or not at all. */
+  link: 'land' | 'sea' | 'none';
+  /** Share of capacity the link lets through, in thousandths. */
+  linkMilli: number;
+  /** For a sea link: the sea zones from the home port to the far end, the ports at each end (0 for a beach), and the convoys it ties up. */
+  route: number[];
+  homePort: ProvinceId;
+  farPort: ProvinceId;
+  convoys: number;
 }
 
 export const supplyKey = (country: CountryId, stateId: string) => `${country}|${stateId}`;
@@ -302,9 +342,109 @@ export function supplyCapacityMilli(state: GameState, land: LandData, country: C
   return region?.owner === country ? full : Math.floor((full * rules.foreignGroundMilli) / MILLI);
 }
 
+/** States a country can move supplies through: those it owns, and those where it holds ground or has formations. */
+function openStates(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[]): Uint8Array {
+  const open = new Uint8Array(land.stateIds.length);
+  land.stateIds.forEach((id, i) => { if (state.states[id]?.owner === country) open[i] = 1; });
+  for (const p in state.control) if (state.control[p] === country) open[land.stateIndex[land.state[Number(p)]!]!] = 1;
+  for (const line of lines) open[land.stateIndex[line.state]!] = 1;
+  return open;
+}
+
+/** Marks with `mark` every open state that can be reached overland from `from`. */
+function spread(land: LandData, open: Uint8Array, seen: Uint8Array, from: number, mark: number): void {
+  if (!open[from] || seen[from]) return;
+  seen[from] = mark;
+  const queue = [from];
+  while (queue.length > 0) {
+    const at = queue.pop()!;
+    for (const n of land.stateNeighbours[at]!) {
+      if (open[n] && !seen[n]) { seen[n] = mark; queue.push(n); }
+    }
+  }
+}
+
+/** Distances in kilometres from one sea zone to every other, and the zone before each on the way. -1 where there is no way. */
+function seaDistances(land: LandData, from: number): { dist: number[]; prev: number[] } {
+  const count = land.seaNeighbours.length;
+  const dist = new Array<number>(count).fill(-1), prev = new Array<number>(count).fill(0), done = new Array<boolean>(count).fill(false);
+  if (from > 0 && from < count) dist[from] = 0;
+  for (;;) {
+    let at = 0;
+    for (let i = 1; i < count; i++) if (!done[i] && dist[i]! >= 0 && (at === 0 || dist[i]! < dist[at]!)) at = i;
+    if (at === 0) break;
+    done[at] = true;
+    const next = land.seaNeighbours[at]!;
+    for (let k = 0; k < next.length; k++) {
+      const n = next[k]!, d = dist[at]! + land.seaKm[at]![k]!;
+      if (dist[n]! < 0 || d < dist[n]!) { dist[n] = d; prev[n] = at; }
+    }
+  }
+  return { dist, prev };
+}
+
+/**
+ * Works out how each of one country's supply lines is joined to its capital.
+ * Overland through open states is free. Otherwise by sea: from the port (or failing that
+ * the beach) of the cut-off ground to the nearest port by sea on the capital's side,
+ * tying up convoys. If the country has too few convoys, every sea link gets the same share.
+ */
+function linkToCapital(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[]): void {
+  const rules = land.rules.supply;
+  const capital = state.countries[country]?.capital ?? 0;
+  // A country with no capital on record, or whose capital is lost, is not held to this rule yet.
+  if (capital === 0 || controllerOf(state, land, capital) !== country) return;
+  const open = openStates(state, land, country, lines);
+  const seen = new Uint8Array(open.length);
+  spread(land, open, seen, land.stateIndex[land.state[capital]!]!, 1);
+  let cut: SupplyLine[] | undefined;
+  for (const line of lines) if (seen[land.stateIndex[line.state]!] !== 1) (cut ??= []).push(line);
+  if (!cut) return;
+  // Ports the country holds, by which side of the water they are on. Without navy rules there is no sea to cross.
+  const ports = land.navy ? state.ports.filter((p) => land.seaOf[p]! > 0 && controllerOf(state, land, p) === country) : [];
+  const home = ports.filter((p) => seen[land.stateIndex[land.state[p]!]!] === 1);
+  let needed = 0;
+  let mark = 1;
+  for (const line of cut) {
+    const at = land.stateIndex[line.state]!;
+    line.link = 'none';
+    line.linkMilli = rules.cutOffMilli;
+    if (home.length === 0) continue;
+    if (!seen[at]) spread(land, open, seen, at, ++mark);
+    const side = seen[at]!;
+    // The far end: a port on this ground, else the first stretch of open coast the country holds there.
+    let far = ports.find((p) => seen[land.stateIndex[land.state[p]!]!] === side) ?? 0, beach = 0;
+    if (far === 0) {
+      for (const p of land.provincesOfState[line.state]!) if (land.seaOf[p]! > 0 && controllerOf(state, land, p) === country) { beach = p; break; }
+      if (beach === 0) continue;
+    }
+    const { dist, prev } = seaDistances(land, land.seaOf[far || beach]!);
+    let best = 0;
+    for (const p of home) {
+      const d = dist[land.seaOf[p]!]!;
+      if (d >= 0 && (best === 0 || d < dist[land.seaOf[best]!]!)) best = p;
+    }
+    if (best === 0) continue;
+    const km = dist[land.seaOf[best]!]!;
+    line.route = [];
+    for (let z = land.seaOf[best]!; z !== 0; z = prev[z]!) line.route.push(z);
+    line.link = 'sea';
+    line.homePort = best;
+    line.farPort = far;
+    line.linkMilli = far ? MILLI : rules.noPortMilli;
+    line.convoys = Math.ceil((line.demandMilli * (rules.convoysPerFormation * 1000 + rules.convoysPer1000Km * km)) / (MILLI * 1000));
+    needed += line.convoys;
+  }
+  const owned = state.countries[country]!.convoys;
+  if (needed > owned) {
+    for (const line of cut) if (line.link === 'sea') line.linkMilli = Math.floor((line.linkMilli * owned) / needed);
+  }
+}
+
 /** Supply everywhere there are formations, worked out fresh from where they stand. */
 export function supplyTable(state: GameState, land: LandData): Map<string, SupplyLine> {
   const table = new Map<string, SupplyLine>();
+  const byCountry = new Map<CountryId, SupplyLine[]>();
   for (const id in state.units) {
     const unit = state.units[id]!;
     const stateId = land.state[unit.province]!;
@@ -312,16 +452,76 @@ export function supplyTable(state: GameState, land: LandData): Map<string, Suppl
     let line = table.get(key);
     if (!line) {
       const region = state.states[stateId];
-      line = { state: stateId, country: unit.owner, infrastructure: region?.infrastructure ?? 0, foreign: region?.owner !== unit.owner, capacityMilli: supplyCapacityMilli(state, land, unit.owner, stateId), demandMilli: 0, formations: 0, supplyMilli: MILLI };
+      line = { state: stateId, country: unit.owner, infrastructure: region?.infrastructure ?? 0, foreign: region?.owner !== unit.owner, capacityMilli: supplyCapacityMilli(state, land, unit.owner, stateId), demandMilli: 0, formations: 0, supplyMilli: MILLI, link: 'land', linkMilli: MILLI, route: [], homePort: 0, farPort: 0, convoys: 0 };
       table.set(key, line);
+      const list = byCountry.get(unit.owner);
+      if (list) list.push(line);
+      else byCountry.set(unit.owner, [line]);
     }
     line.demandMilli += supplyDemandMilli(land, unit);
     line.formations += 1;
   }
+  for (const [country, lines] of byCountry) {
+    lines.sort((a, b) => (a.state < b.state ? -1 : 1));
+    linkToCapital(state, land, country, lines);
+  }
   for (const line of table.values()) {
-    line.supplyMilli = line.demandMilli <= line.capacityMilli ? MILLI : Math.floor((line.capacityMilli * MILLI) / line.demandMilli);
+    const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI);
+    line.supplyMilli = line.demandMilli <= reaches ? MILLI : Math.floor((reaches * MILLI) / line.demandMilli);
   }
   return table;
+}
+
+/**
+ * A day of raiding on the convoy routes. In each sea zone of a route, enemy ships at sea
+ * sink convoys, less what the route owner's own screens there fend off. Sinkings build up
+ * in thousandths until a whole convoy is lost.
+ */
+export function dailyConvoys(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
+  const navy = land.navy;
+  if (!navy || state.wars.length === 0) return;
+  let raid: Map<string, number> | undefined;
+  for (const key of [...table.keys()].sort()) {
+    const line = table.get(key)!;
+    if (line.link !== 'sea' || line.convoys === 0) continue;
+    const owner = state.countries[line.country]!;
+    if (!raid) {
+      // Raiding strength and escort by country and zone, counted once for the day.
+      raid = new Map();
+      for (const id in state.fleets) {
+        const fleet = state.fleets[id]!;
+        if (fleet.sea === 0) continue;
+        let subs = 0, others = 0, screens = 0;
+        for (const kind in fleet.ships) {
+          const role = navy.classes[kind]?.role;
+          if (role === 'submarine') subs += fleet.ships[kind]!;
+          else others += fleet.ships[kind]!;
+          if (role === 'screen') screens += fleet.ships[kind]!;
+        }
+        const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
+        raid.set(r, (raid.get(r) ?? 0) + subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli);
+        raid.set(e, (raid.get(e) ?? 0) + screens * land.rules.convoys.escortPerScreenMilli);
+      }
+    }
+    let loss = 0;
+    for (const zone of line.route) {
+      let attack = 0;
+      for (const war of state.wars) {
+        const [a, b] = war.split('|') as [string, string];
+        const enemy = a === line.country ? b : b === line.country ? a : '';
+        if (enemy) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
+      }
+      loss += Math.max(0, attack - (raid.get(`e|${line.country}|${zone}`) ?? 0));
+    }
+    // A route cannot lose more in a day than the convoys sailing it.
+    owner.convoyLossMilli += Math.min(loss, line.convoys * MILLI);
+    while (owner.convoyLossMilli >= MILLI && owner.convoys > 0) {
+      owner.convoyLossMilli -= MILLI;
+      owner.convoys -= 1;
+      owner.convoysSunk += 1;
+    }
+    if (owner.convoys === 0) owner.convoyLossMilli = 0;
+  }
 }
 
 export function supplyOf(table: Map<string, SupplyLine>, land: LandData, unit: UnitState): number {
@@ -516,8 +716,12 @@ function takeControl(state: GameState, land: LandData, unit: UnitState): void {
  * - Fed and rested formations rebuild lost strength from their country's equipment stockpile.
  */
 export function dailyArmies(state: GameState, land: LandData): void {
+  dailyArmiesWith(state, land, supplyTable(state, land));
+}
+
+/** The same, with the day's supply table already worked out. */
+export function dailyArmiesWith(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
   const combat = land.rules.combat, rules = land.rules.supply;
-  const table = supplyTable(state, land);
   let rebuilding: UnitId[] | undefined;
   for (const id in state.units) {
     const unit = state.units[id]!;

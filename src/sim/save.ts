@@ -65,6 +65,12 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     for (const id of Object.keys(old.fleets)) Object.assign(old.fleets[id], { sea: 0, path: [], progressMilli: 0, dockAt: 0, damage: 0 });
     return old;
   },
+  // 8 -> 9: capitals, ports and convoy losses. Old saves have no capitals on record, so the link rule does not bind them.
+  8: (old) => {
+    for (const id of Object.keys(old.countries)) Object.assign(old.countries[id], { convoysSunk: 0, convoyLossMilli: 0, capital: 0 });
+    old.ports = Object.keys(old.navalBases).map(Number).sort((a: number, b: number) => a - b);
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

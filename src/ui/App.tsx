@@ -53,7 +53,8 @@ export function App() {
   const owner = region ? game.state.countries[region.owner] : undefined;
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
   // Supply: worked out only while it is on screen.
-  const supplyLines = game.land && (mode === 'supply' || game.state.units[unitId]) ? supplyTable(game.state, game.land) : undefined;
+  const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
+  const seaLines = supplyLines ? [...supplyLines.values()].filter((l) => l.country === player && l.link === 'sea') : [];
   const supplyColours =
     loaded && game.land && supplyLines && mode === 'supply'
       ? loaded.world.states.map((s) =>
@@ -195,7 +196,7 @@ export function App() {
       </header>
 
       <main className="content">
-        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} />
+        <MapCanvas mode={mode} selected={selected} onSelect={setSelected} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -227,6 +228,7 @@ export function App() {
                 {t(`supply.${k}`)}
               </div>
             ))}
+            <div className="legend-row">{t('supply.routes')}</div>
             <div className="legend-row">
               <span className="legend-swatch" style={{ background: `rgb(${supplyColour(undefined, 0, 24).join(',')})` }} />
               {t('supply.room')}
@@ -236,7 +238,7 @@ export function App() {
 
         {game.ready && game.state.countries[player] && (
           <aside className="side right">
-            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} />
+            <EconomyPanel state={game.state} player={player} onPlayer={setPlayer} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} />
           </aside>
         )}
 
@@ -259,6 +261,7 @@ export function App() {
           )}
           {game.land && (selected > 0 || unit) && (
             <ArmyPanel
+              portName={baseName}
               supply={unit && game.land ? supplyLines?.get(supplyKey(unit.owner, game.land.state[unit.province]!)) : undefined}
               state={game.state}
               land={game.land}

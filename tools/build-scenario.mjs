@@ -47,6 +47,7 @@ const MEN_PER_FORMATION = 15_000;        // army personnel one starting formatio
 const ARMY_SHARE_OF_ALL_SERVICES = 0.85;
 const ASSUMED_ARMY_SHARE_OF_PEOPLE = 0.004;
 const MAX_ASSUMED_FORMATIONS = 30;
+const MIN_ESTIMATED_CONVOYS = 3;         // least given to a country with a port but no merchant fleet on record
 const GRT_PER_CONVOY = 25_000;           // merchant tonnage one convoy stands for
 const HEAVY_SHARE_OF_CRUISERS = 1 / 3;   // where the source does not split cruisers into heavy and light
 const BASE_MAX_DISTANCE_PX = 60;         // a naval base further than this from any coast province is left out
@@ -291,11 +292,49 @@ for (const [owner, mine] of [...ships].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     if (Object.keys(share).length > 0) fleets.push({ owner, base: base.province, ships: share });
   });
 }
-// Convoys from sea-going merchant tonnage on 1 July 1936 (Lloyd's Register figures).
-for (const row of readCsv('merchant_fleet_1936.csv')) {
+// Capitals and commercial ports, each on the nearest province of its own country.
+const nearest = (list, lon, lat) => {
+  const x = projX(Number(lon)), y = projY(Number(lat));
+  let best, bestD = Infinity;
+  for (const p of list) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < bestD || (d === bestD && p.id < best.id)) { best = p; bestD = d; }
+  }
+  return best && Math.sqrt(bestD) <= BASE_MAX_DISTANCE_PX ? best : undefined;
+};
+for (const row of readCsv('capitals_1936.csv')) {
   const country = countries.find((c) => c.id === row.country_id);
-  if (!country || row.fleet_area !== 'sea') continue;
-  country.convoys = Math.round(Number(row.gross_register_tons) / GRT_PER_CONVOY);
+  if (!country) continue;
+  const at = nearest(world.provinces.filter((p) => ownerOfState.get(p.state) === row.country_id), row.lon, row.lat);
+  if (at) { country.capital = at.id; country.capitalName = row.capital_1936; }
+  else console.warn(`  Capital left out: ${row.capital_1936} (${row.country_id})`);
+}
+const ports = [];
+const portAt = new Set(navalBases.map((b) => b.province));
+for (const row of readCsv('commercial_ports_1936.csv')) {
+  const at = nearest(coast.filter((p) => ownerOfState.get(p.state) === row.country_id), row.lon, row.lat) ?? nearest(coast, row.lon, row.lat);
+  if (!at) { console.warn(`  Port left out: ${row.port_1936}`); continue; }
+  if (portAt.has(at.id)) continue;
+  portAt.add(at.id);
+  ports.push({ province: at.id, name: row.port_1936 });
+}
+ports.sort((a, b) => a.province - b.province);
+// Convoys from sea-going merchant tonnage on 1 July 1936 (Lloyd's Register figures).
+// Tonnage the source gives only as a lump ("British dominions and colonies", "all other countries") is shared
+// among the countries that have a port but no row of their own, by population. That share is an estimate.
+let pooledGrt = 0;
+for (const row of readCsv('merchant_fleet_1936.csv')) {
+  if (row.fleet_area !== 'sea') continue;
+  const country = countries.find((c) => c.id === row.country_id);
+  if (country) { country.convoys = Math.round(Number(row.gross_register_tons) / GRT_PER_CONVOY); country.convoyBasis = row.source_id; }
+  else if (row.country_id === 'XBE' || row.country_id === 'XOT') pooledGrt += Number(row.gross_register_tons) || 0;
+}
+const portOwners = new Set([...navalBases.map((b) => b.owner), ...ports.map((p) => ownerOfState.get(world.provinces[p.province - 1].state))]);
+const sharers = countries.filter((c) => c.convoys === undefined && portOwners.has(c.id) && c.populationThousands);
+const sharedPeople = sharers.reduce((sum, c) => sum + c.populationThousands, 0);
+for (const c of sharers) {
+  c.convoys = Math.max(MIN_ESTIMATED_CONVOYS, Math.round((pooledGrt / GRT_PER_CONVOY) * (c.populationThousands / sharedPeople)));
+  c.convoyBasis = 'estimate';
 }
 
 const out = {
@@ -311,6 +350,7 @@ const out = {
   states,
   units,
   navalBases,
+  ports,
   fleets,
 };
 mkdirSync(join(ROOT, 'public', 'scenario'), { recursive: true });

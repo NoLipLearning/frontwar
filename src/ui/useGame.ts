@@ -38,6 +38,7 @@ interface Scenario {
   units?: NewGameOptions['units'];
   navalBases?: { province: number; name: string; level: number }[];
   fleets?: NewGameOptions['fleets'];
+  ports?: { province: number; name: string }[];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -47,6 +48,7 @@ function newState(scenario: Scenario | null): GameState {
     states: scenario?.states ?? [],
     units: scenario?.units ?? [],
     navalBases: scenario?.navalBases ?? [],
+    ports: scenario?.ports ?? [],
     fleets: scenario?.fleets ?? [],
   });
 }
@@ -142,6 +144,6 @@ export function useGame() {
   const session = sessionRef.current;
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
-  const baseNames = scenarioRef.current?.navalBases ?? [];
+  const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
   return { baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
 }

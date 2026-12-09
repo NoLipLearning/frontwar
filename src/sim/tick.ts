@@ -1,7 +1,7 @@
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
 import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
-import { dailyArmies, hourlyCombat, hourlyMovement, type LandData } from './land';
+import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { MILLI, sortedIds, type GameState } from './state';
 
@@ -28,7 +28,9 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
   if (state.hour % HOURS_PER_DAY === 0) {
     dailyUpdate(state, rules);
     if (land) {
-      dailyArmies(state, land);
+      const supply = supplyTable(state, land);
+      dailyArmiesWith(state, land, supply);
+      dailyConvoys(state, land, supply);
       dailySeaBattles(state, land);
     }
   }
