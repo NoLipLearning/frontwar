@@ -4,6 +4,8 @@ import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
+import { NetClient } from '../net/client';
+import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
 import {
   GameSession,
   buildLandData,
@@ -26,8 +28,15 @@ import {
 
 const SAVE_KEY = 'frontwar.save';
 
-/** Game hours simulated per second of real time at each speed. Speed 0 is paused. */
-export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
+export { SPEED_HOURS_PER_SECOND };
+
+/**
+ * Where the multiplayer server is. The game served by the server itself (npm run host) talks to
+ * the same address; the development server forwards /net to it (see vite.config.ts).
+ */
+export function defaultServerUrl(): string {
+  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/net`;
+}
 
 export const RULES = rulesJson as unknown as EconomyRules;
 export const LAND_RULES = landJson as unknown as LandRules;
@@ -74,6 +83,7 @@ export function useGame() {
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const netRef = useRef<NetClient | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,15 +118,49 @@ export function useGame() {
     return () => clearInterval(timer);
   }, [speed]);
 
-  /** Sends a command. It takes effect at once when paused, so the screen never lags behind a click. */
+  /**
+   * Sends a command. It takes effect at once when paused, so the screen never lags behind a click.
+   * In multiplayer it goes to the server, which gives it an hour on every machine.
+   */
   const issue = useCallback((command: Command): CommandResult => {
-    const result = sessionRef.current!.issue(command);
+    const net = netRef.current;
+    const result = net?.session ? net.submit(command) : sessionRef.current!.issue(command);
     redraw();
     return result;
   }, []);
 
+  /** Opens a multiplayer room (no code) or joins a friend's (with their code). */
+  const connect = useCallback((url: string, name: string, room?: string) => {
+    netRef.current?.close();
+    setSpeed(0);
+    netRef.current = new NetClient(url, name, room, {
+      makeSession: (snapshot) => {
+        const session = GameSession.fromSnapshot(snapshot, RULES, landRef.current);
+        session.checkpointEveryDays = 365;
+        return session;
+      },
+      onChange: redraw,
+    });
+    redraw();
+  }, []);
+
+  /** Leaves the multiplayer game. This machine keeps the game as it stood, to carry on alone or save. */
+  const disconnect = useCallback(() => {
+    const net = netRef.current;
+    netRef.current = null;
+    if (net?.session) sessionRef.current = net.session;
+    net?.close();
+    redraw();
+  }, []);
+
+  /** Host: starts the multiplayer game from the game on this screen (new, or loaded from a save). */
+  const startMultiplayer = useCallback(() => {
+    netRef.current?.start(sessionRef.current!);
+  }, []);
+
   const save = useCallback(() => {
-    localStorage.setItem(SAVE_KEY, saveGame(sessionRef.current!.state));
+    const session = netRef.current?.session ?? sessionRef.current!;
+    localStorage.setItem(SAVE_KEY, saveGame(session.state));
   }, []);
 
   const load = useCallback((): boolean => {
@@ -143,16 +187,22 @@ export function useGame() {
   const setWorld = useCallback((world: WorldMap) => {
     landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES);
     sessionRef.current!.land = landRef.current;
+    if (netRef.current?.session) netRef.current.session.land = landRef.current;
     redraw();
   }, []);
 
-  const fingerprint = useCallback(() => sessionRef.current!.fingerprint(), []);
+  const fingerprint = useCallback(() => (netRef.current?.session ?? sessionRef.current!).fingerprint(), []);
 
-  const session = sessionRef.current;
+  const net = netRef.current;
+  const online = net?.session ?? null;
+  const session = online ?? sessionRef.current;
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
-  session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
+  // In multiplayer the server decides who the computer plays, the same on every machine.
+  if (!online) session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
   const airfieldNames: Record<string, string[]> = {};
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
-  return { airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed, setSpeed, issue, save, load, restart };
+  const shownSpeed = online ? net!.speed : speed;
+  const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
+  return { airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, restart, net, connect, disconnect, startMultiplayer };
 }

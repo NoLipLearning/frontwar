@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MILLI, TERRAINS, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { EconomyPanel } from './EconomyPanel';
+import { MultiplayerPanel } from './MultiplayerPanel';
 import { NavyPanel } from './NavyPanel';
 import { TerrainEffects } from './TerrainEffects';
 import { t } from './lang/en';
@@ -18,7 +19,12 @@ export function App() {
   const [mode, setMode] = useState<MapMode>('political');
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
-  const [player, setPlayer] = useState('DEU');
+  const [localPlayer, setLocalPlayer] = useState('DEU');
+  const [mpOpen, setMpOpen] = useState(false);
+  // In multiplayer the country is the one picked in the lobby.
+  const online = game.net !== null && game.net.started;
+  const player = online ? game.net!.country : localPlayer;
+  const setPlayer = online ? (id: string) => game.net!.pick(id) : setLocalPlayer;
   const [debugOpen, setDebugOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
@@ -26,6 +32,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code === 'Space') {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
@@ -203,8 +210,12 @@ export function App() {
         </div>
         <div className="actions">
           <button onClick={() => { game.save(); flash(t('app.saved')); }}>{t('app.save')}</button>
-          <button onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
-          <button onClick={() => { game.restart(); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
+          <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
+          <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => { game.restart(); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
+          <button className={mpOpen ? 'active' : ''} onClick={() => setMpOpen(!mpOpen)} data-testid="mp-open">
+            {t('app.multiplayer')}
+            {game.net?.room ? ` (${game.net.room})` : ''}
+          </button>
         </div>
       </header>
 
@@ -256,6 +267,9 @@ export function App() {
         )}
 
         <aside className="side">
+          {mpOpen && (
+            <MultiplayerPanel net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
+          )}
           {game.land && (seaSelected > 0 || fleet) && (
             <NavyPanel
               state={game.state}

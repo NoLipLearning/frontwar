@@ -32,6 +32,9 @@ exact steps whenever something has to be done by hand.
 - Supply link and convoys live in `src/sim/land.ts` (`supplyTable`, `dailyConvoys`): a state must reach the capital overland or by sea between ports. Capitals and ports come from `data/history/capitals_1936.csv` and `commercial_ports_1936.csv`.
 - `src/sim/air.ts` air wings (aircraft of one type at an airfield), airfields by state, missions over a state within range, daily air combat and support for land battles. Rules in `data/rules/air.json`. Flying distances use each state's centre (`lon`, `lat` in `world.json`, hundredths of a degree) and a cosine table, so no trigonometry runs in the simulation.
 - `src/sim/ai.ts` the computer's play. It only produces `Command`s, issued once a day by `GameSession` for the countries in `aiCountries`. Never let it change state directly.
+- `src/net/` multiplayer: `protocol.ts` (messages and how lockstep works), `client.ts` (`NetClient`, one player's connection; schedules every player's commands in the local `GameSession` at the hour the server gave them).
+- `server/relay.ts` the multiplayer relay (`npm run server`; `npm run host` builds and serves the game too). It keeps rooms, the lobby, the clock and the order of commands, and compares daily fingerprints. It never runs the simulation. Runs directly on Node (type stripping), so it imports `.ts` files with their extension and uses no TypeScript-only syntax such as enums.
+- `GameSession` keeps commands only since its last checkpoint (`checkpoint`, every `checkpointEveryDays`); replay from `checkpoint.save`. Within an hour: scheduled commands, then the computer's orders (`AI_SEQ_BASE`), then `stepHour`. The computer players run on every machine; never send their orders over the network.
 - `data/rules/` balance numbers. `data/history/` real 1936 figures with sources. `data/map/` 1936 border mapping.
 
 ## Architecture rules (do not break these)
