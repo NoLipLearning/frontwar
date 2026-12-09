@@ -5,6 +5,7 @@
  */
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
+import type { EventsState } from './events';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
@@ -100,6 +101,8 @@ export interface GameState {
   armies: Record<ArmyId, ArmyState>;
   /** The number given to the last army created. IDs are never reused. */
   nextArmyId: number;
+  /** Events waiting for an answer and answered, and decisions taken. Absent until the first event fires. */
+  events?: EventsState;
 }
 
 export interface NewGameOptions {

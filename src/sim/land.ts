@@ -4,6 +4,7 @@ import type { NavyRules } from './navy';
 import { armyBonusMilli, armyOfUnits, type ArmyState, type Commander, type OperationRules } from './operations';
 import type { RiverSize, TerrainRules, UnitType } from './terrain';
 import type { ProvinceId, Terrain, WorldMap } from './world';
+import type { EventsData } from './events';
 
 export type FormationId = string;
 export type UnitId = string;
@@ -144,6 +145,8 @@ export interface LandData {
   air?: AirRules;
   /** Generals on record for each country, for its armies in turn. */
   commanders?: Record<CountryId, Commander[]>;
+  /** Historical events and decisions (data/rules/events.json). Without them none fire. */
+  events?: EventsData;
 }
 
 export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: TerrainRules, navy?: NavyRules, air?: AirRules): LandData {
@@ -789,7 +792,8 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   return battles;
 }
 
-function removeUnit(state: GameState, id: UnitId): void {
+/** Takes a formation off the map, out of the marching list and out of its army. */
+export function removeUnit(state: GameState, id: UnitId): void {
   setMarching(state, id, false);
   // A lost formation leaves its army too.
   for (const a in state.armies) {

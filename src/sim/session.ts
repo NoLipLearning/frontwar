@@ -76,6 +76,14 @@ export class GameSession {
           for (const command of planAirOrders(this.state, this.land, country)) this.issue(command);
         }
       }
+      // The computer answers events put to it with what happened in history.
+      if (this.land?.events && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
+        for (const waiting of [...this.state.events.pending]) {
+          if (!this.aiCountries.includes(waiting.country)) continue;
+          const rule = this.land.events.events.find((e) => e.id === waiting.event);
+          if (rule) this.issue({ type: 'event.answer', country: waiting.country, event: waiting.event, option: rule.historical });
+        }
+      }
       const due = this.pending.filter((c) => c.hour === hour);
       if (due.length > 0) this.pending = this.pending.filter((c) => c.hour !== hour);
       stepHour(this.state, due, this.rules, this.land);

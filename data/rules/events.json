@@ -1,0 +1,139 @@
+{
+  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost Mandate (in thousandths) and can be taken again after cooldownDays. Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to.",
+  "answerDays": 30,
+  "events": [
+    {
+      "id": "rhineland",
+      "country": "FRA",
+      "date": "1936-03-07",
+      "exists": ["DEU"],
+      "atPeace": [["FRA", "DEU"]],
+      "options": [
+        { "id": "protest", "effects": [] },
+        { "id": "march", "effects": [{ "type": "war", "attacker": "@", "target": "DEU" }] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "munich",
+      "country": "CSK",
+      "date": "1938-09-29",
+      "exists": ["DEU"],
+      "atPeace": [["CSK", "DEU"]],
+      "owns": ["CSK-001"],
+      "options": [
+        { "id": "accept", "effects": [{ "type": "transferStates", "states": ["CSK-001"], "to": "DEU" }] },
+        { "id": "refuse", "effects": [{ "type": "war", "attacker": "DEU", "target": "@" }] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "albania",
+      "country": "ALB",
+      "date": "1939-04-07",
+      "exists": ["ITA"],
+      "atPeace": [["ALB", "ITA"]],
+      "options": [
+        { "id": "submit", "effects": [{ "type": "annexedBy", "to": "ITA" }] },
+        { "id": "resist", "effects": [{ "type": "war", "attacker": "ITA", "target": "@" }] }
+      ],
+      "historical": 1
+    },
+    {
+      "id": "pact",
+      "country": "SUN",
+      "date": "1939-08-23",
+      "exists": ["DEU", "POL"],
+      "atPeace": [["SUN", "DEU"]],
+      "options": [
+        { "id": "sign", "effects": [] },
+        { "id": "refuse", "effects": [] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "eastern_poland",
+      "country": "SUN",
+      "date": "1939-09-17",
+      "exists": ["POL"],
+      "atWar": [["DEU", "POL"]],
+      "atPeace": [["SUN", "POL"]],
+      "after": ["pact:sign"],
+      "options": [
+        { "id": "march", "effects": [{ "type": "war", "attacker": "@", "target": "POL" }] },
+        { "id": "wait", "effects": [] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "karelia",
+      "country": "FIN",
+      "date": "1939-10-05",
+      "exists": ["SUN"],
+      "atPeace": [["FIN", "SUN"]],
+      "owns": ["FIN-007"],
+      "options": [
+        { "id": "cede", "effects": [{ "type": "transferStates", "states": ["FIN-007"], "to": "SUN" }] },
+        { "id": "refuse", "effects": [{ "type": "war", "attacker": "SUN", "target": "@" }] }
+      ],
+      "historical": 1
+    },
+    {
+      "id": "baltic_est",
+      "country": "EST",
+      "date": "1940-06-16",
+      "exists": ["SUN"],
+      "atPeace": [["EST", "SUN"]],
+      "after": ["pact:sign"],
+      "options": [
+        { "id": "submit", "effects": [{ "type": "annexedBy", "to": "SUN" }] },
+        { "id": "resist", "effects": [{ "type": "war", "attacker": "SUN", "target": "@" }] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "baltic_lva",
+      "country": "LVA",
+      "date": "1940-06-16",
+      "exists": ["SUN"],
+      "atPeace": [["LVA", "SUN"]],
+      "after": ["pact:sign"],
+      "options": [
+        { "id": "submit", "effects": [{ "type": "annexedBy", "to": "SUN" }] },
+        { "id": "resist", "effects": [{ "type": "war", "attacker": "SUN", "target": "@" }] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "baltic_ltu",
+      "country": "LTU",
+      "date": "1940-06-14",
+      "exists": ["SUN"],
+      "atPeace": [["LTU", "SUN"]],
+      "after": ["pact:sign"],
+      "options": [
+        { "id": "submit", "effects": [{ "type": "annexedBy", "to": "SUN" }] },
+        { "id": "resist", "effects": [{ "type": "war", "attacker": "SUN", "target": "@" }] }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "bessarabia",
+      "country": "ROU",
+      "date": "1940-06-26",
+      "exists": ["SUN"],
+      "atPeace": [["ROU", "SUN"]],
+      "owns": ["ROU-006"],
+      "options": [
+        { "id": "cede", "effects": [{ "type": "transferStates", "states": ["ROU-006", "ROU-007"], "to": "SUN" }] },
+        { "id": "refuse", "effects": [{ "type": "war", "attacker": "SUN", "target": "@" }] }
+      ],
+      "historical": 0
+    }
+  ],
+  "decisions": [
+    { "id": "call_up_reserves", "costMilli": 50000, "cooldownDays": 180, "atWarOnly": true, "effects": [{ "type": "raise", "formation": "infantry", "count": 2 }] },
+    { "id": "war_industry", "costMilli": 100000, "cooldownDays": 365, "effects": [{ "type": "arsenal" }] },
+    { "id": "public_works", "costMilli": 75000, "cooldownDays": 365, "effects": [{ "type": "infrastructure" }] }
+  ]
+}

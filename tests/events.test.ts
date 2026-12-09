@@ -1,0 +1,110 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  buildLandData,
+  createInitialState,
+  hourOfDate,
+  type EconomyRules,
+  type EventsData,
+  type LandRules,
+  type TerrainRules,
+  type WorldMap,
+} from '../src/sim';
+import { en } from '../src/ui/lang/en';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const rules = read('data/rules/economy.json') as EconomyRules;
+const world = read('public/map/world.json') as WorldMap;
+const scenario = read('public/scenario/1936.json');
+const events = read('data/rules/events.json') as EventsData;
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+land.events = events;
+const start = () => createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units: scenario.units });
+const ownerOf = (state: ReturnType<typeof start>, id: string) => state.states[id]!.owner;
+const day = (date: string) => hourOfDate(date);
+
+describe('events', () => {
+  it('counts dates in whole hours from 1 January 1936', () => {
+    expect(hourOfDate('1936-01-01')).toBe(0);
+    expect(hourOfDate('1936-03-07')).toBe(66 * 24);
+    expect(hourOfDate('1937-01-01')).toBe(366 * 24);
+  });
+
+  it('have text for every event, option and decision, and only known countries and states', () => {
+    const text = en as Record<string, string>;
+    for (const e of events.events) {
+      expect(text[`event.${e.id}.title`]).toBeTruthy();
+      expect(text[`event.${e.id}.text`]).toBeTruthy();
+      for (const o of e.options) expect(text[`event.${e.id}.${o.id}`]).toBeTruthy();
+      for (const c of [e.country, ...(e.exists ?? [])]) expect(scenario.countries.some((x: { id: string }) => x.id === c)).toBe(true);
+      for (const s of e.owns ?? []) expect(scenario.states.some((x: { id: string; owner: string }) => x.id === s && x.owner === e.country)).toBe(true);
+    }
+    for (const d of events.decisions) expect(text[`decision.${d.id}.title`]).toBeTruthy();
+  });
+
+  it('puts the Rhineland to France on its date and waits for an answer', () => {
+    const session = new GameSession(start(), rules, land);
+    session.advance(day('1936-03-07') - 1);
+    expect(session.state.events?.pending ?? []).toEqual([]);
+    session.advance(1);
+    expect(session.state.events!.pending).toEqual([{ event: 'rhineland', country: 'FRA', hour: day('1936-03-07') }]);
+    expect(session.issue({ type: 'event.answer', country: 'DEU', event: 'rhineland', option: 1 }).ok).toBe(false);
+    expect(session.issue({ type: 'event.answer', country: 'FRA', event: 'rhineland', option: 1 }).ok).toBe(true);
+    expect(session.state.wars).toContain('DEU|FRA');
+    expect(session.state.events!.done).toEqual(['rhineland:march']);
+    // It never fires twice.
+    session.advance(24 * 40);
+    expect(session.state.events!.pending.some((p) => p.event === 'rhineland')).toBe(false);
+  });
+
+  it('takes the historical answer for anyone who lets it wait', () => {
+    const session = new GameSession(start(), rules, land);
+    session.advance(day('1936-03-07') + 24 * (events.answerDays + 2));
+    expect(session.state.events!.done).toContain('rhineland:protest');
+    expect(session.state.wars).toEqual([]);
+  });
+
+  it('hands land over, annexes, or goes to war, and the computer follows history', () => {
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = scenario.countries.map((c: { id: string }) => c.id).filter((c: string) => c !== 'DEU');
+    session.advance(day('1939-04-12'));
+    expect(ownerOf(session.state, 'CSK-001')).toBe('DEU');
+    expect(session.state.events!.done).toEqual(expect.arrayContaining(['rhineland:protest', 'munich:accept', 'albania:resist']));
+    expect(session.state.wars).toContain('ALB|ITA');
+    // Annexation: the whole country goes and its forces with it.
+    session.advance(day('1940-06-20') - session.state.hour);
+    expect(ownerOf(session.state, 'EST-001')).toBe('SUN');
+    expect(Object.values(session.state.units).some((u) => u.owner === 'EST')).toBe(false);
+  }, 30_000);
+
+  it('replays identically', () => {
+    const first = new GameSession(start(), rules, land);
+    first.advance(day('1936-03-08') + 24);
+    first.issue({ type: 'event.answer', country: 'FRA', event: 'rhineland', option: 1 });
+    first.advance(24 * 5);
+    const replay = new GameSession(start(), rules, land);
+    for (const c of first.commandHistory()) replay.schedule(c);
+    replay.advance(first.state.hour);
+    expect(replay.fingerprint()).toBe(first.fingerprint());
+  });
+});
+
+describe('decisions', () => {
+  it('cost Mandate, wait before they can be taken again, and do what they say', () => {
+    const session = new GameSession(start(), rules, land);
+    const fra = session.state.countries.FRA!;
+    fra.mandateMilli = 200_000;
+    expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'call_up_reserves' }).ok).toBe(false);
+    const capitalState = session.state.states[land.state[fra.capital]!]!;
+    const level = capitalState.infrastructure;
+    expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'public_works' })).toEqual({ ok: true });
+    expect(capitalState.infrastructure).toBe(Math.min(5, level + 1));
+    expect(fra.mandateMilli).toBe(125_000);
+    expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'public_works' }).ok).toBe(false);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    const before = Object.values(session.state.units).filter((u) => u.owner === 'FRA').length;
+    expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'call_up_reserves' })).toEqual({ ok: true });
+    expect(Object.values(session.state.units).filter((u) => u.owner === 'FRA').length).toBe(before + 2);
+  });
+});

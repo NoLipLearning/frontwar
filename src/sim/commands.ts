@@ -5,6 +5,7 @@ import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './na
 import type { CountryId, GameState, StateId } from './state';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
+import { answerEvent, decisionCheck, takeDecision } from './events';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -54,7 +55,11 @@ export type Command =
   /** Start or halt an army's offensive. */
   | { type: 'army.execute'; country: CountryId; army: ArmyId; on: boolean }
   /** How much an army risks: how many attackers it wants per defender before going in. */
-  | { type: 'army.aggression'; country: CountryId; army: ArmyId; aggression: Aggression };
+  | { type: 'army.aggression'; country: CountryId; army: ArmyId; aggression: Aggression }
+  /** Answer an event put to this country with one of its options. */
+  | { type: 'event.answer'; country: CountryId; event: string; option: number }
+  /** Take a decision, paying its Mandate. */
+  | { type: 'decision.take'; country: CountryId; decision: string };
 
 /** A command with the game hour it takes effect and a sequence number that fixes its order. */
 export interface ScheduledCommand {
@@ -252,6 +257,16 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
           return { ok: true };
       }
     }
+    case 'event.answer': {
+      const rule = land?.events?.events.find((e) => e.id === command.event);
+      if (!rule || !state.events?.pending.some((p) => p.event === command.event && p.country === command.country)) return { ok: false, reason: 'No such event waiting for an answer' };
+      if (!Number.isInteger(command.option) || !rule.options[command.option]) return { ok: false, reason: 'No such option' };
+      return { ok: true };
+    }
+    case 'decision.take': {
+      const check = decisionCheck(state, land, command.country, command.decision);
+      return check.ok ? { ok: true } : check;
+    }
   }
 }
 
@@ -396,6 +411,14 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'army.aggression':
       state.armies[command.army]!.aggression = command.aggression;
       break;
+    case 'event.answer':
+      answerEvent(state, land!, land!.events!.events.find((e) => e.id === command.event)!, command.option);
+      break;
+    case 'decision.take': {
+      const check = decisionCheck(state, land, command.country, command.decision);
+      if (check.ok) takeDecision(state, land!, command.country, check.rule);
+      break;
+    }
   }
   return { ok: true };
 }

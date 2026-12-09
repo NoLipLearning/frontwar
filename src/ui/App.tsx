@@ -1,3 +1,4 @@
+import { EventsPanel } from './EventsPanel';
 import { useEffect, useState } from 'react';
 import { MILLI, TERRAINS, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand } from '../sim';
 import { ArmyPanel, duration } from './ArmyPanel';
@@ -17,6 +18,7 @@ export function App() {
   const game = useGame();
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<MapMode>('political');
+  const [decisionsOpen, setDecisionsOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [player, setPlayer] = useState('DEU');
@@ -258,6 +260,7 @@ export function App() {
           ))}
         </div>
         <div className="actions">
+          <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
           <button onClick={() => { game.save(); flash(t('app.saved')); }}>{t('app.save')}</button>
           <button onClick={() => flash(game.load() ? t('app.loaded') : t('app.noSave'))}>{t('app.load')}</button>
           <button onClick={() => { game.restart(); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
@@ -265,6 +268,7 @@ export function App() {
       </header>
 
       <main className="content">
+        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
         <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={pick} onLoaded={onLoaded} industry={industry} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (

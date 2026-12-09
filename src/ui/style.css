@@ -128,3 +128,8 @@ button.danger:hover { background: #5a1f19; }
 [data-testid="armies"] .queue li { padding: 4px 8px; cursor: default; }
 .tabs { flex-wrap: wrap; }
 .units button.active small, .units button.active .muted { color: #3a2a0c; }
+
+.events { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; z-index: 5; pointer-events: none; }
+.event-card h2 { margin: 0 0 8px; font-size: 16px; }
+.event-card button { display: block; width: 100%; margin: 6px 0; text-align: left; }
+.decision { margin: 6px 0; }

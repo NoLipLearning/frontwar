@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import rulesJson from '../../data/rules/economy.json';
 import airJson from '../../data/rules/air.json';
 import landJson from '../../data/rules/land.json';
+import eventsJson from '../../data/rules/events.json';
 import navyJson from '../../data/rules/navy.json';
 import terrainJson from '../../data/rules/terrain.json';
 import {
@@ -14,6 +15,7 @@ import {
   type Command,
   type CommandResult,
   type EconomyRules,
+  type EventsData,
   type GameState,
   type LandData,
   type LandRules,
@@ -145,6 +147,7 @@ export function useGame() {
   const setWorld = useCallback((world: WorldMap) => {
     landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES);
     landRef.current.commanders = scenarioRef.current?.commanders;
+    landRef.current.events = eventsJson as unknown as EventsData;
     sessionRef.current!.land = landRef.current;
     redraw();
   }, []);

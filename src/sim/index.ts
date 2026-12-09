@@ -14,3 +14,4 @@ export * from './ai';
 export * from './navy';
 export * from './air';
 export * from './operations';
+export * from './events';

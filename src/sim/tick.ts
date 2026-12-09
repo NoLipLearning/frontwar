@@ -5,6 +5,7 @@ import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTabl
 import { dailyAir } from './air';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyOperations, runOperations } from './operations';
+import { dailyEvents } from './events';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -39,6 +40,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailySeaBattles(state, land);
       dailyAir(state, land);
       dailyOperations(state, land);
+      dailyEvents(state, land);
     }
   }
 }
