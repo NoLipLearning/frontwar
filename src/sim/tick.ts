@@ -9,6 +9,7 @@ import { dailyPeace } from './peace';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
+import { dailyOperations, runOperations } from './operations';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -25,6 +26,9 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
   for (const scheduled of due) applyCommand(state, scheduled.command, rules, land);
 
   if (land) {
+    // Armies with plans look them over every few hours and give their formations orders.
+    const every = land.rules.operations?.executeEveryHours ?? 0;
+    if (every > 0 && state.hour % every === 0) runOperations(state, land);
     hourlyCombat(state, land);
     hourlyMovement(state, land);
     hourlySailing(state, land);
@@ -41,6 +45,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailySeaBattles(state, land);
       dailyAir(state, land);
       dailyPeace(state, land);
+      dailyOperations(state, land);
     }
   }
 }

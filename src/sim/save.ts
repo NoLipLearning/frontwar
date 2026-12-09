@@ -119,6 +119,12 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.agendas = {};
     return old;
   },
+  // 16 -> 17: armies and Operations. Old saves have none.
+  16: (old) => {
+    Object.assign(old, { armies: {}, nextArmyId: 0 });
+    for (const id of Object.keys(old.countries)) old.countries[id].armiesRaised = 0;
+    return old;
+  },
 };
 
 export function saveGame(state: GameState): string {

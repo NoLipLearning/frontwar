@@ -19,3 +19,4 @@ export * from './peace';
 export * from './politics';
 export * from './politics-ai';
 export * from './agenda';
+export * from './operations';

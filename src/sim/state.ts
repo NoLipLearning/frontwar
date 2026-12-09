@@ -15,12 +15,13 @@ import { emptyResearch, type CountryResearch } from './research';
 import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 16;
+export const STATE_VERSION = 17;
 
 /** The year a new game names its winner, unless the players choose another. Play can go on after it. */
 export const DEFAULT_END_YEAR = 2100;
 import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup, type PoliticsState } from './politics';
 import type { AgendaState } from './agenda';
+import type { ArmyId, ArmyState } from './operations';
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -63,6 +64,8 @@ export interface CountryState {
   research: CountryResearch;
   /** The country this one is a puppet of, or '' when it is independent. */
   overlord: CountryId;
+  /** Armies raised so far; numbers the next one. */
+  armiesRaised: number;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -134,6 +137,10 @@ export interface GameState {
   diplomacy: DiplomacyState;
   /** Each country's Agenda: the goal under way, the queue, what is done and its Conditions. Made on first use. */
   agendas: Record<CountryId, AgendaState>;
+  /** Armies keyed by ID. Capped per country by the operation rules. */
+  armies: Record<ArmyId, ArmyState>;
+  /** The number given to the last army created. IDs are never reused. */
+  nextArmyId: number;
 }
 
 export interface NewGameOptions {
@@ -158,14 +165,14 @@ export interface NewGameOptions {
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {}, research: emptyResearch(), overlord: '' };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {}, research: emptyResearch(), overlord: '', armiesRaised: 0 };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.owner };
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {} };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;

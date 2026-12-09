@@ -5,6 +5,7 @@ import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState 
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
+import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 
 /**
@@ -59,8 +60,10 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   const commands: Command[] = [];
   // Formations waiting next to a defended province, by that province, so they can go in together.
   const waiting = new Map<ProvinceId, UnitState[]>();
+  // Formations in an army follow its plan; only those outside one are moved here.
+  const inArmy = Object.keys(state.armies).length > 0 ? armyOfUnits(state) : undefined;
   for (const unit of mine) {
-    if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI) continue;
+    if (unit.path.length > 0 || unit.organisationMilli < READY_ORGANISATION_MILLI || inArmy?.has(unit.id)) continue;
     const found = nearestEnemyGround(state, land, unit);
     if (!found) continue;
     const defenders = enemiesAt.get(found.target) ?? 0;
@@ -300,4 +303,142 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
     commands.push({ type: 'research.start', country, tech: tech.id });
   }
   return commands;
+}
+
+/**
+ * The computer's use of armies and Operations, once a day while its country is at war.
+ * - Formations outside an army join one: existing armies are topped up, then new ones are raised,
+ *   grouped west to east so each army stands together.
+ * - Each army is given a front against an enemy it touches. Armies are shared out between enemies
+ *   by the length of each border, and along one border each army takes its own sector.
+ * - Each front gets an offensive arrow at the enemy's capital, or failing that its most industrial
+ *   state; armies with armour or motorised formations drive as a spearhead.
+ * - An army attacks once its planning is well built or it clearly outnumbers the enemy facing it,
+ *   and halts to rest when its formations are worn out.
+ */
+export function planOperations(state: GameState, land: LandData, country: CountryId): Command[] {
+  const ops = land.rules.operations;
+  if (!ops) return [];
+  const enemies = sortedIds(state.countries).filter((other) => atWar(state, country, other));
+  if (enemies.length === 0) return [];
+  const commands: Command[] = [];
+  const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country);
+  const inArmy = armyOfUnits(state);
+  const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
+  const loose = sortedIds(state.units).map((id) => state.units[id]!).filter((u) => u.owner === country && !inArmy.has(u.id));
+  if (loose.length > 0) {
+    loose.sort((a, b) => lonOf(a.province) - lonOf(b.province) || (a.id < b.id ? -1 : 1));
+    let at = 0;
+    for (const army of armies) {
+      const room = ops.maxUnitsPerArmy - army.units.length;
+      if (room <= 0 || at >= loose.length) continue;
+      const units = loose.slice(at, at + room).map((u) => u.id);
+      at += units.length;
+      commands.push({ type: 'army.assign', country, army: army.id, units });
+    }
+    for (let n = armies.length; at < loose.length && n < ops.maxArmiesPerCountry; n++) {
+      const units = loose.slice(at, at + ops.maxUnitsPerArmy).map((u) => u.id);
+      at += units.length;
+      commands.push({ type: 'army.create', country, units });
+    }
+  }
+  if (armies.length === 0) return commands;
+  const held = holders(state, land);
+  const contacts = contactsOf(land, held, country).filter((c) => enemies.includes(c.enemy));
+  if (contacts.length === 0) return commands;
+  // The border with each enemy: our states along it, west to east (or north to south when it runs that way).
+  const byEnemy = new Map<CountryId, Contact[]>();
+  for (const c of contacts) {
+    const list = byEnemy.get(c.enemy);
+    if (list) list.push(c);
+    else byEnemy.set(c.enemy, [c]);
+  }
+  const fronts = [...byEnemy.keys()].sort((a, b) => byEnemy.get(b)!.length - byEnemy.get(a)!.length || (a < b ? -1 : 1));
+  // Armies per enemy, in proportion to the length of each border, at least one each while armies last.
+  const share = new Map<CountryId, number>(fronts.map((e) => [e, 0]));
+  for (let i = 0; i < armies.length; i++) {
+    let best = fronts[0]!;
+    for (const e of fronts) if (share.get(e)! * byEnemy.get(best)!.length < share.get(best)! * byEnemy.get(e)!.length) best = e;
+    // Each enemy gets one before any gets two.
+    const empty = fronts.find((e) => share.get(e) === 0);
+    const pick = empty ?? best;
+    share.set(pick, share.get(pick)! + 1);
+  }
+  // Armies, west to east by where their formations stand, are handed out to enemies in order and to sectors along each border.
+  const centre = (army: ArmyState) => {
+    let sum = 0;
+    for (const u of army.units) sum += lonOf(state.units[u]!.province);
+    return army.units.length > 0 ? Math.floor(sum / army.units.length) : 0;
+  };
+  const ordered = [...armies].sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+  let next = 0;
+  for (const enemy of fronts) {
+    const count = share.get(enemy)!;
+    if (count === 0) continue;
+    const mine = ordered.slice(next, next + count);
+    next += count;
+    const states = [...new Set(byEnemy.get(enemy)!.map((c) => land.state[c.own]!))];
+    const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
+    const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));
+    states.sort((a, b) => (spanLon >= spanLat ? lon(a) - lon(b) : lat(b) - lat(a)) || (a < b ? -1 : 1));
+    mine.forEach((army, i) => {
+      // One army takes the whole border; several split it into sectors of roughly equal length.
+      const sector = mine.length === 1 ? [] : states.slice(Math.floor((i * states.length) / mine.length), Math.floor(((i + 1) * states.length) / mine.length)).slice(0, ops.maxSectorStates);
+      if (mine.length > 1 && sector.length === 0) return;
+      if (army.plan !== 'front' || army.enemy !== enemy) {
+        commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
+        return;
+      }
+      planOffensive(state, land, army, enemy, held, commands);
+    });
+  }
+  return commands;
+}
+
+function planOffensive(state: GameState, land: LandData, army: ArmyState, enemy: CountryId, held: CountryId[], commands: Command[]): void {
+  const ops = land.rules.operations!;
+  const country = army.owner;
+  if (army.target === 0 || held[army.target] === country) {
+    let target = state.countries[enemy]?.capital ?? 0;
+    if (target === 0 || held[target] !== enemy) {
+      // The capital is lost or unknown: the enemy's most industrial state it still holds.
+      target = 0;
+      let best = -1;
+      for (const id of sortedIds(state.states)) {
+        const region = state.states[id]!;
+        const first = land.provincesOfState[id]?.find((p) => held[p] === enemy);
+        if (first === undefined) continue;
+        const industry = region.workshops + region.arsenals;
+        if (industry > best) { best = industry; target = first; }
+      }
+    }
+    if (target === 0) return;
+    const fast = army.units.filter((u) => state.units[u]?.formation !== 'infantry').length;
+    commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= 3 ? 'spearhead' : 'broad' });
+    return;
+  }
+  let organisation = 0, enemiesNear = 0;
+  for (const u of army.units) organisation += state.units[u]!.organisationMilli;
+  organisation = army.units.length > 0 ? Math.floor(organisation / army.units.length) : 0;
+  if (army.executing) {
+    // Worn out: halt, rest and plan again.
+    if (organisation < 300) commands.push({ type: 'army.execute', country, army: army.id, on: false });
+    return;
+  }
+  if (organisation < 700) return;
+  const front = new Set<ProvinceId>();
+  for (const u of army.units) front.add(state.units[u]!.province);
+  for (const id of Object.keys(state.units)) {
+    const u = state.units[id]!;
+    if (u.owner === enemy && land.neighbours[u.province]!.some((n) => front.has(n))) enemiesNear++;
+  }
+  // Wait for the plan to be mostly built, then go if the war as a whole is not lost or this army clearly outnumbers what faces it.
+  const planned = army.planningMilli * 10 >= planningMaxMilli(ops, army) * 6;
+  let ours = 0, theirs = 0;
+  for (const id in state.units) {
+    const owner = state.units[id]!.owner;
+    if (owner === country) ours++;
+    else if (owner === enemy) theirs++;
+  }
+  if (planned && (ours * 5 >= theirs * 4 || army.units.length * 2 >= enemiesNear * 3)) commands.push({ type: 'army.execute', country, army: army.id, on: true });
 }

@@ -284,7 +284,7 @@ describe('saves', () => {
       const { state, session } = setup(['DEU', 'AUT']);
       session.aiCountries = ['AUT', 'DEU'];
       session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'AUT' });
-      session.advance(120 * day);
+      session.advance(240 * day); // with battle plans the computer prepares before it attacks, so the war takes longer
       return { print: session.fingerprint(), state };
     };
     const a = run(), b = run();

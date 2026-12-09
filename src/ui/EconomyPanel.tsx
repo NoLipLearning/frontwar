@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { MILLI, civilianNeedsFor, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
@@ -34,6 +34,8 @@ interface Props {
   showPeace?: number;
   /** The country owning the province picked on the map, for diplomacy. */
   diplomacyTarget: string;
+  /** The Armies tab, built by the app, which holds what it needs. */
+  armies: ReactNode;
 }
 
 /** Tonnes shown as thousand tonnes. */
@@ -41,8 +43,8 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFra
 const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, showPeace = 0, diplomacyTarget }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace'>('construction');
+export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, showPeace = 0, diplomacyTarget, armies }: Props) {
+  const [tab, setTab] = useState<'construction' | 'production' | 'resources' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace'>('construction');
   useEffect(() => { if (showPeace > 0) setTab('peace'); }, [showPeace]);
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
@@ -68,7 +70,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
         </select>
       </label>
       <div className="tabs" role="tablist">
-        {(['politics', 'diplomacy', 'construction', 'production', 'resources', 'navy', 'air', 'intel', 'peace'] as const).map((id) => (
+        {(['politics', 'diplomacy', 'construction', 'production', 'resources', 'armies', 'navy', 'air', 'intel', 'peace'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             {t(`tab.${id}`)}
           </button>
@@ -78,6 +80,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
       {tab === 'peace' && <PeacePanel state={state} player={player} issue={issue} land={land} stateName={stateName} />}
       {tab === 'politics' && <PoliticsPanel state={state} player={player} issue={issue} />}
       {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} />}
+      {tab === 'armies' && armies}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (

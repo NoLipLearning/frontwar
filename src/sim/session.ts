@@ -1,4 +1,4 @@
-import { planArmyOrders, planAtomicOrders, planEconomyOrders, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders } from './ai';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
 import { arsenalTotals } from './economy';
@@ -187,6 +187,7 @@ export class GameSession {
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         for (const country of [...this.aiCountries].sort()) {
+          for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planArmyOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);

@@ -164,3 +164,7 @@ Merchant fleets: the country rows of `merchant_fleet_1936.csv` add up exactly to
   Netherlands Indies, China, Iran and Arabia are undated estimates.
 - **GDP for 1936 within 1936 frontiers**: Maddison per head is modern borders; Harrison is 1938. The conversion step
   should decide how to combine them (for example Harrison's 1938 totals scaled back by each country's Maddison 1936-1938 growth).
+- **Commanders** (`commanders_1936.csv`): names and 1936 posts from the English Wikipedia biography of each general
+  (`WIKI_BIO`). Only Germany, France, Poland and the USSR so far. The skill rating (1 to 5) is a game estimate, not a
+  historical figure: it reflects how each did as a field commander in 1939-41 where they got the chance. Armies take
+  generals in the order of the file; once a country's list runs out its armies get unnamed commanders of skill 1.

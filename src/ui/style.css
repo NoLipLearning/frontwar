@@ -299,3 +299,11 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 .agenda-card.requires, .agenda-card.unavailable { opacity: 0.6; }
 .agenda-card.exclusive { opacity: 0.35; text-decoration: line-through; }
 .agenda-today { margin: 8px 0 0; text-align: right; }
+.notice.draw-hint { bottom: 64px; background: #ff7a45; }
+.stars { color: var(--accent); letter-spacing: 1px; font-size: 0.8rem; }
+[data-testid="armies"] .units button small { color: var(--muted); margin-left: 4px; }
+[data-testid="armies"] .units button > span:last-child { font-size: 0.78rem; text-align: right; }
+[data-testid="armies"] .queue { max-height: 160px; overflow-y: auto; gap: 4px; }
+[data-testid="armies"] .queue li { padding: 4px 8px; cursor: default; }
+.tabs { flex-wrap: wrap; }
+.units button.active small, .units button.active .muted { color: #3a2a0c; }

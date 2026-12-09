@@ -1,0 +1,28 @@
+country_id,name,post_1936,skill,source_id,note
+DEU,Gerd von Rundstedt,Gruppenkommando 1 (Berlin),4,WIKI_BIO,army group commander 1939-41
+DEU,Fedor von Bock,Gruppenkommando 3 (Dresden),4,WIKI_BIO,army group commander 1939-42
+DEU,Wilhelm Ritter von Leeb,Gruppenkommando 2 (Kassel),3,WIKI_BIO,army group commander 1939-42
+DEU,Walther von Brauchitsch,I Army Corps (Königsberg),3,WIKI_BIO,army commander-in-chief from 1938
+DEU,Heinz Guderian,2nd Panzer Division,5,WIKI_BIO,armoured warfare pioneer
+DEU,Erich von Manstein,Oberquartiermeister I of the General Staff,5,WIKI_BIO,
+DEU,Werner von Fritsch,Commander-in-Chief of the Army,4,WIKI_BIO,removed 1938
+DEU,Ludwig Beck,Chief of the General Staff,3,WIKI_BIO,resigned 1938
+FRA,Alphonse Georges,Deputy Chief of the General Staff,3,WIKI_BIO,commanded the North-East Front 1939-40
+FRA,Henri Giraud,Military Governor of Metz,3,WIKI_BIO,
+FRA,Gaston Billotte,Military Governor of Paris (from 1937),2,WIKI_BIO,army group commander 1939-40
+FRA,André-Gaston Prételat,Army inspector,2,WIKI_BIO,army group commander 1939-40
+FRA,Charles Huntziger,Army inspector,2,WIKI_BIO,
+FRA,Maurice Gamelin,Chief of the General Staff,2,WIKI_BIO,commander-in-chief 1939-40
+POL,Tadeusz Kutrzeba,Commandant of the War College,3,WIKI_BIO,led the Bzura counter-offensive 1939
+POL,Kazimierz Sosnkowski,Army inspector,3,WIKI_BIO,
+POL,Juliusz Rómmel,Army inspector,2,WIKI_BIO,
+POL,Wacław Stachiewicz,Chief of the General Staff,2,WIKI_BIO,
+POL,Edward Rydz-Śmigły,Inspector General of the Armed Forces,2,WIKI_BIO,commander-in-chief 1939
+SUN,Mikhail Tukhachevsky,Deputy People's Commissar for Defence,5,WIKI_BIO,deep operations theorist; shot 1937 (purges not yet in the game)
+SUN,Ieronim Uborevich,Belorussian Military District,4,WIKI_BIO,shot 1937
+SUN,Iona Yakir,Kiev Military District,4,WIKI_BIO,shot 1937
+SUN,Georgy Zhukov,4th Cavalry Division,4,WIKI_BIO,a division commander in 1936; rose from 1939
+SUN,Vasily Blyukher,Special Red Banner Far Eastern Army,3,WIKI_BIO,died in custody 1938
+SUN,Alexander Yegorov,Chief of the General Staff,3,WIKI_BIO,shot 1939
+SUN,Semyon Budyonny,Inspector of Cavalry,2,WIKI_BIO,
+SUN,Kliment Voroshilov,People's Commissar for Defence,1,WIKI_BIO,

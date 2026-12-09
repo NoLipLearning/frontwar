@@ -557,6 +557,13 @@ const out = {
   politics,
 };
 mkdirSync(join(ROOT, 'public', 'scenario'), { recursive: true });
+// 7. Generals: commanders_1936.csv, in file order, each country's list taken in turn by its armies.
+//    Skill is a game estimate (see SOURCES.md).
+out.commanders = {};
+for (const row of readCsv('commanders_1936.csv')) {
+  (out.commanders[row.country_id] ??= []).push({ name: row.name, skill: Math.max(1, Math.min(5, Number(row.skill))) });
+}
+
 writeFileSync(join(ROOT, 'public', 'scenario', '1936.json'), JSON.stringify(out));
 const known = countries.filter((c) => c.populationThousands && c.incomePerPersonUsd);
 console.log(`Politics: ${politicsCountries.length} governments (${politicsRows.size} on record), ${factions.length} faction(s), ${pacts.length} pacts, ${wars.length} war(s).`);

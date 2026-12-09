@@ -72,6 +72,7 @@ interface Scenario {
   wings?: NewGameOptions['wings'];
   intel?: NewGameOptions['intel'];
   politics?: PoliticsSetup;
+  commanders?: LandData['commanders'];
 }
 
 function newState(scenario: Scenario | null): GameState {
@@ -115,6 +116,7 @@ export function useGame() {
       .then((scenario) => {
         if (cancelled) return;
         scenarioRef.current = scenario;
+        if (landRef.current) landRef.current.commanders = scenario.commanders;
         sessionRef.current = new GameSession(newState(scenario), RULES, landRef.current);
         setReady(true);
       })
@@ -209,6 +211,7 @@ export function useGame() {
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
     landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES, { intel: INTEL_RULES, peace: PEACE_RULES });
+    landRef.current.commanders = scenarioRef.current?.commanders;
     sessionRef.current!.land = landRef.current;
     if (netRef.current?.session) netRef.current.session.land = landRef.current;
     redraw();

@@ -66,5 +66,30 @@
     "raidPerSubmarineMilli": 150,
     "raidPerShipMilli": 40,
     "escortPerScreenMilli": 100
+  },
+  "operations": {
+    "note": "Armies and Operations (battle plans). Planning: thousandths of attack gained a day while an army holds its plan, up to the maximum; defence gets a share. Odds: the strength an attack must bring, against the defenders' strength on that ground, before it goes in, in thousandths (bold always attacks). Skill runs 1 to 5.",
+    "maxArmiesPerCountry": 40,
+    "maxUnitsPerArmy": 24,
+    "maxSectorStates": 40,
+    "maxLineProvinces": 80,
+    "executeEveryHours": 6,
+    "planningDailyMilli": 20,
+    "planningMaxMilli": 300,
+    "planningDailyPerSkillMilli": 5,
+    "planningMaxPerSkillMilli": 20,
+    "planningDecayDailyMilli": 20,
+    "planningDefenceShareMilli": 500,
+    "skillAttackMilli": 25,
+    "skillDefenceMilli": 25,
+    "oddsMilli": {
+      "careful": 1500,
+      "balanced": 1000,
+      "bold": 0
+    },
+    "readyOrganisationMilli": 600,
+    "spearheadProvinces": 3,
+    "spearheadWeight": 4,
+    "targetSearchDepth": 200
   }
 }
