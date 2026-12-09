@@ -30,6 +30,11 @@
       "costMilli": 1200000,
       "usesSlot": false,
       "maxLevel": 5
+    },
+    "shipyard": {
+      "costMilli": 7000000,
+      "usesSlot": true,
+      "maxLevel": 0
     }
   },
   "arsenalOutputDailyMilli": 3000,
@@ -74,5 +79,40 @@
       "needPerFactoryDailyTonnes": 0
     }
   },
-  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships."
+  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships.",
+  "trade": {
+    "note": "Trade: one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store runs below a day's need, Arsenals work at the share in store, never under shortageFloorMilli. Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
+    "tonnesPerWorkshop": {
+      "coal": 20000,
+      "steel": 2000,
+      "oil": 3000
+    },
+    "maxDealsPerCountry": 8,
+    "shortageFloorMilli": 500,
+    "shipyardOutputDailyMilli": 2500,
+    "maxShipQueue": 10,
+    "ships": {
+      "convoy": {
+        "costMilli": 120000
+      },
+      "destroyer": {
+        "costMilli": 1500000
+      },
+      "submarine": {
+        "costMilli": 1200000
+      },
+      "light_cruiser": {
+        "costMilli": 5000000
+      },
+      "heavy_cruiser": {
+        "costMilli": 8000000
+      },
+      "battleship": {
+        "costMilli": 18000000
+      },
+      "carrier": {
+        "costMilli": 16000000
+      }
+    }
+  }
 }

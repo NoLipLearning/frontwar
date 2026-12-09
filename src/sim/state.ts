@@ -6,6 +6,7 @@
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { EventsState } from './events';
+import type { TradeDeal } from './trade';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type StartingWing, type WingId, type WingState } from './air';
@@ -35,6 +36,12 @@ export interface CountryState {
   resourceStock: Record<ResourceId, number>;
   /** Merchant convoys free for trade and for supplying armies overseas. */
   convoys: number;
+  /** Raw materials bought from other countries, paid for in Workshops. Absent when none. */
+  trades?: TradeDeal[];
+  /** Ships ordered from the country's shipyards, front first. Absent when none. */
+  shipQueue?: { kind: string; progressMilli: number }[];
+  /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */
+  industryMilli?: number;
   /** Convoys lost to raiders so far, and the part of the next one already lost, in thousandths. */
   convoysSunk: number;
   convoyLossMilli: number;
@@ -56,6 +63,8 @@ export interface RegionState {
   slots: number;
   /** Fortifications, level 0 to 5. Absent means none. They strengthen the owner's formations defending in the state. */
   forts?: number;
+  /** Shipyards: they build warships and convoys. Absent means none. */
+  shipyards?: number;
   /** Anti-aircraft guns, level 0 to 5. Absent means none. They cut the air support the owner's enemies get over the state. */
   antiAir?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
@@ -107,7 +116,7 @@ export interface GameState {
 
 export interface NewGameOptions {
   seed: number;
-  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId }>;
+  countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId; resourceStock?: Record<ResourceId, number>; stockpile?: Record<EquipmentId, number> }>;
   /** Commercial ports. Naval bases count as ports too. */
   ports?: ReadonlyArray<{ province: ProvinceId }>;
   states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources'> & { arsenals?: number; resources?: Record<ResourceId, number> }>;
@@ -121,7 +130,7 @@ export interface NewGameOptions {
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: {}, resourceStock: {}, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, armiesRaised: 0 };
+    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: { ...(c.stockpile ?? {}) }, resourceStock: { ...(c.resourceStock ?? {}) }, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, armiesRaised: 0 };
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
@@ -129,6 +138,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) } };
     if (s.forts) states[s.id]!.forts = s.forts;
     if (s.antiAir) states[s.id]!.antiAir = s.antiAir;
+    if (s.shipyards) states[s.id]!.shipyards = s.shipyards;
   }
   const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {

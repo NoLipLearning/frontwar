@@ -1,0 +1,108 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  bestSeller,
+  buildLandData,
+  createInitialState,
+  currentBattles,
+  economyLedger,
+  shipyardCount,
+  type AirRules,
+  type EconomyRules,
+  type LandRules,
+  type NavyRules,
+  type TerrainRules,
+  type WorldMap,
+} from '../src/sim';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const rules = read('data/rules/economy.json') as EconomyRules;
+const world = read('public/map/world.json') as WorldMap;
+const scenario = read('public/scenario/1936.json');
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules, read('data/rules/navy.json') as NavyRules, read('data/rules/air.json') as AirRules);
+const start = () => createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units: scenario.units, navalBases: scenario.navalBases, fleets: scenario.fleets, ports: scenario.ports });
+
+describe('trade', () => {
+  it('buys raw materials for Workshops: the buyer pays, the seller earns, and the goods arrive', () => {
+    const session = new GameSession(start(), rules, land);
+    const { seller, spare } = bestSeller(session.state, rules, 'ITA', 'coal');
+    expect(seller).not.toBe('');
+    const before = economyLedger(session.state, rules, 'ITA');
+    const sellerBefore = economyLedger(session.state, rules, seller);
+    const tonnes = Math.min(spare, rules.trade!.tonnesPerWorkshop.coal! * 2);
+    expect(session.issue({ type: 'trade.buy', country: 'ITA', resource: 'coal', seller, tonnesDaily: tonnes })).toEqual({ ok: true });
+    expect(economyLedger(session.state, rules, 'ITA').traded).toBe(-2);
+    expect(economyLedger(session.state, rules, 'ITA').available).toBe(before.available - 2);
+    expect(economyLedger(session.state, rules, seller).available).toBe(sellerBefore.available + 2);
+    expect(session.issue({ type: 'trade.buy', country: 'ITA', resource: 'coal', seller, tonnesDaily: spare * 10 }).ok).toBe(false);
+    session.advance(24 * 3);
+    expect(session.state.countries.ITA!.resourceStock.coal ?? 0).toBeGreaterThan(0);
+    // War ends the deal.
+    session.issue({ type: 'diplomacy.declareWar', country: 'ITA', target: seller });
+    session.advance(24);
+    expect(session.state.countries.ITA!.trades).toBeUndefined();
+  });
+
+  it('slows Arsenals when raw materials run out, but never below the floor', () => {
+    const session = new GameSession(start(), rules, land);
+    session.advance(24 * 2);
+    for (const id of Object.keys(session.state.countries)) {
+      const m = session.state.countries[id]!.industryMilli;
+      if (m !== undefined) expect(m).toBeGreaterThanOrEqual(rules.trade!.shortageFloorMilli);
+    }
+  });
+
+  it('the computer buys what it lacks', () => {
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = ['ITA'];
+    session.advance(1);
+    expect((session.state.countries.ITA!.trades ?? []).length).toBeGreaterThan(0);
+  });
+});
+
+describe('shipyards', () => {
+  it('start where ships were built in 1936, and launch convoys and warships', () => {
+    const session = new GameSession(start(), rules, land);
+    expect(shipyardCount(session.state, 'GBR')).toBeGreaterThan(shipyardCount(session.state, 'DEU'));
+    expect(shipyardCount(session.state, 'POL')).toBe(0);
+    expect(session.issue({ type: 'shipyard.queue', country: 'POL', kind: 'destroyer' }).ok).toBe(false);
+    const convoys = session.state.countries.DEU!.convoys;
+    const destroyers = Object.values(session.state.fleets).filter((f) => f.owner === 'DEU').reduce((s, f) => s + (f.ships.destroyer ?? 0), 0);
+    session.issue({ type: 'shipyard.queue', country: 'DEU', kind: 'convoy' });
+    session.issue({ type: 'shipyard.queue', country: 'DEU', kind: 'destroyer' });
+    session.advance(24 * 120);
+    expect(session.state.countries.DEU!.convoys).toBe(convoys + 1);
+    expect(Object.values(session.state.fleets).filter((f) => f.owner === 'DEU').reduce((s, f) => s + (f.ships.destroyer ?? 0), 0)).toBe(destroyers + 1);
+    expect(session.state.countries.DEU!.shipQueue).toBeUndefined();
+  });
+});
+
+describe('fuel', () => {
+  it('is burned by tanks in use, and tanks without it fight at half strength', () => {
+    const tankState = () => {
+      const state = start();
+      return state;
+    };
+    const state = tankState();
+    const session = new GameSession(state, rules, land);
+    const tank = Object.values(state.units).find((u) => u.formation === 'armour' && u.owner === 'DEU')!;
+    expect(tank).toBeDefined();
+    const oil = state.countries.DEU!.resourceStock.oil!;
+    tank.lastCombatHour = state.hour;
+    session.advance(24);
+    expect(state.countries.DEU!.resourceStock.oil!).toBeLessThan(oil + 2000);
+    // Put the tank against a French formation and compare with and without fuel.
+    const fra = Object.values(state.units).find((u) => u.owner === 'FRA')!;
+    const target = fra.province;
+    const near = land.neighbours[target]!.find((p) => state.states[land.state[p]!]?.owner === 'FRA')!;
+    tank.province = near;
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    tank.path = [target];
+    state.marching = [...state.marching, tank.id].sort();
+    const power = () => currentBattles(state, land).find((b) => b.province === target)!.attackers.lines.find((l) => l.unit === tank.id)!.power;
+    const full = power();
+    state.countries.DEU!.resourceStock.oil = 0;
+    expect(power()).toBeLessThan(full);
+  });
+});

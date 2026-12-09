@@ -69,8 +69,8 @@ export function App() {
         )
       : [];
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir') =>
-    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES) : { ok: false as const, reason: '' };
+  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir' | 'shipyard') =>
+    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
 
   // Armies: what stands where, the selected formation and its orders.
   const unit = game.state.units[unitId];
@@ -407,6 +407,8 @@ export function App() {
                       <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
                       <dt>{t('state.infrastructure')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
+                      <dt>{t('state.shipyards')}</dt>
+                      <dd>{region.shipyards ?? 0}</dd>
                       <dt>{t('state.forts')}</dt>
                       <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
                       <dt>{t('state.antiAir')}</dt>
@@ -417,7 +419,7 @@ export function App() {
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
-                    {(['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
                       const check = canBuild(building);
                       const why =
                         building === 'fort'

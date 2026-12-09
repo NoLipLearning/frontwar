@@ -28,7 +28,8 @@
         "motor_transport": 300
       },
       "hardnessMilli": 100,
-      "piercingMilli": 150
+      "piercingMilli": 150,
+      "fuelDailyTonnes": 60
     },
     "armour": {
       "unitType": "armour",
@@ -42,7 +43,8 @@
         "light_tank": 200
       },
       "hardnessMilli": 700,
-      "piercingMilli": 600
+      "piercingMilli": 600,
+      "fuelDailyTonnes": 100
     }
   },
   "combat": {
@@ -57,7 +59,7 @@
     "antiAirPerLevelMilli": 120
   },
   "supply": {
-    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only.",
+    "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
     "baseCapacity": 3,
     "capacityPerInfrastructure": 3,
     "foreignGroundMilli": 600,
@@ -68,7 +70,9 @@
     "cutOffMilli": 0,
     "noPortMilli": 500,
     "convoysPerFormation": 2,
-    "convoysPer1000Km": 1
+    "convoysPer1000Km": 1,
+    "outOfFuelMilli": 500,
+    "wingFuelDailyTonnes": 20
   },
   "convoys": {
     "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",

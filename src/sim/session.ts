@@ -1,4 +1,5 @@
 import { planArmyOrders, planEconomyOrders, planAirOrders, planFleetOrders, planOperations } from './ai';
+import { planTradeOrders } from './trade';
 import { arsenalTotals } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
@@ -61,6 +62,7 @@ export class GameSession {
         const arsenals = arsenalTotals(this.state);
         for (const country of [...this.aiCountries].sort()) {
           for (const command of planEconomyOrders(this.state, country, arsenals)) this.issue(command);
+          for (const command of planTradeOrders(this.state, this.rules, country, this.land)) this.issue(command);
           // With no war on, this only calls fleets home; in wartime the daily round below handles them.
           if (this.land && this.state.wars.length === 0) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.issue(command);

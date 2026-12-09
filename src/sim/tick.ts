@@ -6,6 +6,7 @@ import { dailyAir } from './air';
 import { dailySeaBattles, hourlySailing } from './navy';
 import { dailyOperations, runOperations } from './operations';
 import { dailyEvents } from './events';
+import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
 import { MILLI, sortedIds, type GameState } from './state';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
@@ -32,7 +33,8 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
-    dailyUpdate(state, rules);
+    const ids = dailyUpdate(state, rules);
+    dailyShipyards(state, rules, land, ids);
     if (land) {
       const supply = supplyTable(state, land);
       dailyArmiesWith(state, land, supply);
@@ -41,12 +43,13 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyAir(state, land);
       dailyOperations(state, land);
       dailyEvents(state, land);
+      dailyFuel(state, land);
     }
   }
 }
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
-function dailyUpdate(state: GameState, rules: EconomyRules): void {
+function dailyUpdate(state: GameState, rules: EconomyRules): string[] {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
   for (const id of ids) {
@@ -55,4 +58,8 @@ function dailyUpdate(state: GameState, rules: EconomyRules): void {
   dailyConstruction(state, rules, ids);
   dailyProduction(state, rules, ids);
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
+  dailyTrade(state, ids);
+  // How short industry is of raw materials changes slowly: worked out once a week.
+  if ((state.hour / HOURS_PER_DAY) % 7 === 1) dailyShortages(state, rules, ids);
+  return ids;
 }

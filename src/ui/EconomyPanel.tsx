@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { MILLI, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, bestSeller, dealWorkshops, shipyardCount, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { fleetStatus, shipList } from './NavyPanel';
@@ -41,6 +41,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
   const rows: [string, number, string][] = [
     [t('economy.workshops'), ledger.workshops, t('economy.workshopsWhy')],
     [t('economy.civilianNeeds'), -ledger.civilianNeeds, t('economy.civilianNeedsWhy', { share: RULES.civilianNeedsMilli / 10 })],
+    ...(ledger.traded !== 0 ? [[t('economy.traded'), ledger.traded, t('economy.tradedWhy')] as [string, number, string]] : []),
     [t('economy.available'), ledger.available, t('economy.availableWhy')],
     [t('economy.assigned'), ledger.assigned, t('economy.assignedWhy', { max: RULES.maxWorkshopsPerProject })],
     [t('economy.idle'), ledger.idle, t('economy.idleWhy')],
@@ -67,6 +68,30 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
       </div>
       {tab === 'armies' && armies}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
+      {tab === 'navy' && RULES.trade && (
+        <div data-testid="shipyards">
+          <h2>{t('ships.title', { n: shipyardCount(state, player) })}</h2>
+          <div className="build">
+            {Object.keys(RULES.trade.ships).map((kind) => (
+              <button key={kind} disabled={shipyardCount(state, player) === 0} title={t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
+                onClick={() => issue({ type: 'shipyard.queue', country: player, kind })}>
+                {`ship.${kind}` in EN_KEYS ? t(`ship.${kind}` as TextKey) : kind}
+              </button>
+            ))}
+          </div>
+          <ol className="queue">
+            {(state.countries[player]?.shipQueue ?? []).map((item, i) => (
+              <li key={i}>
+                <div className="queue-head">
+                  <span>{`ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</span>
+                  <button aria-label={t('ships.cancel')} title={t('ships.cancel')} onClick={() => issue({ type: 'shipyard.cancel', country: player, index: i })}>✕</button>
+                </div>
+                <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (
         <>
@@ -87,6 +112,39 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             </tbody>
           </table>
           <p className="hint">{t('resources.note')}</p>
+          {RULES.trade && (
+            <>
+              <h2>{t('trade.title')}</h2>
+              <div className="build">
+                {Object.keys(RULES.trade.tonnesPerWorkshop).sort().map((resource) => {
+                  const per = RULES.trade!.tonnesPerWorkshop[resource]!;
+                  const { seller, spare } = bestSeller(state, RULES, player, resource);
+                  const amount = Math.min(per, spare);
+                  const deal = { type: 'trade.buy' as const, country: player, resource, seller, tonnesDaily: amount };
+                  return (
+                    <button key={resource} data-testid={`buy-${resource}`} disabled={seller === '' || amount <= 0}
+                      title={seller ? t('trade.buyWhy', { seller: state.countries[seller]!.name, kt: kt(amount) }) : t('trade.noSeller')}
+                      onClick={() => issue(deal)}>
+                      {t('trade.buy', { resource: `resource.${resource}` in EN_KEYS ? t(`resource.${resource}` as TextKey) : resource })}
+                    </button>
+                  );
+                })}
+              </div>
+              {(state.countries[player]?.trades ?? []).length === 0 && <p className="hint">{t('trade.none')}</p>}
+              <ol className="queue">
+                {(state.countries[player]?.trades ?? []).map((d, i) => (
+                  <li key={i}>
+                    <div className="queue-head">
+                      <span>{t('trade.deal', { kt: kt(d.tonnesDaily), resource: `resource.${d.resource}` in EN_KEYS ? t(`resource.${d.resource}` as TextKey) : d.resource, seller: state.countries[d.seller]?.name ?? d.seller })}</span>
+                      <span className="muted">{t('trade.cost', { n: dealWorkshops(RULES.trade!, d) })}</span>
+                      <button aria-label={t('trade.cancel')} title={t('trade.cancel')} onClick={() => issue({ type: 'trade.cancel', country: player, index: i })}>✕</button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {state.countries[player]?.industryMilli !== undefined && <p className="bad">{t('trade.shortage', { n: Math.floor(state.countries[player]!.industryMilli! / 10) })}</p>}
+            </>
+          )}
         </>
       )}
       {tab === 'production' && (
