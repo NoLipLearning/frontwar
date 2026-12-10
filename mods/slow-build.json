@@ -1,0 +1,17 @@
+{
+  "id": "slow-build",
+  "name": "A slower build-up",
+  "version": "1.0",
+  "description": "An example mod: Workshops and Arsenals cost half as much again to build, so rearming takes longer. Copy this file to start your own.",
+  "changes": {
+    "economy": {
+      "buildings": {
+        "workshop": { "costMilli": 13500000 },
+        "arsenal": { "costMilli": 9750000 }
+      }
+    }
+  },
+  "text": {
+    "app.pause": "Pause"
+  }
+}

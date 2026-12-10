@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { wt } from './lang/war.en';
 import { LANGUAGES } from './lang/language';
+import { MODS_IN_USE } from '../game/setup';
 import { DEFAULT_KEYS, KEY_ACTIONS, TEXT_SIZES, keyLabel, settings, useSettings, type KeyAction } from './settings';
 
 /** Keys, autosave and pausing on events. Kept in this browser, not in the save. */
-export function SettingsPanel({ onClose }: { onClose: () => void }) {
+export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods: () => void }) {
   const s = useSettings();
   const [binding, setBinding] = useState<KeyAction | ''>('');
   useEffect(() => {
@@ -70,6 +71,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </select>
         </label>
         <p className="hint">{wt('settings.sound')}</p>
+        <button data-testid="mods-open" title={wt('settings.modsWhy', { n: MODS_IN_USE.length })} onClick={onMods}>{wt('settings.mods')}{MODS_IN_USE.length > 0 ? ` (${MODS_IN_USE.length})` : ''}</button>
         <div className="build"><button className="primary" data-testid="settings-close" onClick={onClose}>{wt('settings.close')}</button></div>
       </section>
     </div>
