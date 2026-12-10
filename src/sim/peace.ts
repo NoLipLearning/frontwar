@@ -20,8 +20,11 @@ import { dateFromHour } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import type { ProvinceId } from './world';
+import type { CivilWarRules } from './civilwar';
 
 export interface PeaceRules {
+  /** Civil wars. Without this block no country splits. */
+  civilWar?: CivilWarRules;
   worth: { baseWeight: number; perWorkshop: number; perArsenal: number; capitalWeight: number };
   surrender: { surrenderAtMilli: number; capitalLostMilli: number };
   conference: {
@@ -302,14 +305,14 @@ export function demandCost(state: GameState, land: LandData, rules: PeaceRules, 
   }
 }
 
-function transfer(state: GameState, land: LandData, id: StateId, to: CountryId): void {
+export function transfer(state: GameState, land: LandData, id: StateId, to: CountryId): void {
   state.states[id]!.owner = to;
   for (const p of land.provincesOfState[id] ?? []) delete state.control[p];
   delete state.occupation[id];
 }
 
 /** Moves a country's capital to its most valuable state when the old one is lost, or clears it when nothing is left. */
-function fixCapital(state: GameState, land: LandData, rules: PeaceRules, country: CountryId): void {
+export function fixCapital(state: GameState, land: LandData, rules: PeaceRules, country: CountryId): void {
   const c = state.countries[country];
   if (!c) return;
   const at = c.capital > 0 ? land.state[c.capital] : undefined;

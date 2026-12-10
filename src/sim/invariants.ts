@@ -67,6 +67,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[s.owner]) alarm('unknown-country', `state ${id} belongs to ${s.owner}, which does not exist`);
     if (s.workshops < 0 || s.arsenals < 0 || s.infrastructure < 0 || s.slots < 0) alarm('negative-building', `state ${id}: ${s.workshops} Workshops, ${s.arsenals} Arsenals, roads ${s.infrastructure}, ${s.slots} slots`);
     if (s.bombedMilli !== undefined && (!Number.isInteger(s.bombedMilli) || s.bombedMilli <= 0 || s.bombedMilli > MILLI)) alarm('bomb-damage', `state ${id} has bomb damage ${s.bombedMilli}`);
+    if (!state.countries[s.owner]) alarm('off-the-map', `state ${id} belongs to ${s.owner}, which is not a country`);
     if (s.workshops + s.arsenals > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals} factories in ${s.slots} slots`);
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);

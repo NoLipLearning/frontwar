@@ -47,5 +47,18 @@
     "note": "The game names a winner when one country, together with its puppets, owns dominationMilli of the world's worth, or when the end year arrives (the largest country then leads). Play can go on afterwards.",
     "dominationMilli": 600,
     "defaultEndYear": 2100
+  },
+  "civilWar": {
+    "note": "A country at peace with at least minStates states splits when its stability (before laws and advisors) is at most maxStabilityMilli and a rival ideology has at least minPopularityMilli support; this is looked at once a month. The rebels take a joined-up part of the country furthest overland from the capital: a share of its states equal to the rival's support, kept between minShareMilli and maxShareMilli, with the formations and aircraft standing there and the same share of stores and manpower. The two halves fight as separate countries. When one would surrender (data above), the country is whole again: under the rebels' ideology if they won (the ideology gains winnerPopularityMilli support), and its stability is brought up to stabilityAfterMilli. historical lists risings that begin on a fixed day if the country is at peace and not already ruled by that ideology: Spain on 17 July 1936, when the army rose in Morocco and across the peninsula.",
+    "minStates": 4,
+    "minPopularityMilli": 350,
+    "maxStabilityMilli": 250,
+    "minShareMilli": 300,
+    "maxShareMilli": 550,
+    "stabilityAfterMilli": 500,
+    "winnerPopularityMilli": 400,
+    "historical": [
+      { "country": "ESP", "date": "1936-07-17", "ideology": "fascist", "shareMilli": 450 }
+    ]
   }
 }

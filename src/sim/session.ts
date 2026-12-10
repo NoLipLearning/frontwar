@@ -167,6 +167,10 @@ export class GameSession {
       const hour = this.state.hour;
       this.applyAiChanges();
       this.applyDue();
+      // Rebels in a civil war are always the computer's, on every machine.
+      if (this.aiCountries.length > 0 && this.state.civilWars) {
+        for (const war of this.state.civilWars) if (!this.aiCountries.includes(war.rebel)) this.aiCountries.push(war.rebel);
+      }
       // Once a month the computer looks over its industry.
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);

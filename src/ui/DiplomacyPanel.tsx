@@ -53,7 +53,7 @@ export function relations(state: GameState, me: string, other: string): string[]
 
 export function newsLine(state: GameState, e: PoliticalEvent): string {
   const name = (id: string) => state.countries[id]?.name ?? id;
-  const detail = e.kind === 'election' || e.kind === 'takeover' ? ideologyName(e.detail).toLowerCase() : e.detail;
+  const detail = e.kind === 'election' || e.kind === 'takeover' || e.kind === 'civilWar' || e.kind === 'civilWarEnded' ? ideologyName(e.detail).toLowerCase() : e.detail;
   return t(`news.${e.kind}` as TextKey, { a: name(e.a), b: name(e.b), detail });
 }
 
