@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
-import { GameSession, HOURS_PER_DAY, atWar, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, type GameState, type WorldMap } from '../src/sim';
+import { GameSession, HOURS_PER_DAY, atWar, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -20,7 +20,13 @@ export type MilestoneTest =
   | { type: 'atWar'; a: string; b: string }
   | { type: 'treaty'; a: string; b: string }
   | { type: 'exists'; country: string }
-  | { type: 'gone'; country: string };
+  | { type: 'gone'; country: string }
+  /** The country's 1936 capital is held (or owned) by someone else, or the country is gone. */
+  | { type: 'capitalLost'; country: string }
+  /** The country or its subjects hold at least half the provinces of a state, owned or occupied. */
+  | { type: 'controls'; country: string; state: string }
+  /** The two were at war and no longer are. */
+  | { type: 'warOver'; a: string; b: string };
 
 export interface Milestone {
   id: string;
@@ -29,6 +35,8 @@ export interface Milestone {
   by: string;
   /** If set, the test must never hold before `by`. */
   never?: boolean;
+  /** First day it counts, as YYYY-MM-DD: holding earlier is a miss too (too fast is as wrong as too slow). */
+  from?: string;
   test: MilestoneTest;
 }
 
@@ -39,9 +47,42 @@ export interface LeagueBook {
 
 const owns = (state: GameState, country: string) => Object.values(state.states).some((s) => s.owner === country);
 
-/** Whether the test holds in this game state. */
-export function milestoneHolds(state: GameState, test: MilestoneTest): boolean {
+/** What some tests need beyond the state: the map, the 1936 capitals, and which pairs have been at war. */
+export interface MilestoneContext {
+  land: LandData;
+  capitals: Record<string, number>;
+  wasAtWar: Set<string>;
+}
+
+export function milestoneContext(state: GameState, land: LandData): MilestoneContext {
+  const capitals: Record<string, number> = {};
+  for (const id of sortedIds(state.countries)) capitals[id] = state.countries[id]!.capital;
+  return { land, capitals, wasAtWar: new Set() };
+}
+
+/** Whether the test holds in this game state. Call once a step for every milestone, in order: `warOver` remembers. */
+export function milestoneHolds(state: GameState, test: MilestoneTest, ctx?: MilestoneContext): boolean {
   switch (test.type) {
+    case 'capitalLost': {
+      if (!owns(state, test.country)) return true;
+      const capital = ctx?.capitals[test.country] ?? 0;
+      if (!ctx || capital === 0) return false;
+      const owner = state.states[ctx.land.state[capital] ?? '']?.owner;
+      return owner !== undefined && (state.control[capital] ?? owner) !== test.country;
+    }
+    case 'controls': {
+      if (!ctx) return false;
+      const provinces = ctx.land.provincesOfState[test.state] ?? [];
+      const ours = (c: string | undefined) => c !== undefined && (c === test.country || state.countries[c]?.overlord === test.country);
+      const held = provinces.filter((p) => ours(state.control[p] ?? state.states[test.state]?.owner)).length;
+      return provinces.length > 0 && held * 2 >= provinces.length;
+    }
+    case 'warOver': {
+      const key = `${test.a}|${test.b}`;
+      const now = atWar(state, test.a, test.b);
+      if (now) ctx?.wasAtWar.add(key);
+      return !now && !!ctx?.wasAtWar.has(key);
+    }
     case 'ownedBy': return state.states[test.state]?.owner === test.country;
     case 'atWar': return atWar(state, test.a, test.b);
     case 'treaty': return underTreaty(state, test.a, test.b);
@@ -81,13 +122,14 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
   const before = tally(state);
   const firstSeen: Record<string, number | null> = {};
   for (const m of book.milestones) firstSeen[m.id] = null;
+  const ctx = milestoneContext(state, land);
   const alarms = new Set<string>();
   const endHour = hourOfYearStart(1936 + years);
   const MONTH = 30 * HOURS_PER_DAY;
   while (state.hour < endHour) {
     session.advance(Math.min(MONTH, endHour - state.hour));
     const day = Math.floor(state.hour / HOURS_PER_DAY);
-    for (const m of book.milestones) if (firstSeen[m.id] === null && milestoneHolds(state, m.test)) firstSeen[m.id] = day;
+    for (const m of book.milestones) if (milestoneHolds(state, m.test, ctx) && firstSeen[m.id] === null) firstSeen[m.id] = day;
     for (const a of checkInvariants(state, RULES, land)) if (alarms.size < 20) alarms.add(`${a.code}: ${a.detail.replace(/-?\d[\d.,]*/g, '#')}`);
     const d = dateFromHour(state.hour);
     if (d.month === 1 && d.day <= 30) console.log(`  seed ${seed}: ${d.year}, ${state.wars.length} wars`);
@@ -113,7 +155,8 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
 /** Whether a game passed a milestone: done by its day, or (for 'never') not done before it. */
 export function passed(m: Milestone, firstSeen: number | null): boolean {
   const by = dayFromText(m.by);
-  return m.never ? firstSeen === null || firstSeen >= by : firstSeen !== null && firstSeen <= by;
+  if (m.never) return firstSeen === null || firstSeen >= by;
+  return firstSeen !== null && firstSeen <= by && (m.from === undefined || firstSeen >= dayFromText(m.from));
 }
 
 const dateText = (day: number | null) => {
@@ -132,7 +175,7 @@ export function leagueReport(book: LeagueBook, games: LeagueGame[], years: numbe
     const n = results.filter(Boolean).length;
     hits += n;
     const days = games.map((g) => dateText(g.firstSeen[m.id] ?? null)).join(', ');
-    return `| ${m.never ? 'Must not: ' : ''}${m.text} | by ${m.by} | ${n} of ${games.length} | ${days} |`;
+    return `| ${m.never ? 'Must not: ' : ''}${m.text} | ${m.from ? `${m.from} to ` : 'by '}${m.by} | ${n} of ${games.length} | ${days} |`;
   });
   const score = judged.length === 0 ? 0 : Math.round((hits * 100) / (judged.length * games.length));
   const countryRows = book.majors.map((id) => {
