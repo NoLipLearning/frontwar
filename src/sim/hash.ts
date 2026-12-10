@@ -30,6 +30,12 @@ export function fingerprint(state: GameState): string {
   return a + b;
 }
 
+/** A short fingerprint of any plain value, such as the rule books (saves and multiplayer compare these). */
+export function valueFingerprint(value: unknown): string {
+  const text = canonicalJson(value);
+  return fnv1a(text, 0x811c9dc5).toString(16).padStart(8, '0') + fnv1a(text, 0x9747b28c).toString(16).padStart(8, '0');
+}
+
 /**
  * Fingerprints of each top-level part of the state (countries, states, units, fleets...).
  * Multiplayer compares these between machines, so an out-of-sync report can say which

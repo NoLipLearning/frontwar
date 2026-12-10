@@ -11,6 +11,7 @@ import { fingerprint } from './hash';
 import type { LandData } from './land';
 import { loadGame, saveGame } from './save';
 import { stepHour } from './tick';
+import { begin, end } from './profile';
 import { planPeaceDemands, warsWithGroundHeld } from './peace';
 import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
@@ -195,23 +196,41 @@ export class GameSession {
           armies[owner] = (armies[owner] ?? 0) + 1;
         }
         for (const country of [...this.aiCountries].sort()) {
+          begin('computer: planEconomyOrders');
           for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, divisionNeeds)) this.record(command, this.aiSeq++);
+          end('computer: planEconomyOrders');
+          begin('computer: planPoliticsOrders');
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
+          end('computer: planPoliticsOrders');
+          begin('computer: planTradeOrders');
           for (const command of planTradeOrders(this.state, this.rules, country, this.land, tradeRound)) {
             this.record(command, this.aiSeq++);
             // A deal changes what sellers have to spare.
             if (command.type === 'trade.buy') tradeRound.table = undefined;
             build.traded = undefined;
           }
+          end('computer: planTradeOrders');
+          begin('computer: planPeaceOrders');
           if (this.land && this.state.wars.length > 0) for (const command of planPeaceOrders(this.state, this.land, country, (computer ??= new Set(this.aiCountries)), (groundHeld ??= warsWithGroundHeld(this.state, this.land)))) this.record(command, this.aiSeq++);
+          end('computer: planPeaceOrders');
+          begin('computer: planTrainingOrders');
           if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0 })) this.record(command, this.aiSeq++);
+          end('computer: planTrainingOrders');
+          begin('computer: planConstructionOrders');
           for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf, land: this.land })) this.record(command, this.aiSeq++);
+          end('computer: planConstructionOrders');
           // A country at peace only calls its fleets home and rests its aircraft; one at war is handled in the daily round below.
           if (this.land && !fighting.has(country)) {
             // Port guards take their places before a war, not after it starts.
+            begin('computer: planGuardOrders');
             for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planGuardOrders');
+            begin('computer: planFleetOrders');
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planFleetOrders');
+            begin('computer: planAirOrders');
             for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planAirOrders');
           }
         }
       }
@@ -228,7 +247,9 @@ export class GameSession {
           const slots = researchSlots(this.state, research, country, totals).total;
           const picture = `${r.done.length}|${r.active.length}|${slots}`;
           if (this.researchIdle.get(country) === picture) continue;
+          begin('computer: planResearchOrders');
           const commands = planResearchOrders(this.state, research, country, totals);
+          end('computer: planResearchOrders');
           if (commands.length === 0) this.researchIdle.set(country, picture);
           if (commands.length === 0 && r.active.length === 0 && slots > 0) this.researchOver.set(country, r.done.length);
           for (const command of commands) this.record(command, this.aiSeq++);
@@ -245,7 +266,9 @@ export class GameSession {
       // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.
       if (this.rules.agendas && this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 7) === 0) {
         for (const country of [...this.aiCountries].sort()) {
+          begin('computer: planAgendaPick');
           const goal = planAgendaPick(this.state, this.rules.agendas, country);
+          end('computer: planAgendaPick');
           if (goal) this.record({ type: 'agenda.pick', country, goal }, this.aiSeq++);
         }
       }
@@ -253,25 +276,47 @@ export class GameSession {
       if (this.rules.politics?.ai && this.state.diplomacy.offers.length > 0 && hour % HOURS_PER_DAY === 0) {
         const ai = new Set(this.aiCountries);
         const to = [...new Set(this.state.diplomacy.offers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
+        begin('computer: planOfferAnswers');
         for (const country of to) for (const command of planOfferAnswers(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
+        end('computer: planOfferAnswers');
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         // Only countries at war have orders to give: most of the world is at peace most of the time.
         const fighting = countriesAtWar(this.state);
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
+          begin('computer: planOperations');
           for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          end('computer: planOperations');
+          begin('computer: planArmyOrders');
           for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.record(command, this.aiSeq++);
+          end('computer: planArmyOrders');
           if (hour % (HOURS_PER_DAY * 7) === 0) {
+            begin('computer: planGuardOrders');
             for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planGuardOrders');
+            begin('computer: planLandingOrders');
             for (const command of planLandingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planLandingOrders');
+            begin('computer: planMissileOrders');
             for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planMissileOrders');
+            begin('computer: planCommandOrders');
             for (const command of planCommandOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            end('computer: planCommandOrders');
           }
+          begin('computer: planFleetOrders');
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          end('computer: planFleetOrders');
+          begin('computer: planAirOrders');
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          end('computer: planAirOrders');
+          begin('computer: planIntelOrders');
           if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);
+          end('computer: planIntelOrders');
+          begin('computer: planAtomicOrders');
           for (const command of planAtomicOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          end('computer: planAtomicOrders');
         }
       }
       // The computer states its demands at any peace conference where it has a seat.
@@ -283,10 +328,14 @@ export class GameSession {
           }
         }
       }
+      begin('the hour');
       stepHour(this.state, [], this.rules, this.land);
+      end('the hour');
       const every = this.checkpointEveryDays * HOURS_PER_DAY;
       if (every > 0 && this.state.hour % every === 0) this.takeCheckpoint();
+      begin('statistics');
       this.sampleStats();
+      end('statistics');
       if (this.logBattles && this.land && this.state.hour % HOURS_PER_DAY === 12) recordBattles(this.battles, this.state, this.land);
     }
   }

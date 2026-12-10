@@ -1,0 +1,61 @@
+name: Weekly speed report
+
+# Once a week, and by hand from the Actions tab (Run workflow): how long a game day takes in peace
+# and in a world war, part by part, against the speed budget in data/rules/speed.json.
+# The report is on the run's summary page. About ten minutes of GitHub time a week.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: speed
+  cancel-in-progress: true
+
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Time the game
+        run: npm run speed
+      - name: Show the report
+        if: always()
+        run: cat reports/speed.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-report
+          path: reports/speed.*
+          retention-days: 60
+
+  starts:
+    # The 1939 start is a prepared save: rebuilt here from the current rules, so a week's rule
+    # changes that leave it stale show up, and checked by its test.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Rebuild the 1939 start
+        run: npm run build-1939
+      - name: Check it
+        run: npx vitest run tests/start1939.test.ts tests/saves.test.ts
+      - name: Report whether the committed start is stale
+        if: always()
+        run: |
+          if git diff --quiet public/scenario/1939.json; then
+            echo "The 1939 start in the repository matches the current rules." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**The 1939 start in the repository was made under older rules.** Run \`npm run build-1939\` and commit public/scenario/1939.json." >> "$GITHUB_STEP_SUMMARY"
+          fi

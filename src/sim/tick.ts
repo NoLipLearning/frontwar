@@ -18,6 +18,7 @@ import { dailyWartime } from './wartime';
 import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
 import { MILLI, sortedIds, type GameState } from './state';
+import { begin, end } from './profile';
 
 /** Mandate every country earns per day, in thousandths. A placeholder rule until milestone 5. */
 export const DAILY_MANDATE_MILLI = 2 * MILLI;
@@ -30,36 +31,78 @@ export const DAILY_MANDATE_MILLI = 2 * MILLI;
  */
 export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledCommand>, rules: EconomyRules, land?: LandData): void {
   const due = commands.filter((c) => c.hour === state.hour).sort(compareScheduled);
+  begin('commands');
   for (const scheduled of due) applyCommand(state, scheduled.command, rules, land);
+  end('commands');
 
   if (land) {
     // Armies with plans look them over every few hours and give their formations orders.
     const every = land.rules.operations?.executeEveryHours ?? 0;
+    begin('battle plans');
     if (every > 0 && state.hour % every === 0) runOperations(state, land);
+    end('battle plans');
+    begin('combat');
     hourlyCombat(state, land);
+    end('combat');
+    begin('marching');
     hourlyMovement(state, land);
+    end('marching');
+    begin('landings');
     hourlyLandings(state, land);
+    end('landings');
+    begin('sailing');
     hourlySailing(state, land);
+    end('sailing');
   }
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
+    begin('politics');
     const ids = dailyUpdate(state, rules, land);
+    end('politics');
+    begin('shipyards');
     dailyShipyards(state, rules, land, ids);
+    end('shipyards');
     if (land) {
+      begin('intelligence');
       if (land.intel) dailyIntel(state, land.intel);
+      end('intelligence');
+      begin('supply table');
       const supply = supplyTable(state, land);
+      end('supply table');
+      begin('army supply');
       dailyArmiesWith(state, land, supply);
+      end('army supply');
+      begin('training');
       dailyTraining(state, land);
+      end('training');
+      begin('convoys');
       dailyConvoys(state, land, supply);
+      end('convoys');
+      begin('sea battles');
       dailySeaBattles(state, land);
+      end('sea battles');
+      begin('air');
       dailyAir(state, land);
+      end('air');
+      begin('civil wars');
       dailyCivilWars(state, land);
+      end('civil wars');
+      begin('peace');
       dailyPeace(state, land);
+      end('peace');
+      begin('armies daily');
       dailyOperations(state, land);
+      end('armies daily');
+      begin('events');
       dailyEvents(state, land);
+      end('events');
+      begin('high command');
       dailyWartime(state, land, ids);
+      end('high command');
+      begin('fuel');
       dailyFuel(state, land);
+      end('fuel');
     }
   }
 }
@@ -98,15 +141,33 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
     const extra = modifierOf(state, id, 'dailyMandateMilli');
     if (extra !== 0) state.countries[id]!.mandateMilli = Math.max(0, state.countries[id]!.mandateMilli + extra);
   }
+  begin('agendas');
   dailyAgendas(state, rules.agendas, land, ids);
+  end('agendas');
+  begin('construction');
   dailyConstruction(state, rules, ids);
+  end('construction');
+  begin('production');
   dailyProduction(state, rules, ids);
+  end('production');
+  begin('resources');
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
+  end('resources');
+  begin('population');
   if (rules.population && isNewYear(state.hour)) yearlyPopulation(state, rules.population);
+  end('population');
+  begin('population');
   if (rules.population && (state.hour / HOURS_PER_DAY) % 30 === 0) refreshRecruitable(state, rules, rules.population, ids);
+  end('population');
+  begin('research');
   if (rules.research) dailyResearch(state, rules.research, ids);
+  end('research');
+  begin('trade');
   dailyTrade(state, ids);
+  end('trade');
   // How short industry is of raw materials changes slowly: worked out once a week.
+  begin('trade');
   if ((state.hour / HOURS_PER_DAY) % 7 === 1) dailyShortages(state, rules, ids);
+  end('trade');
   return ids;
 }

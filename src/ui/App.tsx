@@ -27,6 +27,7 @@ import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RUL
 import { showEstimate } from './IntelPanel';
 import { WarRoomPanel } from './WarRoomPanel';
 import { SettingsPanel } from './SettingsPanel';
+import { SavesPanel } from './SavesPanel';
 import { alertsFor } from './alerts';
 import { checkAchievements } from './achievements';
 import { settings, keyLabel } from './settings';
@@ -74,6 +75,7 @@ export function App() {
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [warOpen, setWarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savesOpen, setSavesOpen] = useState(false);
   const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
   const startWorkshops = useRef(0);
   game.setPlayer(player);
@@ -120,8 +122,7 @@ export function App() {
         setDecisionsOpen((open) => !open);
       } else if (e.code === keys.save && plain) {
         e.preventDefault();
-        game.save();
-        flash(t('app.saved'));
+        void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
       } else if (e.code === keys.pause) {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
@@ -420,7 +421,7 @@ export function App() {
       flash(wt('achievements.unlocked', { name: wt(`achievement.${id}`) }));
     }
     const every = settings.get().autosaveDays;
-    if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) game.save();
+    if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) void game.save('auto');
   }, [today, started]);
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
@@ -432,6 +433,7 @@ export function App() {
       <TopBar
         hour={game.state.hour}
         speed={game.speed}
+        lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
         onSpeed={game.setSpeed}
         playerName={playerCountry?.name ?? player}
@@ -439,8 +441,8 @@ export function App() {
         modes={MODES}
         mode={mode}
         onMode={setMode}
-        onSave={() => { game.save(); sound.play('confirm'); flash(t('app.saved')); }}
-        onLoad={() => { const ok = game.load(); sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.loaded') : t('app.noSave')); }}
+        onSave={() => { void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}
+        onLoad={() => setSavesOpen(true)}
         onNew={() => { game.restart(); setStarted(false); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
@@ -461,7 +463,7 @@ export function App() {
               const who = game.importSave(text);
               if (who) setLocalPlayer(who);
               sound.play(who === null ? 'error' : 'confirm');
-              flash(who === null ? t('start.badFile') : t('app.loaded'));
+              flash(who === null ? t('start.badFile') : game.lastLoadNote() || t('app.loaded'));
             });
           }} />
           <button className={warOpen ? 'active' : ''} data-testid="war-room-open" title={wt('war.openWhy', { key: keyLabel(settings.get().keys.warRoom) })} onClick={() => setWarOpen(!warOpen)}>
@@ -523,8 +525,8 @@ export function App() {
               sound.play('confirm');
             });
           }}
-          onContinue={() => { const who = game.savedPlayer(); if (game.load()) { setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(t('app.loaded')); } }}
-          onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(t('app.loaded')); return true; }}
+          onContinue={() => { void game.load().then((who) => { if (who === null) return; if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
+          onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(game.lastLoadNote() || t('app.loaded')); return true; }}
           onMultiplayer={() => { setStarted(true); setMpOpen(true); }}
         />
       )}
@@ -895,6 +897,15 @@ export function App() {
         />
       )}
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {savesOpen && (
+        <SavesPanel
+          names={Object.fromEntries(Object.entries(game.state.countries).map(([id, c]) => [id, c.name]))}
+          online={online}
+          onSave={(name) => game.save('manual', name)}
+          onOpen={(id) => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
+          onClose={() => setSavesOpen(false)}
+        />
+      )}
       {(!game.ready || !loaded) && (
         <div className="loading" data-testid="loading" role="status">
           <h1>{wt('loading.title')}</h1>
