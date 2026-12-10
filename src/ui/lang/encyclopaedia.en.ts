@@ -234,4 +234,52 @@ export const BRIEFINGS: Record<string, { situation: string; moves: [string, stri
     situation: 'Italy has ambitions around the Mediterranean, a sizeable navy and a thin industry.',
     moves: ['Build industry before adventures; a long war will be fought with what you make.', 'Keep the sea lanes to Africa open.', 'Choose your friends early: Italy is strongest in a faction.'],
   },
+  ESP: {
+    situation: 'Spain is a divided republic on the edge of civil war, with old mines and little modern industry.',
+    moves: ['Prepare for the rising: in July 1936 the army splits the country in two.', 'Win the civil war first; foreign help comes at a price.', 'After the war, rebuild before you choose a side abroad.'],
+  },
+  ESP_R: {
+    situation: 'The Nationalists are the generals who rose against the Republic, holding the north-west, the south and the army of Africa.',
+    moves: ['Unite the command: many generals rose, one must lead.', 'Bring the army of Africa across the Strait quickly.', 'Win, then rebuild; a starving country should think hard before another war.'],
+  },
+  TUR: {
+    situation: 'Turkey is a young republic guarding the Straits, poor in industry but rich in coal, chrome and hard ground.',
+    moves: ['Build industry through the five-year plans.', 'Arm the Straits and fortify the eastern passes.', 'Stay neutral as long as you can; every great power wants you.'],
+  },
+  YUG: {
+    situation: 'Yugoslavia is a kingdom of quarrelling peoples, ringed by neighbours who want its land.',
+    moves: ['Settle with the Croats to make the kingdom stand together.', 'Keep the Balkan Entente and make peace with Italy.', 'Prepare to hold the mountains if the plains fall.'],
+  },
+  ROU: {
+    situation: "Romania has Europe's biggest oilfields west of the Soviet Union and borders that every neighbour disputes.",
+    moves: ['Develop the oil: it pays for everything else.', 'Decide early between the king and the Legion.', 'Find a protector before your neighbours share you out.'],
+  },
+  BGR: {
+    situation: 'Bulgaria lost two wars and much land in 1913 and 1919, and is held to a small army by treaty.',
+    moves: ['Rebuild the army once the old treaty limits fall.', 'Ask for Southern Dobruja back from Romania.', 'Choose carefully whether to join the Axis or stay out.'],
+  },
+  GRC: {
+    situation: 'Greece is a poor country with a great merchant fleet and a long border to guard in the north.',
+    moves: ['Fortify the Bulgarian border.', 'Keep the merchant fleet working for Greece.', 'Ask Britain for a guarantee before Italy moves.'],
+  },
+  HUN: {
+    situation: 'Hungary lost two thirds of its old kingdom in 1920, and every party wants it back.',
+    moves: ['Rearm openly once the treaty limits are a dead letter.', 'Press your claims one at a time: Slovakia, Ruthenia, Transylvania.', 'Join the side that will redraw the map, but watch the price.'],
+  },
+  CAN: {
+    situation: 'Canada is a huge, thinly peopled dominion with rich mines, a small army and close ties to Britain.',
+    moves: ['Build industry and dig nickel and oil.', 'Train airmen for the whole Empire.', 'Stand with Britain, or chart your own course.'],
+  },
+  AUS: {
+    situation: 'Australia is a continent with a small population, steel works on the coast and a long way to Britain.',
+    moves: ['Expand the steel works and the shadow factories.', 'Guard the coasts and the harbours.', 'Look to America if Britain cannot help.'],
+  },
+  NZL: {
+    situation: 'New Zealand is a small farming dominion far from everyone, feeding Britain with butter and meat.',
+    moves: ['Sell food to Britain on long contracts.', 'Build a few factories and coast defences.', 'Send volunteers overseas if Britain goes to war.'],
+  },
+  ZAF: {
+    situation: 'South Africa is a mining dominion split between those who would fight for Britain and those who would not.',
+    moves: ['Build the Highveld steel works.', 'Decide whether to stand with Britain or stay neutral.', 'Raise an expeditionary force for Africa if war comes.'],
+  },
 };
