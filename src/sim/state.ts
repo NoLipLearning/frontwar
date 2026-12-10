@@ -19,7 +19,7 @@ import { emptyResearch, type CountryResearch } from './research';
 import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 19;
+export const STATE_VERSION = 20;
 
 /** The year a new game names its winner, unless the players choose another. Play can go on after it. */
 export const DEFAULT_END_YEAR = 2100;
@@ -27,6 +27,7 @@ import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup,
 import type { AgendaState } from './agenda';
 import type { CivilWarRecord } from './civilwar';
 import type { ArmyId, ArmyState } from './operations';
+import type { Conflict } from './wars';
 
 /** Fixed-point scale: 1000 means 1.000 */
 export const MILLI = 1000;
@@ -143,7 +144,11 @@ export interface GameState {
   nextUnitId: number;
   /** IDs of formations with marching orders, in ID order, so idle armies cost nothing each hour. */
   marching: UnitId[];
-  /** Wars, each as the two country IDs in order joined by a bar, kept sorted. */
+  /** Wars as records with two sides and a leader each: the truth about who fights whom. See wars.ts. */
+  conflicts: Conflict[];
+  /** The number given to the last war. IDs are never reused. */
+  nextConflictId: number;
+  /** Every pair of countries at war, "A|B" with A before B, sorted. Rebuilt from `conflicts` by `syncWars`: never write it. */
   wars: string[];
   /** Provinces held by someone other than the owner of their state. At most one entry per province. */
   control: Record<number, CountryId>;
@@ -239,7 +244,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (s.radar) states[s.id]!.radar = s.radar;
     if (s.refineries) states[s.id]!.refineries = s.refineries;
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], conflicts: [], nextConflictId: 0, wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;

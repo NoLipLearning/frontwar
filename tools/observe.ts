@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
-import { GameSession, HOURS_PER_DAY, setProfiler, type Profiler, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
+import { GameSession, HOURS_PER_DAY, setProfiler, type Profiler, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, warCensus, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -77,11 +77,22 @@ interface Snapshot {
   year: number;
   alive: number;
   wars: number;
+  warRecords: number;
+  atWar: number;
+  largestSide: number;
   formations: number;
   factories: number;
   people: number;
   saveKb: number;
   seconds: number;
+}
+
+interface ConflictSeen {
+  id: number;
+  attackers: string[];
+  defenders: string[];
+  from: number;
+  to: number | null;
 }
 
 interface WarRecord {
@@ -96,6 +107,7 @@ interface GameReport {
   seconds: number;
   snapshots: Snapshot[];
   wars: WarRecord[];
+  conflicts: ConflictSeen[];
   gone: string[];
   alarms: { hour: number; alarm: Alarm }[];
   alarmTotal: number;
@@ -116,6 +128,11 @@ function owners(state: GameState): Record<string, { states: number; factories: n
   return out;
 }
 
+function warCensusOf(state: GameState): { warRecords: number; atWar: number; largestSide: number } {
+  const c = warCensus(state);
+  return { warRecords: c.wars, atWar: c.countriesAtWar, largestSide: c.largestSide };
+}
+
 /** Plays one computer-only game, checking it once a game month, and measuring it every `snapshotYears`. */
 function play(world: World, seed: number, years: number, snapshotYears: number, log: (line: string) => void): GameReport {
   const session = newSession(world, seed);
@@ -123,6 +140,7 @@ function play(world: World, seed: number, years: number, snapshotYears: number, 
   const start = owners(state);
   const endHour = hourOfYearStart(1936 + years);
   const wars = new Map<string, WarRecord>();
+  const conflicts = new Map<number, ConflictSeen>();
   const finished: WarRecord[] = [];
   const alarms: GameReport['alarms'] = [];
   const seen = new Set<string>();
@@ -134,6 +152,15 @@ function play(world: World, seed: number, years: number, snapshotYears: number, 
   const MONTH = 30 * HOURS_PER_DAY;
   while (state.hour < endHour) {
     session.advance(Math.min(MONTH, endHour - state.hour));
+    for (const c of state.conflicts) {
+      // Members are kept with the reason they joined; the leader first. Members who left stay listed.
+      const tag = (m: string) => `${m}:${c.why[m] ?? '?'}`;
+      const seen = conflicts.get(c.id) ?? { id: c.id, attackers: [], defenders: [], from: state.hour, to: null };
+      for (const m of c.attackers) if (!seen.attackers.some((x) => x.startsWith(`${m}:`))) seen.attackers.push(tag(m));
+      for (const m of c.defenders) if (!seen.defenders.some((x) => x.startsWith(`${m}:`))) seen.defenders.push(tag(m));
+      conflicts.set(c.id, seen);
+    }
+    for (const seen of conflicts.values()) if (seen.to === null && !state.conflicts.some((c) => c.id === seen.id)) seen.to = state.hour;
     const now = new Set(state.wars);
     for (const war of now) if (!wars.has(war)) wars.set(war, { sides: war, from: state.hour, to: null });
     for (const [war, record] of wars) {
@@ -158,6 +185,7 @@ function play(world: World, seed: number, years: number, snapshotYears: number, 
         year: dateFromHour(state.hour).year,
         alive: ids.length,
         wars: state.wars.length,
+        ...warCensusOf(state),
         formations: Object.keys(state.units).length,
         factories: ids.reduce((n, id) => n + own[id]!.factories, 0),
         people: ids.reduce((n, id) => n + own[id]!.people, 0),
@@ -165,7 +193,7 @@ function play(world: World, seed: number, years: number, snapshotYears: number, 
         seconds: (lapNow - lap) / 1000,
       };
       snapshots.push(snapshot);
-      log(`  seed ${seed}: ${snapshot.year}  ${snapshot.alive} countries, ${snapshot.wars} wars, ${snapshot.formations} formations, ${snapshot.seconds.toFixed(1)} s`);
+      log(`  seed ${seed}: ${snapshot.year}  ${snapshot.alive} countries, ${snapshot.warRecords} wars (${snapshot.wars} pairs, ${snapshot.atWar} countries at war, largest side ${snapshot.largestSide}), ${snapshot.formations} formations, ${snapshot.seconds.toFixed(1)} s`);
       lap = lapNow;
       nextSnapshot = hourOfYearStart(snapshot.year + snapshotYears);
     }
@@ -182,6 +210,7 @@ function play(world: World, seed: number, years: number, snapshotYears: number, 
     seconds: (performance.now() - began) / 1000,
     snapshots,
     wars: [...finished, ...wars.values()].sort((a, b) => a.from - b.from),
+    conflicts: [...conflicts.values()].sort((a, b) => a.from - b.from || a.id - b.id),
     gone: Object.keys(start).filter((id) => !end[id]).sort(),
     alarms,
     alarmTotal,
@@ -262,8 +291,15 @@ function gameSection(report: GameReport, world: World, years: number): string {
   lines.push('', '### Worth a look', '');
   if (notes.length === 0) lines.push('Nothing stood out.');
   else for (const n of notes) lines.push(`- ${n}`);
-  lines.push('', `### Wars (${report.wars.length})`, '');
-  for (const line of warLines(report.wars, name).slice(0, 60)) lines.push(line);
+  lines.push('', `### Wars (${report.conflicts.length})`, '', 'Each war with its two sides, the leader first and why each member joined (subjects of a member are counted, not named).', '');
+  const side = (list: string[]) => {
+    const main = list.filter((m) => !m.endsWith(':subject'));
+    const subjects = list.length - main.length;
+    return main.map((m) => { const [c, why] = m.split(':'); return why === 'leader' ? name(c!) : `${name(c!)} [${why}]`; }).join(', ') + (subjects > 0 ? ` + ${subjects} subject(s)` : '');
+  };
+  for (const c of report.conflicts.slice(0, 60)) lines.push(`- ${side(c.attackers)} against ${side(c.defenders)}: ${day(c.from)} to ${c.to === null ? 'still going at the end' : day(c.to)}`);
+  lines.push('', `### Pairs of countries at war (${report.wars.length})`, '');
+  for (const line of warLines(report.wars, name).slice(0, 30)) lines.push(line);
   lines.push('', '### Countries that lost all their land', '', report.gone.length === 0 ? 'None.' : report.gone.map(name).join(', '));
   lines.push('', '### Ten largest industries at the end', '', '| Country | Factories in 1936 | Factories at the end |', '|---|---|---|');
   for (const t of report.top) lines.push(`| ${name(t.id)} | ${t.before} | ${t.after} |`);

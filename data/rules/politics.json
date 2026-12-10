@@ -200,6 +200,12 @@
     "costMilli": 25000,
     "max": 10
   },
+  "callToArms": {
+    "note": "A call to arms stands for offerDays. Turning down a call from a country in your own faction costs declineCostMilli Mandate. A member of a war that is not its side's leader, not following its overlord and not in the leader's faction leaves quietly after quietLeaveDays with no contact with the enemy (no shared border, no troops on enemy ground, no ground held either way).",
+    "offerDays": 14,
+    "declineCostMilli": 25000,
+    "quietLeaveDays": 365
+  },
   "faction": {
     "createCostMilli": 100000,
     "maxMembers": 30,

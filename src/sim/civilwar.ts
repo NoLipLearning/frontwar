@@ -11,6 +11,7 @@ import type { LandData } from './land';
 import { fixCapital, statesOf, surrenderTable, transfer, type PeaceRules } from './peace';
 import { logEvent, shiftPopularity, type Ideology } from './politics';
 import { MILLI, newCountry, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { leaveAllWars, openWar } from './wars';
 
 export interface CivilWarRules {
   /** Smaller countries do not split. */
@@ -139,8 +140,7 @@ export function startCivilWar(state: GameState, land: LandData, rules: CivilWarR
   if (land.peace) fixCapital(state, land, land.peace, rebel);
 
   const key = warKeyOf(parent, rebel);
-  if (!state.wars.includes(key)) { state.wars.push(key); state.wars.sort(); }
-  state.diplomacy.warStarters[key] = rebel;
+  if (!state.wars.includes(key)) openWar(state, rebel, parent, 'rebels');
   if (state.diplomacy.truces) delete state.diplomacy.truces[key];
   (state.civilWars ??= []).push({ parent, rebel, ideology, startDay: Math.floor(state.hour / HOURS_PER_DAY) });
   logEvent(state, 'civilWar', parent, rebel, ideology);
@@ -166,7 +166,7 @@ export function endCivilWar(state: GameState, land: LandData, rules: CivilWarRul
   home.recruitable += gone.recruitable;
   gone.stockpile = {}; gone.resourceStock = {}; gone.manpower = 0; gone.recruitable = 0; gone.capital = 0; gone.training = []; gone.production = []; gone.construction = [];
   // The rebels' other quarrels end with them.
-  state.wars = state.wars.filter((key) => !key.split('|').includes(rebel));
+  leaveAllWars(state, rebel);
   const politics = state.politics[parent];
   if (politics) {
     politics.populationThousands += state.politics[rebel]?.populationThousands ?? 0;
