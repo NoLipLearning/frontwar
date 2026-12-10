@@ -101,6 +101,13 @@ export interface PoliticsRules {
   faction: { createCostMilli: number; maxMembers: number; offerDays: number; maxOffers: number; maxNameLength: number; minAlarmToCreateMilli: Record<Ideology, number> };
   /** Days between general elections in a democracy. */
   electionEveryDays?: number;
+  /** Sending arms to a country at war. Without this block nobody can. */
+  lendLease?: {
+    /** Share of each kind in store that one shipment from the map sends, in thousandths. */
+    shipmentShareMilli: number;
+    /** The computer at peace arms a country of its own ideology that was attacked. */
+    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number };
+  };
   ai?: DiplomacyAiRules;
 }
 
@@ -638,7 +645,7 @@ export type PoliticsCommand =
   | { type: 'diplomacy.leaveFaction'; country: CountryId };
 
 export function isPoliticsCommand(command: { type: string }): command is PoliticsCommand {
-  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace');
+  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace' && command.type !== 'diplomacy.lendLease');
 }
 
 type Result = { ok: true } | { ok: false; reason: string };

@@ -38,6 +38,7 @@ export type Command =
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** A peace with no terms: the war stops and occupied ground goes back to its owners. Puppets follow their overlords. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
+  | { type: 'diplomacy.lendLease'; country: CountryId; target: CountryId; equipment: string; amount: number }
   /** A winner's demands at the peace conference on a defeated country, in the order it wants them. Can be changed until the conference settles. */
   | { type: 'peace.submit'; country: CountryId; loser: CountryId; demands: Demand[] }
   /** Send a fleet to another naval base its country holds. It sails there by the shortest way and enters port. */
@@ -230,6 +231,15 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!atWar(state, command.country, command.target)) return { ok: false, reason: 'Not at war with that country' };
       if (country.overlord !== '' || state.countries[command.target]!.overlord !== '') return { ok: false, reason: 'Peace is made by the overlords' };
       return { ok: true };
+    case 'diplomacy.lendLease': {
+      if (!rules.politics?.lendLease) return { ok: false, reason: 'Arms cannot be sent in this game' };
+      if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to send arms to' };
+      if (atWar(state, command.country, command.target)) return { ok: false, reason: 'You are at war with that country' };
+      if (!state.wars.some((w) => w.split('|').includes(command.target))) return { ok: false, reason: 'That country is not at war' };
+      if (!Number.isInteger(command.amount) || command.amount <= 0) return { ok: false, reason: 'Send a whole number of items' };
+      if ((country.stockpile[command.equipment] ?? 0) < command.amount) return { ok: false, reason: 'You do not have that much in store' };
+      return { ok: true };
+    }
     case 'peace.submit': {
       const conference = conferenceFor(state, command.loser);
       if (!conference || !conference.seats.some((s) => s.country === command.country)) return { ok: false, reason: 'You have no seat at a peace conference on that country' };
@@ -534,6 +544,12 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'diplomacy.makePeace':
       whitePeace(state, land, command.country, command.target);
       break;
+    case 'diplomacy.lendLease': {
+      const to = state.countries[command.target]!.stockpile;
+      country.stockpile[command.equipment] = (country.stockpile[command.equipment] ?? 0) - command.amount;
+      to[command.equipment] = (to[command.equipment] ?? 0) + command.amount;
+      break;
+    }
     case 'peace.submit': {
       const seat = conferenceFor(state, command.loser)!.seats.find((s) => s.country === command.country)!;
       seat.demands = command.demands.map((d) => (d.kind === 'take' ? { kind: 'take', state: d.state } : d.kind === 'liberate' ? { kind: 'liberate', country: d.country } : { kind: d.kind }));

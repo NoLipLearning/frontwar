@@ -688,6 +688,23 @@ export function App() {
                         </button>
                       );
                     })()}
+                    {RULES.politics?.lendLease && !atWar(game.state, player, region.owner) && game.state.wars.some((w) => w.split('|').includes(region.owner)) && (
+                      <button
+                        data-testid="lend-lease"
+                        title={t('war.lendLeaseWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: owner.name })}
+                        onClick={() => {
+                          const store = game.state.countries[player]!.stockpile;
+                          let sent = 0;
+                          for (const equipment of Object.keys(store).sort()) {
+                            const amount = Math.floor(((store[equipment] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
+                            if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment, amount }).ok) sent += amount;
+                          }
+                          flash(sent > 0 ? t('war.lendLeaseSent', { name: owner.name, n: sent }) : t('war.lendLeaseNothing'));
+                        }}
+                      >
+                        {t('war.lendLease', { name: owner.name })}
+                      </button>
+                    )}
                   </div>
                 )}
               </>

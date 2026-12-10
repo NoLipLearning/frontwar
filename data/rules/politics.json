@@ -212,5 +212,10 @@
       "communist": 0,
       "fascist": 0
     }
+  },
+  "lendLease": {
+    "note": "A country can give equipment from its store to a country that is at war, as long as the two are not at war with each other. It arrives at once. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked.",
+    "shipmentShareMilli": 100,
+    "ai": { "minAlarmMilli": 400, "keep": 2000, "shareMilli": 200, "maxKinds": 3 }
   }
 }
