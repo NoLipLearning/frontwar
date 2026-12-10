@@ -282,7 +282,16 @@
     "note": "Recruiting. Men are taken from the country's manpower when training starts. Equipment is taken from the stockpile each day, oldest order first. A trained formation with all its equipment takes the field on its own; one short of equipment can be sent out early at the strength its equipment allows.",
     "maxQueue": 40,
     "maxPerOrder": 10,
-    "minDeployMilli": 100
+    "minDeployMilli": 100,
+    "aiNote": "The computer's recruiting, looked at once a month. At peace it arms only once Alarm reaches the level for its kind of government, keeps at most three divisions for every two factories and leaves half its recruitable men uncalled. At war it trains as fast as men and equipment allow and sends out a trained division that has half its equipment.",
+    "ai": {
+      "queueAtWar": 8,
+      "queueAtPeace": 3,
+      "peaceFormationsPerFactoryMilli": 1500,
+      "peaceManpowerReserveMilli": 500,
+      "peaceMinAlarmMilli": { "fascist": 0, "communist": 0, "authoritarian": 300, "democratic": 500, "default": 300 },
+      "deployEarlyMilli": 500
+    }
   },
   "manpower": {
     "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
@@ -291,6 +300,8 @@
   },
   "combat": {
     "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
+    "experienceNote": "Battle experience runs from 0 to 1000. A formation gains gainHourlyMilli each hour it fights and adds up to maxBonusMilli to its attack and defence when full. Replacements thin it out in proportion to the strength they restore.",
+    "experience": { "gainHourlyMilli": 2, "maxBonusMilli": 250 },
     "baseOrgLossMilli": 8,
     "maxOrgLossMilli": 120,
     "strengthLossShareMilli": 100,
@@ -345,7 +356,15 @@
     "readyOrganisationMilli": 600,
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
-    "targetSearchDepth": 200
+    "targetSearchDepth": 200,
+    "generalsNote": "Generals learn in battle. Each formation of the army that fights for an hour counts one hour, on the attack or in defence. skillHours: the hours (both kinds together) at which skill reaches 2, 3, 4 and 5. A trait is earned after its hours of its kind of fighting and adds its thousandths to the army's attack or defence.",
+    "skillHours": [3000, 10000, 25000, 60000],
+    "traits": {
+      "attacker": { "earn": "attack", "hours": 8000, "attackMilli": 50 },
+      "defender": { "earn": "defence", "hours": 8000, "defenceMilli": 50 },
+      "breakthrough": { "earn": "attack", "hours": 30000, "attackMilli": 50 },
+      "last_ditch": { "earn": "defence", "hours": 30000, "defenceMilli": 50 }
+    }
   },
   "landings": {
     "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays; enemy warships that outgun yours in the sea zone off the target beat them back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
@@ -358,6 +377,17 @@
     ],
     "arriveOrgMilli": 300,
     "orgLossPerFortMilli": 50,
-    "repulsedStrengthLossMilli": 250
+    "repulsedStrengthLossMilli": 250,
+    "aiNote": "The computer's landings, looked at once a week while at war. Formations with no enemy they can march to gather at a port. From there, with free convoys, each is sent to the nearest enemy port that has no defenders and no stronger enemy fleet offshore (nearest: the first searchKm ring that holds one).",
+    "ai": {
+      "maxAtOnce": 3,
+      "minStrengthMilli": 500,
+      "searchKm": [400, 800, 1500, 3000, 6000, 12000, 21000],
+      "gatherPerWeek": 3,
+      "guardShareMilli": 200,
+      "guardMax": 12,
+      "guardsPerRound": 4
+    },
+    "guardNote": "A landing needs an empty target, so the computer keeps one formation in each of its most industrial home ports: up to a fifth of its army and twelve ports. Guards stay out of its armies and are never sent on landings."
   }
 }

@@ -26,6 +26,33 @@ export interface TerrainRules {
   rivers: Record<RiverSize, { attackMilli: number; movementCostMilli: number }>;
   /** Changes for particular kinds of unit on particular ground or river crossings. */
   unitTypes: Record<UnitType, Partial<Record<Terrain | RiverSize, Partial<TerrainEffect>>>>;
+  /** Seasons. Absent: the weather is always clear. */
+  weather?: WeatherRules;
+}
+
+export type Weather = 'clear' | 'mud' | 'snow';
+
+/**
+ * Seasons by latitude. Each band covers latitudes from `fromDegrees` up to the next band's, north
+ * or south of the equator, and lists the months of mud and of snow as the northern half of the
+ * world has them; the southern half has them six months later. Weather is never stored: it
+ * follows from the date and the place.
+ */
+export interface WeatherRules {
+  bands: { fromDegrees: number; mud: number[]; snow: number[] }[];
+  /** What bad weather does: extra time to march in (thousandths, 500 = half as long again) and the change to an attacker's strength. */
+  effects: Record<'mud' | 'snow', { movementCostMilli: number; attackMilli: number }>;
+}
+
+/** The weather in a month (1 to 12) at a latitude in hundredths of a degree, north positive. */
+export function weatherAt(rules: WeatherRules | undefined, latCentidegrees: number, month: number): Weather {
+  if (!rules) return 'clear';
+  const degrees = Math.floor(Math.abs(latCentidegrees) / 100);
+  let band: WeatherRules['bands'][number] | undefined;
+  for (const b of rules.bands) if (degrees >= b.fromDegrees && (!band || b.fromDegrees > band.fromDegrees)) band = b;
+  if (!band) return 'clear';
+  const northern = latCentidegrees >= 0 ? month : ((month + 5) % 12) + 1;
+  return band.snow.includes(northern) ? 'snow' : band.mud.includes(northern) ? 'mud' : 'clear';
 }
 
 /** The effect of a terrain on one kind of unit: the base effect plus that unit's own changes. */

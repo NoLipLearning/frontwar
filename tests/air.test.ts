@@ -6,7 +6,7 @@ import economyJson from '../data/rules/economy.json';
 import landJson from '../data/rules/land.json';
 import terrainJson from '../data/rules/terrain.json';
 import {
-  GameSession, STATE_VERSION, airSupport, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, saveGame, withinKm, wingsByTarget,
+  GameSession, STATE_VERSION, afterBombing, airSupport, arsenalTotals, currentBombing, workshopTotals, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, planMissileOrders, missileSite, saveGame, withinKm, wingsByTarget,
   type AirRules, type EconomyRules, type LandRules, type TerrainRules, type WorldMap,
 } from '../src/sim';
 
@@ -81,6 +81,21 @@ describe('air missions', () => {
 });
 
 describe('air combat', () => {
+  it('radar makes the state owner\'s aircraft hit harder over it', () => {
+    const { session, state } = setup([{ owner: 'AAA', type: 'fighter', planes: 2000, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 2000, base: 'B-1' }]);
+    const [a, b] = Object.keys(state.wings).sort() as [string, string];
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    session.advance(1);
+    const raiderLosses = () => currentAirBattles(state, AIR)[0]!.sides.find((s) => s.country === 'AAA')!.losses;
+    const defenderLosses = () => currentAirBattles(state, AIR)[0]!.sides.find((s) => s.country === 'BBB')!.losses;
+    const before = raiderLosses(), unchanged = defenderLosses();
+    state.states['B-1']!.radar = 5;
+    expect(raiderLosses()).toBeGreaterThan(before);
+    expect(defenderLosses()).toBe(unchanged);
+  });
+
   it('costs both sides aircraft each day when they are at war over the same state', () => {
     const { session, state } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 50, base: 'B-1' }]);
     const [a, b] = Object.keys(state.wings).sort() as [string, string];
@@ -155,6 +170,99 @@ describe('air support', () => {
     expect(after.attackers.power).toBe(Math.floor((before.attackers.power * 1100) / 1000));
     expect(after.defenders.power).toBe(before.defenders.power);
     expect(after.defenders.orgLossMilli).toBeGreaterThan(before.defenders.orgLossMilli);
+  });
+});
+
+describe('bombing of industry', () => {
+  const raid = (defenders: number) => {
+    const wings = [{ owner: 'AAA', type: 'bomber', planes: 300, base: 'A-1' }];
+    if (defenders > 0) wings.push({ owner: 'BBB', type: 'fighter', planes: defenders, base: 'B-1' });
+    const game = setup(wings);
+    const region = game.state.states['B-1']!;
+    region.workshops = 10; region.arsenals = 10; region.slots = 20;
+    const [a, b] = Object.keys(game.state.wings).sort() as [string, string | undefined];
+    expect(game.session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'bombing', target: 'B-1' }).ok).toBe(true);
+    if (b) game.session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    return { ...game, region };
+  };
+
+  it('puts Workshops and Arsenals out of work day by day, up to the cap, and is repaired when the raids stop', () => {
+    const { state, session, region } = raid(0);
+    session.advance(24);
+    expect(region.bombedMilli).toBeUndefined();
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    // 300 bombers fly 3,000 points: 3% a day with nobody in the way.
+    expect(currentBombing(state, AIR)).toEqual([{ state: 'B-1', points: 3000, shareMilli: 1000, damageMilli: 30 }]);
+    session.advance(24 * 10);
+    const after = region.bombedMilli!;
+    expect(after).toBe(10 * 30 - 9 * AIR.bombing!.repairDailyMilli);
+    expect(workshopTotals(state).BBB).toBe(afterBombing(10, after) + 1);
+    expect(arsenalTotals(state).BBB).toBe(afterBombing(10, after));
+    expect(afterBombing(10, after)).toBeLessThan(10);
+    session.advance(24 * 60);
+    expect(region.bombedMilli).toBe(AIR.bombing!.maxDamageMilli);
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: Object.keys(state.wings)[0]!, mission: 'rest', target: '' });
+    session.advance(24 * 10);
+    expect(region.bombedMilli).toBe(AIR.bombing!.maxDamageMilli - 10 * AIR.bombing!.repairDailyMilli);
+    session.advance(24 * 200);
+    expect(region.bombedMilli).toBeUndefined();
+    expect(arsenalTotals(state).BBB).toBe(10);
+  });
+
+  it('is cut by fighters defending the state, and fighters cannot bomb', () => {
+    const { state, session } = raid(200);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    const [hit] = currentBombing(state, AIR);
+    // 300 bombers have 600 air attack against the fighters' 2,000.
+    expect(hit!.shareMilli).toBe(Math.floor((600 * 1000) / 2600));
+    expect(hit!.damageMilli).toBeLessThan(30);
+    const fighter = Object.values(state.wings).find((w) => w.type === 'fighter')!;
+    expect(session.issue({ type: 'wing.mission', country: 'BBB', wing: fighter.id, mission: 'bombing', target: 'A-1' }).ok).toBe(false);
+  });
+
+  it('is flown by the computer\'s bombers when no battle is in reach', () => {
+    const { state, land, session } = setup([{ owner: 'AAA', type: 'bomber', planes: 100, base: 'A-1' }, { owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    const orders = planAirOrders(state, land, 'AAA');
+    expect(orders.map((o) => o.type === 'wing.mission' && [o.mission, o.target])).toEqual([['bombing', 'B-1']]);
+    state.states['B-1']!.bombedMilli = AIR.bombing!.maxDamageMilli;
+    expect(planAirOrders(state, land, 'AAA')).toEqual([]);
+  });
+});
+
+describe('guided missiles', () => {
+  it('are fired from store at enemy industry in range of the country\'s own ground, and nothing stops them', () => {
+    const { state, land, session } = setup([{ owner: 'BBB', type: 'fighter', planes: 500, base: 'B-1' }]);
+    const rules = AIR.missiles!;
+    state.countries.AAA!.stockpile[rules.equipment] = 150;
+    const launch = (target: string, count: number) => session.issue({ type: 'missile.launch', country: 'AAA', target, count });
+    expect(launch('B-1', 50).ok).toBe(false);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    expect(missileSite(state, land, 'AAA', 'B-1')).toBe('A-1');
+    // The far state is 2,000 km off; a launch is never more than the largest salvo or the store.
+    expect(launch('B-2', 50).ok).toBe(false);
+    expect(launch('B-1', rules.maxSalvo + 1).ok).toBe(false);
+    expect(launch('A-1', 10).ok).toBe(false);
+    expect(launch('B-1', 50).ok).toBe(true);
+    expect(state.states['B-1']!.bombedMilli).toBe(50 * rules.damageMilliPerMissile);
+    expect(state.countries.AAA!.stockpile[rules.equipment]).toBe(100);
+    // The computer fires a full launch at what it can reach.
+    expect(planMissileOrders(state, land, 'AAA')).toEqual([{ type: 'missile.launch', country: 'AAA', target: 'B-1', count: 100 }]);
+    expect(planMissileOrders(state, land, 'BBB')).toEqual([]);
+    state.states['B-1']!.bombedMilli = AIR.bombing!.maxDamageMilli;
+    expect(planMissileOrders(state, land, 'AAA')).toEqual([]);
+    expect(launch('B-1', 100).ok).toBe(true);
+    expect(state.states['B-1']!.bombedMilli).toBe(AIR.bombing!.maxDamageMilli);
+  });
+});
+
+describe('carrier aircraft', () => {
+  it('count as support and air attack for their side over a coastal state', () => {
+    expect(airSupport(AIR, undefined, ['AAA'], ['BBB'])).toEqual({ milli: 0, points: 0, shareMilli: 1000 });
+    // Two carriers: 800 support points, 8% with a clear sky.
+    expect(airSupport(AIR, undefined, ['AAA'], ['BBB'], undefined, { points: 800, airAttack: 600, enemyAirAttack: 0 })).toEqual({ milli: 80, points: 800, shareMilli: 1000 });
+    // An enemy carrier off the same coast contests the sky.
+    expect(airSupport(AIR, undefined, ['AAA'], ['BBB'], undefined, { points: 800, airAttack: 600, enemyAirAttack: 300 }).milli).toBe(Math.floor((80 * Math.floor((600 * 1000) / 900)) / 1000));
   });
 });
 

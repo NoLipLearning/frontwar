@@ -37,9 +37,25 @@ export const ARROW_STYLES: readonly ArrowStyle[] = ['broad', 'spearhead'];
 export interface General {
   /** The general's name, or '' for an unnamed officer (the interface numbers them). */
   name: string;
-  /** 1 to 5. Raises attack, defence and how fast and how far planning builds. */
+  /** 1 to 5. Raises attack, defence and how fast and how far planning builds. Grows with battle experience. */
   skill: number;
+  /** Hours its formations have fought on the attack and in defence (one per formation per hour). Absent = none yet. */
+  attackHours?: number;
+  defenceHours?: number;
+  /** Traits earned in battle, sorted. */
+  traits?: string[];
 }
+
+/** A trait a general earns after enough hours of one kind of fighting, and what it adds, in thousandths. */
+export interface TraitRule {
+  earn: 'attack' | 'defence';
+  hours: number;
+  attackMilli?: number;
+  defenceMilli?: number;
+}
+
+/** No count of battle hours grows past this, so a game to 2100 stays bounded. */
+export const MAX_BATTLE_HOURS = 1_000_000;
 
 /** A general on record for a country, from data/history/commanders_1936.csv. */
 export interface Commander {
@@ -101,6 +117,9 @@ export interface OperationRules {
   spearheadWeight: number;
   /** How many provinces from the target the offensive looks. Further than this counts as far. */
   targetSearchDepth: number;
+  /** Battle hours (attack and defence together) at which a general reaches skill 2, 3, 4 and 5. Absent: generals never improve. */
+  skillHours?: number[];
+  traits?: Record<string, TraitRule>;
 }
 
 export const armyId = (n: number) => `A${String(n).padStart(7, '0')}`;
@@ -148,7 +167,33 @@ export function armyBonusMilli(rules: OperationRules, army: ArmyState | undefine
   if (!army) return 0;
   const skill = Math.max(0, army.general.skill - 1) * (attacking ? rules.skillAttackMilli : rules.skillDefenceMilli);
   const plan = attacking ? army.planningMilli : Math.floor((army.planningMilli * rules.planningDefenceShareMilli) / MILLI);
-  return skill + plan;
+  let traits = 0;
+  for (const id of army.general.traits ?? []) traits += (attacking ? rules.traits?.[id]?.attackMilli : rules.traits?.[id]?.defenceMilli) ?? 0;
+  return skill + plan + traits;
+}
+
+/**
+ * A general learns from an hour in which `attacking` and `defending` of the army's formations fought:
+ * the hours are counted, skill rises at the rules' totals, and traits are earned.
+ */
+export function generalLearns(rules: OperationRules, general: General, attacking: number, defending: number): void {
+  if (!rules.skillHours && !rules.traits) return;
+  if (attacking > 0) general.attackHours = Math.min(MAX_BATTLE_HOURS, (general.attackHours ?? 0) + attacking);
+  if (defending > 0) general.defenceHours = Math.min(MAX_BATTLE_HOURS, (general.defenceHours ?? 0) + defending);
+  const attack = general.attackHours ?? 0, defence = general.defenceHours ?? 0;
+  const steps = rules.skillHours ?? [];
+  while (general.skill >= 1 && general.skill <= steps.length && attack + defence >= steps[general.skill - 1]!) general.skill++;
+  if (!rules.traits) return;
+  for (const id of Object.keys(rules.traits).sort()) {
+    const trait = rules.traits[id]!;
+    if (general.traits?.includes(id) || (trait.earn === 'attack' ? attack : defence) < trait.hours) continue;
+    general.traits = [...(general.traits ?? []), id].sort();
+  }
+}
+
+/** What a formation's battle experience adds to its attack and defence, in thousandths. */
+export function experienceBonusMilli(combat: { experience?: { maxBonusMilli: number } }, unit: { experienceMilli?: number }): number {
+  return combat.experience ? Math.floor(((unit.experienceMilli ?? 0) * combat.experience.maxBonusMilli) / MILLI) : 0;
 }
 
 export function planningMaxMilli(rules: OperationRules, army: ArmyState): number {
@@ -348,7 +393,8 @@ function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, fro
 
 /** Sends a formation to a place on the line by the quickest way over its own country's ground. */
 function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId): boolean {
-  if (to === unit.province) return false;
+  // A formation preparing a landing waits at its port.
+  if (to === unit.province || state.landings?.some((l) => l.unit === unit.id)) return false;
   const path = findPath(state, land, unit.owner, unit.formation, unit.province, to, true);
   if (!path || path.length === 0) return false;
   unit.path = path;
@@ -513,7 +559,7 @@ export function estimatePower(state: GameState, land: LandData, units: readonly 
     const own = land.terrainRules.unitTypes[f?.unitType ?? '']?.[land.terrain[province]!];
     const base = attacking ? f?.attack ?? 0 : f?.defence ?? 0;
     const terrain = attacking ? ground.attackMilli + (own?.attackMilli ?? 0) : ground.defenceMilli + (own?.defenceMilli ?? 0);
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrain) + armyBonusMilli(rules, armies.get(u.id), attacking);
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrain) + armyBonusMilli(rules, armies.get(u.id), attacking) + experienceBonusMilli(land.rules.combat, u);
     return { width: f?.width ?? 0, power: Math.floor((Math.floor((base * u.strengthMilli) / MILLI) * modifier) / MILLI), id: u.id };
   }).sort((a, b) => b.power - a.power || (a.id < b.id ? -1 : 1));
   let used = 0, total = 0;

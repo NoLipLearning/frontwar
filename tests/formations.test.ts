@@ -156,11 +156,37 @@ describe('recruiting', () => {
     expect(country.manpower).toBe(start + Math.floor((country.recruitable * land.rules.manpower.growthYearlyMilli) / (12 * MILLI)));
   });
 
-  it('the computer trains infantry only at war', () => {
+  it('the computer arms at peace once the world is uneasy, within what its industry, men and equipment allow', () => {
     const { state } = setup();
-    expect(planTrainingOrders(state, land, 'DEU')).toEqual([]);
+    const ai = land.rules.training.ai!;
+    const infantry = formationRule(state, land, 'infantry')!;
+    const add = (count: number) => [{ type: 'training.add', country: 'DEU', template: 'infantry', province: state.countries.DEU!.capital, count }];
+    // A quiet world: nobody arms.
+    state.diplomacy.alarmMilli = 0;
+    expect(planTrainingOrders(state, land, 'DEU', { factories: 60, army: 37 })).toEqual([]);
+    state.diplomacy.alarmMilli = ai.peaceMinAlarmMilli.default!;
+    expect(planTrainingOrders(state, land, 'DEU', { factories: 60, army: 37 })).toEqual(add(ai.queueAtPeace));
+    // Three divisions for every two factories, and no more.
+    expect(planTrainingOrders(state, land, 'DEU', { factories: 26, army: 37 })).toEqual(add(2));
+    expect(planTrainingOrders(state, land, 'DEU', { factories: 20, army: 37 })).toEqual([]);
+    // Never more than there is equipment for.
+    state.countries.DEU!.stockpile.artillery = infantry.equipment.artillery! + 1;
+    expect(planTrainingOrders(state, land, 'DEU', { factories: 60, army: 37 })).toEqual(add(1));
+    state.countries.DEU!.stockpile.artillery = 0;
+    expect(planTrainingOrders(state, land, 'DEU', { factories: 60, army: 37 })).toEqual([]);
+  });
+
+  it('at war the computer trains as fast as it can and sends out a trained division with half its equipment', () => {
+    const { state } = setup();
+    const own = state.countries.DEU!;
+    const infantry = formationRule(state, land, 'infantry')!;
     state.wars = ['DEU|FRA'];
-    expect(planTrainingOrders(state, land, 'DEU')).toEqual([{ type: 'training.add', country: 'DEU', template: 'infantry', province: state.countries.DEU!.capital, count: 1 }]);
+    const affordable = Math.floor(own.stockpile.infantry_kit! / infantry.equipment.infantry_kit!) - 1;
+    expect(planTrainingOrders(state, land, 'DEU')).toEqual([{ type: 'training.add', country: 'DEU', template: 'infantry', province: own.capital, count: Math.min(land.rules.training.ai!.queueAtWar, affordable) }]);
+    const half: Record<string, number> = {};
+    for (const kind in infantry.equipment) half[kind] = Math.ceil(infantry.equipment[kind]! / 2);
+    own.training.push({ template: 'infantry', province: own.capital, daysLeft: 0, equipment: half });
+    expect(planTrainingOrders(state, land, 'DEU')).toEqual([{ type: 'training.deploy', country: 'DEU', index: 0 }]);
   });
 });
 

@@ -24,11 +24,26 @@ export interface LandingRules {
   dropRangeKm: number;
   /** Formations that may jump. */
   paratroopers: string[];
-  /** Organisation the troops arrive with, and less per fort level of the target state for a sea landing, in thousandths. */
+  /** Organisation the troops arrive with, and less per coastal fort level of the target state for a sea landing, in thousandths. */
   arriveOrgMilli: number;
   orgLossPerFortMilli: number;
   /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
   repulsedStrengthLossMilli: number;
+  /** How the computer lands from the sea. Without it, it never does. */
+  ai?: {
+    /** Landings it prepares at once. */
+    maxAtOnce: number;
+    /** A formation needs this much strength to be sent, in thousandths. */
+    minStrengthMilli: number;
+    /** It looks for an enemy port within the first of these distances that has one, in km. */
+    searchKm: number[];
+    /** Idle formations it marches to a port each week, to wait for transports. */
+    gatherPerWeek: number;
+    /** Share of its formations it keeps as port guards, in thousandths, the most ports it guards, and new guards a round. */
+    guardShareMilli: number;
+    guardMax: number;
+    guardsPerRound: number;
+  };
 }
 
 export interface Landing {
@@ -85,7 +100,7 @@ export function cancelLanding(state: GameState, unitId: UnitId): void {
 }
 
 /** Ship strength of one side in a sea zone: the sum of its ships' attack. */
-function seaPower(state: GameState, land: LandData, sea: number, side: (owner: CountryId) => boolean): number {
+export function seaPower(state: GameState, land: LandData, sea: number, side: (owner: CountryId) => boolean): number {
   let power = 0;
   for (const id in state.fleets) {
     const fleet = state.fleets[id]!;
@@ -122,7 +137,7 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     }
     const defended = Object.values(state.units).some((u) => u.province === landing.target && atWar(state, unit.owner, u.owner));
     if (defended) continue;
-    const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.forts ?? 0 : 0;
+    const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.coastalForts ?? 0 : 0;
     // Taken before the move, so the ground counts as the enemy's when the troops arrive.
     unit.province = landing.target;
     unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, rules.arriveOrgMilli - forts * rules.orgLossPerFortMilli));

@@ -259,3 +259,36 @@ describe('saves', () => {
     expect(upgraded.diplomacy.alarmMilli).toBe(0);
   });
 });
+
+describe('sending arms', () => {
+  it('moves equipment from one store to a country at war, and never to an enemy or a country at peace', () => {
+    const state = small();
+    const s = session(state);
+    state.countries.GBR!.stockpile = { rifle: 5000 };
+    const send = (target: string, amount: number) => s.issue({ type: 'diplomacy.lendLease', country: 'GBR', target, equipment: 'rifle', amount });
+    expect(send('FRA', 100).ok).toBe(false);
+    state.wars = ['DEU|FRA'];
+    expect(send('FRA', 6000).ok).toBe(false);
+    expect(send('FRA', 0).ok).toBe(false);
+    expect(send('FRA', 1000).ok).toBe(true);
+    expect(state.countries.GBR!.stockpile.rifle).toBe(4000);
+    expect(state.countries.FRA!.stockpile.rifle).toBe(1000);
+    state.wars = ['DEU|FRA', 'DEU|GBR'];
+    expect(send('DEU', 10).ok).toBe(false);
+  });
+
+  it('is done by the computer at peace for an attacked country of its own ideology, once Alarm is high', () => {
+    const state = small();
+    const lend = politics.lendLease!.ai!;
+    state.countries.GBR!.stockpile = { artillery: lend.keep - 1, rifle: lend.keep + 1000 };
+    state.wars = ['DEU|FRA', 'DEU|POL'];
+    state.diplomacy.warStarters = { 'DEU|FRA': 'DEU', 'DEU|POL': 'DEU' };
+    const arms = () => planPoliticsOrders(state, politics, 'GBR').filter((o) => o.type === 'diplomacy.lendLease');
+    state.diplomacy.alarmMilli = lend.minAlarmMilli - 1;
+    expect(arms()).toEqual([]);
+    state.diplomacy.alarmMilli = lend.minAlarmMilli;
+    // France is a democracy like Britain; Poland is not. Only what is held above the reserve is shared.
+    expect(arms()).toEqual([{ type: 'diplomacy.lendLease', country: 'GBR', target: 'FRA', equipment: 'rifle', amount: Math.floor((1000 * lend.shareMilli) / 1000) }]);
+    expect(planPoliticsOrders(state, politics, 'ITA').filter((o) => o.type === 'diplomacy.lendLease')).toEqual([]);
+  });
+});

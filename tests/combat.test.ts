@@ -16,13 +16,20 @@ import {
   type TerrainRules,
   type UnitState,
   type WorldMap,
+  MAX_BATTLE_HOURS,
+  armyBonusMilli,
+  experienceBonusMilli,
+  generalLearns,
+  newArmy,
+  type General,
 } from '../src/sim';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
-const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+const land = buildLandData(world, read('data/rules/land.json') as LandRules, { ...read('data/rules/terrain.json'), weather: undefined } as TerrainRules);
+// Seasons are switched off here so marches and battles take the same time in every month; tests/terrain.test.ts covers them.
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 
 /** A German province next to a French one, with no river between and the French side of the given terrain. */
@@ -192,5 +199,63 @@ describe('battles', () => {
     const upgraded: GameState = loadGame(JSON.stringify(old));
     expect(upgraded.wars).toEqual([]);
     expect(Object.values(upgraded.units)[0]!.organisationMilli).toBe(1000);
+  });
+});
+
+describe('experience', () => {
+  const ops = land.rules.operations!;
+  const combat = land.rules.combat;
+
+  it('a formation gains experience each hour it fights, fights better for it, and replacements thin it out', () => {
+    const { german, french } = border('plains');
+    const { session, state, units } = setup([
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'FRA', formation: 'infantry', province: french },
+    ]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    attack(session, units[0]!, french);
+    session.advance(10);
+    const fought = currentBattles(state, land).length > 0 ? 9 : 10;
+    expect(units[0]!.experienceMilli).toBeGreaterThanOrEqual(fought * combat.experience!.gainHourlyMilli);
+    expect(units[1]!.experienceMilli).toBe(units[0]!.experienceMilli);
+    // A veteran side loses less each hour than a green one against the same enemy.
+    units[0]!.experienceMilli = 0;
+    units[1]!.experienceMilli = 0;
+    const green = currentBattles(state, land)[0]!.attackers.orgLossMilli;
+    units[0]!.experienceMilli = 1000;
+    expect(currentBattles(state, land)[0]!.attackers.orgLossMilli).toBeLessThan(green);
+    expect(experienceBonusMilli(combat, units[0]!)).toBe(combat.experience!.maxBonusMilli);
+    // Rebuilding half its strength halves a veteran's experience.
+    state.wars = [];
+    const veteran = units[0]!;
+    veteran.strengthMilli = 500;
+    veteran.organisationMilli = 1000;
+    veteran.lastCombatHour = -1000;
+    veteran.path = [];
+    session.advance(24 * 60);
+    expect(veteran.strengthMilli).toBe(1000);
+    expect(veteran.experienceMilli).toBeGreaterThan(450);
+    expect(veteran.experienceMilli).toBeLessThanOrEqual(500);
+  });
+
+  it('a general gains skill and traits from hours of battle', () => {
+    const general: General = { name: 'Test', skill: 1 };
+    generalLearns(ops, general, ops.skillHours![0]! - 1, 0);
+    expect(general).toMatchObject({ skill: 1, attackHours: ops.skillHours![0]! - 1 });
+    generalLearns(ops, general, 1, 0);
+    expect(general.skill).toBe(2);
+    expect(general.traits ?? []).toEqual([]);
+    generalLearns(ops, general, ops.traits!.attacker!.hours, 0);
+    expect(general.traits).toEqual(['attacker']);
+    // The trait adds to the army's attack, not its defence.
+    const army = { ...newArmy('A0000001', 'DEU', 1, general), planningMilli: 0 };
+    const plain = { ...army, general: { name: 'Plain', skill: general.skill } };
+    expect(armyBonusMilli(ops, army, true) - armyBonusMilli(ops, plain, true)).toBe(ops.traits!.attacker!.attackMilli);
+    expect(armyBonusMilli(ops, army, false)).toBe(armyBonusMilli(ops, plain, false));
+    // Skill stops at five and the hours at their cap.
+    generalLearns(ops, general, 5_000_000, 5_000_000);
+    expect(general.skill).toBe(5);
+    expect(general.attackHours).toBe(MAX_BATTLE_HOURS);
+    expect(general.traits).toEqual(Object.keys(ops.traits!).sort());
   });
 });

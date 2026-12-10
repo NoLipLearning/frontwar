@@ -21,6 +21,8 @@ export interface ShipClassRule {
   attack: number;
   /** Damage that sinks one ship. */
   hull: number;
+  /** Oil one ship burns for each day at sea, in tonnes. In port it burns none. */
+  fuelDailyTonnes?: number;
 }
 
 export interface NavyRules {
@@ -37,6 +39,10 @@ export interface NavyRules {
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
+  /** Aircraft of carriers lying off a coast join land battles in the states on that coast. Per carrier. */
+  carrierAir?: { supportPoints: number; airAttack: number };
+  /** With its country's oil gone, a fleet at sea fights and sails at this share, in thousandths. */
+  outOfFuelMilli?: number;
 }
 
 /** A fleet: ships by class, in port at a naval base or out in a sea zone. */
@@ -114,7 +120,20 @@ export function fleetSpeed(rules: NavyRules, fleet: FleetState): number {
   return speed;
 }
 
-/** A fleet's attack. With `state`, its country's research bonuses count. */
+/** Whether a fleet at sea has no oil to burn: its country's store is empty and its ships need some. */
+export function fleetDry(rules: NavyRules, fleet: FleetState, state: GameState): boolean {
+  if (fleet.sea === 0 || rules.outOfFuelMilli === undefined || (state.countries[fleet.owner]?.resourceStock.oil ?? 0) > 0) return false;
+  return fleetFuel(rules, fleet) > 0;
+}
+
+/** Oil a fleet burns for each day at sea, in tonnes. */
+export function fleetFuel(rules: NavyRules, fleet: FleetState): number {
+  let fuel = 0;
+  for (const kind in fleet.ships) fuel += fleet.ships[kind]! * (rules.classes[kind]?.fuelDailyTonnes ?? 0);
+  return fuel;
+}
+
+/** A fleet's attack. With `state`, its country's research bonuses count and so does an empty oil store. */
 export function fleetAttack(rules: NavyRules, fleet: FleetState, state?: GameState): number {
   let attack = 0;
   const all = state ? techBonus(state, fleet.owner, 'navy.all.attack') : 0;
@@ -122,6 +141,7 @@ export function fleetAttack(rules: NavyRules, fleet: FleetState, state?: GameSta
     const bonus = state ? all + techBonus(state, fleet.owner, `navy.${kind}.attack`) : 0;
     attack += withBonus(fleet.ships[kind]! * (rules.classes[kind]?.attack ?? 0), bonus);
   }
+  if (state && fleetDry(rules, fleet, state)) attack = Math.floor((attack * rules.outOfFuelMilli!) / MILLI);
   return attack;
 }
 
@@ -176,7 +196,7 @@ export function hourlySailing(state: GameState, land: LandData): void {
     if (fleet.path.length === 0) continue;
     const need = sailHoursMilli(land, fleet, fleet.sea, fleet.path[0]!);
     if (need === null) { fleet.path = []; fleet.progressMilli = 0; fleet.dockAt = 0; continue; }
-    fleet.progressMilli += MILLI;
+    fleet.progressMilli += land.navy && fleetDry(land.navy, fleet, state) ? land.navy.outOfFuelMilli! : MILLI;
     if (fleet.progressMilli < need) continue;
     fleet.sea = fleet.path.shift()!;
     fleet.progressMilli = 0;

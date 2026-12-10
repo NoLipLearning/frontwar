@@ -101,6 +101,13 @@ export interface PoliticsRules {
   faction: { createCostMilli: number; maxMembers: number; offerDays: number; maxOffers: number; maxNameLength: number; minAlarmToCreateMilli: Record<Ideology, number> };
   /** Days between general elections in a democracy. */
   electionEveryDays?: number;
+  /** Sending arms to a country at war. Without this block nobody can. */
+  lendLease?: {
+    /** Share of each kind in store that one shipment from the map sends, in thousandths. */
+    shipmentShareMilli: number;
+    /** The computer at peace arms a country of its own ideology that was attacked. */
+    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number };
+  };
   ai?: DiplomacyAiRules;
 }
 
@@ -184,6 +191,10 @@ export interface DiplomacyState {
   nextOfferId: number;
   /** Who started each war, by war key. Entries leave with the war. */
   warStarters: Record<string, CountryId>;
+  /** The day each war began, by war key. Entries leave with the war. Absent in games begun before it was kept. */
+  warSince?: Record<string, number>;
+  /** Truces after a peace, by pair key: no war between the two before this day. Entries leave when they run out. */
+  truces?: Record<string, number>;
   events: PoliticalEvent[];
 }
 
@@ -570,6 +581,7 @@ export function canDeclareWar(state: GameState, rules: PoliticsRules, country: C
   if (overlordOf(state, country)) return { ok: false, reason: 'A country that answers to an overlord cannot declare war' };
   if (overlordOf(state, target)) return { ok: false, reason: 'That country answers to an overlord: declare war on the overlord instead' };
   if (areAllied(state, country, target)) return { ok: false, reason: 'You are allied with that country' };
+  if (underTruce(state, country, target)) return { ok: false, reason: 'A truce holds with that country' };
   if (hasWarGoal(state, country, target)) return { ok: true };
   // A war goal is not needed against a country preparing war on you,
   if (hasWarGoal(state, target, country) || isJustifying(state, target, country)) return { ok: true };
@@ -579,13 +591,20 @@ export function canDeclareWar(state: GameState, rules: PoliticsRules, country: C
   return { ok: false, reason: 'You need a war goal on that country first (Justify)' };
 }
 
+/** True while a truce from an earlier peace still holds between the two. */
+export function underTruce(state: GameState, a: CountryId, b: CountryId): boolean {
+  const until = state.diplomacy?.truces?.[a < b ? `${a}|${b}` : `${b}|${a}`];
+  return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < until;
+}
+
 /** Opens the war and calls in everyone bound to either side. */
 export function declareWar(state: GameState, rules: PoliticsRules, country: CountryId, target: CountryId): void {
   const usedGoal = hasWarGoal(state, country, target);
   const sides = warSides(state, country, target);
   for (const a of sides.attackers) {
     for (const d of sides.defenders) {
-      if (a === d || isAtWar(state, a, d)) continue;
+      // Allies bound by a truce with the other side stay out.
+      if (a === d || isAtWar(state, a, d) || underTruce(state, a, d)) continue;
       const key = pairKey(a, d);
       state.wars.push(key);
       state.diplomacy.warStarters[key] = a;
@@ -626,7 +645,7 @@ export type PoliticsCommand =
   | { type: 'diplomacy.leaveFaction'; country: CountryId };
 
 export function isPoliticsCommand(command: { type: string }): command is PoliticsCommand {
-  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace');
+  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace' && command.type !== 'diplomacy.lendLease');
 }
 
 type Result = { ok: true } | { ok: false; reason: string };
@@ -756,7 +775,7 @@ function joinFaction(state: GameState, faction: Faction, country: CountryId): vo
   faction.members = [...faction.members, country].sort();
   // Joining a faction at war means joining its leader's wars.
   for (const enemy of enemiesOf(state, faction.leader)) {
-    if (enemy === country || isAtWar(state, country, enemy) || faction.members.includes(enemy)) continue;
+    if (enemy === country || isAtWar(state, country, enemy) || faction.members.includes(enemy) || underTruce(state, country, enemy)) continue;
     const key = pairKey(country, enemy);
     state.wars.push(key);
     state.diplomacy.warStarters[key] = country;
@@ -960,4 +979,9 @@ export function dailyPolitics(state: GameState, rules: PoliticsRules, ids: strin
   if (d.offers.length > 0) d.offers = d.offers.filter((o) => o.untilDay >= day && state.diplomacy.factions[o.faction] !== undefined);
   // Forget who started wars that have ended (peace is made outside this module).
   for (const key of Object.keys(d.warStarters)) if (!state.wars.includes(key)) delete d.warStarters[key];
+  if (d.truces) for (const key of Object.keys(d.truces)) if (d.truces[key]! <= day) delete d.truces[key];
+  // Remember the day each war began, for as long as it lasts.
+  const since = (d.warSince ??= {});
+  for (const key of state.wars) if (since[key] === undefined) since[key] = day;
+  for (const key of Object.keys(since)) if (!state.wars.includes(key)) delete since[key];
 }

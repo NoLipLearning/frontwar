@@ -2,7 +2,7 @@ import { HOURS_PER_DAY } from './calendar';
 import { resourceLedger, resourceTotals, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
 import { warKey, type LandData } from './land';
-import { baseHolder, fleetId, newFleet } from './navy';
+import { baseHolder, fleetFuel, fleetId, newFleet } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
 
@@ -229,7 +229,7 @@ function launch(state: GameState, land: LandData | undefined, country: CountryId
 /** Whether a country's fuel store is empty. */
 export const outOfFuel = (state: GameState, country: CountryId) => (state.countries[country]?.resourceStock.oil ?? 0) <= 0;
 
-/** Once a day: tanks, lorries and aircraft in use burn oil. */
+/** Once a day: tanks, lorries and aircraft in use burn oil, and so do ships at sea. */
 export function dailyFuel(state: GameState, land: LandData): void {
   const burn: Record<CountryId, number> = {};
   const since = state.hour - HOURS_PER_DAY;
@@ -243,6 +243,12 @@ export function dailyFuel(state: GameState, land: LandData): void {
   if (perWing > 0) for (const id in state.wings) {
     const wing = state.wings[id]!;
     if (wing.target) burn[wing.owner] = (burn[wing.owner] ?? 0) + perWing;
+  }
+  if (land.navy) for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    if (fleet.sea === 0) continue;
+    const per = fleetFuel(land.navy, fleet);
+    if (per > 0) burn[fleet.owner] = (burn[fleet.owner] ?? 0) + per;
   }
   for (const id of Object.keys(burn).sort()) {
     const store = state.countries[id]?.resourceStock;
@@ -273,7 +279,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
   if (!trade || !own) return [];
   const commands: Command[] = [];
   let deals = own.trades?.length ?? 0;
-  round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort());
+  round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly);
   for (const line of resourceLedger(state, rules, country, round.totals)) {
     if (deals >= trade.maxDealsPerCountry) break;
     const per = trade.tonnesPerWorkshop[line.resource] ?? 0;

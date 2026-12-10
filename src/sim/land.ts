@@ -5,8 +5,9 @@ import type { NavyRules } from './navy';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
-import { armyBonusMilli, armyOfUnits, type ArmyState, type Commander, type OperationRules } from './operations';
-import type { RiverSize, TerrainRules, UnitType } from './terrain';
+import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, type ArmyState, type Commander, type OperationRules } from './operations';
+import { weatherAt, type RiverSize, type TerrainRules, type UnitType, type Weather } from './terrain';
+import { dateFromHour } from './calendar';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
 import type { LandingRules } from './landings';
@@ -79,6 +80,8 @@ export interface SupplyRules {
 }
 
 export interface CombatRules {
+  /** Battle experience: gained by a formation each hour it fights, and the attack and defence it adds when full, in thousandths. */
+  experience?: { gainHourlyMilli: number; maxBonusMilli: number };
   /** Organisation both sides lose each hour at equal strength, in thousandths. */
   baseOrgLossMilli: number;
   maxOrgLossMilli: number;
@@ -140,6 +143,8 @@ export interface UnitState {
   path: ProvinceId[];
   /** Thousandths of an hour already marched towards the next province. */
   progressMilli: number;
+  /** Battle experience, 0 to 1000: gained in combat, thinned out by replacements. Absent = none. */
+  experienceMilli?: number;
 }
 
 /**
@@ -159,6 +164,8 @@ export interface LandData {
   provincesOfState: Record<string, ProvinceId[]>;
   /** For each province: the sea zone it looks out on, or 0. */
   seaOf: number[];
+  /** Sea zones each state's coast touches, in order. States with no coast are left out. */
+  stateSeas: Record<string, number[]>;
   /** States by number, for quick searches: the number of each state ID, and the states each one touches. */
   stateIndex: Record<string, number>;
   stateIds: string[];
@@ -193,7 +200,7 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
   const formations: Record<FormationId, FormationRule> = {};
   for (const id of Object.keys(rules.standardFormations ?? {}).sort()) formations[id] = deriveFormation(rules, rules.standardFormations[id]!);
   rules = { ...rules, formations };
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], stateSeas: {}, seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -205,6 +212,10 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
     land.neighbours[p.id] = p.neighbours;
     land.km[p.id] = p.km;
     land.seaOf[p.id] = p.sea ?? 0;
+    if (p.sea && p.sea > 0) {
+      const seas = (land.stateSeas[p.state] ??= []);
+      if (!seas.includes(p.sea)) { seas.push(p.sea); seas.sort((a, b) => a - b); }
+    }
     land.river[p.id] = p.neighbours.map((n) => p.rivers.find(([other]) => other === n)?.[1] ?? 0);
   }
   land.stateIds = Object.keys(land.provincesOfState).sort();
@@ -356,8 +367,14 @@ export function hoursToArrive(land: LandData, unit: UnitState, state?: GameState
   const rule = state ? formationRule(state, land, unit.formation) : land.rules.formations[unit.formation];
   let hours = -Math.floor(unit.progressMilli / MILLI);
   let at = unit.province;
+  const weather = state ? land.terrainRules.weather : undefined;
+  const month = weather && state ? dateFromHour(state.hour).month : 1;
   for (const next of unit.path) {
-    hours += Math.ceil((stepCost(land, rule, at, next)?.hoursMilli ?? 0) / MILLI);
+    let cost = stepCost(land, rule, at, next)?.hoursMilli ?? 0;
+    // With today's weather on the way; a long march may meet another season.
+    const ahead = weather && state ? weatherOf(state, land, next, month) : 'clear';
+    if (ahead !== 'clear') cost = Math.floor((cost * (MILLI + weather!.effects[ahead].movementCostMilli)) / MILLI);
+    hours += Math.ceil(cost / MILLI);
     at = next;
   }
   return unit.path.length === 0 ? 0 : Math.max(1, hours);
@@ -762,6 +779,20 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
   return side;
 }
 
+/** Carriers at sea by sea zone and country. Built once for a round of battles. */
+function carriersBySea(state: GameState): Map<number, Record<CountryId, number>> {
+  const map = new Map<number, Record<CountryId, number>>();
+  for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    const n = fleet.ships.carrier ?? 0;
+    if (fleet.sea === 0 || n <= 0) continue;
+    let zone = map.get(fleet.sea);
+    if (!zone) map.set(fleet.sea, (zone = {}));
+    zone[fleet.owner] = (zone[fleet.owner] ?? 0) + n;
+  }
+  return map;
+}
+
 /** Every battle being fought this hour, in province order. */
 export function currentBattles(state: GameState, land: LandData): Battle[] {
   if (state.wars.length === 0 || state.marching.length === 0) return [];
@@ -791,12 +822,16 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const combat = land.rules.combat;
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
+  let carriersAt: Map<number, Record<CountryId, number>> | undefined;
   const ops = land.rules.operations;
+  const seasons = land.terrainRules.weather;
+  let monthNow: number | undefined;
   let armies: Map<UnitId, ArmyState> | undefined;
   const planOf = (attacking: boolean) => (u: UnitState) => {
-    if (!ops) return 0;
+    const veteran = experienceBonusMilli(combat, u);
+    if (!ops) return veteran;
     armies ??= armyOfUnits(state);
-    return armyBonusMilli(ops, armies.get(u.id), attacking);
+    return armyBonusMilli(ops, armies.get(u.id), attacking) + veteran;
   };
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
@@ -805,6 +840,9 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     const ground = land.terrainRules.terrain[terrain];
     const width = ground.combatWidth;
     const own = (u: UnitState) => land.terrainRules.unitTypes[formationRule(state, land, u.formation)?.unitType ?? ''];
+    // Mud and snow weaken the attack.
+    const sky = seasons ? weatherOf(state, land, province, (monthNow ??= dateFromHour(state.hour).month)) : 'clear';
+    const weatherAttack = sky === 'clear' ? 0 : seasons!.effects[sky].attackMilli;
     const researched = (u: UnitState, value: 'attack' | 'defence') => {
       const rule = formationRule(state, land, u.formation);
       return withBonus(rule?.[value] ?? 0, techBonus(state, u.owner, `land.${rule?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
@@ -814,7 +852,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
       return {
         base: researched(u, 'attack'),
-        terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0),
+        terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0) + weatherAttack,
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
         conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
       };
@@ -829,14 +867,24 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       fortMilli: region?.owner === u.owner ? (region.forts ?? 0) * (combat.fortDefencePerLevelMilli ?? 0) : 0,
     }), planOf(false), dry);
     if (attack.engaged.length === 0) continue;
-    if (land.air && Object.keys(state.wings).length > 0) {
+    if (land.air && (Object.keys(state.wings).length > 0 || land.navy?.carrierAir)) {
       flying ??= wingsByTarget(state);
       const overhead = flying.get(land.state[province]!);
-      if (overhead) {
-        const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
-        const a = owners(attack), d = owners(defence);
-        attack.air = airSupport(land.air, overhead, a, d, state);
-        defence.air = airSupport(land.air, overhead, d, a, state);
+      const coast = land.navy?.carrierAir ? land.stateSeas[land.state[province]!] : undefined;
+      if (coast) carriersAt ??= carriersBySea(state);
+      const decks = (who: string[]) => {
+        let n = 0;
+        if (coast && carriersAt) for (const sea of coast) for (const o of who) n += carriersAt.get(sea)?.[o] ?? 0;
+        return n;
+      };
+      const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
+      const a = owners(attack), d = owners(defence);
+      const aDecks = decks(a), dDecks = decks(d);
+      if (overhead || aDecks > 0 || dDecks > 0) {
+        const per = land.navy?.carrierAir ?? { supportPoints: 0, airAttack: 0 };
+        const from = (mine: number, theirs: number) => (mine + theirs > 0 ? { points: mine * per.supportPoints, airAttack: mine * per.airAttack, enemyAirAttack: theirs * per.airAttack } : undefined);
+        attack.air = airSupport(land.air, overhead, a, d, state, from(aDecks, dDecks));
+        defence.air = airSupport(land.air, overhead, d, a, state, from(dDecks, aDecks));
         // Aircraft with no fuel fly half as much.
         for (const [side, owners] of [[attack, a], [defence, d]] as const) {
           if ((land.rules.supply.wingFuelDailyTonnes ?? 0) > 0 && owners.every((o) => (state.countries[o]?.resourceStock.oil ?? 0) <= 0)) side.air.milli = Math.floor(side.air.milli / 2);
@@ -900,6 +948,8 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
   // At least a thousandth an hour: nobody fights for free.
   unit.strengthMilli = Math.max(1, unit.strengthMilli - Math.max(1, Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli) / MILLI)));
   unit.lastCombatHour = state.hour;
+  const experience = land.rules.combat.experience;
+  if (experience) unit.experienceMilli = Math.min(MILLI, (unit.experienceMilli ?? 0) + experience.gainHourlyMilli);
 }
 
 /** One hour of fighting. Losses are worked out for every battle first and then applied, so the order of battles never matters. */
@@ -909,6 +959,24 @@ export function hourlyCombat(state: GameState, land: LandData): void {
   for (const battle of battles) {
     for (const id of battle.attackers.engaged) hit(state, land, state.units[id]!, battle.attackers.orgLossMilli);
     for (const id of battle.defenders.engaged) hit(state, land, state.units[id]!, battle.defenders.orgLossMilli);
+  }
+  // Generals learn from the hour's fighting.
+  const ops = land.rules.operations;
+  if (ops && (ops.skillHours || ops.traits) && Object.keys(state.armies).length > 0) {
+    const armies = armyOfUnits(state);
+    const fought = new Map<ArmyState, [number, number]>();
+    const count = (id: UnitId, side: 0 | 1) => {
+      const army = armies.get(id);
+      if (!army) return;
+      const hours = fought.get(army) ?? [0, 0];
+      hours[side]++;
+      fought.set(army, hours);
+    };
+    for (const battle of battles) {
+      for (const id of battle.attackers.engaged) count(id, 0);
+      for (const id of battle.defenders.engaged) count(id, 1);
+    }
+    for (const [army, hours] of fought) generalLearns(ops, army.general, hours[0], hours[1]);
   }
   for (const battle of battles) {
     // Broken attackers halt where they stand.
@@ -1004,8 +1072,18 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       stock[kind] = Math.max(0, (stock[kind] ?? 0) - used);
     }
     country.manpower = Math.max(0, country.manpower - Math.ceil((rule.men * gain) / MILLI));
+    // Replacements are green: they thin out the formation's experience.
+    if (unit.experienceMilli) unit.experienceMilli = Math.floor((unit.experienceMilli * unit.strengthMilli) / (unit.strengthMilli + gain));
     unit.strengthMilli += gain;
   }
+}
+
+/** The weather over a province now: it follows from the date and how far north or south the province's state lies. */
+export function weatherOf(state: GameState, land: LandData, province: ProvinceId, month = dateFromHour(state.hour).month): Weather {
+  const rules = land.terrainRules.weather;
+  if (!rules) return 'clear';
+  const index = land.stateIndex[land.state[province] ?? ''];
+  return index === undefined ? 'clear' : weatherAt(rules, land.stateLat[index]!, month);
 }
 
 /** One hour of marching for every formation that has orders. Run after the hour's fighting. */
@@ -1013,6 +1091,8 @@ export function hourlyMovement(state: GameState, land: LandData): void {
   if (state.marching.length === 0) return;
   let arrived: UnitId[] | undefined;
   let standing: Map<ProvinceId, UnitState[]> | undefined;
+  const weather = land.terrainRules.weather;
+  let month: number | undefined;
   for (const id of [...state.marching]) {
     const unit = state.units[id];
     const next = unit?.path[0];
@@ -1030,7 +1110,9 @@ export function hourlyMovement(state: GameState, land: LandData): void {
       standing ??= unitsByProvince(state);
       if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) continue;
     }
-    unit.progressMilli += MILLI;
+    // Mud and snow on the ground ahead slow the march.
+    const ahead = weather ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';
+    unit.progressMilli += ahead === 'clear' ? MILLI : Math.floor((MILLI * MILLI) / (MILLI + weather!.effects[ahead].movementCostMilli));
     if (unit.progressMilli >= step.hoursMilli) {
       unit.province = next;
       unit.path.shift();

@@ -1,8 +1,9 @@
-import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planIntelOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
 import { arsenalTotals, workshopTotals } from './economy';
+import { formationRule } from './formations';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, isCheat, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
@@ -10,7 +11,7 @@ import { fingerprint } from './hash';
 import type { LandData } from './land';
 import { loadGame, saveGame } from './save';
 import { stepHour } from './tick';
-import { planPeaceDemands } from './peace';
+import { planPeaceDemands, warsWithGroundHeld } from './peace';
 import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
@@ -178,8 +179,15 @@ export class GameSession {
           const list = build.statesOf.get(owner);
           if (list) list.push(id); else build.statesOf.set(owner, [id]);
         }
+        const divisionNeeds = this.land ? formationRule(this.state, this.land, 'infantry')?.equipment : undefined;
+        let computer: Set<string> | undefined, groundHeld: Set<string> | undefined;
+        const armies: Record<string, number> = {};
+        for (const id in this.state.units) {
+          const owner = this.state.units[id]!.owner;
+          armies[owner] = (armies[owner] ?? 0) + 1;
+        }
         for (const country of [...this.aiCountries].sort()) {
-          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules)) this.record(command, this.aiSeq++);
+          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, divisionNeeds)) this.record(command, this.aiSeq++);
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
           for (const command of planTradeOrders(this.state, this.rules, country, this.land, tradeRound)) {
             this.record(command, this.aiSeq++);
@@ -187,10 +195,13 @@ export class GameSession {
             if (command.type === 'trade.buy') tradeRound.table = undefined;
             build.traded = undefined;
           }
-          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          if (this.land && this.state.wars.length > 0) for (const command of planPeaceOrders(this.state, this.land, country, (computer ??= new Set(this.aiCountries)), (groundHeld ??= warsWithGroundHeld(this.state, this.land)))) this.record(command, this.aiSeq++);
+          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0 })) this.record(command, this.aiSeq++);
           for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf })) this.record(command, this.aiSeq++);
           // A country at peace only calls its fleets home and rests its aircraft; one at war is handled in the daily round below.
           if (this.land && !fighting.has(country)) {
+            // Port guards take their places before a war, not after it starts.
+            for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
@@ -243,6 +254,11 @@ export class GameSession {
           if (!fighting.has(country)) continue;
           for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.record(command, this.aiSeq++);
+          if (hour % (HOURS_PER_DAY * 7) === 0) {
+            for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planLandingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          }
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);

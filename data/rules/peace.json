@@ -37,6 +37,12 @@
     "uprisingMilli": 800,
     "uprisingReliefMilli": 400
   },
+  "stalemate": {
+    "note": "A war between two countries run by the computer ends in a peace that changes nothing once it has lasted this many days and neither side (puppets included) holds any of the other's land. Wars with a player in them never end this way.",
+    "days": 540
+  },
+  "truceNote": "After a peace that changes nothing, neither side may declare war on the other, or be called into a war against it by an ally, for truceDays days.",
+  "truceDays": 1825,
   "victory": {
     "note": "The game names a winner when one country, together with its puppets, owns dominationMilli of the world's worth, or when the end year arrives (the largest country then leads). Play can go on afterwards.",
     "dominationMilli": 600,

@@ -1,4 +1,4 @@
-import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 
@@ -28,6 +28,10 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const fly = (wing: WingState, mission: Mission) => issue({ type: 'wing.mission', country: player, wing: wing.id, mission, target: mission === 'rest' ? '' : target });
   const reach = wings.filter((w) => w.planes > 0 && inRange(w));
   const atomic = AIR_RULES.atomic;
+  const missileRules = AIR_RULES.missiles;
+  const missiles = missileRules ? state.countries[player]?.stockpile[missileRules.equipment] ?? 0 : 0;
+  const salvo = missileRules ? Math.min(missiles, missileRules.maxSalvo) : 0;
+  const missileWhy = missileRules && land && target !== '' && salvo > 0 ? checkMissileLaunch(state, land, player, target, salvo) : '';
   const bombs = atomic ? state.countries[player]?.stockpile[atomic.equipment] ?? 0 : 0;
   const strikes = (state.atomicStrikes ?? []).filter((s) => s.country === player || s.victim === player).slice(-5).reverse();
   const countryName = (id: string) => state.countries[id]?.name ?? id;
@@ -51,8 +55,26 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
               <td data-testid="atomic-stock">{bombs.toLocaleString('en')}</td>
             </tr>
           )}
+          {missileRules && missiles > 0 && (
+            <tr title={t('air.missileStockWhy', { range: missileRules.rangeKm })}>
+              <th>{t('air.missileStock')}</th>
+              <td data-testid="missile-stock">{missiles.toLocaleString('en')}</td>
+            </tr>
+          )}
         </tbody>
       </table>
+      {missileRules && salvo > 0 && target !== '' && (
+        <div className="build">
+          <button
+            disabled={missileWhy !== ''}
+            title={missileWhy !== '' ? missileWhy : t('air.missileWhy', { damage: missileRules.damageMilliPerMissile / 10, max: (AIR_RULES.bombing?.maxDamageMilli ?? 0) / 10 })}
+            onClick={() => issue({ type: 'missile.launch', country: player, target, count: salvo })}
+            data-testid="missile-launch"
+          >
+            {t('air.missileLaunch', { n: salvo })}
+          </button>
+        </div>
+      )}
       {strikes.length > 0 && (
         <>
           <h2>{t('air.atomicRecord')}</h2>

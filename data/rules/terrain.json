@@ -49,5 +49,21 @@
       "urban":      { "attackMilli": 100, "defenceMilli": 100 },
       "marsh":      { "movementCostMilli": -300 }
     }
+  },
+  "weatherNote": "Seasons. Bands run from fromDegrees of latitude up to the next band, either side of the equator; months are those of the northern half of the world (the southern half has them six months later). Mud and snow slow marching into a province and weaken attacks on it. Roughly: monsoon rains in the tropics, clear in the dry subtropics, a muddy winter in mild climates, snow from December to February and mud either side of it further from the equator, and a long winter in the far north.",
+  "weather": {
+    "bands": [
+      { "fromDegrees": 0, "mud": [], "snow": [] },
+      { "fromDegrees": 8, "mud": [6, 7, 8, 9], "snow": [] },
+      { "fromDegrees": 24, "mud": [], "snow": [] },
+      { "fromDegrees": 36, "mud": [12, 1, 2], "snow": [] },
+      { "fromDegrees": 45, "mud": [3, 11], "snow": [12, 1, 2] },
+      { "fromDegrees": 52, "mud": [4, 10], "snow": [11, 12, 1, 2, 3] },
+      { "fromDegrees": 62, "mud": [5, 9], "snow": [10, 11, 12, 1, 2, 3, 4] }
+    ],
+    "effects": {
+      "mud": { "movementCostMilli": 600, "attackMilli": -150 },
+      "snow": { "movementCostMilli": 300, "attackMilli": -200 }
+    }
   }
 }

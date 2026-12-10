@@ -1,6 +1,7 @@
 import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying } from '../sim';
+import { StartScreen } from './StartScreen';
+import { MILLI, TERRAINS, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -46,6 +47,8 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [localPlayer, setLocalPlayer] = useState('DEU');
   const [mpOpen, setMpOpen] = useState(false);
+  const [started, setStarted] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   // In multiplayer the country is the one picked in the lobby.
   const online = game.net !== null && game.net.started;
   const player = online ? game.net!.country : localPlayer;
@@ -163,7 +166,7 @@ export function App() {
     );
   }
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
-  const canBuild = (building: 'workshop' | 'arsenal' | 'infrastructure' | 'fort' | 'antiAir' | 'shipyard') =>
+  const canBuild = (building: Building) =>
     region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
 
   // Intelligence: how well the player can count foreign forces. Close up, formations are always seen.
@@ -379,6 +382,26 @@ export function App() {
         onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
+          <button title={t('app.saveFileWhy')} data-testid="save-file" onClick={() => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([game.exportSave()], { type: 'application/json' }));
+            link.download = `frontwar-${player}-${formatDate(dateFromHour(game.state.hour)).replace(/[^0-9A-Za-z]+/g, '-')}.json`;
+            link.click();
+            URL.revokeObjectURL(link.href);
+            flash(t('app.fileSaved'));
+          }}>{t('app.saveFile')}</button>
+          <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} data-testid="load-file" onClick={() => fileInput.current?.click()}>{t('app.loadFile')}</button>
+          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
+            const picked = e.target.files?.[0];
+            e.target.value = '';
+            if (!picked) return;
+            picked.text().then((text) => {
+              const who = game.importSave(text);
+              if (who) setLocalPlayer(who);
+              sound.play(who === null ? 'error' : 'confirm');
+              flash(who === null ? t('start.badFile') : t('app.loaded'));
+            });
+          }} />
           <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
           {game.ready && game.state.countries[player] && RULES.agendas && (
             <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
@@ -415,6 +438,16 @@ export function App() {
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
         <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: game.state.countries[player]!.name })}</div>
+      )}
+      {game.ready && !started && !online && !mpOpen && Object.keys(game.state.countries).length > 0 && (
+        <StartScreen
+          countries={sortedIds(game.state.countries).map((id) => ({ id, name: game.state.countries[id]!.name }))}
+          saved={game.savedPlayer()}
+          onNew={(country, watch) => { setLocalPlayer(country); game.setWatching(watch); setStarted(true); sound.play('confirm'); }}
+          onContinue={() => { const who = game.savedPlayer(); if (game.load()) { setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(t('app.loaded')); } }}
+          onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(t('app.loaded')); return true; }}
+          onMultiplayer={() => { setStarted(true); setMpOpen(true); }}
+        />
       )}
       <main className="content">
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
@@ -582,6 +615,16 @@ export function App() {
                   <dd>{t('province.stateProvinces', { n: state.provinces.length })}</dd>
                   <dt>{t('province.terrain')}</dt>
                   <dd data-testid="province-terrain">{t(`terrain.${province.terrain}`)}</dd>
+                  {game.land?.terrainRules.weather && (() => {
+                    const sky = weatherOf(game.state, game.land!, province.id);
+                    const effect = sky === 'clear' ? undefined : game.land!.terrainRules.weather!.effects[sky];
+                    return (
+                      <div style={{ display: 'contents', cursor: 'help' }} title={effect ? t('province.weatherWhy', { slower: effect.movementCostMilli / 10, attack: -effect.attackMilli / 10 }) : t('province.weatherClearWhy')}>
+                        <dt>{t('province.weather')}</dt>
+                        <dd data-testid="province-weather">{t(`weather.${sky}`)}</dd>
+                      </div>
+                    );
+                  })()}
                   <dt>{t('province.coast')}</dt>
                   <dd>{province.coastal ? t('province.coastal') : t('province.inland')}</dd>
                   <dt>{t('province.neighbours')}</dt>
@@ -617,20 +660,40 @@ export function App() {
                       <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
                       <dt>{t('state.antiAir')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })}</dd>
+                      {region.bombedMilli ? (
+                        <>
+                          <dt>{t('state.bombed')}</dt>
+                          <dd data-testid="state-bombed" title={t('state.bombedWhy', { workshops: afterBombing(region.workshops, region.bombedMilli), allWorkshops: region.workshops, arsenals: afterBombing(region.arsenals, region.bombedMilli), allArsenals: region.arsenals, repair: (game.land?.air?.bombing?.repairDailyMilli ?? 0) / 10 })}>
+                            {t('state.bombedValue', { n: region.bombedMilli / 10 })}
+                          </dd>
+                        </>
+                      ) : null}
+                      <dt>{t('state.coastalForts')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.coastalForts ?? 0, max: RULES.buildings.coastalFort.maxLevel })}</dd>
+                      <dt>{t('state.radar')}</dt>
+                      <dd>{t('state.infrastructureValue', { n: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })}</dd>
+                      <dt>{t('state.refineries')}</dt>
+                      <dd data-testid="state-refineries">{t('state.infrastructureValue', { n: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })}</dd>
                     </>
                   )}
                 </dl>
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 {region && (
                   <div className="build">
-                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir'] as const).map((building) => {
+                    {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir', 'coastalFort', 'radar', 'refinery'] as const).map((building) => {
                       const check = canBuild(building);
                       const why =
                         building === 'fort'
                           ? t('build.fortWhy', { n: (game.land?.rules.combat.fortDefencePerLevelMilli ?? 0) / 10, level: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })
                           : building === 'antiAir'
                             ? t('build.antiAirWhy', { n: (game.land?.rules.combat.antiAirPerLevelMilli ?? 0) / 10, level: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })
-                            : '';
+                            : building === 'coastalFort'
+                              ? t('build.coastalFortWhy', { n: (game.land?.rules.landings?.orgLossPerFortMilli ?? 0) / 10, level: region.coastalForts ?? 0, max: RULES.buildings.coastalFort.maxLevel })
+                              : building === 'radar'
+                                ? t('build.radarWhy', { n: (game.land?.air?.combat.radarAttackPerLevelMilli ?? 0) / 10, level: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })
+                                : building === 'refinery'
+                                  ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
+                                  : '';
                       return (
                         <button
                           key={building}
@@ -658,6 +721,23 @@ export function App() {
                         </button>
                       );
                     })()}
+                    {RULES.politics?.lendLease && !atWar(game.state, player, region.owner) && game.state.wars.some((w) => w.split('|').includes(region.owner)) && (
+                      <button
+                        data-testid="lend-lease"
+                        title={t('war.lendLeaseWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: owner.name })}
+                        onClick={() => {
+                          const store = game.state.countries[player]!.stockpile;
+                          let sent = 0;
+                          for (const equipment of Object.keys(store).sort()) {
+                            const amount = Math.floor(((store[equipment] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
+                            if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment, amount }).ok) sent += amount;
+                          }
+                          flash(sent > 0 ? t('war.lendLeaseSent', { name: owner.name, n: sent }) : t('war.lendLeaseNothing'));
+                        }}
+                      >
+                        {t('war.lendLease', { name: owner.name })}
+                      </button>
+                    )}
                   </div>
                 )}
               </>

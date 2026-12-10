@@ -35,6 +35,24 @@
       "costMilli": 7000000,
       "usesSlot": true,
       "maxLevel": 0
+    },
+    "coastalFort": {
+      "costMilli": 1500000,
+      "usesSlot": false,
+      "maxLevel": 5
+    },
+    "radar": {
+      "costMilli": 2000000,
+      "usesSlot": false,
+      "maxLevel": 5
+    },
+    "refinery": {
+      "costMilli": 8000000,
+      "usesSlot": false,
+      "maxLevel": 3,
+      "yieldsYearly": {
+        "oil": 400
+      }
     }
   },
   "arsenalOutputDailyMilli": 3000,
@@ -70,6 +88,10 @@
     "atomic_bomb": {
       "costMilli": 1500000,
       "requires": "atomic_bomb"
+    },
+    "guided_missile": {
+      "costMilli": 30000,
+      "requires": "guided_missiles"
     }
   },
   "resources": {
@@ -119,5 +141,6 @@
       }
     }
   },
-  "aiArsenalsFromDay": 731
+  "aiArsenalsFromDay": 731,
+  "buildingsNote": "Coastal forts (states with a coast) leave troops landing from the sea more disorganised, per level. Radar makes the owner's aircraft hit harder in air battles over the state, per level (data/rules/air.json). Each refinery level makes yieldsYearly thousand tonnes of oil a year from coal, as the synthetic fuel plants of the 1930s did."
 }

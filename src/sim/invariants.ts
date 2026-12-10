@@ -59,18 +59,23 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
 
   const arsenalsUsed: Record<string, number> = {};
   for (const id in state.countries) arsenalsUsed[id] = state.countries[id]!.production.reduce((n, l) => n + l.arsenals, 0);
+  // The most a country can have at work: its own Arsenals and those in states it occupies. Who may use
+  // an occupied Arsenal changes during a day and lines are trimmed the next, so both are allowed here.
   const arsenalsOwned: Record<string, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
     if (!state.countries[s.owner]) alarm('unknown-country', `state ${id} belongs to ${s.owner}, which does not exist`);
     if (s.workshops < 0 || s.arsenals < 0 || s.infrastructure < 0 || s.slots < 0) alarm('negative-building', `state ${id}: ${s.workshops} Workshops, ${s.arsenals} Arsenals, roads ${s.infrastructure}, ${s.slots} slots`);
+    if (s.bombedMilli !== undefined && (!Number.isInteger(s.bombedMilli) || s.bombedMilli <= 0 || s.bombedMilli > MILLI)) alarm('bomb-damage', `state ${id} has bomb damage ${s.bombedMilli}`);
     if (s.workshops + s.arsenals > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals} factories in ${s.slots} slots`);
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
     arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
+    const occupier = state.occupation[id]?.occupier;
+    if (occupier && occupier !== s.owner) arsenalsOwned[occupier] = (arsenalsOwned[occupier] ?? 0) + s.arsenals;
   }
   for (const id in arsenalsUsed) {
-    if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but owns ${arsenalsOwned[id] ?? 0}`);
+    if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but has ${arsenalsOwned[id] ?? 0}`);
   }
 
   const unitsOf: Record<string, number> = {};
@@ -80,6 +85,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[u.owner]) alarm('unknown-country', `formation ${id} belongs to ${u.owner}, which does not exist`);
     if (u.strengthMilli < 0 || u.strengthMilli > MILLI) alarm('strength-out-of-range', `formation ${id} is at ${u.strengthMilli / 10}% strength`);
     if (u.organisationMilli < 0 || u.organisationMilli > MILLI) alarm('strength-out-of-range', `formation ${id} is at ${u.organisationMilli / 10}% organisation`);
+    if (u.experienceMilli !== undefined && (u.experienceMilli < 0 || u.experienceMilli > MILLI)) alarm('strength-out-of-range', `formation ${id} has ${u.experienceMilli / 10}% experience`);
     if (land) {
       if (!land.state[u.province]) alarm('off-the-map', `formation ${id} stands in province ${u.province}, which is not land`);
       if (!formationRule(state, land, u.formation)) alarm('unknown-design', `formation ${id} uses design ${u.formation}, which does not exist`);

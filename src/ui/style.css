@@ -342,3 +342,9 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .console-in { color: var(--text); }
 .console input { width: 100%; font: inherit; color: var(--text); background: #10151b; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
 .console input:focus { outline: 1px solid var(--accent); }
+/* Start screen */
+.start { align-items: center; padding: 24px; background: rgba(10, 13, 17, 0.82); z-index: 30; }
+.start-panel { width: min(560px, 100%); }
+.start-panel h1 { margin: 0; font-size: 2rem; letter-spacing: 0.04em; }
+.start-panel h2 { margin: 16px 0 6px; font-size: 1rem; }
+.start-panel button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }

@@ -133,6 +133,29 @@ describe('reinforcement', () => {
     expect(units[1]!.strengthMilli).toBe(500);
   });
 
+  it('the computer moves Arsenals to the equipment its divisions are shortest of', () => {
+    const { state } = setup([]);
+    const own = state.countries.DEU!;
+    const needs = { infantry_kit: 960, artillery: 24, support_kit: 25 };
+    own.production = [{ equipment: 'infantry_kit', arsenals: 5, efficiencyMilli: 500, progressMilli: 0 }, { equipment: 'artillery', arsenals: 1, efficiencyMilli: 500, progressMilli: 0 }];
+    own.stockpile = { infantry_kit: 9600, artillery: 240, support_kit: 0 };
+    const totals = { DEU: 6 };
+    // Rifles and guns for ten divisions, no support equipment at all: one Arsenal starts a line for it.
+    expect(planEconomyOrders(state, 'DEU', totals, rules, needs)).toEqual([
+      { type: 'production.setArsenals', country: 'DEU', index: 0, arsenals: 4 },
+      { type: 'production.addLine', country: 'DEU', equipment: 'support_kit' },
+      { type: 'production.setArsenals', country: 'DEU', index: 2, arsenals: 1 },
+    ]);
+    // New Arsenals go to the scarcest kind too.
+    expect(planEconomyOrders(state, 'DEU', { DEU: 8 }, rules, needs)).toEqual([
+      { type: 'production.addLine', country: 'DEU', equipment: 'support_kit' },
+      { type: 'production.setArsenals', country: 'DEU', index: 2, arsenals: 2 },
+    ]);
+    // In balance, nothing moves.
+    own.stockpile = { infantry_kit: 9600, artillery: 240, support_kit: 250 };
+    expect(planEconomyOrders(state, 'DEU', totals, rules, needs)).toEqual([]);
+  });
+
   it('the computer puts idle Arsenals to work, and games with it still replay', () => {
     const { session, state } = setup([]);
     expect(planEconomyOrders(state, 'DEU').map((c) => c.type)).toEqual(['production.addLine', 'production.setArsenals', 'production.addLine', 'production.setArsenals']);

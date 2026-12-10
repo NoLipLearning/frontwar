@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, launchMissiles, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
@@ -9,7 +9,7 @@ import { researchSlots, startResearch, stopResearch, techIndex, techStatus } fro
 import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
-import { applyPoliticsCommand, canDeclareWar, declareWar, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
+import { applyPoliticsCommand, canDeclareWar, declareWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerEvent, decisionCheck, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
@@ -38,6 +38,7 @@ export type Command =
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** A peace with no terms: the war stops and occupied ground goes back to its owners. Puppets follow their overlords. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
+  | { type: 'diplomacy.lendLease'; country: CountryId; target: CountryId; equipment: string; amount: number }
   /** A winner's demands at the peace conference on a defeated country, in the order it wants them. Can be changed until the conference settles. */
   | { type: 'peace.submit'; country: CountryId; loser: CountryId; demands: Demand[] }
   /** Send a fleet to another naval base its country holds. It sails there by the shortest way and enters port. */
@@ -56,6 +57,8 @@ export type Command =
   | { type: 'intel.decrypt'; country: CountryId; target: CountryId }
   /** Send a bomber wing to drop an atomic bomb from the country's stock on an enemy state within its range. */
   | { type: 'wing.atomicStrike'; country: CountryId; wing: WingId; target: StateId }
+  /** Fire guided missiles from the country's store at the industry of an enemy state within range of its own ground. */
+  | { type: 'missile.launch'; country: CountryId; target: StateId; count: number }
   /** Work on a technology in a research slot. With no slot it takes a free one; naming a busy slot replaces its project, which keeps the work done. */
   | { type: 'research.start'; country: CountryId; tech: string; slot?: number }
   /** Take a technology out of its slot. The work done is kept for later. */
@@ -162,8 +165,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };
       const rule = rules.buildings[command.building];
       if (rule.usesSlot && freeSlots(state, command.state) <= 0) return { ok: false, reason: 'No free building slots in that state' };
-      if (command.building === 'shipyard' && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
-        return { ok: false, reason: 'Shipyards need a coast' };
+      if ((command.building === 'shipyard' || command.building === 'coastalFort') && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
+        return { ok: false, reason: command.building === 'shipyard' ? 'Shipyards need a coast' : 'Coastal forts need a coast' };
       }
       if (rule.maxLevel > 0 && buildingLevel(target, command.building) + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
         return { ok: false, reason: 'Already at the highest level' };
@@ -220,6 +223,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (rules.politics && state.politics[command.country]) return canDeclareWar(state, rules.politics, command.country, command.target);
       if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to declare war on' };
       if (atWar(state, command.country, command.target)) return { ok: false, reason: 'Already at war' };
+      if (underTruce(state, command.country, command.target)) return { ok: false, reason: 'A truce holds with that country' };
       if (country.overlord !== '') return { ok: false, reason: 'A puppet goes to war only with its overlord' };
       if (state.countries[command.target]!.overlord === command.country) return { ok: false, reason: 'That country is your puppet' };
       if (conferenceFor(state, command.target) || conferenceFor(state, command.country)) return { ok: false, reason: 'A peace conference is deciding that country\'s fate' };
@@ -229,6 +233,15 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!atWar(state, command.country, command.target)) return { ok: false, reason: 'Not at war with that country' };
       if (country.overlord !== '' || state.countries[command.target]!.overlord !== '') return { ok: false, reason: 'Peace is made by the overlords' };
       return { ok: true };
+    case 'diplomacy.lendLease': {
+      if (!rules.politics?.lendLease) return { ok: false, reason: 'Arms cannot be sent in this game' };
+      if (!state.countries[command.target] || command.target === command.country) return { ok: false, reason: 'No such country to send arms to' };
+      if (atWar(state, command.country, command.target)) return { ok: false, reason: 'You are at war with that country' };
+      if (!state.wars.some((w) => w.split('|').includes(command.target))) return { ok: false, reason: 'That country is not at war' };
+      if (!Number.isInteger(command.amount) || command.amount <= 0) return { ok: false, reason: 'Send a whole number of items' };
+      if ((country.stockpile[command.equipment] ?? 0) < command.amount) return { ok: false, reason: 'You do not have that much in store' };
+      return { ok: true };
+    }
     case 'peace.submit': {
       const conference = conferenceFor(state, command.loser);
       if (!conference || !conference.seats.some((s) => s.country === command.country)) return { ok: false, reason: 'You have no seat at a peace conference on that country' };
@@ -303,6 +316,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'wing.atomicStrike': {
       if (!land) return { ok: false, reason: 'The map is not loaded' };
       const why = checkAtomicStrike(state, land, command.country, command.wing, command.target);
+      return why === '' ? { ok: true } : { ok: false, reason: why };
+    }
+    case 'missile.launch': {
+      if (!land) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkMissileLaunch(state, land, command.country, command.target, command.count);
       return why === '' ? { ok: true } : { ok: false, reason: why };
     }
     case 'research.start': {
@@ -533,6 +551,12 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'diplomacy.makePeace':
       whitePeace(state, land, command.country, command.target);
       break;
+    case 'diplomacy.lendLease': {
+      const to = state.countries[command.target]!.stockpile;
+      country.stockpile[command.equipment] = (country.stockpile[command.equipment] ?? 0) - command.amount;
+      to[command.equipment] = (to[command.equipment] ?? 0) + command.amount;
+      break;
+    }
     case 'peace.submit': {
       const seat = conferenceFor(state, command.loser)!.seats.find((s) => s.country === command.country)!;
       seat.demands = command.demands.map((d) => (d.kind === 'take' ? { kind: 'take', state: d.state } : d.kind === 'liberate' ? { kind: 'liberate', country: d.country } : { kind: d.kind }));
@@ -587,6 +611,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     }
     case 'wing.atomicStrike':
       atomicStrike(state, land!, command.country, command.wing, command.target);
+      break;
+    case 'missile.launch':
+      launchMissiles(state, land!, command.country, command.target, command.count);
       break;
     case 'research.start':
       startResearch(state, rules.research!, command.country, command.tech, command.slot ?? country.research.active.length);

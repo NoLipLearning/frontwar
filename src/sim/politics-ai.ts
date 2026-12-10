@@ -170,6 +170,30 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   const workshops = workshopTotals(state);
   const mySize = workshops[country] ?? 0;
 
+  // Arms for a country of the same ideology that was attacked, while this one is still at peace.
+  const lend = rules.lendLease?.ai;
+  if (lend && !war && alarm >= lend.minAlarmMilli) {
+    let friend = '';
+    for (const key of state.wars) {
+      const starter = state.diplomacy.warStarters[key];
+      if (!starter) continue;
+      const [a, b] = key.split('|') as [string, string];
+      const victim = starter === a ? b : a;
+      if (victim === country || state.politics[victim]?.ideology !== p.ideology || state.politics[starter]?.ideology === p.ideology) continue;
+      if (!state.countries[victim] || state.countries[victim]!.overlord !== '') continue;
+      if (friend === '' || (workshops[victim] ?? 0) > (workshops[friend] ?? 0) || ((workshops[victim] ?? 0) === (workshops[friend] ?? 0) && victim < friend)) friend = victim;
+    }
+    if (friend !== '') {
+      let kinds = 0;
+      for (const equipment of Object.keys(c.stockpile).sort()) {
+        const amount = Math.floor((((c.stockpile[equipment] ?? 0) - lend.keep) * lend.shareMilli) / 1000);
+        if (amount <= 0) continue;
+        out.push({ type: 'diplomacy.lendLease', country, target: friend, equipment, amount });
+        if (++kinds >= lend.maxKinds) break;
+      }
+    }
+  }
+
   // 3. Factions: ask to join one led by a country we lean to, or found one when big enough.
   if (!factionOf(state, country)) {
     let asked = false;

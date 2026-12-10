@@ -5,7 +5,7 @@ import { randomInt } from './rng';
 
 export type WingId = string;
 export type PlaneId = string;
-export type Mission = 'rest' | 'superiority' | 'support';
+export type Mission = 'rest' | 'superiority' | 'support' | 'bombing';
 
 export interface PlaneRule {
   /** Strength against other aircraft, per plane. */
@@ -14,6 +14,8 @@ export interface PlaneRule {
   support: number;
   /** How far from its home state a wing can fly a mission, in kilometres. */
   rangeKm: number;
+  /** Damage done to industry on a bombing mission, per plane. Absent means none. */
+  bombing?: number;
   /** Missions this type can fly, besides resting. */
   missions: Mission[];
 }
@@ -29,8 +31,29 @@ export interface AirRules {
   planes: Record<PlaneId, PlaneRule>;
   combat: {
     planesLostPer1000Attack: number;
+    /** Air attack each level of radar adds to the state owner's aircraft over the state, in thousandths. */
+    radarAttackPerLevelMilli?: number;
     supportMilliPer1000Points: number;
     maxSupportMilli: number;
+  };
+  /** Bombing of industry. Without this block bombing missions do nothing. */
+  bombing?: {
+    /** Damage a day for every 1,000 bombing points that get through, in thousandths of the state's industry. */
+    damageMilliPer1000Points: number;
+    /** The most of a state's industry bombing can put out of work, in thousandths. */
+    maxDamageMilli: number;
+    /** Damage repaired each day, in thousandths. */
+    repairDailyMilli: number;
+  };
+  /** Guided missiles: fired from a country's own ground at enemy industry in range. Needs the `bombing` block too. */
+  missiles?: {
+    /** The equipment a launch uses up. */
+    equipment: string;
+    rangeKm: number;
+    /** Damage each missile does to the target state's industry, in thousandths. Nothing stops a missile in flight. */
+    damageMilliPerMissile: number;
+    /** The most missiles in one launch. */
+    maxSalvo: number;
   };
   /** The atomic bomb: who can carry it and what it does. Without this block there are no atomic strikes. */
   atomic?: AtomicRules;
@@ -203,10 +226,16 @@ export interface AirSupport {
  * Air support for one side of a land battle in a state.
  * Support points raise strength; enemy air attack over the same state cuts that down in proportion.
  */
-export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | undefined, side: ReadonlyArray<CountryId>, enemy: ReadonlyArray<CountryId>, state?: GameState): AirSupport {
-  if (!wings) return { milli: 0, points: 0, shareMilli: MILLI };
-  const mine = presence(rules, wings, side, state);
-  const theirs = presence(rules, wings, enemy, state);
+export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | undefined, side: ReadonlyArray<CountryId>, enemy: ReadonlyArray<CountryId>, state?: GameState, carriers?: { points: number; airAttack: number; enemyAirAttack: number }): AirSupport {
+  if (!wings && !carriers) return { milli: 0, points: 0, shareMilli: MILLI };
+  const mine = presence(rules, wings ?? [], side, state);
+  const theirs = presence(rules, wings ?? [], enemy, state);
+  if (carriers) {
+    // Aircraft from carriers lying off the coast fly as wings over the state would.
+    mine.support += carriers.points;
+    mine.airAttack += carriers.airAttack;
+    theirs.airAttack += carriers.enemyAirAttack;
+  }
   const shareMilli = theirs.airAttack === 0 ? MILLI : Math.floor((mine.airAttack * MILLI) / (mine.airAttack + theirs.airAttack));
   const raw = Math.floor((mine.support * rules.combat.supportMilliPer1000Points) / 1000);
   const milli = Math.min(rules.combat.maxSupportMilli, Math.floor((raw * shareMilli) / MILLI));
@@ -238,12 +267,52 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
       if (enemies.length === 0) continue;
       const mine = presence(rules, wings, [country], state);
       const theirs = presence(rules, wings, enemies, state);
+      // Radar: the state's owner sees the raid coming, and its aircraft hit harder over it.
+      const owner = state.states[target]?.owner ?? '';
+      const radar = (state.states[target]?.radar ?? 0) * (rules.combat.radarAttackPerLevelMilli ?? 0);
+      if (radar > 0 && enemies.includes(owner)) theirs.airAttack += Math.floor((presence(rules, wings, [owner], state).airAttack * radar) / MILLI);
       const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000)));
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }
     if (sides.some((s) => s.losses > 0)) battles.push({ state: target, sides });
   }
   return battles;
+}
+
+/** What a day's bombing of one state comes to, with its causes. */
+export interface BombingRaid {
+  state: StateId;
+  /** Bombing points flown by countries at war with whoever uses the state's industry. */
+  points: number;
+  /** The share of the sky the bombers' side holds, in thousandths. */
+  shareMilli: number;
+  /** Damage added today, in thousandths of the state's industry, before the cap. */
+  damageMilli: number;
+}
+
+/** Every bombing raid on industry being flown today, in state order. */
+export function currentBombing(state: GameState, rules: AirRules, byTarget: Map<StateId, WingState[]> = wingsByTarget(state)): BombingRaid[] {
+  const raids: BombingRaid[] = [];
+  if (!rules.bombing || state.wars.length === 0) return raids;
+  for (const target of [...byTarget.keys()].sort()) {
+    const wings = byTarget.get(target)!;
+    const region = state.states[target];
+    if (!region || !wings.some((w) => w.mission === 'bombing')) continue;
+    const user = state.occupation[target]?.occupier ?? region.owner;
+    const raiders = [...new Set(wings.filter((w) => w.mission === 'bombing' && atWarWith(state, w.owner, user)).map((w) => w.owner))].sort();
+    if (raiders.length === 0) continue;
+    let points = 0;
+    for (const wing of wings) if (wing.mission === 'bombing' && raiders.includes(wing.owner)) points += wing.planes * (rules.planes[wing.type]?.bombing ?? 0);
+    if (points === 0) continue;
+    const friends = [...new Set(wings.map((w) => w.owner))].filter((o) => raiders.includes(o) || atWarWith(state, o, user));
+    const defenders = [...new Set(wings.map((w) => w.owner))].filter((o) => !friends.includes(o) && raiders.some((r) => atWarWith(state, o, r)));
+    const mine = presence(rules, wings, friends, state).airAttack;
+    const theirs = presence(rules, wings, defenders, state).airAttack;
+    const shareMilli = theirs === 0 ? MILLI : Math.floor((mine * MILLI) / (mine + theirs));
+    const damageMilli = Math.floor((Math.floor((points * shareMilli) / MILLI) * rules.bombing.damageMilliPer1000Points) / 1000);
+    raids.push({ state: target, points, shareMilli, damageMilli });
+  }
+  return raids;
 }
 
 /** The nearest airfield a country still holds, by state ID order, or '' when it has none. */
@@ -293,6 +362,19 @@ export function dailyAir(state: GameState, land: LandData): void {
       }
     }
   }
+  if (rules.bombing) {
+    // Yesterday's damage is partly repaired, then today's raids land.
+    for (const id in state.states) {
+      const region = state.states[id]!;
+      if (!region.bombedMilli) continue;
+      region.bombedMilli -= rules.bombing.repairDailyMilli;
+      if (region.bombedMilli <= 0) delete region.bombedMilli;
+    }
+    if (byTarget) for (const raid of currentBombing(state, rules, byTarget)) {
+      const region = state.states[raid.state]!;
+      if (raid.damageMilli > 0) region.bombedMilli = Math.min(rules.bombing.maxDamageMilli, (region.bombedMilli ?? 0) + raid.damageMilli);
+    }
+  }
   for (const id of ids) {
     const wing = state.wings[id];
     if (!wing || wing.planes >= wing.size) continue;
@@ -303,6 +385,37 @@ export function dailyAir(state: GameState, land: LandData): void {
     wing.planes += add;
     stock[wing.type] = have - add;
   }
+}
+
+/** The first state of its own, in ID order, from which a country's missiles reach a target. '' when none does. */
+export function missileSite(state: GameState, land: LandData, country: CountryId, target: StateId): StateId {
+  const range = land.air?.missiles?.rangeKm ?? 0;
+  for (const id of land.stateIds) {
+    if (state.states[id]?.owner === country && !state.occupation[id] && withinKm(land, id, target, range)) return id;
+  }
+  return '';
+}
+
+/** Why a country cannot fire missiles at a state now, or '' when it can. */
+export function checkMissileLaunch(state: GameState, land: LandData, country: CountryId, target: StateId, count: number): string {
+  const rules = land.air?.missiles;
+  if (!rules || !land.air?.bombing) return 'There are no guided missiles in this game';
+  const region = state.states[target];
+  if (!region) return 'No such state';
+  if (!Number.isInteger(count) || count <= 0 || count > rules.maxSalvo) return `A launch is 1 to ${rules.maxSalvo} missiles`;
+  if ((state.countries[country]?.stockpile[rules.equipment] ?? 0) < count) return 'Not enough missiles in store';
+  if (!atWarWith(state, country, state.occupation[target]?.occupier ?? region.owner)) return 'That state does not work for a country you are at war with';
+  if (missileSite(state, land, country, target) === '') return 'No ground of your own is within range';
+  return '';
+}
+
+/** Fires missiles from store at a state's industry. The caller has checked it with `checkMissileLaunch`. */
+export function launchMissiles(state: GameState, land: LandData, country: CountryId, target: StateId, count: number): void {
+  const rules = land.air!.missiles!;
+  const stock = state.countries[country]!.stockpile;
+  stock[rules.equipment] = (stock[rules.equipment] ?? 0) - count;
+  const region = state.states[target]!;
+  region.bombedMilli = Math.min(land.air!.bombing!.maxDamageMilli, (region.bombedMilli ?? 0) + count * rules.damageMilliPerMissile);
 }
 
 /** Why a wing cannot make an atomic strike on a state now, or '' when it can. */
