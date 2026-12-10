@@ -2,6 +2,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, setMarching, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
+import type { CommandRules } from './wartime';
 
 /**
  * Armies, generals and Operations (battle plans).
@@ -44,6 +45,8 @@ export interface General {
   defenceHours?: number;
   /** Traits earned in battle, sorted. */
   traits?: string[];
+  /** A field marshal: his army holds more formations and fights better. */
+  fieldMarshal?: boolean;
 }
 
 /** A trait a general earns after enough hours of one kind of fighting, and what it adds, in thousandths. */
@@ -86,6 +89,9 @@ export interface ArmyState {
   executing: boolean;
   /** Planning bonus built up, in thousandths. */
   planningMilli: number;
+  /** An order from the high command being carried out, and the day it ends. */
+  order?: string;
+  orderUntilDay?: number;
 }
 
 export interface OperationRules {
@@ -120,6 +126,8 @@ export interface OperationRules {
   /** Battle hours (attack and defence together) at which a general reaches skill 2, 3, 4 and 5. Absent: generals never improve. */
   skillHours?: number[];
   traits?: Record<string, TraitRule>;
+  /** Command power, field marshals and army orders (wartime.ts). Absent: no high command. */
+  command?: CommandRules;
 }
 
 export const armyId = (n: number) => `A${String(n).padStart(7, '0')}`;
@@ -169,6 +177,9 @@ export function armyBonusMilli(rules: OperationRules, army: ArmyState | undefine
   const plan = attacking ? army.planningMilli : Math.floor((army.planningMilli * rules.planningDefenceShareMilli) / MILLI);
   let traits = 0;
   for (const id of army.general.traits ?? []) traits += (attacking ? rules.traits?.[id]?.attackMilli : rules.traits?.[id]?.defenceMilli) ?? 0;
+  const cmd = rules.command;
+  if (cmd && army.general.fieldMarshal) traits += attacking ? cmd.marshalAttackMilli : cmd.marshalDefenceMilli;
+  if (cmd && army.order) traits += (attacking ? cmd.orders[army.order]?.attackMilli : cmd.orders[army.order]?.defenceMilli) ?? 0;
   return skill + plan + traits;
 }
 
@@ -428,7 +439,7 @@ export function runOperations(state: GameState, land: LandData): void {
     // The objective taken: the offensive is over and the army holds where it stands.
     if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
     // The sector follows the army into enemy states it takes.
-    if (army.plan === 'front' && army.sector.length > 0) growSector(land, army, rules.maxSectorStates, contacts);
+    if (army.plan === 'front' && army.sector.length > 0) growSector(state, land, army, rules.maxSectorStates, contacts);
     const targetHops = army.target > 0 ? targetHopsOf(land, army.target, rules.targetSearchDepth) : undefined;
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held));
     if (picture.front.length === 0) continue;
@@ -523,13 +534,14 @@ export function runOperations(state: GameState, land: LandData): void {
 }
 
 /** Adds to a front's sector the enemy states it now touches next to states already in it, within the cap. */
-function growSector(land: LandData, army: ArmyState, cap: number, contacts: readonly Contact[]): void {
+function growSector(state: GameState, land: LandData, army: ArmyState, cap: number, contacts: readonly Contact[]): void {
   const sector = new Set(army.sector);
   const add = new Set<string>();
   for (const c of contacts) {
     if (army.enemy !== '' && c.enemy !== army.enemy) continue;
     const own = land.state[c.own]!, foe = land.state[c.foe]!;
-    if (sector.has(own)) continue;
+    // Only ground taken from someone else joins: the army's own country's states stay as the sector was drawn.
+    if (sector.has(own) || state.states[own]?.owner === army.owner) continue;
     // Ground taken beyond the sector joins it: when it faces a sector state, or lies next to one
     // (the first provinces taken inside an enemy state border the army's own starting states).
     if (sector.has(foe) || land.neighbours[c.own]!.some((n) => sector.has(land.state[n]!))) add.add(own);

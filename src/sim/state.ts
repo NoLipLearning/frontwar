@@ -83,6 +83,12 @@ export interface CountryState {
   recruitable: number;
   /** Formations in training, oldest first. Capped by the land rules. */
   training: TrainingOrder[];
+  /** Command power, in thousandths: spent on field marshals, generals' traits and army orders. Absent = none yet. */
+  commandMilli?: number;
+  /** How the country rules the land it occupies (peace rules, `occupation.laws`). Absent = the default law. */
+  occupationLaw?: string;
+  /** Men standing guard over occupied land, taken from manpower. Absent = none. */
+  garrison?: number;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -183,6 +189,10 @@ export interface GameState {
   events?: EventsState;
   /** Landings being prepared, in the order they were ordered. Absent when none. */
   landings?: Landing[];
+  /** Difficulty: a country's handicap or head start, as modifiers added to its Conditions. Absent when nobody has one. */
+  handicaps?: Record<CountryId, { level: string; modifiers: Partial<Record<string, number>> }>;
+  /** The hour the game began, when it did not begin on 1 January 1936. */
+  startHour?: number;
   /** Countries' own Formation designs keyed by ID. Capped per country by the land rules. */
   templates: Record<TemplateId, TemplateState>;
   /** The number given to the last design created. IDs are never reused. */
@@ -194,7 +204,7 @@ export interface NewGameOptions {
   countries: ReadonlyArray<{ id: CountryId; name: string; convoys?: number; capital?: ProvinceId; resourceStock?: Record<ResourceId, number>; stockpile?: Record<EquipmentId, number>; manpower?: number; recruitable?: number }>;
   /** Commercial ports. Naval bases count as ports too. */
   ports?: ReadonlyArray<{ province: ProvinceId }>;
-  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'core' | 'population' | 'births' | 'deaths'> & { arsenals?: number; resources?: Record<ResourceId, number>; population?: number; births?: number; deaths?: number }>;
+  states?: ReadonlyArray<Omit<RegionState, 'arsenals' | 'resources' | 'core' | 'population' | 'births' | 'deaths'> & { core?: CountryId; arsenals?: number; resources?: Record<ResourceId, number>; population?: number; births?: number; deaths?: number }>;
   units?: ReadonlyArray<{ owner: CountryId; formation: FormationId; province: ProvinceId }>;
   navalBases?: ReadonlyArray<{ province: ProvinceId; level: number }>;
   fleets?: ReadonlyArray<StartingFleet>;
@@ -221,7 +231,7 @@ export function createInitialState(options: NewGameOptions): GameState {
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
     if (!countries[s.owner]) throw new Error(`State ${s.id} belongs to unknown country ${s.owner}`);
-    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.owner, population: s.population ?? 0, births: s.births ?? 0, deaths: s.deaths ?? 0 };
+    states[s.id] = { id: s.id, owner: s.owner, workshops: s.workshops, arsenals: s.arsenals ?? 0, infrastructure: s.infrastructure, slots: s.slots, resources: { ...(s.resources ?? {}) }, core: s.core ?? s.owner, population: s.population ?? 0, births: s.births ?? 0, deaths: s.deaths ?? 0 };
     if (s.forts) states[s.id]!.forts = s.forts;
     if (s.antiAir) states[s.id]!.antiAir = s.antiAir;
     if (s.shipyards) states[s.id]!.shipyards = s.shipyards;

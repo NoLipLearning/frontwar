@@ -196,6 +196,27 @@ export function useGame() {
     }
   }, [open]);
 
+  /**
+   * Starts a new game in 1936 or on the eve of war in 1939. The 1939 start is a prepared game
+   * (public/scenario/1939.json, built by tools/build-1939.ts), fetched when first asked for.
+   */
+  const restartFrom = useCallback(async (year: number): Promise<boolean> => {
+    if (year === 1939) {
+      try {
+        const file = (await (await fetch(`${import.meta.env.BASE_URL}scenario/1939.json`)).json()) as { format?: string; save?: string };
+        if (file.format !== 'frontwar-start' || typeof file.save !== 'string') return false;
+        sessionRef.current = new GameSession(loadGame(file.save), RULES, landRef.current);
+      } catch {
+        return false;
+      }
+    } else {
+      sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
+    }
+    setSpeed(0);
+    redraw();
+    return true;
+  }, []);
+
   const restart = useCallback(() => {
     sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
     setSpeed(0);
@@ -253,11 +274,12 @@ export function useGame() {
   const session = online ?? sessionRef.current;
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   // In multiplayer the server decides who the computer plays, the same on every machine.
+  session.logBattles = true;
   if (!online) session.aiCountries = Object.keys(session.state.countries).filter((id) => watching || id !== playerRef.current);
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
   const airfieldNames: Record<string, string[]> = {};
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

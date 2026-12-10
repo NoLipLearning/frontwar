@@ -2,7 +2,7 @@ import { AGGRESSIONS, armyBonusMilli, armyId as armyIdOf, contactsOf, holders, p
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 
-export type DrawMode = 'none' | 'sector' | 'line' | 'arrow';
+export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing';
 
 export const armyName = (army: ArmyState) => t('ops.armyName', { n: ordinal(army.number) });
 export const generalName = (army: ArmyState) => (army.general.name ? army.general.name : t('ops.generalUnnamed', { army: armyName(army) }));

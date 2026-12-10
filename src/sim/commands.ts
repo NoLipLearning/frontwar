@@ -2,7 +2,7 @@ import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, 
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, launchMissiles, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
-import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
+import { conferenceFor, occupationLawOf, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
@@ -13,6 +13,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, underTruce, isPolitics
 import { answerEvent, decisionCheck, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
+import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
 /**
  * Commands are the only way anything outside the simulation can change the game
@@ -104,6 +105,10 @@ export type Command =
   | { type: 'unit.cancelLanding'; country: CountryId; unit: UnitId }
   /** Formation designs, recruiting and linking formations to designs: see formations.ts. */
   | FormationCommand
+  /** Field marshals, army orders, volunteers, military access and difficulty: see wartime.ts. */
+  | WartimeCommand
+  /** Choose how occupied land is ruled (peace rules, `occupation.laws`). */
+  | { type: 'occupation.setLaw'; country: CountryId; law: string }
   /*
    * Cheats, for setting up a situation to test. They go through the queue like any command,
    * so replays still work. `GameSession.allowCheats` refuses them (it is off in multiplayer).
@@ -143,6 +148,12 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
   if (isPoliticsCommand(command)) return validatePoliticsCommand(state, rules.politics, command);
   if (isFormationCommand(command)) return validateFormationCommand(state, command, land);
+  if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
+  if (command.type === 'occupation.setLaw') {
+    if (!land?.peace?.occupation.laws?.[command.law]) return { ok: false, reason: 'Unknown occupation law' };
+    if (occupationLawOf(land.peace, country) === command.law) return { ok: false, reason: 'That law is already in force' };
+    return { ok: true };
+  }
   switch (command.type) {
     case 'country.spendMandate':
       if (!Number.isInteger(command.amountMilli) || command.amountMilli <= 0) {
@@ -359,12 +370,12 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
         let count = 0;
         for (const id in state.armies) if (state.armies[id]!.owner === command.country) count++;
         if (count >= ops.maxArmiesPerCountry) return { ok: false, reason: `A country can have at most ${ops.maxArmiesPerCountry} armies` };
-        if (command.units.length > ops.maxUnitsPerArmy) return { ok: false, reason: `An army can hold at most ${ops.maxUnitsPerArmy} formations` };
+        if (command.units.length > armyCapacity(land!, undefined)) return { ok: false, reason: `An army can hold at most ${ops.maxUnitsPerArmy} formations` };
         return { ok: true };
       }
       const army = state.armies[command.army];
       if (!army || army.owner !== command.country) return { ok: false, reason: 'No such army' };
-      if (new Set([...army.units, ...command.units]).size > ops.maxUnitsPerArmy) return { ok: false, reason: `An army can hold at most ${ops.maxUnitsPerArmy} formations` };
+      if (new Set([...army.units, ...command.units]).size > armyCapacity(land!, army)) return { ok: false, reason: `An army can hold at most ${armyCapacity(land!, army)} formations` };
       return { ok: true };
     }
     case 'army.disband':
@@ -492,6 +503,14 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isFormationCommand(command)) {
     applyFormationCommand(state, command, land!);
+    return { ok: true };
+  }
+  if (isWartimeCommand(command)) {
+    applyWartimeCommand(state, command, land, rules.difficulty);
+    return { ok: true };
+  }
+  if (command.type === 'occupation.setLaw') {
+    country.occupationLaw = command.law;
     return { ok: true };
   }
   switch (command.type) {

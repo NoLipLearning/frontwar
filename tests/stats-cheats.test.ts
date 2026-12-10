@@ -153,9 +153,11 @@ describe('the computer builds', async () => {
     const orders = planConstructionOrders(state, rules, 'DEU');
     const idle = economyLedger(state, rules, 'DEU').idle;
     expect(orders).toHaveLength(Math.ceil(idle / rules.maxWorkshopsPerProject));
-    expect(orders.every((c) => c.type === 'construction.add' && c.building === 'workshop')).toBe(true);
+    // At most one of them is a special site (a refinery while oil is short); the rest are Workshops.
+    expect(orders.filter((c) => c.type === 'construction.add' && c.building !== 'workshop').length).toBeLessThanOrEqual(1);
+    expect(orders.filter((c) => c.type === 'construction.add' && c.building === 'workshop').length).toBeGreaterThanOrEqual(orders.length - 1);
     state.wars.push('DEU|POL');
-    expect(planConstructionOrders(state, rules, 'DEU').every((c) => c.type === 'construction.add' && c.building === 'arsenal')).toBe(true);
+    expect(planConstructionOrders(state, rules, 'DEU').filter((c) => c.type === 'construction.add' && c.building !== 'arsenal').length).toBeLessThanOrEqual(1);
   });
 
   it('grows every major economy over two years', () => {

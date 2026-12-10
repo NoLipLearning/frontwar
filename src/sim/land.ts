@@ -11,6 +11,7 @@ import { dateFromHour } from './calendar';
 import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
 import type { LandingRules } from './landings';
+import type { WartimeRules } from './wartime';
 import { deriveFormation, formationRule, type Composition, type DesignRules, type ManpowerRules, type PartRule, type TrainingRules } from './formations';
 
 export type FormationId = string;
@@ -123,6 +124,8 @@ export interface LandRules {
   convoys: ConvoyRules;
   /** Armies and Operations. Without them there are no battle plans. */
   operations?: OperationRules;
+  /** Volunteers and governments in exile (wartime.ts). Without it there are none. */
+  wartime?: WartimeRules;
   /** Landings from the sea and by parachute. Without them there are none. */
   landings?: LandingRules;
 }
@@ -145,6 +148,10 @@ export interface UnitState {
   progressMilli: number;
   /** Battle experience, 0 to 1000: gained in combat, thinned out by replacements. Absent = none. */
   experienceMilli?: number;
+  /** The country that sent this formation to fight for its owner. It goes home when the owner's wars end. */
+  volunteerOf?: CountryId;
+  /** The fallen country whose soldiers these are, fighting on under their host. They go home when it is freed. */
+  exileOf?: CountryId;
 }
 
 /**
@@ -287,7 +294,7 @@ export function controllerOf(state: GameState, land: LandData, province: Provinc
 /** Whether a country's formations may march into a province: its own ground, or ground held by a country it is at war with. */
 export function canEnter(state: GameState, land: LandData, country: CountryId, province: ProvinceId): boolean {
   const holder = controllerOf(state, land, province);
-  return holder !== undefined && (holder === country || atWar(state, country, holder));
+  return holder !== undefined && (holder === country || atWar(state, country, holder) || state.diplomacy?.access?.[`${country}>${holder}`] === 1);
 }
 
 const canEnterGround = (state: GameState, land: LandData, country: CountryId, province: ProvinceId) => canEnter(state, land, country, province);

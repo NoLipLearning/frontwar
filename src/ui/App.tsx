@@ -25,6 +25,12 @@ import type { LoadedWorld } from './map/loadWorld';
 import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
+import { WarRoomPanel } from './WarRoomPanel';
+import { SettingsPanel } from './SettingsPanel';
+import { alertsFor } from './alerts';
+import { checkAchievements } from './achievements';
+import { settings, keyLabel } from './settings';
+import { wt } from './lang/war.en';
 
 const MODES: MapMode[] = ['political', 'ideology', 'diplomacy', 'terrain', 'industry', 'people', 'supply', 'states', 'provinces'];
 
@@ -66,6 +72,10 @@ export function App() {
   const [draft, setDraft] = useState<(string | number)[]>([]);
   const [chartsOpen, setChartsOpen] = useState(false);
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [warOpen, setWarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
+  const startWorkshops = useRef(0);
   game.setPlayer(player);
 
   // A surrender, a treaty or the end of the game pauses play and brings the news to the front.
@@ -93,21 +103,36 @@ export function App() {
       // A tick box takes the space bar only, so the other keys still work after one is clicked.
       const tick = target?.tagName === 'INPUT' && ['checkbox', 'radio'].includes((target as HTMLInputElement).type);
       if (target && ((target.tagName === 'INPUT' && (!tick || e.code === 'Space')) || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
-      if (e.code === 'Backquote') {
+      const keys = settings.get().keys;
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (e.code === keys.console) {
         e.preventDefault();
         setConsoleOpen((open) => !open);
-      } else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      } else if (e.code === keys.charts && plain) {
         setChartsOpen((open) => !open);
-      } else if (e.code === 'Space') {
+      } else if (e.code === keys.warRoom && plain) {
+        setWarOpen((open) => !open);
+      } else if (e.code === keys.research && plain) {
+        setResearchOpen((open) => !open);
+      } else if (e.code === keys.agenda && plain) {
+        setAgendaOpen((open) => !open);
+      } else if (e.code === keys.decisions && plain) {
+        setDecisionsOpen((open) => !open);
+      } else if (e.code === keys.save && plain) {
+        e.preventDefault();
+        game.save();
+        flash(t('app.saved'));
+      } else if (e.code === keys.pause) {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
       } else if (/^Digit[1-5]$/.test(e.code)) {
         game.setSpeed(Number(e.code.slice(5)));
-      } else if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+      } else if (e.code === keys.faster || e.code === 'NumpadAdd') {
         game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
-      } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+      } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'Escape') {
+        setSettingsOpen(false);
         setAgendaOpen(false);
         setChartsOpen(false);
         setSelected(0);
@@ -330,7 +355,18 @@ export function App() {
     if (draw !== 'none' && army && game.land && id > 0) {
       if (draw === 'sector') toggle(game.land.state[id]!);
       else if (draw === 'line') toggle(id);
-      else {
+      else if (draw === 'landing') {
+        // Every formation of the army that can sail prepares to land at the province clicked.
+        let sent = 0, why = '';
+        for (const u of army.units) {
+          const r = game.issue({ type: 'unit.land', country: player, unit: u, target: id, by: 'sea' });
+          if (r.ok) sent++;
+          else why ||= r.reason;
+        }
+        sound.play(sent > 0 ? 'order' : 'error');
+        flash(sent > 0 ? wt('landing.planned', { n: sent }) : wt('landing.none', { why }));
+        setDraw('none');
+      } else {
         const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
         flash(r.ok ? t('ops.arrowSet') : r.reason);
         setDraw('none');
@@ -359,7 +395,33 @@ export function App() {
     }
     if (draw === 'sector') marks = (draft as string[]).map((s) => land.provincesOfState[s]?.[0] ?? 0).filter((p) => p > 0);
   }
+  // Landings being prepared, as arrows from where the troops wait to where they will land.
+  const landingsTo = new Map<number, number[]>();
+  for (const l of game.state.landings ?? []) {
+    const u = game.state.units[l.unit];
+    if (!u || u.owner !== player) continue;
+    const from = landingsTo.get(l.target) ?? [];
+    if (!from.includes(u.province)) from.push(u.province);
+    landingsTo.set(l.target, from);
+  }
+  for (const [to, from] of landingsTo) mapPlans.push({ pairs: [], line: [], from, to, selected: false, executing: true });
   const unitArmy = unit ? armyOfUnits(game.state).get(unit.id) : undefined;
+  const alerts = started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines) : [];
+  // Once a game day: achievements, autosave.
+  const today = Math.floor(game.state.hour / 24);
+  const waitingEvents = (game.state.events?.pending ?? []).filter((e) => e.country === player).length;
+  useEffect(() => {
+    if (waitingEvents > 0 && settings.get().pauseOnEvent && !online) game.setSpeed(0);
+  }, [waitingEvents]);
+  useEffect(() => {
+    if (!started || game.watching || !game.state.countries[player]) return;
+    for (const id of checkAchievements(game.state, player, game.land, { workshops: startWorkshops.current })) {
+      sound.play('confirm');
+      flash(wt('achievements.unlocked', { name: wt(`achievement.${id}`) }));
+    }
+    const every = settings.get().autosaveDays;
+    if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) game.save();
+  }, [today, started]);
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
     game.setWorld(data.world);
@@ -379,7 +441,7 @@ export function App() {
         onMode={setMode}
         onSave={() => { game.save(); sound.play('confirm'); flash(t('app.saved')); }}
         onLoad={() => { const ok = game.load(); sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.loaded') : t('app.noSave')); }}
-        onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
+        onNew={() => { game.restart(); setStarted(false); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
           <button title={t('app.saveFileWhy')} data-testid="save-file" onClick={() => {
@@ -402,6 +464,10 @@ export function App() {
               flash(who === null ? t('start.badFile') : t('app.loaded'));
             });
           }} />
+          <button className={warOpen ? 'active' : ''} data-testid="war-room-open" title={wt('war.openWhy', { key: keyLabel(settings.get().keys.warRoom) })} onClick={() => setWarOpen(!warOpen)}>
+            {wt('war.open')}{alerts.length > 0 && <span className="badge" data-testid="alert-count">{alerts.length}</span>}
+          </button>
+          <button data-testid="settings-open" onClick={() => setSettingsOpen(true)}>{wt('settings.open')}</button>
           <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
           {game.ready && game.state.countries[player] && RULES.agendas && (
             <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
@@ -443,7 +509,20 @@ export function App() {
         <StartScreen
           countries={sortedIds(game.state.countries).map((id) => ({ id, name: game.state.countries[id]!.name }))}
           saved={game.savedPlayer()}
-          onNew={(country, watch) => { setLocalPlayer(country); game.setWatching(watch); setStarted(true); sound.play('confirm'); }}
+          difficulties={RULES.difficulty?.levels ?? { normal: {} }}
+          onNew={(country, watch, year, difficulty) => {
+            void game.restartFrom(year).then((ok) => {
+              if (!ok) return flash(wt('start.1939Missing'));
+              setLocalPlayer(country);
+              game.setWatching(watch);
+              if (difficulty !== 'normal') game.issue({ type: 'game.setDifficulty', country, level: difficulty });
+              let workshops = 0;
+              for (const id in game.state.states) if (game.state.states[id]!.owner === country) workshops += game.state.states[id]!.workshops;
+              startWorkshops.current = workshops;
+              setStarted(true);
+              sound.play('confirm');
+            });
+          }}
           onContinue={() => { const who = game.savedPlayer(); if (game.load()) { setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(t('app.loaded')); } }}
           onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(t('app.loaded')); return true; }}
           onMultiplayer={() => { setStarted(true); setMpOpen(true); }}
@@ -554,6 +633,9 @@ export function App() {
         )}
 
         <aside className="side">
+          {warOpen && game.land && game.state.countries[player] && (
+            <WarRoomPanel state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
+          )}
           {mpOpen && (
             <MultiplayerPanel net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
           )}
@@ -799,7 +881,7 @@ export function App() {
           flash={flash}
         />
       )}
-      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
+      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
       {chartsOpen && <ChartsScreen state={game.state} stats={game.stats} player={player} onClose={() => setChartsOpen(false)} />}
       {consoleOpen && (
         <Console
@@ -811,6 +893,15 @@ export function App() {
           fingerprint={game.fingerprint}
           onClose={() => setConsoleOpen(false)}
         />
+      )}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {(!game.ready || !loaded) && (
+        <div className="loading" data-testid="loading" role="status">
+          <h1>{wt('loading.title')}</h1>
+          <div className="loading-bar"><span /></div>
+          <p>{wt(game.ready ? 'loading.map' : 'loading.scenario')}</p>
+          <p className="muted">{wt('loading.tip', { tip: wt(`tip.${tip}`) })}</p>
+        </div>
       )}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>

@@ -8,6 +8,8 @@ export interface LoadedWorld {
   rivers: Uint8Array;
   /** Sea zone of every map grid cell. 0 is land or a lake. */
   seas: Uint8Array;
+  /** Real elevation at a quarter of the map's size, one byte a cell (0 sea level, 255 high mountains), or null when the image is missing. */
+  relief: { width: number; height: number; data: Uint8Array } | null;
   /** For each province ID: index of its state and country in the world lists. */
   stateIndexOf: Uint16Array;
   countryIndexOf: Uint16Array;
@@ -34,6 +36,7 @@ export async function loadWorld(): Promise<LoadedWorld> {
   ]);
   // Sea zones are one grey byte per cell; read back as the red channel.
   const seas = await loadGrey(`${base}map/seas.png`);
+  const relief = await loadRelief(`${base}map/relief.png`);
   const { ids, rivers } = image;
   if (ids.length !== world.width * world.height) throw new Error('Map image and map data do not match in size');
 
@@ -50,7 +53,7 @@ export async function loadWorld(): Promise<LoadedWorld> {
     stateIndexOf[p.id] = s;
     countryIndexOf[p.id] = countryIndex[world.states[s]!.country] ?? 0;
   }
-  return { world, ids, rivers, seas, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
+  return { world, ids, rivers, seas, relief, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
 }
 
 async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Array }> {
@@ -70,6 +73,25 @@ async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Ar
     rivers[i] = rgba[i * 4 + 2]!;
   }
   return { ids, rivers };
+}
+
+/** The relief image is decoration: without it the map falls back to invented hills. */
+async function loadRelief(url: string): Promise<LoadedWorld['relief']> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = new Uint8Array(canvas.width * canvas.height);
+    for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4]!;
+    return { width: canvas.width, height: canvas.height, data };
+  } catch {
+    return null;
+  }
 }
 
 async function loadGrey(url: string): Promise<Uint8Array> {
