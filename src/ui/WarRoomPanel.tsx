@@ -1,0 +1,183 @@
+import { useState } from 'react';
+import { armyCapacity, commandPower, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
+import { ACHIEVEMENTS, unlockedAchievements } from './achievements';
+import type { Alert } from './alerts';
+import { wt } from './lang/war.en';
+
+const pts = (milli: number) => Math.floor(milli / 1000);
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** Command power and what the selected army's general can be given for it. Shown in the war room and under the army's plan. */
+export function HighCommand({ state, land, player, army, issue, flash, onPlanLanding }: { state: GameState; land: LandData; player: string; army: ArmyState | undefined; issue: (c: Command) => CommandResult; flash: (text: string) => void; onPlanLanding?: () => void }) {
+  const ops = land.rules.operations;
+  const cmd = ops?.command;
+  if (!ops || !cmd) return null;
+  const have = commandPower(state, player);
+  const run = (command: Command) => { const r = issue(command); if (!r.ok) flash(r.reason); };
+  const day = Math.floor(state.hour / 24);
+  const landings = land.rules.landings;
+  return (
+    <div data-testid="high-command">
+      <h3>{wt('command.title')}</h3>
+      <p title={wt('command.powerWhy', { daily: (cmd.dailyMilli / 1000).toFixed(1) })} data-testid="command-power">{wt('command.power', { n: pts(have), max: pts(cmd.maxMilli) })}</p>
+      {!army && <p className="muted">{wt('command.pick')}</p>}
+      {army && (
+        <div className="build">
+          {army.general.fieldMarshal ? (
+            <span className="good" data-testid="is-marshal">{wt('command.marshal')}</span>
+          ) : (
+            <button data-testid="promote" disabled={have < cmd.promoteCostMilli} title={wt('command.promoteWhy', { units: armyCapacity(land, { general: { fieldMarshal: true } }), base: ops.maxUnitsPerArmy, atk: cmd.marshalAttackMilli / 10, def: cmd.marshalDefenceMilli / 10 })} onClick={() => run({ type: 'army.promote', country: player, army: army.id })}>
+              {wt('command.promote', { cost: pts(cmd.promoteCostMilli) })}
+            </button>
+          )}
+          {army.order ? (
+            <span data-testid="army-order">{wt('command.orderActive', { name: wt(`order.${army.order}`), days: Math.max(0, (army.orderUntilDay ?? day) - day) })}</span>
+          ) : (
+            Object.keys(cmd.orders).sort().map((id) => {
+              const o = cmd.orders[id]!;
+              return (
+                <button key={id} data-testid={`order-${id}`} disabled={have < o.costMilli} title={wt(`order.${id}.why`, { n: (o.attackMilli ?? o.defenceMilli ?? 0) / 10, days: o.days })} onClick={() => run({ type: 'army.order', country: player, army: army.id, order: id })}>
+                  {wt('command.order', { name: wt(`order.${id}`), cost: pts(o.costMilli) })}
+                </button>
+              );
+            })
+          )}
+          {ops.traits && (army.general.traits?.length ?? 0) < cmd.maxTraits && (
+            <select value="" data-testid="teach-trait" disabled={have < cmd.traitCostMilli} onChange={(e) => e.target.value && run({ type: 'army.trait', country: player, army: army.id, trait: e.target.value })}>
+              <option value="">{wt('command.teach', { cost: pts(cmd.traitCostMilli) })}</option>
+              {Object.keys(ops.traits).sort().filter((id) => !army.general.traits?.includes(id)).map((id) => <option key={id} value={id}>{wt(`trait.${id}`)}</option>)}
+            </select>
+          )}
+          {onPlanLanding && landings && (
+            <button data-testid="plan-landing" title={wt('landing.planWhy', { convoys: landings.convoysPerLanding, days: landings.seaPrepDays })} onClick={onPlanLanding}>{wt('landing.plan')}</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface Props {
+  state: GameState;
+  land: LandData;
+  rules: EconomyRules;
+  player: string;
+  army: ArmyState | undefined;
+  alerts: Alert[];
+  battles: BattleLog;
+  issue: (c: Command) => CommandResult;
+  flash: (text: string) => void;
+  placeName: (province: number) => string;
+  onSelect: (province: number) => void;
+  onPlanLanding: () => void;
+}
+
+/** One place for what a war leader watches: alerts, the high command, occupied land, volunteers, access, battles, achievements. */
+export function WarRoomPanel({ state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
+  const [target, setTarget] = useState('');
+  const me = state.countries[player]!;
+  const name = (id: string) => state.countries[id]?.name ?? id;
+  const run = (command: Command, done?: string) => { const r = issue(command); flash(r.ok ? done ?? '' : r.reason); };
+  const peace = land.peace;
+  const laws = peace?.occupation.laws;
+  const law = peace ? occupationLawOf(peace, me) : '';
+  const need = peace ? garrisonNeeds(state, peace, player) : { total: 0, states: {} };
+  const vol = volunteerLimits(state, land, player);
+  const hosts: Record<string, number> = {};
+  const exiles: Record<string, number> = {};
+  const loose: string[] = [];
+  const inArmy = new Set<string>();
+  for (const id in state.armies) for (const u of state.armies[id]!.units) inArmy.add(u);
+  for (const id of sortedIds(state.units)) {
+    const u = state.units[id]!;
+    if (u.volunteerOf === player) hosts[u.owner] = (hosts[u.owner] ?? 0) + 1;
+    if (u.owner === player && u.exileOf) exiles[u.exileOf] = (exiles[u.exileOf] ?? 0) + 1;
+    if (u.owner === player && !u.volunteerOf && !u.exileOf && !inArmy.has(id)) loose.push(id);
+  }
+  const fighting = new Set<string>();
+  for (const war of state.wars) for (const side of war.split('|')) fighting.add(side);
+  const others = sortedIds(state.countries).filter((id) => id !== player && sortedIds(state.states).some((s) => state.states[s]!.owner === id)).sort((a, b) => name(a).localeCompare(name(b), 'en'));
+  const canSend = Math.max(0, Math.min(vol.limit - vol.abroad, loose.length));
+  const iMayCross = others.filter((id) => hasAccess(state, player, id) && (state.diplomacy.accessGrants ?? []).includes(`${player}>${id}`));
+  const have = new Set(unlockedAchievements());
+  const date = (hour: number) => formatDate(dateFromHour(hour)).split(', ')[1];
+  return (
+    <section className="panel war-room" data-testid="war-room">
+      <h2>{wt('war.title')}</h2>
+      <h3>{wt('alerts.title')}</h3>
+      {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
+      <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />
+      {laws && (
+        <div data-testid="occupation">
+          <h3>{wt('occupation.title')}</h3>
+          <label className="play-as">
+            {wt('occupation.law')}
+            <select value={law} data-testid="occupation-law" onChange={(e) => run({ type: 'occupation.setLaw', country: player, law: e.target.value })}>
+              {Object.keys(laws).map((id) => <option key={id} value={id}>{wt(`occupation.law.${id}`)}</option>)}
+            </select>
+          </label>
+          {laws[law] && <p className="hint">{wt('occupation.lawWhy', { res: signed((peace!.occupation.resistanceDailyMilli + laws[law]!.resistanceDailyMilli) / 10), comp: signed((peace!.occupation.complianceDailyMilli + laws[law]!.complianceDailyMilli) / 10), yield: laws[law]!.yieldMilli / 10, men: laws[law]!.garrisonPerMillion })}</p>}
+          {need.total === 0 ? <p className="muted">{wt('occupation.none')}</p> : (
+            <p title={wt('occupation.garrisonWhy')} data-testid="garrison" className={(me.garrison ?? 0) * 10 < need.total * 9 ? 'bad' : ''}>
+              {wt('occupation.garrison', { have: (me.garrison ?? 0).toLocaleString('en'), need: need.total.toLocaleString('en'), states: Object.keys(need.states).length })}
+            </p>
+          )}
+        </div>
+      )}
+      {land.rules.wartime && (
+        <div data-testid="volunteers">
+          <h3>{wt('volunteers.title')}</h3>
+          <p title={wt('volunteers.limitWhy', { per: land.rules.wartime.volunteers.ownPerVolunteer, max: land.rules.wartime.volunteers.maxFormations })}>{wt('volunteers.limit', vol)}</p>
+          <label className="play-as">
+            <select value={target} data-testid="diplomacy-target" onChange={(e) => setTarget(e.target.value)}>
+              <option value="">—</option>
+              {others.map((id) => <option key={id} value={id}>{name(id)}{fighting.has(id) ? ' ⚔' : ''}</option>)}
+            </select>
+          </label>
+          {target !== '' && (
+            <div className="build">
+              {(() => {
+                const units = loose.slice(0, Math.max(1, canSend));
+                const check = validateCommand(state, { type: 'volunteers.send', country: player, target, units }, rules, land);
+                return <button data-testid="send-volunteers" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => run({ type: 'volunteers.send', country: player, target, units }, wt('volunteers.sent', { name: name(target) }))}>{wt('volunteers.send', { n: units.length, name: name(target) })}</button>;
+              })()}
+              {(() => {
+                const check = validateCommand(state, { type: 'access.ask', country: player, target }, rules, land);
+                return <button data-testid="ask-access" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => run({ type: 'access.ask', country: player, target }, wt('access.granted'))}>{wt('access.ask', { name: name(target) })}</button>;
+              })()}
+              {(state.diplomacy.accessGrants ?? []).includes(`${target}>${player}`) ? (
+                <button data-testid="revoke-access" onClick={() => run({ type: 'access.grant', country: player, target, on: false })}>{wt('access.revoke', { name: name(target) })}</button>
+              ) : (
+                <button data-testid="grant-access" onClick={() => run({ type: 'access.grant', country: player, target, on: true }, wt('access.granted'))}>{wt('access.give', { name: name(target) })}</button>
+              )}
+            </div>
+          )}
+          {Object.keys(hosts).sort().map((id) => (
+            <button key={id} onClick={() => run({ type: 'volunteers.recall', country: player, target: id })}>{wt('volunteers.recall', { name: name(id), n: hosts[id]! })}</button>
+          ))}
+          <p className="muted">{wt('access.have', { names: iMayCross.length > 0 ? iMayCross.map(name).join(', ') : wt('access.none') })}</p>
+          {Object.keys(exiles).length > 0 && <p data-testid="exiles">{wt('exile.hosting', { list: Object.keys(exiles).sort().map((id) => wt('exile.entry', { name: name(id), n: exiles[id]! })).join(', ') })}</p>}
+        </div>
+      )}
+      <h3>{wt('battles.title')}</h3>
+      {battles.records.length === 0 ? <p className="muted">{wt('battles.none')}</p> : (
+        <ul className="battle-log" data-testid="battle-log">
+          {[...battles.records].reverse().filter((b) => b.attacker === player || b.defender === player).slice(0, 12).map((b) => {
+            const values = { attacker: name(b.attacker), defender: name(b.defender), place: placeName(b.province) };
+            const won = b.endHour >= 0 && b.holder === b.attacker;
+            const mine = (b.attacker === player) === won;
+            return (
+              <li key={`${b.province}|${b.startHour}|${b.attacker}`} className={b.endHour < 0 ? '' : mine ? 'good' : 'bad'} title={wt('battles.sizes', { a: b.attackers, d: b.defenders })} onClick={() => onSelect(b.province)}>
+                <span className="muted">{date(b.endHour >= 0 ? b.endHour : b.startHour)}</span> {wt(b.endHour < 0 ? 'battles.on' : won ? 'battles.won' : 'battles.held', values)}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <h3>{wt('achievements.title')} <span className="muted">{wt('achievements.count', { n: ACHIEVEMENTS.filter((a) => have.has(a.id)).length, all: ACHIEVEMENTS.length })}</span></h3>
+      <ul className="achievements" data-testid="achievements">
+        {ACHIEVEMENTS.map((a) => <li key={a.id} className={have.has(a.id) ? 'good' : 'muted'} title={wt(`achievement.${a.id}.text`)}>{have.has(a.id) ? '★' : '☆'} {wt(`achievement.${a.id}`)}</li>)}
+      </ul>
+    </section>
+  );
+}

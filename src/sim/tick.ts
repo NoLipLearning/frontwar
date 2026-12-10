@@ -14,6 +14,7 @@ import { dailyPolitics, recruitableMilli } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
 import { dailyOperations, runOperations } from './operations';
 import { dailyEvents } from './events';
+import { dailyWartime } from './wartime';
 import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
 import { MILLI, sortedIds, type GameState } from './state';
@@ -57,6 +58,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyPeace(state, land);
       dailyOperations(state, land);
       dailyEvents(state, land);
+      dailyWartime(state, land, ids);
       dailyFuel(state, land);
     }
   }

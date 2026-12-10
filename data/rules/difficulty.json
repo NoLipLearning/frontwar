@@ -1,0 +1,26 @@
+{
+  "note": "Difficulty: modifiers added to one country's Conditions (thousandths; see MODIFIERS in src/sim/agenda.ts). Chosen for the player's country before the clock first moves. 'normal' changes nothing.",
+  "levels": {
+    "easy": {
+      "productionOutputMilli": 200,
+      "constructionSpeedMilli": 200,
+      "attackMilli": 150,
+      "defenceMilli": 150,
+      "dailyMandateMilli": 500
+    },
+    "normal": {},
+    "hard": {
+      "productionOutputMilli": -150,
+      "constructionSpeedMilli": -150,
+      "attackMilli": -100,
+      "defenceMilli": -100
+    },
+    "very_hard": {
+      "productionOutputMilli": -300,
+      "constructionSpeedMilli": -300,
+      "attackMilli": -200,
+      "defenceMilli": -200,
+      "dailyMandateMilli": -500
+    }
+  }
+}

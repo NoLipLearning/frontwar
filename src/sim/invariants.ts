@@ -110,6 +110,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.armies) {
     const a = state.armies[id]!;
     if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
+    for (const u of a.units) if (state.units[u]?.owner !== a.owner) alarm('ghost', `army ${id} of ${a.owner} lists formation ${u}, which ${state.units[u] ? `belongs to ${state.units[u]!.owner}` : 'no longer exists'}`);
   }
 
   const seen = new Set<string>();
@@ -124,7 +125,21 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[state.control[province]!]) alarm('unknown-country', `province ${province} is held by ${state.control[province]}, which does not exist`);
   }
 
+  for (const id in state.countries) {
+    const c = state.countries[id]!;
+    if ((c.commandMilli ?? 0) < 0) alarm('negative-command', `${id} has ${c.commandMilli} command power`);
+    if ((c.garrison ?? 0) < 0) alarm('negative-garrison', `${id} has ${c.garrison} men on garrison duty`);
+    const top = land?.rules.operations?.command?.maxMilli;
+    if (top !== undefined && (c.commandMilli ?? 0) > top) alarm('over-command', `${id} has ${c.commandMilli} command power, more than the most allowed`);
+  }
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.volunteerOf && !state.countries[u.volunteerOf]) alarm('unknown-country', `formation ${id} volunteers for ${u.volunteerOf}, which does not exist`);
+    if (u.exileOf && !state.countries[u.exileOf]) alarm('unknown-country', `formation ${id} is in exile from ${u.exileOf}, which does not exist`);
+  }
+
   // Lists that must stay short until 2100 (architecture rule 9).
+  if ((state.diplomacy.accessGrants?.length ?? 0) > 2000) alarm('unbounded', `${state.diplomacy.accessGrants!.length} grants of military access are on record`);
   if (state.peaceLog.length > 20) alarm('unbounded', `the peace record has ${state.peaceLog.length} entries`);
   if (land?.air?.atomic && state.atomicStrikes.length > land.air.atomic.maxRecord) alarm('unbounded', `the record of atomic strikes has ${state.atomicStrikes.length} entries`);
   if (state.conferences.length > 50) alarm('unbounded', `${state.conferences.length} peace conferences are open at once`);

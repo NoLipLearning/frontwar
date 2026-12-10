@@ -1,4 +1,4 @@
-import { planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
@@ -15,6 +15,7 @@ import { planPeaceDemands, warsWithGroundHeld } from './peace';
 import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
+import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
 
 /**
  * Sequence numbers for the computer's own commands start here, so within one hour every
@@ -97,6 +98,9 @@ export class GameSession {
   allowCheats = true;
   /** Country statistics over time for the Charts screen. Kept beside the state, not in it. */
   stats: StatsHistory = newStatsHistory();
+  /** Land battles as they begin and end, for the interface. Kept beside the state, not in it. Off unless `logBattles` is set. */
+  battles: BattleLog = newBattleLog();
+  logBattles = false;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -201,7 +205,7 @@ export class GameSession {
           }
           if (this.land && this.state.wars.length > 0) for (const command of planPeaceOrders(this.state, this.land, country, (computer ??= new Set(this.aiCountries)), (groundHeld ??= warsWithGroundHeld(this.state, this.land)))) this.record(command, this.aiSeq++);
           if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0 })) this.record(command, this.aiSeq++);
-          for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf })) this.record(command, this.aiSeq++);
+          for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf, land: this.land })) this.record(command, this.aiSeq++);
           // A country at peace only calls its fleets home and rests its aircraft; one at war is handled in the daily round below.
           if (this.land && !fighting.has(country)) {
             // Port guards take their places before a war, not after it starts.
@@ -262,6 +266,7 @@ export class GameSession {
             for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planLandingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planCommandOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -282,6 +287,7 @@ export class GameSession {
       const every = this.checkpointEveryDays * HOURS_PER_DAY;
       if (every > 0 && this.state.hour % every === 0) this.takeCheckpoint();
       this.sampleStats();
+      if (this.logBattles && this.land && this.state.hour % HOURS_PER_DAY === 12) recordBattles(this.battles, this.state, this.land);
     }
   }
 
