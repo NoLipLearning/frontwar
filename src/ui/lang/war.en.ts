@@ -1,3 +1,4 @@
+import { fill, localise } from './language';
 /** English text for the war room, the high command, wartime diplomacy, alerts, achievements and settings. */
 export const warText: Record<string, string> = {
   'war.open': 'War room',
@@ -121,6 +122,14 @@ export const warText: Record<string, string> = {
   'settings.pauseOnEvent': 'Pause when an event needs an answer',
   'settings.sound': 'Volume is under the speaker button in the top bar.',
   'settings.close': 'Close',
+  'settings.look': 'Reading and seeing',
+  'settings.textSize': 'Text size',
+  'settings.textSizeWhy': 'Makes all the writing bigger or smaller. Panels grow with it; the map does not.',
+  'settings.highContrast': 'High contrast: brighter text and lines on darker panels',
+  'settings.calm': 'Less motion: no animations or sliding',
+  'settings.calmWhy': 'Also on by itself when your computer asks for reduced motion.',
+  'settings.language': 'Language',
+  'settings.languageWhy': 'The language of the interface and how numbers are written. "Stretched test text" is for checking screens: it makes every word longer and accented, so text that is not translatable or does not fit shows up.',
   'key.pause': 'Pause and resume',
   'key.faster': 'Faster',
   'key.slower': 'Slower',
@@ -166,5 +175,5 @@ export const warText: Record<string, string> = {
 export type WarKey = string;
 
 export function wt(key: WarKey, values: Record<string, string | number> = {}): string {
-  return (warText[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return fill(localise(key, warText[key] ?? key), values);
 }

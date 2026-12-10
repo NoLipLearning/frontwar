@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { designName } from './FormationsPanel';
@@ -83,7 +84,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
             <dt>{t('army.at')}</dt>
             <dd data-testid="unit-position">{placeName(unit.province)}</dd>
             <dt>{t('army.strength')}</dt>
-            <dd>{t('army.strengthValue', { percent: Math.round(unit.strengthMilli / 10), men: rule.men.toLocaleString('en') })}</dd>
+            <dd>{t('army.strengthValue', { percent: Math.round(unit.strengthMilli / 10), men: rule.men.toLocaleString(locale()) })}</dd>
             {experience && (
               <div style={{ display: 'contents', cursor: 'help' }} title={t('army.experienceWhy', { gain: experience.gainHourlyMilli / 10, max: experience.maxBonusMilli / 10, now: Math.round(((unit.experienceMilli ?? 0) * experience.maxBonusMilli) / 10000) })}>
                 <dt>{t('army.experience')}</dt>

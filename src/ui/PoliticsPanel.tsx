@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import {
   LAW_GROUPS,
   MILLI,
@@ -27,8 +28,8 @@ export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
   authoritarian: [111, 125, 90],
 };
 
-const pct = (milli: number) => (milli / 10).toLocaleString('en', { maximumFractionDigits: 1 });
-const num = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
+const pct = (milli: number) => (milli / 10).toLocaleString(locale(), { maximumFractionDigits: 1 });
+const num = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const say = (key: string, values: Record<string, string | number> = {}) => (key in EN_KEYS ? t(key as TextKey, values) : key);
 
 export const ideologyName = (id: string) => say(`ideology.${id}`);
@@ -148,9 +149,9 @@ export function PoliticsPanel({ state, player, issue }: Props) {
             <th>{t('politics.warSupport')}</th>
             <td data-testid="war-support">{pct(warSupport.totalMilli)}%</td>
           </tr>
-          <tr title={t('politics.recruitableWhy', { share: pct(recruitableMilli(state, rules, player)), people: p.populationThousands.toLocaleString('en') })}>
+          <tr title={t('politics.recruitableWhy', { share: pct(recruitableMilli(state, rules, player)), people: p.populationThousands.toLocaleString(locale()) })}>
             <th>{t('politics.recruitable')}</th>
-            <td>{t('politics.recruitableValue', { n: recruitableThousands(state, rules, player).toLocaleString('en') })}</td>
+            <td>{t('politics.recruitableValue', { n: recruitableThousands(state, rules, player).toLocaleString(locale()) })}</td>
           </tr>
         </tbody>
       </table>

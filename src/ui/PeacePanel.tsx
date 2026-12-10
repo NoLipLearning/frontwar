@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useState } from 'react';
 import { MILLI, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
 import { t } from './lang/en';
@@ -12,7 +13,7 @@ interface Props {
 }
 
 const pct = (milli: number) => Math.round(milli / 10);
-const pts = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
+const pts = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 /** Wars and how close each side is to surrender, peace conferences, occupation, puppets and the standings. */
 export function PeacePanel({ state, player, issue, land, stateName }: Props) {

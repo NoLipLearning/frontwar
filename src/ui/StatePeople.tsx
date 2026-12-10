@@ -1,9 +1,10 @@
+import { locale } from './lang/language';
 import { recruitableFrom, landWorth, yearlyGrowth, type RegionState } from '../sim';
 import { t } from './lang/en';
 import { RULES } from './useGame';
 
 const per1000 = (perTenK: number) => (perTenK / 10).toFixed(1);
-const people = (n: number) => (n >= 1_000_000 ? t('people.inMillions', { n: (n / 1_000_000).toFixed(2) }) : n.toLocaleString('en-GB'));
+const people = (n: number) => (n >= 1_000_000 ? t('people.inMillions', { n: (n / 1_000_000).toFixed(2) }) : n.toLocaleString(locale()));
 
 /** The people of a state, what they give its owner, and what the state is worth. Every figure has its causes in a tooltip. */
 export function StatePeople({ region }: { region: RegionState }) {
@@ -19,16 +20,16 @@ export function StatePeople({ region }: { region: RegionState }) {
       <dd data-testid="state-population" title={t('people.why')}>{people(region.population)}</dd>
       <dt>{t('people.rates')}</dt>
       <dd data-testid="state-rates" title={t('people.ratesWhy', { births: per1000(region.births), deaths: per1000(region.deaths), longBirths: per1000(rules.longRunBirths), longDeaths: per1000(rules.longRunDeaths) })}>
-        {t('people.ratesValue', { births: per1000(region.births), deaths: per1000(region.deaths), growth: `${growth >= 0 ? '+' : '−'}${Math.abs(growth).toLocaleString('en-GB')}` })}
+        {t('people.ratesValue', { births: per1000(region.births), deaths: per1000(region.deaths), growth: `${growth >= 0 ? '+' : '−'}${Math.abs(growth).toLocaleString(locale())}` })}
       </dd>
       <dt>{t('people.manpower')}</dt>
       <dd data-testid="state-manpower" title={call.foreign ? t('people.manpowerForeignWhy', { share: (share * 100).toFixed(1) }) : t('people.manpowerWhy', { share: (share * 100).toFixed(1) })}>
-        {call.men.toLocaleString('en-GB')}{call.foreign ? ` ${t('people.foreign')}` : ''}
+        {call.men.toLocaleString(locale())}{call.foreign ? ` ${t('people.foreign')}` : ''}
       </dd>
       {raw.length > 0 && (
         <>
           <dt>{t('people.resources')}</dt>
-          <dd data-testid="state-resources" title={t('people.resourcesWhy')}>{raw.map((r) => t('people.resource', { name: r, n: region.resources[r]!.toLocaleString('en-GB') })).join(', ')}</dd>
+          <dd data-testid="state-resources" title={t('people.resourcesWhy')}>{raw.map((r) => t('people.resource', { name: r, n: region.resources[r]!.toLocaleString(locale()) })).join(', ')}</dd>
         </>
       )}
       <dt>{t('people.worth')}</dt>

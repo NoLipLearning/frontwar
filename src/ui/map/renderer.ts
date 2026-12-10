@@ -2,9 +2,9 @@ import type { LoadedWorld } from './loadWorld';
 
 import type { Terrain } from '../../sim';
 
-export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces';
+export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces' | 'resources' | 'infrastructure' | 'air' | 'naval' | 'occupation' | 'factions' | 'intel';
 /** Map modes coloured state by state from a list supplied by the interface. */
-const LISTED: ReadonlyArray<MapMode> = ['supply', 'ideology', 'diplomacy'];
+const LISTED: ReadonlyArray<MapMode> = ['supply', 'ideology', 'diplomacy', 'resources', 'infrastructure', 'air', 'naval', 'occupation', 'factions', 'intel'];
 
 /** Map colours for each kind of ground. */
 export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
@@ -34,7 +34,7 @@ const GROUND: Record<Terrain, { colour: [number, number, number]; rugged: number
 };
 
 /** How much the map mode's colour covers the ground: countries let the land show through. */
-const BLEND: Record<MapMode, number> = { political: 0.7, states: 0.72, provinces: 0.72, terrain: 0.45, industry: 0.86, people: 0.86, supply: 0.86, ideology: 0.86, diplomacy: 0.86 };
+const BLEND: Record<MapMode, number> = { political: 0.7, states: 0.72, provinces: 0.72, terrain: 0.45, industry: 0.86, people: 0.86, supply: 0.86, ideology: 0.86, diplomacy: 0.86, resources: 0.86, infrastructure: 0.86, air: 0.86, naval: 0.86, occupation: 0.86, factions: 0.86, intel: 0.86 };
 
 export interface MapView {
   /** Map grid position at the centre of the screen. */

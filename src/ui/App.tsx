@@ -28,12 +28,17 @@ import { showEstimate } from './IntelPanel';
 import { WarRoomPanel } from './WarRoomPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { SavesPanel } from './SavesPanel';
+import { ALL_MODES, STATE_MODES, type ModeContext } from './mapModes';
+import { LedgerScreen } from './LedgerScreen';
+import { Outliner } from './Outliner';
+import { SearchBox, type SearchHit } from './SearchBox';
+import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
 import { checkAchievements } from './achievements';
-import { settings, keyLabel } from './settings';
+import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
 
-const MODES: MapMode[] = ['political', 'ideology', 'diplomacy', 'terrain', 'industry', 'people', 'supply', 'states', 'provinces'];
+const MODES: MapMode[] = ALL_MODES;
 
 /** Colours of the Diplomacy map mode, seen from the player's country. */
 const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat' | 'neutral', [number, number, number]> = {
@@ -47,6 +52,8 @@ const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat'
 
 export function App() {
   const game = useGame();
+  // A change of language, text size or contrast redraws every screen.
+  useSettings();
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<MapMode>('political');
   const [decisionsOpen, setDecisionsOpen] = useState(false);
@@ -76,6 +83,12 @@ export function App() {
   const [warOpen, setWarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [outlinerOpen, setOutlinerOpen] = useState(false);
+  /** The encyclopaedia page shown, '' for closed. */
+  const [wikiPage, setWikiPage] = useState('');
+  const [briefingFor, setBriefingFor] = useState('');
+  const [focus, setFocus] = useState({ province: 0, n: 0 });
   const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
   const startWorkshops = useRef(0);
   game.setPlayer(player);
@@ -132,9 +145,20 @@ export function App() {
         game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
       } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
+      } else if (e.code === 'KeyL' && plain) {
+        setLedgerOpen((open) => !open);
+      } else if (e.code === 'KeyO' && plain) {
+        setOutlinerOpen((open) => !open);
+      } else if (e.code === 'KeyH' && plain) {
+        setWikiPage((page) => (page ? '' : 'basics'));
+      } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        setMode((m) => MODES[(MODES.indexOf(m) + (e.shiftKey ? MODES.length - 1 : 1)) % MODES.length]!);
       } else if (e.code === 'Escape') {
         setSettingsOpen(false);
         setAgendaOpen(false);
+        setLedgerOpen(false);
+        setWikiPage('');
+        setBriefingFor('');
         setChartsOpen(false);
         setSelected(0);
         setUnitId('');
@@ -204,6 +228,10 @@ export function App() {
     if (!r) reports.set(country, (r = intelReport(game.state, INTEL_RULES, intelCtx, player, country)));
     return r;
   };
+  // Map modes coloured state by state (src/ui/mapModes.ts).
+  const stateMode = STATE_MODES[mode];
+  const modeContext: ModeContext = { state: game.state, land: game.land, player, intelOn };
+  if (loaded && stateMode) supplyColours.push(...loaded.world.states.map((s) => stateMode.colour(s.id, modeContext)));
   const blurred = (country: string, field: IntelField) => (intelOn(country)?.levels[field] ?? 100) < INTEL_RULES.contactBlurBelow;
   const contact = game.land && intelCtx ? contactProvinces(game.state, game.land, player) : new Set<number>();
   const ownSeas = new Set(sortedIds(game.state.fleets).map((id) => game.state.fleets[id]!).filter((f) => f.owner === player && f.sea > 0).map((f) => f.sea));
@@ -428,6 +456,20 @@ export function App() {
     game.setWorld(data.world);
   };
 
+  /** Shows a province: selects it and centres the map on it. */
+  const showPlace = (province: number) => {
+    if (province <= 0) return;
+    setSelected(province);
+    setFocus((f) => ({ province, n: f.n + 1 }));
+  };
+  const onSearch = (hit: SearchHit) => {
+    if (hit.kind === 'country') showPlace(game.state.countries[hit.id]?.capital || (hit.province ?? 0));
+    else if (hit.kind === 'state') showPlace(hit.province ?? 0);
+    else if (hit.kind === 'army') { setArmyId(hit.id); setDraw('none'); }
+    else if (hit.kind === 'tech') setResearchOpen(true);
+    else if (hit.kind === 'topic') setWikiPage(hit.id);
+  };
+
   return (
     <div className="app">
       <TopBar
@@ -446,15 +488,12 @@ export function App() {
         onNew={() => { game.restart(); setStarted(false); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
-          <button title={t('app.saveFileWhy')} data-testid="save-file" onClick={() => {
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(new Blob([game.exportSave()], { type: 'application/json' }));
-            link.download = `frontwar-${player}-${formatDate(dateFromHour(game.state.hour)).replace(/[^0-9A-Za-z]+/g, '-')}.json`;
-            link.click();
-            URL.revokeObjectURL(link.href);
-            flash(t('app.fileSaved'));
-          }}>{t('app.saveFile')}</button>
-          <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} data-testid="load-file" onClick={() => fileInput.current?.click()}>{t('app.loadFile')}</button>
+          {game.ready && game.state.countries[player] && (
+            <SearchBox state={game.state} land={game.land} player={player} research={RESEARCH_RULES} states={loaded?.world.states ?? []} onHit={onSearch} />
+          )}
+          <button className={ledgerOpen ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => setLedgerOpen((o) => !o)}>{t('ledger.open')}</button>
+          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}>{t('outliner.toggle')}</button>
+          <button className={wikiPage ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => setWikiPage((p) => (p ? '' : 'basics'))}>{t('wiki.open')}</button>
           <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
             const picked = e.target.files?.[0];
             e.target.value = '';
@@ -462,6 +501,7 @@ export function App() {
             picked.text().then((text) => {
               const who = game.importSave(text);
               if (who) setLocalPlayer(who);
+              if (who !== null) setSavesOpen(false);
               sound.play(who === null ? 'error' : 'confirm');
               flash(who === null ? t('start.badFile') : game.lastLoadNote() || t('app.loaded'));
             });
@@ -522,6 +562,7 @@ export function App() {
               for (const id in game.state.states) if (game.state.states[id]!.owner === country) workshops += game.state.states[id]!.workshops;
               startWorkshops.current = workshops;
               setStarted(true);
+              if (!watch) setBriefingFor(country);
               sound.play('confirm');
             });
           }}
@@ -532,7 +573,11 @@ export function App() {
       )}
       <main className="content">
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        {outlinerOpen && game.state.countries[player] && (
+          <Outliner state={game.state} land={game.land} player={player} stateName={stateName} onPlace={showPlace}
+            onArmy={(id) => { setArmyId(id); setDraw('none'); }} onFleet={(id) => pickFleet(id)} />
+        )}
+        <MapCanvas focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -584,6 +629,17 @@ export function App() {
               <div key={n} className="legend-row">
                 <span className="legend-swatch" style={{ background: `rgb(${peopleColour(n).join(',')})` }} />
                 {n === 0 ? t('people.none') : n === 8_000_000 ? t('people.many') : t('people.millions', { n: n / 1_000_000 })}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {stateMode && (
+          <div className="legend panel" data-testid="mode-legend">
+            {stateMode.legend(modeContext, (key, values) => t(key as Parameters<typeof t>[0], values)).map((row) => (
+              <div key={row.label} className="legend-row">
+                <span className="legend-swatch" style={{ background: `rgb(${row.colour.join(',')})` }} />
+                {row.label}
               </div>
             ))}
           </div>
@@ -884,6 +940,14 @@ export function App() {
         />
       )}
       {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
+      {ledgerOpen && (
+        <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} onClose={() => setLedgerOpen(false)}
+          onPick={(id) => { setLedgerOpen(false); showPlace(game.state.countries[id]?.capital ?? 0); }} />
+      )}
+      {wikiPage && <Encyclopaedia page={wikiPage} onClose={() => setWikiPage('')} />}
+      {briefingFor && started && game.state.countries[briefingFor] && (
+        <Briefing country={briefingFor} name={game.state.countries[briefingFor]!.name} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); setWikiPage('basics'); }} />
+      )}
       {chartsOpen && <ChartsScreen state={game.state} stats={game.stats} player={player} onClose={() => setChartsOpen(false)} />}
       {consoleOpen && (
         <Console
@@ -899,6 +963,15 @@ export function App() {
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {savesOpen && (
         <SavesPanel
+          onExport={() => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([game.exportSave()], { type: 'application/json' }));
+            link.download = `frontwar-${player}-${formatDate(dateFromHour(game.state.hour)).replace(/[^0-9A-Za-z]+/g, '-')}.json`;
+            link.click();
+            URL.revokeObjectURL(link.href);
+            flash(t('app.fileSaved'));
+          }}
+          onImport={() => fileInput.current?.click()}
           names={Object.fromEntries(Object.entries(game.state.countries).map(([id, c]) => [id, c.name]))}
           online={online}
           onSave={(name) => game.save('manual', name)}

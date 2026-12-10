@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useEffect, useState } from 'react';
 import { dateFromHour, formatDate } from '../sim';
 import { t } from './lang/en';
@@ -13,16 +14,20 @@ interface Props {
   onOpen: (id: string) => void;
   onClose: () => void;
   online: boolean;
+  /** Downloads the game as a file. */
+  onExport: () => void;
+  /** Opens a save file from this computer. */
+  onImport: () => void;
 }
 
 /** The save library: every save kept in this browser, newest first, with its country, game date and version. */
-export function SavesPanel({ names, onSave, onOpen, onClose, online }: Props) {
+export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, onImport }: Props) {
   const [saves, setSaves] = useState<Listed[] | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
   const refresh = () => listSaves().then(setSaves).catch(() => { setSaves([]); setProblem(t('saves.noLibrary')); });
   useEffect(() => { void refresh(); }, []);
-  const when = (ms: number) => new Date(ms).toLocaleString();
+  const when = (ms: number) => new Date(ms).toLocaleString(locale());
   return (
     <div className="overlay" role="dialog" aria-label={t('saves.title')} data-testid="saves">
       <section className="panel start-panel">
@@ -34,7 +39,7 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online }: Props) {
         </div>
         {problem && <p className="bad">{problem}</p>}
         {saves === null ? <p className="muted">{t('saves.loading')}</p> : saves.length === 0 ? <p className="muted">{t('saves.none')}</p> : (
-          <table className="ledger" data-testid="save-list">
+          <table className="ledger plain" data-testid="save-list">
             <thead>
               <tr><th>{t('saves.colName')}</th><th>{t('saves.colCountry')}</th><th>{t('saves.colGameDate')}</th><th>{t('saves.colSaved')}</th><th>{t('saves.colVersion')}</th><th /></tr>
             </thead>
@@ -59,6 +64,8 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online }: Props) {
           </table>
         )}
         <div className="build">
+          <button title={t('app.saveFileWhy')} data-testid="save-file" onClick={onExport}>{t('app.saveFile')}</button>
+          <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} data-testid="load-file" onClick={onImport}>{t('app.loadFile')}</button>
           <button onClick={onClose}>{t('saves.close')}</button>
         </div>
       </section>

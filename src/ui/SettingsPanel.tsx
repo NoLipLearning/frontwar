@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { wt } from './lang/war.en';
-import { DEFAULT_KEYS, KEY_ACTIONS, keyLabel, settings, useSettings, type KeyAction } from './settings';
+import { LANGUAGES } from './lang/language';
+import { DEFAULT_KEYS, KEY_ACTIONS, TEXT_SIZES, keyLabel, settings, useSettings, type KeyAction } from './settings';
 
 /** Keys, autosave and pausing on events. Kept in this browser, not in the save. */
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
@@ -46,6 +47,27 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         <label className="tick">
           <input type="checkbox" checked={s.pauseOnEvent} onChange={(e) => settings.update({ pauseOnEvent: e.target.checked })} />
           <span>{wt('settings.pauseOnEvent')}</span>
+        </label>
+        <h2>{wt('settings.look')}</h2>
+        <label className="tick">
+          <span>{wt('settings.textSize')}</span>
+          <select value={s.textSize} title={wt('settings.textSizeWhy')} data-testid="text-size" onChange={(e) => settings.update({ textSize: Number(e.target.value) })}>
+            {TEXT_SIZES.map((n) => <option key={n} value={n}>{n}%</option>)}
+          </select>
+        </label>
+        <label className="tick">
+          <input type="checkbox" checked={s.highContrast} data-testid="high-contrast" onChange={(e) => settings.update({ highContrast: e.target.checked })} />
+          <span>{wt('settings.highContrast')}</span>
+        </label>
+        <label className="tick" title={wt('settings.calmWhy')}>
+          <input type="checkbox" checked={s.calm} data-testid="calm" onChange={(e) => settings.update({ calm: e.target.checked })} />
+          <span>{wt('settings.calm')}</span>
+        </label>
+        <label className="tick">
+          <span>{wt('settings.language')}</span>
+          <select value={s.language} title={wt('settings.languageWhy')} data-testid="language" onChange={(e) => settings.update({ language: e.target.value })}>
+            {Object.values(LANGUAGES).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
         </label>
         <p className="hint">{wt('settings.sound')}</p>
         <div className="build"><button className="primary" data-testid="settings-close" onClick={onClose}>{wt('settings.close')}</button></div>

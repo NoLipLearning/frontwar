@@ -39,6 +39,8 @@ interface Props {
   plans: MapPlan[];
   /** Provinces to mark while a sector is being drawn. */
   marks: number[];
+  /** A request to centre the map on a province; a new `n` moves the map again to the same place. */
+  focus?: { province: number; n: number };
 }
 
 export interface MapPlan {
@@ -94,7 +96,7 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -103,7 +105,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, people
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -674,6 +676,14 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, people
         api.current = {
           setMode: (m) => { renderer.setMode(m); dirty = true; },
           setSelected: (id) => { selectedId = id; dirty = true; },
+          centreOn: (id) => {
+            const p = world.provinces[id - 1];
+            if (!p) return;
+            view.cx = p.x;
+            view.cy = p.y;
+            clamp();
+            dirty = true;
+          },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
           setPeople: (v) => { renderer.setPeople(v); dirty = true; },
@@ -725,6 +735,7 @@ export function MapCanvas({ mode, selected, onSelect, onLoaded, industry, people
 
   useEffect(() => api.current?.setMode(mode), [mode]);
   useEffect(() => api.current?.setSelected(selected), [selected]);
+  useEffect(() => { if (focus && focus.province > 0) api.current?.centreOn(focus.province); }, [focus?.n]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
   const peopleKey = people.map((c) => c.join('.')).join(',');

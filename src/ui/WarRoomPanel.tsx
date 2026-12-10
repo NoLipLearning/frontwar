@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useState } from 'react';
 import { armyCapacity, commandPower, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
 import { ACHIEVEMENTS, unlockedAchievements } from './achievements';
@@ -119,7 +120,7 @@ export function WarRoomPanel({ state, land, rules, player, army, alerts, battles
           {laws[law] && <p className="hint">{wt('occupation.lawWhy', { res: signed((peace!.occupation.resistanceDailyMilli + laws[law]!.resistanceDailyMilli) / 10), comp: signed((peace!.occupation.complianceDailyMilli + laws[law]!.complianceDailyMilli) / 10), yield: laws[law]!.yieldMilli / 10, men: laws[law]!.garrisonPerMillion })}</p>}
           {need.total === 0 ? <p className="muted">{wt('occupation.none')}</p> : (
             <p title={wt('occupation.garrisonWhy')} data-testid="garrison" className={(me.garrison ?? 0) * 10 < need.total * 9 ? 'bad' : ''}>
-              {wt('occupation.garrison', { have: (me.garrison ?? 0).toLocaleString('en'), need: need.total.toLocaleString('en'), states: Object.keys(need.states).length })}
+              {wt('occupation.garrison', { have: (me.garrison ?? 0).toLocaleString(locale()), need: need.total.toLocaleString(locale()), states: Object.keys(need.states).length })}
             </p>
           )}
         </div>

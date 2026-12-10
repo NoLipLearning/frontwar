@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MILLI, civilianNeedsFor, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
@@ -46,8 +47,8 @@ interface Props {
 }
 
 /** Tonnes shown as thousand tonnes. */
-const kt = (tonnes: number) => (tonnes / 1000).toLocaleString('en', { maximumFractionDigits: 1 });
-const number = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
+const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
+const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
 export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, showPeace = 0, diplomacyTarget, armies, selectedProvince, placeName, watching = false, onWatch }: Props) {
@@ -103,12 +104,12 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             </thead>
             <tbody>
               {equipmentLedger(state, RULES, land, player).map((e) => (
-                <tr key={e.equipment} data-testid={`equipment-${e.equipment}`} title={t('equipment.why', { arsenals: e.arsenals, shortfall: e.shortfall.toLocaleString('en') })}>
+                <tr key={e.equipment} data-testid={`equipment-${e.equipment}`} title={t('equipment.why', { arsenals: e.arsenals, shortfall: e.shortfall.toLocaleString(locale()) })}>
                   <td>{equipmentName(e.equipment)}</td>
-                  <td className="num">{e.stock.toLocaleString('en')}</td>
+                  <td className="num">{e.stock.toLocaleString(locale())}</td>
                   <td className="num">{(e.madeDailyMilli / MILLI).toFixed(2)}</td>
-                  <td className="num">{e.inUse.toLocaleString('en')}</td>
-                  <td className={`num ${e.shortfall > 0 ? 'bad' : e.missing > 0 ? '' : 'good'}`}>{e.missing.toLocaleString('en')}</td>
+                  <td className="num">{e.inUse.toLocaleString(locale())}</td>
+                  <td className={`num ${e.shortfall > 0 ? 'bad' : e.missing > 0 ? '' : 'good'}`}>{e.missing.toLocaleString(locale())}</td>
                 </tr>
               ))}
             </tbody>
@@ -151,7 +152,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             </thead>
             <tbody>
               {resourceLedger(state, RULES, player).map((r) => (
-                <tr key={r.resource} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString('en'), need: kt(r.needDaily) })}>
+                <tr key={r.resource} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily) })}>
                   <td>{`resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource}</td>
                   <td className="num">{kt(r.outputDaily)}</td>
                   <td className="num">{kt(r.needDaily)}</td>
@@ -226,7 +227,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
                 <div className="bar"><div style={{ width: `${(line.efficiencyMilli * 100) / RULES.lineEfficiencyCapMilli}%` }} /></div>
                 <div className="queue-head small">
                   <span className="muted">{t('production.efficiency', { n: Math.round(line.efficiencyMilli / 10) })}</span>
-                  <span className="muted" data-testid={`stock-${line.equipment}`}>{t('production.stock', { n: line.stock.toLocaleString('en') })}</span>
+                  <span className="muted" data-testid={`stock-${line.equipment}`}>{t('production.stock', { n: line.stock.toLocaleString(locale()) })}</span>
                 </div>
                 <div className="queue-actions">
                   <span className="muted">{line.arsenals} {t('production.arsenals')}</span>
@@ -315,15 +316,15 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
         <tbody>
           <tr title={t('navy.convoysWhy')}>
             <th>{t('navy.convoys')}</th>
-            <td data-testid="convoys">{state.countries[player]!.convoys.toLocaleString('en')}</td>
+            <td data-testid="convoys">{state.countries[player]!.convoys.toLocaleString(locale())}</td>
           </tr>
           <tr title={t('navy.convoysInUseWhy', { per: LAND_RULES.supply.convoysPerFormation, km: LAND_RULES.supply.convoysPer1000Km })}>
             <th>{t('navy.convoysInUse')}</th>
-            <td data-testid="convoys-used" className={convoysInUse > state.countries[player]!.convoys ? 'bad' : ''}>{convoysInUse.toLocaleString('en')}</td>
+            <td data-testid="convoys-used" className={convoysInUse > state.countries[player]!.convoys ? 'bad' : ''}>{convoysInUse.toLocaleString(locale())}</td>
           </tr>
           <tr>
             <th>{t('navy.convoysSunk')}</th>
-            <td data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString('en')}</td>
+            <td data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</td>
           </tr>
           {CLASSES.map((id) => (
             <tr key={id} title={t(`navy.role.${NAVY_RULES.classes[id]!.role}`)}>

@@ -1,4 +1,5 @@
 import { eventRaw } from './events.en';
+import { fill, localise } from './language';
 /**
  * Agenda text in English: the screen, every goal (name and description) and every Condition.
  * Kept apart from en.ts because it is long and grows with every new tree.
@@ -621,6 +622,5 @@ export const agendaEn: Record<string, string> = {
 };
 
 export function at(key: string, values: Record<string, string | number> = {}): string {
-  const text = agendaEn[key] ?? eventRaw(key) ?? key;
-  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return fill(localise(key, agendaEn[key] ?? eventRaw(key) ?? key), values);
 }

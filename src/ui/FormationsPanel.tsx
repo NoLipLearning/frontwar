@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useState } from 'react';
 import { MILLI, checkComposition, deriveFormation, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
@@ -80,9 +81,9 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
     <div data-testid="formations">
       <table className="ledger">
         <tbody>
-          <tr title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString('en'), share: rules.manpower.recruitableShareMilli / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
+          <tr title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: rules.manpower.recruitableShareMilli / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
             <th>{t('recruit.manpower')}</th>
-            <td data-testid="manpower">{country.manpower.toLocaleString('en')}</td>
+            <td data-testid="manpower">{country.manpower.toLocaleString(locale())}</td>
           </tr>
         </tbody>
       </table>
@@ -97,7 +98,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
         </select>
         <button
           disabled={where === 0}
-          title={trainRule ? t('recruit.trainWhy', { men: (trainRule.men * count).toLocaleString('en'), days: trainRule.trainingDays }) : ''}
+          title={trainRule ? t('recruit.trainWhy', { men: (trainRule.men * count).toLocaleString(locale()), days: trainRule.trainingDays }) : ''}
           onClick={() => report(issue({ type: 'training.add', country: player, template: trainDesign, province: where, count }))}
           data-testid="train"
         >
@@ -122,7 +123,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 </div>
                 <p
                   className={equipped < MILLI ? 'bad' : 'muted'}
-                  title={rule ? Object.keys(rule.equipment).sort().map((k) => t('recruit.equipmentLine', { kind: equipmentName(k), have: (order.equipment[k] ?? 0).toLocaleString('en'), need: rule.equipment[k]!.toLocaleString('en') })).join('\n') : ''}
+                  title={rule ? Object.keys(rule.equipment).sort().map((k) => t('recruit.equipmentLine', { kind: equipmentName(k), have: (order.equipment[k] ?? 0).toLocaleString(locale()), need: rule.equipment[k]!.toLocaleString(locale()) })).join('\n') : ''}
                 >
                   {t('recruit.equipped', { percent: Math.floor(equipped / 10) })}
                   {missing.length > 0 && ` ${t('recruit.short', { kinds: missing.map(equipmentName).join(', ') })}`}
@@ -187,7 +188,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           <table className="ledger" data-testid="design-stats">
             <tbody>
               <tr title={causes(land, editing.c, 'width', preview.width) + '\n' + t('design.widthWhy')}><th>{t('design.width')}</th><td data-testid="stat-width">{preview.width}</td></tr>
-              <tr title={causes(land, editing.c, 'men', preview.men)}><th>{t('design.men')}</th><td>{preview.men.toLocaleString('en')}</td></tr>
+              <tr title={causes(land, editing.c, 'men', preview.men)}><th>{t('design.men')}</th><td>{preview.men.toLocaleString(locale())}</td></tr>
               <tr title={causes(land, editing.c, 'attack', preview.attack)}><th>{t('design.attack')}</th><td data-testid="stat-attack">{preview.attack}</td></tr>
               <tr title={causes(land, editing.c, 'defence', preview.defence)}><th>{t('design.defence')}</th><td>{preview.defence}</td></tr>
               <tr title={t('design.orgWhy', { ref: rules.designs.referenceOrganisation })}><th>{t('design.organisation')}</th><td>{preview.organisation}</td></tr>
@@ -198,7 +199,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
               {Object.keys(preview.equipment).sort().map((k) => (
                 <tr key={k} title={t('design.equipmentWhy')}>
                   <th>{equipmentName(k)}</th>
-                  <td>{t('design.equipmentNeed', { need: preview.equipment[k]!.toLocaleString('en'), stock: (country.stockpile[k] ?? 0).toLocaleString('en') })}</td>
+                  <td>{t('design.equipmentNeed', { need: preview.equipment[k]!.toLocaleString(locale()), stock: (country.stockpile[k] ?? 0).toLocaleString(locale()) })}</td>
                 </tr>
               ))}
             </tbody>
@@ -223,7 +224,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 <strong>{designName(state, id)}</strong>
                 <span className="muted">{state.templates[id] ? t('design.own') : t('design.standard')}</span>
               </div>
-              <p className="muted">{t('design.summary', { width: rule.width, men: rule.men.toLocaleString('en'), attack: rule.attack, defence: rule.defence, speed: rule.speedKmPerDay })}</p>
+              <p className="muted">{t('design.summary', { width: rule.width, men: rule.men.toLocaleString(locale()), attack: rule.attack, defence: rule.defence, speed: rule.speedKmPerDay })}</p>
               <p className="muted">{t('design.inUse', { field: mine, training: use.training })}</p>
               <div className="build">
                 <button onClick={() => open(id)} data-testid="design-open">{state.templates[id] ? t('design.edit') : t('design.copy')}</button>

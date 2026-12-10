@@ -1,3 +1,4 @@
+import { fill, locale, localise } from './language';
 import type { WorldEffect } from '../../sim';
 import { en } from './en';
 import { eventStory } from './events-story.en';
@@ -93,7 +94,7 @@ export function eventRaw(key: string): string | undefined {
 
 /** Text for events, decisions and effects. Unknown keys come back as the key, so gaps show in play and fail the tests. */
 export function et(key: string, values: Record<string, string | number> = {}): string {
-  return (all[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return fill(localise(key, all[key] ?? key), values);
 }
 
 /** The text key of a waiting event: demands share one set of text. */
@@ -133,7 +134,7 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
     case 'transferStates': return et('effect.w.transferStates', { list: x.states.map(names.state).join(', '), to: c(x.to) });
     case 'annexedBy': return et('effect.w.annexedBy', { country: c(x.country), to: c(x.to) });
     case 'raise': return et('effect.w.raise', { n: x.count, formation: x.formation.replace(/_/g, ' ') });
-    case 'manpower': return et('effect.w.manpower', { sign: sign(x.amount), n: Math.abs(x.amount).toLocaleString('en') });
+    case 'manpower': return et('effect.w.manpower', { sign: sign(x.amount), n: Math.abs(x.amount).toLocaleString(locale()) });
     case 'equipment': return et('effect.w.equipment', { sign: sign(x.amount), n: Math.abs(x.amount), equipment: x.equipment.replace(/_/g, ' ') });
     case 'convoys': return et('effect.w.convoys', { sign: sign(x.count), n: Math.abs(x.count) });
     case 'command': return et('effect.w.command', { sign: sign(x.amountMilli), n: Math.abs(x.amountMilli) / 1000 });
