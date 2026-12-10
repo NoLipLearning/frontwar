@@ -458,21 +458,55 @@ export function supplyCapacityMilli(state: GameState, land: LandData, country: C
  * States a country can move supplies through: those it owns, and those where it holds ground or has formations.
  * An owned state the enemy has overrun completely is shut, so armies on the far side of it are cut off (a pocket).
  */
-function openStates(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[]): Uint8Array {
+function openStates(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], index?: SupplyIndex): Uint8Array {
   const open = new Uint8Array(land.stateIds.length);
-  land.stateIds.forEach((id, i) => { if (state.states[id]?.owner === country) open[i] = 1; });
-  // Count the provinces of each owned state held by someone else; a state lost in full is shut.
-  let lost: Map<number, number> | undefined;
-  for (const key of Object.keys(state.control).sort((a, b) => Number(a) - Number(b))) {
-    const holder = state.control[Number(key)];
-    const at = land.stateIndex[land.state[Number(key)]!]!;
-    if (holder === country) continue;
-    if (state.states[land.stateIds[at]!]?.owner === country) (lost ??= new Map()).set(at, (lost.get(at) ?? 0) + 1);
-  }
-  if (lost) for (const [at, n] of lost) if (n >= (land.provincesOfState[land.stateIds[at]!]?.length ?? 0)) open[at] = 0;
-  for (const p in state.control) if (state.control[p] === country) open[land.stateIndex[land.state[Number(p)]!]!] = 1;
+  const at = index ?? supplyIndex(state, land);
+  for (const i of at.ownedStates.get(country) ?? []) open[i] = 1;
+  // An owned state whose provinces are all held by someone else is shut.
+  const lost = at.lostProvinces.get(country);
+  if (lost) for (const [i, n] of lost) if (n >= (land.provincesOfState[land.stateIds[i]!]?.length ?? 0)) open[i] = 0;
+  for (const i of at.heldStates.get(country) ?? []) open[i] = 1;
   for (const line of lines) open[land.stateIndex[line.state]!] = 1;
   return open;
+}
+
+/**
+ * Facts about who owns and holds what, worked out once for a whole supply table rather than once
+ * per country: the states each country owns, the states where it holds a province it does not own,
+ * how many provinces of each of its states others hold, and every formation in ID order.
+ */
+interface SupplyIndex {
+  ownedStates: Map<CountryId, number[]>;
+  heldStates: Map<CountryId, number[]>;
+  lostProvinces: Map<CountryId, Map<number, number>>;
+  unitIds: string[];
+}
+
+function supplyIndex(state: GameState, land: LandData): SupplyIndex {
+  const ownedStates = new Map<CountryId, number[]>();
+  land.stateIds.forEach((id, i) => {
+    const owner = state.states[id]?.owner;
+    if (owner === undefined) return;
+    const list = ownedStates.get(owner);
+    if (list) list.push(i);
+    else ownedStates.set(owner, [i]);
+  });
+  const heldStates = new Map<CountryId, number[]>();
+  const lostProvinces = new Map<CountryId, Map<number, number>>();
+  for (const key in state.control) {
+    const p = Number(key);
+    const holder = state.control[p]!;
+    const i = land.stateIndex[land.state[p]!]!;
+    const list = heldStates.get(holder);
+    if (list) list.push(i);
+    else heldStates.set(holder, [i]);
+    const owner = state.states[land.stateIds[i]!]?.owner;
+    if (owner === undefined || owner === holder) continue;
+    let lost = lostProvinces.get(owner);
+    if (!lost) lostProvinces.set(owner, (lost = new Map()));
+    lost.set(i, (lost.get(i) ?? 0) + 1);
+  }
+  return { ownedStates, heldStates, lostProvinces, unitIds: Object.keys(state.units).sort() };
 }
 
 /** Marks with `mark` every open state that can be reached overland from `from`. */
@@ -489,7 +523,21 @@ function spread(land: LandData, open: Uint8Array, seen: Uint8Array, from: number
 }
 
 /** Distances in kilometres from one sea zone to every other, and the zone before each on the way. -1 where there is no way. */
+const seaCache = new WeakMap<LandData, Map<number, { dist: number[]; prev: number[] }>>();
+
+/**
+ * Sea distances depend on the map alone, which never changes, so each answer is kept: a cache of
+ * fixed facts about the map, not game state, and the same on every machine. Callers must not change it.
+ */
 function seaDistances(land: LandData, from: number): { dist: number[]; prev: number[] } {
+  let cache = seaCache.get(land);
+  if (!cache) seaCache.set(land, (cache = new Map()));
+  let found = cache.get(from);
+  if (!found) cache.set(from, (found = seaDistancesFrom(land, from)));
+  return found;
+}
+
+function seaDistancesFrom(land: LandData, from: number): { dist: number[]; prev: number[] } {
   const count = land.seaNeighbours.length;
   const dist = new Array<number>(count).fill(-1), prev = new Array<number>(count).fill(0), done = new Array<boolean>(count).fill(false);
   if (from > 0 && from < count) dist[from] = 0;
@@ -513,12 +561,12 @@ function seaDistances(land: LandData, from: number): { dist: number[]; prev: num
  * the beach) of the cut-off ground to the nearest port by sea on the capital's side,
  * tying up convoys. If the country has too few convoys, every sea link gets the same share.
  */
-function linkToCapital(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[]): void {
+function linkToCapital(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], index?: SupplyIndex): void {
   const rules = land.rules.supply;
   const capital = state.countries[country]?.capital ?? 0;
   // A country with no capital on record, or whose capital is lost, is not held to this rule yet.
   if (capital === 0 || controllerOf(state, land, capital) !== country) return;
-  const open = openStates(state, land, country, lines);
+  const open = openStates(state, land, country, lines, index);
   const seen = new Uint8Array(open.length);
   spread(land, open, seen, land.stateIndex[land.state[capital]!]!, 1);
   let cut: SupplyLine[] | undefined;
@@ -587,11 +635,12 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     line.demandMilli += supplyDemandMilli(land, unit, state);
     line.formations += 1;
   }
+  const index = byCountry.size > 0 ? supplyIndex(state, land) : undefined;
   for (const [country, lines] of byCountry) {
     lines.sort((a, b) => (a.state < b.state ? -1 : 1));
-    linkToCapital(state, land, country, lines);
+    linkToCapital(state, land, country, lines, index);
   }
-  for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table);
+  for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table, index!.unitIds);
   for (const line of table.values()) {
     const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI);
     line.supplyMilli = line.demandMilli <= reaches ? MILLI : Math.floor((reaches * MILLI) / line.demandMilli);
@@ -609,7 +658,7 @@ export const pocketKey = (country: CountryId, province: ProvinceId) => `${countr
  * whatever their state's link. Their need is taken off their state's line and kept under
  * `pocketKey`, so the rest of the state is fed as before.
  */
-function findPockets(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], table: Map<string, SupplyLine>): void {
+function findPockets(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], table: Map<string, SupplyLine>, unitIds: readonly string[]): void {
   if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return;
   const capital = state.countries[country]?.capital ?? 0;
   if (capital === 0 || controllerOf(state, land, capital) !== country) return;
@@ -627,7 +676,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
     }
   }
   const linked = new Set(lines.filter((l) => l.link !== 'none').map((l) => l.state));
-  for (const id of Object.keys(state.units).sort()) {
+  for (const id of unitIds) {
     const unit = state.units[id]!;
     if (unit.owner !== country || reached[unit.province] || !linked.has(land.state[unit.province]!)) continue;
     const stateId = land.state[unit.province]!;

@@ -327,7 +327,7 @@ export function reachOf(state: GameState, land: LandData, army: ArmyState, held:
 }
 
 /** `reach`, when given, leaves out parts of the line the army cannot get to. */
-export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array): OperationPicture {
+export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: Map<ProvinceId, number>): OperationPicture {
   const rules = land.rules.operations;
   const picture: OperationPicture = { army: army.id, front: [], contacts: [], spearhead: [], wanted: [] };
   if (army.plan === 'front') {
@@ -345,11 +345,7 @@ export function operationPicture(state: GameState, land: LandData, army: ArmySta
   // How hard each province is pressed: enemy formations next door, worked out once.
   const enemiesNear = new Map<ProvinceId, number>();
   if (picture.contacts.length > 0) {
-    const count = new Map<ProvinceId, number>();
-    for (const id in state.units) {
-      const u = state.units[id]!;
-      if (u.owner !== army.owner) count.set(u.province, (count.get(u.province) ?? 0) + 1);
-    }
+    const count = foreign ?? foreignUnitsAt(state, army.owner);
     for (const c of picture.contacts) enemiesNear.set(c.own, (enemiesNear.get(c.own) ?? 0) + (count.get(c.foe) ?? 0));
   }
   let weights = front.map(() => 1);
@@ -377,6 +373,16 @@ export function operationPicture(state: GameState, land: LandData, army: ArmySta
   const order = front.map((p, i) => i).sort((a, b) => weights[b]! - weights[a]! || (enemiesNear.get(front[b]!) ?? 0) - (enemiesNear.get(front[a]!) ?? 0) || front[a]! - front[b]!);
   for (let k = 0; left > 0; k = (k + 1) % order.length, left--) picture.wanted[order[k]!]! += 1;
   return picture;
+}
+
+/** Formations of every other country, by the province they stand in. */
+export function foreignUnitsAt(state: GameState, country: CountryId): Map<ProvinceId, number> {
+  const count = new Map<ProvinceId, number>();
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.owner !== country) count.set(u.province, (count.get(u.province) ?? 0) + 1);
+  }
+  return count;
 }
 
 /** The nearest province with room, by hops over the army's own ground, from where a formation stands. */
@@ -430,9 +436,16 @@ export function runOperations(state: GameState, land: LandData): void {
   // Who is already heading where, so attacks are counted once.
   let committed: Map<ProvinceId, number> | undefined;
   let standing: Map<ProvinceId, UnitState[]> | undefined;
+  // Formations lost or changed hands leave their armies first; nothing below changes who owns what.
   for (const id of ids) {
     const army = state.armies[id]!;
     army.units = army.units.filter((u) => state.units[u]?.owner === army.owner);
+  }
+  // Worked out once for the round: formations do not change province or army while orders are given.
+  let armies: Map<UnitId, ArmyState> | undefined;
+  const foreignByOwner = new Map<CountryId, Map<ProvinceId, number>>();
+  for (const id of ids) {
+    const army = state.armies[id]!;
     if (army.plan === 'none' || army.units.length === 0) continue;
     let contacts = contactsByCountry.get(army.owner);
     if (!contacts) { contacts = contactsOf(land, held, army.owner); contactsByCountry.set(army.owner, contacts); }
@@ -441,7 +454,9 @@ export function runOperations(state: GameState, land: LandData): void {
     // The sector follows the army into enemy states it takes.
     if (army.plan === 'front' && army.sector.length > 0) growSector(state, land, army, rules.maxSectorStates, contacts);
     const targetHops = army.target > 0 ? targetHopsOf(land, army.target, rules.targetSearchDepth) : undefined;
-    const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held));
+    let foreign = foreignByOwner.get(army.owner);
+    if (!foreign) foreignByOwner.set(army.owner, (foreign = foreignUnitsAt(state, army.owner)));
+    const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held), foreign);
     if (picture.front.length === 0) continue;
     const units = army.units.map((u) => state.units[u]!);
     // Attacks first, from formations already in place, so their places count as kept.
@@ -458,7 +473,7 @@ export function runOperations(state: GameState, land: LandData): void {
         else contactsAt.set(c.own, [c]);
       }
       const from = army.style === 'spearhead' ? new Set(picture.spearhead) : null;
-      const armies = armyOfUnits(state);
+      armies ??= armyOfUnits(state);
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
       for (const u of units) {

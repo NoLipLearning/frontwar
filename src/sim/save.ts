@@ -3,10 +3,24 @@ import { STATE_VERSION, type GameState } from './state';
 
 const SAVE_FORMAT = 'frontwar-save';
 
+/**
+ * What a save says about where it came from, beside the game itself. It is not part of the
+ * game state, so it never changes the fingerprint. Saves from before it have none.
+ */
+export interface SaveStamp {
+  /** The version of FrontWar that wrote the save. */
+  game: string;
+  /** A fingerprint of the rule books (and mods) the game was played with. */
+  rules: string;
+  /** Mods in use, by name, in load order. */
+  mods?: string[];
+}
+
 interface SaveFile {
   format: typeof SAVE_FORMAT;
   version: number;
   state: unknown;
+  stamp?: SaveStamp;
 }
 
 /**
@@ -146,9 +160,31 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
   },
 };
 
-export function saveGame(state: GameState): string {
+export function saveGame(state: GameState, stamp?: SaveStamp): string {
   const file: SaveFile = { format: SAVE_FORMAT, version: state.version, state };
+  if (stamp) file.stamp = stamp;
   return canonicalJson(file);
+}
+
+/** Where a save came from, read without loading the game. Null for saves that carry no stamp. */
+export function readSaveStamp(text: string): SaveStamp | null {
+  try {
+    const file = JSON.parse(text) as Partial<SaveFile>;
+    const stamp = file.stamp;
+    return stamp && typeof stamp.game === 'string' && typeof stamp.rules === 'string' ? stamp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The save format version of a save, or null when the text is not a FrontWar save. */
+export function readSaveVersion(text: string): number | null {
+  try {
+    const file = JSON.parse(text) as Partial<SaveFile>;
+    return file.format === SAVE_FORMAT && typeof file.version === 'number' ? file.version : null;
+  } catch {
+    return null;
+  }
 }
 
 export function loadGame(text: string): GameState {
