@@ -1,4 +1,4 @@
-import { planArmyOrders, planAtomicOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
@@ -257,6 +257,7 @@ export class GameSession {
           if (hour % (HOURS_PER_DAY * 7) === 0) {
             for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planLandingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);

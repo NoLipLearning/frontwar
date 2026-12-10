@@ -45,6 +45,16 @@ export interface AirRules {
     /** Damage repaired each day, in thousandths. */
     repairDailyMilli: number;
   };
+  /** Guided missiles: fired from a country's own ground at enemy industry in range. Needs the `bombing` block too. */
+  missiles?: {
+    /** The equipment a launch uses up. */
+    equipment: string;
+    rangeKm: number;
+    /** Damage each missile does to the target state's industry, in thousandths. Nothing stops a missile in flight. */
+    damageMilliPerMissile: number;
+    /** The most missiles in one launch. */
+    maxSalvo: number;
+  };
   /** The atomic bomb: who can carry it and what it does. Without this block there are no atomic strikes. */
   atomic?: AtomicRules;
 }
@@ -375,6 +385,37 @@ export function dailyAir(state: GameState, land: LandData): void {
     wing.planes += add;
     stock[wing.type] = have - add;
   }
+}
+
+/** The first state of its own, in ID order, from which a country's missiles reach a target. '' when none does. */
+export function missileSite(state: GameState, land: LandData, country: CountryId, target: StateId): StateId {
+  const range = land.air?.missiles?.rangeKm ?? 0;
+  for (const id of land.stateIds) {
+    if (state.states[id]?.owner === country && !state.occupation[id] && withinKm(land, id, target, range)) return id;
+  }
+  return '';
+}
+
+/** Why a country cannot fire missiles at a state now, or '' when it can. */
+export function checkMissileLaunch(state: GameState, land: LandData, country: CountryId, target: StateId, count: number): string {
+  const rules = land.air?.missiles;
+  if (!rules || !land.air?.bombing) return 'There are no guided missiles in this game';
+  const region = state.states[target];
+  if (!region) return 'No such state';
+  if (!Number.isInteger(count) || count <= 0 || count > rules.maxSalvo) return `A launch is 1 to ${rules.maxSalvo} missiles`;
+  if ((state.countries[country]?.stockpile[rules.equipment] ?? 0) < count) return 'Not enough missiles in store';
+  if (!atWarWith(state, country, state.occupation[target]?.occupier ?? region.owner)) return 'That state does not work for a country you are at war with';
+  if (missileSite(state, land, country, target) === '') return 'No ground of your own is within range';
+  return '';
+}
+
+/** Fires missiles from store at a state's industry. The caller has checked it with `checkMissileLaunch`. */
+export function launchMissiles(state: GameState, land: LandData, country: CountryId, target: StateId, count: number): void {
+  const rules = land.air!.missiles!;
+  const stock = state.countries[country]!.stockpile;
+  stock[rules.equipment] = (stock[rules.equipment] ?? 0) - count;
+  const region = state.states[target]!;
+  region.bombedMilli = Math.min(land.air!.bombing!.maxDamageMilli, (region.bombedMilli ?? 0) + count * rules.damageMilliPerMissile);
 }
 
 /** Why a wing cannot make an atomic strike on a state now, or '' when it can. */

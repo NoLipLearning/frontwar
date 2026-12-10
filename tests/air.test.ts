@@ -6,7 +6,7 @@ import economyJson from '../data/rules/economy.json';
 import landJson from '../data/rules/land.json';
 import terrainJson from '../data/rules/terrain.json';
 import {
-  GameSession, STATE_VERSION, afterBombing, airSupport, arsenalTotals, currentBombing, workshopTotals, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, saveGame, withinKm, wingsByTarget,
+  GameSession, STATE_VERSION, afterBombing, airSupport, arsenalTotals, currentBombing, workshopTotals, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, planMissileOrders, missileSite, saveGame, withinKm, wingsByTarget,
   type AirRules, type EconomyRules, type LandRules, type TerrainRules, type WorldMap,
 } from '../src/sim';
 
@@ -227,6 +227,32 @@ describe('bombing of industry', () => {
     expect(orders.map((o) => o.type === 'wing.mission' && [o.mission, o.target])).toEqual([['bombing', 'B-1']]);
     state.states['B-1']!.bombedMilli = AIR.bombing!.maxDamageMilli;
     expect(planAirOrders(state, land, 'AAA')).toEqual([]);
+  });
+});
+
+describe('guided missiles', () => {
+  it('are fired from store at enemy industry in range of the country\'s own ground, and nothing stops them', () => {
+    const { state, land, session } = setup([{ owner: 'BBB', type: 'fighter', planes: 500, base: 'B-1' }]);
+    const rules = AIR.missiles!;
+    state.countries.AAA!.stockpile[rules.equipment] = 150;
+    const launch = (target: string, count: number) => session.issue({ type: 'missile.launch', country: 'AAA', target, count });
+    expect(launch('B-1', 50).ok).toBe(false);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    expect(missileSite(state, land, 'AAA', 'B-1')).toBe('A-1');
+    // The far state is 2,000 km off; a launch is never more than the largest salvo or the store.
+    expect(launch('B-2', 50).ok).toBe(false);
+    expect(launch('B-1', rules.maxSalvo + 1).ok).toBe(false);
+    expect(launch('A-1', 10).ok).toBe(false);
+    expect(launch('B-1', 50).ok).toBe(true);
+    expect(state.states['B-1']!.bombedMilli).toBe(50 * rules.damageMilliPerMissile);
+    expect(state.countries.AAA!.stockpile[rules.equipment]).toBe(100);
+    // The computer fires a full launch at what it can reach.
+    expect(planMissileOrders(state, land, 'AAA')).toEqual([{ type: 'missile.launch', country: 'AAA', target: 'B-1', count: 100 }]);
+    expect(planMissileOrders(state, land, 'BBB')).toEqual([]);
+    state.states['B-1']!.bombedMilli = AIR.bombing!.maxDamageMilli;
+    expect(planMissileOrders(state, land, 'AAA')).toEqual([]);
+    expect(launch('B-1', 100).ok).toBe(true);
+    expect(state.states['B-1']!.bombedMilli).toBe(AIR.bombing!.maxDamageMilli);
   });
 });
 

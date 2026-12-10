@@ -1,4 +1,4 @@
-import { checkAtomicStrike, withinKm } from './air';
+import { checkAtomicStrike, checkMissileLaunch, withinKm } from './air';
 import type { Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
@@ -262,6 +262,26 @@ export function planAtomicOrders(state: GameState, land: LandData, country: Coun
     for (const wing of carriers) {
       if (checkAtomicStrike(state, land, country, wing.id, target.id) === '') return [{ type: 'wing.atomicStrike', country, wing: wing.id, target: target.id }];
     }
+  }
+  return [];
+}
+
+/**
+ * The computer's missiles: with some in store, at war, it fires a full launch at the richest enemy
+ * industry within range that is not yet wrecked.
+ */
+export function planMissileOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const rules = land.air?.missiles, bombing = land.air?.bombing;
+  const stock = rules ? state.countries[country]?.stockpile[rules.equipment] ?? 0 : 0;
+  if (!rules || !bombing || stock < 1) return [];
+  const targets = sortedIds(state.states)
+    .map((id) => state.states[id]!)
+    .filter((s) => s.workshops + s.arsenals > 0 && (s.bombedMilli ?? 0) < bombing.maxDamageMilli && atWar(state, country, state.occupation[s.id]?.occupier ?? s.owner))
+    .sort((a, b) => b.workshops + 2 * b.arsenals - (a.workshops + 2 * a.arsenals) || (a.id < b.id ? -1 : 1))
+    .slice(0, 20);
+  const count = Math.min(stock, rules.maxSalvo);
+  for (const target of targets) {
+    if (checkMissileLaunch(state, land, country, target.id, count) === '') return [{ type: 'missile.launch', country, target: target.id, count }];
   }
   return [];
 }

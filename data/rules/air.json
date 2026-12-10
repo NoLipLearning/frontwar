@@ -39,6 +39,13 @@
     "repairDailyMilli": 4
   },
   "bombingNote": "Bombers on a bombing mission over a state whose industry works for a country they are at war with put part of its Workshops and Arsenals out of work. A full wing of 100 bombers flies 1,000 bombing points; every 1,000 points that get through add 1% damage a day. What gets through is the bombers' side's share of the air attack over the state, so fighters defending cut it and escorts restore it. Damage is repaired at 0.4% a day and never passes 60%. FrontWar's own values: three unopposed wings halve a state's industry in about a month, and it recovers in about four months once the raids stop.",
+  "missiles": {
+    "equipment": "guided_missile",
+    "rangeKm": 400,
+    "damageMilliPerMissile": 2,
+    "maxSalvo": 100
+  },
+  "missilesNote": "Guided missiles are built on a production line once Guided missiles is researched (1949), about as dear as a fighter each. A launch fires up to maxSalvo of them from store at an enemy state within rangeKm of any state the country owns and holds; each puts 0.2% of the state's industry out of work, up to the bombing cap, and nothing can stop them in flight. Repair is the same as after bombing. FrontWar's own values, after the range of the first ballistic missiles (about 320 km).",
   "combat": {
     "radarNote": "Each level of radar in a state adds radarAttackPerLevelMilli thousandths to the air attack of the state owner's aircraft in air battles over it.",
     "radarAttackPerLevelMilli": 100,

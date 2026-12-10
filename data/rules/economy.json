@@ -88,6 +88,10 @@
     "atomic_bomb": {
       "costMilli": 1500000,
       "requires": "atomic_bomb"
+    },
+    "guided_missile": {
+      "costMilli": 30000,
+      "requires": "guided_missiles"
     }
   },
   "resources": {

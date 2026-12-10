@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, withinKm, type Mission, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, launchMissiles, withinKm, type Mission, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import { conferenceFor, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
@@ -57,6 +57,8 @@ export type Command =
   | { type: 'intel.decrypt'; country: CountryId; target: CountryId }
   /** Send a bomber wing to drop an atomic bomb from the country's stock on an enemy state within its range. */
   | { type: 'wing.atomicStrike'; country: CountryId; wing: WingId; target: StateId }
+  /** Fire guided missiles from the country's store at the industry of an enemy state within range of its own ground. */
+  | { type: 'missile.launch'; country: CountryId; target: StateId; count: number }
   /** Work on a technology in a research slot. With no slot it takes a free one; naming a busy slot replaces its project, which keeps the work done. */
   | { type: 'research.start'; country: CountryId; tech: string; slot?: number }
   /** Take a technology out of its slot. The work done is kept for later. */
@@ -314,6 +316,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'wing.atomicStrike': {
       if (!land) return { ok: false, reason: 'The map is not loaded' };
       const why = checkAtomicStrike(state, land, command.country, command.wing, command.target);
+      return why === '' ? { ok: true } : { ok: false, reason: why };
+    }
+    case 'missile.launch': {
+      if (!land) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkMissileLaunch(state, land, command.country, command.target, command.count);
       return why === '' ? { ok: true } : { ok: false, reason: why };
     }
     case 'research.start': {
@@ -604,6 +611,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     }
     case 'wing.atomicStrike':
       atomicStrike(state, land!, command.country, command.wing, command.target);
+      break;
+    case 'missile.launch':
+      launchMissiles(state, land!, command.country, command.target, command.count);
       break;
     case 'research.start':
       startResearch(state, rules.research!, command.country, command.tech, command.slot ?? country.research.active.length);
