@@ -1,5 +1,5 @@
 {
-  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost Mandate (in thousandths) and can be taken again after cooldownDays. Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to.",
+  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost Mandate (in thousandths) and can be taken again after cooldownDays. Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to.",
   "answerDays": 30,
   "events": [
     {
@@ -34,6 +34,84 @@
       "historical": 0
     },
     {
+      "id": "china_incident",
+      "country": "CHN",
+      "date": "1937-07-07",
+      "exists": [
+        "JPN"
+      ],
+      "atPeace": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "owns": [
+        "CHN-017"
+      ],
+      "options": [
+        {
+          "id": "resist",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "JPN",
+              "target": "@"
+            }
+          ]
+        },
+        {
+          "id": "yield",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "CHN-017"
+              ],
+              "to": "JPN"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "anschluss",
+      "country": "AUT",
+      "date": "1938-03-12",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "AUT",
+          "DEU"
+        ]
+      ],
+      "options": [
+        {
+          "id": "submit",
+          "effects": [
+            {
+              "type": "annexedBy",
+              "to": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "resist",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "DEU",
+              "target": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "munich",
       "country": "CSK",
       "date": "1938-09-29",
@@ -57,6 +135,87 @@
               "type": "transferStates",
               "states": [
                 "CSK-001"
+              ],
+              "to": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "DEU",
+              "target": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "prague",
+      "country": "CSK",
+      "date": "1939-03-15",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "CSK",
+          "DEU"
+        ]
+      ],
+      "after": [
+        "munich:accept"
+      ],
+      "options": [
+        {
+          "id": "submit",
+          "effects": [
+            {
+              "type": "annexedBy",
+              "to": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "resist",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "DEU",
+              "target": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "memel",
+      "country": "LTU",
+      "date": "1939-03-22",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "LTU",
+          "DEU"
+        ]
+      ],
+      "owns": [
+        "LTU-002"
+      ],
+      "options": [
+        {
+          "id": "cede",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "LTU-002"
               ],
               "to": "DEU"
             }
@@ -133,6 +292,45 @@
         {
           "id": "refuse",
           "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "danzig",
+      "country": "POL",
+      "date": "1939-08-31",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "POL",
+          "DEU"
+        ]
+      ],
+      "options": [
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "DEU",
+              "target": "@"
+            }
+          ]
+        },
+        {
+          "id": "yield",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "POL-004"
+              ],
+              "to": "DEU"
+            }
+          ]
         }
       ],
       "historical": 0
@@ -220,6 +418,125 @@
       "historical": 1
     },
     {
+      "id": "denmark",
+      "country": "DNK",
+      "date": "1940-04-09",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "DNK",
+          "DEU"
+        ]
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "submit",
+          "effects": [
+            {
+              "type": "annexedBy",
+              "to": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "resist",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "DEU",
+              "target": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "italy_enters",
+      "country": "ITA",
+      "date": "1940-06-10",
+      "exists": [
+        "DEU",
+        "FRA"
+      ],
+      "atPeace": [
+        [
+          "ITA",
+          "FRA"
+        ]
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "FRA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "join",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "baltic_ltu",
+      "country": "LTU",
+      "date": "1940-06-14",
+      "exists": [
+        "SUN"
+      ],
+      "atPeace": [
+        [
+          "LTU",
+          "SUN"
+        ]
+      ],
+      "after": [
+        "pact:sign"
+      ],
+      "options": [
+        {
+          "id": "submit",
+          "effects": [
+            {
+              "type": "annexedBy",
+              "to": "SUN"
+            }
+          ]
+        },
+        {
+          "id": "resist",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "SUN",
+              "target": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "baltic_est",
       "country": "EST",
       "date": "1940-06-16",
@@ -298,45 +615,6 @@
       "historical": 0
     },
     {
-      "id": "baltic_ltu",
-      "country": "LTU",
-      "date": "1940-06-14",
-      "exists": [
-        "SUN"
-      ],
-      "atPeace": [
-        [
-          "LTU",
-          "SUN"
-        ]
-      ],
-      "after": [
-        "pact:sign"
-      ],
-      "options": [
-        {
-          "id": "submit",
-          "effects": [
-            {
-              "type": "annexedBy",
-              "to": "SUN"
-            }
-          ]
-        },
-        {
-          "id": "resist",
-          "effects": [
-            {
-              "type": "war",
-              "attacker": "SUN",
-              "target": "@"
-            }
-          ]
-        }
-      ],
-      "historical": 0
-    },
-    {
       "id": "bessarabia",
       "country": "ROU",
       "date": "1940-06-26",
@@ -375,6 +653,168 @@
               "target": "@"
             }
           ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "vienna_award",
+      "country": "ROU",
+      "date": "1940-08-30",
+      "exists": [
+        "HUN",
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "ROU",
+          "HUN"
+        ]
+      ],
+      "owns": [
+        "ROU-001"
+      ],
+      "options": [
+        {
+          "id": "cede",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "ROU-001"
+              ],
+              "to": "HUN"
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "HUN",
+              "target": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "barbarossa",
+      "country": "DEU",
+      "date": "1941-06-22",
+      "exists": [
+        "SUN"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "after": [
+        "pact:sign"
+      ],
+      "options": [
+        {
+          "id": "attack",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "SUN"
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "pearl_harbor",
+      "country": "JPN",
+      "date": "1941-12-07",
+      "exists": [
+        "USA",
+        "CHN"
+      ],
+      "atPeace": [
+        [
+          "JPN",
+          "USA"
+        ]
+      ],
+      "atWar": [
+        [
+          "JPN",
+          "CHN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "strike",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "USA"
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "germany_usa",
+      "country": "DEU",
+      "date": "1941-12-11",
+      "exists": [
+        "USA",
+        "GBR"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "USA"
+        ]
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ],
+        [
+          "JPN",
+          "USA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "USA"
+            },
+            {
+              "type": "joinFactionOf",
+              "country": "USA",
+              "of": "GBR"
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": []
         }
       ],
       "historical": 0
@@ -423,6 +863,50 @@
           "type": "raise",
           "formation": "paratroopers",
           "count": 1
+        }
+      ]
+    },
+    {
+      "id": "requisition_ships",
+      "costMilli": 50000,
+      "cooldownDays": 365,
+      "effects": [
+        {
+          "type": "convoys",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "id": "emergency_conscription",
+      "costMilli": 100000,
+      "cooldownDays": 365,
+      "atWarOnly": true,
+      "effects": [
+        {
+          "type": "manpower",
+          "amount": 100000
+        }
+      ]
+    },
+    {
+      "id": "staff_college",
+      "costMilli": 60000,
+      "cooldownDays": 180,
+      "effects": [
+        {
+          "type": "command",
+          "amountMilli": 20000
+        }
+      ]
+    },
+    {
+      "id": "fortify_capital",
+      "costMilli": 75000,
+      "cooldownDays": 365,
+      "effects": [
+        {
+          "type": "forts"
         }
       ]
     }

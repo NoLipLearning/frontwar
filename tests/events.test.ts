@@ -108,3 +108,24 @@ describe('decisions', () => {
     expect(Object.values(session.state.units).filter((u) => u.owner === 'FRA').length).toBe(before + 2);
   });
 });
+
+describe('the United States enters the war', () => {
+  it('Japan strikes, Germany declares war, and America joins Britain and its wars', () => {
+    const state = start();
+    const session = new GameSession(state, rules, land);
+    state.diplomacy.factions['1'] = { id: '1', name: 'Allies', leader: 'GBR', members: ['FRA', 'GBR'] };
+    state.wars.push('CHN|JPN', 'DEU|GBR', 'DEU|FRA');
+    state.wars.sort();
+    state.hour = day('1941-12-06');
+    state.events = { pending: [], done: ['pact:sign', 'barbarossa:hold', 'china_incident:resist'], decisions: {} };
+    session.advance(24 * 2);
+    expect(session.issue({ type: 'event.answer', country: 'JPN', event: 'pearl_harbor', option: 0 }).ok).toBe(true);
+    expect(state.wars).toContain('JPN|USA');
+    session.advance(24 * 4);
+    expect(session.issue({ type: 'event.answer', country: 'DEU', event: 'germany_usa', option: 0 }).ok).toBe(true);
+    expect(state.wars).toContain('DEU|USA');
+    expect(state.diplomacy.factions['1']!.members).toContain('USA');
+    // Britain's wars are America's now, and a war declared by event calls in the allies of the country attacked.
+    expect(state.wars).toContain('GBR|JPN');
+  });
+});

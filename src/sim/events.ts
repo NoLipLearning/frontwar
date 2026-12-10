@@ -1,6 +1,7 @@
 import { HOURS_PER_DAY } from './calendar';
 import { addUnit, removeUnit, setMarching, unitCount, warKey, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { enemiesOf, factionOf, logEvent, warSides } from './politics';
 
 /**
  * Events and decisions.
@@ -20,9 +21,11 @@ export type EventEffect =
   | { type: 'transferStates'; states: StateId[]; to: CountryId }
   /** The event's country is swallowed by `to`: its states change hands and its forces are disbanded. */
   | { type: 'annexedBy'; to: CountryId }
-  /** `attacker` goes to war with `target` (either may be '@', the event's country). */
+  /** `attacker` goes to war with `target` (either may be '@', the event's country). Allies, guarantors and subjects are called in on both sides. */
   | { type: 'war'; attacker: CountryId; target: CountryId }
-  | { type: 'mandate'; amountMilli: number };
+  | { type: 'mandate'; amountMilli: number }
+  /** `country` ('@' for the event's country) joins the faction `of` belongs to, and with it the wars of its leader. Nothing happens if `of` has no faction or `country` already has one. */
+  | { type: 'joinFactionOf'; country: CountryId; of: CountryId };
 
 export interface EventRule {
   id: string;
@@ -50,7 +53,15 @@ export type DecisionEffect =
   /** One more Arsenal in the capital's state, if it has room. */
   | { type: 'arsenal' }
   /** One more level of infrastructure in the capital's state. */
-  | { type: 'infrastructure' };
+  | { type: 'infrastructure' }
+  /** One more level of forts in the capital's state, up to 5. */
+  | { type: 'forts' }
+  /** Merchant ships taken into service as convoys. */
+  | { type: 'convoys'; count: number }
+  /** Men added to the manpower pool at once. */
+  | { type: 'manpower'; amount: number }
+  /** Command power, in thousandths. */
+  | { type: 'command'; amountMilli: number };
 
 export interface DecisionRule {
   id: string;
@@ -143,8 +154,35 @@ export function answerEvent(state: GameState, land: LandData, rule: EventRule, o
     else if (effect.type === 'war') {
       const a = me(effect.attacker), b = me(effect.target);
       if (a !== b && ownsLand(state, a) && ownsLand(state, b) && !fighting(state, a, b)) {
-        state.wars.push(warKey(a, b));
+        const sides = state.diplomacy ? warSides(state, a, b) : { attackers: [a], defenders: [b] };
+        for (const x of sides.attackers) for (const y of sides.defenders) {
+          if (x === y || fighting(state, x, y) || !state.countries[x] || !state.countries[y]) continue;
+          state.wars.push(warKey(x, y));
+          if (state.diplomacy) state.diplomacy.warStarters[warKey(x, y)] = x;
+        }
         state.wars.sort();
+        if (state.diplomacy) logEvent(state, 'war', a, b);
+      }
+    } else if (effect.type === 'joinFactionOf') {
+      const who = me(effect.country);
+      const faction = factionOf(state, effect.of);
+      if (faction && !factionOf(state, who) && ownsLand(state, who) && !faction.members.some((m) => fighting(state, who, m))) {
+        faction.members = [...faction.members, who].sort();
+        for (const enemy of enemiesOf(state, faction.leader)) {
+          if (enemy === who || fighting(state, who, enemy) || faction.members.includes(enemy)) continue;
+          state.wars.push(warKey(who, enemy));
+          state.diplomacy.warStarters[warKey(who, enemy)] = who;
+        }
+        // And the faction takes up the newcomer's wars.
+        for (const enemy of enemiesOf(state, who)) {
+          for (const m of faction.members) {
+            if (m === enemy || fighting(state, m, enemy) || faction.members.includes(enemy)) continue;
+            state.wars.push(warKey(m, enemy));
+            state.diplomacy.warStarters[warKey(m, enemy)] = enemy;
+          }
+        }
+        state.wars.sort();
+        logEvent(state, 'factionJoined', who, faction.leader, faction.name);
       }
     } else if (effect.type === 'mandate') {
       const country = state.countries[rule.country]!;
@@ -217,6 +255,14 @@ export function takeDecision(state: GameState, land: LandData, country: CountryI
       if (region.workshops + region.arsenals < region.slots) region.arsenals += 1;
     } else if (effect.type === 'infrastructure') {
       region.infrastructure = Math.min(5, region.infrastructure + 1);
+    } else if (effect.type === 'forts') {
+      region.forts = Math.min(5, (region.forts ?? 0) + 1);
+    } else if (effect.type === 'convoys') {
+      c.convoys += effect.count;
+    } else if (effect.type === 'manpower') {
+      c.manpower += effect.amount;
+    } else if (effect.type === 'command') {
+      c.commandMilli = Math.min(land.rules.operations?.command?.maxMilli ?? effect.amountMilli, (c.commandMilli ?? 0) + effect.amountMilli);
     }
   }
 }
