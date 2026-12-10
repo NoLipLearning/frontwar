@@ -1,0 +1,7 @@
+{
+  "about": "The speed budget (design doc, Engine health). The most one game day may take, in milliseconds, measured by `npm run speed` on GitHub's standard runner, which is about as fast as a mid-range laptop. Top speed asks for 20 game days a second (50 ms a day) and must leave room for drawing the map, so the budget is half that or less.",
+  "peaceMsPerDay": 10,
+  "worldWarMsPerDay": 25,
+  "slowerByPercent": 25,
+  "ignoreBelowMsPerDay": 0.3
+}

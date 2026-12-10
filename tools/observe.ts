@@ -5,6 +5,9 @@
  *   npm run soak                 several computer-only games, with a report of what happened and what looks wrong
  *   npm run stress               one game from 1936 to 2100, timing every decade
  *   npm run determinism          the same game run twice, replayed from its record, and continued from a save
+ *   npm run speed                time per part of the game per game day, in peace (1936) and in a world war (from the 1939 start),
+ *                                checked against the speed budget in data/rules/speed.json and the kept result in docs/speed-baseline.json
+ *                                (add --keep to make this run the new kept result, --strict to fail when over budget)
  *
  * Options (after `--`): --games 3  --years 15  --seed 1  --out reports
  * Each run writes a report to the `reports` folder and prints a short summary.
@@ -12,13 +15,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
-import { GameSession, HOURS_PER_DAY, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
+import { GameSession, HOURS_PER_DAY, setProfiler, type Profiler, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 
 interface Options {
-  mode: 'soak' | 'stress' | 'determinism';
+  mode: 'soak' | 'stress' | 'determinism' | 'speed';
   games: number;
   years: number;
   seed: number;
@@ -27,7 +30,7 @@ interface Options {
 
 function parse(args: string[]): Options {
   const mode = (args[0] ?? 'soak') as Options['mode'];
-  if (!['soak', 'stress', 'determinism'].includes(mode)) throw new Error(`Unknown tool "${mode}". Use soak, stress or determinism.`);
+  if (!['soak', 'stress', 'determinism', 'speed'].includes(mode)) throw new Error(`Unknown tool "${mode}". Use soak, stress, determinism or speed.`);
   const value = (name: string, fallback: number) => {
     const at = args.indexOf(`--${name}`);
     const n = at >= 0 ? Number(args[at + 1]) : fallback;
@@ -38,7 +41,7 @@ function parse(args: string[]): Options {
   return {
     mode,
     games: value('games', mode === 'soak' ? 3 : 1),
-    years: value('years', mode === 'stress' ? 164 : mode === 'soak' ? 15 : 5),
+    years: value('years', mode === 'stress' ? 164 : mode === 'soak' ? 15 : mode === 'speed' ? 1 : 5),
     seed: value('seed', 1),
     out: out >= 0 ? args[out + 1]! : 'reports',
   };
@@ -367,10 +370,137 @@ function determinism(options: Options, world: World): number {
   return failed === 0 ? 0 : 1;
 }
 
+/** Times every marked part of the game, counting each part's own time only (a part inside another is not counted twice). */
+class PartTimer implements Profiler {
+  ms: Record<string, number> = {};
+  private stack: { part: string; at: number; inner: number }[] = [];
+  begin(part: string): void {
+    this.stack.push({ part, at: performance.now(), inner: 0 });
+  }
+  end(part: string): void {
+    const top = this.stack.pop();
+    if (!top || top.part !== part) throw new Error(`Timing marks out of order: ${part} ended inside ${top?.part ?? 'nothing'}`);
+    const took = performance.now() - top.at;
+    this.ms[part] = (this.ms[part] ?? 0) + took - top.inner;
+    const parent = this.stack[this.stack.length - 1];
+    if (parent) parent.inner += took;
+  }
+}
+
+interface SpeedBudget {
+  /** The most a game day may take, in milliseconds, in each kind of game. */
+  peaceMsPerDay: number;
+  worldWarMsPerDay: number;
+  /** A part that got this much slower than the kept result, in percent, is flagged. */
+  slowerByPercent: number;
+  /** Parts smaller than this, in milliseconds a day, are never flagged: their timing is mostly noise. */
+  ignoreBelowMsPerDay: number;
+}
+
+interface SpeedRun {
+  name: string;
+  from: string;
+  days: number;
+  msPerDay: number;
+  parts: Record<string, number>;
+}
+
+interface SpeedResult {
+  when: string;
+  runs: SpeedRun[];
+}
+
+/** Plays `years` from a session and returns milliseconds per game day, by part. */
+function timeRun(name: string, from: string, session: GameSession, years: number, warmYears: number): SpeedRun {
+  const YEAR = 365 * HOURS_PER_DAY;
+  if (warmYears > 0) session.advance(warmYears * YEAR);
+  const timer = new PartTimer();
+  setProfiler(timer);
+  const began = performance.now();
+  for (let y = 0; y < years; y++) session.advance(YEAR);
+  const total = performance.now() - began;
+  setProfiler(null);
+  const days = years * 365;
+  const parts: Record<string, number> = {};
+  let counted = 0;
+  for (const part of Object.keys(timer.ms)) {
+    parts[part] = timer.ms[part]! / days;
+    counted += timer.ms[part]!;
+  }
+  // Whatever the session does around the marked parts (the computer's smaller decisions, the record of commands).
+  parts['other'] = Math.max(0, total - counted) / days;
+  return { name, from, days, msPerDay: total / days, parts };
+}
+
+function speed(options: Options, world: World, keep: boolean, strict: boolean): number {
+  const budget = read('data/rules/speed.json') as SpeedBudget;
+  const baselinePath = 'docs/speed-baseline.json';
+  let baseline: SpeedResult | null = null;
+  try {
+    baseline = read(baselinePath) as SpeedResult;
+  } catch {
+    // No kept result yet: this run becomes the first.
+  }
+  const runs: SpeedRun[] = [];
+  console.log(`Peace: 1936 start, ${options.years} year(s)...`);
+  runs.push(timeRun('peace', '1 January 1936', newSession(world, options.seed), options.years, 0));
+  console.log(`World war: 1939 start, ${options.years} year(s) after a year of war...`);
+  const start1939 = read('public/scenario/1939.json') as { save: string };
+  const war = new GameSession(loadGame(start1939.save), RULES, world.land);
+  war.aiCountries = sortedIds(war.state.countries);
+  runs.push(timeRun('world war', '1 September 1940 (a year into the war)', war, options.years, 1));
+
+  const limits: Record<string, number> = { peace: budget.peaceMsPerDay, 'world war': budget.worldWarMsPerDay };
+  const lines = ['# Speed report', '', 'How long one game day takes on this machine, in milliseconds, and which parts of the game take it. Each part counts only its own time.', ''];
+  let over = 0;
+  const slower: string[] = [];
+  for (const run of runs) {
+    const limit = limits[run.name]!;
+    const old = baseline?.runs.find((r) => r.name === run.name);
+    const ok = run.msPerDay <= limit;
+    if (!ok) over++;
+    lines.push(`## ${run.name === 'peace' ? 'Peace' : 'World war'}: from ${run.from}, ${run.days} game days`, '');
+    lines.push(`**${run.msPerDay.toFixed(1)} ms a game day** against a budget of ${limit} ms${ok ? '.' : ': **over budget**.'}${old ? ` Last kept result: ${old.msPerDay.toFixed(1)} ms.` : ''} At top speed the game asks for ${TOP_SPEED_DAYS_PER_SECOND} days a second, which is ${(1000 / TOP_SPEED_DAYS_PER_SECOND).toFixed(0)} ms a day.`, '');
+    lines.push('| Part | ms a day | Share | Last kept | Change |', '|---|---|---|---|---|');
+    const sorted = Object.keys(run.parts).sort((a, b) => run.parts[b]! - run.parts[a]! || (a < b ? -1 : 1));
+    for (const part of sorted) {
+      const ms = run.parts[part]!;
+      const before = old?.parts[part];
+      let change = '';
+      if (before !== undefined && before > 0) {
+        const pct = ((ms - before) / before) * 100;
+        change = `${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`;
+        if (pct >= budget.slowerByPercent && ms >= budget.ignoreBelowMsPerDay) {
+          change = `**${change}**`;
+          slower.push(`${part} (${run.name}) ${before.toFixed(2)} -> ${ms.toFixed(2)} ms a day`);
+        }
+      }
+      lines.push(`| ${part} | ${ms.toFixed(2)} | ${((ms / run.msPerDay) * 100).toFixed(0)}% | ${before === undefined ? '' : before.toFixed(2)} | ${change} |`);
+    }
+    lines.push('');
+  }
+  lines.push('## Verdict', '');
+  lines.push(over === 0 ? 'Within the speed budget.' : `**${over} kind(s) of game over the speed budget.**`);
+  if (slower.length > 0) lines.push('', `Parts at least ${budget.slowerByPercent}% slower than the last kept result (machines differ, so compare runs on the same kind of machine):`, '', ...slower.map((s) => `- ${s}`));
+  lines.push('');
+  const result: SpeedResult = { when: new Date().toISOString().slice(0, 10), runs };
+  const path = write(options.out, 'speed.md', lines.join('\n'));
+  write(options.out, 'speed.json', JSON.stringify(result, null, 1));
+  if (keep) {
+    writeFileSync(join(ROOT, baselinePath), JSON.stringify(result, null, 1) + '\n');
+    console.log(`Kept as the new baseline in ${baselinePath}.`);
+  }
+  for (const run of runs) console.log(`${run.name}: ${run.msPerDay.toFixed(1)} ms a game day (budget ${limits[run.name]})`);
+  console.log(`Report: ${path}`);
+  // Over budget is a finding for the report, not a broken build, unless asked (--strict).
+  return strict && over > 0 ? 1 : 0;
+}
+
 export async function main(args: string[]): Promise<number> {
   const options = parse(args);
   const world = loadWorld();
   if (options.mode === 'stress') return stress(options, world);
   if (options.mode === 'determinism') return determinism(options, world);
+  if (options.mode === 'speed') return speed(options, world, args.includes('--keep'), args.includes('--strict'));
   return soak(options, world);
 }

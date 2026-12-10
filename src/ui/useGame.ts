@@ -4,6 +4,7 @@ import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
 import { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_RULES, RESEARCH_RULES, RULES, TERRAIN_RULES, buildLand, newGameState as newState, type Scenario } from '../game/setup';
 import {
   GameSession,
+  readSaveStamp,
   buildLandData,
   createInitialState,
   grantStartingResearch,
@@ -32,6 +33,10 @@ import {
   type WorldMap,
 } from '../sim';
 
+import { SAVE_STAMP } from '../game/version';
+import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
+import { t } from './lang/en';
+
 const SAVE_KEY = 'frontwar.save';
 /** The Charts history is saved beside the game, not inside it, so it never changes the save format. */
 const STATS_KEY = 'frontwar.stats';
@@ -40,6 +45,18 @@ const PLAYER_KEY = 'frontwar.player';
 const FILE_FORMAT = 'frontwar-save';
 
 export { SPEED_HOURS_PER_SECOND };
+
+/**
+ * What the player should know about where a save came from: made by another version of the game,
+ * or played under other rules (a mod, say). '' when it matches this game, or carries no stamp.
+ */
+export function saveNote(text: string): string {
+  const stamp = readSaveStamp(text);
+  if (!stamp) return '';
+  if (stamp.game !== SAVE_STAMP.game) return t('saves.otherVersion', { version: stamp.game, now: SAVE_STAMP.game });
+  if (stamp.rules !== SAVE_STAMP.rules) return t('saves.otherRules');
+  return '';
+}
 
 /**
  * Where the multiplayer server is. The game served by the server itself (npm run host) talks to
@@ -84,19 +101,35 @@ export function useGame() {
     };
   }, []);
 
+  /** True while this machine cannot keep up with the chosen speed: the game then runs as fast as it can instead. */
+  const [lagging, setLagging] = useState(false);
   useEffect(() => {
     const hoursPerSecond = SPEED_HOURS_PER_SECOND[speed] ?? 0;
-    if (hoursPerSecond === 0) return;
+    if (hoursPerSecond === 0) {
+      setLagging(false);
+      return;
+    }
     const framesPerSecond = 20;
+    // At most this much of each frame goes to the game, so the map and buttons never freeze.
+    const budgetMs = 35;
     let carry = 0;
+    let behind = 0;
     const timer = setInterval(() => {
       carry += hoursPerSecond / framesPerSecond;
       const whole = Math.floor(carry);
-      if (whole > 0) {
-        carry -= whole;
-        sessionRef.current!.advance(whole);
-        redraw();
+      if (whole <= 0) return;
+      const started = performance.now();
+      let done = 0;
+      while (done < whole && performance.now() - started < budgetMs) {
+        const step = Math.min(6, whole - done);
+        sessionRef.current!.advance(step);
+        done += step;
       }
+      // Hours this frame had no time for are let go rather than piled up, so the clock never races to catch up.
+      carry -= whole;
+      behind = done < whole ? Math.min(framesPerSecond, behind + 1) : Math.max(0, behind - 1);
+      setLagging(behind >= framesPerSecond / 2);
+      redraw();
     }, 1000 / framesPerSecond);
     return () => clearInterval(timer);
   }, [speed]);
@@ -143,15 +176,36 @@ export function useGame() {
     netRef.current?.start(sessionRef.current!);
   }, []);
 
-  const save = useCallback(() => {
+  /**
+   * Saves the game into the save library (and the simple browser storage, as a fallback for
+   * Continue). Autosaves roll over; manual saves stay until deleted. False when nothing was kept.
+   */
+  const save = useCallback(async (kind: SaveKind = 'manual', name = ''): Promise<boolean> => {
     const session = netRef.current?.session ?? sessionRef.current!;
-    localStorage.setItem(SAVE_KEY, saveGame(session.state));
-    localStorage.setItem(STATS_KEY, JSON.stringify(session.stats));
-    localStorage.setItem(PLAYER_KEY, playerRef.current);
+    const text = saveGame(session.state, SAVE_STAMP);
+    let kept = false;
+    try {
+      localStorage.setItem(SAVE_KEY, text);
+      localStorage.setItem(STATS_KEY, JSON.stringify(session.stats));
+      localStorage.setItem(PLAYER_KEY, playerRef.current);
+      kept = true;
+    } catch {
+      // Simple storage holds a few megabytes only; a big game goes to the library alone.
+    }
+    try {
+      // The time of saving is this computer's clock, kept beside the save and never inside the game.
+      await putSave({ kind, name, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats });
+      kept = true;
+    } catch {
+      // No database in this browser (private browsing in some browsers): the simple storage has it.
+    }
+    return kept;
   }, []);
 
   /** Puts a saved game on the screen. `stats` is its chart history, if it came with one. */
+  const noteRef = useRef('');
   const open = useCallback((text: string, stats: unknown): void => {
+    noteRef.current = saveNote(text);
     sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
     // Only history that ends where the save does belongs to it. Anything else is dropped; the charts start again from the loaded date.
     if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
@@ -162,9 +216,20 @@ export function useGame() {
     redraw();
   }, []);
 
-  const load = useCallback((): boolean => {
+  /** Opens the newest save (from the library, else the simple browser storage). Returns the country it was played as, or null when there is none. */
+  const load = useCallback(async (id?: string): Promise<string | null> => {
+    try {
+      const entry = await getSave(id ?? (await newestSave())?.id ?? '');
+      if (entry) {
+        open(entry.text, entry.stats);
+        return entry.country;
+      }
+    } catch {
+      // No library: fall back to the simple storage below.
+    }
+    if (id) return null;
     const text = localStorage.getItem(SAVE_KEY);
-    if (!text) return false;
+    if (!text) return null;
     let stats: unknown = null;
     try {
       stats = JSON.parse(localStorage.getItem(STATS_KEY) ?? 'null');
@@ -172,16 +237,25 @@ export function useGame() {
       // A damaged history is dropped.
     }
     open(text, stats);
-    return true;
+    return localStorage.getItem(PLAYER_KEY) ?? '';
   }, [open]);
 
-  /** The country of the game saved in this browser, or '' when there is no save. */
-  const savedPlayer = useCallback((): string => (localStorage.getItem(SAVE_KEY) ? localStorage.getItem(PLAYER_KEY) ?? 'DEU' : ''), []);
+  /** What to tell the player about the save just opened ('' for nothing). */
+  const lastLoadNote = useCallback(() => noteRef.current, []);
+
+  /** The country of the newest saved game, or '' when there is none. */
+  const [newest, setNewest] = useState<string | null>(null);
+  useEffect(() => {
+    newestSave()
+      .then((entry) => setNewest(entry ? entry.country || 'DEU' : null))
+      .catch(() => setNewest(null));
+  }, []);
+  const savedPlayer = useCallback((): string => newest ?? (localStorage.getItem(SAVE_KEY) ? localStorage.getItem(PLAYER_KEY) ?? 'DEU' : ''), [newest]);
 
   /** The game as the text of a save file, to keep or to send to a friend. */
   const exportSave = useCallback((): string => {
     const session = netRef.current?.session ?? sessionRef.current!;
-    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state), stats: session.stats });
+    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats });
   }, []);
 
   /** Opens the text of a save file. Returns the country it was played as, or null when it is not a FrontWar save. */
@@ -281,5 +355,5 @@ export function useGame() {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

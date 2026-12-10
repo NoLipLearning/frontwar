@@ -11,6 +11,8 @@ interface Props {
   /** Number of speeds, not counting pause. */
   speeds: number;
   onSpeed: (speed: number) => void;
+  /** True while this computer cannot keep up with the chosen speed. */
+  lagging?: boolean;
   playerName: string;
   playerColour: [number, number, number] | undefined;
   modes: MapMode[];
@@ -30,7 +32,7 @@ interface Props {
  * sound, and saving. The clock is the heart of a real-time-with-pause game, so it is the
  * largest thing here and always shows whether time is running.
  */
-export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew, online, extra }: Props) {
+export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew, online, extra }: Props) {
   const [time, date] = formatDate(dateFromHour(hour)).split(', ');
   const paused = speed === 0;
   return (
@@ -56,7 +58,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour,
           <div className="date" data-testid="date">{date}</div>
           <div className="clock-sub">
             <span className="clock-hour">{time}</span>
-            <span className="clock-state">{paused ? t('top.paused') : t('top.speed', { n: speed })}</span>
+            <span className="clock-state" title={lagging ? t('top.laggingHint') : undefined}>{paused ? t('top.paused') : lagging ? t('top.lagging', { n: speed }) : t('top.speed', { n: speed })}</span>
           </div>
         </div>
         <div className="speed" role="group" aria-label={t('top.speedGroup')}>
