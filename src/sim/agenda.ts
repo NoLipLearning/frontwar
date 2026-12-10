@@ -344,7 +344,10 @@ export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map
 
 function freeRoom(state: GameState, id: StateId): number {
   const s = state.states[id]!;
-  return s.slots - s.workshops - s.arsenals;
+  // Building sites already under way there keep their room, or they would finish with nowhere to stand.
+  let sites = 0;
+  for (const p of state.countries[s.owner]?.construction ?? []) if (p.state === id && (p.building === 'workshop' || p.building === 'arsenal')) sites += 1;
+  return s.slots - s.workshops - s.arsenals - sites;
 }
 
 /** States of a country, best first for the given fallback. Ties go by state ID. */
