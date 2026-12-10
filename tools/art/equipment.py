@@ -47,12 +47,29 @@ SHEET_ORDER = ['infantry-kit-1', 'infantry-kit-2', 'infantry-kit-3', 'artillery'
 
 
 def build_sheet(out):
-    from PIL import Image
     names = [n for n in SHEET_ORDER if os.path.exists(os.path.join(out, f'eq-{n}.png'))]
     cols = 4
     rows = (len(names) + cols - 1) // cols
     pad = 16
-    sheet = Image.new('RGBA', (cols * (L.W + pad) + pad, rows * (L.H + pad) + pad), (0xE9, 0xDF, 0xC7, 255))
+    size = (cols * (L.W + pad) + pad, rows * (L.H + pad) + pad)
+    paper = (0xE9, 0xDF, 0xC7)
+    try:
+        from PIL import Image
+    except ImportError:  # Blender's own Python has no Pillow
+        import numpy as np
+        sheet = np.ones((size[1], size[0], 4), dtype=np.float32)
+        sheet[..., :3] = np.array(paper, dtype=np.float32) / 255
+        for i, n in enumerate(names):
+            im = L.load_rgba(os.path.join(out, f'eq-{n}.png'))
+            x = pad + (i % cols) * (L.W + pad)
+            y = pad + (i // cols) * (L.H + pad)
+            h, w = im.shape[:2]
+            al = im[..., 3:4]
+            cell = sheet[y:y + h, x:x + w, :3]
+            sheet[y:y + h, x:x + w, :3] = im[..., :3] * al + cell * (1 - al)
+        L.save_rgba(sheet, os.path.join(out, '_sheet.png'))
+        return
+    sheet = Image.new('RGBA', size, paper + (255,))
     for i, n in enumerate(names):
         im = Image.open(os.path.join(out, f'eq-{n}.png')).convert('RGBA')
         x = pad + (i % cols) * (L.W + pad)

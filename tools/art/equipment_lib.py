@@ -711,16 +711,53 @@ def ground_shadow(z=0.0, size=200):
     return ob
 
 
+def load_rgba(path):
+    """Read a PNG through Blender as a float array (rows top to bottom, RGBA 0..1)."""
+    import numpy as np
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    bpy.data.images.remove(img)
+    return a.reshape(h, w, 4)[::-1]
+
+
+def save_rgba(arr, path):
+    """Write a float RGBA array (rows top to bottom) as a PNG through Blender."""
+    import numpy as np
+    h, w = arr.shape[:2]
+    img = bpy.data.images.new('out', w, h, alpha=True)
+    img.pixels.foreach_set(np.ascontiguousarray(arr[::-1], dtype=np.float32).ravel())
+    img.filepath_raw = path
+    img.file_format = 'PNG'
+    img.save()
+    bpy.data.images.remove(img)
+
+
 def render(path_raw, path_out=None):
-    from PIL import Image
     s = bpy.context.scene
     s.render.filepath = path_raw
     bpy.ops.render.render(write_still=True)
-    if path_out:
-        im = Image.open(path_raw).convert('RGBa')
-        im = im.resize((W, H), Image.LANCZOS).convert('RGBA')
-        os.makedirs(os.path.dirname(path_out), exist_ok=True)
-        im.save(path_out, optimize=True)
+    if not path_out:
+        return
+    os.makedirs(os.path.dirname(path_out), exist_ok=True)
+    try:
+        from PIL import Image
+    except ImportError:  # Blender's own Python has no Pillow: box-average in numpy
+        a = load_rgba(path_raw)
+        h, w = a.shape[:2]
+        k = max(1, w // W)
+        a = a[:H * k, :W * k]
+        rgb = a[..., :3] * a[..., 3:4]
+        rgb = rgb.reshape(H, k, W, k, 3).mean(axis=(1, 3))
+        al = a[..., 3].reshape(H, k, W, k).mean(axis=(1, 3))
+        out = rgb / (al[..., None] + 1e-6)
+        import numpy as np
+        save_rgba(np.concatenate([out.clip(0, 1), al[..., None]], axis=2), path_out)
+        return
+    im = Image.open(path_raw).convert('RGBa')
+    im = im.resize((W, H), Image.LANCZOS).convert('RGBA')
+    im.save(path_out, optimize=True)
 
 
 def stretch_z(f):
