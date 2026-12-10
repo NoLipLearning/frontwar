@@ -65,8 +65,7 @@ describe('encyclopaedia', () => {
 
   it('briefs every country that has its own Agenda tree', () => {
     const trees = Object.keys((read('data/agendas/index.json') as { countries: Record<string, string> }).countries);
-    // Rebels (IDs ending _R) only appear in a civil war and are always played by the computer.
-    for (const id of trees.filter((c) => !c.endsWith('_R'))) {
+    for (const id of trees) {
       expect(BRIEFINGS[id], id).toBeDefined();
       expect(BRIEFINGS[id]!.moves.length, id).toBe(3);
     }
