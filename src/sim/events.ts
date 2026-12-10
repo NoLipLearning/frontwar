@@ -134,6 +134,9 @@ export interface EventsState {
   decisions: Record<string, number>;
 }
 
+/** Days to answer a demand when the game has no events data. */
+const DEFAULT_ANSWER_DAYS = 30;
+
 const empty = (): EventsState => ({ pending: [], done: [], decisions: {} });
 
 /** Hours from 1 January 1936 to the start of a YYYY-MM-DD day. Whole numbers only. */
@@ -221,19 +224,22 @@ export function computerAnswer(state: GameState, land: LandData | undefined, wai
 /** Once a day: fire events whose time has come, and answer for anyone who has let one wait too long. */
 export function dailyEvents(state: GameState, land: LandData, rules?: EconomyRules): void {
   const data = land.events;
-  if (!data) return;
+  // Demands are made during play, so they are answered even in a game without the events data.
+  if (!data && !state.events?.pending.length) return;
   const record = (state.events ??= empty());
-  const answered = new Set(record.done.map((d) => d.slice(0, d.lastIndexOf(':'))));
-  const waiting = new Set(record.pending.map((p) => p.event));
-  for (const rule of data.events) {
-    if (answered.has(rule.id) || waiting.has(rule.id)) continue;
-    if (state.hour < hourOfDate(rule.date) || !ready(state, rule)) continue;
-    record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
+  if (data) {
+    const answered = new Set(record.done.map((d) => d.slice(0, d.lastIndexOf(':'))));
+    const waiting = new Set(record.pending.map((p) => p.event));
+    for (const rule of data.events) {
+      if (answered.has(rule.id) || waiting.has(rule.id)) continue;
+      if (state.hour < hourOfDate(rule.date) || !ready(state, rule)) continue;
+      record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
+    }
   }
-  const late = state.hour - data.answerDays * HOURS_PER_DAY;
+  const late = state.hour - (data?.answerDays ?? DEFAULT_ANSWER_DAYS) * HOURS_PER_DAY;
   for (const w of [...record.pending]) {
     if (w.hour > late) continue;
-    if (w.from === undefined && !data.events.some((e) => e.id === w.event)) {
+    if (w.from === undefined && !data?.events.some((e) => e.id === w.event)) {
       record.pending = record.pending.filter((p) => p !== w);
       continue;
     }

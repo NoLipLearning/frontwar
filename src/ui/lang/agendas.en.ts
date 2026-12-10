@@ -49,6 +49,11 @@ export const agendaEn: Record<string, string> = {
   'check.ownedBy': '{country} owns {state}',
   'check.fromYear': 'from {year}',
   'check.workshopsAtLeast': 'at least {count} Workshops',
+  'check.atWarWith': 'at war with {country}',
+  'check.allied': 'in the same faction as {country}',
+  'check.noFaction': 'in no faction',
+  'check.alarmAtLeast': 'world Alarm at least {n}%',
+  'check.ideology': 'a government of {list}',
 
   // Effects
   'effect.mandate': '{sign}{n} Mandate',

@@ -46,7 +46,17 @@ export type AgendaCheck =
   | { type: 'owns'; state: StateId }
   | { type: 'ownedBy'; state: StateId; country: CountryId }
   | { type: 'fromYear'; year: number }
-  | { type: 'workshopsAtLeast'; count: number };
+  | { type: 'workshopsAtLeast'; count: number }
+  /** At war with this country. */
+  | { type: 'atWarWith'; country: CountryId }
+  /** In the same faction as this country. */
+  | { type: 'allied'; country: CountryId }
+  /** In no faction at all. */
+  | { type: 'noFaction' }
+  /** World Alarm at least this, in thousandths. */
+  | { type: 'alarmAtLeast'; milli: number }
+  /** The government has one of these ideologies. */
+  | { type: 'ideology'; ideologies: string[] };
 
 /** Where buildings or raw materials go. Named states first, in the order given, then the fallback. */
 export interface Placement {
@@ -203,6 +213,16 @@ export function checkHolds(state: GameState, country: CountryId, check: AgendaCh
       for (const id in state.states) if (state.states[id]!.owner === country) n += state.states[id]!.workshops;
       return n >= check.count;
     }
+    case 'atWarWith':
+      return state.wars.includes(country < check.country ? `${country}|${check.country}` : `${check.country}|${country}`);
+    case 'allied':
+      return Object.values(state.diplomacy?.factions ?? {}).some((f) => f.members.includes(country) && f.members.includes(check.country));
+    case 'noFaction':
+      return !Object.values(state.diplomacy?.factions ?? {}).some((f) => f.members.includes(country));
+    case 'alarmAtLeast':
+      return (state.diplomacy?.alarmMilli ?? 0) >= check.milli;
+    case 'ideology':
+      return check.ideologies.includes(state.politics[country]?.ideology ?? '');
   }
 }
 

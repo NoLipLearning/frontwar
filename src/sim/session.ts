@@ -236,7 +236,7 @@ export class GameSession {
         }
       }
       // The computer answers events put to it with what happened in history.
-      if (this.land?.events && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
+      if (this.land && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
         for (const waiting of [...this.state.events.pending]) {
           if (!this.aiCountries.includes(waiting.country)) continue;
           if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: computerAnswer(this.state, this.land, waiting) }, this.aiSeq++);

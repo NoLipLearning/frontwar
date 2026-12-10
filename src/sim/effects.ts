@@ -352,7 +352,7 @@ export function makeDemand(state: GameState, from: CountryId, states: StateId[])
 /**
  * Would the computer give in to a demand? Only when the demander and its friends are more than
  * twice as strong on the map as the country asked and everyone who has promised to defend it,
- * and the land asked for is no more than half of what it owns.
+ * and the land asked for is no more than half of what it owns; more than that only against five to one.
  */
 export function wouldYield(state: GameState, asked: CountryId, from: CountryId, states: StateId[]): boolean {
   const formations: Record<CountryId, number> = {};
@@ -367,5 +367,6 @@ export function wouldYield(state: GameState, asked: CountryId, from: CountryId, 
   const threat = side(from, []);
   let owned = 0;
   for (const id in state.states) if (state.states[id]!.owner === asked) owned += 1;
-  return threat > defence * 2 && states.length * 2 <= owned;
+  // More than half its land, or all of it, it gives up only to crushing odds, as Austria did in 1938.
+  return states.length * 2 <= owned ? threat > defence * 2 : threat > defence * 5;
 }

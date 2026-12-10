@@ -63,6 +63,9 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
       case 'ownedBy': return at('check.ownedBy', { state: stateName(c.state), country: countryName(c.country) });
       case 'fromYear': return at('check.fromYear', { year: c.year });
       case 'workshopsAtLeast': return at('check.workshopsAtLeast', { count: c.count });
+      case 'atWarWith': case 'allied': return at(`check.${c.type}`, { country: countryName(c.country) });
+      case 'alarmAtLeast': return at('check.alarmAtLeast', { n: c.milli / 10 });
+      case 'ideology': return at('check.ideology', { list: c.ideologies.map((i) => at(`ideology.${i}`)).join(' or ') });
       default: return at(`check.${c.type}`);
     }
   };
