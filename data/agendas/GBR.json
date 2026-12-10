@@ -1,0 +1,709 @@
+{
+ "id": "GBR",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "gbr_special_areas",
+   "x": 0,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "states": [
+      "GBR-005",
+      "GBR-004"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 1,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gbr_shadow_factories",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_special_areas"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_shadow_scheme",
+     "days": 0
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "gbr_national_grid",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_special_areas"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_national_grid",
+     "days": 0
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "gbr_ministry_supply",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_shadow_factories"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 300
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gbr_imperial_resources",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_national_grid"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 30
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "gbr_war_economy",
+   "x": 0,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_ministry_supply"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_total_effort",
+     "days": 0
+    }
+   ],
+   "ai": 60
+  },
+  {
+   "id": "gbr_home_front",
+   "x": 1,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_imperial_resources"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_home_front",
+     "days": 0
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gbr_air_expansion",
+   "x": 2,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 60
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gbr_radar_chain",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_air_expansion"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "radar",
+     "count": 2,
+     "states": [
+      "GBR-007",
+      "GBR-006"
+     ]
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "gbr_fighter_command",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_air_expansion"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 200
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "gbr_air_defence",
+   "x": 2,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_radar_chain"
+    ],
+    [
+     "gbr_fighter_command"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_air_defence",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "antiAir",
+     "count": 2,
+     "states": [
+      "GBR-007",
+      "GBR-003"
+     ]
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "gbr_bomber_command",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_fighter_command"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 120
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "gbr_naval_rearmament",
+   "x": 4,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "GBR-009",
+      "GBR-006"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gbr_convoy_system",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_naval_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 40
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "gbr_coast_defences",
+   "x": 4,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_convoy_system"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 2,
+     "states": [
+      "GBR-007",
+      "GBR-002"
+     ]
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "gbr_mechanise_cavalry",
+   "x": 5,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 150
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "gbr_territorials",
+   "x": 5,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_mechanise_cavalry"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 4000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gbr_expeditionary_force",
+   "x": 5,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_territorials"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_field_force",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 300
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "gbr_home_guard",
+   "x": 5,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_expeditionary_force"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_home_guard",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2000
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "gbr_appeasement",
+   "x": 6,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "gbr_stand_firm"
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": -50
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_peace_dividend",
+     "days": 730
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gbr_stand_firm",
+   "x": 8,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "gbr_appeasement"
+   ],
+   "effects": [
+    {
+     "type": "warSupport",
+     "milli": 100
+    },
+    {
+     "type": "stability",
+     "milli": -30
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "gbr_rearm_at_speed",
+   "x": 8,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_stand_firm"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_early_rearmament",
+     "days": 0
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "gbr_continental_pledge",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_rearm_at_speed"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "gbr_guarantees",
+   "x": 6,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_appeasement"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "warSupport",
+     "milli": 100
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gbr_national_service",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_appeasement",
+     "gbr_stand_firm"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 42
+  },
+  {
+   "id": "gbr_empire_air_training",
+   "x": 6,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_guarantees"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 150
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 80
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "gbr_war_cabinet",
+   "x": 7,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_guarantees",
+     "gbr_rearm_at_speed"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_coalition",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 100
+    }
+   ],
+   "ai": 55
+  },
+  {
+   "id": "gbr_fight_on",
+   "x": 7,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_war_cabinet"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warSupport",
+     "milli": 150
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_defiance",
+     "days": 0
+    }
+   ],
+   "ai": 50
+  }
+ ]
+}

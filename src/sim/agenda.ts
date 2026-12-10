@@ -63,6 +63,9 @@ export type AgendaEffect =
   | ({ type: 'resource'; resource: ResourceId; amount: number } & Placement)
   | { type: 'equipment'; equipment: EquipmentId; amount: number }
   | { type: 'convoys'; amount: number }
+  /** The country's own stability or war support moves for good, in thousandths (50 = 5 points). */
+  | { type: 'stability'; milli: number }
+  | { type: 'warSupport'; milli: number }
   /** Starts a Condition. `days` 0 means it lasts until removed. */
   | { type: 'condition'; condition: string; days: number }
   | { type: 'endCondition'; condition: string }
@@ -100,7 +103,8 @@ export interface AgendaBook {
   countries: Record<CountryId, string>;
   trees: Record<string, AgendaTree>;
   conditions: Record<string, Modifiers>;
-  rules: { maxQueue: number; maxConditions: number };
+  /** `maxLevels`: the most of each levelled building a state can hold, from the economy rules. Absent means 5. */
+  rules: { maxQueue: number; maxConditions: number; maxLevels?: Partial<Record<Building, number>> };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -340,7 +344,10 @@ export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map
 
 function freeRoom(state: GameState, id: StateId): number {
   const s = state.states[id]!;
-  return s.slots - s.workshops - s.arsenals;
+  // Building sites already under way there keep their room, or they would finish with nowhere to stand.
+  let sites = 0;
+  for (const p of state.countries[s.owner]?.construction ?? []) if (p.state === id && (p.building === 'workshop' || p.building === 'arsenal')) sites += 1;
+  return s.slots - s.workshops - s.arsenals - sites;
 }
 
 /** States of a country, best first for the given fallback. Ties go by state ID. */
@@ -370,6 +377,15 @@ function capitalStateOf(state: GameState, map: AgendaMap | undefined, country: C
   return capital > 0 ? map?.state[capital] : undefined;
 }
 
+/** Buildings counted in levels on the state, and the field that holds them. */
+const LEVELLED: Partial<Record<Building, 'forts' | 'antiAir' | 'coastalForts' | 'radar' | 'refineries'>> = {
+  fort: 'forts',
+  antiAir: 'antiAir',
+  coastalFort: 'coastalForts',
+  radar: 'radar',
+  refinery: 'refineries',
+};
+
 function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefined, country: CountryId, effect: AgendaEffect, day: number): void {
   const c = state.countries[country]!;
   switch (effect.type) {
@@ -387,10 +403,23 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
         }
         break;
       }
+      const levelled = LEVELLED[effect.building];
+      if (levelled) {
+        // Forts, radar and the like: one level at a time, named states first, never past the most a state can hold.
+        const cap = book.rules.maxLevels?.[effect.building] || 5;
+        while (left > 0) {
+          const target = placeStates(state, map, country, effect, (s) => (state.states[s]![levelled] ?? 0) < cap)[0];
+          if (!target) break;
+          state.states[target]![levelled] = (state.states[target]![levelled] ?? 0) + 1;
+          left -= 1;
+        }
+        break;
+      }
       while (left > 0) {
         const target = placeStates(state, map, country, effect, (s) => freeRoom(state, s) > 0)[0];
         if (!target) break;
         if (effect.building === 'workshop') state.states[target]!.workshops += 1;
+        else if (effect.building === 'shipyard') state.states[target]!.shipyards = (state.states[target]!.shipyards ?? 0) + 1;
         else state.states[target]!.arsenals += 1;
         left -= 1;
       }
@@ -416,6 +445,16 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
     case 'convoys':
       c.convoys = Math.max(0, c.convoys + effect.amount);
       break;
+    case 'stability': {
+      const p = state.politics[country];
+      if (p) p.stabilityBaseMilli = Math.min(MILLI, Math.max(0, p.stabilityBaseMilli + effect.milli));
+      break;
+    }
+    case 'warSupport': {
+      const p = state.politics[country];
+      if (p) p.warSupportBaseMilli = Math.min(MILLI, Math.max(0, p.warSupportBaseMilli + effect.milli));
+      break;
+    }
     case 'condition': {
       const agenda = ensureAgenda(state, country);
       const modifiers = book.conditions[effect.condition];
@@ -509,8 +548,9 @@ export function planAgendaPick(state: GameState, book: AgendaBook | undefined, c
 // Loading and checking the data
 
 /** Puts the book together from data/agendas/index.json and the tree files. */
-export function assembleAgendaBook(index: Omit<AgendaBook, 'trees'>, trees: ReadonlyArray<AgendaTree>): AgendaBook {
+export function assembleAgendaBook(index: Omit<AgendaBook, 'trees'>, trees: ReadonlyArray<AgendaTree>, maxLevels?: Partial<Record<Building, number>>): AgendaBook {
   const book: AgendaBook = { countries: { ...index.countries }, conditions: { ...index.conditions }, rules: { ...index.rules }, trees: {} };
+  if (maxLevels) book.rules.maxLevels = { ...maxLevels };
   for (const tree of trees) book.trees[tree.id] = tree;
   return book;
 }
