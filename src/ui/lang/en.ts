@@ -2,7 +2,7 @@
 export const en = {
   'app.pause': 'Pause',
   'app.pauseHint': 'Pause (Space)',
-  'app.speedHint': 'Speed {n} (key {n})',
+  'app.speedHint': 'Speed {n} (key {n}): one game day takes {seconds} seconds',
   'app.save': 'Save',
   'app.load': 'Load',
   'app.newGame': 'New game',
@@ -651,7 +651,7 @@ export const en = {
   'economy.title': 'Economy',
   'economy.playAs': 'Playing as',
   'economy.watch': 'Watch: let the computer play this country too',
-  'economy.watchWhy': 'Every country is played by the computer and you only watch. Pick any country above to look at its screens. Set the clock to its fastest speed, or open the Console and type a run command, to see years go by.',
+  'economy.watchWhy': 'Every country is played by the computer and you only watch. Pick any country above to look at its screens. The clock runs at a playing pace, a game day a second at its fastest. To see years go by, open the Console and type a run command.',
   'economy.workshops': 'Workshops',
   'economy.workshopsWhy': 'Every Workshop in every state your country holds.',
   'economy.civilianNeeds': 'Serving civilian needs',
