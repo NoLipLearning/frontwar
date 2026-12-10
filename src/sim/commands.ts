@@ -13,6 +13,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, 
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
+import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
@@ -110,6 +111,7 @@ export type Command =
   | WartimeCommand
   /** Non-aggression treaties: offer, answer, break. See treaties.ts. */
   | TreatyCommand
+  | StrategyCommand
   /** Choose how occupied land is ruled (peace rules, `occupation.laws`). */
   | { type: 'occupation.setLaw'; country: CountryId; law: string }
   /*
@@ -153,6 +155,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (isFormationCommand(command)) return validateFormationCommand(state, command, land);
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
   if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
+  if (isStrategyCommand(command)) return validateStrategyCommand(state, command);
   if (command.type === 'occupation.setLaw') {
     if (!land?.peace?.occupation.laws?.[command.law]) return { ok: false, reason: 'Unknown occupation law' };
     if (occupationLawOf(land.peace, country) === command.law) return { ok: false, reason: 'That law is already in force' };
@@ -516,6 +519,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isTreatyCommand(command)) {
     applyTreatyCommand(state, rules.politics!, command);
+    return { ok: true };
+  }
+  if (isStrategyCommand(command)) {
+    applyStrategyCommand(state, command);
     return { ok: true };
   }
   if (command.type === 'occupation.setLaw') {

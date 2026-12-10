@@ -1,0 +1,51 @@
+{
+ "note": "Japan: carriers and naval air power, an army tied down in China. Rivals China first, the Soviet Union, then America and Britain. The neutrality treaty with Moscow of April 1941.",
+ "production": {
+  "peace": {
+   "infantry_kit": 45,
+   "artillery": 12,
+   "support_kit": 8,
+   "light_tank": 5,
+   "fighter": 15,
+   "bomber": 10,
+   "close_support": 5
+  },
+  "war": {
+   "infantry_kit": 48,
+   "artillery": 12,
+   "support_kit": 8,
+   "light_tank": 4,
+   "fighter": 15,
+   "bomber": 8,
+   "close_support": 5
+  }
+ },
+ "ships": {
+  "carrier": 2,
+  "destroyer": 3,
+  "heavy_cruiser": 1,
+  "submarine": 2,
+  "battleship": 1
+ },
+ "minConvoys": 60,
+ "arsenalShareMilli": {
+  "build": 400,
+  "prepare": 650,
+  "war": 800,
+  "defend": 850
+ },
+ "prepareAtAlarmMilli": 300,
+ "attitudes": {
+  "CHN": -60,
+  "SUN": -50,
+  "USA": -40,
+  "GBR": -30,
+  "DEU": 30
+ },
+ "treaties": [
+  {
+   "with": "SUN",
+   "from": "1941-04-01"
+  }
+ ]
+}

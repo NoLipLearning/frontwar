@@ -13,6 +13,7 @@ import politicsJson from '../../data/rules/politics.json';
 import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import { AGENDAS } from './agendaBook';
 import { activeMods, applyMods, type BookId, type Mod } from './mods';
+import { STRATEGIES } from './strategyBook';
 import {
   buildLandData,
   createInitialState,
@@ -59,6 +60,7 @@ export const BASE_BOOKS: Record<BookId, unknown> = {
   politics: politicsJson,
   'diplomacy-ai': diplomacyAiJson,
   agendas: AGENDAS,
+  strategy: STRATEGIES,
 };
 
 /** The rule books played with: the game's own with the mods that are on laid over them (none outside a browser). */
@@ -72,7 +74,7 @@ export const MOD_TEXT: Record<string, string> = MODDED.text;
 export const RESEARCH_RULES = book<ResearchRules>('research');
 export const POLITICS_RULES = { ...book<object>('politics'), ai: book<unknown>('diplomacy-ai') } as unknown as PoliticsRules;
 /** Economy rules, with research, politics, people and the Agendas attached so the simulation can find them. */
-export const RULES: EconomyRules = { ...book<EconomyRules>('economy'), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: book<EconomyRules['agendas']>('agendas'), population: book<PopulationRules>('population'), difficulty: book<DifficultyRules>('difficulty') };
+export const RULES: EconomyRules = { ...book<EconomyRules>('economy'), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: book<EconomyRules['agendas']>('agendas'), strategy: book<EconomyRules['strategy']>('strategy'), population: book<PopulationRules>('population'), difficulty: book<DifficultyRules>('difficulty') };
 export const LAND_RULES = book<LandRules>('land');
 export const NAVY_RULES = book<NavyRules>('navy');
 export const AIR_RULES = book<AirRules>('air');

@@ -29,7 +29,7 @@
  */
 
 /** Rule books a mod may change, by the name used in `changes`. */
-export const BOOKS = ['economy', 'air', 'intel', 'land', 'events', 'population', 'difficulty', 'navy', 'research', 'peace', 'terrain', 'politics', 'diplomacy-ai', 'agendas'] as const;
+export const BOOKS = ['economy', 'air', 'intel', 'land', 'events', 'population', 'difficulty', 'navy', 'research', 'peace', 'terrain', 'politics', 'diplomacy-ai', 'agendas', 'strategy'] as const;
 export type BookId = (typeof BOOKS)[number];
 
 export interface Mod {

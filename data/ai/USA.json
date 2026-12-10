@@ -1,0 +1,45 @@
+{
+ "note": "United States: neutral and barely armed until 1940, then the arsenal of democracy: aircraft, trucks, carriers and merchant ships.",
+ "production": {
+  "peace": {
+   "infantry_kit": 35,
+   "artillery": 10,
+   "support_kit": 8,
+   "motor_transport": 10,
+   "light_tank": 8,
+   "fighter": 15,
+   "bomber": 14
+  },
+  "war": {
+   "infantry_kit": 32,
+   "artillery": 10,
+   "support_kit": 8,
+   "motor_transport": 12,
+   "light_tank": 10,
+   "fighter": 14,
+   "bomber": 14
+  }
+ },
+ "ships": {
+  "carrier": 2,
+  "destroyer": 3,
+  "battleship": 1,
+  "heavy_cruiser": 1,
+  "submarine": 2,
+  "convoy": 2
+ },
+ "minConvoys": 100,
+ "arsenalShareMilli": {
+  "build": 100,
+  "prepare": 400,
+  "war": 700,
+  "defend": 800
+ },
+ "prepareAtAlarmMilli": 650,
+ "attitudes": {
+  "JPN": -50,
+  "DEU": -40,
+  "GBR": 50
+ },
+ "treaties": []
+}

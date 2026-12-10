@@ -313,7 +313,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
 }
 
 /** Answers to treaty offers waiting for this country. Run daily, like faction answers. */
-export function planTreatyAnswers(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
+export function planTreatyAnswers(state: GameState, rules: PoliticsRules, country: CountryId, seeks: (from: CountryId) => boolean = () => false): Command[] {
   const offers = (state.diplomacy.treatyOffers ?? []).filter((o) => o.to === country);
   if (offers.length === 0) return [];
   const armies = armySizes(state);
@@ -321,5 +321,6 @@ export function planTreatyAnswers(state: GameState, rules: PoliticsRules, countr
   // It will not tie its hands towards a country it means to attack, now or later.
   const wants = (target: CountryId) =>
     hasWarGoal(state, country, target) || isJustifying(state, country, target) || (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore));
-  return offers.map((o) => ({ type: 'treaty.answer', country, from: o.from, accept: wouldSignTreaty(state, country, o.from, armies, wants) }) as Command);
+  // A treaty its own strategy seeks is signed whatever the odds, unless it means to attack.
+  return offers.map((o) => ({ type: 'treaty.answer', country, from: o.from, accept: (seeks(o.from) && !wants(o.from)) || wouldSignTreaty(state, country, o.from, armies, wants) }) as Command);
 }
