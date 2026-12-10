@@ -1,0 +1,47 @@
+{
+ "note": "United Kingdom: rearmament late and in the air first (fighters and bombers), a large navy and merchant fleet, a small mechanised army.",
+ "production": {
+  "peace": {
+   "infantry_kit": 35,
+   "artillery": 12,
+   "support_kit": 8,
+   "motor_transport": 8,
+   "light_tank": 7,
+   "fighter": 18,
+   "bomber": 12
+  },
+  "war": {
+   "infantry_kit": 36,
+   "artillery": 12,
+   "support_kit": 8,
+   "motor_transport": 8,
+   "light_tank": 8,
+   "fighter": 16,
+   "bomber": 12
+  }
+ },
+ "ships": {
+  "destroyer": 3,
+  "convoy": 2,
+  "carrier": 1,
+  "light_cruiser": 2,
+  "battleship": 1,
+  "submarine": 1
+ },
+ "minConvoys": 150,
+ "arsenalShareMilli": {
+  "build": 150,
+  "prepare": 500,
+  "war": 750,
+  "defend": 850
+ },
+ "prepareAtAlarmMilli": 450,
+ "attitudes": {
+  "DEU": -60,
+  "ITA": -30,
+  "JPN": -30,
+  "FRA": 60,
+  "USA": 50
+ },
+ "treaties": []
+}

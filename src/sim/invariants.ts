@@ -146,6 +146,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   if (land?.air?.atomic && state.atomicStrikes.length > land.air.atomic.maxRecord) alarm('unbounded', `the record of atomic strikes has ${state.atomicStrikes.length} entries`);
   if (state.conferences.length > 50) alarm('unbounded', `${state.conferences.length} peace conferences are open at once`);
   if (state.diplomacy.offers.length > 500) alarm('unbounded', `${state.diplomacy.offers.length} diplomatic offers are waiting`);
+  for (const id of Object.keys(state.strategy ?? {})) if (!state.countries[id]) alarm('unbounded', `the computer keeps a plan for ${id}, which is gone`);
   if ((state.diplomacy.treatyOffers?.length ?? 0) > 500) alarm('unbounded', `${state.diplomacy.treatyOffers!.length} treaty offers are waiting`);
   for (const [key, until] of Object.entries(state.diplomacy.treaties ?? {})) {
     const [a, b] = key.split('|');

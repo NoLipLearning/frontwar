@@ -12,6 +12,7 @@ import terrainJson from '../../data/rules/terrain.json';
 import politicsJson from '../../data/rules/politics.json';
 import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import { AGENDAS } from './agendaBook';
+import { STRATEGIES } from './strategyBook';
 import {
   buildLandData,
   createInitialState,
@@ -45,7 +46,7 @@ import {
 export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
 export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
 /** Economy rules, with research, politics, people and the Agendas attached so the simulation can find them. */
-export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS, population: populationJson as unknown as PopulationRules, difficulty: difficultyJson as unknown as DifficultyRules };
+export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS, strategy: STRATEGIES, population: populationJson as unknown as PopulationRules, difficulty: difficultyJson as unknown as DifficultyRules };
 export const LAND_RULES = landJson as unknown as LandRules;
 export const NAVY_RULES = navyJson as unknown as NavyRules;
 export const AIR_RULES = airJson as unknown as AirRules;

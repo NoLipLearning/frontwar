@@ -1,3 +1,4 @@
+import { arsenalSites, mixOrders, productionTargets, type Posture, type Strategy } from './strategy';
 import { checkAtomicStrike, checkMissileLaunch, withinKm } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
@@ -160,12 +161,16 @@ const ATOMIC_ARSENAL_SHARE_MILLI = 100;
  * - A country that has researched a weapon needing research (the atomic bomb) and has the industry
  *   to spare moves a tenth of its first line's Arsenals onto making it.
  */
-export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state), rules?: EconomyRules, needs?: Record<string, number>): Command[] {
+export function planEconomyOrders(state: GameState, country: CountryId, arsenals: Record<CountryId, number> = arsenalTotals(state), rules?: EconomyRules, needs?: Record<string, number>, plan?: { strategy: Strategy; posture: Posture }): Command[] {
   const own = state.countries[country];
   const total = arsenals[country] ?? 0;
   if (!own || total === 0) return [];
   const commands: Command[] = [];
-  if (own.production.length === 0) {
+  if (plan && rules) {
+    // With a strategy file, the lines follow its share for the posture in force (src/sim/strategy.ts).
+    const allowed = (id: string) => { const rule = rules.equipment[id]; return !!rule && (!rule.requires || own.research.done.includes(rule.requires)); };
+    return mixOrders(state, country, productionTargets(plan.strategy, plan.posture, total, allowed), total, rules.maxProductionLines);
+  } else if (own.production.length === 0) {
     const artillery = Math.floor((total * 25) / 100), support = Math.floor((total * 10) / 100);
     const lines: Array<[string, number]> = [['infantry_kit', total - artillery - support], ['artillery', artillery], ['support_kit', support]];
     for (const [equipment, count] of lines) {
@@ -212,7 +217,7 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
 const AI_SPECIAL_MIN_WORKSHOPS = 25;
 const AI_OIL_RESERVE_TONNES = 200_000;
 
-export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData } = {}): Command[] {
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData; plan?: { strategy: Strategy; posture: Posture } } = {}): Command[] {
   const own = state.countries[country];
   if (!own) return [];
   const ledger = economyLedger(state, rules, country, totals, round.traded);
@@ -247,9 +252,12 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
     }
   }
   const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
+  // With a strategy file, the posture in force sets how many of the new sites are Arsenals.
+  let arsenalsLeft = round.plan ? arsenalSites(state, country, round.plan.strategy, round.plan.posture, wanted) : 0;
   for (const id of mine) {
     while (wanted > 0 && slots.get(id)! > 0) {
-      commands.push({ type: 'construction.add', country, state: id, building });
+      const kind: Building = round.plan ? (arsenalsLeft-- > 0 ? 'arsenal' : 'workshop') : building;
+      commands.push({ type: 'construction.add', country, state: id, building: kind });
       slots.set(id, slots.get(id)! - 1);
       wanted--;
     }

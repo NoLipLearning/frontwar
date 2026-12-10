@@ -1,0 +1,66 @@
+{
+ "note": "Soviet Union: the five-year plans put heavy industry first; masses of infantry, guns and tanks; a coastal fleet of submarines. Non-aggression treaties with its western neighbours (signed 1932) and with Japan in 1941.",
+ "production": {
+  "peace": {
+   "infantry_kit": 50,
+   "artillery": 20,
+   "support_kit": 8,
+   "light_tank": 10,
+   "fighter": 8,
+   "close_support": 4
+  },
+  "war": {
+   "infantry_kit": 52,
+   "artillery": 20,
+   "support_kit": 8,
+   "light_tank": 10,
+   "fighter": 7,
+   "close_support": 3
+  }
+ },
+ "ships": {
+  "submarine": 3,
+  "destroyer": 2
+ },
+ "arsenalShareMilli": {
+  "build": 500,
+  "prepare": 700,
+  "war": 850,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 350,
+ "attitudes": {
+  "DEU": -70,
+  "JPN": -50,
+  "POL": -30,
+  "FIN": -20,
+  "GBR": -10
+ },
+ "treaties": [
+  {
+   "with": "POL",
+   "from": "1936-01-01"
+  },
+  {
+   "with": "FIN",
+   "from": "1936-01-01"
+  },
+  {
+   "with": "EST",
+   "from": "1936-01-01"
+  },
+  {
+   "with": "LVA",
+   "from": "1936-01-01"
+  },
+  {
+   "with": "LTU",
+   "from": "1936-01-01"
+  },
+  {
+   "with": "JPN",
+   "from": "1941-04-01"
+  }
+ ],
+ "decisionsPerMonth": 2
+}

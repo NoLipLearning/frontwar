@@ -1,3 +1,4 @@
+import type { StrategyBook } from './strategy';
 import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
 import { civilianNeedsFor, constructionBonusFor, type PoliticsRules } from './politics';
@@ -57,6 +58,8 @@ export interface EconomyRules {
   politics?: PoliticsRules;
   /** Agendas (national goal trees), from data/agendas. Not in economy.json: added when the game loads. */
   agendas?: AgendaBook;
+  /** The computer's strategy files (data/ai/). Without them the computer plays its old, plain way. */
+  strategy?: StrategyBook;
   /** Trade, shortages, shipyards and fuel (src/sim/trade.ts). Without them none of these apply. */
   trade?: TradeRules;
   /** Difficulty levels (data/rules/difficulty.json). Without them there is one difficulty. */

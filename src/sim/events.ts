@@ -1,6 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
 import type { Modifiers } from './agenda';
-import type { EconomyRules } from './economy';
+import { freeSlots, type EconomyRules } from './economy';
 import { applyWorldEffect, demandEventId, ownsLand, transferStates, wouldYield, type EffectContext, type WorldEffect } from './effects';
 import { warKey, type LandData } from './land';
 import { factionOf, logEvent, overlordOf } from './politics';
@@ -310,7 +310,8 @@ export function takeDecision(state: GameState, land: LandData, country: CountryI
   c.mandateMilli -= rule.costMilli;
   (state.events ??= empty()).decisions[`${country}|${rule.id}`] = state.hour;
   const region = state.states[land.state[c.capital]!]!;
-  const room = () => region.workshops + region.arsenals + (region.shipyards ?? 0) < region.slots;
+  // Sites already queued there count, so the queue can never finish past the state's room.
+  const room = () => freeSlots(state, land.state[c.capital]!) > 0;
   const ctx: EffectContext = { land, rules, conditions: land.events?.conditions };
   for (const effect of rule.effects) {
     switch (effect.type) {

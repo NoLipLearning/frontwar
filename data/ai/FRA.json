@@ -1,0 +1,41 @@
+{
+ "note": "France: a defensive army behind the fortified frontier, many guns and tanks spread among the infantry, an air force rebuilt too late.",
+ "production": {
+  "peace": {
+   "infantry_kit": 45,
+   "artillery": 20,
+   "support_kit": 8,
+   "motor_transport": 5,
+   "light_tank": 10,
+   "fighter": 12
+  },
+  "war": {
+   "infantry_kit": 45,
+   "artillery": 20,
+   "support_kit": 8,
+   "motor_transport": 5,
+   "light_tank": 10,
+   "fighter": 12
+  }
+ },
+ "ships": {
+  "destroyer": 2,
+  "submarine": 2,
+  "light_cruiser": 1
+ },
+ "arsenalShareMilli": {
+  "build": 200,
+  "prepare": 550,
+  "war": 800,
+  "defend": 850
+ },
+ "prepareAtAlarmMilli": 400,
+ "attitudes": {
+  "DEU": -80,
+  "ITA": -40,
+  "GBR": 70,
+  "POL": 40,
+  "CSK": 40
+ },
+ "treaties": []
+}

@@ -1,0 +1,32 @@
+{
+ "note": "China: an infantry army with few guns and almost no industry; everything for the war with Japan.",
+ "production": {
+  "peace": {
+   "infantry_kit": 70,
+   "artillery": 15,
+   "support_kit": 10,
+   "fighter": 5
+  },
+  "war": {
+   "infantry_kit": 72,
+   "artillery": 15,
+   "support_kit": 10,
+   "fighter": 3
+  }
+ },
+ "ships": {
+  "convoy": 1
+ },
+ "minConvoys": 5,
+ "arsenalShareMilli": {
+  "build": 300,
+  "prepare": 600,
+  "war": 850,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 300,
+ "attitudes": {
+  "JPN": -90
+ },
+ "treaties": []
+}
