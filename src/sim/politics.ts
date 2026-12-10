@@ -1,6 +1,7 @@
 import { HOURS_PER_DAY } from './calendar';
 import { workshopTotals } from './economy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type WarReason, type WarSide } from './wars';
 import { underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
 
 /**
@@ -57,6 +58,8 @@ export interface Ambition {
   target: CountryId;
   /** "YYYY-MM-DD": the computer will not act on it earlier. */
   notBefore: string;
+  /** "YYYY-MM-DD": the chance has passed after this day, so the ambition is dropped. */
+  notAfter?: string;
   /** Only once the target is already at war with someone. */
   onlyIfTargetAtWar?: boolean;
   /** Strength wanted over the target's side, in thousandths. Defaults to the AI rule. */
@@ -83,6 +86,22 @@ export interface DiplomacyAiRules {
   factionNames: Record<string, string>;
   leanings: Record<CountryId, CountryId[]>;
   ambitions: Ambition[];
+  /** How the computer answers a call to arms. Absent = it always refuses. */
+  callToArms?: {
+    /** Score needed to say yes, in thousandths: affinity with the caller's government plus the bonuses. */
+    acceptMilli: number;
+    /** Added when the caller leads the faction the country is in, or is a member of it. */
+    factionLeaderBonusMilli: number;
+    factionMemberBonusMilli: number;
+    /** Added when the country leans to the caller (`leanings`). */
+    leaningBonusMilli: number;
+    /** Strength of the side it would join against the other, in thousandths, below which it stays out. */
+    minSideRatioMilli: number;
+    /** An attacking side already this many times stronger (army count, thousandths) gets no help. */
+    unneededRatioMilli?: number;
+    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940). */
+    notBefore: Record<CountryId, string>;
+  };
 }
 
 /** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
@@ -99,6 +118,8 @@ export interface PoliticsRules {
   alarm: { justifyBaseMilli: number; justifyPerTenWorkshopsMilli: number; justifyMaxMilli: number; declareMultiplier: number; declareWithoutGoalMilli: number; warMonthlyMilli: number; decayEveryDays: number; decayMilli: number };
   justify: { costMilli: number; baseDays: number; daysPerTenWorkshops: number; maxDays: number; maxAtOnce: number; warGoalDays: number; minAlarmMilli: Record<Ideology, number> };
   guarantee: { costMilli: number; max: number };
+  /** Calls to arms: how long one stands and what turning down a faction friend costs. Absent = faction offer days, no cost. */
+  callToArms?: { offerDays: number; declineCostMilli: number; quietLeaveDays?: number };
   faction: { createCostMilli: number; maxMembers: number; offerDays: number; maxOffers: number; maxNameLength: number; minAlarmToCreateMilli: Record<Ideology, number> };
   /** Days between general elections in a democracy. */
   electionEveryDays?: number;
@@ -156,14 +177,19 @@ export interface Faction {
   members: CountryId[];
 }
 
-/** An invitation into a faction (from its leader) or a request to join (to its leader). */
+/**
+ * An invitation into a faction (from its leader), a request to join (to its leader), or a call to
+ * arms (join war `war` on `side`; `faction` is empty).
+ */
 export interface Offer {
   id: number;
-  kind: 'invite' | 'request';
+  kind: 'invite' | 'request' | 'callToArms';
   from: CountryId;
   to: CountryId;
   faction: string;
   untilDay: number;
+  war?: number;
+  side?: WarSide;
 }
 
 export type PoliticalEventKind =
@@ -285,12 +311,9 @@ export function setupPolitics(state: GameState, setup: PoliticsSetup): void {
   for (const [a, b] of setup.guarantees ?? []) if (a !== b && state.countries[a] && state.countries[b]) guarantees.add(guaranteeKey(a, b));
   state.diplomacy.guarantees = [...guarantees].sort();
   for (const [a, b] of setup.wars ?? []) {
-    if (a === b || !state.countries[a] || !state.countries[b]) continue;
-    const key = pairKey(a, b);
-    if (!state.wars.includes(key)) state.wars.push(key);
-    state.diplomacy.warStarters[key] = a;
+    if (a === b || !state.countries[a] || !state.countries[b] || isAtWar(state, a, b)) continue;
+    openWar(state, a, b);
   }
-  state.wars.sort();
 }
 
 // ---------------------------------------------------------------- relations
@@ -554,38 +577,74 @@ export function logEvent(state: GameState, kind: PoliticalEventKind, a: CountryI
 
 // ---------------------------------------------------------------- going to war
 
-/** Who fights on each side if `attacker` declares war on `target`. */
-export function warSides(state: GameState, attacker: CountryId, target: CountryId): { attackers: CountryId[]; defenders: CountryId[] } {
-  const attackers = new Set<CountryId>([attacker]);
-  for (const s of subjectsOf(state, attacker)) attackers.add(s);
-  const myFaction = factionOf(state, attacker);
-  // An attack drags the whole faction in only when its leader makes it.
-  if (myFaction && myFaction.leader === attacker) for (const m of myFaction.members) attackers.add(m);
+/** One country brought into a war: on which side and why. */
+export interface WarEntry { country: CountryId; side: WarSide; why: WarReason }
 
-  const defenders = new Set<CountryId>([target]);
-  for (const s of subjectsOf(state, target)) defenders.add(s);
-  for (const m of factionOf(state, target)?.members ?? []) defenders.add(m);
-  for (const g of guarantorsOf(state, target)) defenders.add(g);
-  for (const p of pactPartners(state, target)) defenders.add(p);
-  // Those who join bring their own factions and subjects, until nothing changes.
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const d of [...defenders].sort()) {
-      const more = [...(factionOf(state, d)?.members ?? []), ...subjectsOf(state, d)];
-      for (const m of more) if (!defenders.has(m)) { defenders.add(m); grew = true; }
+/**
+ * Who a declaration brings in. `joins` enter at once: subjects, defence pact partners and the
+ * target's guarantors (a guarantee answers this attack only). `calls` are asked and may refuse:
+ * faction members of a side's leader, and of any faction leader who joins. A member that attacks
+ * on its own calls only its faction leader. A limited war brings in nobody.
+ */
+export function planWarEntries(state: GameState, attacker: CountryId, target: CountryId, limited = false): { joins: WarEntry[]; calls: WarEntry[] } {
+  const side = new Map<CountryId, WarSide>([[attacker, 'attackers'], [target, 'defenders']]);
+  const joins: WarEntry[] = [];
+  const calls: WarEntry[] = [];
+  const called = new Set<CountryId>();
+  const enemyLeader = (s: WarSide) => (s === 'attackers' ? target : attacker);
+  // A country stays out if it is bound to the other side's leader or under truce with it.
+  const blocked = (c: CountryId, s: WarSide) => {
+    const foe = enemyLeader(s);
+    return !state.countries[c] || areAllied(state, c, foe) || underTruce(state, c, foe);
+  };
+  const join = (c: CountryId, s: WarSide, why: WarReason) => {
+    if (side.has(c) || blocked(c, s)) return;
+    side.set(c, s);
+    joins.push({ country: c, side: s, why });
+    for (const sub of subjectsOf(state, c)) join(sub, s, 'subject');
+  };
+  const call = (c: CountryId, s: WarSide) => {
+    if (side.has(c) || called.has(c) || blocked(c, s) || overlordOf(state, c)) return;
+    called.add(c);
+    calls.push({ country: c, side: s, why: 'called' });
+  };
+  const callFaction = (leader: CountryId, s: WarSide) => {
+    const f = factionOf(state, leader);
+    if (!f || f.leader !== leader) return;
+    for (const m of f.members) call(m, s);
+  };
+  for (const sub of subjectsOf(state, attacker)) join(sub, 'attackers', 'subject');
+  if (!limited) {
+    for (const sub of subjectsOf(state, target)) join(sub, 'defenders', 'subject');
+    // A pact or guarantee binds a country that is at peace. One already fighting another war is
+    // asked instead and weighs a second enemy, as Britain and France did when the Soviet Union
+    // invaded Poland in September 1939.
+    const busy = new Set(countriesAtWar(state));
+    for (const p of pactPartners(state, target)) if (busy.has(p)) call(p, 'defenders'); else join(p, 'defenders', 'pact');
+    for (const g of guarantorsOf(state, target)) if (busy.has(g)) call(g, 'defenders'); else join(g, 'defenders', 'guarantee');
+    // The target's faction is called to defend it; an attacker's faction only by its leader.
+    const theirs = factionOf(state, target);
+    if (theirs) for (const m of theirs.members) call(m, 'defenders');
+    const ours = factionOf(state, attacker);
+    if (ours) {
+      if (ours.leader === attacker) for (const m of ours.members) call(m, 'attackers');
+      else call(ours.leader, 'attackers');
     }
+    // A faction leader who joins brings its faction's call with it.
+    for (const e of [...joins]) callFaction(e.country, e.side);
   }
-  for (const a of [...attackers].sort()) {
-    for (const s of subjectsOf(state, a)) attackers.add(s);
-  }
-  // Anyone pulled both ways stays out, except the two countries at the heart of it.
-  for (const c of [...attackers]) {
-    if (c !== attacker && defenders.has(c)) { attackers.delete(c); if (c !== target) defenders.delete(c); }
-  }
-  defenders.delete(attacker);
-  attackers.delete(target);
-  return { attackers: [...attackers].sort(), defenders: [...defenders].sort() };
+  return { joins, calls: calls.filter((c) => !side.has(c.country)) };
+}
+
+/** Who fights on each side at once if `attacker` declares war on `target`, and who will be asked to join. */
+export function warSides(state: GameState, attacker: CountryId, target: CountryId): { attackers: CountryId[]; defenders: CountryId[]; called: { attackers: CountryId[]; defenders: CountryId[] } } {
+  const plan = planWarEntries(state, attacker, target);
+  const pick = (list: WarEntry[], s: WarSide) => list.filter((e) => e.side === s).map((e) => e.country);
+  return {
+    attackers: [attacker, ...pick(plan.joins, 'attackers')].sort(),
+    defenders: [target, ...pick(plan.joins, 'defenders')].sort(),
+    called: { attackers: pick(plan.calls, 'attackers').sort(), defenders: pick(plan.calls, 'defenders').sort() },
+  };
 }
 
 /** Can `country` declare war on `target` now? Gives the reason when not. */
@@ -612,31 +671,62 @@ export function underTruce(state: GameState, a: CountryId, b: CountryId): boolea
   return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < until;
 }
 
+/**
+ * Starts a war the way a declaration does and returns its ID: the two leaders, everyone bound to
+ * join at once, and a call to arms for those who may refuse. `limited` keeps it between the two.
+ * Events and Agenda goals use this too. Without politics rules nobody is called.
+ */
+export function startWar(state: GameState, rules: PoliticsRules | undefined, attacker: CountryId, target: CountryId, opts: { limited?: boolean; why?: WarReason } = {}): number {
+  const limited = !!opts.limited || !state.diplomacy;
+  const plan = planWarEntries(state, attacker, target, limited);
+  const id = openWar(state, attacker, target, opts.why ?? 'leader', limited);
+  for (const e of plan.joins) joinWar(state, id, e.country, e.side, e.why, false);
+  syncWars(state);
+  if (state.diplomacy) {
+    logEvent(state, 'war', attacker, target);
+    for (const e of plan.joins) if (!overlordOf(state, e.country)) logEvent(state, 'joinedWar', e.country, e.side === 'attackers' ? attacker : target);
+    if (rules) for (const e of plan.calls) callToArms(state, rules, id, e.side === 'attackers' ? attacker : target, e.country, e.side);
+    // Guarantees between enemies end.
+    state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => {
+      const [by, of] = g.split('>') as [string, string];
+      return !isAtWar(state, by, of);
+    });
+  }
+  return id;
+}
+
+/** Asks `to` to join war `war` on `side`. The answer comes with `diplomacy.answer`. */
+export function callToArms(state: GameState, rules: PoliticsRules, war: number, from: CountryId, to: CountryId, side: WarSide): void {
+  const d = state.diplomacy;
+  if (d.offers.some((o) => o.kind === 'callToArms' && o.war === war && o.to === to)) return;
+  if (d.offers.length >= rules.faction.maxOffers) return;
+  d.offers.push({ id: ++d.nextOfferId, kind: 'callToArms', from, to, faction: '', untilDay: today(state) + (rules.callToArms?.offerDays ?? rules.faction.offerDays), war, side });
+}
+
+/** Joins a war on the side it was called to, with its subjects. Faction leaders who join call their own members. */
+function answerCall(state: GameState, rules: PoliticsRules, offer: Offer): void {
+  const conflict = conflictById(state, offer.war!);
+  if (!conflict || sideOf(conflict, offer.to)) return;
+  const side = offer.side!;
+  joinWar(state, conflict.id, offer.to, side, 'called', false);
+  for (const sub of subjectsOf(state, offer.to)) if (!sideOf(conflict, sub)) joinWar(state, conflict.id, sub, side, 'subject', false);
+  syncWars(state);
+  logEvent(state, 'joinedWar', offer.to, leaderOf(conflict, side));
+  const f = factionOf(state, offer.to);
+  // A faction leader joining a war for its own faction brings no one else: the side's leader
+  // already called that faction. Only a leader of another faction calls its own members in.
+  const sideFaction = factionOf(state, leaderOf(conflict, side));
+  if (f && f.leader === offer.to && f !== sideFaction) for (const m of f.members) if (!sideOf(conflict, m)) callToArms(state, rules, conflict.id, offer.to, m, side);
+}
+
 /** Opens the war and calls in everyone bound to either side. */
 export function declareWar(state: GameState, rules: PoliticsRules, country: CountryId, target: CountryId): void {
   const usedGoal = hasWarGoal(state, country, target);
-  const sides = warSides(state, country, target);
-  for (const a of sides.attackers) {
-    for (const d of sides.defenders) {
-      // Allies bound by a truce with the other side stay out.
-      if (a === d || isAtWar(state, a, d) || underTruce(state, a, d)) continue;
-      const key = pairKey(a, d);
-      state.wars.push(key);
-      state.diplomacy.warStarters[key] = a;
-    }
-  }
-  state.wars.sort();
+  startWar(state, rules, country, target);
   const alarm = justifyAlarmMilli(state, rules, target) * rules.alarm.declareMultiplier + (usedGoal ? 0 : rules.alarm.declareWithoutGoalMilli);
   raiseAlarm(state, alarm);
   const p = state.politics[country];
   if (p) p.warGoals = p.warGoals.filter((g) => g.target !== target);
-  // Guarantees between enemies end.
-  state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => {
-    const [by, of] = g.split('>') as [string, string];
-    return !isAtWar(state, by, of);
-  });
-  logEvent(state, 'war', country, target);
-  for (const c of [...sides.attackers, ...sides.defenders]) if (c !== country && c !== target && !overlordOf(state, c)) logEvent(state, 'joinedWar', c, sides.attackers.includes(c) ? country : target);
 }
 
 // ---------------------------------------------------------------- commands
@@ -776,6 +866,14 @@ export function validatePoliticsCommand(state: GameState, rules: PoliticsRules |
     case 'diplomacy.answer': {
       const offer = state.diplomacy.offers.find((o) => o.id === command.offer);
       if (!offer || offer.to !== command.country) return no('No such offer');
+      if (offer.kind === 'callToArms') {
+        if (!command.accept) return ok;
+        const conflict = conflictById(state, offer.war ?? -1);
+        if (!conflict || sideOf(conflict, command.country)) return no('That war is over or you are already in it');
+        if (overlordOf(state, command.country)) return no('A country that answers to an overlord follows it into war');
+        if (areAllied(state, command.country, leaderOf(conflict, otherSide(offer.side!)))) return no('You are allied with the other side');
+        return ok;
+      }
       if (!command.accept) return ok;
       const f = state.diplomacy.factions[offer.faction];
       if (!f) return no('That faction no longer exists');
@@ -788,17 +886,23 @@ export function validatePoliticsCommand(state: GameState, rules: PoliticsRules |
 
 function joinFaction(state: GameState, faction: Faction, country: CountryId): void {
   faction.members = [...faction.members, country].sort();
-  // Joining a faction at war means joining its leader's wars.
-  for (const enemy of enemiesOf(state, faction.leader)) {
-    if (enemy === country || isAtWar(state, country, enemy) || faction.members.includes(enemy) || underTruce(state, country, enemy)) continue;
-    const key = pairKey(country, enemy);
-    state.wars.push(key);
-    state.diplomacy.warStarters[key] = country;
-  }
-  state.wars.sort();
+  // Joining a faction at war means joining its leader's wars, on the leader's side.
+  joinLeaderWars(state, faction, country);
   // Other offers for the newcomer are void now.
   state.diplomacy.offers = state.diplomacy.offers.filter((o) => !((o.kind === 'invite' && o.to === country) || (o.kind === 'request' && o.from === country)));
   logEvent(state, 'factionJoined', country, faction.leader, faction.name);
+}
+
+/** Puts a newcomer to a faction into every war its leader is fighting, on the leader's side. */
+export function joinLeaderWars(state: GameState, faction: Faction, country: CountryId): void {
+  for (const conflict of conflictsOf(state, faction.leader)) {
+    const side = sideOf(conflict, faction.leader)!;
+    if (sideOf(conflict, country) || conflict.limited) continue;
+    const foe = leaderOf(conflict, otherSide(side));
+    if (underTruce(state, country, foe) || faction.members.includes(foe)) continue;
+    joinWar(state, conflict.id, country, side, 'faction', false);
+  }
+  syncWars(state);
 }
 
 function leaveFaction(state: GameState, country: CountryId): void {
@@ -878,6 +982,15 @@ export function applyPoliticsCommand(state: GameState, rules: PoliticsRules, com
     case 'diplomacy.answer': {
       const offer = state.diplomacy.offers.find((o) => o.id === command.offer)!;
       state.diplomacy.offers = state.diplomacy.offers.filter((o) => o.id !== offer.id);
+      if (offer.kind === 'callToArms') {
+        if (command.accept) answerCall(state, rules, offer);
+        else if (sameFaction(state, offer.from, offer.to)) {
+          // Turning down a friend in the same faction costs standing at home.
+          const c = state.countries[offer.to]!;
+          c.mandateMilli = Math.max(0, c.mandateMilli - (rules.callToArms?.declineCostMilli ?? 0));
+        }
+        break;
+      }
       if (command.accept) joinFaction(state, state.diplomacy.factions[offer.faction]!, offer.kind === 'invite' ? offer.to : offer.from);
       break;
     }
@@ -991,12 +1104,15 @@ export function dailyPolitics(state: GameState, rules: PoliticsRules, ids: strin
   } else if (d.alarmMilli > 0 && rules.alarm.decayEveryDays > 0 && day % rules.alarm.decayEveryDays === 0) {
     d.alarmMilli = Math.max(0, d.alarmMilli - rules.alarm.decayMilli);
   }
-  if (d.offers.length > 0) d.offers = d.offers.filter((o) => o.untilDay >= day && state.diplomacy.factions[o.faction] !== undefined);
-  // Forget who started wars that have ended (peace is made outside this module).
-  for (const key of Object.keys(d.warStarters)) if (!state.wars.includes(key)) delete d.warStarters[key];
+  if (d.offers.length > 0) d.offers = d.offers.filter((o) => o.untilDay >= day && offerStands(state, o));
   if (d.truces) for (const key of Object.keys(d.truces)) if (d.truces[key]! <= day) delete d.truces[key];
-  // Remember the day each war began, for as long as it lasts.
-  const since = (d.warSince ??= {});
-  for (const key of state.wars) if (since[key] === undefined) since[key] = day;
-  for (const key of Object.keys(since)) if (!state.wars.includes(key)) delete since[key];
+}
+
+/** An offer still means something: its faction exists, or its war goes on without the one asked. */
+function offerStands(state: GameState, o: Offer): boolean {
+  if (o.kind === 'callToArms') {
+    const conflict = conflictById(state, o.war ?? -1);
+    return !!conflict && !sideOf(conflict, o.to);
+  }
+  return state.diplomacy.factions[o.faction] !== undefined;
 }

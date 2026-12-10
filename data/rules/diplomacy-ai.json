@@ -173,6 +173,7 @@
       "country": "SUN",
       "target": "POL",
       "notBefore": "1939-09-01",
+      "notAfter": "1939-12-31",
       "onlyIfTargetAtWar": true
     },
     {
@@ -210,5 +211,21 @@
       "notBefore": "1941-10-01",
       "minRatioMilli": 0
     }
-  ]
+  ],
+  "callToArms": {
+    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941).",
+    "acceptMilli": 700,
+    "factionLeaderBonusMilli": 500,
+    "factionMemberBonusMilli": 200,
+    "leaningBonusMilli": 300,
+    "minSideRatioMilli": 500,
+    "unneededRatioMilli": 3000,
+    "notBefore": {
+      "BGR": "1941-03-01",
+      "HUN": "1940-11-20",
+      "ITA": "1940-06-10",
+      "JPN": "1941-12-07",
+      "ROU": "1940-11-23"
+    }
+  }
 }

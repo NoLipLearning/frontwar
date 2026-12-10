@@ -146,11 +146,20 @@ describe('war goals and declaring war', () => {
     give(s, 'GBR');
     expect(s.issue({ type: 'diplomacy.guarantee', country: 'GBR', target: 'POL' }).ok).toBe(true);
     const sides = warSides(s.state, 'DEU', 'POL');
-    expect(sides.attackers).toEqual(['DEU', 'ITA']);
+    // The pact partner and the guarantor join at once; Germany's faction is called and may refuse.
+    expect(sides.attackers).toEqual(['DEU']);
+    expect(sides.called.attackers).toEqual(['ITA']);
     expect(sides.defenders).toEqual(['FRA', 'GBR', 'POL']);
     s.state.politics.DEU!.warGoals.push({ target: 'POL', untilDay: 999 });
     expect(s.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' }).ok).toBe(true);
+    expect(s.state.wars).toEqual(['DEU|FRA', 'DEU|GBR', 'DEU|POL']);
+    expect(s.state.conflicts).toHaveLength(1);
+    expect(s.state.conflicts[0]).toMatchObject({ attackerLeader: 'DEU', defenderLeader: 'POL', attackers: ['DEU'] });
+    const call = s.state.diplomacy.offers.find((o) => o.kind === 'callToArms' && o.to === 'ITA')!;
+    expect(call).toBeDefined();
+    expect(s.issue({ type: 'diplomacy.answer', country: 'ITA', offer: call.id, accept: true }).ok).toBe(true);
     expect(s.state.wars).toEqual(['DEU|FRA', 'DEU|GBR', 'DEU|POL', 'FRA|ITA', 'GBR|ITA', 'ITA|POL']);
+    expect(s.state.conflicts[0]!.why.ITA).toBe('called');
     // Being attacked lifts war support.
     expect(warSupportOf(s.state, politics, 'POL').parts.map((p) => p.key)).toContain('defending');
   });

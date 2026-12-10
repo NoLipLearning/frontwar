@@ -1,8 +1,9 @@
 import { HOURS_PER_DAY } from './calendar';
 import { startCondition, type Modifiers } from './agenda';
 import type { EconomyRules } from './economy';
-import { addUnit, removeUnit, setMarching, unitCount, warKey, type LandData } from './land';
-import { enemiesOf, factionOf, guarantorsOf, isAtWar, logEvent, overlordOf, shiftPopularity, subjectsOf, warSides } from './politics';
+import { addUnit, removeUnit, setMarching, unitCount, type LandData } from './land';
+import { areAllied, callToArms, enemiesOf, factionOf, guarantorsOf, isAtWar, joinLeaderWars, logEvent, overlordOf, shiftPopularity, startWar, subjectsOf } from './politics';
+import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf } from './wars';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { whitePeace } from './peace';
 import { breakTreaty, signTreaty, underTreaty } from './treaties';
@@ -28,6 +29,8 @@ export type WorldEffect =
   | { type: 'endGuarantee'; by: CountryId; of: CountryId }
   /** `country` joins the faction `of` belongs to, and with it the wars of its leader. Nothing happens if `of` has no faction or `country` already has one. */
   | { type: 'joinFactionOf'; country: CountryId; of: CountryId }
+  /** `country` joins every war `of` is fighting, on its side, unless it would face itself or a friend. */
+  | { type: 'joinWarsOf'; country: CountryId; of: CountryId }
   | { type: 'leaveFaction'; country: CountryId }
   /** A non-aggression treaty between `a` and `b` for `days` (the treaty rules' length if absent). */
   | { type: 'treaty'; a: CountryId; b: CountryId; days?: number }
@@ -63,7 +66,7 @@ export type WorldEffect =
   | { type: 'endCondition'; condition: string; country?: CountryId };
 
 export const WORLD_EFFECTS: ReadonlyArray<WorldEffect['type']> = [
-  'stability', 'warSupport', 'popularity', 'alarm', 'guarantee', 'endGuarantee', 'joinFactionOf', 'leaveFaction', 'treaty', 'breakTreaty', 'warGoal',
+  'stability', 'warSupport', 'popularity', 'alarm', 'guarantee', 'endGuarantee', 'joinFactionOf', 'joinWarsOf', 'leaveFaction', 'treaty', 'breakTreaty', 'warGoal',
   'war', 'peace', 'give', 'resource', 'demand', 'transferStates', 'annexedBy', 'raise', 'manpower', 'equipment', 'convoys', 'command', 'mandate', 'condition', 'endCondition',
 ];
 
@@ -137,7 +140,10 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       break;
     }
     case 'joinFactionOf':
-      joinFactionOf(state, me(effect.country), me(effect.of));
+      joinFactionOf(state, ctx.rules, me(effect.country), me(effect.of));
+      break;
+    case 'joinWarsOf':
+      joinWarsOf(state, me(effect.country), me(effect.of));
       break;
     case 'leaveFaction': {
       const who = me(effect.country);
@@ -165,7 +171,7 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       break;
     }
     case 'war':
-      startWar(state, me(effect.attacker), me(effect.target), effect.limited ?? false);
+      effectWar(state, ctx.rules, me(effect.attacker), me(effect.target), effect.limited ?? false);
       break;
     case 'peace': {
       const a = me(effect.a);
@@ -246,39 +252,36 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
 
 // ---------------------------------------------------------------- wars and factions
 
-/** Opens a war the way an event or goal does: no war goal needed, and a treaty between the two is torn up. */
-export function startWar(state: GameState, a: CountryId, b: CountryId, limited: boolean): void {
+/** Opens a war the way an event or goal does: no war goal needed, and a treaty between the two is torn up. Allies are bound or called as for a declaration (`startWar` in politics.ts). */
+export function effectWar(state: GameState, rules: EconomyRules | undefined, a: CountryId, b: CountryId, limited: boolean): void {
   if (a === b || !ownsLand(state, a) || !ownsLand(state, b) || isAtWar(state, a, b)) return;
   breakTreaty(state, undefined, a, b);
-  const sides = state.diplomacy && !limited ? warSides(state, a, b) : { attackers: [a], defenders: [b] };
-  for (const x of sides.attackers) for (const y of sides.defenders) {
-    if (x === y || isAtWar(state, x, y) || !state.countries[x] || !state.countries[y]) continue;
-    state.wars.push(warKey(x, y));
-    if (state.diplomacy) state.diplomacy.warStarters[warKey(x, y)] = x;
-  }
-  state.wars.sort();
-  if (state.diplomacy) logEvent(state, 'war', a, b);
+  startWar(state, rules?.politics, a, b, { limited, why: 'event' });
 }
 
-function joinFactionOf(state: GameState, who: CountryId, of: CountryId): void {
+function joinFactionOf(state: GameState, rules: EconomyRules | undefined, who: CountryId, of: CountryId): void {
   const faction = factionOf(state, of);
   if (!faction || factionOf(state, who) || !ownsLand(state, who) || faction.members.some((m) => isAtWar(state, who, m))) return;
   faction.members = [...faction.members, who].sort();
-  for (const enemy of enemiesOf(state, faction.leader)) {
-    if (enemy === who || isAtWar(state, who, enemy) || faction.members.includes(enemy)) continue;
-    state.wars.push(warKey(who, enemy));
-    state.diplomacy.warStarters[warKey(who, enemy)] = who;
-  }
-  // And the faction takes up the newcomer's wars.
-  for (const enemy of enemiesOf(state, who)) {
-    for (const m of faction.members) {
-      if (m === enemy || isAtWar(state, m, enemy) || faction.members.includes(enemy)) continue;
-      state.wars.push(warKey(m, enemy));
-      state.diplomacy.warStarters[warKey(m, enemy)] = enemy;
+  // The newcomer joins its leader's wars; the faction is called to the newcomer's own.
+  joinLeaderWars(state, faction, who);
+  if (rules?.politics) {
+    for (const conflict of conflictsOf(state, who)) {
+      const side = sideOf(conflict, who)!;
+      for (const m of faction.members) if (!sideOf(conflict, m)) callToArms(state, rules.politics, conflict.id, who, m, side);
     }
   }
-  state.wars.sort();
   logEvent(state, 'factionJoined', who, faction.leader, faction.name);
+}
+
+/** `who` joins every war `of` is fighting, on its side, unless it would face itself or a friend. */
+function joinWarsOf(state: GameState, who: CountryId, of: CountryId): void {
+  if (who === of || !ownsLand(state, who)) return;
+  for (const conflict of conflictsOf(state, of)) {
+    const side = sideOf(conflict, of)!;
+    if (sideOf(conflict, who) || conflict[otherSide(side)].some((f) => areAllied(state, who, f))) continue;
+    joinWar(state, conflict.id, who, side, 'event');
+  }
 }
 
 // ---------------------------------------------------------------- land changing hands
@@ -317,7 +320,7 @@ export function annex(state: GameState, land: LandData, from: CountryId, to: Cou
   for (const id of sortedIds(state.fleets)) if (state.fleets[id]!.owner === from) delete state.fleets[id];
   for (const id of sortedIds(state.wings)) if (state.wings[id]!.owner === from) delete state.wings[id];
   for (const id of sortedIds(state.armies)) if (state.armies[id]!.owner === from) delete state.armies[id];
-  state.wars = state.wars.filter((w) => !w.split('|').includes(from));
+  leaveAllWars(state, from);
   for (const p of Object.keys(state.control).map(Number)) if (state.control[p] === from) delete state.control[p];
 }
 

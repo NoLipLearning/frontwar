@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   GameSession,
+  conflictsOf,
+  joinWar,
+  openWar,
   buildLandData,
   createInitialState,
   hourOfDate,
@@ -20,6 +23,7 @@ const scenario = read('public/scenario/1936.json');
 const events = read('data/rules/events.json') as EventsData;
 const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
 land.events = events;
+land.politicsRules = { ...read('data/rules/politics.json'), ai: read('data/rules/diplomacy-ai.json') };
 const start = () => createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units: scenario.units });
 const ownerOf = (state: ReturnType<typeof start>, id: string) => state.states[id]!.owner;
 const day = (date: string) => hourOfDate(date);
@@ -133,10 +137,11 @@ describe('decisions', () => {
 describe('the United States enters the war', () => {
   it('Japan strikes, Germany declares war, and America joins Britain and its wars', () => {
     const state = start();
-    const session = new GameSession(state, rules, land);
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
     state.diplomacy.factions['1'] = { id: '1', name: 'Allies', leader: 'GBR', members: ['FRA', 'GBR'] };
-    state.wars.push('CHN|JPN', 'DEU|GBR', 'DEU|FRA');
-    state.wars.sort();
+    openWar(state, 'JPN', 'CHN');
+    const europe = openWar(state, 'DEU', 'GBR');
+    joinWar(state, europe, 'FRA', 'defenders', 'faction');
     state.hour = day('1941-12-06');
     state.events = { pending: [], done: ['pact:sign', 'barbarossa:hold', 'china_incident:resist', 'italy_enters:wait'], decisions: {} };
     session.advance(24 * 2);
@@ -146,7 +151,11 @@ describe('the United States enters the war', () => {
     expect(session.issue({ type: 'event.answer', country: 'DEU', event: 'germany_usa', option: 0 }).ok).toBe(true);
     expect(state.wars).toContain('DEU|USA');
     expect(state.diplomacy.factions['1']!.members).toContain('USA');
-    // Britain's wars are America's now, and a war declared by event calls in the allies of the country attacked.
+    // Britain's wars are America's now, and Britain is called to America's war with Japan.
+    expect(conflictsOf(state, 'USA').map((c) => c.id)).toContain(europe);
+    const call = state.diplomacy.offers.find((o) => o.kind === 'callToArms' && o.to === 'GBR')!;
+    expect(call).toBeDefined();
+    expect(session.issue({ type: 'diplomacy.answer', country: 'GBR', offer: call.id, accept: true }).ok).toBe(true);
     expect(state.wars).toContain('GBR|JPN');
   });
 });

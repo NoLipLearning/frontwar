@@ -1,0 +1,222 @@
+{
+ "id": "GRC",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "grc_regime",
+   "x": 0,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "grc_fourth_august",
+     "days": 0
+    },
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 80
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "grc_youth",
+   "x": 0,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "grc_regime"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "grc_border_line",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 3,
+     "states": [
+      "GRC-003"
+     ],
+     "fallback": "capital"
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "grc_army",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "grc_border_line"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 200
+    },
+    {
+     "type": "raise",
+     "formation": "infantry",
+     "count": 2
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "grc_merchant_fleet",
+   "x": 2,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 30
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "grc_shipyards",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "grc_merchant_fleet"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "grc_balkan_entente",
+   "x": 4,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "TUR"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ROU"
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "grc_british_guarantee",
+   "x": 4,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "grc_balkan_entente"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "guarantee",
+     "by": "GBR",
+     "of": "@"
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "grc_allied_cause",
+   "x": 4,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "grc_british_guarantee"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "joinFactionOf",
+     "country": "@",
+     "of": "GBR"
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "grc_air_force",
+   "x": 5,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "grc_balkan_entente"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 40
+    }
+   ],
+   "ai": 25
+  }
+ ]
+}

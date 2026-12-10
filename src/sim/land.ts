@@ -1,4 +1,5 @@
 import { MILLI, type CountryId, type GameState } from './state';
+import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import type { NavyRules } from './navy';
@@ -195,6 +196,8 @@ export interface LandData {
   commanders?: Record<CountryId, Commander[]>;
   /** Historical events and decisions (data/rules/events.json). Without them none fire. */
   events?: EventsData;
+  /** Politics rules, so events can call allies to arms. Without them event wars call nobody. */
+  politicsRules?: PoliticsRules;
 }
 
 /** Optional rule books for the systems added after the land war. Any left out are switched off. */

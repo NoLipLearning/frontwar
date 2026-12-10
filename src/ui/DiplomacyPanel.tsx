@@ -80,6 +80,14 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
   const goal = op ? me.warGoals.find((g) => g.target === other) : undefined;
   const offers = state.diplomacy.offers.filter((o) => o.to === player);
   const news = [...state.diplomacy.events].reverse().slice(0, 20);
+  const enemyOf = (o: (typeof offers)[number]) => {
+    const c = state.conflicts.find((w) => w.id === o.war);
+    return c ? (o.side === 'attackers' ? c.defenderLeader : c.attackerLeader) : '';
+  };
+  const callWhy = (o: (typeof offers)[number]) => {
+    const cost = rules.callToArms?.declineCostMilli ?? 0;
+    return t('diplomacy.callWhy', { days: o.untilDay - Math.floor(state.hour / 24), cost: factionOf(state, player)?.members.includes(o.from) ? num(cost) : '0' });
+  };
 
   const Button = ({ command, label, why, danger, testId }: { command: Command; label: string; why?: string; danger?: boolean; testId?: string }) => {
     const result = check(command);
@@ -131,7 +139,8 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
                 label={t('diplomacy.declare')}
                 why={(() => {
                   const s = warSides(state, player, other);
-                  return t('diplomacy.sides', { ours: s.attackers.map(name).join(', '), theirs: s.defenders.map(name).join(', ') });
+                  const asked = [...s.called.attackers, ...s.called.defenders];
+                  return t('diplomacy.sides', { ours: s.attackers.map(name).join(', '), theirs: s.defenders.map(name).join(', ') }) + (asked.length > 0 ? ' ' + t('diplomacy.sidesCalled', { called: asked.map(name).join(', ') }) : '');
                 })()}
                 danger
                 testId="diplomacy-declare-war"
@@ -189,13 +198,33 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
         </>
       )}
 
+      {state.conflicts.length > 0 && (
+        <>
+          <h2>{t('diplomacy.wars')}</h2>
+          <ul className="queue" data-testid="wars">
+            {state.conflicts.map((c) => (
+              <li key={c.id} className="queue-head" title={t('diplomacy.warWhy', { members: [...c.attackers, ...c.defenders].map((m) => `${name(m)}: ${t(`war.why.${c.why[m] ?? 'leader'}` as TextKey)}`).join('; ') })}>
+                <span>
+                  {t('diplomacy.warLine', { attackers: c.attackers.map(name).join(', '), defenders: c.defenders.map(name).join(', '), since: when(c.sinceDay) })}
+                  {c.limited ? ` ${t('diplomacy.warLimited')}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       {offers.length > 0 && (
         <>
           <h2>{t('diplomacy.offers')}</h2>
           <ul className="queue" data-testid="offers">
             {offers.map((o) => (
               <li key={o.id} className="queue-head">
-                <span>{t(o.kind === 'invite' ? 'diplomacy.offer.invite' : 'diplomacy.offer.request', { from: name(o.from), faction: state.diplomacy.factions[o.faction]?.name ?? '' })}</span>
+                <span title={o.kind === 'callToArms' ? callWhy(o) : undefined}>
+                  {o.kind === 'callToArms'
+                    ? t('diplomacy.offer.call', { from: name(o.from), enemy: name(enemyOf(o)) })
+                    : t(o.kind === 'invite' ? 'diplomacy.offer.invite' : 'diplomacy.offer.request', { from: name(o.from), faction: state.diplomacy.factions[o.faction]?.name ?? '' })}
+                </span>
                 <span>
                   <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: true })}>{t('diplomacy.accept')}</button>
                   <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: false })}>{t('diplomacy.decline')}</button>

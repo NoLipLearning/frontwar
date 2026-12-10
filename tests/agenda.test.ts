@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   GameSession,
+  underTreaty,
   agendaOf,
   assembleAgendaBook,
   validatePick,
@@ -26,7 +27,7 @@ import { agendaEn } from '../src/ui/lang/agendas.en';
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const book: AgendaBook = assembleAgendaBook(
   read('data/agendas/index.json'),
-  ['DEU', 'FRA', 'POL', 'SUN', 'GBR', 'USA', 'JPN', 'CHN', 'ITA', 'generic'].map((id) => read(`data/agendas/${id}.json`) as AgendaTree),
+  ['DEU', 'FRA', 'POL', 'SUN', 'GBR', 'USA', 'JPN', 'CHN', 'ITA', 'ESP', 'TUR', 'YUG', 'ROU', 'BGR', 'GRC', 'HUN', 'dominion', 'generic'].map((id) => read(`data/agendas/${id}.json`) as AgendaTree),
   { fort: 5, coastalFort: 5, antiAir: 5, radar: 5, refinery: 3 },
 );
 const rules: EconomyRules = { ...(read('data/rules/economy.json') as EconomyRules), agendas: book };
@@ -47,8 +48,14 @@ describe('the Agenda data', () => {
     expect(checkAgendaBook(book, new Set(world.states.map((s) => s.id)))).toEqual([]);
   });
 
-  it('gives the nine great powers their own trees, and everyone else the generic one', () => {
-    expect(book.countries).toEqual({ DEU: 'DEU', FRA: 'FRA', POL: 'POL', SUN: 'SUN', GBR: 'GBR', USA: 'USA', JPN: 'JPN', CHN: 'CHN', ITA: 'ITA' });
+  it('gives the great powers, Spain, Turkey, the Balkans and the dominions their own trees, and everyone else the generic one', () => {
+    expect(book.countries).toEqual({
+      DEU: 'DEU', FRA: 'FRA', POL: 'POL', SUN: 'SUN', GBR: 'GBR', USA: 'USA', JPN: 'JPN', CHN: 'CHN', ITA: 'ITA',
+      ESP: 'ESP', ESP_R: 'ESP', TUR: 'TUR', YUG: 'YUG', ROU: 'ROU', BGR: 'BGR', GRC: 'GRC', HUN: 'HUN',
+      CAN: 'dominion', AUS: 'dominion', NZL: 'dominion', ZAF: 'dominion',
+    });
+    for (const id of ['ESP', 'TUR', 'dominion']) expect(book.trees[id]!.goals.length, id).toBeGreaterThanOrEqual(15);
+    for (const id of ['YUG', 'ROU', 'BGR', 'GRC', 'HUN']) expect(book.trees[id]!.goals.length, id).toBeGreaterThanOrEqual(10);
     for (const id of ['GBR', 'USA', 'JPN', 'CHN', 'ITA']) expect(book.trees[id]!.goals.length, id).toBeGreaterThanOrEqual(20);
     expect(book.trees['generic']!.goals.length).toBeGreaterThan(10);
   });
@@ -204,6 +211,20 @@ describe('the great powers outside Europe\'s heartland', () => {
     expect(agendaOf(session.state, 'USA').done).toContain('usa_neutrality_acts');
     expect(agendaOf(session.state, 'JPN').done).toContain('jpn_army_in_command');
     expect(agendaOf(session.state, 'ITA').done).not.toContain('ita_stresa');
+  }, 60000);
+
+  it('the smaller powers play their own trees: Turkey builds, the Balkans make treaties, the dominions dig their own steel', () => {
+    const smaller = ['TUR', 'YUG', 'ROU', 'BGR', 'GRC', 'HUN', 'CAN', 'AUS', 'NZL', 'ZAF'];
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = smaller;
+    session.advance(DAY * 365 * 2);
+    for (const id of smaller) expect(agendaOf(session.state, id).done.length, id).toBeGreaterThanOrEqual(4);
+    expect(agendaOf(session.state, 'TUR').done).toContain('tur_reforms');
+    expect(agendaOf(session.state, 'CAN').done).toContain('dom_northern_nickel');
+    expect(agendaOf(session.state, 'AUS').done).toContain('dom_newcastle_steel');
+    // A dominion never takes another dominion's goal.
+    expect(agendaOf(session.state, 'AUS').done).not.toContain('dom_northern_nickel');
+    expect(underTreaty(session.state, 'TUR', 'GRC') || underTreaty(session.state, 'YUG', 'GRC')).toBe(true);
   }, 60000);
 });
 

@@ -1,0 +1,139 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  checkConflicts,
+  conflictsFromPairs,
+  createInitialState,
+  loadGame,
+  makePeaceBetween,
+  openWar,
+  joinWar,
+  leaveAllWars,
+  saveGame,
+  startWar,
+  warCensus,
+  wouldAnswerCall,
+  type EconomyRules,
+  type GameState,
+  type PoliticsRules,
+} from '../src/sim';
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const politics: PoliticsRules = { ...read('data/rules/politics.json'), ai: read('data/rules/diplomacy-ai.json') };
+const rules: EconomyRules = { ...(read('data/rules/economy.json') as EconomyRules), politics };
+const names = ['DEU', 'POL', 'GBR', 'FRA', 'ITA', 'SUN', 'NLD', 'CAN', 'JPN', 'CHN', 'USA'];
+
+function small(setup: { factions?: Array<{ name: string; leader: string; members: string[] }>; guarantees?: Array<[string, string]>; pacts?: Array<[string, string]> } = {}): GameState {
+  return createInitialState({
+    seed: 1,
+    countries: names.map((id) => ({ id, name: id })),
+    politics: {
+      countries: names.map((id) => ({ id, ideology: id === 'DEU' || id === 'ITA' ? 'fascist' : id === 'SUN' ? 'communist' : id === 'JPN' ? 'authoritarian' : 'democratic', leader: '', party: '' })),
+      factions: setup.factions,
+      guarantees: setup.guarantees,
+      pacts: setup.pacts,
+    },
+  } as never);
+}
+
+const allies = { name: 'Allies', leader: 'GBR', members: ['CAN', 'FRA', 'GBR'] };
+const axis = { name: 'Axis', leader: 'DEU', members: ['DEU', 'ITA'] };
+
+describe('wars are records with two sides', () => {
+  it('Poland 1939: the guarantors join, the Low Countries stay out, Britain calls its faction', () => {
+    const state = small({ factions: [allies, axis], guarantees: [['GBR', 'POL'], ['FRA', 'POL'], ['GBR', 'NLD']] });
+    const id = startWar(state, politics, 'DEU', 'POL');
+    const war = state.conflicts.find((c) => c.id === id)!;
+    expect(war.attackers).toEqual(['DEU']);
+    expect(war.defenders.slice().sort()).toEqual(['FRA', 'GBR', 'POL']);
+    expect(war.why.GBR).toBe('guarantee');
+    expect(state.wars).not.toContain('DEU|NLD');
+    const calls = state.diplomacy.offers.filter((o) => o.kind === 'callToArms').map((o) => `${o.to}:${o.side}`).sort();
+    // Italy is called by its leader; Canada by Britain, which joined as a faction leader.
+    expect(calls).toEqual(['CAN:defenders', 'ITA:attackers']);
+    expect(checkConflicts(state)).toEqual([]);
+  });
+
+  it('a guarantee answers one attack only: the Soviet border war on Poland stays limited', () => {
+    const state = small({ guarantees: [['GBR', 'POL']] });
+    startWar(state, politics, 'DEU', 'POL');
+    startWar(state, politics, 'SUN', 'POL', { limited: true });
+    expect(state.wars).toEqual(['DEU|GBR', 'DEU|POL', 'POL|SUN']);
+    expect(state.conflicts).toHaveLength(2);
+  });
+
+  it('war with one member of a faction is not war with all of it', () => {
+    const state = small({ factions: [axis] });
+    // Italy attacks on its own: only its leader is called, and nobody is pulled in.
+    startWar(state, politics, 'ITA', 'FRA');
+    expect(state.wars).toEqual(['FRA|ITA']);
+    expect(state.diplomacy.offers.map((o) => o.to)).toEqual(['DEU']);
+  });
+
+  it('separate peace for a minor member, and a leader who leaves hands on the lead', () => {
+    const state = small();
+    const id = openWar(state, 'DEU', 'POL');
+    joinWar(state, id, 'FRA', 'defenders', 'called');
+    joinWar(state, id, 'ITA', 'attackers', 'called');
+    makePeaceBetween(state, new Set(['ITA']), new Set(['FRA']));
+    expect(state.wars).toEqual(['DEU|FRA', 'DEU|POL']);
+    leaveAllWars(state, 'POL');
+    expect(state.conflicts[0]!.defenderLeader).toBe('FRA');
+    makePeaceBetween(state, new Set(['DEU']), new Set(['FRA']));
+    expect(state.conflicts).toEqual([]);
+    expect(state.wars).toEqual([]);
+    expect(state.diplomacy.warStarters).toEqual({});
+  });
+
+  it('the computer weighs a call: Italy waits until June 1940', () => {
+    const state = small({ factions: [axis] });
+    state.diplomacy.alarmMilli = 900;
+    startWar(state, politics, 'DEU', 'POL');
+    const call = state.diplomacy.offers.find((o) => o.to === 'ITA')!;
+    expect(wouldAnswerCall(state, politics, 'ITA', call)).toBe(false);
+    state.hour = 24 * (365 * 4 + 1 + 162); // 11 June 1940
+    // No armies on this test map, so Germany would count as needing no help at all.
+    const evenFight: PoliticsRules = { ...politics, ai: { ...politics.ai!, callToArms: { ...politics.ai!.callToArms!, unneededRatioMilli: undefined } } };
+    expect(wouldAnswerCall(state, politics, 'ITA', call)).toBe(false);
+    expect(wouldAnswerCall(state, evenFight, 'ITA', call)).toBe(true);
+  });
+
+  it('turning down a faction friend costs Mandate', () => {
+    const state = small({ factions: [allies] });
+    const s = new GameSession(state, rules);
+    state.countries.CAN!.mandateMilli = 100000;
+    startWar(state, politics, 'DEU', 'GBR');
+    const call = state.diplomacy.offers.find((o) => o.to === 'CAN')!;
+    expect(s.issue({ type: 'diplomacy.answer', country: 'CAN', offer: call.id, accept: false }).ok).toBe(true);
+    expect(state.countries.CAN!.mandateMilli).toBe(100000 - politics.callToArms!.declineCostMilli);
+    expect(state.wars).toEqual(['DEU|GBR']);
+  });
+
+  it('old saves group their pairs into wars that fight exactly the same pairs', () => {
+    const pairs = ['DEU|FRA', 'DEU|GBR', 'DEU|POL', 'FRA|ITA', 'GBR|ITA', 'ITA|POL', 'CHN|JPN'];
+    const starters = { 'DEU|FRA': 'DEU', 'DEU|GBR': 'DEU', 'DEU|POL': 'DEU', 'FRA|ITA': 'ITA', 'GBR|ITA': 'ITA', 'ITA|POL': 'ITA', 'CHN|JPN': 'JPN' };
+    const wars = conflictsFromPairs(pairs, starters, {}, 0);
+    const back = new Set<string>();
+    for (const w of wars) for (const a of w.attackers) for (const d of w.defenders) back.add(a < d ? `${a}|${d}` : `${d}|${a}`);
+    expect([...back].sort()).toEqual([...pairs].sort());
+    expect(wars).toHaveLength(2);
+
+    const state = small();
+    startWar(state, politics, 'DEU', 'POL');
+    const old = JSON.parse(saveGame(state));
+    old.version = 19;
+    delete old.state.conflicts;
+    delete old.state.nextConflictId;
+    old.state.version = 19;
+    const loaded = loadGame(JSON.stringify(old));
+    expect(loaded.conflicts).toHaveLength(1);
+    expect(loaded.wars).toEqual(state.wars);
+  });
+
+  it('counts wars, countries at war and the largest side', () => {
+    const state = small({ guarantees: [['GBR', 'POL'], ['FRA', 'POL']] });
+    startWar(state, politics, 'DEU', 'POL');
+    expect(warCensus(state)).toEqual({ wars: 1, countriesAtWar: 4, largestSide: 3 });
+  });
+});

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameSession, applyWorldEffect, demandEventId, fingerprint, hourOfDate, underTreaty, type WorldMap } from '../src/sim';
+import { GameSession, agendaOf, applyWorldEffect, demandEventId, fingerprint, hourOfDate, underTreaty, type WorldMap } from '../src/sim';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -129,4 +129,16 @@ describe('effects shared by events, decisions and goals', () => {
     expect(a.state.events!.done).toEqual(expect.arrayContaining(['february_26:crush', 'popular_front:reforms', 'xian_incident:front']));
     expect(fingerprint(run().state)).toBe(fingerprint(a.state));
   }, 60_000);
+
+  describe('the Spanish tree', () => {
+  it('both sides of the Spanish civil war use the Spanish tree, each its own branch', () => {
+    const session = start();
+    session.aiCountries = ['ESP'];
+    session.advance(24 * 300);
+    expect(session.state.countries['ESP_R'], 'the rising happened').toBeDefined();
+    expect(agendaOf(session.state, 'ESP').done).toContain('esp_defend_madrid');
+    expect(agendaOf(session.state, 'ESP_R').done).toContain('esp_unified_command_goal');
+    expect(agendaOf(session.state, 'ESP_R').done).not.toContain('esp_defend_madrid');
+  }, 60000);
+  });
 });
