@@ -93,5 +93,6 @@ export function buildLand(world: WorldMap, scenario: Scenario | null): LandData 
   const land = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES, { intel: INTEL_RULES, peace: PEACE_RULES });
   land.commanders = scenario?.commanders;
   land.events = EVENTS;
+  land.politicsRules = POLITICS_RULES;
   return land;
 }

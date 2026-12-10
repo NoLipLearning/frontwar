@@ -1,3 +1,4 @@
+import { checkConflicts } from './wars';
 import type { EconomyRules } from './economy';
 import { formationRule } from './formations';
 import type { LandData } from './land';
@@ -121,6 +122,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (seen.has(war)) alarm('bad-war', `war "${war}" is listed twice`);
     seen.add(war);
   }
+  for (const problem of checkConflicts(state)) alarm('bad-war', problem);
   for (const province in state.control) {
     if (!state.countries[state.control[province]!]) alarm('unknown-country', `province ${province} is held by ${state.control[province]}, which does not exist`);
   }

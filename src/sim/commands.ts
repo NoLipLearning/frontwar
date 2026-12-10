@@ -9,7 +9,7 @@ import { researchSlots, startResearch, stopResearch, techIndex, techStatus } fro
 import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
-import { applyPoliticsCommand, canDeclareWar, declareWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
+import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerEvent, decisionCheck, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
@@ -563,9 +563,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
         declareWar(state, rules.politics, command.country, command.target);
         break;
       }
-      state.wars.push(...warPairs(state, command.country, command.target));
-      state.wars.sort();
-      state.diplomacy.warStarters[warKey(command.country, command.target)] = command.country;
+      startWar(state, undefined, command.country, state.countries[command.target]?.overlord || command.target);
       break;
     case 'diplomacy.makePeace':
       whitePeace(state, land, command.country, command.target);

@@ -23,7 +23,8 @@ import {
   type PoliticsCommand,
   type PoliticsRules,
 } from './politics';
-import { sortedIds, type CountryId, type GameState } from './state';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { conflictById, leaderOf, otherSide } from './wars';
 
 /**
  * The computer's politics and diplomacy. Like the army AI it only produces commands, the same
@@ -102,14 +103,49 @@ function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, a
   return true;
 }
 
-/** Answers to the faction offers waiting for this country. Cheap: run daily. */
+/**
+ * Would the country join a war it is called to? It weighs its government against the caller's,
+ * faction ties and leanings, the world's Alarm and whether the side it would join is strong enough.
+ * Isolated countries and those with a "not before" date refuse until then.
+ */
+export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country: CountryId, offer: Offer): boolean {
+  const ai = rules.ai;
+  const call = ai?.callToArms;
+  const me = state.politics[country];
+  const them = state.politics[offer.from];
+  const conflict = conflictById(state, offer.war ?? -1);
+  if (!ai || !call || !me || !them || !conflict || !offer.side) return false;
+  if (isolated(state, ai, country)) return false;
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  const wait = call.notBefore[country];
+  if (wait !== undefined && day < dayFromText(wait)) return false;
+  const foe = leaderOf(conflict, otherSide(offer.side));
+  // Already fighting that enemy: of course.
+  if (isAtWar(state, country, foe)) return true;
+  if (state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0)) return false;
+  let score = affinity(ai, me.ideology, them.ideology);
+  const f = factionOf(state, country);
+  if (f && f.members.includes(offer.from)) score += f.leader === offer.from ? call.factionLeaderBonusMilli : call.factionMemberBonusMilli;
+  if (leansTo(ai, country, offer.from)) score += call.leaningBonusMilli;
+  if (score < call.acceptMilli) return false;
+  const armies = armySizes(state);
+  const without = conflict[offer.side].reduce((n, c) => n + (armies[c] ?? 0), 0);
+  const ours = without + (armies[country] ?? 0);
+  const theirs = conflict[otherSide(offer.side)].reduce((n, c) => n + (armies[c] ?? 0), 0);
+  // An attacker that is already far stronger does not need help, as Italy did not in Albania.
+  if (offer.side === 'attackers' && call.unneededRatioMilli && without * MILLI >= theirs * call.unneededRatioMilli) return false;
+  return ours * MILLI >= theirs * call.minSideRatioMilli;
+}
+
+/** Answers to the faction offers and calls to arms waiting for this country. Cheap: run daily. */
 export function planOfferAnswers(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
   const out: Command[] = [];
   const mine: Offer[] = state.diplomacy.offers.filter((o) => o.to === country);
   for (const offer of mine) {
     const faction = state.diplomacy.factions[offer.faction];
     let accept = false;
-    if (faction) accept = offer.kind === 'invite' ? wouldJoin(state, rules, country, faction.leader) : wouldAdmit(state, rules, country, offer.from);
+    if (offer.kind === 'callToArms') accept = wouldAnswerCall(state, rules, country, offer);
+    else if (faction) accept = offer.kind === 'invite' ? wouldJoin(state, rules, country, faction.leader) : wouldAdmit(state, rules, country, offer.from);
     out.push({ type: 'diplomacy.answer', country, offer: offer.id, accept });
     if (accept) break; // one yes a day; later offers may no longer fit
   }
@@ -240,6 +276,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   const armies = armySizes(state);
   for (const amb of ai.ambitions) {
     if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
+    if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
     const target = amb.target;
     if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target)) continue;
     if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;

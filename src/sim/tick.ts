@@ -1,3 +1,4 @@
+import { weeklyWarContact } from './wars';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
 import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
@@ -91,6 +92,9 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       begin('peace');
       dailyPeace(state, land);
       end('peace');
+      begin('wars');
+      if ((state.hour / HOURS_PER_DAY) % 7 === 3) weeklyWarContact(state, land, land.politicsRules?.callToArms?.quietLeaveDays ?? 0);
+      end('wars');
       begin('armies daily');
       dailyOperations(state, land);
       end('armies daily');

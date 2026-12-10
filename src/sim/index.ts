@@ -32,3 +32,4 @@ export * from './civilwar';
 export * from './wartime';
 export * from './battlelog';
 export { setProfiler, type Profiler } from './profile';
+export * from './wars';

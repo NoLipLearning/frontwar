@@ -14,6 +14,7 @@
 import { HOURS_PER_DAY, dateFromHour } from './calendar';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
+import { leaveAllWars } from './wars';
 
 // ---------------------------------------------------------------------------------------------
 // Data: the trees as loaded from data/agendas
@@ -511,7 +512,7 @@ export function annexCountry(state: GameState, country: CountryId, target: Count
   gone.construction = [];
   gone.production = [];
   // Its wars end with it.
-  state.wars = state.wars.filter((w) => !w.split('|').includes(target));
+  leaveAllWars(state, target);
   delete state.agendas[target];
 }
 

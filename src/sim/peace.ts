@@ -19,6 +19,7 @@
 import { dateFromHour } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { leaveAllWars, makePeaceBetween } from './wars';
 import type { ProvinceId } from './world';
 import type { CivilWarRules } from './civilwar';
 import { goIntoExile } from './wartime';
@@ -202,13 +203,8 @@ export function whitePeace(state: GameState, land: LandData | undefined, a: Coun
   const sideB = new Set([b, ...puppetsOf(state, b)]);
   const truceDays = land?.peace?.truceDays ?? 0;
   const until = Math.floor(state.hour / 24) + truceDays;
-  state.wars = state.wars.filter((key) => {
-    const [x, y] = key.split('|') as [string, string];
-    const ended = (sideA.has(x) && sideB.has(y)) || (sideB.has(x) && sideA.has(y));
-    // The peace holds for a while: neither may attack the other again before the truce runs out.
-    if (ended && truceDays > 0 && state.diplomacy) (state.diplomacy.truces ??= {})[key] = until;
-    return !ended;
-  });
+  // The peace holds for a while: neither may attack the other again before the truce runs out.
+  for (const key of makePeaceBetween(state, sideA, sideB)) if (truceDays > 0 && state.diplomacy) (state.diplomacy.truces ??= {})[key] = until;
   if (!land) return;
   for (const p of Object.keys(state.control)) {
     const holder = state.control[Number(p)]!;
@@ -316,7 +312,7 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
   // Its armies are gone with their formations: an army must never list a formation that no longer exists.
   for (const id of sortedIds(state.armies)) if (state.armies[id]!.owner === loser) delete state.armies[id];
   if (state.landings) state.landings = state.landings.filter((l) => state.units[l.unit]);
-  state.wars = state.wars.filter((key) => !key.split('|').includes(loser));
+  leaveAllWars(state, loser);
   // Ground it held abroad goes back to its owners. Its puppets go their own way.
   for (const p of Object.keys(state.control)) if (state.control[Number(p)] === loser) delete state.control[Number(p)];
   for (const c of puppetsOf(state, loser)) state.countries[c]!.overlord = '';

@@ -1,5 +1,6 @@
 import { canonicalJson } from './hash';
 import { STATE_VERSION, type GameState } from './state';
+import { conflictsFromPairs } from './wars';
 
 const SAVE_FORMAT = 'frontwar-save';
 
@@ -156,6 +157,14 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
   // 18 -> 19: people. Old saves have no census, so their states start empty and do not grow.
   18: (old) => {
     for (const id of Object.keys(old.states)) Object.assign(old.states[id], { population: 0, births: 0, deaths: 0 });
+    return old;
+  },
+  // 19 -> 20: wars became records with two sides and a leader each. The old pairs are grouped
+  // into wars that fight exactly the same pairs. `conflictsFromPairs` is kept unchanged for this step.
+  19: (old) => {
+    const day = Math.floor(old.hour / 24);
+    old.conflicts = conflictsFromPairs(old.wars ?? [], old.diplomacy?.warStarters ?? {}, old.diplomacy?.warSince ?? {}, day);
+    old.nextConflictId = old.conflicts.length;
     return old;
   },
 };
