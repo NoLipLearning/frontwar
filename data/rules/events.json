@@ -327,7 +327,13 @@
       "options": [
         {
           "id": "sign",
-          "effects": []
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
         },
         {
           "id": "refuse",
@@ -766,6 +772,12 @@
         {
           "id": "attack",
           "effects": [
+            {
+              "type": "breakTreaty",
+              "a": "@",
+              "b": "SUN",
+              "paid": true
+            },
             {
               "type": "war",
               "attacker": "@",
