@@ -2,6 +2,8 @@
   "note": "Navy rules. Ship classes are whole types, as with all equipment: no ship designer. Speeds are cruising speeds in kilometres a day. Attack is the damage a ship deals in a day of battle before the daily share is taken; hull is the damage that sinks it. Fuel: each ship burns its class's fuelDailyTonnes of oil for every day its fleet is at sea, none in port. With the country's oil gone, a fleet at sea fights and sails at outOfFuelMilli.",
   "maxFleetsPerCountry": 60,
   "outOfFuelMilli": 500,
+  "carrierAir": { "supportPoints": 400, "airAttack": 300 },
+  "carrierAirNote": "Each carrier in a fleet at sea flies about 40 aircraft over the states that touch its sea zone: supportPoints of ground support for its country's side in land battles there and airAttack against enemy aircraft, counted like wings flying over the state (data/rules/air.json).",
   "maxSeaPathLength": 80,
   "classes": {
     "battleship":    { "role": "capital",   "speedKmPerDay": 550, "attack": 40, "hull": 100, "fuelDailyTonnes": 3 },

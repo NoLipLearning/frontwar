@@ -106,6 +106,8 @@ export interface RegionState {
   radar?: number;
   /** Refineries, level 0 to 3. Absent means none. Each level makes oil. */
   refineries?: number;
+  /** Share of the state's Workshops and Arsenals put out of work by bombing, in thousandths. Absent means none. Repaired a little every day. */
+  bombedMilli?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
   /** The country whose home ground this was in 1936. It can be liberated back to it. */

@@ -39,6 +39,8 @@ export interface NavyRules {
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
+  /** Aircraft of carriers lying off a coast join land battles in the states on that coast. Per carrier. */
+  carrierAir?: { supportPoints: number; airAttack: number };
   /** With its country's oil gone, a fleet at sea fights and sails at this share, in thousandths. */
   outOfFuelMilli?: number;
 }

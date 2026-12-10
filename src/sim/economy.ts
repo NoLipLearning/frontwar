@@ -5,6 +5,11 @@ import { MILLI, sortedIds, type CountryId, type GameState, type RegionState, typ
 import { tradeWorkshops, type TradeRules } from './trade';
 import type { PopulationRules } from './population';
 
+/** Workshops or Arsenals of a state still at work after bombing, to the nearest whole one. */
+export function afterBombing(count: number, bombedMilli: number | undefined): number {
+  return bombedMilli ? Math.floor((count * (MILLI - bombedMilli) + MILLI / 2) / MILLI) : count;
+}
+
 /** Things that can be built in a state. Shipyards arrive with the navy. */
 export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir', 'shipyard', 'coastalFort', 'radar', 'refinery'] as const;
 export type Building = (typeof BUILDINGS)[number];
@@ -93,7 +98,8 @@ export function workshopTotals(state: GameState): Record<CountryId, number> {
     const s = state.states[id]!;
     const occ = state.occupation[id];
     const user = occ ? occ.occupier : s.owner;
-    totals[user] = (totals[user] ?? 0) + (occ ? Math.floor((s.workshops * occ.yieldMilli) / MILLI) : s.workshops);
+    const working = afterBombing(s.workshops, s.bombedMilli);
+    totals[user] = (totals[user] ?? 0) + (occ ? Math.floor((working * occ.yieldMilli) / MILLI) : working);
   }
   return totals;
 }
@@ -232,7 +238,8 @@ export function arsenalTotals(state: GameState): Record<CountryId, number> {
     const s = state.states[id]!;
     const occ = state.occupation[id];
     const user = occ ? occ.occupier : s.owner;
-    totals[user] = (totals[user] ?? 0) + (occ ? Math.floor((s.arsenals * occ.yieldMilli) / MILLI) : s.arsenals);
+    const working = afterBombing(s.arsenals, s.bombedMilli);
+    totals[user] = (totals[user] ?? 0) + (occ ? Math.floor((working * occ.yieldMilli) / MILLI) : working);
   }
   return totals;
 }

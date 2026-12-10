@@ -164,6 +164,8 @@ export interface LandData {
   provincesOfState: Record<string, ProvinceId[]>;
   /** For each province: the sea zone it looks out on, or 0. */
   seaOf: number[];
+  /** Sea zones each state's coast touches, in order. States with no coast are left out. */
+  stateSeas: Record<string, number[]>;
   /** States by number, for quick searches: the number of each state ID, and the states each one touches. */
   stateIndex: Record<string, number>;
   stateIds: string[];
@@ -198,7 +200,7 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
   const formations: Record<FormationId, FormationRule> = {};
   for (const id of Object.keys(rules.standardFormations ?? {}).sort()) formations[id] = deriveFormation(rules, rules.standardFormations[id]!);
   rules = { ...rules, formations };
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], stateSeas: {}, seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
@@ -210,6 +212,10 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
     land.neighbours[p.id] = p.neighbours;
     land.km[p.id] = p.km;
     land.seaOf[p.id] = p.sea ?? 0;
+    if (p.sea && p.sea > 0) {
+      const seas = (land.stateSeas[p.state] ??= []);
+      if (!seas.includes(p.sea)) { seas.push(p.sea); seas.sort((a, b) => a - b); }
+    }
     land.river[p.id] = p.neighbours.map((n) => p.rivers.find(([other]) => other === n)?.[1] ?? 0);
   }
   land.stateIds = Object.keys(land.provincesOfState).sort();
@@ -773,6 +779,20 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
   return side;
 }
 
+/** Carriers at sea by sea zone and country. Built once for a round of battles. */
+function carriersBySea(state: GameState): Map<number, Record<CountryId, number>> {
+  const map = new Map<number, Record<CountryId, number>>();
+  for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    const n = fleet.ships.carrier ?? 0;
+    if (fleet.sea === 0 || n <= 0) continue;
+    let zone = map.get(fleet.sea);
+    if (!zone) map.set(fleet.sea, (zone = {}));
+    zone[fleet.owner] = (zone[fleet.owner] ?? 0) + n;
+  }
+  return map;
+}
+
 /** Every battle being fought this hour, in province order. */
 export function currentBattles(state: GameState, land: LandData): Battle[] {
   if (state.wars.length === 0 || state.marching.length === 0) return [];
@@ -802,6 +822,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const combat = land.rules.combat;
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
+  let carriersAt: Map<number, Record<CountryId, number>> | undefined;
   const ops = land.rules.operations;
   const seasons = land.terrainRules.weather;
   let monthNow: number | undefined;
@@ -846,14 +867,24 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       fortMilli: region?.owner === u.owner ? (region.forts ?? 0) * (combat.fortDefencePerLevelMilli ?? 0) : 0,
     }), planOf(false), dry);
     if (attack.engaged.length === 0) continue;
-    if (land.air && Object.keys(state.wings).length > 0) {
+    if (land.air && (Object.keys(state.wings).length > 0 || land.navy?.carrierAir)) {
       flying ??= wingsByTarget(state);
       const overhead = flying.get(land.state[province]!);
-      if (overhead) {
-        const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
-        const a = owners(attack), d = owners(defence);
-        attack.air = airSupport(land.air, overhead, a, d, state);
-        defence.air = airSupport(land.air, overhead, d, a, state);
+      const coast = land.navy?.carrierAir ? land.stateSeas[land.state[province]!] : undefined;
+      if (coast) carriersAt ??= carriersBySea(state);
+      const decks = (who: string[]) => {
+        let n = 0;
+        if (coast && carriersAt) for (const sea of coast) for (const o of who) n += carriersAt.get(sea)?.[o] ?? 0;
+        return n;
+      };
+      const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
+      const a = owners(attack), d = owners(defence);
+      const aDecks = decks(a), dDecks = decks(d);
+      if (overhead || aDecks > 0 || dDecks > 0) {
+        const per = land.navy?.carrierAir ?? { supportPoints: 0, airAttack: 0 };
+        const from = (mine: number, theirs: number) => (mine + theirs > 0 ? { points: mine * per.supportPoints, airAttack: mine * per.airAttack, enemyAirAttack: theirs * per.airAttack } : undefined);
+        attack.air = airSupport(land.air, overhead, a, d, state, from(aDecks, dDecks));
+        defence.air = airSupport(land.air, overhead, d, a, state, from(dDecks, aDecks));
         // Aircraft with no fuel fly half as much.
         for (const [side, owners] of [[attack, a], [defence, d]] as const) {
           if ((land.rules.supply.wingFuelDailyTonnes ?? 0) > 0 && owners.every((o) => (state.countries[o]?.resourceStock.oil ?? 0) <= 0)) side.air.milli = Math.floor(side.air.milli / 2);

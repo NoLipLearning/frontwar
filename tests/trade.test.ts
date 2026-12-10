@@ -107,6 +107,42 @@ describe('fuel', () => {
   });
 });
 
+describe('carriers off a coast', () => {
+  it('fly support for their country\'s side in land battles in the states on that coast', () => {
+    const state = start();
+    const session = new GameSession(state, rules, land);
+    const navyRules = land.navy!;
+    // A French coastal province with a French neighbour: the Germans attack it from there.
+    let target = 0, from = 0;
+    for (let p = 1; p < land.state.length && target === 0; p++) {
+      if (!(land.seaOf[p]! > 0) || state.states[land.state[p]!]?.owner !== 'FRA') continue;
+      from = land.neighbours[p]!.find((n) => state.states[land.state[n]!]?.owner === 'FRA' && land.state[n] !== land.state[p]) ?? 0;
+      if (from !== 0) target = p;
+    }
+    expect(target).toBeGreaterThan(0);
+    expect(land.stateSeas[land.state[target]!]).toContain(land.seaOf[target]);
+    const german = Object.values(state.units).find((u) => u.owner === 'DEU')!;
+    const french = Object.values(state.units).find((u) => u.owner === 'FRA')!;
+    for (const u of Object.values(state.units)) if (u !== german && u !== french && (u.province === target || u.province === from)) u.province = french.province;
+    french.province = target;
+    german.province = from;
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    german.path = [target];
+    state.marching = [...new Set([...state.marching, german.id])].sort();
+    const battle = () => currentBattles(state, land).find((b) => b.province === target)!;
+    expect(battle().attackers.air.points).toBe(0);
+    const fleet = Object.values(state.fleets).find((f) => f.owner === 'DEU')!;
+    fleet.ships = { carrier: 2 };
+    fleet.sea = land.seaOf[target]!;
+    const per = navyRules.carrierAir!;
+    expect(battle().attackers.air.points).toBe(2 * per.supportPoints);
+    expect(battle().attackers.air.milli).toBe(Math.floor((2 * per.supportPoints * 100) / 1000));
+    expect(battle().defenders.air.milli).toBe(0);
+    fleet.sea = 0;
+    expect(battle().attackers.air.points).toBe(0);
+  });
+});
+
 describe('equipment', () => {
   it('starts 1936 with a reserve in store, and shows stock, use and what is missing', async () => {
     const { equipmentLedger } = await import('../src/sim');

@@ -592,6 +592,7 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
  * - At peace, every wing rests.
  * - At war, each wing flies over the busiest state within its range where its country's formations
  *   and the enemy's are in contact: fighters for air superiority, the rest in support of the army.
+ * - Bombers with no battle in reach bomb the richest enemy industry they can reach that is not yet wrecked.
  */
 export function planAirOrders(state: GameState, land: LandData, country: CountryId): Command[] {
   const rules = land.air;
@@ -620,12 +621,29 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     if (contact) fronts.push({ id, score: own[i]! + hostile[i]! });
   });
   fronts.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  // Enemy industry worth bombing, richest first: for bombers with no battle in reach.
+  let works: { id: string; score: number }[] | undefined;
+  const industry = () => {
+    if (works) return works;
+    works = [];
+    for (const id of land.stateIds) {
+      const region = state.states[id];
+      if (!region || !enemies.includes(state.occupation[id]?.occupier ?? region.owner)) continue;
+      const score = region.workshops + region.arsenals;
+      if (score > 0) works.push({ id, score });
+    }
+    works.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+    return works;
+  };
   for (const wing of mine) {
     const rule = rules.planes[wing.type];
     const mission = rule?.missions[0];
     const front = rule && mission && wing.planes > 0 ? fronts.find((f) => withinKm(land, wing.base, f.id, rule.rangeKm)) : undefined;
+    const raid = !front && rules.bombing && rule && wing.planes > 0 && rule.missions.includes('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && withinKm(land, wing.base, f.id, rule.rangeKm)) : undefined;
     if (front && mission) {
       if (wing.mission !== mission || wing.target !== front.id) commands.push({ type: 'wing.mission', country, wing: wing.id, mission, target: front.id });
+    } else if (raid) {
+      if (wing.mission !== 'bombing' || wing.target !== raid.id) commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'bombing', target: raid.id });
     } else if (wing.mission !== 'rest') {
       commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
     }

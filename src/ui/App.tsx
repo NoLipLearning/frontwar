@@ -1,6 +1,6 @@
 import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
-import { MILLI, TERRAINS, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
+import { MILLI, TERRAINS, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -627,6 +627,14 @@ export function App() {
                       <dd data-testid="state-forts">{t('state.infrastructureValue', { n: region.forts ?? 0, max: RULES.buildings.fort.maxLevel })}</dd>
                       <dt>{t('state.antiAir')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.antiAir ?? 0, max: RULES.buildings.antiAir.maxLevel })}</dd>
+                      {region.bombedMilli ? (
+                        <>
+                          <dt>{t('state.bombed')}</dt>
+                          <dd data-testid="state-bombed" title={t('state.bombedWhy', { workshops: afterBombing(region.workshops, region.bombedMilli), allWorkshops: region.workshops, arsenals: afterBombing(region.arsenals, region.bombedMilli), allArsenals: region.arsenals, repair: (game.land?.air?.bombing?.repairDailyMilli ?? 0) / 10 })}>
+                            {t('state.bombedValue', { n: region.bombedMilli / 10 })}
+                          </dd>
+                        </>
+                      ) : null}
                       <dt>{t('state.coastalForts')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.coastalForts ?? 0, max: RULES.buildings.coastalFort.maxLevel })}</dd>
                       <dt>{t('state.radar')}</dt>
