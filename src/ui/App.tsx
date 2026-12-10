@@ -531,7 +531,7 @@ export function App() {
         />
       )}
       <main className="content">
-        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
+        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
         <MapCanvas plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {mode === 'terrain' && (

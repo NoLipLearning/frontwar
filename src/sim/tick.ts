@@ -14,6 +14,7 @@ import { dailyPolitics, recruitableMilli } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
 import { dailyOperations, runOperations } from './operations';
 import { dailyEvents } from './events';
+import { dailyTreaties } from './treaties';
 import { dailyWartime } from './wartime';
 import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
@@ -95,7 +96,8 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyOperations(state, land);
       end('armies daily');
       begin('events');
-      dailyEvents(state, land);
+      dailyEvents(state, land, rules);
+      dailyTreaties(state);
       end('events');
       begin('high command');
       dailyWartime(state, land, ids);
@@ -142,7 +144,7 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
     if (extra !== 0) state.countries[id]!.mandateMilli = Math.max(0, state.countries[id]!.mandateMilli + extra);
   }
   begin('agendas');
-  dailyAgendas(state, rules.agendas, land, ids);
+  dailyAgendas(state, rules.agendas, land, ids, { land, rules, conditions: land?.events?.conditions });
   end('agendas');
   begin('construction');
   dailyConstruction(state, rules, ids);

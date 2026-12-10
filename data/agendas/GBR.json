@@ -481,6 +481,11 @@
      "type": "condition",
      "condition": "gbr_peace_dividend",
      "days": 730
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "DEU"
     }
    ],
    "ai": 40
@@ -585,6 +590,21 @@
     {
      "type": "mandate",
      "amount": 50
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "POL"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "ROU"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "GRC"
     }
    ],
    "ai": 40

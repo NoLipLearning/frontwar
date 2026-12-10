@@ -291,6 +291,15 @@
     {
      "type": "warSupport",
      "milli": 50
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "DEU"
+    },
+    {
+     "type": "alarm",
+     "milli": 20
     }
    ],
    "ai": 40
@@ -316,6 +325,16 @@
      "type": "condition",
      "condition": "ita_western_trade",
      "days": 0
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "FRA"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "GBR"
     }
    ],
    "ai": 3
@@ -364,6 +383,11 @@
      "type": "equipment",
      "equipment": "artillery",
      "amount": 200
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "DEU"
     }
    ],
    "ai": 35
@@ -422,6 +446,16 @@
      "states": [
       "ITA-007"
      ]
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "AUT"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "HUN"
     }
    ],
    "ai": 3

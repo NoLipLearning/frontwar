@@ -1,7 +1,10 @@
 import { HOURS_PER_DAY } from './calendar';
-import { addUnit, removeUnit, setMarching, unitCount, warKey, type LandData } from './land';
-import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
-import { enemiesOf, factionOf, logEvent, warSides } from './politics';
+import type { Modifiers } from './agenda';
+import type { EconomyRules } from './economy';
+import { applyWorldEffect, demandEventId, ownsLand, transferStates, wouldYield, type EffectContext, type WorldEffect } from './effects';
+import { warKey, type LandData } from './land';
+import { factionOf, logEvent, overlordOf } from './politics';
+import { MILLI, type CountryId, type GameState, type StateId } from './state';
 
 /**
  * Events and decisions.
@@ -9,61 +12,77 @@ import { enemiesOf, factionOf, logEvent, warSides } from './politics';
  * An event is a moment of history put to one country as a choice: accept a demand or refuse it,
  * protest or march. It fires on its date once its conditions hold, waits for an answer, and if
  * none comes within `answerDays` the country's historical choice is taken. Decisions are a menu
- * of actions any country may take for Mandate, each with a wait before it can be taken again.
+ * of actions a country may take for Mandate, each with a wait before it can be taken again;
+ * some are open to every country, some only to a few.
  *
  * Both are data (data/rules/events.json), passed in as `LandData.events`. Their text lives in
- * src/ui/lang/events.en.ts. Nothing here grows without a bound: each event fires once, and the
- * record of decisions holds one entry per country and decision.
+ * src/ui/lang/events.en.ts. Nothing here grows without a bound: each event fires once, demands
+ * wait one per demanding country, and the record of decisions holds one entry per country and
+ * decision.
+ *
+ * Besides the events in the data there is one kind made during play: a territorial demand, put
+ * by an Agenda goal or an event (effect `demand`) to the owner of the land, with the ID
+ * `demand.<demander>`. Giving in hands the land over; refusing gives the demander a war goal.
  */
 
-export type EventEffect =
-  /** These states go to `to`, if the event's country still owns them. Its formations there go home to its capital. */
-  | { type: 'transferStates'; states: StateId[]; to: CountryId }
-  /** The event's country is swallowed by `to`: its states change hands and its forces are disbanded. */
-  | { type: 'annexedBy'; to: CountryId }
-  /** `attacker` goes to war with `target` (either may be '@', the event's country). Allies, guarantors and subjects are called in on both sides, unless the war is `limited`: then only the two fight. */
-  | { type: 'war'; attacker: CountryId; target: CountryId; limited?: boolean }
-  | { type: 'mandate'; amountMilli: number }
-  /** `by` ('@' for the event's country) promises to fight for `of` if it is attacked. */
-  | { type: 'guarantee'; by: CountryId; of: CountryId }
-  /** `country` ('@' for the event's country) joins the faction `of` belongs to, and with it the wars of its leader. Nothing happens if `of` has no faction or `country` already has one. */
-  | { type: 'joinFactionOf'; country: CountryId; of: CountryId };
+/** What an event answer can do: everything in effects.ts. '@' is the country the event is put to. */
+export type EventEffect = WorldEffect;
 
 export interface EventRule {
   id: string;
   country: CountryId;
   /** The first day it can fire, as YYYY-MM-DD. */
   date: string;
+  /** The last day it can fire; after that it never will. */
+  until?: string;
   /** Countries that must still own land. */
   exists?: CountryId[];
+  /** Countries that must own no land. */
+  gone?: CountryId[];
   /** Pairs that must not be at war with each other. */
   atPeace?: [CountryId, CountryId][];
   /** Pairs that must be at war with each other. */
   atWar?: [CountryId, CountryId][];
+  /** true: the country must be at war with someone. false: with nobody. */
+  atWarAtAll?: boolean;
+  /** Pairs that must be in the same faction. */
+  allied?: [CountryId, CountryId][];
+  /** Pairs that must not be in the same faction. */
+  notAllied?: [CountryId, CountryId][];
   /** Earlier answers it needs, as `event:option`. */
   after?: string[];
+  /** Earlier answers that rule it out, as `event:option`. */
+  notAfter?: string[];
   /** States the event's country must still own. */
   owns?: StateId[];
+  /** States that must be owned by a given country, as [state, country]. */
+  ownedBy?: [StateId, CountryId][];
+  /** The event's country must have one of these ideologies. */
+  ideology?: string[];
+  /** World Alarm must be at least this, in thousandths. */
+  alarmAtLeast?: number;
+  /** Once everything else holds, the chance each day that it fires, in thousandths. Absent: it fires at once. */
+  chanceMilli?: number;
   options: { id: string; effects: EventEffect[] }[];
   /** The option the computer, and anyone who does not answer, takes: what happened in history. */
   historical: number;
 }
 
 export type DecisionEffect =
-  /** New formations of this kind at the capital. */
-  | { type: 'raise'; formation: string; count: number }
+  | WorldEffect
   /** One more Arsenal in the capital's state, if it has room. */
   | { type: 'arsenal' }
+  /** One more Workshop in the capital's state, if it has room. */
+  | { type: 'workshop' }
+  /** One more Shipyard in the capital's state, if it has room. */
+  | { type: 'shipyard' }
   /** One more level of infrastructure in the capital's state. */
   | { type: 'infrastructure' }
   /** One more level of forts in the capital's state, up to 5. */
   | { type: 'forts' }
-  /** Merchant ships taken into service as convoys. */
-  | { type: 'convoys'; count: number }
-  /** Men added to the manpower pool at once. */
-  | { type: 'manpower'; amount: number }
-  /** Command power, in thousandths. */
-  | { type: 'command'; amountMilli: number };
+  /** One more level of anti-air, radar, coastal forts or refineries in the capital's state, up to 5. */
+  | { type: 'level'; building: 'antiAir' | 'radar' | 'coastalForts' | 'refineries' }
+
 
 export interface DecisionRule {
   id: string;
@@ -72,6 +91,21 @@ export interface DecisionRule {
   cooldownDays: number;
   /** Only while the country is at war. */
   atWarOnly?: boolean;
+  /** Only while the country is at peace. */
+  atPeaceOnly?: boolean;
+  /** Only these countries may take it. Absent: anyone. */
+  countries?: CountryId[];
+  /** Only governments of these ideologies. */
+  ideology?: string[];
+  /** Not before / not after these days (YYYY-MM-DD). */
+  from?: string;
+  until?: string;
+  /** World Alarm at least this, in thousandths. */
+  alarmAtLeast?: number;
+  /** Can only ever be taken once. */
+  once?: boolean;
+  /** How keen the computer is on it, 0 to 10. 0 or absent: it never takes it. */
+  ai?: number;
   effects: DecisionEffect[];
 }
 
@@ -80,14 +114,28 @@ export interface EventsData {
   answerDays: number;
   events: EventRule[];
   decisions: DecisionRule[];
+  /** Conditions events and decisions can start, with what they do. Text key `condition.<id>`. */
+  conditions?: Record<string, Modifiers>;
+}
+
+/** One event waiting for an answer. Demands carry who asks and for what. */
+export interface PendingEvent {
+  event: string;
+  country: CountryId;
+  hour: number;
+  from?: CountryId;
+  states?: StateId[];
 }
 
 /** Events waiting for an answer, events answered (as `event:option`), and when each decision was last taken (`country|decision` to hour). */
 export interface EventsState {
-  pending: { event: string; country: CountryId; hour: number }[];
+  pending: PendingEvent[];
   done: string[];
   decisions: Record<string, number>;
 }
+
+/** Days to answer a demand when the game has no events data. */
+const DEFAULT_ANSWER_DAYS = 30;
 
 const empty = (): EventsState => ({ pending: [], done: [], decisions: {} });
 
@@ -103,136 +151,135 @@ export function hourOfDate(date: string): number {
   return (days1970 + 12419) * HOURS_PER_DAY;
 }
 
-function ownsLand(state: GameState, country: CountryId): boolean {
-  for (const id in state.states) if (state.states[id]!.owner === country) return true;
+function fighting(state: GameState, a: CountryId, b: CountryId): boolean {
+  return state.wars.includes(warKey(a, b));
+}
+
+function atWarAtAll(state: GameState, c: CountryId): boolean {
+  for (const w of state.wars) {
+    const bar = w.indexOf('|');
+    if (w.slice(0, bar) === c || w.slice(bar + 1) === c) return true;
+  }
   return false;
 }
 
-function fighting(state: GameState, a: CountryId, b: CountryId): boolean {
-  return state.wars.includes(warKey(a, b));
+function sameFaction(state: GameState, a: CountryId, b: CountryId): boolean {
+  if (!state.diplomacy) return false;
+  const f = factionOf(state, a);
+  return !!f && f.members.includes(b);
+}
+
+/** A fixed roll from 0 to 999 for an event on a day: the same in every replay, and no draw from the game's random numbers. */
+function roll(id: string, day: number): number {
+  let h = 2166136261 ^ day;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  return ((h ^ (h >>> 15)) >>> 0) % 1000;
 }
 
 function ready(state: GameState, rule: EventRule): boolean {
   const record = state.events!;
   if (!ownsLand(state, rule.country)) return false;
+  if (rule.until && state.hour >= hourOfDate(rule.until) + HOURS_PER_DAY) return false;
   if (rule.exists?.some((c) => !ownsLand(state, c))) return false;
+  if (rule.gone?.some((c) => ownsLand(state, c))) return false;
   if (rule.atPeace?.some(([a, b]) => fighting(state, a, b))) return false;
   if (rule.atWar?.some(([a, b]) => !fighting(state, a, b))) return false;
+  if (rule.atWarAtAll !== undefined && atWarAtAll(state, rule.country) !== rule.atWarAtAll) return false;
+  if (rule.allied?.some(([a, b]) => !sameFaction(state, a, b))) return false;
+  if (rule.notAllied?.some(([a, b]) => sameFaction(state, a, b))) return false;
   if (rule.after?.some((a) => !record.done.includes(a))) return false;
+  if (rule.notAfter?.some((a) => record.done.includes(a))) return false;
   if (rule.owns?.some((s) => state.states[s]?.owner !== rule.country)) return false;
+  if (rule.ownedBy?.some(([s, c]) => state.states[s]?.owner !== c)) return false;
+  if (rule.ideology && !rule.ideology.includes(state.politics[rule.country]?.ideology ?? '')) return false;
+  if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return false;
+  if (rule.chanceMilli !== undefined && roll(rule.id, Math.floor(state.hour / HOURS_PER_DAY)) >= rule.chanceMilli) return false;
   return true;
 }
 
-/** Once a day: fire events whose time has come, and answer for anyone who has let one wait too long. */
-export function dailyEvents(state: GameState, land: LandData): void {
-  const data = land.events;
-  if (!data) return;
-  const record = (state.events ??= empty());
-  const answered = new Set(record.done.map((d) => d.slice(0, d.lastIndexOf(':'))));
-  for (const rule of data.events) {
-    if (answered.has(rule.id) || record.pending.some((p) => p.event === rule.id)) continue;
-    if (state.hour < hourOfDate(rule.date) || !ready(state, rule)) continue;
-    record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
+/** The rule behind a waiting event: from the data, or made up for a demand. */
+export function eventRuleOf(land: LandData | undefined, waiting: PendingEvent): EventRule | undefined {
+  if (waiting.from !== undefined) {
+    return {
+      id: waiting.event,
+      country: waiting.country,
+      date: '1936-01-01',
+      options: [
+        { id: 'yield', effects: [] },
+        { id: 'refuse', effects: [{ type: 'warGoal', by: waiting.from, on: '@' }] },
+      ],
+      historical: 1,
+    };
   }
-  const late = state.hour - data.answerDays * HOURS_PER_DAY;
-  for (const waiting of [...record.pending]) {
-    if (waiting.hour > late) continue;
-    const rule = data.events.find((e) => e.id === waiting.event);
-    if (rule) answerEvent(state, land, rule, rule.historical);
-  }
+  return land?.events?.events.find((e) => e.id === waiting.event);
 }
 
-/** Applies one answer to an event. The caller has checked it is pending. */
-export function answerEvent(state: GameState, land: LandData, rule: EventRule, option: number): void {
+/** The answer the computer gives: history for the events in the data, its own judgement for demands. */
+export function computerAnswer(state: GameState, land: LandData | undefined, waiting: PendingEvent): number {
+  if (waiting.from !== undefined) return wouldYield(state, waiting.country, waiting.from, waiting.states ?? []) ? 0 : 1;
+  return eventRuleOf(land, waiting)?.historical ?? 0;
+}
+
+/** Once a day: fire events whose time has come, and answer for anyone who has let one wait too long. */
+export function dailyEvents(state: GameState, land: LandData, rules?: EconomyRules): void {
+  const data = land.events;
+  // Demands are made during play, so they are answered even in a game without the events data.
+  if (!data && !state.events?.pending.length) return;
   const record = (state.events ??= empty());
-  record.pending = record.pending.filter((p) => p.event !== rule.id);
-  record.done.push(`${rule.id}:${rule.options[option]!.id}`);
-  // Conditions may have changed while it waited: a demand on land already gone does nothing.
-  if (!ownsLand(state, rule.country)) return;
-  const me = (c: CountryId) => (c === '@' ? rule.country : c);
-  for (const effect of rule.options[option]!.effects) {
-    if (effect.type === 'transferStates') transferStates(state, land, rule.country, effect.states, effect.to);
-    else if (effect.type === 'annexedBy') annex(state, land, rule.country, effect.to);
-    else if (effect.type === 'war') {
-      const a = me(effect.attacker), b = me(effect.target);
-      if (a !== b && ownsLand(state, a) && ownsLand(state, b) && !fighting(state, a, b)) {
-        const sides = state.diplomacy && !effect.limited ? warSides(state, a, b) : { attackers: [a], defenders: [b] };
-        for (const x of sides.attackers) for (const y of sides.defenders) {
-          if (x === y || fighting(state, x, y) || !state.countries[x] || !state.countries[y]) continue;
-          state.wars.push(warKey(x, y));
-          if (state.diplomacy) state.diplomacy.warStarters[warKey(x, y)] = x;
-        }
-        state.wars.sort();
-        if (state.diplomacy) logEvent(state, 'war', a, b);
-      }
-    } else if (effect.type === 'guarantee') {
-      const by = me(effect.by), of = me(effect.of), key = `${by}>${of}`;
-      if (by !== of && ownsLand(state, by) && ownsLand(state, of) && !fighting(state, by, of) && !state.diplomacy.guarantees.includes(key)) {
-        state.diplomacy.guarantees = [...state.diplomacy.guarantees, key].sort();
-        logEvent(state, 'guarantee', by, of);
-      }
-    } else if (effect.type === 'joinFactionOf') {
-      const who = me(effect.country);
-      const faction = factionOf(state, effect.of);
-      if (faction && !factionOf(state, who) && ownsLand(state, who) && !faction.members.some((m) => fighting(state, who, m))) {
-        faction.members = [...faction.members, who].sort();
-        for (const enemy of enemiesOf(state, faction.leader)) {
-          if (enemy === who || fighting(state, who, enemy) || faction.members.includes(enemy)) continue;
-          state.wars.push(warKey(who, enemy));
-          state.diplomacy.warStarters[warKey(who, enemy)] = who;
-        }
-        // And the faction takes up the newcomer's wars.
-        for (const enemy of enemiesOf(state, who)) {
-          for (const m of faction.members) {
-            if (m === enemy || fighting(state, m, enemy) || faction.members.includes(enemy)) continue;
-            state.wars.push(warKey(m, enemy));
-            state.diplomacy.warStarters[warKey(m, enemy)] = enemy;
-          }
-        }
-        state.wars.sort();
-        logEvent(state, 'factionJoined', who, faction.leader, faction.name);
-      }
-    } else if (effect.type === 'mandate') {
-      const country = state.countries[rule.country]!;
-      country.mandateMilli = Math.max(0, country.mandateMilli + effect.amountMilli);
+  if (data) {
+    const answered = new Set(record.done.map((d) => d.slice(0, d.lastIndexOf(':'))));
+    const waiting = new Set(record.pending.map((p) => p.event));
+    for (const rule of data.events) {
+      if (answered.has(rule.id) || waiting.has(rule.id)) continue;
+      if (state.hour < hourOfDate(rule.date) || !ready(state, rule)) continue;
+      record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
     }
   }
-}
-
-function transferStates(state: GameState, land: LandData, from: CountryId, states: StateId[], to: CountryId): void {
-  if (!state.countries[to]) return;
-  const moved = new Set<StateId>();
-  for (const id of states) {
-    const region = state.states[id];
-    if (!region || region.owner !== from) continue;
-    region.owner = to;
-    moved.add(id);
-    for (const p of land.provincesOfState[id] ?? []) delete state.control[p];
-  }
-  if (moved.size === 0) return;
-  // The loser's formations in the land handed over go home.
-  const capital = state.countries[from]?.capital ?? 0;
-  const home = capital > 0 && state.states[land.state[capital]!]?.owner === from ? capital : 0;
-  for (const id of sortedIds(state.units)) {
-    const unit = state.units[id]!;
-    if (unit.owner !== from || !moved.has(land.state[unit.province]!)) continue;
-    if (home === 0) { removeUnit(state, id); continue; }
-    unit.province = home;
-    unit.path = [];
-    unit.progressMilli = 0;
-    setMarching(state, id, false);
+  const late = state.hour - (data?.answerDays ?? DEFAULT_ANSWER_DAYS) * HOURS_PER_DAY;
+  for (const w of [...record.pending]) {
+    if (w.hour > late) continue;
+    if (w.from === undefined && !data?.events.some((e) => e.id === w.event)) {
+      record.pending = record.pending.filter((p) => p !== w);
+      continue;
+    }
+    answerPending(state, land, w, computerAnswer(state, land, w), rules);
   }
 }
 
-function annex(state: GameState, land: LandData, from: CountryId, to: CountryId): void {
-  if (!state.countries[to]) return;
-  transferStates(state, land, from, sortedIds(state.states).filter((id) => state.states[id]!.owner === from), to);
-  for (const id of sortedIds(state.units)) if (state.units[id]!.owner === from) removeUnit(state, id);
-  for (const id of sortedIds(state.fleets)) if (state.fleets[id]!.owner === from) delete state.fleets[id];
-  for (const id of sortedIds(state.wings)) if (state.wings[id]!.owner === from) delete state.wings[id];
-  for (const id of sortedIds(state.armies)) if (state.armies[id]!.owner === from) delete state.armies[id];
-  state.wars = state.wars.filter((w) => !w.split('|').includes(from));
-  for (const p of Object.keys(state.control).map(Number)) if (state.control[p] === from) delete state.control[p];
+/** Applies one answer to an event in the data. The caller has checked it is pending. Kept for callers that hold the rule. */
+export function answerEvent(state: GameState, land: LandData, rule: EventRule, option: number, rules?: EconomyRules): void {
+  const w = state.events?.pending.find((p) => p.event === rule.id) ?? { event: rule.id, country: rule.country, hour: state.hour };
+  answerPending(state, land, w, option, rules);
+}
+
+/** Applies one answer to a waiting event or demand. */
+export function answerPending(state: GameState, land: LandData, waiting: PendingEvent, option: number, rules?: EconomyRules): void {
+  const record = (state.events ??= empty());
+  const rule = eventRuleOf(land, waiting);
+  record.pending = record.pending.filter((p) => p.event !== waiting.event);
+  if (!rule || !rule.options[option]) return;
+  const country = waiting.country;
+  if (waiting.from !== undefined) {
+    // Demands are not kept in the record of answers: the news list carries them.
+    if (!ownsLand(state, country) || !ownsLand(state, waiting.from)) return;
+    if (option === 0) {
+      // The land asked for goes, from whichever of the asked country and its subjects holds it now.
+      const states = waiting.states ?? [];
+      for (const holder of [country, ...Object.keys(state.politics).filter((c) => overlordOf(state, c) === country).sort()]) {
+        transferStates(state, land, holder, states.filter((s) => state.states[s]?.owner === holder), waiting.from);
+      }
+      logEvent(state, 'demandMet', country, waiting.from);
+    } else {
+      logEvent(state, 'demandRefused', country, waiting.from);
+    }
+  } else {
+    record.done.push(`${rule.id}:${rule.options[option]!.id}`);
+  }
+  // Conditions may have changed while it waited: a demand on land already gone does nothing.
+  if (!ownsLand(state, country)) return;
+  const ctx: EffectContext = { land, rules, conditions: land.events?.conditions };
+  for (const effect of rule.options[option]!.effects) applyWorldEffect(state, ctx, country, effect);
 }
 
 /** Whether a country may take a decision now, and if not why. */
@@ -240,9 +287,16 @@ export function decisionCheck(state: GameState, land: LandData | undefined, coun
   const rule = land?.events?.decisions.find((d) => d.id === id);
   if (!rule) return { ok: false, reason: 'Unknown decision' };
   const c = state.countries[country]!;
+  if (rule.countries && !rule.countries.includes(country)) return { ok: false, reason: 'Not open to your country' };
+  if (rule.ideology && !rule.ideology.includes(state.politics[country]?.ideology ?? '')) return { ok: false, reason: 'Not open to your kind of government' };
+  if (rule.from && state.hour < hourOfDate(rule.from)) return { ok: false, reason: `Not before ${rule.from}` };
+  if (rule.until && state.hour >= hourOfDate(rule.until) + HOURS_PER_DAY) return { ok: false, reason: `Only until ${rule.until}` };
+  if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return { ok: false, reason: `Needs Alarm of ${rule.alarmAtLeast / 10}%` };
   if (c.mandateMilli < rule.costMilli) return { ok: false, reason: 'Not enough Mandate' };
-  if (rule.atWarOnly && !state.wars.some((w) => w.split('|').includes(country))) return { ok: false, reason: 'Only in wartime' };
+  if (rule.atWarOnly && !atWarAtAll(state, country)) return { ok: false, reason: 'Only in wartime' };
+  if (rule.atPeaceOnly && atWarAtAll(state, country)) return { ok: false, reason: 'Only in peacetime' };
   const last = state.events?.decisions[`${country}|${id}`];
+  if (last !== undefined && rule.once) return { ok: false, reason: 'Already done' };
   if (last !== undefined && state.hour < last + rule.cooldownDays * HOURS_PER_DAY) {
     return { ok: false, reason: `Can be taken again in ${Math.ceil((last + rule.cooldownDays * HOURS_PER_DAY - state.hour) / HOURS_PER_DAY)} days` };
   }
@@ -251,29 +305,40 @@ export function decisionCheck(state: GameState, land: LandData | undefined, coun
 }
 
 /** Takes a decision the caller has checked. */
-export function takeDecision(state: GameState, land: LandData, country: CountryId, rule: DecisionRule): void {
+export function takeDecision(state: GameState, land: LandData, country: CountryId, rule: DecisionRule, rules?: EconomyRules): void {
   const c = state.countries[country]!;
   c.mandateMilli -= rule.costMilli;
   (state.events ??= empty()).decisions[`${country}|${rule.id}`] = state.hour;
   const region = state.states[land.state[c.capital]!]!;
+  const room = () => region.workshops + region.arsenals + (region.shipyards ?? 0) < region.slots;
+  const ctx: EffectContext = { land, rules, conditions: land.events?.conditions };
   for (const effect of rule.effects) {
-    if (effect.type === 'raise') {
-      for (let i = 0; i < effect.count && unitCount(state, country) < land.rules.maxUnitsPerCountry; i++) addUnit(state, country, effect.formation, c.capital);
-    } else if (effect.type === 'arsenal') {
-      if (region.workshops + region.arsenals < region.slots) region.arsenals += 1;
-    } else if (effect.type === 'infrastructure') {
-      region.infrastructure = Math.min(5, region.infrastructure + 1);
-    } else if (effect.type === 'forts') {
-      region.forts = Math.min(5, (region.forts ?? 0) + 1);
-    } else if (effect.type === 'convoys') {
-      c.convoys += effect.count;
-    } else if (effect.type === 'manpower') {
-      c.manpower += effect.amount;
-    } else if (effect.type === 'command') {
-      c.commandMilli = Math.min(land.rules.operations?.command?.maxMilli ?? effect.amountMilli, (c.commandMilli ?? 0) + effect.amountMilli);
+    switch (effect.type) {
+      case 'arsenal':
+        if (room()) region.arsenals += 1;
+        break;
+      case 'workshop':
+        if (room()) region.workshops += 1;
+        break;
+      case 'shipyard':
+        if (room()) region.shipyards = (region.shipyards ?? 0) + 1;
+        break;
+      case 'infrastructure':
+        region.infrastructure = Math.min(5, region.infrastructure + 1);
+        break;
+      case 'forts':
+        region.forts = Math.min(5, (region.forts ?? 0) + 1);
+        break;
+      case 'level':
+        region[effect.building] = Math.min(5, (region[effect.building] ?? 0) + 1);
+        break;
+      default:
+        applyWorldEffect(state, ctx, country, effect);
     }
   }
 }
 
 /** Mandate as whole points, for messages. */
 export const mandatePoints = (milli: number) => Math.floor(milli / MILLI);
+
+export { demandEventId };

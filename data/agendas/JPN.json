@@ -150,6 +150,10 @@
     {
      "type": "warSupport",
      "milli": 100
+    },
+    {
+     "type": "alarm",
+     "milli": 20
     }
    ],
    "ai": 38
@@ -203,6 +207,15 @@
     {
      "type": "mandate",
      "amount": 100
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "DEU"
+    },
+    {
+     "type": "alarm",
+     "milli": 30
     }
    ],
    "ai": 30
@@ -278,6 +291,11 @@
      "type": "condition",
      "condition": "jpn_northern_doctrine",
      "days": 0
+    },
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "SUN"
     }
    ],
    "ai": 5

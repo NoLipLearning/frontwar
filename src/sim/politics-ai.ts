@@ -24,6 +24,7 @@ import {
   type PoliticsRules,
 } from './politics';
 import { sortedIds, type CountryId, type GameState } from './state';
+import { underTreaty, wouldSignTreaty } from './treaties';
 
 /**
  * The computer's politics and diplomacy. Like the army AI it only produces commands, the same
@@ -253,6 +254,11 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       const core = new Set([target, ...(factionOf(state, target)?.members ?? [])]);
       const theirs = sides.defenders.filter((x) => core.has(x) || overlordOf(state, x) === target).reduce((n, x) => n + (armies[x] ?? 0), 0);
       const ratio = amb.minRatioMilli ?? ai.strengthRatioMilli;
+      // A treaty in the way is broken in public first; war follows at the next look.
+      if (ours * 1000 >= theirs * ratio && underTreaty(state, country, target) && rules.treaty) {
+        out.push({ type: 'treaty.break', country, target });
+        break;
+      }
       if (ours * 1000 >= theirs * ratio && canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
         break;
@@ -267,4 +273,16 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     }
   }
   return out;
+}
+
+/** Answers to treaty offers waiting for this country. Run daily, like faction answers. */
+export function planTreatyAnswers(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
+  const offers = (state.diplomacy.treatyOffers ?? []).filter((o) => o.to === country);
+  if (offers.length === 0) return [];
+  const armies = armySizes(state);
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  // It will not tie its hands towards a country it means to attack, now or later.
+  const wants = (target: CountryId) =>
+    hasWarGoal(state, country, target) || isJustifying(state, country, target) || (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore));
+  return offers.map((o) => ({ type: 'treaty.answer', country, from: o.from, accept: wouldSignTreaty(state, country, o.from, armies, wants) }) as Command);
 }

@@ -329,6 +329,16 @@
     {
      "type": "mandate",
      "amount": 100
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "DEU"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "SUN"
     }
    ],
    "ai": 30
@@ -352,6 +362,21 @@
      "type": "equipment",
      "equipment": "infantry_kit",
      "amount": 800
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "LTU"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "LVA"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "EST"
     }
    ],
    "ai": 15
@@ -375,6 +400,16 @@
     {
      "type": "convoys",
      "amount": 10
+    },
+    {
+     "type": "guarantee",
+     "by": "GBR",
+     "of": "@"
+    },
+    {
+     "type": "guarantee",
+     "by": "FRA",
+     "of": "@"
     }
    ],
    "ai": 25

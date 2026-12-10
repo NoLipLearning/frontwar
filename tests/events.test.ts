@@ -11,7 +11,7 @@ import {
   type TerrainRules,
   type WorldMap,
 } from '../src/sim';
-import { en } from '../src/ui/lang/en';
+import { hasEventText } from '../src/ui/lang/events.en';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
@@ -32,27 +32,48 @@ describe('events', () => {
   });
 
   it('have text for every event, option and decision, and only known countries and states', () => {
-    const text = en as Record<string, string>;
+    const known = (c: string) => c === '@' || scenario.countries.some((x: { id: string }) => x.id === c.replace(/_R$/, ''));
+    const missing: string[] = [];
+    const need = (key: string) => { if (!hasEventText(key)) missing.push(key); };
     for (const e of events.events) {
-      expect(text[`event.${e.id}.title`]).toBeTruthy();
-      expect(text[`event.${e.id}.text`]).toBeTruthy();
-      for (const o of e.options) expect(text[`event.${e.id}.${o.id}`]).toBeTruthy();
-      for (const c of [e.country, ...(e.exists ?? [])]) expect(scenario.countries.some((x: { id: string }) => x.id === c)).toBe(true);
-      for (const s of e.owns ?? []) expect(scenario.states.some((x: { id: string; owner: string }) => x.id === s && x.owner === e.country)).toBe(true);
+      need(`event.${e.id}.title`);
+      need(`event.${e.id}.text`);
+      for (const o of e.options) need(`event.${e.id}.${o.id}`);
+      for (const c of [e.country, ...(e.exists ?? []), ...(e.atWar ?? []).flat(), ...(e.atPeace ?? []).flat()]) expect(known(c), `${e.id}: ${c}`).toBe(true);
+      for (const s of e.owns ?? []) expect(scenario.states.some((x: { id: string; owner: string }) => x.id === s && x.owner === e.country), `${e.id}: ${s}`).toBe(true);
+      for (const [s, c] of e.ownedBy ?? []) expect(scenario.states.some((x: { id: string }) => x.id === s) && known(c), `${e.id}: ${s}`).toBe(true);
+      expect(e.historical).toBeLessThan(e.options.length);
+      for (const o of e.options) for (const f of o.effects) {
+        for (const k of ['to', 'from', 'by', 'of', 'on', 'a', 'b', 'attacker', 'target', 'country'] as const) {
+          const v = (f as Record<string, unknown>)[k];
+          if (typeof v === 'string') expect(known(v), `${e.id}: ${k}=${v}`).toBe(true);
+        }
+        for (const s of (f as { states?: string[] }).states ?? []) expect(scenario.states.some((x: { id: string }) => x.id === s), `${e.id}: ${s}`).toBe(true);
+        if (f.type === 'condition') expect(events.conditions?.[f.condition], `${e.id}: ${f.condition}`).toBeTruthy();
+      }
     }
-    for (const d of events.decisions) expect(text[`decision.${d.id}.title`]).toBeTruthy();
+    for (const d of events.decisions) {
+      need(`decision.${d.id}.title`);
+      need(`decision.${d.id}.text`);
+      for (const f of d.effects) if (f.type === 'condition') expect(events.conditions?.[f.condition], `${d.id}: ${f.condition}`).toBeTruthy();
+    }
+    for (const c of Object.keys(events.conditions ?? {})) need(`condition.${c}`);
+    expect(missing).toEqual([]);
+    expect(events.events.length).toBeGreaterThanOrEqual(80);
+    expect(events.decisions.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(events.events.map((e) => e.id)).size).toBe(events.events.length);
   });
 
   it('puts the Rhineland to France on its date and waits for an answer', () => {
     const session = new GameSession(start(), rules, land);
     session.advance(day('1936-03-07') - 1);
-    expect(session.state.events?.pending ?? []).toEqual([]);
+    expect((session.state.events?.pending ?? []).filter((p) => p.event === 'rhineland')).toEqual([]);
     session.advance(1);
-    expect(session.state.events!.pending).toEqual([{ event: 'rhineland', country: 'FRA', hour: day('1936-03-07') }]);
+    expect(session.state.events!.pending.filter((p) => p.event === 'rhineland')).toEqual([{ event: 'rhineland', country: 'FRA', hour: day('1936-03-07') }]);
     expect(session.issue({ type: 'event.answer', country: 'DEU', event: 'rhineland', option: 1 }).ok).toBe(false);
     expect(session.issue({ type: 'event.answer', country: 'FRA', event: 'rhineland', option: 1 }).ok).toBe(true);
     expect(session.state.wars).toContain('DEU|FRA');
-    expect(session.state.events!.done).toEqual(['rhineland:march']);
+    expect(session.state.events!.done).toContain('rhineland:march');
     // It never fires twice.
     session.advance(24 * 40);
     expect(session.state.events!.pending.some((p) => p.event === 'rhineland')).toBe(false);
