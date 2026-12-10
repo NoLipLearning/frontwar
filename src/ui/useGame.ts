@@ -1,19 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import rulesJson from '../../data/rules/economy.json';
-import airJson from '../../data/rules/air.json';
-import intelJson from '../../data/rules/intel.json';
-import landJson from '../../data/rules/land.json';
-import eventsJson from '../../data/rules/events.json';
-import populationJson from '../../data/rules/population.json';
-import navyJson from '../../data/rules/navy.json';
-import researchJson from '../../data/rules/research.json';
-import peaceJson from '../../data/rules/peace.json';
-import terrainJson from '../../data/rules/terrain.json';
 import { NetClient } from '../net/client';
 import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
-import politicsJson from '../../data/rules/politics.json';
-import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
-import { AGENDAS } from './agendaBook';
+import { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_RULES, RESEARCH_RULES, RULES, TERRAIN_RULES, buildLand, newGameState as newState, type Scenario } from '../game/setup';
 import {
   GameSession,
   buildLandData,
@@ -58,48 +46,7 @@ export function defaultServerUrl(): string {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/net`;
 }
 
-export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
-export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
-/** Economy rules, with research, politics and the Agendas attached so the simulation can find them. */
-export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS, population: populationJson as unknown as PopulationRules };
-export const LAND_RULES = landJson as unknown as LandRules;
-export const NAVY_RULES = navyJson as unknown as NavyRules;
-export const AIR_RULES = airJson as unknown as AirRules;
-export const INTEL_RULES = intelJson as unknown as IntelRules;
-export const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
-export const PEACE_RULES = peaceJson as unknown as PeaceRules;
-
-interface Scenario {
-  countries: { id: string; name: string; populationThousands: number | null; incomePerPersonUsd: number | null; basis: string }[];
-  states: RegionState[];
-  units?: NewGameOptions['units'];
-  navalBases?: { province: number; name: string; level: number }[];
-  fleets?: NewGameOptions['fleets'];
-  ports?: { province: number; name: string }[];
-  airfields?: { state: string; level: number; names?: string[] }[];
-  wings?: NewGameOptions['wings'];
-  intel?: NewGameOptions['intel'];
-  politics?: PoliticsSetup;
-  commanders?: LandData['commanders'];
-}
-
-function newState(scenario: Scenario | null): GameState {
-  const state = createInitialState({
-    seed: 1936,
-    countries: scenario?.countries ?? [],
-    states: scenario?.states ?? [],
-    units: scenario?.units ?? [],
-    navalBases: scenario?.navalBases ?? [],
-    ports: scenario?.ports ?? [],
-    fleets: scenario?.fleets ?? [],
-    airfields: scenario?.airfields ?? [],
-    wings: scenario?.wings ?? [],
-    intel: scenario?.intel ?? [],
-    politics: scenario?.politics,
-  });
-  grantStartingResearch(state, RESEARCH_RULES);
-  return state;
-}
+export { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_RULES, RESEARCH_RULES, RULES, TERRAIN_RULES };
 
 /**
  * Connects the interface to a game session. The interface only reads state and
@@ -229,11 +176,12 @@ export function useGame() {
     playerRef.current = player;
   }, []);
 
+  /** Watch mode: the computer plays every country, the person's own too. Single player only. */
+  const [watching, setWatching] = useState(false);
+
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
-    landRef.current = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES, { intel: INTEL_RULES, peace: PEACE_RULES });
-    landRef.current.commanders = scenarioRef.current?.commanders;
-    landRef.current.events = eventsJson as unknown as EventsData;
+    landRef.current = buildLand(world, scenarioRef.current);
     sessionRef.current!.land = landRef.current;
     if (netRef.current?.session) netRef.current.session.land = landRef.current;
     // The first sample was taken before the map arrived, so it lacks provinces: take it again.
@@ -274,11 +222,11 @@ export function useGame() {
   const session = online ?? sessionRef.current;
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   // In multiplayer the server decides who the computer plays, the same on every machine.
-  if (!online) session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== playerRef.current);
+  if (!online) session.aiCountries = Object.keys(session.state.countries).filter((id) => watching || id !== playerRef.current);
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
   const airfieldNames: Record<string, string[]> = {};
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { stats: session.stats, cheatsAllowed: session.allowCheats, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, restart, net, connect, disconnect, startMultiplayer };
+  return { watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, restart, net, connect, disconnect, startMultiplayer };
 }

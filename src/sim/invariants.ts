@@ -1,0 +1,129 @@
+import type { EconomyRules } from './economy';
+import { formationRule } from './formations';
+import type { LandData } from './land';
+import { MILLI, type GameState } from './state';
+
+/**
+ * Sanity alarms: things that must be true of any game, however it was played. The test tools
+ * (tools/observe.ts) run these on computer-only games to find bugs nobody thought to test for.
+ * Reading only; nothing here changes the game.
+ */
+
+/** One broken rule: a short code to group by, and what was found where. */
+export interface Alarm {
+  code: string;
+  detail: string;
+}
+
+/** Most alarms of one kind listed for one check, so a single bug cannot bury the rest. */
+const MAX_PER_CODE = 5;
+
+/** Checks the whole game state. An empty list means nothing looks wrong. */
+export function checkInvariants(state: GameState, rules: EconomyRules, land?: LandData): Alarm[] {
+  const alarms: Alarm[] = [];
+  const counts: Record<string, number> = {};
+  const alarm = (code: string, detail: string) => {
+    counts[code] = (counts[code] ?? 0) + 1;
+    if (counts[code]! <= MAX_PER_CODE) alarms.push({ code, detail });
+  };
+  const whole = (n: unknown) => typeof n === 'number' && Number.isInteger(n);
+
+  // Every number anywhere in the game must be a whole number (architecture rule 6), and nothing may be undefined.
+  const walk = (value: unknown, path: string, depth: number) => {
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) alarm('not-a-number', `${path} is ${value}`);
+      else if (!Number.isInteger(value)) alarm('fraction', `${path} is ${value}`);
+      else if (!Number.isSafeInteger(value)) alarm('too-big', `${path} is ${value}`);
+    } else if (value === undefined) {
+      alarm('undefined', `${path} is undefined`);
+    } else if (value !== null && typeof value === 'object' && depth < 12) {
+      if (Array.isArray(value)) for (let i = 0; i < value.length; i++) walk(value[i], `${path}[${i}]`, depth + 1);
+      else for (const key in value) walk((value as Record<string, unknown>)[key], `${path}.${key}`, depth + 1);
+    }
+  };
+  walk(state, 'state', 0);
+
+  for (const id in state.countries) {
+    const c = state.countries[id]!;
+    if (c.mandateMilli < 0) alarm('negative-mandate', `${id} has ${c.mandateMilli / MILLI} Mandate`);
+    if (c.convoys < 0) alarm('negative-convoys', `${id} has ${c.convoys} convoys`);
+    if (c.manpower < 0) alarm('negative-manpower', `${id} has ${c.manpower} men to call up`);
+    for (const kind in c.stockpile) if (c.stockpile[kind]! < 0) alarm('negative-stockpile', `${id} has ${c.stockpile[kind]} ${kind}`);
+    for (const kind in c.resourceStock) if (c.resourceStock[kind]! < 0) alarm('negative-resource', `${id} has ${c.resourceStock[kind]} ${kind}`);
+    if (c.construction.length > rules.maxQueueLength) alarm('queue-too-long', `${id} has ${c.construction.length} building sites`);
+    if (c.production.length > rules.maxProductionLines) alarm('too-many-lines', `${id} has ${c.production.length} production lines`);
+    if (land && c.training.length > land.rules.training.maxQueue) alarm('queue-too-long', `${id} has ${c.training.length} formations in training`);
+    if (c.overlord && !state.countries[c.overlord]) alarm('unknown-country', `${id}'s overlord ${c.overlord} does not exist`);
+    if (c.overlord === id) alarm('own-overlord', `${id} is its own overlord`);
+  }
+
+  const arsenalsUsed: Record<string, number> = {};
+  for (const id in state.countries) arsenalsUsed[id] = state.countries[id]!.production.reduce((n, l) => n + l.arsenals, 0);
+  const arsenalsOwned: Record<string, number> = {};
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    if (!state.countries[s.owner]) alarm('unknown-country', `state ${id} belongs to ${s.owner}, which does not exist`);
+    if (s.workshops < 0 || s.arsenals < 0 || s.infrastructure < 0 || s.slots < 0) alarm('negative-building', `state ${id}: ${s.workshops} Workshops, ${s.arsenals} Arsenals, roads ${s.infrastructure}, ${s.slots} slots`);
+    if (s.workshops + s.arsenals > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals} factories in ${s.slots} slots`);
+    if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
+    if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
+    arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
+  }
+  for (const id in arsenalsUsed) {
+    if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but owns ${arsenalsOwned[id] ?? 0}`);
+  }
+
+  const unitsOf: Record<string, number> = {};
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    unitsOf[u.owner] = (unitsOf[u.owner] ?? 0) + 1;
+    if (!state.countries[u.owner]) alarm('unknown-country', `formation ${id} belongs to ${u.owner}, which does not exist`);
+    if (u.strengthMilli < 0 || u.strengthMilli > MILLI) alarm('strength-out-of-range', `formation ${id} is at ${u.strengthMilli / 10}% strength`);
+    if (u.organisationMilli < 0 || u.organisationMilli > MILLI) alarm('strength-out-of-range', `formation ${id} is at ${u.organisationMilli / 10}% organisation`);
+    if (land) {
+      if (!land.state[u.province]) alarm('off-the-map', `formation ${id} stands in province ${u.province}, which is not land`);
+      if (!formationRule(state, land, u.formation)) alarm('unknown-design', `formation ${id} uses design ${u.formation}, which does not exist`);
+      for (const step of u.path) if (!land.state[step]) alarm('off-the-map', `formation ${id} is marching to province ${step}, which is not land`);
+    }
+  }
+  if (land) for (const id in unitsOf) if (unitsOf[id]! > land.rules.maxUnitsPerCountry) alarm('too-many-formations', `${id} has ${unitsOf[id]} formations`);
+  for (const id of state.marching) if (!state.units[id]) alarm('ghost', `a formation that no longer exists (${id}) is still listed as marching`);
+
+  for (const id in state.wings) {
+    const w = state.wings[id]!;
+    if (w.planes < 0) alarm('negative-aircraft', `wing ${id} has ${w.planes} aircraft`);
+    if (!state.countries[w.owner]) alarm('unknown-country', `wing ${id} belongs to ${w.owner}, which does not exist`);
+    if (!state.states[w.base]) alarm('off-the-map', `wing ${id} is based in ${w.base}, which does not exist`);
+  }
+  for (const id in state.fleets) {
+    const f = state.fleets[id]!;
+    if (!state.countries[f.owner]) alarm('unknown-country', `fleet ${id} belongs to ${f.owner}, which does not exist`);
+    for (const kind in f.ships) if (f.ships[kind]! < 0) alarm('negative-ships', `fleet ${id} has ${f.ships[kind]} ${kind}`);
+  }
+  for (const id in state.armies) {
+    const a = state.armies[id]!;
+    if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
+  }
+
+  const seen = new Set<string>();
+  for (const war of state.wars) {
+    const [a, b] = war.split('|');
+    if (!a || !b || !state.countries[a] || !state.countries[b]) alarm('bad-war', `war "${war}" names a country that does not exist`);
+    if (a === b) alarm('bad-war', `${a} is at war with itself`);
+    if (seen.has(war)) alarm('bad-war', `war "${war}" is listed twice`);
+    seen.add(war);
+  }
+  for (const province in state.control) {
+    if (!state.countries[state.control[province]!]) alarm('unknown-country', `province ${province} is held by ${state.control[province]}, which does not exist`);
+  }
+
+  // Lists that must stay short until 2100 (architecture rule 9).
+  if (state.peaceLog.length > 20) alarm('unbounded', `the peace record has ${state.peaceLog.length} entries`);
+  if (land?.air?.atomic && state.atomicStrikes.length > land.air.atomic.maxRecord) alarm('unbounded', `the record of atomic strikes has ${state.atomicStrikes.length} entries`);
+  if (state.conferences.length > 50) alarm('unbounded', `${state.conferences.length} peace conferences are open at once`);
+  if (state.diplomacy.offers.length > 500) alarm('unbounded', `${state.diplomacy.offers.length} diplomatic offers are waiting`);
+  if ((state.landings?.length ?? 0) > 500) alarm('unbounded', `${state.landings!.length} landings are being prepared`);
+
+  for (const code in counts) if (counts[code]! > MAX_PER_CODE) alarms.push({ code, detail: `...and ${counts[code]! - MAX_PER_CODE} more of this kind` });
+  return alarms;
+}

@@ -586,6 +586,8 @@ export const en = {
   'resources.note': 'A shortfall does not slow your industry yet. That arrives together with trade.',
   'economy.title': 'Economy',
   'economy.playAs': 'Playing as',
+  'economy.watch': 'Watch: let the computer play this country too',
+  'economy.watchWhy': 'Every country is played by the computer and you only watch. Pick any country above to look at its screens. Set the clock to its fastest speed, or open the Console and type a run command, to see years go by.',
   'economy.workshops': 'Workshops',
   'economy.workshopsWhy': 'Every Workshop in every state your country holds.',
   'economy.civilianNeeds': 'Serving civilian needs',

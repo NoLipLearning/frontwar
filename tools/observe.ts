@@ -1,0 +1,376 @@
+/**
+ * Test tools that play the whole game with no player: every country is run by the computer,
+ * with every rule switched on, from the same setup the game itself uses.
+ *
+ *   npm run soak                 several computer-only games, with a report of what happened and what looks wrong
+ *   npm run stress               one game from 1936 to 2100, timing every decade
+ *   npm run determinism          the same game run twice, replayed from its record, and continued from a save
+ *
+ * Options (after `--`): --games 3  --years 15  --seed 1  --out reports
+ * Each run writes a report to the `reports` folder and prints a short summary.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
+import { GameSession, HOURS_PER_DAY, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
+
+const ROOT = process.cwd();
+const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+
+interface Options {
+  mode: 'soak' | 'stress' | 'determinism';
+  games: number;
+  years: number;
+  seed: number;
+  out: string;
+}
+
+function parse(args: string[]): Options {
+  const mode = (args[0] ?? 'soak') as Options['mode'];
+  if (!['soak', 'stress', 'determinism'].includes(mode)) throw new Error(`Unknown tool "${mode}". Use soak, stress or determinism.`);
+  const value = (name: string, fallback: number) => {
+    const at = args.indexOf(`--${name}`);
+    const n = at >= 0 ? Number(args[at + 1]) : fallback;
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`--${name} needs a whole number above 0`);
+    return n;
+  };
+  const out = args.indexOf('--out');
+  return {
+    mode,
+    games: value('games', mode === 'soak' ? 3 : 1),
+    years: value('years', mode === 'stress' ? 164 : mode === 'soak' ? 15 : 5),
+    seed: value('seed', 1),
+    out: out >= 0 ? args[out + 1]! : 'reports',
+  };
+}
+
+interface World {
+  scenario: Scenario;
+  land: LandData;
+  names: Record<string, string>;
+}
+
+function loadWorld(): World {
+  const scenario = read('public/scenario/1936.json') as Scenario;
+  const land = buildLand(read('public/map/world.json') as WorldMap, scenario);
+  const names: Record<string, string> = {};
+  for (const c of scenario.countries) names[c.id] = c.name;
+  return { scenario, land, names };
+}
+
+/** A new game with every country played by the computer. */
+function newSession(world: World, seed: number): GameSession {
+  const session = new GameSession(newGameState(world.scenario, seed), RULES, world.land);
+  session.aiCountries = sortedIds(session.state.countries);
+  return session;
+}
+
+const day = (hour: number) => {
+  const d = dateFromHour(hour);
+  return `${d.day}.${d.month}.${d.year}`;
+};
+
+interface Snapshot {
+  year: number;
+  alive: number;
+  wars: number;
+  formations: number;
+  factories: number;
+  people: number;
+  saveKb: number;
+  seconds: number;
+}
+
+interface WarRecord {
+  sides: string;
+  from: number;
+  to: number | null;
+}
+
+interface GameReport {
+  seed: number;
+  endHour: number;
+  seconds: number;
+  snapshots: Snapshot[];
+  wars: WarRecord[];
+  gone: string[];
+  alarms: { hour: number; alarm: Alarm }[];
+  alarmTotal: number;
+  top: { id: string; before: number; after: number }[];
+  fingerprint: string;
+  outcome: string;
+}
+
+function owners(state: GameState): Record<string, { states: number; factories: number; people: number }> {
+  const out: Record<string, { states: number; factories: number; people: number }> = {};
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    const o = (out[s.owner] ??= { states: 0, factories: 0, people: 0 });
+    o.states++;
+    o.factories += s.workshops + s.arsenals;
+    o.people += s.population;
+  }
+  return out;
+}
+
+/** Plays one computer-only game, checking it once a game month, and measuring it every `snapshotYears`. */
+function play(world: World, seed: number, years: number, snapshotYears: number, log: (line: string) => void): GameReport {
+  const session = newSession(world, seed);
+  const state = session.state;
+  const start = owners(state);
+  const endHour = hourOfYearStart(1936 + years);
+  const wars = new Map<string, WarRecord>();
+  const finished: WarRecord[] = [];
+  const alarms: GameReport['alarms'] = [];
+  const seen = new Set<string>();
+  let alarmTotal = 0;
+  const snapshots: Snapshot[] = [];
+  const began = performance.now();
+  let lap = began;
+  let nextSnapshot = hourOfYearStart(1936 + snapshotYears);
+  const MONTH = 30 * HOURS_PER_DAY;
+  while (state.hour < endHour) {
+    session.advance(Math.min(MONTH, endHour - state.hour));
+    const now = new Set(state.wars);
+    for (const war of now) if (!wars.has(war)) wars.set(war, { sides: war, from: state.hour, to: null });
+    for (const [war, record] of wars) {
+      if (now.has(war)) continue;
+      record.to = state.hour;
+      finished.push(record);
+      wars.delete(war);
+    }
+    for (const alarm of checkInvariants(state, RULES, world.land)) {
+      alarmTotal++;
+      // The same fault month after month is listed once, at its first sighting.
+      const key = `${alarm.code}|${alarm.detail.replace(/-?\d[\d.,]*/g, '#')}`;
+      if (seen.has(key) || alarms.length >= 60) continue;
+      seen.add(key);
+      alarms.push({ hour: state.hour, alarm });
+    }
+    if (state.hour >= nextSnapshot || state.hour >= endHour) {
+      const own = owners(state);
+      const ids = Object.keys(own);
+      const lapNow = performance.now();
+      const snapshot: Snapshot = {
+        year: dateFromHour(state.hour).year,
+        alive: ids.length,
+        wars: state.wars.length,
+        formations: Object.keys(state.units).length,
+        factories: ids.reduce((n, id) => n + own[id]!.factories, 0),
+        people: ids.reduce((n, id) => n + own[id]!.people, 0),
+        saveKb: Math.round(saveGame(state).length / 1024),
+        seconds: (lapNow - lap) / 1000,
+      };
+      snapshots.push(snapshot);
+      log(`  seed ${seed}: ${snapshot.year}  ${snapshot.alive} countries, ${snapshot.wars} wars, ${snapshot.formations} formations, ${snapshot.seconds.toFixed(1)} s`);
+      lap = lapNow;
+      nextSnapshot = hourOfYearStart(snapshot.year + snapshotYears);
+    }
+  }
+  const end = owners(state);
+  const top = Object.keys(end)
+    .sort((a, b) => end[b]!.factories - end[a]!.factories || (a < b ? -1 : 1))
+    .slice(0, 10)
+    .map((id) => ({ id, before: start[id]?.factories ?? 0, after: end[id]!.factories }));
+  const outcome = state.outcome ? `${world.names[state.outcome.country] ?? state.outcome.country} (${state.outcome.kind === 'date' ? 'ahead when the game ended' : 'by domination'})` : 'not decided yet';
+  return {
+    seed,
+    endHour: state.hour,
+    seconds: (performance.now() - began) / 1000,
+    snapshots,
+    wars: [...finished, ...wars.values()].sort((a, b) => a.from - b.from),
+    gone: Object.keys(start).filter((id) => !end[id]).sort(),
+    alarms,
+    alarmTotal,
+    top,
+    fingerprint: session.fingerprint(),
+    outcome,
+  };
+}
+
+/** Things worth a look that are not bugs in themselves. */
+function observations(report: GameReport, years: number): string[] {
+  const notes: string[] = [];
+  if (report.wars.length === 0) notes.push('No war was declared in the whole game. If the game ran past 1939, the computer is too peaceful.');
+  const long = report.wars.filter((w) => ((w.to ?? report.endHour) - w.from) / (365 * HOURS_PER_DAY) >= 8);
+  if (long.length > 0) notes.push(`${long.length} war(s) ran for eight years or more (the longest: ${long.sort((a, b) => (b.to ?? report.endHour) - b.from - ((a.to ?? report.endHour) - a.from))[0]!.sides.replace('|', ' against ')}). Wars that never end usually mean armies that cannot reach each other or a peace nobody asks for.`);
+  const brief = report.wars.filter((w) => w.to !== null && w.to - w.from <= 60 * HOURS_PER_DAY);
+  if (brief.length > 0 && brief.length * 4 >= report.wars.length) notes.push(`${brief.length} of ${report.wars.length} wars were over within two months. Wars that end almost at once are usually declared without the means to fight them, or settled by a rule rather than by fighting.`);
+  const peak = report.snapshots.reduce((n, s) => Math.max(n, s.wars), 0);
+  if (peak >= 60) notes.push(`${peak} wars were going on at once. Each pair of countries at war counts as one, so a world war is many; far more than history's is a sign that alliances pull in too many countries.`);
+  const last = report.snapshots[report.snapshots.length - 1];
+  const first = report.snapshots[0];
+  if (last && first && last.saveKb > first.saveKb * 3) notes.push(`The saved game grew from ${first.saveKb} KB to ${last.saveKb} KB. Something in the game state keeps growing.`);
+  if (last && last.formations === 0) notes.push('No formations were left at the end.');
+  if (years >= 10 && report.gone.length === 0 && report.wars.length > 0) notes.push('Wars were fought but no country lost all its land. Peace deals may be too mild, or wars are not being won.');
+  if (last && first && last.people < first.people / 2) notes.push('The world lost more than half its people.');
+  return notes;
+}
+
+/**
+ * Wars as lines of text. Wars that began and ended together are one line: a country that
+ * fights everyone in the group is named first, with how many it fought.
+ */
+function warLines(wars: WarRecord[], name: (id: string) => string): string[] {
+  const groups = new Map<string, WarRecord[]>();
+  for (const w of wars) {
+    const key = `${w.from}|${w.to}`;
+    const list = groups.get(key);
+    if (list) list.push(w);
+    else groups.set(key, [w]);
+  }
+  const lines: string[] = [];
+  for (const group of groups.values()) {
+    const when = `${day(group[0]!.from)} to ${group[0]!.to === null ? 'still going at the end' : day(group[0]!.to)}`;
+    const left = new Set(group);
+    while (left.size > 0) {
+      const count: Record<string, number> = {};
+      for (const w of left) for (const side of w.sides.split('|')) count[side] = (count[side] ?? 0) + 1;
+      const lead = Object.keys(count).sort((x, y) => count[y]! - count[x]! || (x < y ? -1 : 1))[0]!;
+      const others: string[] = [];
+      for (const w of [...left]) {
+        const [x, y] = w.sides.split('|') as [string, string];
+        if (x !== lead && y !== lead) continue;
+        others.push(name(x === lead ? y : x));
+        left.delete(w);
+      }
+      others.sort();
+      const shown = others.length > 6 ? `${others.slice(0, 5).join(', ')} and ${others.length - 5} more` : others.join(', ');
+      lines.push(`- ${name(lead)} against ${others.length > 1 ? `${others.length} countries (${shown})` : shown}: ${when}`);
+    }
+  }
+  return lines;
+}
+
+function gameSection(report: GameReport, world: World, years: number): string {
+  const name = (id: string) => world.names[id] ?? id;
+  const lines: string[] = [];
+  lines.push(`## Game with seed ${report.seed}`, '');
+  lines.push(`Ran to ${day(report.endHour)} in ${report.seconds.toFixed(0)} seconds. Winner: ${report.outcome}. Fingerprint \`${report.fingerprint}\`.`, '');
+  lines.push('| Year | Countries | Wars on | Formations | Factories | People (millions) | Save (KB) | Seconds |', '|---|---|---|---|---|---|---|---|');
+  for (const s of report.snapshots) lines.push(`| ${s.year} | ${s.alive} | ${s.wars} | ${s.formations} | ${s.factories} | ${(s.people / 1e6).toFixed(0)} | ${s.saveKb} | ${s.seconds.toFixed(1)} |`);
+  lines.push('', '### Sanity alarms', '');
+  if (report.alarms.length === 0) lines.push('None. Every check passed every month.');
+  else {
+    lines.push(`${report.alarmTotal} alarm(s) raised over the game; each kind is listed once, at its first sighting.`, '');
+    for (const a of report.alarms) lines.push(`- ${day(a.hour)} **${a.alarm.code}**: ${a.alarm.detail}`);
+  }
+  const notes = observations(report, years);
+  lines.push('', '### Worth a look', '');
+  if (notes.length === 0) lines.push('Nothing stood out.');
+  else for (const n of notes) lines.push(`- ${n}`);
+  lines.push('', `### Wars (${report.wars.length})`, '');
+  for (const line of warLines(report.wars, name).slice(0, 60)) lines.push(line);
+  lines.push('', '### Countries that lost all their land', '', report.gone.length === 0 ? 'None.' : report.gone.map(name).join(', '));
+  lines.push('', '### Ten largest industries at the end', '', '| Country | Factories in 1936 | Factories at the end |', '|---|---|---|');
+  for (const t of report.top) lines.push(`| ${name(t.id)} | ${t.before} | ${t.after} |`);
+  lines.push('');
+  return lines.join('\n');
+}
+
+function write(out: string, file: string, text: string): string {
+  mkdirSync(join(ROOT, out), { recursive: true });
+  const path = join(out, file);
+  writeFileSync(join(ROOT, path), text);
+  return path;
+}
+
+function soak(options: Options, world: World): number {
+  const reports: GameReport[] = [];
+  for (let g = 0; g < options.games; g++) reports.push(play(world, options.seed + g, options.years, 5, console.log));
+  const alarms = reports.reduce((n, r) => n + r.alarms.length, 0);
+  const notes = reports.reduce((n, r) => n + observations(r, options.years).length, 0);
+  const head = [
+    '# Computer-only games',
+    '',
+    `${options.games} game(s) of ${options.years} years each, every country played by the computer, every rule switched on.`,
+    '',
+    alarms === 0 ? '**No sanity alarms.**' : `**${alarms} kind(s) of sanity alarm.** These are bugs: numbers or situations that should never happen.`,
+    notes === 0 ? 'Nothing else stood out.' : `${notes} thing(s) worth a look (not bugs in themselves; see each game).`,
+    '',
+  ].join('\n');
+  const path = write(options.out, `soak-seed${options.seed}-${options.games}x${options.years}y.md`, head + reports.map((r) => gameSection(r, world, options.years)).join('\n'));
+  console.log(`\n${alarms === 0 ? 'No sanity alarms' : `${alarms} kind(s) of sanity alarm`}, ${notes} thing(s) worth a look. Report: ${path}`);
+  return alarms === 0 ? 0 : 1;
+}
+
+/** Game days a second the fastest clock speed needs (480 game hours a second). */
+const TOP_SPEED_DAYS_PER_SECOND = 20;
+
+function stress(options: Options, world: World): number {
+  const report = play(world, options.seed, options.years, 10, console.log);
+  let slowest = 0;
+  const lines = ['# Stress test: one whole game', '', `From 1936 for ${options.years} years, every country played by the computer, every rule switched on.`, ''];
+  lines.push('| Decade ending | Seconds | Game days a second | Save (KB) |', '|---|---|---|---|');
+  let from = 1936;
+  for (const s of report.snapshots) {
+    const days = (hourOfYearStart(s.year) - hourOfYearStart(from)) / HOURS_PER_DAY;
+    const rate = days / Math.max(0.001, s.seconds);
+    if (slowest === 0 || rate < slowest) slowest = rate;
+    lines.push(`| ${s.year} | ${s.seconds.toFixed(1)} | ${Math.round(rate)} | ${s.saveKb} |`);
+    from = s.year;
+  }
+  const margin = slowest / TOP_SPEED_DAYS_PER_SECOND;
+  const fast = margin >= 3;
+  lines.push('', `The slowest decade ran at ${Math.round(slowest)} game days a second. The fastest clock speed needs ${TOP_SPEED_DAYS_PER_SECOND}, so there is ${margin.toFixed(1)} times the speed needed${fast ? '.' : ': **too little room**. Under 3 times, slower computers will stutter at top speed.'}`, '');
+  const text = lines.join('\n') + '\n' + gameSection(report, world, options.years);
+  const path = write(options.out, `stress-seed${options.seed}-${options.years}y.md`, text);
+  console.log(`\nWhole run: ${report.seconds.toFixed(0)} s. Slowest decade ${Math.round(slowest)} game days a second (${margin.toFixed(1)}x what top speed needs). ${report.alarms.length} kind(s) of sanity alarm. Report: ${path}`);
+  return report.alarms.length === 0 && fast ? 0 : 1;
+}
+
+function determinism(options: Options, world: World): number {
+  const YEAR = 365 * HOURS_PER_DAY;
+  const total = options.years * YEAR;
+  const half = Math.floor(options.years / 2) * YEAR || Math.floor(total / 2);
+  const lines = ['# Determinism check', '', `Seed ${options.seed}, ${options.years} years. Multiplayer, saves and replays all depend on the same game always playing out the same way.`, ''];
+  let failed = 0;
+  const verdict = (name: string, ok: boolean, detail: string) => {
+    if (!ok) failed++;
+    const line = `- ${ok ? 'PASS' : '**FAIL**'} ${name}: ${detail}`;
+    lines.push(line);
+    console.log(line);
+  };
+
+  // 1. The same game twice, compared every year.
+  const a = newSession(world, options.seed);
+  a.checkpointEveryDays = 0;
+  const b = newSession(world, options.seed);
+  let split = -1;
+  let saved = '';
+  for (let hour = 0; hour < total; hour += YEAR) {
+    a.advance(YEAR);
+    b.advance(YEAR);
+    if (split < 0 && a.fingerprint() !== b.fingerprint()) split = a.state.hour;
+    if (a.state.hour === half) saved = saveGame(a.state);
+  }
+  verdict('Same game twice', split < 0, split < 0 ? 'identical every year' : `the two runs differ from the year ending ${day(split)}`);
+
+  // 2. Replayed from its record of commands, with no computer players thinking.
+  const replay = new GameSession(loadGame(a.checkpoint.save), RULES, world.land);
+  const history = a.commandHistory();
+  for (const command of history) replay.schedule(command);
+  replay.advance(a.state.hour - replay.state.hour);
+  verdict('Replay from the record', replay.fingerprint() === a.fingerprint(), replay.fingerprint() === a.fingerprint() ? `${history.length} commands reproduce the game exactly` : 'the replay ends in a different game: something changes the game outside a command');
+
+  // 3. Saved half way, loaded, and played on.
+  if (saved) {
+    const c = new GameSession(loadGame(saved), RULES, world.land);
+    c.aiCountries = sortedIds(c.state.countries);
+    c.advance(a.state.hour - c.state.hour);
+    verdict('Save, load and play on', c.fingerprint() === a.fingerprint(), c.fingerprint() === a.fingerprint() ? 'a game continued from a save ends the same' : 'a game continued from a save ends differently: something the computer players remember is not in the save');
+  }
+
+  lines.push('', failed === 0 ? 'All checks passed.' : `${failed} check(s) failed. Multiplayer games would fall out of step.`, '');
+  const path = write(options.out, `determinism-seed${options.seed}-${options.years}y.md`, lines.join('\n'));
+  console.log(`Report: ${path}`);
+  return failed === 0 ? 0 : 1;
+}
+
+export async function main(args: string[]): Promise<number> {
+  const options = parse(args);
+  const world = loadWorld();
+  if (options.mode === 'stress') return stress(options, world);
+  if (options.mode === 'determinism') return determinism(options, world);
+  return soak(options, world);
+}

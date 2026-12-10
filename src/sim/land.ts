@@ -542,11 +542,13 @@ function linkToCapital(state: GameState, land: LandData, country: CountryId, lin
 }
 
 /** Supply everywhere there are formations, worked out fresh from where they stand. */
-export function supplyTable(state: GameState, land: LandData): Map<string, SupplyLine> {
+export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet<CountryId>): Map<string, SupplyLine> {
   const table = new Map<string, SupplyLine>();
   const byCountry = new Map<CountryId, SupplyLine[]>();
   for (const id in state.units) {
     const unit = state.units[id]!;
+    // Each country's supply is worked out apart from the others', so a caller may ask for a few only.
+    if (only && !only.has(unit.owner)) continue;
     const stateId = land.state[unit.province]!;
     const key = supplyKey(unit.owner, stateId);
     let line = table.get(key);
@@ -779,7 +781,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   }
   const battles: Battle[] = [];
   if (attacks.size === 0) return battles;
-  const supply = supplyTable(state, land);
+  // Supply for the countries in battle this hour only: the rest of the world's is not needed here.
+  const inBattle = new Set<CountryId>();
+  for (const [province, attackers] of attacks) {
+    for (const u of attackers) inBattle.add(u.owner);
+    for (const u of standing!.get(province)!) inBattle.add(u.owner);
+  }
+  const supply = supplyTable(state, land, inBattle);
   const combat = land.rules.combat;
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;

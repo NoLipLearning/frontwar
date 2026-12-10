@@ -43,6 +43,13 @@ export interface SessionSnapshot {
   aiChanges: AiChange[];
 }
 
+/** Every country that is in a war now. */
+function countriesAtWar(state: GameState): Set<CountryId> {
+  const fighting = new Set<CountryId>();
+  for (const war of state.wars) for (const side of war.split('|')) fighting.add(side);
+  return fighting;
+}
+
 /**
  * Owns a running game: the state, the queue of commands waiting to take effect,
  * and the record of commands since the last checkpoint. Single player and multiplayer
@@ -163,6 +170,7 @@ export class GameSession {
       if (this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 30) === 0) {
         const arsenals = arsenalTotals(this.state);
         const tradeRound: TradeRound = {};
+        const fighting = countriesAtWar(this.state);
         const workshops = workshopTotals(this.state);
         const build: { traded?: Record<string, number>; statesOf: Map<string, string[]> } = { statesOf: new Map() };
         for (const id of sortedIds(this.state.states)) {
@@ -181,8 +189,8 @@ export class GameSession {
           }
           if (this.land) for (const command of planTrainingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf })) this.record(command, this.aiSeq++);
-          // With no war on, this only calls fleets home; in wartime the daily round below handles them.
-          if (this.land && this.state.wars.length === 0) {
+          // A country at peace only calls its fleets home and rests its aircraft; one at war is handled in the daily round below.
+          if (this.land && !fighting.has(country)) {
             for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
           }
@@ -229,7 +237,10 @@ export class GameSession {
         for (const country of to) for (const command of planOfferAnswers(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
+        // Only countries at war have orders to give: most of the world is at peace most of the time.
+        const fighting = countriesAtWar(this.state);
         for (const country of [...this.aiCountries].sort()) {
+          if (!fighting.has(country)) continue;
           for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
           for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.record(command, this.aiSeq++);
           for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);

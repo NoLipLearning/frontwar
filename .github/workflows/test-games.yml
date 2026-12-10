@@ -1,0 +1,48 @@
+name: Test games
+
+# Computer-only games, started by hand from the Actions tab (Run workflow). Never runs on its own.
+on:
+  workflow_dispatch:
+    inputs:
+      tool:
+        description: "soak = several games with a report, stress = one game to 2100, determinism = same game twice"
+        type: choice
+        options: [soak, stress, determinism]
+        default: soak
+      games:
+        description: "How many games (soak only)"
+        default: "3"
+      years:
+        description: "Years per game (stress: 164 reaches 2100)"
+        default: "15"
+      seed:
+        description: "Seed of the first game"
+        default: "1"
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Play
+        env:
+          TOOL: ${{ inputs.tool }}
+          GAMES: ${{ inputs.games }}
+          YEARS: ${{ inputs.years }}
+          SEED: ${{ inputs.seed }}
+        run: node tools/run-ts.mjs tools/observe.ts "$TOOL" --games "$GAMES" --years "$YEARS" --seed "$SEED"
+      - name: Show the report
+        if: always()
+        run: cat reports/*.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-game-reports
+          path: reports
+          retention-days: 14
