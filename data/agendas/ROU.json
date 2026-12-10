@@ -1,0 +1,325 @@
+{
+ "id": "ROU",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "rou_oilfields",
+   "x": 0,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 400
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "rou_refineries",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "rou_oilfields"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "refinery",
+     "count": 1
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "rou_resita",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1,
+     "states": [
+      "ROU-004"
+     ],
+     "fallback": "capital"
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "rou_railways",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "rou_resita"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "rou_kings_rule",
+   "x": 3,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "rou_crush_legion",
+   "x": 3,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "rou_kings_rule"
+    ]
+   ],
+   "exclusive": [
+    "rou_legionary_state"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 120
+    },
+    {
+     "type": "condition",
+     "condition": "rou_royal_dictatorship",
+     "days": 0
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "rou_legionary_state",
+   "x": 4,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "rou_kings_rule"
+    ]
+   ],
+   "exclusive": [
+    "rou_crush_legion"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "fascist",
+     "milli": 150
+    },
+    {
+     "type": "condition",
+     "condition": "rou_legion",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": -50
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "rou_little_entente",
+   "x": 6,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "CSK"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "rou_polish_alliance",
+   "x": 6,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "rou_little_entente"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "POL"
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "rou_western_guarantees",
+   "x": 6,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "rou_polish_alliance"
+    ]
+   ],
+   "exclusive": [
+    "rou_oil_for_arms"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "guarantee",
+     "by": "GBR",
+     "of": "@"
+    },
+    {
+     "type": "guarantee",
+     "by": "FRA",
+     "of": "@"
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "rou_oil_for_arms",
+   "x": 7,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "rou_polish_alliance"
+    ]
+   ],
+   "exclusive": [
+    "rou_western_guarantees"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "DEU"
+    },
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 50
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 200
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "rou_join_axis",
+   "x": 7,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "rou_oil_for_arms"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "joinFactionOf",
+     "country": "@",
+     "of": "DEU"
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "rou_eastern_line",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "ROU-006",
+      "ROU-007"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "rou_army",
+   "x": 9,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "rou_eastern_line"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 300
+    },
+    {
+     "type": "raise",
+     "formation": "infantry",
+     "count": 2
+    }
+   ],
+   "ai": 35
+  }
+ ]
+}

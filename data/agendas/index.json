@@ -9,7 +9,19 @@
   "USA": "USA",
   "JPN": "JPN",
   "CHN": "CHN",
-  "ITA": "ITA"
+  "ITA": "ITA",
+  "ESP": "ESP",
+  "ESP_R": "ESP",
+  "TUR": "TUR",
+  "YUG": "YUG",
+  "ROU": "ROU",
+  "BGR": "BGR",
+  "GRC": "GRC",
+  "HUN": "HUN",
+  "CAN": "dominion",
+  "AUS": "dominion",
+  "NZL": "dominion",
+  "ZAF": "dominion"
  },
  "conditions": {
   "deu_rearming": {
@@ -287,6 +299,71 @@
   "gen_war_footing": {
    "productionOutputMilli": 100,
    "civilianNeedsMilli": -40
+  },
+  "esp_popular_army": {
+   "defenceMilli": 100
+  },
+  "esp_unified_command": {
+   "attackMilli": 75
+  },
+  "esp_rebuilt_republic": {
+   "constructionSpeedMilli": 75,
+   "dailyMandateMilli": 200
+  },
+  "esp_new_state": {
+   "dailyMandateMilli": 300,
+   "civilianNeedsMilli": 20
+  },
+  "esp_neutral_trade": {
+   "constructionSpeedMilli": 75
+  },
+  "tur_etatism": {
+   "constructionSpeedMilli": 75
+  },
+  "tur_modern_army": {
+   "defenceMilli": 75
+  },
+  "tur_active_neutrality": {
+   "constructionSpeedMilli": 50,
+   "dailyMandateMilli": 200
+  },
+  "yug_agreement": {
+   "dailyMandateMilli": 200
+  },
+  "yug_defiance": {
+   "defenceMilli": 100
+  },
+  "rou_royal_dictatorship": {
+   "dailyMandateMilli": 300
+  },
+  "rou_legion": {
+   "attackMilli": 50,
+   "civilianNeedsMilli": 30
+  },
+  "bgr_tobacco": {
+   "constructionSpeedMilli": 75
+  },
+  "bgr_neutral_tsardom": {
+   "dailyMandateMilli": 200,
+   "defenceMilli": 50
+  },
+  "grc_fourth_august": {
+   "dailyMandateMilli": 300
+  },
+  "hun_rearmament": {
+   "productionOutputMilli": 100
+  },
+  "dom_munitions": {
+   "productionOutputMilli": 100
+  },
+  "dom_food_exports": {
+   "civilianNeedsMilli": -30
+  },
+  "dom_training_scheme": {
+   "attackMilli": 25
+  },
+  "dom_own_course": {
+   "dailyMandateMilli": 300
   }
  },
  "rules": {
