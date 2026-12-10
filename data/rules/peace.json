@@ -25,7 +25,7 @@
     "logLength": 20
   },
   "occupation": {
-    "note": "A state held in full by an enemy is occupied. It works for the occupier at a yield between yieldBaseMilli and yieldMaxMilli, rising with compliance and cut by resistance. Resistance grows each day and each of the occupier's formations in the state pushes it down. Compliance grows while resistance stays under calmMilli and falls when it is above. At uprisingMilli, while the owner still fights on, the partisans free a province and resistance drops by uprisingReliefMilli. A state that was the occupier's own in 1936 does not resist.",
+    "note": "A state held in full by an enemy is occupied. It works for the occupier at a yield between yieldBaseMilli and yieldMaxMilli, rising with compliance and cut by resistance. Resistance grows each day and each of the occupier's formations in the state pushes it down. Compliance grows while resistance stays under calmMilli and falls when it is above. At uprisingMilli, while the owner still fights on, the partisans free a province and resistance drops by uprisingReliefMilli. A state that was the occupier's own in 1936 does not resist. Occupation laws: each occupier rules by one law, which adds to the daily growth of resistance and compliance, scales what the land yields, and sets how many men per million people must stand guard (more as resistance grows). Garrison men come out of manpower; a garrison below its need adds up to unguardedDailyMilli of resistance a day, and resistance kills garrisonLossDailyMilli of a state's garrison a day at full resistance.",
     "startResistanceMilli": 100,
     "resistanceDailyMilli": 6,
     "suppressPerFormationMilli": 4,
@@ -35,7 +35,36 @@
     "yieldBaseMilli": 150,
     "yieldMaxMilli": 750,
     "uprisingMilli": 800,
-    "uprisingReliefMilli": 400
+    "uprisingReliefMilli": 400,
+    "defaultLaw": "civil",
+    "unguardedDailyMilli": 6,
+    "garrisonLossDailyMilli": 2,
+    "laws": {
+      "lenient": {
+        "resistanceDailyMilli": -2,
+        "complianceDailyMilli": 1,
+        "yieldMilli": 800,
+        "garrisonPerMillion": 500
+      },
+      "civil": {
+        "resistanceDailyMilli": 0,
+        "complianceDailyMilli": 0,
+        "yieldMilli": 1000,
+        "garrisonPerMillion": 900
+      },
+      "military": {
+        "resistanceDailyMilli": -1,
+        "complianceDailyMilli": -1,
+        "yieldMilli": 1100,
+        "garrisonPerMillion": 1600
+      },
+      "harsh": {
+        "resistanceDailyMilli": 2,
+        "complianceDailyMilli": -2,
+        "yieldMilli": 1400,
+        "garrisonPerMillion": 2600
+      }
+    }
   },
   "stalemate": {
     "note": "A war between two countries run by the computer ends in a peace that changes nothing once it has lasted this many days and neither side (puppets included) holds any of the other's land. Wars with a player in them never end this way.",
@@ -58,7 +87,12 @@
     "stabilityAfterMilli": 500,
     "winnerPopularityMilli": 400,
     "historical": [
-      { "country": "ESP", "date": "1936-07-17", "ideology": "fascist", "shareMilli": 450 }
+      {
+        "country": "ESP",
+        "date": "1936-07-17",
+        "ideology": "fascist",
+        "shareMilli": 450
+      }
     ]
   }
 }

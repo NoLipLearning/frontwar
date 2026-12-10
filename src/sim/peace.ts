@@ -21,6 +21,7 @@ import { atWar, setMarching, warKey, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import type { ProvinceId } from './world';
 import type { CivilWarRules } from './civilwar';
+import { goIntoExile } from './wartime';
 
 export interface PeaceRules {
   /** Civil wars. Without this block no country splits. */
@@ -50,12 +51,54 @@ export interface PeaceRules {
     yieldMaxMilli: number;
     uprisingMilli: number;
     uprisingReliefMilli: number;
+    /** Ways to rule occupied land. Absent: one way, no garrisons. */
+    laws?: Record<string, OccupationLaw>;
+    defaultLaw?: string;
+    /** Resistance added each day in a state with no garrison at all, and the share of a state's garrison lost each day at full resistance. */
+    unguardedDailyMilli?: number;
+    garrisonLossDailyMilli?: number;
   };
   victory: { dominationMilli: number; defaultEndYear: number };
   /** A war between computer countries in which neither side holds any of the other's land ends after this many days. */
   stalemate?: { days: number };
   /** After a peace that changes nothing, the two sides cannot go to war with each other again for this many days. */
   truceDays?: number;
+}
+
+/** One way of ruling occupied land. */
+export interface OccupationLaw {
+  /** Added to the daily growth of resistance and of compliance. */
+  resistanceDailyMilli: number;
+  complianceDailyMilli: number;
+  /** What the occupier gets out of the land, as a share of the normal yield (1000 = the same). */
+  yieldMilli: number;
+  /** Men needed on guard for every million people, at middling resistance. */
+  garrisonPerMillion: number;
+}
+
+/** The occupation law a country rules by. */
+export function occupationLawOf(rules: PeaceRules, country: { occupationLaw?: string } | undefined): string {
+  return country?.occupationLaw ?? rules.occupation.defaultLaw ?? '';
+}
+
+/** Men a state needs on guard under a law: more people and more resistance need more. */
+export function garrisonNeedOf(law: OccupationLaw | undefined, population: number, resistanceMilli: number): number {
+  if (!law) return 0;
+  return Math.ceil((Math.floor(population / 1000) * law.garrisonPerMillion * (500 + resistanceMilli)) / (MILLI * 1000));
+}
+
+/** What a country's occupied land needs in garrison men, state by state. */
+export function garrisonNeeds(state: GameState, rules: PeaceRules, country: CountryId): { total: number; states: Record<StateId, number> } {
+  const law = rules.occupation.laws?.[occupationLawOf(rules, state.countries[country])];
+  const out = { total: 0, states: {} as Record<StateId, number> };
+  for (const id of sortedIds(state.occupation)) {
+    const occ = state.occupation[id]!;
+    if (occ.occupier !== country || state.states[id]!.core === country) continue;
+    const need = garrisonNeedOf(law, state.states[id]!.population, occ.resistanceMilli);
+    out.states[id] = need;
+    out.total += need;
+  }
+  return out;
 }
 
 /** What a winner can ask for at a peace conference. */
@@ -264,6 +307,8 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
     pointsMilli: Math.floor((total * MILLI * conf.joinShareMilli) / MILLI) + Math.floor(((heldMilli[c] ?? 0) * conf.heldValueMilli) / MILLI),
     demands: null,
   }));
+  // Friends still fighting take in those who get away.
+  goIntoExile(state, land, loser);
   // The armed forces lay down their arms.
   for (const id of sortedIds(state.units)) if (state.units[id]!.owner === loser) { setMarching(state, id, false); delete state.units[id]; }
   for (const id of sortedIds(state.fleets)) if (state.fleets[id]!.owner === loser) delete state.fleets[id];
@@ -432,6 +477,37 @@ export function dailyOccupation(state: GameState, land: LandData, rules: PeaceRu
   const r = rules.occupation;
   const held = fullyHeld(state, land);
   for (const id of Object.keys(state.occupation)) if (held.get(id) !== state.occupation[id]!.occupier) delete state.occupation[id];
+  // Garrisons: each occupier posts men from its manpower to guard what it holds, and gets back those no longer needed.
+  const met: Record<CountryId, number> = {};
+  for (const id of [...held.keys()].sort()) state.occupation[id] ??= { occupier: held.get(id)!, complianceMilli: 0, resistanceMilli: r.startResistanceMilli, yieldMilli: r.yieldBaseMilli };
+  if (r.laws) {
+    const need: Record<CountryId, number> = {};
+    const losses: Record<CountryId, number> = {};
+    for (const id of sortedIds(state.occupation)) {
+      const occ = state.occupation[id]!;
+      if (state.states[id]!.core === occ.occupier) continue;
+      const law = r.laws[occupationLawOf(rules, state.countries[occ.occupier])];
+      const n = garrisonNeedOf(law, state.states[id]!.population, occ.resistanceMilli);
+      need[occ.occupier] = (need[occ.occupier] ?? 0) + n;
+      losses[occ.occupier] = (losses[occ.occupier] ?? 0) + Math.floor((n * occ.resistanceMilli * (r.garrisonLossDailyMilli ?? 0)) / (MILLI * MILLI));
+    }
+    for (const id of sortedIds(state.countries)) {
+      const c = state.countries[id]!;
+      const want = need[id] ?? 0;
+      let posted = Math.max(0, (c.garrison ?? 0) - (losses[id] ?? 0));
+      if (posted < want) {
+        const more = Math.min(want - posted, c.manpower);
+        c.manpower -= more;
+        posted += more;
+      } else if (posted > want) {
+        c.manpower += posted - want;
+        posted = want;
+      }
+      if (posted > 0) c.garrison = posted;
+      else delete c.garrison;
+      met[id] = want === 0 ? MILLI : Math.floor((posted * MILLI) / want);
+    }
+  }
   if (held.size === 0) return;
   const garrison = new Map<string, number>();
   for (const id in state.units) {
@@ -450,12 +526,15 @@ export function dailyOccupation(state: GameState, land: LandData, rules: PeaceRu
       occ.complianceMilli = MILLI;
     } else {
       const troops = garrison.get(`${id}|${occupier}`) ?? 0;
-      occ.resistanceMilli = Math.max(0, Math.min(MILLI, occ.resistanceMilli + r.resistanceDailyMilli - troops * r.suppressPerFormationMilli));
-      if (occ.resistanceMilli < r.calmMilli) occ.complianceMilli = Math.min(MILLI, occ.complianceMilli + r.complianceDailyMilli);
+      const law = r.laws?.[occupationLawOf(rules, state.countries[occupier])];
+      const unguarded = law ? Math.floor(((MILLI - (met[occupier] ?? MILLI)) * (r.unguardedDailyMilli ?? 0)) / MILLI) : 0;
+      occ.resistanceMilli = Math.max(0, Math.min(MILLI, occ.resistanceMilli + r.resistanceDailyMilli + (law?.resistanceDailyMilli ?? 0) + unguarded - troops * r.suppressPerFormationMilli));
+      if (occ.resistanceMilli < r.calmMilli) occ.complianceMilli = Math.max(0, Math.min(MILLI, occ.complianceMilli + r.complianceDailyMilli + (law?.complianceDailyMilli ?? 0)));
       else occ.complianceMilli = Math.max(0, occ.complianceMilli - r.complianceLossDailyMilli);
     }
     const settled = r.yieldBaseMilli + Math.floor((occ.complianceMilli * (r.yieldMaxMilli - r.yieldBaseMilli)) / MILLI);
-    occ.yieldMilli = Math.floor((settled * (MILLI - occ.resistanceMilli)) / MILLI);
+    const lawYield = region.core === occupier ? MILLI : (r.laws?.[occupationLawOf(rules, state.countries[occupier])]?.yieldMilli ?? MILLI);
+    occ.yieldMilli = Math.min(MILLI, Math.floor((Math.floor((settled * (MILLI - occ.resistanceMilli)) / MILLI) * lawYield) / MILLI));
     if (occ.resistanceMilli >= r.uprisingMilli && atWar(state, region.owner, occupier)) {
       // The partisans free a province and hand it back to their own side.
       const first = land.provincesOfState[id]?.[0];

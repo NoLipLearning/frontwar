@@ -144,8 +144,8 @@ function ensureAgenda(state: GameState, country: CountryId): AgendaState {
 /** Sum of one modifier over a country's Conditions. Cheap: a handful of Conditions at most. */
 export function modifierOf(state: GameState, country: CountryId, key: Modifier): number {
   const agenda = state.agendas[country];
-  if (!agenda) return 0;
-  let sum = 0;
+  let sum = state.handicaps?.[country]?.modifiers[key] ?? 0;
+  if (!agenda) return sum;
   for (const c of agenda.conditions) sum += c.modifiers[key] ?? 0;
   return sum;
 }

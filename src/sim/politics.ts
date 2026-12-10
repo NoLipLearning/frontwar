@@ -165,7 +165,7 @@ export interface Offer {
 
 export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
-  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded';
+  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -195,6 +195,12 @@ export interface DiplomacyState {
   warSince?: Record<string, number>;
   /** Truces after a peace, by pair key: no war between the two before this day. Entries leave when they run out. */
   truces?: Record<string, number>;
+  /** Leave to march given by one country to another, as "GUEST>HOST", sorted. Absent when none. */
+  accessGrants?: string[];
+  /** Who may march over whose ground ("GUEST>HOST"): leave given, and allies. Worked out afresh each week and when leave changes. */
+  access?: Record<string, 1>;
+  /** Governments in exile: the fallen country and the host its soldiers fight under. */
+  exiles?: Record<CountryId, CountryId>;
   events: PoliticalEvent[];
 }
 

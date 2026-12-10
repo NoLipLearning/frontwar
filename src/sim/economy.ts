@@ -1,3 +1,4 @@
+import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
 import { civilianNeedsFor, constructionBonusFor, type PoliticsRules } from './politics';
 import { modifierOf, type AgendaBook } from './agenda';
@@ -58,6 +59,8 @@ export interface EconomyRules {
   agendas?: AgendaBook;
   /** Trade, shortages, shipyards and fuel (src/sim/trade.ts). Without them none of these apply. */
   trade?: TradeRules;
+  /** Difficulty levels (data/rules/difficulty.json). Without them there is one difficulty. */
+  difficulty?: DifficultyRules;
   /** People: growth, manpower and what land is worth (data/rules/population.json). Absent: nobody is born or dies. */
   population?: PopulationRules;
   /** When the computer turns from building Workshops to building Arsenals, in days after 1 January 1936. War also turns it. */

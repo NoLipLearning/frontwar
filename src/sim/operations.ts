@@ -2,6 +2,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, setMarching, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
+import type { CommandRules } from './wartime';
 
 /**
  * Armies, generals and Operations (battle plans).
@@ -44,6 +45,8 @@ export interface General {
   defenceHours?: number;
   /** Traits earned in battle, sorted. */
   traits?: string[];
+  /** A field marshal: his army holds more formations and fights better. */
+  fieldMarshal?: boolean;
 }
 
 /** A trait a general earns after enough hours of one kind of fighting, and what it adds, in thousandths. */
@@ -86,6 +89,9 @@ export interface ArmyState {
   executing: boolean;
   /** Planning bonus built up, in thousandths. */
   planningMilli: number;
+  /** An order from the high command being carried out, and the day it ends. */
+  order?: string;
+  orderUntilDay?: number;
 }
 
 export interface OperationRules {
@@ -120,6 +126,8 @@ export interface OperationRules {
   /** Battle hours (attack and defence together) at which a general reaches skill 2, 3, 4 and 5. Absent: generals never improve. */
   skillHours?: number[];
   traits?: Record<string, TraitRule>;
+  /** Command power, field marshals and army orders (wartime.ts). Absent: no high command. */
+  command?: CommandRules;
 }
 
 export const armyId = (n: number) => `A${String(n).padStart(7, '0')}`;
@@ -169,6 +177,9 @@ export function armyBonusMilli(rules: OperationRules, army: ArmyState | undefine
   const plan = attacking ? army.planningMilli : Math.floor((army.planningMilli * rules.planningDefenceShareMilli) / MILLI);
   let traits = 0;
   for (const id of army.general.traits ?? []) traits += (attacking ? rules.traits?.[id]?.attackMilli : rules.traits?.[id]?.defenceMilli) ?? 0;
+  const cmd = rules.command;
+  if (cmd && army.general.fieldMarshal) traits += attacking ? cmd.marshalAttackMilli : cmd.marshalDefenceMilli;
+  if (cmd && army.order) traits += (attacking ? cmd.orders[army.order]?.attackMilli : cmd.orders[army.order]?.defenceMilli) ?? 0;
   return skill + plan + traits;
 }
 

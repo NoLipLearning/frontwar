@@ -29,3 +29,4 @@ export * from './population';
 export * from './stats';
 export * from './invariants';
 export * from './civilwar';
+export * from './wartime';
