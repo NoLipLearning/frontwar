@@ -10,9 +10,10 @@ import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
 import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
 import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
-import { answerEvent, decisionCheck, takeDecision } from './events';
+import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
+import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
 /**
@@ -107,6 +108,8 @@ export type Command =
   | FormationCommand
   /** Field marshals, army orders, volunteers, military access and difficulty: see wartime.ts. */
   | WartimeCommand
+  /** Non-aggression treaties: offer, answer, break. See treaties.ts. */
+  | TreatyCommand
   /** Choose how occupied land is ruled (peace rules, `occupation.laws`). */
   | { type: 'occupation.setLaw'; country: CountryId; law: string }
   /*
@@ -149,6 +152,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (isPoliticsCommand(command)) return validatePoliticsCommand(state, rules.politics, command);
   if (isFormationCommand(command)) return validateFormationCommand(state, command, land);
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
+  if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
   if (command.type === 'occupation.setLaw') {
     if (!land?.peace?.occupation.laws?.[command.law]) return { ok: false, reason: 'Unknown occupation law' };
     if (occupationLawOf(land.peace, country) === command.law) return { ok: false, reason: 'That law is already in force' };
@@ -422,8 +426,9 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       }
     }
     case 'event.answer': {
-      const rule = land?.events?.events.find((e) => e.id === command.event);
-      if (!rule || !state.events?.pending.some((p) => p.event === command.event && p.country === command.country)) return { ok: false, reason: 'No such event waiting for an answer' };
+      const waiting = state.events?.pending.find((p) => p.event === command.event && p.country === command.country);
+      const rule = waiting && eventRuleOf(land, waiting);
+      if (!rule || !land) return { ok: false, reason: 'No such event waiting for an answer' };
       if (!Number.isInteger(command.option) || !rule.options[command.option]) return { ok: false, reason: 'No such option' };
       return { ok: true };
     }
@@ -507,6 +512,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isWartimeCommand(command)) {
     applyWartimeCommand(state, command, land, rules.difficulty);
+    return { ok: true };
+  }
+  if (isTreatyCommand(command)) {
+    applyTreatyCommand(state, rules.politics!, command);
     return { ok: true };
   }
   if (command.type === 'occupation.setLaw') {
@@ -696,11 +705,11 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       state.armies[command.army]!.aggression = command.aggression;
       break;
     case 'event.answer':
-      answerEvent(state, land!, land!.events!.events.find((e) => e.id === command.event)!, command.option);
+      answerPending(state, land!, state.events!.pending.find((p) => p.event === command.event && p.country === command.country)!, command.option, rules);
       break;
     case 'decision.take': {
       const check = decisionCheck(state, land, command.country, command.decision);
-      if (check.ok) takeDecision(state, land!, command.country, check.rule);
+      if (check.ok) takeDecision(state, land!, command.country, check.rule, rules);
       break;
     }
     case 'trade.buy':

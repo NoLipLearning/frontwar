@@ -1,3 +1,4 @@
+import { et, hasEventText } from './lang/events.en';
 import { useState } from 'react';
 import {
   MILLI,
@@ -10,6 +11,8 @@ import {
   isJustifying,
   justifyAlarmMilli,
   justifyDays,
+  treatyUntil,
+  underTreaty,
   validateCommand,
   warSides,
   type Command,
@@ -17,7 +20,7 @@ import {
   type GameState,
   type PoliticalEvent,
 } from '../sim';
-import { t, type TextKey } from './lang/en';
+import { en, t, type TextKey } from './lang/en';
 import { IDEOLOGY_COLOURS, PopularityBar, ideologyName } from './PoliticsPanel';
 import { POLITICS_RULES, RULES } from './useGame';
 
@@ -54,6 +57,7 @@ export function relations(state: GameState, me: string, other: string): string[]
 export function newsLine(state: GameState, e: PoliticalEvent): string {
   const name = (id: string) => state.countries[id]?.name ?? id;
   const detail = e.kind === 'election' || e.kind === 'takeover' || e.kind === 'civilWar' || e.kind === 'civilWarEnded' ? ideologyName(e.detail).toLowerCase() : e.detail;
+  if (hasEventText(`news.${e.kind}`) && !(`news.${e.kind}` in en)) return et(`news.${e.kind}`, { a: name(e.a), b: name(e.b), detail });
   return t(`news.${e.kind}` as TextKey, { a: name(e.a), b: name(e.b), detail });
 }
 
@@ -132,6 +136,25 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
                 testId="diplomacy-declare-war"
               />
             )}
+            {rules.treaty && !isAtWar(state, player, other) && (underTreaty(state, player, other) ? (
+              <>
+                <span className="good" data-testid="treaty"> {et('treaty.holds', { date: when(treatyUntil(state, player, other)) })} </span>
+                <Button
+                  command={{ type: 'treaty.break', country: player, target: other }}
+                  label={et('treaty.break')}
+                  why={et('treaty.breakWhy', { mandate: num(rules.treaty.breakMandateMilli), stability: pct(-rules.treaty.breakStabilityMilli), alarm: pct(rules.treaty.breakAlarmMilli) })}
+                  danger
+                  testId="treaty-break"
+                />
+              </>
+            ) : (
+              <Button
+                command={{ type: 'treaty.offer', country: player, target: other }}
+                label={et('treaty.offer')}
+                why={et('treaty.offerWhy', { cost: num(rules.treaty.offerCostMilli), name: name(other), years: Math.round(rules.treaty.days / 365) })}
+                testId="treaty-offer"
+              />
+            ))}
             {guarantees(state, player, other) ? (
               <Button command={{ type: 'diplomacy.endGuarantee', country: player, target: other }} label={t('diplomacy.endGuarantee')} />
             ) : (

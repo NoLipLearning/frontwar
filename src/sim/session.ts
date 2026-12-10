@@ -1,7 +1,7 @@
 import { planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
-import { planOfferAnswers, planPoliticsOrders } from './politics-ai';
+import { planOfferAnswers, planPoliticsOrders, planTreatyAnswers } from './politics-ai';
 import { arsenalTotals, workshopTotals } from './economy';
 import { formationRule } from './formations';
 import { HOURS_PER_DAY } from './calendar';
@@ -16,6 +16,7 @@ import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
+import { computerAnswer, eventRuleOf } from './events';
 
 /**
  * Sequence numbers for the computer's own commands start here, so within one hour every
@@ -238,8 +239,7 @@ export class GameSession {
       if (this.land?.events && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
         for (const waiting of [...this.state.events.pending]) {
           if (!this.aiCountries.includes(waiting.country)) continue;
-          const rule = this.land.events.events.find((e) => e.id === waiting.event);
-          if (rule) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: rule.historical }, this.aiSeq++);
+          if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: computerAnswer(this.state, this.land, waiting) }, this.aiSeq++);
         }
       }
       // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.
@@ -254,6 +254,11 @@ export class GameSession {
         const ai = new Set(this.aiCountries);
         const to = [...new Set(this.state.diplomacy.offers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
         for (const country of to) for (const command of planOfferAnswers(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
+      }
+      if (this.rules.politics?.treaty && this.state.diplomacy.treatyOffers?.length && hour % HOURS_PER_DAY === 0) {
+        const ai = new Set(this.aiCountries);
+        const to = [...new Set(this.state.diplomacy.treatyOffers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
+        for (const country of to) for (const command of planTreatyAnswers(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         // Only countries at war have orders to give: most of the world is at peace most of the time.

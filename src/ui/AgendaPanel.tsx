@@ -17,6 +17,7 @@ import {
   type Modifiers,
 } from '../sim';
 import { at } from './lang/agendas.en';
+import { describeWorldEffect } from './lang/events.en';
 
 const CARD_W = 160;
 const CARD_H = 66;
@@ -91,6 +92,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
       case 'endCondition': return [at('effect.endCondition', { name: at(`condition.${e.condition}`) })];
       case 'annex': return [at('effect.annex', { country: countryName(e.country) }), at('agenda.placeholder')];
       case 'takeStates': return [at('effect.takeStates', { list: list(e.states.map(stateName)) }), at('agenda.placeholder')];
+      default: return [describeWorldEffect(e, player, { country: countryName, state: stateName })];
     }
   };
 
