@@ -1,5 +1,5 @@
 import { checkAtomicStrike, checkMissileLaunch, withinKm } from './air';
-import type { Command } from './commands';
+import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitState } from './land';
@@ -208,7 +208,11 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
  * Sites go to the states with the best roads first (they build faster), ties by ID.
  * With no free slot anywhere it improves roads instead.
  */
-export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]> } = {}): Command[] {
+/** The computer builds refineries, radar and coastal forts only with this many Workshops, and a refinery only with less oil in store than this. */
+const AI_SPECIAL_MIN_WORKSHOPS = 25;
+const AI_OIL_RESERVE_TONNES = 200_000;
+
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData } = {}): Command[] {
   const own = state.countries[country];
   if (!own) return [];
   const ledger = economyLedger(state, rules, country, totals, round.traded);
@@ -220,6 +224,28 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
     .sort((a, b) => state.states[b]!.infrastructure - state.states[a]!.infrastructure || (a < b ? -1 : 1));
   const commands: Command[] = [];
+  // One special site a month at most, for a country with industry to spare: a refinery when oil
+  // runs short, and in wartime radar over the capital and coastal forts at its ports.
+  if (wanted > 1 && ledger.workshops >= AI_SPECIAL_MIN_WORKSHOPS && !own.construction.some((p) => p.building === 'refinery' || p.building === 'radar' || p.building === 'coastalFort')) {
+    const tries: { state: string; building: Building }[] = [];
+    const byWorks = [...mine].sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops || (a < b ? -1 : 1));
+    if ((own.resourceStock.oil ?? 0) < AI_OIL_RESERVE_TONNES) for (const id of byWorks.slice(0, 3)) tries.push({ state: id, building: 'refinery' });
+    if (atWarNow && round.land) {
+      const capital = round.land.state[own.capital];
+      if (capital && (state.states[capital]?.radar ?? 0) < 2) tries.push({ state: capital, building: 'radar' });
+      for (const port of state.ports) {
+        const id = round.land.state[port];
+        if (id && state.states[id]?.owner === country && (state.states[id]!.coastalForts ?? 0) < 2) tries.push({ state: id, building: 'coastalFort' });
+      }
+    }
+    for (const t of tries) {
+      const command: Command = { type: 'construction.add', country, state: t.state, building: t.building };
+      if (!validateCommand(state, command, rules, round.land).ok) continue;
+      commands.push(command);
+      wanted--;
+      break;
+    }
+  }
   const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
   for (const id of mine) {
     while (wanted > 0 && slots.get(id)! > 0) {
@@ -854,4 +880,24 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemy:
     else if (owner === enemy) theirs++;
   }
   if (planned && (ours * 5 >= theirs * 4 || army.units.length * 2 >= enemiesNear * 3)) commands.push({ type: 'army.execute', country, army: army.id, on: true });
+}
+
+/**
+ * The computer's high command, weekly in wartime: it makes the general of its largest army a
+ * field marshal, then spends command power on an all-out attack for an army whose offensive runs.
+ */
+export function planCommandOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+  const cmd = land.rules.operations?.command;
+  const have = state.countries[country]?.commandMilli ?? 0;
+  if (!cmd || have < Math.min(cmd.promoteCostMilli, ...Object.values(cmd.orders).map((o) => o.costMilli))) return [];
+  const mine = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country && a.units.length > 0);
+  if (mine.length === 0) return [];
+  if (have >= cmd.promoteCostMilli) {
+    const plain = mine.filter((a) => !a.general.fieldMarshal).sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))[0];
+    if (plain && !mine.some((a) => a.general.fieldMarshal)) return [{ type: 'army.promote', country, army: plain.id }];
+  }
+  const order = Object.keys(cmd.orders).sort().find((id) => (cmd.orders[id]!.attackMilli ?? 0) > 0);
+  if (!order || have < cmd.orders[order]!.costMilli) return [];
+  const attacking = mine.filter((a) => a.executing && !a.order).sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))[0];
+  return attacking ? [{ type: 'army.order', country, army: attacking.id, order }] : [];
 }
