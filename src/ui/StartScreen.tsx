@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { t } from './lang/en';
+import { wt } from './lang/war.en';
 
 /** The countries offered as big buttons. Every other country is in the list below them. */
 const MAJORS = ['DEU', 'GBR', 'FRA', 'SUN', 'USA', 'ITA', 'JPN'];
@@ -8,7 +9,9 @@ interface Props {
   countries: { id: string; name: string }[];
   /** The country of the saved game in this browser, or '' when there is none. */
   saved: string;
-  onNew: (country: string, watch: boolean) => void;
+  onNew: (country: string, watch: boolean, year: number, difficulty: string) => void;
+  /** Difficulty levels and what each changes for the player's country, in thousandths. */
+  difficulties: Record<string, Partial<Record<string, number>>>;
   onContinue: () => void;
   /** Opens a save file's text. False when it is not a FrontWar save. */
   onFile: (text: string) => boolean;
@@ -16,9 +19,12 @@ interface Props {
 }
 
 /** The first screen: pick a country and start, carry on a saved game, or open a save file. */
-export function StartScreen({ countries, saved, onNew, onContinue, onFile, onMultiplayer }: Props) {
+export function StartScreen({ countries, saved, difficulties, onNew, onContinue, onFile, onMultiplayer }: Props) {
   const [country, setCountry] = useState('DEU');
   const [problem, setProblem] = useState('');
+  const [year, setYear] = useState(1936);
+  const [difficulty, setDifficulty] = useState('normal');
+  const parts = Object.entries(difficulties[difficulty] ?? {}).map(([k, v]) => wt(`difficulty.part.${k}`, { n: `${v! > 0 ? '+' : ''}${k === 'dailyMandateMilli' ? v! / 1000 : v! / 10}` }));
   const file = useRef<HTMLInputElement>(null);
   const byName = [...countries].sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1));
   const nameOf = (id: string) => countries.find((c) => c.id === id)?.name ?? id;
@@ -39,9 +45,23 @@ export function StartScreen({ countries, saved, onNew, onContinue, onFile, onMul
             {byName.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
+        <label className="play-as" title={wt('start.1939Why')}>
+          {wt('start.when')}
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} data-testid="start-year">
+            <option value={1936}>{wt('start.1936')}</option>
+            <option value={1939}>{wt('start.1939')}</option>
+          </select>
+        </label>
+        <label className="play-as">
+          {wt('start.difficulty')}
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} data-testid="start-difficulty">
+            {Object.keys(difficulties).map((id) => <option key={id} value={id}>{wt(`difficulty.${id}`)}</option>)}
+          </select>
+        </label>
+        <p className="hint" data-testid="difficulty-why">{wt('difficulty.why', { text: parts.length > 0 ? parts.join(', ') : wt('difficulty.none') })}{year === 1939 ? ` ${wt('start.1939Why')}` : ''}</p>
         <div className="build">
-          <button className="primary" onClick={() => onNew(country, false)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
-          <button onClick={() => onNew(country, true)} title={t('start.watchWhy')} data-testid="start-watch">{t('start.watch')}</button>
+          <button className="primary" onClick={() => onNew(country, false, year, difficulty)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
+          <button onClick={() => onNew(country, true, year, 'normal')} title={t('start.watchWhy')} data-testid="start-watch">{t('start.watch')}</button>
         </div>
         <h2>{t('start.carryOn')}</h2>
         <div className="build">

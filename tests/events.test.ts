@@ -117,7 +117,7 @@ describe('the United States enters the war', () => {
     state.wars.push('CHN|JPN', 'DEU|GBR', 'DEU|FRA');
     state.wars.sort();
     state.hour = day('1941-12-06');
-    state.events = { pending: [], done: ['pact:sign', 'barbarossa:hold', 'china_incident:resist'], decisions: {} };
+    state.events = { pending: [], done: ['pact:sign', 'barbarossa:hold', 'china_incident:resist', 'italy_enters:wait'], decisions: {} };
     session.advance(24 * 2);
     expect(session.issue({ type: 'event.answer', country: 'JPN', event: 'pearl_harbor', option: 0 }).ok).toBe(true);
     expect(state.wars).toContain('JPN|USA');

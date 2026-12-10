@@ -110,6 +110,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.armies) {
     const a = state.armies[id]!;
     if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
+    for (const u of a.units) if (state.units[u]?.owner !== a.owner) alarm('ghost', `army ${id} of ${a.owner} lists formation ${u}, which ${state.units[u] ? `belongs to ${state.units[u]!.owner}` : 'no longer exists'}`);
   }
 
   const seen = new Set<string>();

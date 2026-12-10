@@ -13,7 +13,7 @@
 
 import { HOURS_PER_DAY, dateFromHour } from './calendar';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
-import type { Building, EquipmentId, ResourceId } from './economy';
+import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
 
 // ---------------------------------------------------------------------------------------------
 // Data: the trees as loaded from data/agendas
@@ -339,8 +339,8 @@ export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map
 // Rewards
 
 function freeRoom(state: GameState, id: StateId): number {
-  const s = state.states[id]!;
-  return s.slots - s.workshops - s.arsenals;
+  // Sites already being built count as taken, or the state would end up with more factories than room.
+  return freeSlots(state, id);
 }
 
 /** States of a country, best first for the given fallback. Ties go by state ID. */
@@ -458,6 +458,8 @@ export function annexCountry(state: GameState, country: CountryId, target: Count
   if (!into || !gone || country === target) return;
   for (const id of sortedIds(state.states)) if (state.states[id]!.owner === target) state.states[id]!.owner = country;
   for (const id of sortedIds(state.units)) if (state.units[id]!.owner === target) state.units[id]!.owner = country;
+  // The formations serve their new country outside any army; the old armies are stood down.
+  for (const id of sortedIds(state.armies)) if (state.armies[id]!.owner === target) delete state.armies[id];
   for (const id of sortedIds(state.fleets)) if (state.fleets[id]!.owner === target) state.fleets[id]!.owner = country;
   for (const id of sortedIds(state.wings)) if (state.wings[id]!.owner === target) state.wings[id]!.owner = country;
   for (const p of Object.keys(state.control)) {

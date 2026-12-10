@@ -747,11 +747,12 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
  * The computer's use of armies and Operations, once a day while its country is at war.
  * - Formations outside an army join one: existing armies are topped up, then new ones are raised,
  *   grouped west to east so each army stands together.
- * - Each army is given a front against an enemy it touches. Armies are shared out between enemies
- *   by the length of each border, and along one border each army takes its own sector.
+ * - Enemies whose ground touches each other make one theatre. Each army is given a front in a
+ *   theatre and keeps it. Every theatre gets one army while armies last; the rest go to the
+ *   weakest theatre (the main effort). Along one border each army takes its own sector.
  * - Each front gets an offensive arrow at the enemy's capital, or failing that its most industrial
  *   state; armies with armour or motorised formations drive as a spearhead.
- * - An army attacks once its planning is well built or it clearly outnumbers the enemy facing it,
+ * - An army attacks once its planning is well built and it at least matches the enemy facing it,
  *   and halts to rest when its formations are worn out.
  */
 export function planOperations(state: GameState, land: LandData, country: CountryId): Command[] {
@@ -793,50 +794,130 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     else byEnemy.set(c.enemy, [c]);
   }
   const fronts = [...byEnemy.keys()].sort((a, b) => byEnemy.get(b)!.length - byEnemy.get(a)!.length || (a < b ? -1 : 1));
-  // Armies per enemy, in proportion to the length of each border, at least one each while armies last.
-  const share = new Map<CountryId, number>(fronts.map((e) => [e, 0]));
-  for (let i = 0; i < armies.length; i++) {
-    let best = fronts[0]!;
-    for (const e of fronts) if (share.get(e)! * byEnemy.get(best)!.length < share.get(best)! * byEnemy.get(e)!.length) best = e;
-    // Each enemy gets one before any gets two.
-    const empty = fronts.find((e) => share.get(e) === 0);
-    const pick = empty ?? best;
-    share.set(pick, share.get(pick)! + 1);
+  // Theatres: enemies whose ground touches each other are faced together (France, Belgium and
+  // the Netherlands are one western theatre for Germany; Poland is another).
+  const theatreOf = new Map<CountryId, CountryId>(fronts.map((e) => [e, e]));
+  const root = (e: CountryId): CountryId => { let r = e; while (theatreOf.get(r) !== r) r = theatreOf.get(r)!; return r; };
+  if (fronts.length > 1) {
+    for (let p = 1; p < held.length; p++) {
+      const h = held[p]!;
+      if (!theatreOf.has(h)) continue;
+      for (const n of land.neighbours[p]!) {
+        const other = held[n]!;
+        if (other === h || !theatreOf.has(other)) continue;
+        const a = root(h), b = root(other);
+        if (a !== b) theatreOf.set(a < b ? b : a, a < b ? a : b);
+      }
+    }
   }
-  // Armies, west to east by where their formations stand, are handed out to enemies in order and to sectors along each border.
+  // Enemies that touch the same state of ours are one theatre too.
+  const firstAt = new Map<string, CountryId>();
+  for (const c of contacts) {
+    const own = land.state[c.own]!, seen = firstAt.get(own);
+    if (seen === undefined) { firstAt.set(own, c.enemy); continue; }
+    const a = root(seen), b = root(c.enemy);
+    if (a !== b) theatreOf.set(a < b ? b : a, a < b ? a : b);
+  }
+  interface Theatre { id: CountryId; enemies: CountryId[]; contacts: Contact[]; strength: number; armies: ArmyState[]; share: number }
+  const theatres = new Map<CountryId, Theatre>();
+  for (const e of fronts) {
+    const id = root(e);
+    let t = theatres.get(id);
+    if (!t) theatres.set(id, (t = { id, enemies: [], contacts: [], strength: 0, armies: [], share: 0 }));
+    t.enemies.push(e);
+    for (const c of byEnemy.get(e)!) t.contacts.push(c);
+  }
+  for (const id in state.units) {
+    const owner = state.units[id]!.owner;
+    if (theatreOf.has(owner)) theatres.get(root(owner))!.strength++;
+  }
+  const list = [...theatres.values()].sort((a, b) => b.contacts.length - a.contacts.length || (a.id < b.id ? -1 : 1));
+  // Armies per theatre: one each while armies last, longest border first. The rest go to the
+  // main effort, up to twice the strength it faces: the theatre of the enemy this country has
+  // been at war with longest (of those, the one with the longest border). What is still left is
+  // dealt out by length of border.
+  let spare = armies.length;
+  for (const t of list) if (spare > 0) { t.share = 1; spare--; }
+  const since = state.diplomacy?.warSince ?? {};
+  const began = (e: CountryId) => since[e < country ? `${e}|${country}` : `${country}|${e}`] ?? 0;
+  let first = fronts[0]!;
+  for (const e of fronts) if (began(e) < began(first)) first = e;
+  const main = theatres.get(root(first))!;
+  const want = Math.floor((main.strength * 2) / ops.maxUnitsPerArmy) + 1;
+  while (spare > 0 && main.share < want) { main.share++; spare--; }
+  for (let i = 0; spare > 0; i = (i + 1) % list.length) { list[i]!.share++; spare--; }
   const centre = (army: ArmyState) => {
     let sum = 0;
     for (const u of army.units) sum += lonOf(state.units[u]!.province);
     return army.units.length > 0 ? Math.floor(sum / army.units.length) : 0;
   };
-  const ordered = [...armies].sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
-  let next = 0;
-  for (const enemy of fronts) {
-    const count = share.get(enemy)!;
-    if (count === 0) continue;
-    const mine = ordered.slice(next, next + count);
-    next += count;
-    const states = [...new Set(byEnemy.get(enemy)!.map((c) => land.state[c.own]!))];
+  const borderLon = (t: Theatre) => {
+    let sum = 0;
+    for (const c of t.contacts) sum += lonOf(c.own);
+    return Math.floor(sum / t.contacts.length);
+  };
+  // An army keeps the theatre it already faces, so its plan is not thrown away every time the
+  // numbers shift. Armies with no front go to the theatre furthest below its share, nearest
+  // army first. A theatre that is owed an army and has none takes one from a theatre that has
+  // more than its share.
+  const free: ArmyState[] = [];
+  for (const army of armies) {
+    let mine: Theatre | undefined;
+    if (army.plan === 'front') {
+      if (army.enemy !== '') mine = theatreOf.has(army.enemy) ? theatres.get(root(army.enemy)) : undefined;
+      else if (army.sector.length > 0) {
+        const sector = new Set(army.sector);
+        mine = list.find((t) => t.contacts.some((c) => sector.has(land.state[c.own]!) || sector.has(land.state[c.foe]!)));
+      }
+    }
+    if (mine) mine.armies.push(army);
+    else free.push(army);
+  }
+  for (const t of list) {
+    if (t.share === 0 || t.armies.length > 0 || free.length > 0) continue;
+    const donor = list.find((d) => d.armies.length > d.share && d.armies.length > 1);
+    if (!donor) continue;
+    const at = borderLon(t);
+    donor.armies.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
+    free.push(donor.armies.shift()!);
+  }
+  while (free.length > 0) {
+    let pick = list[0]!;
+    for (const t of list) if (t.share - t.armies.length > pick.share - pick.armies.length) pick = t;
+    const at = borderLon(pick);
+    free.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
+    pick.armies.push(free.shift()!);
+  }
+  for (const t of list) {
+    const mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+    if (mine.length === 0) continue;
+    // One enemy is faced by name; several are faced together, as every enemy along the theatre's states.
+    const enemy = t.enemies.length === 1 ? t.enemies[0]! : '';
+    const states = [...new Set(t.contacts.map((c) => land.state[c.own]!))];
     const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
     const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));
     states.sort((a, b) => (spanLon >= spanLat ? lon(a) - lon(b) : lat(b) - lat(a)) || (a < b ? -1 : 1));
     mine.forEach((army, i) => {
       // One army takes the whole border; several split it into sectors of roughly equal length.
-      const sector = mine.length === 1 ? [] : states.slice(Math.floor((i * states.length) / mine.length), Math.floor(((i + 1) * states.length) / mine.length)).slice(0, ops.maxSectorStates);
-      if (mine.length > 1 && sector.length === 0) return;
-      if (army.plan !== 'front' || army.enemy !== enemy) {
+      let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(Math.floor((i * states.length) / mine.length), Math.floor(((i + 1) * states.length) / mine.length));
+      sector = sector.slice(0, ops.maxSectorStates);
+      if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
+      if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         return;
       }
-      planOffensive(state, land, army, enemy, held, commands);
+      planOffensive(state, land, army, t.enemies, held, commands);
     });
   }
   return commands;
 }
 
-function planOffensive(state: GameState, land: LandData, army: ArmyState, enemy: CountryId, held: CountryId[], commands: Command[]): void {
+function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], held: CountryId[], commands: Command[]): void {
   const ops = land.rules.operations!;
   const country = army.owner;
+  // The arrow points at the enemy with the longest border here; odds count every enemy of the theatre.
+  const enemy = enemies[0]!;
+  const foes = new Set(enemies);
   if (army.target === 0 || held[army.target] === country) {
     let target = state.countries[enemy]?.capital ?? 0;
     if (target === 0 || held[target] !== enemy) {
@@ -869,17 +950,11 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemy:
   for (const u of army.units) front.add(state.units[u]!.province);
   for (const id of Object.keys(state.units)) {
     const u = state.units[id]!;
-    if (u.owner === enemy && land.neighbours[u.province]!.some((n) => front.has(n))) enemiesNear++;
+    if (foes.has(u.owner) && land.neighbours[u.province]!.some((n) => front.has(n))) enemiesNear++;
   }
-  // Wait for the plan to be mostly built, then go if the war as a whole is not lost or this army clearly outnumbers what faces it.
+  // Wait for the plan to be mostly built, then go if this army at least matches what faces it.
   const planned = army.planningMilli * 10 >= planningMaxMilli(ops, army) * 6;
-  let ours = 0, theirs = 0;
-  for (const id in state.units) {
-    const owner = state.units[id]!.owner;
-    if (owner === country) ours++;
-    else if (owner === enemy) theirs++;
-  }
-  if (planned && (ours * 5 >= theirs * 4 || army.units.length * 2 >= enemiesNear * 3)) commands.push({ type: 'army.execute', country, army: army.id, on: true });
+  if (planned && army.units.length * 5 >= enemiesNear * 4) commands.push({ type: 'army.execute', country, army: army.id, on: true });
 }
 
 /**

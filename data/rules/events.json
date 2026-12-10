@@ -1,5 +1,5 @@
 {
-  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost Mandate (in thousandths) and can be taken again after cooldownDays. Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to.",
+  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost Mandate (in thousandths) and can be taken again after cooldownDays. Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940).",
   "answerDays": 30,
   "events": [
     {
@@ -235,6 +235,46 @@
       "historical": 0
     },
     {
+      "id": "polish_guarantee",
+      "country": "GBR",
+      "date": "1939-03-31",
+      "exists": [
+        "POL",
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "GBR",
+          "POL"
+        ],
+        [
+          "GBR",
+          "DEU"
+        ],
+        [
+          "POL",
+          "DEU"
+        ]
+      ],
+      "options": [
+        {
+          "id": "guarantee",
+          "effects": [
+            {
+              "type": "guarantee",
+              "by": "@",
+              "of": "POL"
+            }
+          ]
+        },
+        {
+          "id": "stay_out",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "albania",
       "country": "ALB",
       "date": "1939-04-07",
@@ -364,7 +404,8 @@
             {
               "type": "war",
               "attacker": "@",
-              "target": "POL"
+              "target": "POL",
+              "limited": true
             }
           ]
         },
@@ -410,7 +451,8 @@
             {
               "type": "war",
               "attacker": "SUN",
-              "target": "@"
+              "target": "@",
+              "limited": true
             }
           ]
         }
@@ -529,7 +571,8 @@
             {
               "type": "war",
               "attacker": "SUN",
-              "target": "@"
+              "target": "@",
+              "limited": true
             }
           ]
         }
@@ -568,7 +611,8 @@
             {
               "type": "war",
               "attacker": "SUN",
-              "target": "@"
+              "target": "@",
+              "limited": true
             }
           ]
         }
@@ -607,7 +651,8 @@
             {
               "type": "war",
               "attacker": "SUN",
-              "target": "@"
+              "target": "@",
+              "limited": true
             }
           ]
         }
@@ -650,7 +695,8 @@
             {
               "type": "war",
               "attacker": "SUN",
-              "target": "@"
+              "target": "@",
+              "limited": true
             }
           ]
         }
@@ -739,19 +785,12 @@
       "country": "JPN",
       "date": "1941-12-07",
       "exists": [
-        "USA",
-        "CHN"
+        "USA"
       ],
       "atPeace": [
         [
           "JPN",
           "USA"
-        ]
-      ],
-      "atWar": [
-        [
-          "JPN",
-          "CHN"
         ]
       ],
       "options": [

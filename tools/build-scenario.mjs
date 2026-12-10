@@ -228,6 +228,14 @@ for (const country of world.countries) {
   });
 }
 states.sort((a, b) => (a.id < b.id ? -1 : 1));
+// Ground held in 1936 by someone other than the country the map gives it to (holders_1936.csv).
+// The state keeps its industry; `core` records whose it is, which is what liberation gives back.
+for (const row of readCsv('holders_1936.csv')) {
+  const held = states.find((s) => s.id === row.state_id);
+  if (!held || !countries.some((c) => c.id === row.holder)) { console.warn(`  holders_1936.csv: ${row.state_id} or ${row.holder} is not on the map`); continue; }
+  held.owner = row.holder;
+  held.core = row.core || row.holder;
+}
 
 // Armies.
 const armyMen = new Map(), armyBasis = new Map();

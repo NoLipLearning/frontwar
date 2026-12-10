@@ -1,0 +1,51 @@
+import { agendaOf, economyLedger, garrisonNeeds, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import { wt } from './lang/war.en';
+
+export interface Alert {
+  id: string;
+  text: string;
+}
+
+/**
+ * What needs the player's attention right now. Worked out fresh from the state each time it is
+ * shown: nothing is stored, so alerts can never go stale or change the game.
+ */
+export function alertsFor(state: GameState, land: LandData | undefined, rules: EconomyRules, research: ResearchRules, player: string, supply?: Map<string, SupplyLine>): Alert[] {
+  const me = state.countries[player];
+  if (!me) return [];
+  const out: Alert[] = [];
+  const add = (id: string, values: Record<string, string | number> = {}) => out.push({ id, text: wt(`alert.${id}`, values) });
+  if (state.events?.pending.some((p) => p.country === player)) add('event');
+  if (state.conferences.some((c) => c.seats.some((s) => s.country === player && s.demands === null))) add('conference');
+  const slots = researchSlots(state, research, player).total - me.research.active.length;
+  if (slots > 0) add('research', { n: slots });
+  const agenda = agendaOf(state, player);
+  if (rules.agendas && agenda.current === '' && (treeOf(rules.agendas, player)?.goals.length ?? 0) > agenda.done.length) add('agenda');
+  const ledger = economyLedger(state, rules, player);
+  if (ledger.idle > 0) add('workshops', { n: ledger.idle });
+  if (me.production.length === 0 && sortedIds(state.states).some((id) => state.states[id]!.owner === player && state.states[id]!.arsenals > 0)) add('arsenals');
+  const atWar = state.wars.some((w) => w.split('|').includes(player));
+  if (supply && land) {
+    let hungry = 0;
+    for (const line of supply.values()) if (line.country === player && line.supplyMilli < land.rules.supply.lowSupplyMilli) hungry += line.formations;
+    if (hungry > 0) add('supply', { n: hungry });
+  }
+  if (atWar && land) {
+    let lost = 0;
+    for (const p in state.control) if (state.control[p] !== player && state.states[land.state[Number(p)] ?? '']?.owner === player) lost++;
+    if (lost > 0) add('invaded', { n: lost });
+    if (me.manpower < 20_000) add('manpower', { n: me.manpower.toLocaleString('en') });
+    let loose = 0;
+    const inArmy = new Set<string>();
+    for (const id in state.armies) if (state.armies[id]!.owner === player) for (const u of state.armies[id]!.units) inArmy.add(u);
+    for (const id in state.units) if (state.units[id]!.owner === player && !inArmy.has(id)) loose++;
+    if (loose > 0) add('loose', { n: loose });
+    if ((me.resourceStock.oil ?? 0) === 0) add('oil');
+  }
+  if (land?.peace?.occupation.laws) {
+    const need = garrisonNeeds(state, land.peace, player).total;
+    if (need > 0 && (me.garrison ?? 0) * 10 < need * 9) add('garrison', { have: (me.garrison ?? 0).toLocaleString('en'), need: need.toLocaleString('en') });
+  }
+  for (const goal of state.politics[player]?.warGoals ?? []) add('warGoal', { name: state.countries[goal.target]?.name ?? goal.target });
+  return out;
+}

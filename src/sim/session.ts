@@ -15,6 +15,7 @@ import { planPeaceDemands, warsWithGroundHeld } from './peace';
 import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
+import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
 
 /**
  * Sequence numbers for the computer's own commands start here, so within one hour every
@@ -97,6 +98,9 @@ export class GameSession {
   allowCheats = true;
   /** Country statistics over time for the Charts screen. Kept beside the state, not in it. */
   stats: StatsHistory = newStatsHistory();
+  /** Land battles as they begin and end, for the interface. Kept beside the state, not in it. Off unless `logBattles` is set. */
+  battles: BattleLog = newBattleLog();
+  logBattles = false;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -283,6 +287,7 @@ export class GameSession {
       const every = this.checkpointEveryDays * HOURS_PER_DAY;
       if (every > 0 && this.state.hour % every === 0) this.takeCheckpoint();
       this.sampleStats();
+      if (this.logBattles && this.land && this.state.hour % HOURS_PER_DAY === 12) recordBattles(this.battles, this.state, this.land);
     }
   }
 

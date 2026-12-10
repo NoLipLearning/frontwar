@@ -348,3 +348,23 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .start-panel h1 { margin: 0; font-size: 2rem; letter-spacing: 0.04em; }
 .start-panel h2 { margin: 16px 0 6px; font-size: 1rem; }
 .start-panel button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+
+/* War room, settings and the loading screen */
+.war-room h3 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #b9c2cc; }
+.war-room ul { list-style: none; margin: 0; padding: 0; }
+.war-room li { padding: 3px 0; font-size: 13px; }
+.war-room .alerts li { padding-left: 10px; border-left: 3px solid #ff7a45; margin: 3px 0; }
+.war-room .battle-log li { cursor: pointer; }
+.war-room .battle-log li:hover { text-decoration: underline; }
+.war-room .achievements { columns: 2; }
+.badge { display: inline-block; min-width: 16px; margin-left: 6px; padding: 0 5px; border-radius: 8px; background: #ff7a45; color: #14181d; font-size: 11px; font-weight: 700; text-align: center; }
+.key-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 8px 0; }
+.key-grid label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.key-grid button { min-width: 84px; }
+.tick { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.loading { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #14181d; color: #e8ecf0; text-align: center; padding: 24px; }
+.loading h1 { margin: 0; font-size: 3rem; letter-spacing: 0.3em; }
+.loading-bar { width: min(320px, 70vw); height: 4px; background: #2a323b; overflow: hidden; border-radius: 2px; }
+.loading-bar span { display: block; width: 40%; height: 100%; background: #deba4a; animation: loading-slide 1.4s ease-in-out infinite; }
+@keyframes loading-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .loading-bar span { animation: none; width: 100%; } }

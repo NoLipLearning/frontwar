@@ -439,7 +439,7 @@ export function runOperations(state: GameState, land: LandData): void {
     // The objective taken: the offensive is over and the army holds where it stands.
     if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
     // The sector follows the army into enemy states it takes.
-    if (army.plan === 'front' && army.sector.length > 0) growSector(land, army, rules.maxSectorStates, contacts);
+    if (army.plan === 'front' && army.sector.length > 0) growSector(state, land, army, rules.maxSectorStates, contacts);
     const targetHops = army.target > 0 ? targetHopsOf(land, army.target, rules.targetSearchDepth) : undefined;
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held));
     if (picture.front.length === 0) continue;
@@ -534,13 +534,14 @@ export function runOperations(state: GameState, land: LandData): void {
 }
 
 /** Adds to a front's sector the enemy states it now touches next to states already in it, within the cap. */
-function growSector(land: LandData, army: ArmyState, cap: number, contacts: readonly Contact[]): void {
+function growSector(state: GameState, land: LandData, army: ArmyState, cap: number, contacts: readonly Contact[]): void {
   const sector = new Set(army.sector);
   const add = new Set<string>();
   for (const c of contacts) {
     if (army.enemy !== '' && c.enemy !== army.enemy) continue;
     const own = land.state[c.own]!, foe = land.state[c.foe]!;
-    if (sector.has(own)) continue;
+    // Only ground taken from someone else joins: the army's own country's states stay as the sector was drawn.
+    if (sector.has(own) || state.states[own]?.owner === army.owner) continue;
     // Ground taken beyond the sector joins it: when it faces a sector state, or lies next to one
     // (the first provinces taken inside an enemy state border the army's own starting states).
     if (sector.has(foe) || land.neighbours[c.own]!.some((n) => sector.has(land.state[n]!))) add.add(own);

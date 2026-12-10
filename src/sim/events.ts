@@ -21,9 +21,11 @@ export type EventEffect =
   | { type: 'transferStates'; states: StateId[]; to: CountryId }
   /** The event's country is swallowed by `to`: its states change hands and its forces are disbanded. */
   | { type: 'annexedBy'; to: CountryId }
-  /** `attacker` goes to war with `target` (either may be '@', the event's country). Allies, guarantors and subjects are called in on both sides. */
-  | { type: 'war'; attacker: CountryId; target: CountryId }
+  /** `attacker` goes to war with `target` (either may be '@', the event's country). Allies, guarantors and subjects are called in on both sides, unless the war is `limited`: then only the two fight. */
+  | { type: 'war'; attacker: CountryId; target: CountryId; limited?: boolean }
   | { type: 'mandate'; amountMilli: number }
+  /** `by` ('@' for the event's country) promises to fight for `of` if it is attacked. */
+  | { type: 'guarantee'; by: CountryId; of: CountryId }
   /** `country` ('@' for the event's country) joins the faction `of` belongs to, and with it the wars of its leader. Nothing happens if `of` has no faction or `country` already has one. */
   | { type: 'joinFactionOf'; country: CountryId; of: CountryId };
 
@@ -154,7 +156,7 @@ export function answerEvent(state: GameState, land: LandData, rule: EventRule, o
     else if (effect.type === 'war') {
       const a = me(effect.attacker), b = me(effect.target);
       if (a !== b && ownsLand(state, a) && ownsLand(state, b) && !fighting(state, a, b)) {
-        const sides = state.diplomacy ? warSides(state, a, b) : { attackers: [a], defenders: [b] };
+        const sides = state.diplomacy && !effect.limited ? warSides(state, a, b) : { attackers: [a], defenders: [b] };
         for (const x of sides.attackers) for (const y of sides.defenders) {
           if (x === y || fighting(state, x, y) || !state.countries[x] || !state.countries[y]) continue;
           state.wars.push(warKey(x, y));
@@ -162,6 +164,12 @@ export function answerEvent(state: GameState, land: LandData, rule: EventRule, o
         }
         state.wars.sort();
         if (state.diplomacy) logEvent(state, 'war', a, b);
+      }
+    } else if (effect.type === 'guarantee') {
+      const by = me(effect.by), of = me(effect.of), key = `${by}>${of}`;
+      if (by !== of && ownsLand(state, by) && ownsLand(state, of) && !fighting(state, by, of) && !state.diplomacy.guarantees.includes(key)) {
+        state.diplomacy.guarantees = [...state.diplomacy.guarantees, key].sort();
+        logEvent(state, 'guarantee', by, of);
       }
     } else if (effect.type === 'joinFactionOf') {
       const who = me(effect.country);

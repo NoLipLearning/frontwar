@@ -313,6 +313,9 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
   for (const id of sortedIds(state.units)) if (state.units[id]!.owner === loser) { setMarching(state, id, false); delete state.units[id]; }
   for (const id of sortedIds(state.fleets)) if (state.fleets[id]!.owner === loser) delete state.fleets[id];
   for (const id of sortedIds(state.wings)) if (state.wings[id]!.owner === loser) delete state.wings[id];
+  // Its armies are gone with their formations: an army must never list a formation that no longer exists.
+  for (const id of sortedIds(state.armies)) if (state.armies[id]!.owner === loser) delete state.armies[id];
+  if (state.landings) state.landings = state.landings.filter((l) => state.units[l.unit]);
   state.wars = state.wars.filter((key) => !key.split('|').includes(loser));
   // Ground it held abroad goes back to its owners. Its puppets go their own way.
   for (const p of Object.keys(state.control)) if (state.control[Number(p)] === loser) delete state.control[Number(p)];
