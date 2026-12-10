@@ -1,0 +1,336 @@
+{
+ "id": "HUN",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "hun_rearm",
+   "x": 0,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "hun_rearmament",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "hun_csepel",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "hun_rearm"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "hun_zala_oil",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 200
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "hun_bauxite",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "hun_zala_oil"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 150
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "hun_revision",
+   "x": 3,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "warSupport",
+     "milli": 50
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "hun_upper_hungary",
+   "x": 3,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "hun_revision"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "CSK"
+    },
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "bypass": [
+    {
+     "type": "ownedBy",
+     "state": "CSK-003",
+     "country": "HUN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "demand",
+     "from": "@",
+     "states": [
+      "CSK-003"
+     ]
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "hun_ruthenia",
+   "x": 3,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "hun_upper_hungary"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "CSK"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "ownedBy",
+     "state": "CSK-004",
+     "country": "HUN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "demand",
+     "from": "@",
+     "states": [
+      "CSK-004"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "hun_transylvania",
+   "x": 3,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "hun_ruthenia"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "ROU"
+    },
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "bypass": [
+    {
+     "type": "ownedBy",
+     "state": "ROU-001",
+     "country": "HUN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "demand",
+     "from": "@",
+     "states": [
+      "ROU-001"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "hun_rome_protocols",
+   "x": 5,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ITA"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "AUT"
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "hun_axis",
+   "x": 5,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "hun_rome_protocols"
+    ]
+   ],
+   "exclusive": [
+    "hun_balance"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "joinFactionOf",
+     "country": "@",
+     "of": "DEU"
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "hun_balance",
+   "x": 6,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "hun_rome_protocols"
+    ]
+   ],
+   "exclusive": [
+    "hun_axis"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "GBR"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "hun_honved",
+   "x": 8,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 300
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 50
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "hun_mobile_corps",
+   "x": 8,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "hun_honved"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 40
+    },
+    {
+     "type": "raise",
+     "formation": "infantry",
+     "count": 2
+    }
+   ],
+   "ai": 25
+  }
+ ]
+}

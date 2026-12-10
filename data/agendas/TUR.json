@@ -1,0 +1,431 @@
+{
+ "id": "TUR",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "tur_reforms",
+   "x": 0,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "condition",
+     "condition": "tur_etatism",
+     "days": 0
+    }
+   ],
+   "ai": 60
+  },
+  {
+   "id": "tur_first_plan",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "tur_reforms"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    }
+   ],
+   "ai": 55
+  },
+  {
+   "id": "tur_karabuk",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "tur_first_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 200,
+     "states": [
+      "TUR-003"
+     ]
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "tur_zonguldak",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "tur_first_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "coal",
+     "amount": 300,
+     "states": [
+      "TUR-002"
+     ]
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "tur_eastern_rail",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "tur_reforms"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "states": [
+      "TUR-008",
+      "TUR-010"
+     ],
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "tur_second_plan",
+   "x": 0,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "tur_karabuk",
+     "tur_zonguldak"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "tur_straits_forts",
+   "x": 3,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 2,
+     "states": [
+      "TUR-001"
+     ],
+     "fallback": "capital"
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "tur_sanjak",
+   "x": 3,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "tur_straits_forts"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "SYR"
+    },
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "bypass": [
+    {
+     "type": "ownedBy",
+     "state": "SYR-001",
+     "country": "TUR"
+    }
+   ],
+   "effects": [
+    {
+     "type": "demand",
+     "from": "@",
+     "states": [
+      "SYR-001"
+     ]
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "tur_balkan_pact",
+   "x": 4,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "GRC"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ROU"
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "tur_eastern_pact",
+   "x": 4,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "tur_balkan_pact"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "IRN"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "IRQ"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "AFG"
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "tur_with_allies",
+   "x": 3,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "tur_sanjak",
+     "tur_eastern_pact"
+    ]
+   ],
+   "exclusive": [
+    "tur_german_friendship",
+    "tur_neutrality"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "joinFactionOf",
+     "country": "@",
+     "of": "GBR"
+    },
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 40
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "tur_german_friendship",
+   "x": 4,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "tur_sanjak",
+     "tur_eastern_pact"
+    ]
+   ],
+   "exclusive": [
+    "tur_with_allies",
+    "tur_neutrality"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "DEU"
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 10
+  },
+  {
+   "id": "tur_neutrality",
+   "x": 5,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "tur_sanjak",
+     "tur_eastern_pact"
+    ]
+   ],
+   "exclusive": [
+    "tur_with_allies",
+    "tur_german_friendship"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "tur_active_neutrality",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "tur_army_reform",
+   "x": 7,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "tur_modern_army",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 300
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "tur_caucasus_forts",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "tur_army_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "TUR-010",
+      "TUR-017"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "tur_air_league",
+   "x": 8,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "tur_army_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 40
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "tur_reserves",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "tur_caucasus_forts",
+     "tur_air_league"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "raise",
+     "formation": "infantry",
+     "count": 3
+    }
+   ],
+   "ai": 35
+  }
+ ]
+}

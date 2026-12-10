@@ -1,0 +1,272 @@
+{
+ "id": "BGR",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "bgr_tsar_rule",
+   "x": 0,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 50
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "bgr_tobacco_trade",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "bgr_tsar_rule"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "bgr_tobacco",
+     "days": 730
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "bgr_railways",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "bgr_salonika",
+   "x": 1,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "bgr_railways"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 200
+    },
+    {
+     "type": "raise",
+     "formation": "infantry",
+     "count": 2
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "bgr_yugoslav_friendship",
+   "x": 3,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "bgr_dobruja_claim",
+   "x": 3,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "bgr_yugoslav_friendship"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "ROU"
+    },
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "bypass": [
+    {
+     "type": "ownedBy",
+     "state": "ROU-003",
+     "country": "BGR"
+    }
+   ],
+   "effects": [
+    {
+     "type": "demand",
+     "from": "@",
+     "states": [
+      "ROU-003"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "bgr_join_pact",
+   "x": 3,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "bgr_dobruja_claim"
+    ]
+   ],
+   "exclusive": [
+    "bgr_neutrality"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "joinFactionOf",
+     "country": "@",
+     "of": "DEU"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "bgr_neutrality",
+   "x": 4,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "bgr_dobruja_claim"
+    ]
+   ],
+   "exclusive": [
+    "bgr_join_pact"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "bgr_neutral_tsardom",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "bgr_aegean",
+   "x": 3,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "bgr_join_pact"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "GRC"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "GRC"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "bgr_army",
+   "x": 6,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 50
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "bgr_border_forts",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "bgr_army"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "BGR-002"
+     ],
+     "fallback": "capital"
+    }
+   ],
+   "ai": 25
+  }
+ ]
+}
