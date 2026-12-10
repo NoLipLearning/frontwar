@@ -234,4 +234,48 @@ export const BRIEFINGS: Record<string, { situation: string; moves: [string, stri
     situation: 'Italy has ambitions around the Mediterranean, a sizeable navy and a thin industry.',
     moves: ['Build industry before adventures; a long war will be fought with what you make.', 'Keep the sea lanes to Africa open.', 'Choose your friends early: Italy is strongest in a faction.'],
   },
+  ESP: {
+    situation: 'Spain is a republic split down the middle: a Popular Front government won the February elections, and army officers are plotting against it. A civil war can break out within months.',
+    moves: ['Watch stability and war support: they decide how much of the army stays loyal if a rising comes.', 'Keep Formations near Madrid and the big cities, where a rising would be decided.', 'Look abroad for help early: volunteers and supplies matter more to a small industry than to a great power.'],
+  },
+  TUR: {
+    situation: 'Turkey is a young republic that has just won back control of the Straits by treaty. Its industry is small and its army old-fashioned, but it holds the door between the Black Sea and the Mediterranean.',
+    moves: ['Build Workshops first: everything else waits on industry.', 'Fortify the Straits and the eastern border; neutrality is easier to keep when an attack looks expensive.', 'Let the great powers court you before you choose a side.'],
+  },
+  YUG: {
+    situation: 'Yugoslavia is a kingdom under a regent, held together with difficulty between Serbs, Croats and others, and allied to Czechoslovakia and Romania against Hungary.',
+    moves: ['Raise stability before anything else: a divided country breaks first in war.', 'Use your mines: raw materials sell for the Workshops you lack.', 'Keep your treaty partners close; alone you are surrounded by neighbours with claims.'],
+  },
+  ROU: {
+    situation: 'Romania is a kingdom with the richest oil fields in Europe outside the Soviet Union, and neighbours who want back the land it gained in 1919.',
+    moves: ['Protect the oil around Ploiești: everyone at war will want it.', 'Fortify the borders that have claims on them, east and west.', 'Trade oil for industry and equipment while peace lasts.'],
+  },
+  BGR: {
+    situation: 'Bulgaria lost land and coast after the last war and is still bound by the treaty that limits its army. Its king steers carefully between larger powers.',
+    moves: ['Rebuild the army quietly; treaties weaken as Alarm rises.', 'Build industry and roads: the country is poor and mountainous.', 'Pick the winning side late, and ask a price for it.'],
+  },
+  GRC: {
+    situation: 'Greece has a large merchant fleet, a long coast and islands to defend, and a government that is turning to rule by decree.',
+    moves: ['Keep the fleet and ports ready: your strength is at sea.', 'Fortify the northern mountains, where an attack by land would come.', 'Stay close to Britain, the power that rules the Mediterranean.'],
+  },
+  HUN: {
+    situation: 'Hungary is a kingdom without a king, run by a regent, and it wants back the land and people it lost in 1920. Its army is small and limited by treaty.',
+    moves: ['Build the army step by step; your neighbours watch for it.', 'Your claims need a strong friend: a faction can win you what you cannot take alone.', 'Keep stability high while you push for change abroad.'],
+  },
+  CAN: {
+    situation: 'Canada is a self-governing dominion with a small army and a large, mostly idle industry close to the United States.',
+    moves: ['Turn idle Workshops to building: your factories are your contribution.', 'Build convoys and escorts: anything you make has to cross the Atlantic.', 'Stay close to Britain and keep the United States friendly.'],
+  },
+  AUS: {
+    situation: 'Australia is a dominion with a small army and navy, far from Europe and nearer to Japan than to Britain.',
+    moves: ['Watch Japan: your war may come from the north, not from Europe.', 'Build a navy and air force to guard the sea around you.', 'Grow industry: help from Britain is a long way off.'],
+  },
+  NZL: {
+    situation: 'New Zealand is a small dominion at the far end of the world, with a farming economy and few forces of its own.',
+    moves: ['Build what you can: a few Workshops matter a lot here.', 'Send volunteers and convoys to your friends rather than build a large army.', 'Keep close to Australia and Britain.'],
+  },
+  ZAF: {
+    situation: 'South Africa is a dominion rich in gold and minerals, with a government divided over how far to follow Britain.',
+    moves: ['Use your mines: raw materials buy the industry you lack.', 'Keep stability up: the country is divided on war.', 'Guard the sea route round the Cape, which every convoy to the East uses.'],
+  },
 };
