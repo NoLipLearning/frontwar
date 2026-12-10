@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { secondsPerDay } from '../net/protocol';
 import { dateFromHour, formatDate } from '../sim';
 import { sound } from './audio/sound';
@@ -35,8 +35,17 @@ interface Props {
 export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew, online, extra }: Props) {
   const [time, date] = formatDate(dateFromHour(hour)).split(', ');
   const paused = speed === 0;
+  const bar = useRef<HTMLElement>(null);
+  // The bar wraps onto more rows on narrow screens; screens below it read its height from --topbar-h.
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <header className="topbar">
+    <header className="topbar" ref={bar}>
       <div className="brand">FRONTWAR</div>
       {playerColour && (
         <div className="nation" title={t('top.playing', { name: playerName })}>
@@ -78,11 +87,15 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
       </div>
 
       <div className="modes" role="group" aria-label={t('map.mode')}>
-        {modes.map((m) => (
-          <button key={m} className={mode === m ? 'active' : ''} onClick={() => { sound.play('click'); onMode(m); }}>
+        {modes.slice(0, MAIN_MODES).map((m) => (
+          <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} title={t('map.modeKeys')} onClick={() => { sound.play('click'); onMode(m); }}>
             {t(`map.mode.${m}`)}
           </button>
         ))}
+        <select className={modes.indexOf(mode) >= MAIN_MODES ? 'active' : ''} aria-label={t('map.moreModes')} title={t('map.modeKeys')} value={modes.indexOf(mode) >= MAIN_MODES ? mode : ''} onChange={(e) => { if (e.target.value) { sound.play('click'); onMode(e.target.value as MapMode); } }} data-testid="more-modes">
+          <option value="">{t('map.moreModes')}</option>
+          {modes.slice(MAIN_MODES).map((m) => <option key={m} value={m}>{t(`map.mode.${m}`)}</option>)}
+        </select>
       </div>
 
       <div className="actions">
@@ -95,6 +108,9 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
     </header>
   );
 }
+
+/** Map modes shown as buttons; the rest are in a list beside them. */
+const MAIN_MODES = 6;
 
 /** A speaker button that opens volume sliders. Settings are kept in the browser. */
 function SoundMenu() {

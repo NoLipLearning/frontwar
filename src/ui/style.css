@@ -314,7 +314,7 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 .decision { margin: 6px 0; }
 /* Charts screen */
 .topbar { position: relative; z-index: 25; }
-.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: flex-start; padding: 120px 24px 24px; background: rgba(10, 13, 17, 0.55); z-index: 20; overflow-y: auto; }
+.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: flex-start; padding: calc(var(--topbar-h, 108px) + 12px) 24px 24px; background: rgba(10, 13, 17, 0.55); z-index: 20; overflow-y: auto; }
 .charts { width: min(880px, 100%); }
 .charts-head { display: flex; align-items: baseline; gap: 14px; }
 .charts-head .muted { font-size: 0.8rem; flex: 1; }
@@ -368,3 +368,32 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .loading-bar span { display: block; width: 40%; height: 100%; background: #deba4a; animation: loading-slide 1.4s ease-in-out infinite; }
 @keyframes loading-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .loading-bar span { animation: none; width: 100%; } }
+
+/* Wide screens: the ledger, the encyclopaedia. */
+.wide-panel { width: min(1040px, 100%); }
+.wide-panel .scroll { max-height: 62vh; overflow: auto; margin-top: 8px; }
+.wide-panel thead th { position: sticky; top: 0; background: var(--panel); }
+button.link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline dotted; cursor: pointer; font: inherit; }
+button.link.active { color: var(--accent); }
+.ledger tr.mine td { color: var(--accent); }
+
+/* The encyclopaedia: contents down the left, the page beside it. */
+.wiki { display: flex; gap: 20px; }
+.wiki-contents { width: 220px; flex: none; max-height: 70vh; overflow-y: auto; }
+.wiki-contents ul { list-style: none; padding: 0; margin: 0; }
+.wiki-contents li { margin: 3px 0; }
+.wiki-contents button.link, .outliner button.link { text-align: left; }
+.wiki article { flex: 1; max-width: 62ch; line-height: 1.5; }
+
+/* The outliner: what the player commands, down the right edge. */
+.outliner { position: absolute; left: 316px; bottom: 8px; width: 250px; max-height: 42vh; overflow-y: auto; font-size: 0.85rem; z-index: 5; padding: 6px 8px; }
+.outliner ul { list-style: none; padding: 0 0 0 12px; margin: 2px 0 6px; }
+.outliner li { margin: 2px 0; }
+.outliner-head { background: none; border: none; color: var(--accent); font-variant: small-caps; padding: 2px 0; cursor: pointer; width: 100%; text-align: left; }
+
+/* The search box and its list of hits. */
+.search { position: relative; }
+.search input { width: 150px; }
+.search-hits { position: absolute; top: 100%; left: 0; min-width: 260px; list-style: none; margin: 2px 0 0; padding: 4px; z-index: 30; }
+.search-hits button { width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 3px 6px; cursor: pointer; }
+.search-hits button.active, .search-hits button:hover { background: var(--raised-hover); }
