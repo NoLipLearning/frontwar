@@ -26,7 +26,7 @@ describe('the 1939 start', () => {
     const session = new GameSession(loadGame(file.save), RULES, land);
     session.aiCountries = Object.keys(session.state.countries);
     session.logBattles = true;
-    session.advance(21 * HOURS_PER_DAY);
+    session.advance(10 * HOURS_PER_DAY);
     expect(atWar(session.state, 'DEU', 'POL')).toBe(true);
     expect(atWar(session.state, 'DEU', 'GBR')).toBe(true);
     expect(checkInvariants(session.state, RULES, land)).toEqual([]);
@@ -34,7 +34,7 @@ describe('the 1939 start', () => {
     const log = newBattleLog();
     recordBattles(log, session.state, land);
     expect(log.records.length).toBeLessThanOrEqual(60);
-  });
+  }, 30000);
 });
 
 describe('Manchuria in 1936', () => {

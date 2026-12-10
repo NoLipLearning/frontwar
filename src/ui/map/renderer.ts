@@ -61,6 +61,8 @@ uniform usampler2D u_ids;
 uniform sampler2D u_rivers;
 uniform sampler2D u_palette;
 uniform sampler2D u_seas;
+uniform sampler2D u_relief;  // real elevation, 0 sea level to 1 high mountains (square-root scale)
+uniform float u_hasRelief;
 uniform int u_selSea;
 uniform int u_hoverSea;
 uniform vec2 u_res;
@@ -125,11 +127,19 @@ float riverAt(vec2 p) {
   return texelFetch(u_rivers, q, 0).r;
 }
 
-// Height of the ground: rolling everywhere, sharp ridges where the land is rugged.
+// Height of the ground. With the relief image: the real shape of the land, with a little
+// invented detail on top so it does not look smooth close up. Without it: rolling everywhere,
+// sharp ridges where the land is rugged.
+float realHeight(vec2 p) {
+  vec2 uv = vec2(fract(p.x / float(u_size.x)), clamp(p.y / float(u_size.y), 0.0, 1.0));
+  return texture(u_relief, uv).r;
+}
 float heightAt(vec2 p, float rugged, float zoom) {
   float base = fbm(p * 0.045, zoom * 22.0, false);
   float ridges = fbm(p * 0.11 + 7.0, zoom * 9.0, true);
-  return base * 0.55 + rugged * ridges;
+  float invented = base * 0.55 + rugged * ridges;
+  if (u_hasRelief < 0.5) return invented;
+  return realHeight(p) * 3.2 + invented * 0.35;
 }
 
 void main() {
@@ -212,7 +222,12 @@ void main() {
     float relief = 0.72 + 0.42 * light;
     vec3 groundColour = ground.rgb * mix(0.92, 1.06, fbm(raw * 0.19, zoom * 5.0, false));
     // High ground pales towards bare rock and snow.
-    groundColour = mix(groundColour, vec3(0.80, 0.78, 0.74), smoothstep(0.55, 0.95, h0) * rugged * 0.6);
+    if (u_hasRelief > 0.5) {
+      float real = realHeight(raw);   // 0.58 is about 2,000 m, 0.82 about 4,000 m
+      groundColour = mix(groundColour, vec3(0.80, 0.78, 0.74), smoothstep(0.50, 0.85, real) * 0.75);
+    } else {
+      groundColour = mix(groundColour, vec3(0.80, 0.78, 0.74), smoothstep(0.55, 0.95, h0) * rugged * 0.6);
+    }
     vec3 paint = texelFetch(u_palette, ivec2(id, 0), 0).rgb;
     colour = mix(groundColour, paint, u_blend) * relief;
 
@@ -309,7 +324,7 @@ export class MapRenderer {
 
     this.program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(this.program);
-    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_selSea', 'u_hoverSea', 'u_blend']) {
+    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_relief', 'u_hasRelief', 'u_selSea', 'u_hoverSea', 'u_blend']) {
       this.uniforms[name] = gl.getUniformLocation(this.program, name);
     }
 
@@ -337,6 +352,18 @@ export class MapRenderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, world.width, world.height, 0, gl.RED, gl.UNSIGNED_BYTE, data.seas);
     nearest(gl);
     gl.uniform1i(this.uniforms.u_seas!, 3);
+
+    // Real elevation, smoothed between its cells. A one-cell blank stands in when the image is missing.
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    const relief = data.relief;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, relief?.width ?? 1, relief?.height ?? 1, 0, gl.RED, gl.UNSIGNED_BYTE, relief?.data ?? new Uint8Array(1));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(this.uniforms.u_relief!, 4);
+    gl.uniform1f(this.uniforms.u_hasRelief!, relief ? 1 : 0);
 
     gl.activeTexture(gl.TEXTURE1);
     this.paletteTexture = gl.createTexture()!;
