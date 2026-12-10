@@ -971,6 +971,8 @@ export const en = {
   'news.factionLeft': '{a} left {detail}',
   'news.election': 'Election in {a}: a {detail} government won',
   'news.takeover': '{a}: a {detail} government took power',
+  'news.civilWar': 'Civil war in {a}: {detail} rebels have risen as {b}.',
+  'news.civilWarEnded': 'The civil war in {a} is over. The country is whole again under a {detail} government.',
   'news.law': '{a} changed a law',
   'news.advisor': '{a} hired an advisor',
   'legend.you': 'You',

@@ -6,6 +6,7 @@ import { dailyAir } from './air';
 import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
+import { dailyCivilWars } from './civilwar';
 import { dailyTraining } from './formations';
 import { homelandOf, isNewYear, yearlyPopulation, type PopulationRules } from './population';
 import { dailySeaBattles, hourlySailing } from './navy';
@@ -52,6 +53,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyConvoys(state, land, supply);
       dailySeaBattles(state, land);
       dailyAir(state, land);
+      dailyCivilWars(state, land);
       dailyPeace(state, land);
       dailyOperations(state, land);
       dailyEvents(state, land);

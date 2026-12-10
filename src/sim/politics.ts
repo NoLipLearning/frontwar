@@ -165,7 +165,7 @@ export interface Offer {
 
 export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
-  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor';
+  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -533,7 +533,7 @@ function raiseAlarm(state: GameState, amount: number): void {
   state.diplomacy.alarmMilli = clampMilli(state.diplomacy.alarmMilli + amount);
 }
 
-function logEvent(state: GameState, kind: PoliticalEventKind, a: CountryId, b = '', detail = ''): void {
+export function logEvent(state: GameState, kind: PoliticalEventKind, a: CountryId, b = '', detail = ''): void {
   state.diplomacy.events.push({ day: today(state), kind, a, b, detail });
   if (state.diplomacy.events.length > MAX_EVENTS) state.diplomacy.events.splice(0, state.diplomacy.events.length - MAX_EVENTS);
 }

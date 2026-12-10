@@ -25,6 +25,7 @@ export const STATE_VERSION = 19;
 export const DEFAULT_END_YEAR = 2100;
 import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup, type PoliticsState } from './politics';
 import type { AgendaState } from './agenda';
+import type { CivilWarRecord } from './civilwar';
 import type { ArmyId, ArmyState } from './operations';
 
 /** Fixed-point scale: 1000 means 1.000 */
@@ -156,6 +157,8 @@ export interface GameState {
   nextWingId: number;
   /** The latest atomic strikes, oldest first. Capped by the air rules. */
   atomicStrikes: AtomicStrikeRecord[];
+  /** Civil wars under way. Absent when there are none. At most one per country. */
+  civilWars?: CivilWarRecord[];
   /** States held in full by an enemy, with how settled they are. Rebuilt each day from `control`. */
   occupation: Record<StateId, Occupation>;
   /** Peace conferences waiting for the winners' demands, oldest first. One per defeated country at most. */
@@ -205,10 +208,15 @@ export interface NewGameOptions {
   politics?: PoliticsSetup;
 }
 
+/** A country as a new game makes it. Also used when a country comes into being during play (a civil war). */
+export function newCountry(c: NewGameOptions['countries'][number]): CountryState {
+  return { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: { ...(c.stockpile ?? {}) }, resourceStock: { ...(c.resourceStock ?? {}) }, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, manpower: c.manpower ?? 0, recruitable: c.recruitable ?? 0, training: [], intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {}, research: emptyResearch(), overlord: '', armiesRaised: 0 };
+}
+
 export function createInitialState(options: NewGameOptions): GameState {
   const countries: Record<CountryId, CountryState> = {};
   for (const c of options.countries) {
-    countries[c.id] = { id: c.id, name: c.name, mandateMilli: 0, construction: [], production: [], stockpile: { ...(c.stockpile ?? {}) }, resourceStock: { ...(c.resourceStock ?? {}) }, convoys: c.convoys ?? 0, convoysSunk: 0, convoyLossMilli: 0, capital: c.capital ?? 0, manpower: c.manpower ?? 0, recruitable: c.recruitable ?? 0, training: [], intelBureau: 0, intelCounter: 0, intelFocus: '', decryptTarget: '', decryptMilli: 0, codesBroken: {}, research: emptyResearch(), overlord: '', armiesRaised: 0 };
+    countries[c.id] = newCountry(c);
   }
   const states: Record<StateId, RegionState> = {};
   for (const s of options.states ?? []) {
