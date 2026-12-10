@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useMemo, useState } from 'react';
 import { STAT_KEYS, dateFromHour, hourFromDate, sortedIds, statSeries, type GameState, type StatKey, type StatsHistory } from '../sim';
 import { t } from './lang/en';
@@ -30,7 +31,7 @@ function niceMax(v: number): number {
 }
 
 const fmt = (v: number, scale = 1) =>
-  scale === 1 ? Math.round(v).toLocaleString('en-GB') : (v / scale).toLocaleString('en-GB', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  scale === 1 ? Math.round(v).toLocaleString(locale()) : (v / scale).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 /** Every country over time: factories, land, armies, fleets, aircraft and more, one line per country. */
 export function ChartsScreen({ state, stats, player, onClose }: Props) {

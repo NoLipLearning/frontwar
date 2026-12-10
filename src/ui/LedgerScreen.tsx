@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useState } from 'react';
 import { STAT_KEYS, estimate, isAlive, measureCountries, sortedIds, type GameState, type IntelField, type IntelReport, type IntelRules, type LandData, type StatKey } from '../sim';
 import { t, type TextKey } from './lang/en';
@@ -43,7 +44,7 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, onCl
   const seen = (id: string, col: (typeof LEDGER_COLUMNS)[number]): { text: string; sortValue: number; why: string } => {
     const n = value(id, col.key);
     const hint = t(`ledger.hint.${col.key}` as TextKey);
-    if (id === player) return { text: n.toLocaleString('en'), sortValue: n, why: hint };
+    if (id === player) return { text: n.toLocaleString(locale()), sortValue: n, why: hint };
     const level = intelOn(id)?.levels[col.field] ?? 100;
     const e = estimate(intel, n, level, `${player}|${id}|ledger.${col.key}`, state.hour);
     const sortValue = e.kind === 'exact' ? e.value : e.kind === 'range' ? (e.low + e.high) / 2 : -1;

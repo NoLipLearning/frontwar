@@ -57,3 +57,13 @@ Music plays the files listed in `public/audio/music/tracks.json`, in turn. Only 
 made for FrontWar or under a licence that allows use in a game (CC0, or CC BY with the credit
 written in the `licence` field). Until then the game plays its own quiet chord pad.
 Players change volumes with the speaker button; settings are kept in the browser.
+
+## Reading, seeing and languages
+
+- Sizes of text are in `rem`, never `px`, so the Text size setting (85% to 200%, on `<html>`) reaches them. Boxes that hold text should grow with it rather than cut it off.
+- High contrast (`html.contrast`) only changes the colour variables at the top of `style.css`. Use the variables, not raw colours, so it reaches new panels.
+- Less motion (`html.calm`, also when the computer asks for reduced motion) switches off animations and transitions. Nothing may depend on an animation to be understood.
+- Every control can be reached with the keyboard and shows a brass outline when focused (`:focus-visible`). Never remove that outline.
+- Never tell things apart by colour alone: map modes come with a legend in words, and new colour sets come from the colour-blind safe ones in `src/ui/mapModes.ts`.
+- All words go through a text function (`t`, `wt`, `rt`, `at`, `et`), which `src/ui/lang/language.ts` routes to the chosen language. Write whole sentences with `{placeholders}`; never glue pieces of sentences together in code, because other languages order words differently. Write numbers with `num()` or `toLocaleString(locale())`.
+- Check a new screen with the language set to "Stretched test text": any word shown without ⟦ ⟧ is not going through a text file, and a ⟧ cut off means the box is too small for longer languages.

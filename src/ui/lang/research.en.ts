@@ -1,3 +1,4 @@
+import { fill, localise } from './language';
 /** Research text in English: the screen, technology names and how their effects read. */
 export const researchText: Record<string, string> = {
   'research.open': 'Research',
@@ -252,8 +253,7 @@ export const researchText: Record<string, string> = {
 };
 
 export function rt(key: string, values: Record<string, string | number> = {}): string {
-  const text = researchText[key] ?? key;
-  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return fill(localise(key, researchText[key] ?? key), values);
 }
 
 const RESOURCE: Record<string, string> = { coal: 'Coal', steel: 'Steel', oil: 'Oil' };

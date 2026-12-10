@@ -1,4 +1,5 @@
 import { et, hasEventText } from './lang/events.en';
+import { locale } from './lang/language';
 import { useState } from 'react';
 import {
   MILLI,
@@ -32,8 +33,8 @@ interface Props {
   target: string;
 }
 
-const num = (milli: number) => (milli / MILLI).toLocaleString('en', { maximumFractionDigits: 1 });
-const pct = (milli: number) => (milli / 10).toLocaleString('en', { maximumFractionDigits: 1 });
+const num = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
+const pct = (milli: number) => (milli / 10).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const when = (day: number) => {
   const d = dateFromHour(day * 24);
   return `${d.day}.${d.month}.${d.year}`;

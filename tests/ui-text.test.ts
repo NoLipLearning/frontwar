@@ -7,6 +7,9 @@ import { en } from '../src/ui/lang/en';
 import { BRIEFINGS, ENCYCLOPAEDIA } from '../src/ui/lang/encyclopaedia.en';
 import { ALL_MODES, STATE_MODES } from '../src/ui/mapModes';
 import { LEDGER_COLUMNS } from '../src/ui/LedgerScreen';
+import { LANGUAGES, fill, placeholders, setLanguage, stretch } from '../src/ui/lang/language';
+import { warText } from '../src/ui/lang/war.en';
+import { t } from '../src/ui/lang/en';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const keys = new Set(Object.keys(en));
@@ -66,5 +69,33 @@ describe('encyclopaedia', () => {
       expect(BRIEFINGS[id], id).toBeDefined();
       expect(BRIEFINGS[id]!.moves.length, id).toBe(3);
     }
+  });
+});
+
+describe('languages', () => {
+  const english: Record<string, string> = { ...en, ...warText };
+
+  it('lets every translation use only English keys with the same placeholders', () => {
+    for (const lang of Object.values(LANGUAGES)) {
+      for (const [key, words] of Object.entries(lang.text)) {
+        expect(english[key], `${lang.id}: ${key}`).toBeDefined();
+        expect(placeholders(words), `${lang.id}: ${key}`).toEqual(placeholders(english[key]!));
+      }
+    }
+  });
+
+  it('stretches test text without breaking placeholders', () => {
+    const text = 'Build {n} Arsenals in {state}';
+    const out = stretch(text);
+    expect(placeholders(out)).toEqual(placeholders(text));
+    expect(out.length).toBeGreaterThan(text.length * 1.2);
+    expect(fill(out, { n: 3, state: 'Bavaria' })).toContain('3');
+  });
+
+  it('switches every text function to the chosen language and back', () => {
+    setLanguage('test');
+    expect(t('app.pause').startsWith('⟦')).toBe(true);
+    setLanguage('en');
+    expect(t('app.pause')).toBe('Pause');
   });
 });

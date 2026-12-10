@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
@@ -42,23 +43,23 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
           {Object.keys(AIR_RULES.planes).map((id) => (
             <tr key={id} title={t(`plane.${id}.why` as TextKey, { range: AIR_RULES.planes[id]!.rangeKm })}>
               <th>{t(`plane.${id}.many` as TextKey)}</th>
-              <td data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString('en')}</td>
+              <td data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString(locale())}</td>
             </tr>
           ))}
           <tr title={t('air.inStoreWhy', { percent: AIR_RULES.reinforceDailyMilli / 10 })}>
             <th>{t('air.inStore')}</th>
-            <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString('en')}</td>
+            <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString(locale())}</td>
           </tr>
           {atomic && (bombs > 0 || strikes.length > 0) && (
             <tr title={t('air.atomicStockWhy')}>
               <th>{t('air.atomicStock')}</th>
-              <td data-testid="atomic-stock">{bombs.toLocaleString('en')}</td>
+              <td data-testid="atomic-stock">{bombs.toLocaleString(locale())}</td>
             </tr>
           )}
           {missileRules && missiles > 0 && (
             <tr title={t('air.missileStockWhy', { range: missileRules.rangeKm })}>
               <th>{t('air.missileStock')}</th>
-              <td data-testid="missile-stock">{missiles.toLocaleString('en')}</td>
+              <td data-testid="missile-stock">{missiles.toLocaleString(locale())}</td>
             </tr>
           )}
         </tbody>

@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { AGGRESSIONS, armyBonusMilli, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
@@ -81,9 +82,9 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
             </div>
             {(ops.skillHours || ops.traits) && (
               <>
-                <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.battleHoursWhy', { steps: (ops.skillHours ?? []).map((h) => h.toLocaleString('en')).join(', ') })}>
+                <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.battleHoursWhy', { steps: (ops.skillHours ?? []).map((h) => h.toLocaleString(locale())).join(', ') })}>
                   <dt>{t('ops.battleHours')}</dt>
-                  <dd data-testid="army-hours">{t('ops.battleHoursValue', { attack: (army.general.attackHours ?? 0).toLocaleString('en'), defence: (army.general.defenceHours ?? 0).toLocaleString('en') })}</dd>
+                  <dd data-testid="army-hours">{t('ops.battleHoursValue', { attack: (army.general.attackHours ?? 0).toLocaleString(locale()), defence: (army.general.defenceHours ?? 0).toLocaleString(locale()) })}</dd>
                 </div>
                 <dt>{t('ops.traits')}</dt>
                 <dd data-testid="army-traits">
@@ -92,7 +93,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
                     : (army.general.traits ?? []).map((id, i) => {
                         const rule = ops.traits?.[id];
                         const name = t(`ops.trait.${id}` as Parameters<typeof t>[0]);
-                        const why = rule ? t('ops.traitWhy', { name, hours: rule.hours.toLocaleString('en'), kind: t(`ops.trait.kind.${rule.earn}` as Parameters<typeof t>[0]), bonus: ((rule.attackMilli ?? rule.defenceMilli ?? 0) / 10), what: t(rule.attackMilli ? 'ops.trait.what.attack' : 'ops.trait.what.defence') }) : name;
+                        const why = rule ? t('ops.traitWhy', { name, hours: rule.hours.toLocaleString(locale()), kind: t(`ops.trait.kind.${rule.earn}` as Parameters<typeof t>[0]), bonus: ((rule.attackMilli ?? rule.defenceMilli ?? 0) / 10), what: t(rule.attackMilli ? 'ops.trait.what.attack' : 'ops.trait.what.defence') }) : name;
                         return <span key={id} title={why} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{name}</span>;
                       })}
                 </dd>

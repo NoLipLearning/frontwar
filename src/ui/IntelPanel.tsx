@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useState } from 'react';
 import {
   INTEL_FIELDS, MILLI, atWar, decryptionDays, decryptionPaceMilli, estimate, intelContext, intelCostMilli, intelReport, nationFigures, sortedIds,
@@ -19,8 +20,8 @@ const GREAT_POWERS = ['DEU', 'FRA', 'GBR', 'ITA', 'JPN', 'POL', 'SUN', 'USA'];
 
 export function showEstimate(e: Estimate): string {
   if (e.kind === 'unknown') return t('intel.unknown');
-  if (e.kind === 'exact') return e.value.toLocaleString('en');
-  return t('intel.range', { low: e.low.toLocaleString('en'), high: e.high.toLocaleString('en') });
+  if (e.kind === 'exact') return e.value.toLocaleString(locale());
+  return t('intel.range', { low: e.low.toLocaleString(locale()), high: e.high.toLocaleString(locale()) });
 }
 
 /** The tooltip for one field of intel: every cause and what it adds. */

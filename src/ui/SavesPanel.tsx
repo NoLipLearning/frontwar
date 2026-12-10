@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { useEffect, useState } from 'react';
 import { dateFromHour, formatDate } from '../sim';
 import { t } from './lang/en';
@@ -26,7 +27,7 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
   const [problem, setProblem] = useState('');
   const refresh = () => listSaves().then(setSaves).catch(() => { setSaves([]); setProblem(t('saves.noLibrary')); });
   useEffect(() => { void refresh(); }, []);
-  const when = (ms: number) => new Date(ms).toLocaleString();
+  const when = (ms: number) => new Date(ms).toLocaleString(locale());
   return (
     <div className="overlay" role="dialog" aria-label={t('saves.title')} data-testid="saves">
       <section className="panel start-panel">

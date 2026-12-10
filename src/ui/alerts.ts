@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { agendaOf, economyLedger, garrisonNeeds, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
 import { wt } from './lang/war.en';
 
@@ -34,7 +35,7 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
     let lost = 0;
     for (const p in state.control) if (state.control[p] !== player && state.states[land.state[Number(p)] ?? '']?.owner === player) lost++;
     if (lost > 0) add('invaded', { n: lost });
-    if (me.manpower < 20_000) add('manpower', { n: me.manpower.toLocaleString('en') });
+    if (me.manpower < 20_000) add('manpower', { n: me.manpower.toLocaleString(locale()) });
     let loose = 0;
     const inArmy = new Set<string>();
     for (const id in state.armies) if (state.armies[id]!.owner === player) for (const u of state.armies[id]!.units) inArmy.add(u);
@@ -44,7 +45,7 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
   }
   if (land?.peace?.occupation.laws) {
     const need = garrisonNeeds(state, land.peace, player).total;
-    if (need > 0 && (me.garrison ?? 0) * 10 < need * 9) add('garrison', { have: (me.garrison ?? 0).toLocaleString('en'), need: need.toLocaleString('en') });
+    if (need > 0 && (me.garrison ?? 0) * 10 < need * 9) add('garrison', { have: (me.garrison ?? 0).toLocaleString(locale()), need: need.toLocaleString(locale()) });
   }
   for (const goal of state.politics[player]?.warGoals ?? []) add('warGoal', { name: state.countries[goal.target]?.name ?? goal.target });
   return out;

@@ -35,7 +35,7 @@ import { SearchBox, type SearchHit } from './SearchBox';
 import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
 import { checkAchievements } from './achievements';
-import { settings, keyLabel } from './settings';
+import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
 
 const MODES: MapMode[] = ALL_MODES;
@@ -52,6 +52,8 @@ const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat'
 
 export function App() {
   const game = useGame();
+  // A change of language, text size or contrast redraws every screen.
+  useSettings();
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<MapMode>('political');
   const [decisionsOpen, setDecisionsOpen] = useState(false);

@@ -1,3 +1,4 @@
+import { fill, localise } from './language';
 /** All text the player sees, in English. Other languages will be added as files like this one. */
 export const en = {
   'app.pause': 'Pause',
@@ -1206,5 +1207,5 @@ export function ordinal(n: number): string {
 }
 
 export function t(key: TextKey, values: Record<string, string | number> = {}): string {
-  return en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return fill(localise(key, en[key]), values);
 }
