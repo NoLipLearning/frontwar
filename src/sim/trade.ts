@@ -1,3 +1,4 @@
+import { nextShip, strategyOf } from './strategy';
 import { HOURS_PER_DAY } from './calendar';
 import { resourceLedger, resourceTotals, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
@@ -314,7 +315,11 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
   }
   if ((round.yards[country] ?? 0) > 0 && !own.shipQueue?.length) {
     const month = Math.floor(state.hour / (HOURS_PER_DAY * 30));
-    commands.push({ type: 'shipyard.queue', country, kind: own.convoys < 20 || month % 3 === 0 ? 'convoy' : month % 3 === 1 ? 'destroyer' : 'submarine' });
+    // With a strategy file, its ship mix (src/sim/strategy.ts); otherwise convoys, destroyers and submarines in turn.
+    const kind = rules.strategy && land?.navy
+      ? nextShip(state, country, strategyOf(rules.strategy, country), (k) => !!land.navy!.classes[k] && !!trade.ships[k])
+      : own.convoys < 20 || month % 3 === 0 ? 'convoy' : month % 3 === 1 ? 'destroyer' : 'submarine';
+    commands.push({ type: 'shipyard.queue', country, kind });
   }
   return commands;
 }

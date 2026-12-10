@@ -6,6 +6,7 @@
 
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { EventsState } from './events';
+import type { StrategicPlan } from './strategy';
 import type { TradeDeal } from './trade';
 import type { Landing } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
@@ -192,6 +193,8 @@ export interface GameState {
   nextArmyId: number;
   /** Events waiting for an answer and answered, and decisions taken. Absent until the first event fires. */
   events?: EventsState;
+  /** The computer's plan for each country it plays (posture and rival), set monthly by `ai.plan`. Absent until the first plan. */
+  strategy?: Record<CountryId, StrategicPlan>;
   /** Landings being prepared, in the order they were ordered. Absent when none. */
   landings?: Landing[];
   /** Difficulty: a country's handicap or head start, as modifiers added to its Conditions. Absent when nobody has one. */

@@ -16,7 +16,8 @@
     "determinism": "node tools/run-ts.mjs tools/observe.ts determinism",
     "build-1939": "node tools/run-ts.mjs tools/build-1939.ts",
     "speed": "node tools/run-ts.mjs tools/observe.ts speed",
-    "save-library": "node tools/run-ts.mjs tools/save-library.ts"
+    "save-library": "node tools/run-ts.mjs tools/save-library.ts",
+    "league": "node tools/run-ts.mjs tools/league.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

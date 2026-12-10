@@ -33,6 +33,7 @@ export * from './wartime';
 export * from './battlelog';
 export * from './treaties';
 export * from './effects';
+export * from './strategy';
 
 export { setProfiler, type Profiler } from './profile';
 export * from './wars';

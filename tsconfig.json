@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "server", "tools/observe.ts", "vite.config.ts"]
+  "include": ["src", "tests", "server", "tools/observe.ts", "tools/league.ts", "vite.config.ts"]
 }

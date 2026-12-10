@@ -1,0 +1,286 @@
+// The computer's strategy: what each country it plays is trying to do this month, and the
+// country's standing wishes (its strategy file in data/ai/). Once a month the computer weighs up
+// its situation and settles on a posture (build, prepare, war, defend) and a rival. The posture is
+// stored in the game state through an `ai.plan` command, so every machine in a multiplayer game
+// and every replay sees the same plan; the economy, ship, treaty and decision planners read it.
+//
+// Nothing here changes the world: it only produces Commands (architecture rule 3).
+
+import { HOURS_PER_DAY, dayFromText } from './calendar';
+import type { Command } from './commands';
+import { atWar } from './land';
+import { factionOf, type PoliticsRules } from './politics';
+import { sortedIds, type CountryId, type GameState } from './state';
+import { underTreaty } from './treaties';
+import { decisionCheck } from './events';
+import type { LandData } from './land';
+
+/** What the country is doing this month. */
+export type Posture = 'build' | 'prepare' | 'war' | 'defend';
+export const POSTURES: readonly Posture[] = ['build', 'prepare', 'war', 'defend'];
+
+/** A country's standing wishes. Shares are weights: they need not add up to anything. */
+export interface Strategy {
+  /** How the Arsenals are shared out between kinds of equipment, in peace (build, prepare) and in war (war, defend). */
+  production: { peace: Record<string, number>; war: Record<string, number> };
+  /** Weights of ship kinds the shipyards build once there are `minConvoys` merchant convoys. */
+  ships: Record<string, number>;
+  minConvoys: number;
+  /** Share of new building sites that are Arsenals, in thousandths, by posture. */
+  arsenalShareMilli: Record<Posture, number>;
+  /** World Alarm, in thousandths, at which the country starts preparing for war. */
+  prepareAtAlarmMilli: number;
+  /** How the country feels about others: below 0 a rival to prepare against, above 0 a friend. */
+  attitudes: Record<CountryId, number>;
+  /** Non-aggression treaties it seeks, from a date. */
+  treaties: { with: CountryId; from: string }[];
+  /** Decisions it takes in a month at most. */
+  decisionsPerMonth: number;
+}
+
+/** The default strategy and each country's own (only what differs from the default). */
+export interface StrategyBook {
+  default: Strategy;
+  countries: Record<CountryId, Partial<Strategy>>;
+}
+
+/** The plan in force for a country the computer plays. */
+export interface StrategicPlan {
+  posture: Posture;
+  /** The country it fears or means to fight most, or '' for none. */
+  rival: CountryId;
+  /** Day the posture was taken up. */
+  since: number;
+}
+
+export type StrategyCommand = { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId };
+
+export function isStrategyCommand(command: Command): command is StrategyCommand {
+  return command.type === 'ai.plan';
+}
+
+/** The country's strategy: its own file over the default. */
+export function strategyOf(book: StrategyBook, country: CountryId): Strategy {
+  const own = book.countries[country];
+  return own ? { ...book.default, ...own } : book.default;
+}
+
+export function planOf(state: GameState, country: CountryId): StrategicPlan | undefined {
+  return state.strategy?.[country];
+}
+
+/** The posture in force: 'build' when the computer has made no plan. */
+export function postureOf(state: GameState, country: CountryId): Posture {
+  return state.strategy?.[country]?.posture ?? 'build';
+}
+
+export function validateStrategyCommand(state: GameState, command: StrategyCommand): { ok: true } | { ok: false; reason: string } {
+  if (!POSTURES.includes(command.posture)) return { ok: false, reason: 'Unknown posture' };
+  if (command.rival !== '' && (!state.countries[command.rival] || command.rival === command.country)) return { ok: false, reason: 'Unknown rival' };
+  return { ok: true };
+}
+
+export function applyStrategyCommand(state: GameState, command: StrategyCommand): void {
+  const plans = (state.strategy ??= {});
+  const before = plans[command.country];
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day };
+  // Plans of countries that are gone are dropped, so the table never outgrows the living countries.
+  for (const id of Object.keys(plans)) if (!state.countries[id]) delete plans[id];
+}
+
+/** Formations of each country. */
+export function formationCounts(state: GameState): Record<CountryId, number> {
+  const counts: Record<CountryId, number> = {};
+  for (const id in state.units) {
+    const owner = state.units[id]!.owner;
+    counts[owner] = (counts[owner] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Thousandths: a side counts as losing when the enemy has this much of its strength or more. */
+const DEFEND_RATIO_MILLI = 1500;
+/** Days ahead the computer looks for a war it means to start. */
+const AMBITION_LEAD_DAYS = 365;
+
+/**
+ * The plan the country should have now.
+ * - At war: `war`, or `defend` when the enemies together have half as many formations again as the country and its faction; the rival is the strongest enemy.
+ * - At peace: `prepare` when the world is alarmed enough, a country holds a war goal on it, or it means to start a war within a year; otherwise `build`.
+ *   The rival is the country with a war goal on it, else the target of its own coming war, else the rival it fears most (attitude times strength).
+ */
+export function planStrategy(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules): StrategicPlan {
+  const strategy = strategyOf(book, country);
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  const ids = sortedIds(state.countries);
+  const enemies = ids.filter((id) => id !== country && atWar(state, country, id));
+  const keep = (posture: Posture, rival: CountryId): StrategicPlan => {
+    const before = state.strategy?.[country];
+    return { posture, rival, since: before && before.posture === posture ? before.since : day };
+  };
+  if (enemies.length > 0) {
+    const friends = factionOf(state, country)?.members ?? [country];
+    const ours = friends.reduce((n, id) => n + (strength[id] ?? 0), 0);
+    const theirs = enemies.reduce((n, id) => n + (strength[id] ?? 0), 0);
+    let rival = enemies[0]!;
+    for (const id of enemies) if ((strength[id] ?? 0) > (strength[rival] ?? 0)) rival = id;
+    return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI ? 'defend' : 'war', rival);
+  }
+  // Someone holds a war goal on us.
+  const threat = ids.find((id) => id !== country && (state.politics[id]?.warGoals ?? []).some((g) => g.target === country));
+  if (threat) return keep('prepare', threat);
+  // A war we mean to start within the year.
+  const ambition = (politics?.ai?.ambitions ?? []).find((a) => a.country === country && state.countries[a.target] && day + AMBITION_LEAD_DAYS >= dayFromText(a.notBefore));
+  if (ambition) return keep('prepare', ambition.target);
+  let rival: CountryId = '', worst = 0;
+  for (const id of Object.keys(strategy.attitudes).sort()) {
+    const attitude = strategy.attitudes[id]!;
+    if (attitude >= 0 || !state.countries[id]) continue;
+    const fear = -attitude * (strength[id] ?? 0);
+    if (fear > worst) { worst = fear; rival = id; }
+  }
+  const alarm = state.diplomacy?.alarmMilli ?? 0;
+  return keep(alarm >= strategy.prepareAtAlarmMilli ? 'prepare' : 'build', rival);
+}
+
+/** The `ai.plan` command, if the plan has changed. */
+export function planStrategyOrders(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules): Command[] {
+  const plan = planStrategy(state, book, country, strength, politics);
+  const now = state.strategy?.[country];
+  if (now && now.posture === plan.posture && now.rival === plan.rival) return [];
+  return [{ type: 'ai.plan', country, posture: plan.posture, rival: plan.rival }];
+}
+
+/**
+ * Arsenals each kind of equipment should have under the strategy, out of `total`: shared by
+ * weight, the rest of the rounding to the heaviest weights first (ties by ID).
+ */
+export function productionTargets(strategy: Strategy, posture: Posture, total: number, allowed: (equipment: string) => boolean): Record<string, number> {
+  const mix = posture === 'war' || posture === 'defend' ? strategy.production.war : strategy.production.peace;
+  const kinds = Object.keys(mix).filter((k) => mix[k]! > 0 && allowed(k)).sort();
+  const weight = kinds.reduce((n, k) => n + mix[k]!, 0);
+  const out: Record<string, number> = {};
+  if (weight === 0 || total <= 0) return out;
+  let given = 0;
+  for (const k of kinds) given += out[k] = Math.floor((total * mix[k]!) / weight);
+  const byWeight = [...kinds].sort((a, b) => mix[b]! - mix[a]! || (a < b ? -1 : 1));
+  for (let i = 0; given < total; i++, given++) out[byWeight[i % byWeight.length]!]!++;
+  return out;
+}
+
+/**
+ * Production lines moved toward the strategy's share, a few Arsenals a month so lines keep most
+ * of their efficiency: spare Arsenals go to the kind furthest below its share; otherwise up to a
+ * tenth of all Arsenals move from the line furthest above its share to the kind furthest below.
+ */
+export function mixOrders(state: GameState, country: CountryId, targets: Record<string, number>, total: number, maxLines: number): Command[] {
+  const own = state.countries[country];
+  if (!own) return [];
+  const kinds = Object.keys(targets).sort();
+  if (kinds.length === 0) return [];
+  const lineOf = (kind: string) => own.production.findIndex((l) => l.equipment === kind);
+  const has = (kind: string) => own.production.filter((l) => l.equipment === kind).reduce((n, l) => n + l.arsenals, 0);
+  const gap = (kind: string) => (targets[kind] ?? 0) - has(kind);
+  let short = '';
+  for (const kind of kinds) if (gap(kind) > 0 && (short === '' || gap(kind) > gap(short))) short = kind;
+  const used = own.production.reduce((n, l) => n + l.arsenals, 0);
+  const add = (kind: string, arsenals: number): Command[] => {
+    const index = lineOf(kind);
+    if (index >= 0) return [{ type: 'production.setArsenals', country, index, arsenals: own.production[index]!.arsenals + arsenals }];
+    if (own.production.length >= maxLines) return [];
+    return [{ type: 'production.addLine', country, equipment: kind }, { type: 'production.setArsenals', country, index: own.production.length, arsenals }];
+  };
+  if (used < total) {
+    const kind = short || [...kinds].sort((a, b) => (targets[b] ?? 0) - (targets[a] ?? 0) || (a < b ? -1 : 1))[0]!;
+    const commands = add(kind, total - used);
+    if (commands.length > 0) return commands;
+    if (own.production.length > 0) return [{ type: 'production.setArsenals', country, index: 0, arsenals: own.production[0]!.arsenals + total - used }];
+    return [];
+  }
+  if (short === '') return [];
+  // The line furthest above its share gives (a kind outside the mix is entirely above it).
+  let donor = -1, over = 0;
+  own.production.forEach((line, i) => {
+    const excess = line.arsenals - Math.max(0, (targets[line.equipment] ?? 0) - (has(line.equipment) - line.arsenals));
+    if (line.arsenals > 0 && excess > over) { over = excess; donor = i; }
+  });
+  if (donor < 0) return [];
+  const move = Math.min(over, gap(short), Math.max(1, Math.floor(total / 10)));
+  const index = lineOf(short);
+  if (index < 0 && own.production.length >= maxLines) return [];
+  const commands: Command[] = [{ type: 'production.setArsenals', country, index: donor, arsenals: own.production[donor]!.arsenals - move }];
+  return commands.concat(add(short, move));
+}
+
+/** How many of `wanted` new sites should be Arsenals, given what is already queued. */
+export function arsenalSites(state: GameState, country: CountryId, strategy: Strategy, posture: Posture, wanted: number): number {
+  const queue = state.countries[country]?.construction ?? [];
+  const queuedArsenals = queue.filter((p) => p.building === 'arsenal').length;
+  const factories = queue.filter((p) => p.building === 'arsenal' || p.building === 'workshop').length + wanted;
+  const target = Math.floor((factories * strategy.arsenalShareMilli[posture] + 999) / 1000);
+  return Math.max(0, Math.min(wanted, target - queuedArsenals));
+}
+
+/** The next ship kind for an empty shipyard queue: convoys first, then the strategy's mix in turn, month by month. */
+export function nextShip(state: GameState, country: CountryId, strategy: Strategy, known: (kind: string) => boolean): string {
+  const own = state.countries[country];
+  if (!own || own.convoys < strategy.minConvoys) return 'convoy';
+  const kinds = Object.keys(strategy.ships).filter((k) => strategy.ships[k]! > 0 && (k === 'convoy' || known(k))).sort();
+  const weight = kinds.reduce((n, k) => n + strategy.ships[k]!, 0);
+  if (weight === 0) return 'convoy';
+  let at = Math.floor(state.hour / (HOURS_PER_DAY * 30)) % weight;
+  for (const k of kinds) {
+    if (at < strategy.ships[k]!) return k;
+    at -= strategy.ships[k]!;
+  }
+  return kinds[0]!;
+}
+
+/** The strategy seeks a treaty with `other`, and its date has come. */
+export function seeksTreaty(state: GameState, strategy: Strategy, other: CountryId): boolean {
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  return strategy.treaties.some((t) => t.with === other && day >= dayFromText(t.from));
+}
+
+/** Treaties the strategy seeks that are due, and in `defend` one with the strongest rival not already at war with it, so it fights on one front. */
+export function treatyOfferOrders(state: GameState, strategy: Strategy, country: CountryId, strength: Record<CountryId, number>): Command[] {
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  const offered = (target: CountryId) => (state.diplomacy?.treatyOffers ?? []).some((o) => (o.from === country && o.to === target) || (o.from === target && o.to === country));
+  const can = (target: CountryId) => target !== country && !!state.countries[target] && !underTreaty(state, country, target) && !atWar(state, country, target) && !offered(target);
+  const commands: Command[] = [];
+  for (const wish of strategy.treaties) {
+    if (day >= dayFromText(wish.from) && can(wish.with)) commands.push({ type: 'treaty.offer', country, target: wish.with });
+  }
+  if (postureOf(state, country) === 'defend') {
+    let best = '';
+    for (const id of Object.keys(strategy.attitudes).sort()) {
+      if (strategy.attitudes[id]! >= 0 || !can(id) || commands.some((c) => c.type === 'treaty.offer' && c.target === id)) continue;
+      if (best === '' || (strength[id] ?? 0) > (strength[best] ?? 0)) best = id;
+    }
+    if (best !== '') commands.push({ type: 'treaty.offer', country, target: best });
+  }
+  return commands;
+}
+
+/**
+ * Decisions the computer takes this month: the ones open to it with the highest `ai` weight
+ * (ties by ID), as long as Mandate stays above `reserveMilli` afterwards. Decisions without a
+ * weight are left to players.
+ */
+export function decisionOrders(state: GameState, land: LandData, strategy: Strategy, country: CountryId, reserveMilli: number): Command[] {
+  const decisions = land.events?.decisions ?? [];
+  const own = state.countries[country];
+  if (!own || decisions.length === 0 || strategy.decisionsPerMonth <= 0) return [];
+  const ranked = decisions.filter((d) => (d.ai ?? 0) > 0).sort((a, b) => b.ai! - a.ai! || (a.id < b.id ? -1 : 1));
+  const commands: Command[] = [];
+  let mandate = own.mandateMilli;
+  for (const rule of ranked) {
+    if (commands.length >= strategy.decisionsPerMonth) break;
+    if (mandate - rule.costMilli < reserveMilli) continue;
+    if (!decisionCheck(state, land, country, rule.id).ok) continue;
+    commands.push({ type: 'decision.take', country, decision: rule.id });
+    mandate -= rule.costMilli;
+  }
+  return commands;
+}

@@ -1,0 +1,34 @@
+{
+ "note": "The computer's standing wishes for every country without a file of its own. FrontWar's own values. Shares are weights. Postures: build (peace), prepare (war is coming), war, defend (losing a war). See src/sim/strategy.ts.",
+ "production": {
+  "peace": {
+   "infantry_kit": 60,
+   "artillery": 20,
+   "support_kit": 10,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 55,
+   "artillery": 20,
+   "support_kit": 10,
+   "fighter": 10,
+   "close_support": 5
+  }
+ },
+ "ships": {
+  "convoy": 1,
+  "destroyer": 2,
+  "submarine": 1
+ },
+ "minConvoys": 20,
+ "arsenalShareMilli": {
+  "build": 100,
+  "prepare": 600,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 450,
+ "attitudes": {},
+ "treaties": [],
+ "decisionsPerMonth": 1
+}
