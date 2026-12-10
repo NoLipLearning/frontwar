@@ -1,5 +1,6 @@
 import { EventsPanel } from './EventsPanel';
 import { useEffect, useRef, useState } from 'react';
+import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration } from './ArmyPanel';
@@ -46,6 +47,8 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [localPlayer, setLocalPlayer] = useState('DEU');
   const [mpOpen, setMpOpen] = useState(false);
+  const [started, setStarted] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   // In multiplayer the country is the one picked in the lobby.
   const online = game.net !== null && game.net.started;
   const player = online ? game.net!.country : localPlayer;
@@ -379,6 +382,26 @@ export function App() {
         onNew={() => { game.restart(); sound.play('confirm'); flash(t('app.restarted')); }}
         online={online}
         extra={<>
+          <button title={t('app.saveFileWhy')} data-testid="save-file" onClick={() => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([game.exportSave()], { type: 'application/json' }));
+            link.download = `frontwar-${player}-${formatDate(dateFromHour(game.state.hour)).replace(/[^0-9A-Za-z]+/g, '-')}.json`;
+            link.click();
+            URL.revokeObjectURL(link.href);
+            flash(t('app.fileSaved'));
+          }}>{t('app.saveFile')}</button>
+          <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} data-testid="load-file" onClick={() => fileInput.current?.click()}>{t('app.loadFile')}</button>
+          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
+            const picked = e.target.files?.[0];
+            e.target.value = '';
+            if (!picked) return;
+            picked.text().then((text) => {
+              const who = game.importSave(text);
+              if (who) setLocalPlayer(who);
+              sound.play(who === null ? 'error' : 'confirm');
+              flash(who === null ? t('start.badFile') : t('app.loaded'));
+            });
+          }} />
           <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
           {game.ready && game.state.countries[player] && RULES.agendas && (
             <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
@@ -415,6 +438,16 @@ export function App() {
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
         <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: game.state.countries[player]!.name })}</div>
+      )}
+      {game.ready && !started && !online && !mpOpen && Object.keys(game.state.countries).length > 0 && (
+        <StartScreen
+          countries={sortedIds(game.state.countries).map((id) => ({ id, name: game.state.countries[id]!.name }))}
+          saved={game.savedPlayer()}
+          onNew={(country, watch) => { setLocalPlayer(country); game.setWatching(watch); setStarted(true); sound.play('confirm'); }}
+          onContinue={() => { const who = game.savedPlayer(); if (game.load()) { setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(t('app.loaded')); } }}
+          onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(t('app.loaded')); return true; }}
+          onMultiplayer={() => { setStarted(true); setMpOpen(true); }}
+        />
       )}
       <main className="content">
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />

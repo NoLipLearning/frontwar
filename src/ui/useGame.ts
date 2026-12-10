@@ -35,6 +35,9 @@ import {
 const SAVE_KEY = 'frontwar.save';
 /** The Charts history is saved beside the game, not inside it, so it never changes the save format. */
 const STATS_KEY = 'frontwar.stats';
+const PLAYER_KEY = 'frontwar.player';
+/** Marks a save file as FrontWar's. */
+const FILE_FORMAT = 'frontwar-save';
 
 export { SPEED_HOURS_PER_SECOND };
 
@@ -144,26 +147,54 @@ export function useGame() {
     const session = netRef.current?.session ?? sessionRef.current!;
     localStorage.setItem(SAVE_KEY, saveGame(session.state));
     localStorage.setItem(STATS_KEY, JSON.stringify(session.stats));
+    localStorage.setItem(PLAYER_KEY, playerRef.current);
+  }, []);
+
+  /** Puts a saved game on the screen. `stats` is its chart history, if it came with one. */
+  const open = useCallback((text: string, stats: unknown): void => {
+    sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
+    // Only history that ends where the save does belongs to it. Anything else is dropped; the charts start again from the loaded date.
+    if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
+      sessionRef.current.stats = stats;
+      sessionRef.current.sampleStats();
+    }
+    setSpeed(0);
+    redraw();
   }, []);
 
   const load = useCallback((): boolean => {
     const text = localStorage.getItem(SAVE_KEY);
     if (!text) return false;
-    sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
+    let stats: unknown = null;
     try {
-      const stats = JSON.parse(localStorage.getItem(STATS_KEY) ?? 'null');
-      // Only history that ends where the save does belongs to it.
-      if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
-        sessionRef.current.stats = stats;
-        sessionRef.current.sampleStats();
-      }
+      stats = JSON.parse(localStorage.getItem(STATS_KEY) ?? 'null');
     } catch {
-      // A damaged history is dropped; the charts start again from the loaded date.
+      // A damaged history is dropped.
     }
-    setSpeed(0);
-    redraw();
+    open(text, stats);
     return true;
+  }, [open]);
+
+  /** The country of the game saved in this browser, or '' when there is no save. */
+  const savedPlayer = useCallback((): string => (localStorage.getItem(SAVE_KEY) ? localStorage.getItem(PLAYER_KEY) ?? 'DEU' : ''), []);
+
+  /** The game as the text of a save file, to keep or to send to a friend. */
+  const exportSave = useCallback((): string => {
+    const session = netRef.current?.session ?? sessionRef.current!;
+    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state), stats: session.stats });
   }, []);
+
+  /** Opens the text of a save file. Returns the country it was played as, or null when it is not a FrontWar save. */
+  const importSave = useCallback((text: string): string | null => {
+    try {
+      const file = JSON.parse(text) as { format?: unknown; player?: unknown; save?: unknown; stats?: unknown };
+      if (file.format !== FILE_FORMAT || typeof file.save !== 'string') return null;
+      open(file.save, file.stats);
+      return typeof file.player === 'string' ? file.player : '';
+    } catch {
+      return null;
+    }
+  }, [open]);
 
   const restart = useCallback(() => {
     sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
@@ -228,5 +259,5 @@ export function useGame() {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, restart, net, connect, disconnect, startMultiplayer };
+  return { watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }
