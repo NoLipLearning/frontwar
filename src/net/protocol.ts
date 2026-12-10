@@ -20,7 +20,7 @@ import type { Command, ScheduledCommand } from '../sim/commands';
 import type { AiChange, SessionSnapshot } from '../sim/session';
 
 /** Bumped whenever a message changes shape. A server refuses players on another version. */
-export const NET_VERSION = 1;
+export const NET_VERSION = 2;
 
 /**
  * Game hours per second of real time at each speed. Speed 0 is paused.
@@ -57,8 +57,13 @@ export interface PlayerInfo {
 
 /** Messages from a player to the server. */
 export type ClientMessage =
-  /** First message on a new connection. No room code creates a new room. */
-  | { type: 'hello'; version: number; name: string; room?: string }
+  /**
+   * First message on a new connection. No room code creates a new room. `game` and `rules` are the
+   * game version and rules fingerprint: everyone in a room must match the player who opened it, or
+   * the games would split. `password` is set by whoever opens the room and asked of everyone else.
+   * `token` is the secret the server gave this player before, to take back their place after a drop.
+   */
+  | { type: 'hello'; version: number; name: string; room?: string; game?: string; rules?: string; password?: string; token?: string }
   | { type: 'pick'; country: string }
   /** Host only: starts the game from this save (a new game or a loaded one) at its hour. */
   | { type: 'start'; save: string; hour: number }
@@ -75,7 +80,10 @@ export type ClientMessage =
 
 /** Messages from the server to players. */
 export type ServerMessage =
-  | { type: 'welcome'; you: number; room: string }
+  /** `token` lets this player take back their place if the connection drops. Keep it secret. */
+  | { type: 'welcome'; you: number; room: string; token: string; locked: boolean }
+  /** The clock is held for these players, who are behind (slow computer or connection). Empty when nobody is. */
+  | { type: 'waiting'; players: number[] }
   | { type: 'lobby'; host: number; players: PlayerInfo[]; started: boolean; speed: number }
   /** The game begins (or this player joins it) from this snapshot. */
   | { type: 'begin'; snapshot: SessionSnapshot }

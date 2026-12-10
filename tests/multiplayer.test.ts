@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { startRelay, type Relay } from '../server/relay';
-import { NetClient } from '../src/net/client';
+import { NetClient, type NetDoor } from '../src/net/client';
 import { GameSession, buildLandData, createInitialState, loadGame, type EconomyRules, type LandRules, type TerrainRules, type WorldMap } from '../src/sim';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -24,11 +24,11 @@ afterAll(async () => {
   await relay.close();
 });
 
-function join(name: string, room?: string): NetClient {
+function join(name: string, room?: string, door: NetDoor = {}): NetClient {
   const client = new NetClient(`ws://localhost:${relay.port}/net`, name, room, {
     makeSession: (snapshot) => GameSession.fromSnapshot(snapshot, rules, land),
     onChange: () => {},
-  }, WebSocket as never);
+  }, WebSocket as never, door);
   clients.push(client);
   return client;
 }
@@ -103,6 +103,9 @@ describe('multiplayer with friends', () => {
     await waitFor('out-of-sync report', () => host.lastDesync !== null && friend.lastDesync !== null);
     expect(host.lastDesync!.parts).toEqual(['countries']);
     expect(host.lastDesync!.players).toEqual([friend.you]);
+    // The machine that fell out of step keeps a report of its own game for a bug report; the host has nothing to report.
+    expect(JSON.parse(friend.desyncBundle!).partsThatDiffer).toEqual(['countries']);
+    expect(host.desyncBundle).toBeNull();
     await settle(host, [host, friend]);
     expect(friend.session!.fingerprint()).toBe(host.session!.fingerprint());
   }, 60000);
@@ -132,6 +135,48 @@ describe('multiplayer with friends', () => {
     const from = friend.session!.state.hour;
     await waitFor('the game goes on', () => friend.session!.state.hour >= from + 24);
   }, 30000);
+});
+
+describe('the door of a room', () => {
+  it('asks for the password, turns away another version, and takes a dropped player back', async () => {
+    const door = { game: '1.0.0', rules: 'abc', password: 'tea' };
+    const host = join('Ada', undefined, door);
+    await waitFor('room', () => host.room !== '');
+    expect(host.locked).toBe(true);
+
+    const noPassword = join('Bo', host.room, { game: '1.0.0', rules: 'abc' });
+    await waitFor('refused', () => noPassword.status === 'closed');
+    expect(noPassword.error).toMatch(/password/);
+
+    const otherVersion = join('Cy', host.room, { ...door, game: '0.9.0' });
+    await waitFor('refused', () => otherVersion.status === 'closed');
+    expect(otherVersion.error).toMatch(/version/);
+
+    const otherRules = join('Di', host.room, { ...door, rules: 'xyz' });
+    await waitFor('refused', () => otherRules.status === 'closed');
+    expect(otherRules.error).toMatch(/rules/);
+
+    const friend = join('Ed', host.room, door);
+    await waitFor('friend in', () => friend.you > 0 && host.players.length === 2);
+    friend.pick('POL');
+    host.pick('DEU');
+    await waitFor('picked', () => host.players.every((p) => p.country !== ''));
+    const session = new GameSession(start(), rules, land);
+    host.start(session);
+    await waitFor('started', () => friend.session !== null && host.session !== null);
+
+    // The line drops: the friend comes back by themselves, to the same place and country.
+    const me = friend.you;
+    friend.dropConnection();
+    await waitFor('back in', () => friend.status === 'playing' && host.players.find((p) => p.id === me)?.connected === true, 30000);
+    expect(friend.you).toBe(me);
+    expect(friend.country).toBe('POL');
+    host.setSpeed(5);
+    await waitFor('runs on', () => friend.session!.state.hour >= 48);
+    const hour = await settle(host, [host, friend]);
+    expect(hour).toBeGreaterThan(0);
+    expect(friend.session!.fingerprint()).toBe(host.session!.fingerprint());
+  }, 60000);
 });
 
 describe('the session record for long games', () => {

@@ -11,7 +11,7 @@ interface Props {
   net: NetClient | null;
   /** The game on this screen: the one a host starts from, or the running multiplayer game. */
   state: GameState;
-  connect: (url: string, name: string, room?: string) => void;
+  connect: (url: string, name: string, room?: string, password?: string) => void;
   disconnect: () => void;
   startGame: () => void;
 }
@@ -22,11 +22,12 @@ export function MultiplayerPanel({ net, state, connect, disconnect, startGame }:
   const [code, setCode] = useState('');
   const [server, setServer] = useState(() => localStorage.getItem(SERVER_KEY) ?? defaultServerUrl());
   const [message, setMessage] = useState('');
+  const [password, setPassword] = useState('');
 
   const go = (room?: string) => {
     localStorage.setItem(NAME_KEY, name);
     localStorage.setItem(SERVER_KEY, server);
-    connect(server, name || 'Player', room);
+    connect(server, name || 'Player', room, password);
   };
 
   if (!net) {
@@ -40,6 +41,9 @@ export function MultiplayerPanel({ net, state, connect, disconnect, startGame }:
         <div className="row">
           <button onClick={() => go()} data-testid="mp-host">{t('mp.host')}</button>
         </div>
+        <label title={t('mp.passwordWhy')}>
+          {t('mp.password')} <input type="password" value={password} maxLength={60} autoComplete="off" onChange={(e) => setPassword(e.target.value)} data-testid="mp-password" />
+        </label>
         <label>
           {t('mp.code')} <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} data-testid="mp-code" />
         </label>
@@ -68,11 +72,15 @@ export function MultiplayerPanel({ net, state, connect, disconnect, startGame }:
       <h2>{t('mp.title')}</h2>
       {net.status === 'connecting' && <p>{t('mp.connecting')}</p>}
       {net.status === 'closed' && <p className="warn">{net.error || t('mp.closed')}</p>}
+      {net.status === 'reconnecting' && <p className="warn" role="status" data-testid="mp-reconnecting">{t('mp.reconnecting')}</p>}
+      {net.waitingFor.length > 0 && net.speed > 0 && (
+        <p className="warn" role="status" data-testid="mp-waiting">{t('mp.waitingFor', { who: net.waitingFor.map((id) => net.playerName(id)).join(', ') })}</p>
+      )}
       {net.room && (
         <p>
           {t('mp.roomCode')} <strong className="room-code" data-testid="mp-room">{net.room}</strong>
           <br />
-          <span className="muted">{t('mp.shareCode')}</span>
+          <span className="muted">{t('mp.shareCode')}{net.locked ? ` ${t('mp.locked')}` : ''}</span>
         </p>
       )}
       {net.error && net.status !== 'closed' && <p className="warn">{net.error}</p>}
@@ -83,6 +91,18 @@ export function MultiplayerPanel({ net, state, connect, disconnect, startGame }:
             who: net.lastDesync.players.map((id) => net.playerName(id)).join(', '),
             parts: net.lastDesync.parts.join(', '),
           })}
+          {net.desyncBundle && (
+            <>
+              {' '}
+              <button className="link" title={t('mp.desyncReportWhy')} data-testid="mp-desync-report" onClick={() => {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob([net.desyncBundle!], { type: 'application/json' }));
+                link.download = `frontwar-out-of-step-${net.room}-${net.lastDesync!.hour}.json`;
+                link.click();
+                URL.revokeObjectURL(link.href);
+              }}>{t('mp.desyncReport')}</button>
+            </>
+          )}
         </p>
       )}
 
