@@ -16,7 +16,8 @@ let relay: Relay;
 const clients: NetClient[] = [];
 
 beforeAll(async () => {
-  relay = await startRelay({ port: 0 });
+  // A fast clock for the test only; the real speeds would make it wait minutes.
+  relay = await startRelay({ port: 0, hoursPerSecond: [0, 2, 8, 24, 96, 480] });
 });
 afterAll(async () => {
   for (const c of clients) c.close();

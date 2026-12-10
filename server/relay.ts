@@ -51,6 +51,8 @@ export interface RelayOptions {
   /** Folder with the built game to serve. Nothing is served if it does not exist. */
   staticDir?: string;
   log?: (line: string) => void;
+  /** Game hours per second at each speed, in place of the game's own clock. For tests only. */
+  hoursPerSecond?: number[];
 }
 
 export interface Relay {
@@ -180,7 +182,7 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
       if (!room.started || room.syncing || room.speed === 0) continue;
       const players = active(room);
       if (players.length === 0) continue;
-      room.carry += SPEED_HOURS_PER_SECOND[room.speed]! / TICKS_PER_SECOND;
+      room.carry += (options.hoursPerSecond ?? SPEED_HOURS_PER_SECOND)[room.speed]! / TICKS_PER_SECOND;
       const whole = Math.floor(room.carry);
       if (whole === 0) continue;
       room.carry -= whole;

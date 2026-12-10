@@ -22,8 +22,22 @@ import type { AiChange, SessionSnapshot } from '../sim/session';
 /** Bumped whenever a message changes shape. A server refuses players on another version. */
 export const NET_VERSION = 1;
 
-/** Game hours per second of real time at each speed. Speed 0 is paused. */
-export const SPEED_HOURS_PER_SECOND = [0, 2, 8, 24, 96, 480];
+/**
+ * Game hours per second of real time at each speed. Speed 0 is paused.
+ *
+ * Paced like the grand strategy games of this kind, where a game day takes real seconds and a
+ * campaign from 1936 to 1945 takes several evenings: a game day lasts 48, 12, 4.8, 2.4 and
+ * 1 second at speeds 1 to 5. A year takes about 73 minutes at speed 2, 15 minutes at speed 4
+ * and 6 minutes at speed 5. Testing uses the console's run command and `npm run soak`, which
+ * are not tied to this clock.
+ */
+export const SPEED_HOURS_PER_SECOND = [0, 0.5, 2, 5, 10, 24];
+
+/** Real seconds one game day takes at a speed, for the clock's tooltips. 0 when paused. */
+export function secondsPerDay(speed: number): number {
+  const hours = SPEED_HOURS_PER_SECOND[speed] ?? 0;
+  return hours === 0 ? 0 : 24 / hours;
+}
 
 /** How often machines compare fingerprints, in game hours. */
 export const CHECK_EVERY_HOURS = 24;

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { secondsPerDay } from '../net/protocol';
 import { dateFromHour, formatDate } from '../sim';
 import { sound } from './audio/sound';
 import { t } from './lang/en';
@@ -65,8 +66,8 @@ export function TopBar({ hour, speed, speeds, onSpeed, playerName, playerColour,
               key={n}
               className={`speed-pip${speed >= n ? ' on' : ''}${speed === n ? ' active' : ''}`}
               onClick={() => { sound.play('click'); onSpeed(n); }}
-              title={t('app.speedHint', { n })}
-              aria-label={t('app.speedHint', { n })}
+              title={t('app.speedHint', { n, seconds: Math.round(secondsPerDay(n) * 10) / 10 })}
+              aria-label={t('app.speedHint', { n, seconds: Math.round(secondsPerDay(n) * 10) / 10 })}
               aria-pressed={speed === n}
             />
           ))}
