@@ -30,6 +30,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, type ModeContext } from './mapModes';
 import { LedgerScreen } from './LedgerScreen';
+import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
 import { SearchBox, type SearchHit } from './SearchBox';
 import { Briefing, Encyclopaedia } from './Encyclopaedia';
@@ -84,6 +85,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [modsOpen, setModsOpen] = useState(false);
   const [outlinerOpen, setOutlinerOpen] = useState(false);
   /** The encyclopaedia page shown, '' for closed. */
   const [wikiPage, setWikiPage] = useState('');
@@ -960,7 +962,8 @@ export function App() {
           onClose={() => setConsoleOpen(false)}
         />
       )}
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} onMods={() => { setSettingsOpen(false); setModsOpen(true); }} />}
+      {modsOpen && <ModsPanel online={online} onClose={() => setModsOpen(false)} />}
       {savesOpen && (
         <SavesPanel
           onExport={() => {

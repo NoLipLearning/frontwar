@@ -12,6 +12,7 @@ import terrainJson from '../../data/rules/terrain.json';
 import politicsJson from '../../data/rules/politics.json';
 import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import { AGENDAS } from './agendaBook';
+import { activeMods, applyMods, type BookId, type Mod } from './mods';
 import { STRATEGIES } from './strategyBook';
 import {
   buildLandData,
@@ -43,17 +44,44 @@ import {
  * so a game watched in a tool is the same game a player gets.
  */
 
-export const RESEARCH_RULES = researchJson as unknown as ResearchRules;
-export const POLITICS_RULES = { ...politicsJson, ai: diplomacyAiJson } as unknown as PoliticsRules;
+/** The game's own rule books, as the data files give them, by the names mods use. */
+export const BASE_BOOKS: Record<BookId, unknown> = {
+  economy: rulesJson,
+  air: airJson,
+  intel: intelJson,
+  land: landJson,
+  events: eventsJson,
+  population: populationJson,
+  difficulty: difficultyJson,
+  navy: navyJson,
+  research: researchJson,
+  peace: peaceJson,
+  terrain: terrainJson,
+  politics: politicsJson,
+  'diplomacy-ai': diplomacyAiJson,
+  agendas: AGENDAS,
+  strategy: STRATEGIES,
+};
+
+/** The rule books played with: the game's own with the mods that are on laid over them (none outside a browser). */
+const MODDED = applyMods(BASE_BOOKS, activeMods());
+const book = <T>(id: BookId) => MODDED.books[id] as unknown as T;
+/** The mods in use, in load order. */
+export const MODS_IN_USE: Mod[] = MODDED.used;
+/** Words the mods add or change, by text key (English). */
+export const MOD_TEXT: Record<string, string> = MODDED.text;
+
+export const RESEARCH_RULES = book<ResearchRules>('research');
+export const POLITICS_RULES = { ...book<object>('politics'), ai: book<unknown>('diplomacy-ai') } as unknown as PoliticsRules;
 /** Economy rules, with research, politics, people and the Agendas attached so the simulation can find them. */
-export const RULES: EconomyRules = { ...(rulesJson as unknown as EconomyRules), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: AGENDAS, strategy: STRATEGIES, population: populationJson as unknown as PopulationRules, difficulty: difficultyJson as unknown as DifficultyRules };
-export const LAND_RULES = landJson as unknown as LandRules;
-export const NAVY_RULES = navyJson as unknown as NavyRules;
-export const AIR_RULES = airJson as unknown as AirRules;
-export const INTEL_RULES = intelJson as unknown as IntelRules;
-export const TERRAIN_RULES = terrainJson as unknown as TerrainRules;
-export const PEACE_RULES = peaceJson as unknown as PeaceRules;
-export const EVENTS = eventsJson as unknown as EventsData;
+export const RULES: EconomyRules = { ...book<EconomyRules>('economy'), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: book<EconomyRules['agendas']>('agendas'), strategy: book<EconomyRules['strategy']>('strategy'), population: book<PopulationRules>('population'), difficulty: book<DifficultyRules>('difficulty') };
+export const LAND_RULES = book<LandRules>('land');
+export const NAVY_RULES = book<NavyRules>('navy');
+export const AIR_RULES = book<AirRules>('air');
+export const INTEL_RULES = book<IntelRules>('intel');
+export const TERRAIN_RULES = book<TerrainRules>('terrain');
+export const PEACE_RULES = book<PeaceRules>('peace');
+export const EVENTS = book<EventsData>('events');
 
 /** The 1936 start as tools/build-scenario.mjs writes it (public/scenario/1936.json). */
 export interface Scenario {
