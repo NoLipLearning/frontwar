@@ -4,6 +4,7 @@ import {
   GameSession,
   agendaOf,
   assembleAgendaBook,
+  validatePick,
   buildLandData,
   checkAgendaBook,
   createInitialState,
@@ -25,7 +26,8 @@ import { agendaEn } from '../src/ui/lang/agendas.en';
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const book: AgendaBook = assembleAgendaBook(
   read('data/agendas/index.json'),
-  ['DEU', 'FRA', 'POL', 'SUN', 'generic'].map((id) => read(`data/agendas/${id}.json`) as AgendaTree),
+  ['DEU', 'FRA', 'POL', 'SUN', 'GBR', 'USA', 'JPN', 'CHN', 'ITA', 'generic'].map((id) => read(`data/agendas/${id}.json`) as AgendaTree),
+  { fort: 5, coastalFort: 5, antiAir: 5, radar: 5, refinery: 3 },
 );
 const rules: EconomyRules = { ...(read('data/rules/economy.json') as EconomyRules), agendas: book };
 const scenario = read('public/scenario/1936.json');
@@ -45,8 +47,9 @@ describe('the Agenda data', () => {
     expect(checkAgendaBook(book, new Set(world.states.map((s) => s.id)))).toEqual([]);
   });
 
-  it('gives Germany, France, Poland and the Soviet Union their own trees, and everyone else the generic one', () => {
-    expect(book.countries).toEqual({ DEU: 'DEU', FRA: 'FRA', POL: 'POL', SUN: 'SUN' });
+  it('gives the nine great powers their own trees, and everyone else the generic one', () => {
+    expect(book.countries).toEqual({ DEU: 'DEU', FRA: 'FRA', POL: 'POL', SUN: 'SUN', GBR: 'GBR', USA: 'USA', JPN: 'JPN', CHN: 'CHN', ITA: 'ITA' });
+    for (const id of ['GBR', 'USA', 'JPN', 'CHN', 'ITA']) expect(book.trees[id]!.goals.length, id).toBeGreaterThanOrEqual(20);
     expect(book.trees['generic']!.goals.length).toBeGreaterThan(10);
   });
 
@@ -161,6 +164,44 @@ describe('working through an Agenda', () => {
     expect(agendaOf(session.state, 'DEU').done).toContain('deu_memel_return');
     expect(agendaOf(session.state, 'DEU').current).toBe('');
   });
+});
+
+describe('the great powers outside Europe\'s heartland', () => {
+  it('goals build shipyards, radar and refineries, never past what a state can hold', () => {
+    const session = new GameSession(start(), rules, land);
+    session.issue({ type: 'agenda.pick', country: 'GBR', goal: 'gbr_naval_rearmament' });
+    session.issue({ type: 'agenda.pick', country: 'JPN', goal: 'jpn_heavy_industry_plan' });
+    session.issue({ type: 'agenda.pick', country: 'JPN', goal: 'jpn_synthetic_oil' });
+    const yards = (session.state.states['GBR-009']!.shipyards ?? 0) + (session.state.states['GBR-006']!.shipyards ?? 0);
+    const refineries = session.state.states['JPN-001']!.refineries ?? 0;
+    session.advance(DAY * 150);
+    expect((session.state.states['GBR-009']!.shipyards ?? 0) + (session.state.states['GBR-006']!.shipyards ?? 0)).toBe(yards + 2);
+    expect(session.state.states['JPN-001']!.refineries ?? 0).toBe(Math.min(3, refineries + 2));
+    for (const id of Object.keys(session.state.states)) expect(session.state.states[id]!.refineries ?? 0).toBeLessThanOrEqual(3);
+  });
+
+  it('a political choice moves stability and war support, and shuts out its rival', () => {
+    const state = start();
+    state.politics['USA'] = { ...state.politics['USA']!, stabilityBaseMilli: 700, warSupportBaseMilli: 100 } as never;
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'agenda.pick', country: 'USA', goal: 'usa_quarantine' });
+    session.advance(DAY * 36);
+    expect(session.state.politics['USA']!.warSupportBaseMilli).toBe(200);
+    expect(session.state.politics['USA']!.stabilityBaseMilli).toBe(650);
+    expect(validatePick(session.state, book, 'USA', 'usa_neutrality_acts').ok).toBe(false);
+  });
+
+  it('the computer follows history: Italy takes Ethiopia, Britain seeks a settlement, America stays neutral', () => {
+    const session = new GameSession(start(), rules, land);
+    session.aiCountries = ['GBR', 'USA', 'JPN', 'CHN', 'ITA'];
+    session.advance(DAY * 365 * 2);
+    for (const id of ['GBR', 'USA', 'JPN', 'CHN', 'ITA']) expect(agendaOf(session.state, id).done.length, id).toBeGreaterThanOrEqual(8);
+    expect(session.state.states['ETH-001']!.owner).toBe('ITA');
+    expect(agendaOf(session.state, 'GBR').done).toContain('gbr_appeasement');
+    expect(agendaOf(session.state, 'USA').done).toContain('usa_neutrality_acts');
+    expect(agendaOf(session.state, 'JPN').done).toContain('jpn_army_in_command');
+    expect(agendaOf(session.state, 'ITA').done).not.toContain('ita_stresa');
+  }, 60000);
 });
 
 describe('Conditions', () => {

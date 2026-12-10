@@ -1,0 +1,659 @@
+{
+ "id": "JPN",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "jpn_army_in_command",
+   "x": 0,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "jpn_civilian_cabinet"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_military_cabinet",
+     "days": 0
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "jpn_civilian_cabinet",
+   "x": 2,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "jpn_army_in_command"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_party_government",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": -100
+    }
+   ],
+   "ai": 2
+  },
+  {
+   "id": "jpn_trade_diplomacy",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_civilian_cabinet"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 40
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 2
+  },
+  {
+   "id": "jpn_supply_contracts",
+   "x": 2,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_trade_diplomacy"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 400,
+     "fallback": "capital"
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 400,
+     "fallback": "capital"
+    }
+   ],
+   "ai": 2
+  },
+  {
+   "id": "jpn_national_mobilisation",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_army_in_command"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_mobilised_economy",
+     "days": 0
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "jpn_new_order",
+   "x": 1,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "jpn_army_in_command"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 75
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "jpn_single_party",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_national_mobilisation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_national_association",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 100
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "jpn_three_power_pact",
+   "x": 1,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "jpn_new_order"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "jpn_total_war",
+   "x": 0,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_single_party"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_total_war",
+     "days": 0
+    }
+   ],
+   "ai": 55
+  },
+  {
+   "id": "jpn_continental_policy",
+   "x": 3,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    }
+   ],
+   "ai": 42
+  },
+  {
+   "id": "jpn_strike_north",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_continental_policy"
+    ]
+   ],
+   "exclusive": [
+    "jpn_strike_south"
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 300
+    },
+    {
+     "type": "condition",
+     "condition": "jpn_northern_doctrine",
+     "days": 0
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "jpn_strike_south",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_continental_policy"
+    ]
+   ],
+   "exclusive": [
+    "jpn_strike_north"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 40
+    },
+    {
+     "type": "condition",
+     "condition": "jpn_southern_doctrine",
+     "days": 0
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "jpn_motorised_north",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_strike_north"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 400
+    },
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 200
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "jpn_southern_resources",
+   "x": 4,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_strike_south"
+    ]
+   ],
+   "available": [
+    {
+     "type": "owns",
+     "state": "IDN-002"
+    }
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 1500,
+     "states": [
+      "IDN-002"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "jpn_veteran_army",
+   "x": 5,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_continental_policy"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_veteran_army",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "jpn_army_aviation",
+   "x": 5,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_veteran_army"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 80
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "jpn_heavy_industry_plan",
+   "x": 6,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 44
+  },
+  {
+   "id": "jpn_combines",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_heavy_industry_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_combines",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "jpn_synthetic_oil",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_heavy_industry_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "refinery",
+     "count": 2,
+     "states": [
+      "JPN-001"
+     ]
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "jpn_merchant_marine",
+   "x": 6,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_combines"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 50
+    },
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "states": [
+      "JPN-001"
+     ]
+    }
+   ],
+   "ai": 32
+  },
+  {
+   "id": "jpn_scrap_steel",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_synthetic_oil"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 800,
+     "states": [
+      "JPN-003"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "jpn_war_industry",
+   "x": 6,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_merchant_marine"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 3
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "jpn_leave_treaties",
+   "x": 8,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "JPN-001",
+      "JPN-003"
+     ]
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "jpn_fleet_replenishment",
+   "x": 8,
+   "y": 1,
+   "days": 105,
+   "requires": [
+    [
+     "jpn_leave_treaties"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "JPN-001",
+      "JPN-003"
+     ]
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "jpn_carrier_aviation",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_fleet_replenishment"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 100
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "jpn_first_strike",
+   "x": 8,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "jpn_carrier_aviation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_first_strike",
+     "days": 365
+    }
+   ],
+   "ai": 45
+  }
+ ]
+}

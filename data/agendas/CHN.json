@@ -1,0 +1,632 @@
+{
+ "id": "CHN",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "chn_new_life",
+   "x": 1,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "chn_pacify_first",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "chn_new_life"
+    ]
+   ],
+   "exclusive": [
+    "chn_united_front"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_central_authority",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": -50
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "chn_united_front",
+   "x": 2,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "chn_new_life"
+    ]
+   ],
+   "exclusive": [
+    "chn_pacify_first"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1937
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_united_front",
+     "days": 0
+    },
+    {
+     "type": "warSupport",
+     "milli": 150
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "chn_encirclement",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_pacify_first"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2000
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "chn_provincial_armies",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_pacify_first",
+     "chn_united_front"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_unified_command",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "chn_guerrilla_war",
+   "x": 2,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_united_front"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_guerrillas",
+     "days": 0
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "chn_protracted_war",
+   "x": 1,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "chn_provincial_armies"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_protracted_war",
+     "days": 0
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "chn_currency_reform",
+   "x": 3,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_sound_currency",
+     "days": 0
+    }
+   ],
+   "ai": 44
+  },
+  {
+   "id": "chn_resources_commission",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "chn_currency_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 2,
+     "states": [
+      "CHN-014",
+      "CHN-013"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "states": [
+      "CHN-014",
+      "CHN-013"
+     ]
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 400,
+     "states": [
+      "CHN-013"
+     ]
+    }
+   ],
+   "ai": 42
+  },
+  {
+   "id": "chn_trunk_railways",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "chn_currency_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 3,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "chn_arsenals",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_resources_commission"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 2,
+     "states": [
+      "CHN-013",
+      "CHN-005"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2,
+     "states": [
+      "CHN-013",
+      "CHN-005"
+     ]
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "chn_mineral_barter",
+   "x": 4,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_trunk_railways"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 200
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "chn_move_inland",
+   "x": 3,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "chn_arsenals"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 4,
+     "states": [
+      "CHN-005",
+      "CHN-015"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "states": [
+      "CHN-005",
+      "CHN-015"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1,
+     "states": [
+      "CHN-005"
+     ]
+    }
+   ],
+   "ai": 55
+  },
+  {
+   "id": "chn_wartime_capital",
+   "x": 4,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "chn_trunk_railways"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_wartime_capital",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "CHN-005"
+     ]
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "chn_mountain_road",
+   "x": 5,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "chn_mineral_barter"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    },
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "states": [
+      "CHN-016",
+      "CHN-004"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "chn_foreign_advisers",
+   "x": 6,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_trained_divisions",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2000
+    }
+   ],
+   "ai": 43
+  },
+  {
+   "id": "chn_model_divisions",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "chn_foreign_advisers"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 4000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 200
+    }
+   ],
+   "ai": 41
+  },
+  {
+   "id": "chn_river_defences",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "chn_foreign_advisers"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 3,
+     "states": [
+      "CHN-022",
+      "CHN-023"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 1,
+     "states": [
+      "CHN-022"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "chn_officer_academy",
+   "x": 6,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_model_divisions"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_academy_officers",
+     "days": 0
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "chn_air_force",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "chn_river_defences"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 80
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 30
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "chn_northern_credits",
+   "x": 7,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "chn_air_force"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    },
+    {
+     "type": "fromYear",
+     "year": 1937
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 60
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    }
+   ],
+   "ai": 48
+  },
+  {
+   "id": "chn_volunteer_airmen",
+   "x": 6,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "chn_officer_academy"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    },
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "chn_volunteer_airmen",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    }
+   ],
+   "ai": 40
+  }
+ ]
+}

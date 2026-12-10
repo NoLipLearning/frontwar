@@ -1,0 +1,636 @@
+{
+ "id": "ITA",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "ita_ethiopia",
+   "x": 0,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "ETH"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "gone",
+     "country": "ETH"
+    }
+   ],
+   "effects": [
+    {
+     "type": "annex",
+     "country": "ETH"
+    }
+   ],
+   "ai": 80
+  },
+  {
+   "id": "ita_proclaim_empire",
+   "x": 0,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "ita_ethiopia"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "ita_east_africa_roads",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_proclaim_empire"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "states": [
+      "ETH-001",
+      "ETH-002"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 15
+  },
+  {
+   "id": "ita_fourth_shore",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_proclaim_empire"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 20
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "ita_our_sea",
+   "x": 1,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "ita_fourth_shore"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "ita_parallel_war",
+     "days": 730
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "ita_autarky",
+   "x": 2,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "ita_autarky",
+     "days": 0
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "ita_state_holding",
+   "x": 2,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_autarky"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 300,
+     "states": [
+      "ITA-006"
+     ]
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "ita_land_reclamation",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_autarky"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 2,
+     "states": [
+      "ITA-005"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "ita_grain",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "ita_synthetic_fuel",
+   "x": 2,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_state_holding"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "refinery",
+     "count": 2,
+     "states": [
+      "ITA-004",
+      "ITA-005"
+     ]
+    }
+   ],
+   "ai": 32
+  },
+  {
+   "id": "ita_arms_works",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_state_holding",
+     "ita_land_reclamation"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2,
+     "states": [
+      "ITA-006",
+      "ITA-002"
+     ]
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "ita_war_economy",
+   "x": 2,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "ita_arms_works"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "endCondition",
+     "condition": "ita_autarky"
+    },
+    {
+     "type": "condition",
+     "condition": "ita_war_economy",
+     "days": 0
+    }
+   ],
+   "ai": 55
+  },
+  {
+   "id": "ita_axis",
+   "x": 4,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "ita_stresa"
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 75
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "ita_stresa",
+   "x": 6,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "ita_axis"
+   ],
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "convoys",
+     "amount": 30
+    },
+    {
+     "type": "condition",
+     "condition": "ita_western_trade",
+     "days": 0
+    }
+   ],
+   "ai": 3
+  },
+  {
+   "id": "ita_spanish_intervention",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_axis"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "ita_combat_experience",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "ita_steel_pact",
+   "x": 4,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "ita_spanish_intervention"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "ita_non_belligerence",
+   "x": 5,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "ita_axis"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "atPeace"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "ita_neutral_trade",
+     "days": 365
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "ita_danube_guardian",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_stresa"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "ITA-007"
+     ]
+    }
+   ],
+   "ai": 3
+  },
+  {
+   "id": "ita_crown_and_council",
+   "x": 6,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_danube_guardian"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "ita_constitutional",
+     "days": 0
+    },
+    {
+     "type": "stability",
+     "milli": 100
+    }
+   ],
+   "ai": 3
+  },
+  {
+   "id": "ita_alpine_wall",
+   "x": 7,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 3,
+     "states": [
+      "ITA-002",
+      "ITA-007",
+      "ITA-006"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "ita_alpine_wall",
+     "days": 0
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "ita_army_reform",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_alpine_wall"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "ita_fast_divisions",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_army_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 250
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "ita_big_ships",
+   "x": 8,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "ITA-002",
+      "ITA-004"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "ita_naval_bases",
+   "x": 8,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "ita_big_ships"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 2,
+     "states": [
+      "ITA-004",
+      "ITA-003"
+     ]
+    },
+    {
+     "type": "convoys",
+     "amount": 15
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "ita_air_arm",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 80
+    }
+   ],
+   "ai": 27
+  },
+  {
+   "id": "ita_torpedo_bombers",
+   "x": 9,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_air_arm"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 60
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "ita_supreme_command",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_army_reform"
+    ],
+    [
+     "ita_naval_bases",
+     "ita_torpedo_bombers"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "ita_supreme_command",
+     "days": 0
+    }
+   ],
+   "ai": 25
+  }
+ ]
+}

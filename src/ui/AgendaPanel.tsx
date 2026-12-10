@@ -83,6 +83,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
       case 'resource': return [at('effect.resource', { sign: sign(e.amount), n: Math.abs(e.amount), resource: at(`resource.${e.resource}`), where: where(e) })];
       case 'equipment': return [at('effect.equipment', { n: e.amount, equipment: at(`equipment.${e.equipment}`) })];
       case 'convoys': return [at('effect.convoys', { n: e.amount })];
+      case 'stability': case 'warSupport': return [at(`effect.${e.type}`, { sign: sign(e.milli), n: Math.abs(e.milli) / 10 })];
       case 'condition': {
         const length = e.days > 0 ? at('agenda.days', { n: e.days }) : at('agenda.permanent');
         return [`${at('effect.condition', { name: at(`condition.${e.condition}`), length })}: ${list(describeModifiers(book.conditions[e.condition] ?? {}))}`];

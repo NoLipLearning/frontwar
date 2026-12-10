@@ -4,7 +4,12 @@
   "DEU": "DEU",
   "FRA": "FRA",
   "POL": "POL",
-  "SUN": "SUN"
+  "SUN": "SUN",
+  "GBR": "GBR",
+  "USA": "USA",
+  "JPN": "JPN",
+  "CHN": "CHN",
+  "ITA": "ITA"
  },
  "conditions": {
   "deu_rearming": {
@@ -108,6 +113,160 @@
   "sun_great_patriotic": {
    "productionOutputMilli": 150,
    "civilianNeedsMilli": -60,
+   "defenceMilli": 50
+  },
+  "gbr_shadow_scheme": {
+   "productionOutputMilli": 75
+  },
+  "gbr_national_grid": {
+   "constructionSpeedMilli": 100
+  },
+  "gbr_total_effort": {
+   "productionOutputMilli": 150,
+   "civilianNeedsMilli": -60
+  },
+  "gbr_home_front": {
+   "civilianNeedsMilli": -40,
+   "constructionSpeedMilli": 50
+  },
+  "gbr_air_defence": {
+   "defenceMilli": 75
+  },
+  "gbr_field_force": {
+   "attackMilli": 50
+  },
+  "gbr_home_guard": {
+   "defenceMilli": 100
+  },
+  "gbr_peace_dividend": {
+   "constructionSpeedMilli": 75
+  },
+  "gbr_early_rearmament": {
+   "productionOutputMilli": 50
+  },
+  "gbr_coalition": {
+   "dailyMandateMilli": 300
+  },
+  "gbr_defiance": {
+   "defenceMilli": 75
+  },
+  "usa_cheap_power": {
+   "constructionSpeedMilli": 100
+  },
+  "usa_war_production": {
+   "productionOutputMilli": 200,
+   "civilianNeedsMilli": -50
+  },
+  "usa_neutrality": {
+   "constructionSpeedMilli": 50
+  },
+  "usa_arsenal": {
+   "productionOutputMilli": 100
+  },
+  "usa_united": {
+   "attackMilli": 50,
+   "dailyMandateMilli": 300
+  },
+  "usa_mobile_army": {
+   "attackMilli": 75
+  },
+  "jpn_military_cabinet": {
+   "dailyMandateMilli": 250
+  },
+  "jpn_party_government": {
+   "constructionSpeedMilli": 75
+  },
+  "jpn_mobilised_economy": {
+   "productionOutputMilli": 100,
+   "civilianNeedsMilli": -30
+  },
+  "jpn_national_association": {
+   "dailyMandateMilli": 300
+  },
+  "jpn_total_war": {
+   "productionOutputMilli": 150,
+   "civilianNeedsMilli": -60
+  },
+  "jpn_northern_doctrine": {
+   "attackMilli": 50
+  },
+  "jpn_southern_doctrine": {
+   "attackMilli": 75
+  },
+  "jpn_veteran_army": {
+   "attackMilli": 50,
+   "defenceMilli": 50
+  },
+  "jpn_combines": {
+   "productionOutputMilli": 75
+  },
+  "jpn_first_strike": {
+   "attackMilli": 100
+  },
+  "chn_central_authority": {
+   "dailyMandateMilli": 250
+  },
+  "chn_united_front": {
+   "defenceMilli": 50
+  },
+  "chn_unified_command": {
+   "attackMilli": 50,
+   "defenceMilli": 50
+  },
+  "chn_guerrillas": {
+   "defenceMilli": 75
+  },
+  "chn_protracted_war": {
+   "defenceMilli": 100,
+   "productionOutputMilli": 50
+  },
+  "chn_sound_currency": {
+   "constructionSpeedMilli": 100
+  },
+  "chn_wartime_capital": {
+   "dailyMandateMilli": 200,
+   "defenceMilli": 50
+  },
+  "chn_trained_divisions": {
+   "attackMilli": 50
+  },
+  "chn_academy_officers": {
+   "defenceMilli": 50
+  },
+  "chn_volunteer_airmen": {
+   "defenceMilli": 50
+  },
+  "ita_parallel_war": {
+   "attackMilli": 75
+  },
+  "ita_autarky": {
+   "constructionSpeedMilli": 75,
+   "civilianNeedsMilli": 20
+  },
+  "ita_grain": {
+   "civilianNeedsMilli": -30
+  },
+  "ita_war_economy": {
+   "productionOutputMilli": 125,
+   "civilianNeedsMilli": -40
+  },
+  "ita_western_trade": {
+   "constructionSpeedMilli": 75
+  },
+  "ita_combat_experience": {
+   "attackMilli": 50
+  },
+  "ita_neutral_trade": {
+   "constructionSpeedMilli": 100
+  },
+  "ita_constitutional": {
+   "dailyMandateMilli": 200
+  },
+  "ita_alpine_wall": {
+   "defenceMilli": 50
+  },
+  "ita_supreme_command": {
+   "attackMilli": 50,
    "defenceMilli": 50
   },
   "gen_construction_effort": {

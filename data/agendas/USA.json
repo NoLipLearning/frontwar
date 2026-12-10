@@ -1,0 +1,676 @@
+{
+ "id": "USA",
+ "note": "FrontWar's own Agenda, written from the history of 1936 to 1941. Effects use the same units as the economy. Text lives in src/ui/lang.",
+ "goals": [
+  {
+   "id": "usa_public_works",
+   "x": 0,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 3,
+     "fallback": "lowest"
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "usa_recovery",
+   "x": 0,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "usa_public_works"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 3
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    }
+   ],
+   "ai": 33
+  },
+  {
+   "id": "usa_valley_dams",
+   "x": 1,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "usa_public_works"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "slots",
+     "count": 3,
+     "states": [
+      "USA-021",
+      "USA-025"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "usa_cheap_power",
+     "days": 0
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "usa_industrial_mobilisation",
+   "x": 0,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "usa_recovery"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 3
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "usa_synthetic_rubber",
+   "x": 1,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "usa_valley_dams"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "refinery",
+     "count": 2,
+     "states": [
+      "USA-020"
+     ]
+    }
+   ],
+   "ai": 25
+  },
+  {
+   "id": "usa_production_board",
+   "x": 0,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "usa_industrial_mobilisation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "usa_war_production",
+     "days": 0
+    }
+   ],
+   "ai": 70
+  },
+  {
+   "id": "usa_emergency_shipbuilding",
+   "x": 1,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "usa_industrial_mobilisation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 3,
+     "states": [
+      "USA-007",
+      "USA-031",
+      "USA-022"
+     ]
+    },
+    {
+     "type": "convoys",
+     "amount": 60
+    }
+   ],
+   "ai": 35
+  },
+  {
+   "id": "usa_neutrality_acts",
+   "x": 2,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "usa_quarantine"
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": -50
+    },
+    {
+     "type": "condition",
+     "condition": "usa_neutrality",
+     "days": 0
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "usa_quarantine",
+   "x": 4,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "usa_neutrality_acts"
+   ],
+   "effects": [
+    {
+     "type": "warSupport",
+     "milli": 100
+    },
+    {
+     "type": "stability",
+     "milli": -50
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "usa_early_preparedness",
+   "x": 4,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "usa_quarantine"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2000
+    }
+   ],
+   "ai": 5
+  },
+  {
+   "id": "usa_good_neighbour",
+   "x": 3,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "usa_neutrality_acts",
+     "usa_quarantine"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "usa_cash_and_carry",
+   "x": 2,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "usa_neutrality_acts"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 30
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "usa_peacetime_draft",
+   "x": 2,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "usa_cash_and_carry",
+     "usa_early_preparedness"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 6000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 300
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 42
+  },
+  {
+   "id": "usa_arsenal",
+   "x": 3,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "usa_cash_and_carry",
+     "usa_early_preparedness"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "usa_arsenal",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    },
+    {
+     "type": "endCondition",
+     "condition": "usa_neutrality"
+    }
+   ],
+   "ai": 45
+  },
+  {
+   "id": "usa_lend_lease",
+   "x": 3,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "usa_arsenal"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 100
+    },
+    {
+     "type": "convoys",
+     "amount": 40
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 44
+  },
+  {
+   "id": "usa_nation_at_war",
+   "x": 2,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "usa_peacetime_draft"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warSupport",
+     "milli": 300
+    },
+    {
+     "type": "endCondition",
+     "condition": "usa_neutrality"
+    },
+    {
+     "type": "condition",
+     "condition": "usa_united",
+     "days": 0
+    }
+   ],
+   "ai": 80
+  },
+  {
+   "id": "usa_naval_expansion",
+   "x": 5,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "USA-027",
+      "USA-007"
+     ]
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "usa_two_ocean_navy",
+   "x": 5,
+   "y": 1,
+   "days": 105,
+   "requires": [
+    [
+     "usa_naval_expansion"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 4,
+     "states": [
+      "USA-027",
+      "USA-007",
+      "USA-029",
+      "USA-005"
+     ]
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "usa_pacific_defences",
+   "x": 5,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "usa_two_ocean_navy"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 2,
+     "states": [
+      "USA-007",
+      "USA-005"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "radar",
+     "count": 1,
+     "states": [
+      "USA-007"
+     ]
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "usa_air_corps",
+   "x": 6,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 80
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "usa_heavy_bombers",
+   "x": 6,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "usa_air_corps"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 150
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "usa_air_armada",
+   "x": 6,
+   "y": 2,
+   "days": 105,
+   "requires": [
+    [
+     "usa_heavy_bombers"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 300
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 100
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "usa_army_plan",
+   "x": 7,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 300
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "usa_armoured_force",
+   "x": 7,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "usa_army_plan"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 400
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 500
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "usa_field_manoeuvres",
+   "x": 7,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "usa_armoured_force"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "usa_mobile_army",
+     "days": 0
+    }
+   ],
+   "ai": 25
+  }
+ ]
+}
