@@ -8,6 +8,7 @@
  * Settings (environment variables): PORT (default 8080).
  */
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,8 @@ interface Player extends PlayerInfo {
   at: number;
   /** Waiting for a snapshot: receives nothing else until it arrives. */
   loading: boolean;
+  /** Secret that lets this player take back their place after a dropped connection. */
+  token: string;
 }
 
 interface Room {
@@ -44,6 +47,13 @@ interface Room {
   held: { from: number; message: ClientMessage }[];
   /** Fingerprints by hour: the host's, and other players' waiting for the host's. */
   checks: Map<number, Map<number, Record<string, string>>>;
+  /** Game version and rules fingerprint of whoever opened the room ('' when not given). */
+  game: string;
+  rules: string;
+  /** '' for an open room. */
+  password: string;
+  /** Players the clock is being held for, as last told to everyone. */
+  waiting: number[];
 }
 
 export interface RelayOptions {
@@ -86,6 +96,12 @@ function serveStatic(dir: string | undefined, req: IncomingMessage, res: ServerR
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(dir, 'index.html');
   res.writeHead(200, { 'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
+}
+
+/** Compares secrets without giving away how much of a guess was right. */
+function same(a: string, b: string): boolean {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }
 
 function roomCode(rooms: Map<string, Room>): string {
@@ -177,6 +193,12 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
     }
   };
 
+  const setWaiting = (room: Room, ids: number[]) => {
+    if (ids.join() === room.waiting.join()) return;
+    room.waiting = ids;
+    broadcast(room, { type: 'waiting', players: ids });
+  };
+
   const tick = () => {
     for (const room of rooms.values()) {
       if (!room.started || room.syncing || room.speed === 0) continue;
@@ -191,9 +213,11 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
       if (until > room.until) {
         room.until = until;
         broadcast(room, { type: 'go', until });
+        setWaiting(room, []);
       } else {
         // Waiting for a slow player: do not bank time while waiting.
         room.carry = 0;
+        setWaiting(room, players.filter((p) => p.at === slowest).map((p) => p.id).sort((a, b) => a - b));
       }
       // Forget fingerprints nobody will match any more.
       for (const hour of room.checks.keys()) if (hour < slowest - CHECK_EVERY_HOURS * 4) room.checks.delete(hour);
@@ -204,35 +228,36 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
   const handle = (socket: WebSocket, state: { player?: Player; room?: Room }, message: ClientMessage) => {
     if (message.type === 'hello') {
       if (state.player) return;
-      if (message.version !== NET_VERSION) {
-        socket.send(JSON.stringify({ type: 'error', message: 'Your game is a different version from the server. Reload the page.' } satisfies ServerMessage));
+      const refuse = (text: string) => {
+        socket.send(JSON.stringify({ type: 'error', message: text } satisfies ServerMessage));
         socket.close();
-        return;
-      }
+      };
+      if (message.version !== NET_VERSION) return refuse('Your game is a different version from the server. Reload the page.');
       const name = String(message.name ?? '').trim().slice(0, 24) || 'Player';
+      const game = String(message.game ?? '').slice(0, 40);
+      const rules = String(message.rules ?? '').slice(0, 40);
+      const password = String(message.password ?? '').slice(0, 60);
+      const token = String(message.token ?? '').slice(0, 64);
       let room: Room | undefined;
       if (message.room) {
-        room = rooms.get(message.room.toUpperCase());
-        if (!room) {
-          socket.send(JSON.stringify({ type: 'error', message: `No game with the code ${message.room}` } satisfies ServerMessage));
-          socket.close();
-          return;
-        }
+        room = rooms.get(String(message.room).toUpperCase());
+        if (!room) return refuse(`No game with the code ${message.room}`);
+        const returning = token !== '' && [...room.players.values()].some((p) => p.socket === null && same(p.token, token));
+        if (room.password && !returning && !same(room.password, password)) return refuse(password ? 'Wrong password for this game' : 'This game needs a password: ask the host for it');
+        if (room.game && game !== room.game) return refuse(`The host plays version ${room.game} and you have ${game || 'an unknown version'}. Everyone needs the same version: reload the page, or ask the host which to use.`);
+        if (room.rules && rules !== room.rules) return refuse('Your game has different rules from the host\'s (another version or a mod). Everyone needs the same game, or it would fall out of step.');
       } else {
         const code = roomCode(rooms);
-        room = { code, players: new Map(), host: 0, started: false, speed: 0, lastSpeed: 3, until: 0, carry: 0, seq: 0, syncing: null, held: [], checks: new Map() };
+        room = { code, players: new Map(), host: 0, started: false, speed: 0, lastSpeed: 3, until: 0, carry: 0, seq: 0, syncing: null, held: [], checks: new Map(), game, rules, password, waiting: [] };
         rooms.set(code, room);
       }
-      // Someone coming back under the same name takes their old place and country.
-      let player = [...room.players.values()].find((p) => p.socket === null && p.name === name);
+      // Someone coming back takes their old place and country: by their secret, or else by name.
+      let player = (token ? [...room.players.values()].find((p) => p.socket === null && same(p.token, token)) : undefined)
+        ?? [...room.players.values()].find((p) => p.socket === null && p.name === name);
       if (player) player.socket = socket;
       else {
-        if ([...room.players.values()].some((p) => p.name === name)) {
-          socket.send(JSON.stringify({ type: 'error', message: `Someone called ${name} is already in this game` } satisfies ServerMessage));
-          socket.close();
-          return;
-        }
-        player = { id: nextPlayerId++, name, country: '', connected: true, socket, at: room.until, loading: false };
+        if ([...room.players.values()].some((p) => p.name === name)) return refuse(`Someone called ${name} is already in this game`);
+        player = { id: nextPlayerId++, name, country: '', connected: true, socket, at: room.until, loading: false, token: randomBytes(18).toString('base64url') };
         room.players.set(player.id, player);
       }
       if (room.host === 0) room.host = player.id;
@@ -240,7 +265,7 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
       state.player = player;
       state.room = room;
       log(`room ${room.code}: ${name} joined`);
-      send(player, { type: 'welcome', you: player.id, room: room.code });
+      send(player, { type: 'welcome', you: player.id, room: room.code, token: player.token, locked: room.password !== '' });
       if (room.started) {
         player.loading = true;
         player.at = room.until;

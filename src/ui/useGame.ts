@@ -33,7 +33,17 @@ import {
   type WorldMap,
 } from '../sim';
 
-import { SAVE_STAMP } from '../game/version';
+import { GAME_VERSION, RULES_FINGERPRINT, SAVE_STAMP } from '../game/version';
+
+/** Secrets the multiplayer server gave this browser, by room code, to take back a place after a drop. */
+const TOKENS_KEY = 'frontwar.netTokens';
+function readTokens(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(TOKENS_KEY) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
 import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
 
@@ -146,7 +156,7 @@ export function useGame() {
   }, []);
 
   /** Opens a multiplayer room (no code) or joins a friend's (with their code). */
-  const connect = useCallback((url: string, name: string, room?: string) => {
+  const connect = useCallback((url: string, name: string, room?: string, password?: string) => {
     netRef.current?.close();
     setSpeed(0);
     netRef.current = new NetClient(url, name, room, {
@@ -158,6 +168,20 @@ export function useGame() {
         return session;
       },
       onChange: redraw,
+    }, undefined, {
+      game: GAME_VERSION,
+      rules: RULES_FINGERPRINT,
+      password: password || undefined,
+      token: room ? readTokens()[room.toUpperCase()] : undefined,
+      onToken: (code, token) => {
+        // Kept in this browser so a reload or a dropped line gets the same place back.
+        try {
+          const kept = Object.entries(readTokens()).filter(([c]) => c !== code).slice(-19);
+          localStorage.setItem(TOKENS_KEY, JSON.stringify(Object.fromEntries([...kept, [code, token]])));
+        } catch {
+          // Storage refused: returning works by name instead.
+        }
+      },
     });
     redraw();
   }, []);

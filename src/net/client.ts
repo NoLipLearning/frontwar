@@ -16,6 +16,24 @@ export interface NetHooks {
   onChange(): void;
 }
 
+/** What a player brings to the door besides a name and room code. */
+export interface NetDoor {
+  /** Game version and rules fingerprint: a room only takes players with the same as its opener. */
+  game?: string;
+  rules?: string;
+  /** The room's password: set it when opening a room, give it when joining one. */
+  password?: string;
+  /** The secret from an earlier connection to this room, to take back that place. */
+  token?: string;
+  /** Called with the secret the server gives, to keep for a later return. */
+  onToken?: (room: string, token: string) => void;
+}
+
+/** Tries after a dropped connection, and the wait before each, in milliseconds. */
+const RECONNECT_WAITS = [1000, 2000, 4000, 8000, 15000];
+/** Fingerprints kept for an out-of-sync report. */
+const CHECKS_KEPT = 8;
+
 export interface DesyncReport {
   hour: number;
   players: number[];
@@ -39,7 +57,13 @@ type SocketConstructor = new (url: string) => SocketLike;
  * the local session at the hour the server gave them. Works in the browser and in Node.
  */
 export class NetClient {
-  status: 'connecting' | 'lobby' | 'playing' | 'closed' = 'connecting';
+  status: 'connecting' | 'lobby' | 'playing' | 'reconnecting' | 'closed' = 'connecting';
+  /** The room has a password. */
+  locked = false;
+  /** Players the clock is waiting for. */
+  waitingFor: number[] = [];
+  /** When this machine fell out of step: a file to send with a bug report. */
+  desyncBundle: string | null = null;
   you = -1;
   room = '';
   host = -1;
@@ -52,22 +76,51 @@ export class NetClient {
   lastDesync: DesyncReport | null = null;
   chat: { from: number; text: string }[] = [];
   error = '';
-  private socket: SocketLike;
+  private socket!: SocketLike;
   private timer: ReturnType<typeof setInterval> | null = null;
   private reportedHour = -1;
+  private Ctor: SocketConstructor;
+  private token: string;
+  private leaving = false;
+  private tries = 0;
+  private sentChecks = new Map<number, Record<string, string>>();
 
-  constructor(url: string, readonly name: string, room: string | undefined, private hooks: NetHooks, Socket?: SocketConstructor) {
-    const Ctor = Socket ?? (globalThis as unknown as { WebSocket: SocketConstructor }).WebSocket;
-    this.socket = new Ctor(url);
-    this.socket.onopen = () => this.send({ type: 'hello', version: NET_VERSION, name, room: room || undefined });
-    this.socket.onmessage = (ev) => this.receive(JSON.parse(String(ev.data)) as ServerMessage);
-    this.socket.onclose = () => {
-      this.status = 'closed';
+  constructor(private url: string, readonly name: string, room: string | undefined, private hooks: NetHooks, Socket?: SocketConstructor, private door: NetDoor = {}) {
+    this.Ctor = Socket ?? (globalThis as unknown as { WebSocket: SocketConstructor }).WebSocket;
+    this.room = room ?? '';
+    this.token = door.token ?? '';
+    this.open();
+  }
+
+  private open(): void {
+    const socket = new this.Ctor(this.url);
+    this.socket = socket;
+    // An error before the welcome is a refusal at the door (wrong password, other version): final.
+    let refused = false, welcomed = false;
+    socket.onopen = () => {
+      const { game, rules, password } = this.door;
+      this.send({ type: 'hello', version: NET_VERSION, name: this.name, room: this.room || undefined, game, rules, password, token: this.token || undefined });
+    };
+    socket.onmessage = (ev) => {
+      const message = JSON.parse(String(ev.data)) as ServerMessage;
+      if (message.type === 'welcome') welcomed = true;
+      if (message.type === 'error' && !welcomed) refused = true;
+      this.receive(message);
+    };
+    socket.onclose = () => {
+      if (socket !== this.socket) return;
       this.stopLoop();
+      // A connection that drops is tried again a few times with this player's secret.
+      if (!this.leaving && !refused && this.token !== '' && this.room !== '' && this.tries < RECONNECT_WAITS.length) {
+        this.status = 'reconnecting';
+        setTimeout(() => { if (!this.leaving) this.open(); }, RECONNECT_WAITS[this.tries++]);
+      } else {
+        this.status = 'closed';
+      }
       this.hooks.onChange();
     };
-    this.socket.onerror = () => {
-      if (!this.error) this.error = 'Could not reach the multiplayer server';
+    socket.onerror = () => {
+      if (!this.error && this.status !== 'reconnecting') this.error = 'Could not reach the multiplayer server';
     };
   }
 
@@ -116,7 +169,13 @@ export class NetClient {
   }
 
   close(): void {
+    this.leaving = true;
     this.stopLoop();
+    this.socket.close();
+  }
+
+  /** Test only: drops the connection as a bad network would, without leaving the game. */
+  dropConnection(): void {
     this.socket.close();
   }
 
@@ -132,7 +191,12 @@ export class NetClient {
       session.advance(1);
       ran += 1;
       const hour = session.state.hour;
-      if (hour % CHECK_EVERY_HOURS === 0) this.send({ type: 'check', hour, parts: fingerprintParts(session.state) });
+      if (hour % CHECK_EVERY_HOURS === 0) {
+        const parts = fingerprintParts(session.state);
+        this.sentChecks.set(hour, parts);
+        for (const old of this.sentChecks.keys()) if (this.sentChecks.size > CHECKS_KEPT) this.sentChecks.delete(old);
+        this.send({ type: 'check', hour, parts });
+      }
     }
     if (session.state.hour !== this.reportedHour) {
       this.reportedHour = session.state.hour;
@@ -160,7 +224,15 @@ export class NetClient {
       case 'welcome':
         this.you = message.you;
         this.room = message.room;
-        this.status = 'lobby';
+        this.token = message.token;
+        this.locked = message.locked;
+        this.tries = 0;
+        this.error = '';
+        this.status = this.started ? 'reconnecting' : 'lobby';
+        this.door.onToken?.(message.room, message.token);
+        break;
+      case 'waiting':
+        this.waitingFor = message.players;
         break;
       case 'lobby':
         this.host = message.host;
@@ -196,6 +268,19 @@ export class NetClient {
         break;
       case 'desync':
         this.lastDesync = { hour: message.hour, players: message.players, parts: message.parts };
+        if (message.players.includes(this.you) && this.session) {
+          // Kept before the host's game replaces this one: what this machine had, for a bug report.
+          this.desyncBundle = JSON.stringify({
+            what: 'FrontWar out-of-step report',
+            room: this.room,
+            game: this.door.game ?? '',
+            rules: this.door.rules ?? '',
+            hour: message.hour,
+            partsThatDiffer: message.parts,
+            myFingerprints: this.sentChecks.get(message.hour) ?? null,
+            save: saveGame(this.session.state),
+          });
+        }
         break;
       case 'chat':
         this.chat = [...this.chat, { from: message.from, text: message.text }].slice(-CHAT_LINES);

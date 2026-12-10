@@ -36,13 +36,28 @@ room code. Pick your country, and when everyone is in, click **Start the game**.
 saved game together, click **Load** before you start.
 
 Friends open the host's address, click **Multiplayer**, type the room code and click **Join**,
-then pick a country. Someone who joins late, or whose connection drops, can join again with the
-same name and gets their country back; while they are away the computer plays it.
+then pick a country. A friend can join a game that is already running and take over any country
+the computer is playing; whoever leaves hands their country back to the computer.
+
+- **Password:** type one before **Host a game** and friends must type the same one to join. Leave it
+  empty for an open room.
+- **Same game for everyone:** the room only lets in players with the same game version and the same
+  rules as the host, and says which version to get. A different version would make the games drift apart.
+- **Dropped connection:** the game tries to get back in by itself, five times over about half a
+  minute, to the same place and country. A reload of the page in the same browser also gets the same
+  place back. While someone is away the computer plays their country.
+- **A slow player:** the game slows to the slowest computer, and the Multiplayer panel says who it is waiting for.
+- **Out of step:** if one computer's game ever differs from the host's, it is replaced with the host's
+  automatically, and that player can download a report of it to send with a bug report.
 
 The host's address must be reachable by friends:
 - on the same home network, use the host computer's local address, for example http://192.168.1.20:8080;
-- over the internet, run a free tunnel such as `cloudflared tunnel --url http://localhost:8080` and
-  share the https address it prints. No account is needed for a quick tunnel.
+- over the internet, the simplest is a free Cloudflare quick tunnel: install `cloudflared`, run
+  `cloudflared tunnel --url http://localhost:8080` and share the https address it prints. No account
+  is needed. The address changes every time, it is meant for playing rather than running all the
+  time, and it takes at most 200 requests at once, which is plenty for a group of friends. Set a
+  room password, because anyone with the address and code could otherwise join;
+- with an account, Tailscale Funnel (`tailscale funnel 8080`) or a router port forward to 8080 also work.
 
 How it works (for the curious): every computer runs the whole game; only orders travel over the
 network. The server is the clock: it gives every order an exact game hour, keeps everyone at the
