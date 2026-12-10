@@ -1,4 +1,5 @@
 import { EventsPanel } from './EventsPanel';
+import { atWarAtAll } from '../sim';
 import { useEffect, useRef, useState } from 'react';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
@@ -457,6 +458,10 @@ export function App() {
     setLoaded(data);
     game.setWorld(data.world);
   };
+
+  // The music follows the game: war while the player fights, tension while the world is alarmed, else peace.
+  const mood = game.state.countries[player] && atWarAtAll(game.state, player) ? 'war' : (game.state.diplomacy?.alarmMilli ?? 0) >= 500 ? 'tension' : 'peace';
+  useEffect(() => sound.setMood(mood), [mood]);
 
   /** Shows a province: selects it and centres the map on it. */
   const showPlace = (province: number) => {
