@@ -275,6 +275,16 @@
     {
      "type": "convoys",
      "amount": 20
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "MEX"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "BRA"
     }
    ],
    "ai": 20
@@ -410,6 +420,18 @@
     {
      "type": "warSupport",
      "milli": 100
+    },
+    {
+     "type": "give",
+     "to": "GBR",
+     "equipment": "infantry_kit",
+     "amount": 500
+    },
+    {
+     "type": "give",
+     "to": "GBR",
+     "equipment": "fighter",
+     "amount": 100
     }
    ],
    "ai": 44

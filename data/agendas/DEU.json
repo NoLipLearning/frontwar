@@ -316,6 +316,10 @@
     {
      "type": "mandate",
      "amount": 50
+    },
+    {
+     "type": "alarm",
+     "milli": 30
     }
    ],
    "ai": 40
@@ -351,8 +355,12 @@
    ],
    "effects": [
     {
-     "type": "annex",
-     "country": "AUT"
+     "type": "demand",
+     "from": "@",
+     "states": [
+      "AUT-001",
+      "AUT-002"
+     ]
     }
    ],
    "ai": 70
@@ -389,7 +397,8 @@
    ],
    "effects": [
     {
-     "type": "takeStates",
+     "type": "demand",
+     "from": "@",
      "states": [
       "CSK-001",
       "CSK-002"
@@ -427,7 +436,8 @@
    ],
    "effects": [
     {
-     "type": "takeStates",
+     "type": "demand",
+     "from": "@",
      "states": [
       "LTU-002"
      ]
@@ -470,6 +480,16 @@
     {
      "type": "convoys",
      "amount": 30
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "FRA"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "POL"
     }
    ],
    "ai": 1

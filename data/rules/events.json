@@ -327,7 +327,13 @@
       "options": [
         {
           "id": "sign",
-          "effects": []
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
         },
         {
           "id": "refuse",
@@ -767,6 +773,12 @@
           "id": "attack",
           "effects": [
             {
+              "type": "breakTreaty",
+              "a": "@",
+              "b": "SUN",
+              "paid": true
+            },
+            {
               "type": "war",
               "attacker": "@",
               "target": "SUN"
@@ -853,6 +865,3341 @@
         },
         {
           "id": "hold",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "february_26",
+      "country": "JPN",
+      "date": "1936-02-26",
+      "options": [
+        {
+          "id": "crush",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            },
+            {
+              "type": "popularity",
+              "ideology": "authoritarian",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "yield",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 150
+            },
+            {
+              "type": "warSupport",
+              "milli": 100
+            },
+            {
+              "type": "condition",
+              "condition": "jpn_young_officers",
+              "days": 730
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "popular_front",
+      "country": "FRA",
+      "date": "1936-06-04",
+      "ideology": [
+        "democratic"
+      ],
+      "options": [
+        {
+          "id": "reforms",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            },
+            {
+              "type": "popularity",
+              "ideology": "communist",
+              "milli": 20
+            },
+            {
+              "type": "condition",
+              "condition": "fra_forty_hours",
+              "days": 730
+            }
+          ]
+        },
+        {
+          "id": "old_hours",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -80
+            },
+            {
+              "type": "popularity",
+              "ideology": "communist",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "montreux",
+      "country": "TUR",
+      "date": "1936-07-20",
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 30
+            },
+            {
+              "type": "condition",
+              "condition": "tur_straits",
+              "days": 0
+            }
+          ]
+        },
+        {
+          "id": "seize",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "alarm",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "spain_aid_deu",
+      "country": "DEU",
+      "date": "1936-07-25",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "aid",
+          "effects": [
+            {
+              "type": "give",
+              "to": "ESP_R",
+              "equipment": "fighter",
+              "amount": 30
+            },
+            {
+              "type": "give",
+              "to": "ESP_R",
+              "equipment": "infantry_kit",
+              "amount": 200
+            },
+            {
+              "type": "condition",
+              "condition": "deu_spanish_lessons",
+              "days": 1095
+            },
+            {
+              "type": "alarm",
+              "milli": 20
+            }
+          ]
+        },
+        {
+          "id": "stay_out",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "spain_aid_ita",
+      "country": "ITA",
+      "date": "1936-07-28",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "aid",
+          "effects": [
+            {
+              "type": "give",
+              "to": "ESP_R",
+              "equipment": "infantry_kit",
+              "amount": 400
+            },
+            {
+              "type": "give",
+              "to": "ESP_R",
+              "equipment": "artillery",
+              "amount": 60
+            },
+            {
+              "type": "manpower",
+              "amount": -40000
+            },
+            {
+              "type": "condition",
+              "condition": "ita_spanish_burden",
+              "days": 1095
+            },
+            {
+              "type": "warSupport",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "stay_out",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "spain_aid_sun",
+      "country": "SUN",
+      "date": "1936-10-01",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "aid",
+          "effects": [
+            {
+              "type": "give",
+              "to": "ESP",
+              "equipment": "light_tank",
+              "amount": 50
+            },
+            {
+              "type": "give",
+              "to": "ESP",
+              "equipment": "fighter",
+              "amount": 40
+            },
+            {
+              "type": "condition",
+              "condition": "sun_spanish_advisers",
+              "days": 1095
+            },
+            {
+              "type": "alarm",
+              "milli": 10
+            }
+          ]
+        },
+        {
+          "id": "stay_out",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "non_intervention",
+      "country": "GBR",
+      "date": "1936-09-09",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "keep_out",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "arm_republic",
+          "effects": [
+            {
+              "type": "give",
+              "to": "ESP",
+              "equipment": "infantry_kit",
+              "amount": 300
+            },
+            {
+              "type": "alarm",
+              "milli": 30
+            },
+            {
+              "type": "stability",
+              "milli": -30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "international_brigades",
+      "country": "ESP",
+      "date": "1936-10-22",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "welcome",
+          "effects": [
+            {
+              "type": "manpower",
+              "amount": 35000
+            },
+            {
+              "type": "popularity",
+              "ideology": "communist",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "spanish_gold",
+      "country": "ESP",
+      "date": "1936-10-25",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "ship",
+          "effects": [
+            {
+              "type": "equipment",
+              "equipment": "infantry_kit",
+              "amount": 600
+            },
+            {
+              "type": "equipment",
+              "equipment": "artillery",
+              "amount": 80
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            },
+            {
+              "type": "popularity",
+              "ideology": "communist",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "keep",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "no_pasaran",
+      "country": "ESP",
+      "date": "1936-11-07",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "hold",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 100
+            },
+            {
+              "type": "condition",
+              "condition": "esp_no_pasaran",
+              "days": 365
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "franco_unity",
+      "country": "ESP_R",
+      "date": "1937-04-19",
+      "options": [
+        {
+          "id": "unite",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 100
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 100
+            }
+          ]
+        },
+        {
+          "id": "coalition",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "egypt_treaty",
+      "country": "EGY",
+      "date": "1936-08-26",
+      "exists": [
+        "GBR"
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "guarantee",
+              "by": "GBR",
+              "of": "@"
+            },
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 30
+            },
+            {
+              "type": "stability",
+              "milli": -30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "metaxas",
+      "country": "GRC",
+      "date": "1936-08-04",
+      "options": [
+        {
+          "id": "regime",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "authoritarian",
+              "milli": 250
+            },
+            {
+              "type": "stability",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "parliament",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "rome_berlin",
+      "country": "ITA",
+      "date": "1936-10-25",
+      "exists": [
+        "DEU"
+      ],
+      "options": [
+        {
+          "id": "agree",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": 30
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 20
+            },
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "free_hand",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "anti_comintern",
+      "country": "JPN",
+      "date": "1936-11-25",
+      "exists": [
+        "DEU"
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": 20
+            },
+            {
+              "type": "warSupport",
+              "milli": 30
+            },
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "decline",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "belgian_neutrality",
+      "country": "BEL",
+      "date": "1936-10-14",
+      "options": [
+        {
+          "id": "neutral",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "france",
+          "effects": [
+            {
+              "type": "guarantee",
+              "by": "FRA",
+              "of": "@"
+            },
+            {
+              "type": "alarm",
+              "milli": 10
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "four_year_plan",
+      "country": "DEU",
+      "date": "1936-09-09",
+      "options": [
+        {
+          "id": "plan",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "deu_four_year_plan",
+              "days": 1460
+            },
+            {
+              "type": "alarm",
+              "milli": 20
+            }
+          ]
+        },
+        {
+          "id": "markets",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "fra_devaluation",
+      "country": "FRA",
+      "date": "1936-09-26",
+      "options": [
+        {
+          "id": "devalue",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "fra_devaluation",
+              "days": 730
+            },
+            {
+              "type": "stability",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "xian_incident",
+      "country": "CHN",
+      "date": "1936-12-12",
+      "options": [
+        {
+          "id": "front",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 100
+            },
+            {
+              "type": "warSupport",
+              "milli": 100
+            },
+            {
+              "type": "popularity",
+              "ideology": "communist",
+              "milli": 50
+            },
+            {
+              "type": "condition",
+              "condition": "chn_united_front",
+              "days": 1460
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "abdication",
+      "country": "GBR",
+      "date": "1936-12-10",
+      "options": [
+        {
+          "id": "accept",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "king",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -120
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "stalin_constitution",
+      "country": "SUN",
+      "date": "1936-12-05",
+      "options": [
+        {
+          "id": "adopt",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "shelve",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "great_purge",
+      "country": "SUN",
+      "date": "1937-06-11",
+      "options": [
+        {
+          "id": "purge",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            },
+            {
+              "type": "condition",
+              "condition": "sun_purged_command",
+              "days": 1095
+            },
+            {
+              "type": "command",
+              "amountMilli": -30000
+            }
+          ]
+        },
+        {
+          "id": "spare",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "stojadinovic_italy",
+      "country": "YUG",
+      "date": "1937-03-25",
+      "exists": [
+        "ITA"
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "ITA"
+            },
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "stakhanov",
+      "country": "SUN",
+      "date": "1937-01-15",
+      "options": [
+        {
+          "id": "movement",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "sun_stakhanov",
+              "days": 730
+            },
+            {
+              "type": "stability",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "steady",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "sino_soviet",
+      "country": "SUN",
+      "date": "1937-08-21",
+      "exists": [
+        "CHN",
+        "JPN"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "CHN"
+            },
+            {
+              "type": "give",
+              "to": "CHN",
+              "equipment": "fighter",
+              "amount": 60
+            },
+            {
+              "type": "give",
+              "to": "CHN",
+              "equipment": "artillery",
+              "amount": 100
+            },
+            {
+              "type": "alarm",
+              "milli": 10
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "quarantine",
+      "country": "USA",
+      "date": "1937-10-05",
+      "options": [
+        {
+          "id": "speech",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 30
+            },
+            {
+              "type": "popularity",
+              "ideology": "democratic",
+              "milli": 20
+            }
+          ]
+        },
+        {
+          "id": "silent",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "usa_neutrality_acts",
+              "days": 1095
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "panay",
+      "country": "USA",
+      "date": "1937-12-12",
+      "exists": [
+        "JPN"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "apology",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "protest",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "alarm",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "italy_league",
+      "country": "ITA",
+      "date": "1937-12-11",
+      "options": [
+        {
+          "id": "leave",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": 30
+            },
+            {
+              "type": "stability",
+              "milli": 20
+            }
+          ]
+        },
+        {
+          "id": "stay",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "chinese_capital",
+      "country": "CHN",
+      "date": "1937-12-13",
+      "exists": [
+        "JPN"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "inland",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "chn_inland_capital",
+              "days": 1460
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "terms",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": -150
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "saudi_oil",
+      "country": "SAU",
+      "date": "1938-03-03",
+      "options": [
+        {
+          "id": "concession",
+          "effects": [
+            {
+              "type": "resource",
+              "resource": "oil",
+              "amount": 2000,
+              "state": "SAU-003"
+            },
+            {
+              "type": "stability",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "mexican_oil",
+      "country": "MEX",
+      "date": "1938-03-18",
+      "options": [
+        {
+          "id": "expropriate",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 100
+            },
+            {
+              "type": "resource",
+              "resource": "oil",
+              "amount": 1500
+            },
+            {
+              "type": "alarm",
+              "milli": 10
+            }
+          ]
+        },
+        {
+          "id": "negotiate",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "gyor_programme",
+      "country": "HUN",
+      "date": "1938-03-05",
+      "options": [
+        {
+          "id": "rearm",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "hun_gyor_programme",
+              "days": 1460
+            },
+            {
+              "type": "alarm",
+              "milli": 10
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "polish_ultimatum",
+      "country": "LTU",
+      "date": "1938-03-17",
+      "exists": [
+        "POL"
+      ],
+      "atPeace": [
+        [
+          "LTU",
+          "POL"
+        ]
+      ],
+      "options": [
+        {
+          "id": "accept",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -30
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "POL",
+              "target": "@",
+              "limited": true
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "easter_agreement",
+      "country": "GBR",
+      "date": "1938-04-16",
+      "exists": [
+        "ITA"
+      ],
+      "atPeace": [
+        [
+          "GBR",
+          "ITA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "ITA"
+            },
+            {
+              "type": "alarm",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "khasan",
+      "country": "JPN",
+      "date": "1938-07-29",
+      "exists": [
+        "SUN"
+      ],
+      "atPeace": [
+        [
+          "JPN",
+          "SUN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "probe",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "jpn_border_lessons",
+              "days": 365
+            },
+            {
+              "type": "warSupport",
+              "milli": -30
+            }
+          ]
+        },
+        {
+          "id": "pull_back",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "peace_for_our_time",
+      "country": "GBR",
+      "date": "1938-09-30",
+      "exists": [
+        "DEU"
+      ],
+      "after": [
+        "munich:accept"
+      ],
+      "options": [
+        {
+          "id": "peace",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            },
+            {
+              "type": "warSupport",
+              "milli": -50
+            },
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            },
+            {
+              "type": "condition",
+              "condition": "gbr_peace_hopes",
+              "days": 365
+            }
+          ]
+        },
+        {
+          "id": "rearm",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "gbr_rearmament",
+              "days": 1095
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "franco_german",
+      "country": "FRA",
+      "date": "1938-12-06",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "FRA"
+        ]
+      ],
+      "after": [
+        "munich:accept"
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "first_vienna_award",
+      "country": "CSK",
+      "date": "1938-11-02",
+      "exists": [
+        "HUN"
+      ],
+      "owns": [
+        "CSK-003"
+      ],
+      "after": [
+        "munich:accept"
+      ],
+      "options": [
+        {
+          "id": "accept",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "CSK-003"
+              ],
+              "to": "HUN"
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "warGoal",
+              "by": "HUN",
+              "on": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "ataturk",
+      "country": "TUR",
+      "date": "1938-11-10",
+      "options": [
+        {
+          "id": "inonu",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -20
+            },
+            {
+              "type": "condition",
+              "condition": "tur_neutral",
+              "days": 0
+            }
+          ]
+        },
+        {
+          "id": "army",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -80
+            },
+            {
+              "type": "popularity",
+              "ideology": "authoritarian",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "carol_dictatorship",
+      "country": "ROU",
+      "date": "1938-02-10",
+      "options": [
+        {
+          "id": "king",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "authoritarian",
+              "milli": 250
+            },
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "parties",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 100
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "ruthenia",
+      "country": "DEU",
+      "date": "1939-03-16",
+      "exists": [
+        "HUN"
+      ],
+      "after": [
+        "prague:submit"
+      ],
+      "ownedBy": [
+        [
+          "CSK-004",
+          "DEU"
+        ]
+      ],
+      "options": [
+        {
+          "id": "give",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "CSK-004"
+              ],
+              "to": "HUN"
+            }
+          ]
+        },
+        {
+          "id": "keep",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "pact_of_steel",
+      "country": "ITA",
+      "date": "1939-05-22",
+      "exists": [
+        "DEU"
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "guarantee",
+              "by": "@",
+              "of": "DEU"
+            },
+            {
+              "type": "alarm",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "free",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "nomonhan",
+      "country": "JPN",
+      "date": "1939-05-11",
+      "exists": [
+        "MNG"
+      ],
+      "options": [
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "jpn_border_lessons",
+              "days": 730
+            },
+            {
+              "type": "warSupport",
+              "milli": -50
+            }
+          ]
+        },
+        {
+          "id": "line",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "hatay",
+      "country": "FRA",
+      "date": "1939-06-23",
+      "exists": [
+        "TUR"
+      ],
+      "ownedBy": [
+        [
+          "SYR-001",
+          "SYR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "cede",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "SYR-001"
+              ],
+              "to": "TUR",
+              "from": "SYR"
+            },
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "TUR"
+            }
+          ]
+        },
+        {
+          "id": "keep",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": 10
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "ireland_neutral",
+      "country": "IRL",
+      "date": "1939-09-02",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "neutral",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "GBR"
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "south_africa_war",
+      "country": "ZAF",
+      "date": "1939-09-04",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "smuts",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "hertzog",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "canada_war",
+      "country": "CAN",
+      "date": "1939-09-10",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "condition",
+              "condition": "dominion_volunteers",
+              "days": 1460
+            }
+          ]
+        },
+        {
+          "id": "neutral",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "australia_war",
+      "country": "AUS",
+      "date": "1939-09-03",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "condition",
+              "condition": "dominion_volunteers",
+              "days": 1460
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": [
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "new_zealand_war",
+      "country": "NZL",
+      "date": "1939-09-03",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "condition",
+              "condition": "dominion_volunteers",
+              "days": 1460
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": [
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "india_war",
+      "country": "IND",
+      "date": "1939-09-03",
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "viceroy",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -100
+            },
+            {
+              "type": "manpower",
+              "amount": 200000
+            }
+          ]
+        },
+        {
+          "id": "consult",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "swedish_ore",
+      "country": "SWE",
+      "date": "1939-12-01",
+      "exists": [
+        "DEU"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "sell",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            },
+            {
+              "type": "stability",
+              "milli": 20
+            }
+          ]
+        },
+        {
+          "id": "stop",
+          "effects": [
+            {
+              "type": "warGoal",
+              "by": "DEU",
+              "on": "@"
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "moscow_peace",
+      "country": "FIN",
+      "date": "1940-03-12",
+      "exists": [
+        "SUN"
+      ],
+      "atWar": [
+        [
+          "FIN",
+          "SUN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "accept",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@",
+              "b": "SUN"
+            },
+            {
+              "type": "transferStates",
+              "states": [
+                "FIN-009"
+              ],
+              "to": "SUN"
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "norway",
+      "country": "DEU",
+      "date": "1940-04-09",
+      "exists": [
+        "NOR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "NOR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "strike",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "NOR"
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "low_countries",
+      "country": "DEU",
+      "date": "1940-05-10",
+      "atWar": [
+        [
+          "DEU",
+          "FRA"
+        ]
+      ],
+      "exists": [
+        "NLD",
+        "BEL"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "NLD"
+        ],
+        [
+          "DEU",
+          "BEL"
+        ]
+      ],
+      "options": [
+        {
+          "id": "attack",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "NLD"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "BEL"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "LUX"
+            }
+          ]
+        },
+        {
+          "id": "respect",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "little_ships",
+      "country": "GBR",
+      "date": "1940-05-26",
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ],
+        [
+          "DEU",
+          "FRA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "ships",
+          "effects": [
+            {
+              "type": "convoys",
+              "count": -5
+            },
+            {
+              "type": "warSupport",
+              "milli": 80
+            },
+            {
+              "type": "condition",
+              "condition": "gbr_little_ships",
+              "days": 365
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": -100
+            },
+            {
+              "type": "manpower",
+              "amount": -150000
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "swiss_redoubt",
+      "country": "CHE",
+      "date": "1940-07-25",
+      "exists": [
+        "DEU"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "FRA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "redoubt",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "che_redoubt",
+              "days": 0
+            }
+          ]
+        },
+        {
+          "id": "border",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "burma_road",
+      "country": "GBR",
+      "date": "1940-07-18",
+      "exists": [
+        "JPN",
+        "CHN"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "close",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": -20
+            },
+            {
+              "type": "stability",
+              "milli": -20
+            }
+          ]
+        },
+        {
+          "id": "open",
+          "effects": [
+            {
+              "type": "give",
+              "to": "CHN",
+              "equipment": "infantry_kit",
+              "amount": 400
+            },
+            {
+              "type": "alarm",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "destroyers_bases",
+      "country": "USA",
+      "date": "1940-09-02",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "USA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "trade",
+          "effects": [
+            {
+              "type": "give",
+              "to": "GBR",
+              "amount": 10
+            },
+            {
+              "type": "warSupport",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "us_draft",
+      "country": "USA",
+      "date": "1940-09-16",
+      "options": [
+        {
+          "id": "draft",
+          "effects": [
+            {
+              "type": "manpower",
+              "amount": 500000
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "volunteers",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "tripartite",
+      "country": "JPN",
+      "date": "1940-09-27",
+      "exists": [
+        "DEU",
+        "ITA"
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "alarm",
+              "milli": 50
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "decline",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "indochina_bases",
+      "country": "JPN",
+      "date": "1940-09-22",
+      "exists": [
+        "VNM"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "demand",
+          "effects": [
+            {
+              "type": "demand",
+              "from": "@",
+              "states": [
+                "VNM-001"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "franco_thai",
+      "country": "THA",
+      "date": "1940-11-28",
+      "exists": [
+        "LAO"
+      ],
+      "options": [
+        {
+          "id": "demand",
+          "effects": [
+            {
+              "type": "demand",
+              "from": "@",
+              "states": [
+                "LAO-001"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "hendaye",
+      "country": "ESP",
+      "date": "1940-10-23",
+      "exists": [
+        "DEU"
+      ],
+      "ideology": [
+        "fascist",
+        "authoritarian"
+      ],
+      "options": [
+        {
+          "id": "price",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "DEU"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "dobruja",
+      "country": "ROU",
+      "date": "1940-09-07",
+      "exists": [
+        "BGR"
+      ],
+      "owns": [
+        "ROU-003"
+      ],
+      "options": [
+        {
+          "id": "cede",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "ROU-003"
+              ],
+              "to": "BGR"
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": [
+            {
+              "type": "warGoal",
+              "by": "BGR",
+              "on": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "greek_no",
+      "country": "GRC",
+      "date": "1940-10-28",
+      "exists": [
+        "ITA"
+      ],
+      "atPeace": [
+        [
+          "GRC",
+          "ITA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "no",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "ITA",
+              "target": "@"
+            }
+          ]
+        },
+        {
+          "id": "yield",
+          "effects": [
+            {
+              "type": "transferStates",
+              "states": [
+                "GRC-003"
+              ],
+              "to": "ITA"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "hundred_regiments",
+      "country": "CHN",
+      "date": "1940-08-20",
+      "exists": [
+        "JPN"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "offensive",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "chn_guerrilla",
+              "days": 730
+            },
+            {
+              "type": "popularity",
+              "ideology": "communist",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "lend_lease_act",
+      "country": "USA",
+      "date": "1941-03-11",
+      "exists": [
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "pass",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "usa_arsenal",
+              "days": 0
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "cash",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "bulgaria_axis",
+      "country": "BGR",
+      "date": "1941-03-01",
+      "exists": [
+        "DEU"
+      ],
+      "ideology": [
+        "authoritarian",
+        "fascist"
+      ],
+      "options": [
+        {
+          "id": "join",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "neutral",
+          "effects": [
+            {
+              "type": "warGoal",
+              "by": "DEU",
+              "on": "@"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "yugoslav_coup",
+      "country": "YUG",
+      "date": "1941-03-27",
+      "exists": [
+        "DEU"
+      ],
+      "options": [
+        {
+          "id": "coup",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "democratic",
+              "milli": 150
+            },
+            {
+              "type": "stability",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "pact",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "DEU"
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "punish_belgrade",
+      "country": "DEU",
+      "date": "1941-04-06",
+      "exists": [
+        "YUG"
+      ],
+      "after": [
+        "yugoslav_coup:coup"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "YUG"
+        ]
+      ],
+      "options": [
+        {
+          "id": "attack",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "YUG"
+            }
+          ]
+        },
+        {
+          "id": "hold",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "iraq_coup",
+      "country": "IRQ",
+      "date": "1941-04-01",
+      "exists": [
+        "GBR"
+      ],
+      "options": [
+        {
+          "id": "germany",
+          "effects": [
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 150
+            },
+            {
+              "type": "warGoal",
+              "by": "GBR",
+              "on": "@"
+            }
+          ]
+        },
+        {
+          "id": "treaty",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "anglo_iraqi",
+      "country": "GBR",
+      "date": "1941-05-02",
+      "exists": [
+        "IRQ"
+      ],
+      "after": [
+        "iraq_coup:germany"
+      ],
+      "atPeace": [
+        [
+          "GBR",
+          "IRQ"
+        ]
+      ],
+      "options": [
+        {
+          "id": "secure",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "IRQ",
+              "limited": true
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "japan_soviet",
+      "country": "JPN",
+      "date": "1941-04-13",
+      "exists": [
+        "SUN"
+      ],
+      "atPeace": [
+        [
+          "JPN",
+          "SUN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "SUN",
+              "days": 1825
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "turkish_german",
+      "country": "TUR",
+      "date": "1941-06-18",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "TUR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "sign",
+          "effects": [
+            {
+              "type": "treaty",
+              "a": "@",
+              "b": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "refuse",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "romania_east",
+      "country": "ROU",
+      "date": "1941-06-22",
+      "atWar": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "ideology": [
+        "authoritarian",
+        "fascist"
+      ],
+      "options": [
+        {
+          "id": "join",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "DEU"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "SUN"
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "hungary_east",
+      "country": "HUN",
+      "date": "1941-06-27",
+      "atWar": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "join",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "DEU"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "SUN"
+            }
+          ]
+        },
+        {
+          "id": "wait",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "finland_continuation",
+      "country": "FIN",
+      "date": "1941-06-25",
+      "atWar": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "atPeace": [
+        [
+          "FIN",
+          "SUN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "war",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "SUN",
+              "limited": true
+            }
+          ]
+        },
+        {
+          "id": "neutral",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "blue_division",
+      "country": "ESP",
+      "date": "1941-06-24",
+      "atWar": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "ideology": [
+        "fascist",
+        "authoritarian"
+      ],
+      "options": [
+        {
+          "id": "send",
+          "effects": [
+            {
+              "type": "manpower",
+              "amount": -20000
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "stay",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "iran_invasion",
+      "country": "GBR",
+      "date": "1941-08-25",
+      "exists": [
+        "IRN",
+        "SUN"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "atPeace": [
+        [
+          "GBR",
+          "IRN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "invade",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "IRN",
+              "limited": true
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "iran_north",
+      "country": "SUN",
+      "date": "1941-08-25",
+      "exists": [
+        "IRN"
+      ],
+      "after": [
+        "iran_invasion:invade"
+      ],
+      "atPeace": [
+        [
+          "SUN",
+          "IRN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "invade",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "IRN",
+              "limited": true
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "oil_embargo",
+      "country": "USA",
+      "date": "1941-07-26",
+      "exists": [
+        "JPN"
+      ],
+      "atWar": [
+        [
+          "CHN",
+          "JPN"
+        ]
+      ],
+      "atPeace": [
+        [
+          "JPN",
+          "USA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "freeze",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "jpn_embargo",
+              "days": 0,
+              "country": "JPN"
+            },
+            {
+              "type": "alarm",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "atlantic_charter",
+      "country": "GBR",
+      "date": "1941-08-14",
+      "exists": [
+        "USA"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "charter",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 50
+            },
+            {
+              "type": "popularity",
+              "ideology": "democratic",
+              "milli": 30
+            }
+          ]
+        },
+        {
+          "id": "private",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "australia_america",
+      "country": "AUS",
+      "date": "1941-12-27",
+      "exists": [
+        "USA",
+        "JPN"
+      ],
+      "atWar": [
+        [
+          "AUS",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "america",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 80
+            },
+            {
+              "type": "guarantee",
+              "by": "USA",
+              "of": "@"
+            }
+          ]
+        },
+        {
+          "id": "britain",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "mexico_war",
+      "country": "MEX",
+      "date": "1942-05-22",
+      "exists": [
+        "DEU",
+        "USA"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "USA"
+        ]
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "MEX"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "USA"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "protest",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "brazil_war",
+      "country": "BRA",
+      "date": "1942-08-22",
+      "exists": [
+        "DEU",
+        "USA"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "USA"
+        ]
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "BRA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "USA"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "protest",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "quit_india",
+      "country": "IND",
+      "date": "1942-08-08",
+      "atWar": [
+        [
+          "GBR",
+          "JPN"
+        ]
+      ],
+      "options": [
+        {
+          "id": "arrest",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -150
+            },
+            {
+              "type": "popularity",
+              "ideology": "authoritarian",
+              "milli": 50
+            }
+          ]
+        },
+        {
+          "id": "talks",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
+            },
+            {
+              "type": "popularity",
+              "ideology": "democratic",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "canada_conscription",
+      "country": "CAN",
+      "date": "1944-11-22",
+      "atWarAtAll": true,
+      "options": [
+        {
+          "id": "send",
+          "effects": [
+            {
+              "type": "manpower",
+              "amount": 16000
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        },
+        {
+          "id": "volunteers",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "turkey_declares",
+      "country": "TUR",
+      "date": "1945-02-23",
+      "exists": [
+        "DEU",
+        "GBR"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "GBR"
+        ]
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "TUR"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "joinFactionOf",
+              "country": "@",
+              "of": "GBR"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "DEU"
+            }
+          ]
+        },
+        {
+          "id": "neutral",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "argentina_declares",
+      "country": "ARG",
+      "date": "1945-03-27",
+      "exists": [
+        "DEU",
+        "USA"
+      ],
+      "atWar": [
+        [
+          "DEU",
+          "USA"
+        ]
+      ],
+      "atPeace": [
+        [
+          "ARG",
+          "DEU"
+        ]
+      ],
+      "options": [
+        {
+          "id": "declare",
+          "effects": [
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "DEU",
+              "limited": true
+            }
+          ]
+        },
+        {
+          "id": "neutral",
           "effects": []
         }
       ],
@@ -948,6 +4295,665 @@
           "type": "forts"
         }
       ]
+    },
+    {
+      "id": "war_bonds",
+      "costMilli": 50000,
+      "cooldownDays": 365,
+      "atWarOnly": true,
+      "ai": 4,
+      "effects": [
+        {
+          "type": "warSupport",
+          "milli": 50
+        },
+        {
+          "type": "condition",
+          "condition": "war_bonds",
+          "days": 180
+        }
+      ]
+    },
+    {
+      "id": "propaganda_campaign",
+      "costMilli": 40000,
+      "cooldownDays": 180,
+      "ai": 3,
+      "effects": [
+        {
+          "type": "warSupport",
+          "milli": 40
+        }
+      ]
+    },
+    {
+      "id": "national_unity",
+      "costMilli": 60000,
+      "cooldownDays": 365,
+      "ai": 4,
+      "effects": [
+        {
+          "type": "stability",
+          "milli": 50
+        }
+      ]
+    },
+    {
+      "id": "rally_the_party",
+      "costMilli": 50000,
+      "cooldownDays": 365,
+      "ai": 2,
+      "ideology": [
+        "fascist",
+        "communist",
+        "authoritarian"
+      ],
+      "effects": [
+        {
+          "type": "popularity",
+          "ideology": "@",
+          "milli": 50
+        }
+      ]
+    },
+    {
+      "id": "rationing",
+      "costMilli": 50000,
+      "cooldownDays": 365,
+      "atWarOnly": true,
+      "ai": 3,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "rationing",
+          "days": 365
+        }
+      ]
+    },
+    {
+      "id": "mobilise_industry",
+      "costMilli": 100000,
+      "cooldownDays": 730,
+      "alarmAtLeast": 400,
+      "ai": 5,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "mobilised_industry",
+          "days": 730
+        }
+      ]
+    },
+    {
+      "id": "austerity",
+      "costMilli": 30000,
+      "cooldownDays": 365,
+      "atPeaceOnly": true,
+      "ai": 1,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "austerity",
+          "days": 365
+        },
+        {
+          "type": "stability",
+          "milli": -30
+        }
+      ]
+    },
+    {
+      "id": "import_machine_tools",
+      "costMilli": 100000,
+      "cooldownDays": 365,
+      "atPeaceOnly": true,
+      "ai": 4,
+      "effects": [
+        {
+          "type": "workshop"
+        }
+      ]
+    },
+    {
+      "id": "expand_shipyards",
+      "costMilli": 100000,
+      "cooldownDays": 365,
+      "ai": 3,
+      "effects": [
+        {
+          "type": "shipyard"
+        }
+      ]
+    },
+    {
+      "id": "air_raid_defences",
+      "costMilli": 60000,
+      "cooldownDays": 365,
+      "alarmAtLeast": 300,
+      "ai": 3,
+      "effects": [
+        {
+          "type": "level",
+          "building": "antiAir"
+        }
+      ]
+    },
+    {
+      "id": "coastal_batteries",
+      "costMilli": 60000,
+      "cooldownDays": 365,
+      "ai": 2,
+      "effects": [
+        {
+          "type": "level",
+          "building": "coastalForts"
+        }
+      ]
+    },
+    {
+      "id": "radar_station",
+      "costMilli": 80000,
+      "cooldownDays": 365,
+      "from": "1938-01-01",
+      "ai": 2,
+      "effects": [
+        {
+          "type": "level",
+          "building": "radar"
+        }
+      ]
+    },
+    {
+      "id": "synthetic_fuel",
+      "costMilli": 100000,
+      "cooldownDays": 365,
+      "ai": 2,
+      "effects": [
+        {
+          "type": "level",
+          "building": "refineries"
+        }
+      ]
+    },
+    {
+      "id": "prospect_for_oil",
+      "costMilli": 75000,
+      "cooldownDays": 730,
+      "atPeaceOnly": true,
+      "ai": 2,
+      "effects": [
+        {
+          "type": "resource",
+          "resource": "oil",
+          "amount": 500
+        }
+      ]
+    },
+    {
+      "id": "foreign_advisers",
+      "costMilli": 75000,
+      "cooldownDays": 730,
+      "ai": 2,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "foreign_advisers",
+          "days": 730
+        }
+      ]
+    },
+    {
+      "id": "martial_law",
+      "costMilli": 50000,
+      "cooldownDays": 365,
+      "atWarOnly": true,
+      "ai": 1,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "martial_law",
+          "days": 180
+        },
+        {
+          "type": "stability",
+          "milli": 80
+        }
+      ]
+    },
+    {
+      "id": "veterans_recall",
+      "costMilli": 40000,
+      "cooldownDays": 365,
+      "atWarOnly": true,
+      "ai": 3,
+      "effects": [
+        {
+          "type": "manpower",
+          "amount": 30000
+        },
+        {
+          "type": "stability",
+          "milli": -20
+        }
+      ]
+    },
+    {
+      "id": "requisition_trucks",
+      "costMilli": 50000,
+      "cooldownDays": 365,
+      "atWarOnly": true,
+      "ai": 3,
+      "effects": [
+        {
+          "type": "equipment",
+          "equipment": "motor_transport",
+          "amount": 200
+        },
+        {
+          "type": "stability",
+          "milli": -20
+        }
+      ]
+    },
+    {
+      "id": "shadow_factories",
+      "costMilli": 150000,
+      "cooldownDays": 0,
+      "countries": [
+        "GBR"
+      ],
+      "once": true,
+      "ai": 8,
+      "effects": [
+        {
+          "type": "arsenal"
+        },
+        {
+          "type": "arsenal"
+        },
+        {
+          "type": "condition",
+          "condition": "gbr_rearmament",
+          "days": 730
+        }
+      ]
+    },
+    {
+      "id": "westwall",
+      "costMilli": 120000,
+      "cooldownDays": 0,
+      "countries": [
+        "DEU"
+      ],
+      "once": true,
+      "from": "1938-05-01",
+      "ai": 6,
+      "effects": [
+        {
+          "type": "forts"
+        },
+        {
+          "type": "condition",
+          "condition": "deu_westwall",
+          "days": 0
+        }
+      ]
+    },
+    {
+      "id": "maginot_extension",
+      "costMilli": 120000,
+      "cooldownDays": 0,
+      "countries": [
+        "FRA"
+      ],
+      "once": true,
+      "ai": 6,
+      "effects": [
+        {
+          "type": "forts"
+        },
+        {
+          "type": "condition",
+          "condition": "deu_westwall",
+          "days": 0
+        }
+      ]
+    },
+    {
+      "id": "southern_resource_drive",
+      "costMilli": 100000,
+      "cooldownDays": 0,
+      "countries": [
+        "JPN"
+      ],
+      "once": true,
+      "from": "1940-06-01",
+      "ai": 6,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "jpn_southern_resources",
+          "days": 1095
+        },
+        {
+          "type": "resource",
+          "resource": "oil",
+          "amount": 500
+        }
+      ]
+    },
+    {
+      "id": "mare_nostrum",
+      "costMilli": 100000,
+      "cooldownDays": 0,
+      "countries": [
+        "ITA"
+      ],
+      "once": true,
+      "ai": 5,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "ita_mare_nostrum",
+          "days": 0
+        },
+        {
+          "type": "shipyard"
+        }
+      ]
+    },
+    {
+      "id": "autarky_campaign",
+      "costMilli": 80000,
+      "cooldownDays": 0,
+      "countries": [
+        "ITA",
+        "DEU",
+        "JPN"
+      ],
+      "once": true,
+      "ai": 4,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "ita_autarky",
+          "days": 1095
+        }
+      ]
+    },
+    {
+      "id": "move_industry_east",
+      "costMilli": 150000,
+      "cooldownDays": 0,
+      "countries": [
+        "SUN"
+      ],
+      "once": true,
+      "atWarOnly": true,
+      "ai": 7,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "sun_industry_east",
+          "days": 365
+        },
+        {
+          "type": "workshop"
+        },
+        {
+          "type": "arsenal"
+        }
+      ]
+    },
+    {
+      "id": "central_industrial_region",
+      "costMilli": 120000,
+      "cooldownDays": 0,
+      "countries": [
+        "POL"
+      ],
+      "once": true,
+      "atPeaceOnly": true,
+      "ai": 7,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "pol_central_region",
+          "days": 1460
+        },
+        {
+          "type": "workshop"
+        },
+        {
+          "type": "arsenal"
+        }
+      ]
+    },
+    {
+      "id": "straits_forts",
+      "costMilli": 80000,
+      "cooldownDays": 0,
+      "countries": [
+        "TUR"
+      ],
+      "once": true,
+      "ai": 5,
+      "effects": [
+        {
+          "type": "level",
+          "building": "coastalForts"
+        },
+        {
+          "type": "level",
+          "building": "coastalForts"
+        }
+      ]
+    },
+    {
+      "id": "spanish_reconstruction",
+      "costMilli": 100000,
+      "cooldownDays": 0,
+      "countries": [
+        "ESP"
+      ],
+      "once": true,
+      "atPeaceOnly": true,
+      "ai": 6,
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "esp_reconstruction",
+          "days": 1095
+        },
+        {
+          "type": "stability",
+          "milli": 50
+        }
+      ]
+    },
+    {
+      "id": "dominion_training",
+      "costMilli": 60000,
+      "cooldownDays": 0,
+      "countries": [
+        "CAN",
+        "AUS",
+        "NZL",
+        "ZAF"
+      ],
+      "once": true,
+      "ai": 5,
+      "effects": [
+        {
+          "type": "command",
+          "amountMilli": 20000
+        },
+        {
+          "type": "condition",
+          "condition": "dominion_volunteers",
+          "days": 1460
+        }
+      ]
+    },
+    {
+      "id": "balkan_entente",
+      "costMilli": 60000,
+      "cooldownDays": 0,
+      "countries": [
+        "YUG",
+        "ROU",
+        "GRC",
+        "TUR"
+      ],
+      "once": true,
+      "atPeaceOnly": true,
+      "ai": 4,
+      "effects": [
+        {
+          "type": "stability",
+          "milli": 30
+        },
+        {
+          "type": "warSupport",
+          "milli": 30
+        }
+      ]
     }
-  ]
+  ],
+  "conditions": {
+    "jpn_young_officers": {
+      "attackMilli": 50,
+      "dailyMandateMilli": -200
+    },
+    "fra_forty_hours": {
+      "civilianNeedsMilli": 30,
+      "productionOutputMilli": -50
+    },
+    "deu_four_year_plan": {
+      "constructionSpeedMilli": 75,
+      "civilianNeedsMilli": 20
+    },
+    "deu_spanish_lessons": {
+      "attackMilli": 30
+    },
+    "ita_spanish_burden": {
+      "productionOutputMilli": -30
+    },
+    "sun_spanish_advisers": {
+      "defenceMilli": 25
+    },
+    "sun_purged_command": {
+      "attackMilli": -150,
+      "defenceMilli": -100
+    },
+    "chn_united_front": {
+      "defenceMilli": 75,
+      "dailyMandateMilli": 200
+    },
+    "chn_inland_capital": {
+      "defenceMilli": 100,
+      "constructionSpeedMilli": -50
+    },
+    "esp_no_pasaran": {
+      "defenceMilli": 150
+    },
+    "gbr_rearmament": {
+      "productionOutputMilli": 50,
+      "constructionSpeedMilli": 25
+    },
+    "gbr_peace_hopes": {
+      "dailyMandateMilli": 150
+    },
+    "hun_gyor_programme": {
+      "productionOutputMilli": 75
+    },
+    "jpn_border_lessons": {
+      "attackMilli": -50
+    },
+    "jpn_embargo": {
+      "productionOutputMilli": -100,
+      "constructionSpeedMilli": -50
+    },
+    "usa_neutrality_acts": {
+      "dailyMandateMilli": 100,
+      "productionOutputMilli": -25
+    },
+    "usa_arsenal": {
+      "productionOutputMilli": 100,
+      "constructionSpeedMilli": 50
+    },
+    "che_redoubt": {
+      "defenceMilli": 200
+    },
+    "chn_guerrilla": {
+      "defenceMilli": 50,
+      "attackMilli": 25
+    },
+    "tur_straits": {
+      "defenceMilli": 50
+    },
+    "sun_stakhanov": {
+      "productionOutputMilli": 75,
+      "civilianNeedsMilli": 20
+    },
+    "ita_autarky": {
+      "constructionSpeedMilli": 50,
+      "civilianNeedsMilli": 20
+    },
+    "gbr_little_ships": {
+      "defenceMilli": 50
+    },
+    "fra_devaluation": {
+      "constructionSpeedMilli": 50
+    },
+    "rationing": {
+      "civilianNeedsMilli": -40,
+      "dailyMandateMilli": -100
+    },
+    "war_bonds": {
+      "dailyMandateMilli": 150
+    },
+    "mobilised_industry": {
+      "productionOutputMilli": 75,
+      "civilianNeedsMilli": 30
+    },
+    "austerity": {
+      "civilianNeedsMilli": -30,
+      "constructionSpeedMilli": -50
+    },
+    "foreign_advisers": {
+      "attackMilli": 25,
+      "defenceMilli": 25
+    },
+    "martial_law": {
+      "dailyMandateMilli": -200,
+      "defenceMilli": 50
+    },
+    "deu_westwall": {
+      "defenceMilli": 50
+    },
+    "jpn_southern_resources": {
+      "productionOutputMilli": 50
+    },
+    "ita_mare_nostrum": {
+      "attackMilli": 25
+    },
+    "sun_industry_east": {
+      "productionOutputMilli": -50,
+      "defenceMilli": 50
+    },
+    "pol_central_region": {
+      "constructionSpeedMilli": 75
+    },
+    "tur_neutral": {
+      "dailyMandateMilli": 150
+    },
+    "esp_reconstruction": {
+      "constructionSpeedMilli": 50,
+      "civilianNeedsMilli": 20
+    },
+    "dominion_volunteers": {
+      "attackMilli": 25
+    }
+  }
 }

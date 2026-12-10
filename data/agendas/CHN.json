@@ -77,6 +77,11 @@
     {
      "type": "warSupport",
      "milli": 150
+    },
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "JPN"
     }
    ],
    "ai": 45
@@ -591,6 +596,11 @@
      "type": "equipment",
      "equipment": "artillery",
      "amount": 200
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "SUN"
     }
    ],
    "ai": 48

@@ -1,3 +1,4 @@
+import { eventRaw } from './events.en';
 /**
  * Agenda text in English: the screen, every goal (name and description) and every Condition.
  * Kept apart from en.ts because it is long and grows with every new tree.
@@ -48,6 +49,11 @@ export const agendaEn: Record<string, string> = {
   'check.ownedBy': '{country} owns {state}',
   'check.fromYear': 'from {year}',
   'check.workshopsAtLeast': 'at least {count} Workshops',
+  'check.atWarWith': 'at war with {country}',
+  'check.allied': 'in the same faction as {country}',
+  'check.noFaction': 'in no faction',
+  'check.alarmAtLeast': 'world Alarm at least {n}%',
+  'check.ideology': 'a government of {list}',
 
   // Effects
   'effect.mandate': '{sign}{n} Mandate',
@@ -615,6 +621,6 @@ export const agendaEn: Record<string, string> = {
 };
 
 export function at(key: string, values: Record<string, string | number> = {}): string {
-  const text = agendaEn[key] ?? key;
+  const text = agendaEn[key] ?? eventRaw(key) ?? key;
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 }

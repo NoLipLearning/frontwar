@@ -570,7 +570,7 @@ export function App() {
         />
       )}
       <main className="content">
-        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} />
+        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
         {outlinerOpen && game.state.countries[player] && (
           <Outliner state={game.state} land={game.land} player={player} stateName={stateName} onPlace={showPlace}
             onArmy={(id) => { setArmyId(id); setDraw('none'); }} onFleet={(id) => pickFleet(id)} />

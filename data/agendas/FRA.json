@@ -368,6 +368,11 @@
     {
      "type": "convoys",
      "amount": 15
+    },
+    {
+     "type": "joinFactionOf",
+     "country": "@",
+     "of": "GBR"
     }
    ],
    "ai": 22
@@ -386,6 +391,16 @@
     {
      "type": "mandate",
      "amount": 75
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "POL"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "CSK"
     }
    ],
    "ai": 15

@@ -1,6 +1,7 @@
 import { HOURS_PER_DAY } from './calendar';
 import { workshopTotals } from './economy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
 
 /**
  * Politics and diplomacy: governments, Mandate, laws, advisors, Alarm (world tension),
@@ -109,6 +110,8 @@ export interface PoliticsRules {
     ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number };
   };
   ai?: DiplomacyAiRules;
+  /** Non-aggression treaties (src/sim/treaties.ts). Without this block nobody can sign one. */
+  treaty?: TreatyRules;
 }
 
 export interface Justification {
@@ -165,7 +168,8 @@ export interface Offer {
 
 export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
-  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile';
+  | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
+  | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -201,6 +205,10 @@ export interface DiplomacyState {
   access?: Record<string, 1>;
   /** Governments in exile: the fallen country and the host its soldiers fight under. */
   exiles?: Record<CountryId, CountryId>;
+  /** Non-aggression treaties by pair key "A|B": the day each runs out (src/sim/treaties.ts). Absent when none. */
+  treaties?: Record<string, number>;
+  /** Treaties offered and not yet answered. Absent when none; capped by the treaty rules. */
+  treatyOffers?: TreatyOffer[];
   events: PoliticalEvent[];
 }
 
@@ -588,6 +596,7 @@ export function canDeclareWar(state: GameState, rules: PoliticsRules, country: C
   if (overlordOf(state, target)) return { ok: false, reason: 'That country answers to an overlord: declare war on the overlord instead' };
   if (areAllied(state, country, target)) return { ok: false, reason: 'You are allied with that country' };
   if (underTruce(state, country, target)) return { ok: false, reason: 'A truce holds with that country' };
+  if (underTreaty(state, country, target)) return { ok: false, reason: 'A non-aggression treaty holds with that country: break it first' };
   if (hasWarGoal(state, country, target)) return { ok: true };
   // A war goal is not needed against a country preparing war on you,
   if (hasWarGoal(state, target, country) || isJustifying(state, target, country)) return { ok: true };
