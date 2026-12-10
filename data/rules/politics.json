@@ -228,5 +228,15 @@
       "shareMilli": 200,
       "maxKinds": 3
     }
+  },
+  "treaty": {
+    "note": "Non-aggression treaties (src/sim/treaties.ts). Ten years, as the treaties of the 1930s usually ran; breaking one costs the breaker at home and alarms the world.",
+    "days": 3650,
+    "offerDays": 30,
+    "maxOffers": 40,
+    "offerCostMilli": 25000,
+    "breakMandateMilli": 50000,
+    "breakStabilityMilli": -50,
+    "breakAlarmMilli": 50
   }
 }

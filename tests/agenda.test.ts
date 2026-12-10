@@ -140,7 +140,7 @@ describe('working through an Agenda', () => {
     expect(session.issue({ type: 'agenda.pick', country: 'POL', goal: 'pol_mobilisation' }).ok).toBe(true);
   });
 
-  it('annexing a country hands over its states, formations and stores', () => {
+  it('a goal can demand a whole country, which may give way', () => {
     const state = start();
     state.hour = DAY * 365 * 2 + DAY; // 1938
     state.agendas['DEU'] = { current: '', daysDone: 0, queue: [], done: ['deu_revise_by_force'], conditions: [] };
@@ -148,10 +148,13 @@ describe('working through an Agenda', () => {
     const austrianUnits = Object.values(state.units).filter((u) => u.owner === 'AUT').length;
     expect(session.issue({ type: 'agenda.pick', country: 'DEU', goal: 'deu_union_with_austria' }).ok).toBe(true);
     session.advance(DAY * days('deu_union_with_austria'));
+    // The goal puts a demand to Austria, which gives way.
+    expect(session.state.events!.pending.map((p) => p.event)).toContain('demand.DEU');
+    expect(austrianUnits).toBeGreaterThan(0);
+    expect(session.issue({ type: 'event.answer', country: 'AUT', event: 'demand.DEU', option: 0 }).ok).toBe(true);
     expect(session.state.states['AUT-001']!.owner).toBe('DEU');
     expect(session.state.states['AUT-002']!.owner).toBe('DEU');
     expect(Object.values(session.state.units).filter((u) => u.owner === 'AUT').length).toBe(0);
-    expect(Object.values(session.state.units).filter((u) => u.owner === 'DEU').length).toBeGreaterThanOrEqual(austrianUnits);
   });
 
   it('skips a goal history has already settled, with no reward', () => {

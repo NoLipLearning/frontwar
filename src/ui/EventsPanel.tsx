@@ -1,44 +1,70 @@
 import type { Command, CommandResult, EventsData, GameState, LandData } from '../sim';
-import { decisionCheck } from '../sim';
-import { t, type TextKey } from './lang/en';
+import { decisionCheck, eventRuleOf } from '../sim';
+import { t } from './lang/en';
+import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 
-/** Events put to the player, as cards with a button per answer, and the menu of decisions. */
-export function EventsPanel({ state, land, player, issue, decisionsOpen }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean }) {
+/** Events put to the player, as cards with a button per answer, treaty offers, and the menu of decisions. */
+export function EventsPanel({ state, land, player, issue, decisionsOpen, stateName }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean; stateName?: (id: string) => string }) {
   const data: EventsData | undefined = land?.events;
   if (!data) return null;
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
-  if (waiting.length === 0 && !decisionsOpen) return null;
-  const key = (k: string) => k as TextKey;
+  const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
+  if (waiting.length === 0 && offers.length === 0 && !decisionsOpen) return null;
+  const countryName = (id: string) => state.countries[id]?.name ?? id;
+  const names: Names = { country: countryName, state: stateName ?? ((id) => id) };
+  // Decisions only for this country, its government and its time are listed; the rest would only clutter.
+  const open = data.decisions.filter((d) => {
+    if (d.countries && !d.countries.includes(player)) return false;
+    if (d.ideology && !d.ideology.includes(state.politics[player]?.ideology ?? '')) return false;
+    if (d.once && state.events?.decisions[`${player}|${d.id}`] !== undefined) return false;
+    return true;
+  });
   return (
     <div className="events" data-testid="events">
       {waiting.map((w) => {
-        const rule = data.events.find((e) => e.id === w.event);
+        const rule = eventRuleOf(land, w);
         if (!rule) return null;
+        const k = eventKey(w.event);
+        const values = { from: countryName(w.from ?? ''), list: (w.states ?? []).map(names.state).join(', ') };
         return (
           <section key={w.event} className="panel event-card" data-testid={`event-${w.event}`}>
-            <h2>{t(key(`event.${w.event}.title`))}</h2>
-            <p>{t(key(`event.${w.event}.text`))}</p>
-            {rule.options.map((o, i) => (
-              <button key={o.id} title={i === rule.historical ? t('events.historical') : ''} onClick={() => issue({ type: 'event.answer', country: player, event: w.event, option: i })}>
-                {t(key(`event.${w.event}.${o.id}`))}
-              </button>
-            ))}
+            <h2>{et(`event.${k}.title`, values)}</h2>
+            <p>{et(`event.${k}.text`, values)}</p>
+            {rule.options.map((o, i) => {
+              const effects = o.effects.map((e) => describeWorldEffect(e, player, names));
+              if (i === 0 && w.from) effects.unshift(et('effect.w.transferStates', { list: values.list, to: values.from }));
+              const why = [...(effects.length > 0 ? effects : [et('effect.w.nothing')]), ...(i === rule.historical && !w.from ? [t('events.historical')] : [])].join('\n');
+              return (
+                <button key={o.id} title={why} onClick={() => issue({ type: 'event.answer', country: player, event: w.event, option: i })}>
+                  {et(`event.${k}.${o.id}`, values)}
+                </button>
+              );
+            })}
             <p className="muted">{t('events.answerBy', { days: data.answerDays })}</p>
           </section>
         );
       })}
+      {offers.map((o) => (
+        <section key={`treaty-${o.from}`} className="panel event-card" data-testid={`treaty-${o.from}`}>
+          <h2>{et('treaty.title')}</h2>
+          <p>{et('treaty.offered', { from: countryName(o.from) })}</p>
+          <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: true })}>{et('treaty.accept')}</button>
+          <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: false })}>{et('treaty.refuse')}</button>
+        </section>
+      ))}
       {decisionsOpen && (
         <section className="panel" data-testid="decisions">
           <h2>{t('decisions.title')}</h2>
           <p className="muted">{t('decisions.mandate', { n: Math.floor((state.countries[player]?.mandateMilli ?? 0) / 1000) })}</p>
-          {data.decisions.map((d) => {
+          {open.map((d) => {
             const check = decisionCheck(state, land, player, d.id);
+            const effects = d.effects.map((e) => describeWorldEffect(e, player, names)).join('\n');
             return (
               <div key={d.id} className="decision">
-                <button disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
-                  {t(key(`decision.${d.id}.title`))} ({t('decisions.cost', { n: d.costMilli / 1000 })})
+                <button disabled={!check.ok} title={check.ok ? effects : `${check.reason}\n${effects}`} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
+                  {et(`decision.${d.id}.title`)} ({t('decisions.cost', { n: d.costMilli / 1000 })})
                 </button>
-                <span className="muted"> {t(key(`decision.${d.id}.text`))}</span>
+                <span className="muted"> {et(`decision.${d.id}.text`)}</span>
               </div>
             );
           })}

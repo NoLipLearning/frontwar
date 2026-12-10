@@ -31,5 +31,8 @@ export * from './invariants';
 export * from './civilwar';
 export * from './wartime';
 export * from './battlelog';
+export * from './treaties';
+export * from './effects';
+
 export { setProfiler, type Profiler } from './profile';
 export * from './wars';

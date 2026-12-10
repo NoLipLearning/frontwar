@@ -13,6 +13,7 @@
 
 import { HOURS_PER_DAY, dateFromHour } from './calendar';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { applyWorldEffect, type EffectContext, type WorldEffect } from './effects';
 import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
 import { leaveAllWars } from './wars';
 
@@ -46,7 +47,17 @@ export type AgendaCheck =
   | { type: 'owns'; state: StateId }
   | { type: 'ownedBy'; state: StateId; country: CountryId }
   | { type: 'fromYear'; year: number }
-  | { type: 'workshopsAtLeast'; count: number };
+  | { type: 'workshopsAtLeast'; count: number }
+  /** At war with this country. */
+  | { type: 'atWarWith'; country: CountryId }
+  /** In the same faction as this country. */
+  | { type: 'allied'; country: CountryId }
+  /** In no faction at all. */
+  | { type: 'noFaction' }
+  /** World Alarm at least this, in thousandths. */
+  | { type: 'alarmAtLeast'; milli: number }
+  /** The government has one of these ideologies. */
+  | { type: 'ideology'; ideologies: string[] };
 
 /** Where buildings or raw materials go. Named states first, in the order given, then the fallback. */
 export interface Placement {
@@ -73,7 +84,9 @@ export type AgendaEffect =
   /** The other country joins this one: its states, forces and stores. A placeholder until diplomacy lets it answer. */
   | { type: 'annex'; country: CountryId }
   /** These states change hands, from whoever owns them now. A placeholder until diplomacy lets the owner answer. */
-  | { type: 'takeStates'; states: StateId[] };
+  | { type: 'takeStates'; states: StateId[] }
+  /** Treaties, guarantees, factions, war goals, wars, demands and the rest shared with events: see effects.ts. */
+  | Exclude<WorldEffect, { type: 'mandate' | 'equipment' | 'convoys' | 'stability' | 'warSupport' | 'condition' | 'endCondition' | 'transferStates' | 'annexedBy' | 'resource' }>;
 
 export interface AgendaGoal {
   id: string;
@@ -146,6 +159,14 @@ function ensureAgenda(state: GameState, country: CountryId): AgendaState {
   return (state.agendas[country] ??= { current: '', daysDone: 0, queue: [], done: [], conditions: [] });
 }
 
+/** Starts (or restarts) a Condition on a country. `untilDay` -1 means until ended. The oldest goes if there is no room. */
+export function startCondition(state: GameState, country: CountryId, id: string, modifiers: Modifiers, untilDay: number, max: number): void {
+  const agenda = ensureAgenda(state, country);
+  agenda.conditions = agenda.conditions.filter((x) => x.id !== id);
+  if (agenda.conditions.length >= max) agenda.conditions.shift();
+  agenda.conditions.push({ id, untilDay, modifiers: { ...modifiers } });
+}
+
 /** Sum of one modifier over a country's Conditions. Cheap: a handful of Conditions at most. */
 export function modifierOf(state: GameState, country: CountryId, key: Modifier): number {
   const agenda = state.agendas[country];
@@ -193,6 +214,16 @@ export function checkHolds(state: GameState, country: CountryId, check: AgendaCh
       for (const id in state.states) if (state.states[id]!.owner === country) n += state.states[id]!.workshops;
       return n >= check.count;
     }
+    case 'atWarWith':
+      return state.wars.includes(country < check.country ? `${country}|${check.country}` : `${check.country}|${country}`);
+    case 'allied':
+      return Object.values(state.diplomacy?.factions ?? {}).some((f) => f.members.includes(country) && f.members.includes(check.country));
+    case 'noFaction':
+      return !Object.values(state.diplomacy?.factions ?? {}).some((f) => f.members.includes(country));
+    case 'alarmAtLeast':
+      return (state.diplomacy?.alarmMilli ?? 0) >= check.milli;
+    case 'ideology':
+      return check.ideologies.includes(state.politics[country]?.ideology ?? '');
   }
 }
 
@@ -317,7 +348,7 @@ function startNext(state: GameState, book: AgendaBook, country: CountryId, agend
 // The daily round
 
 /** Advances every country's agenda by a day, pays out finished goals and ends expired Conditions. */
-export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map?: AgendaMap, ids: string[] = sortedIds(state.countries)): void {
+export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map?: AgendaMap, ids: string[] = sortedIds(state.countries), ctx?: EffectContext): void {
   if (!book) return;
   const day = today(state);
   for (const id of ids) {
@@ -335,7 +366,7 @@ export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map
     agenda.done.push(goal.id);
     agenda.current = '';
     agenda.daysDone = 0;
-    for (const effect of goal.effects) applyEffect(state, book, map, id, effect, day);
+    for (const effect of goal.effects) applyEffect(state, book, map, id, effect, day, ctx);
     startNext(state, book, id, agenda);
   }
 }
@@ -384,7 +415,7 @@ const LEVELLED: Partial<Record<Building, 'forts' | 'antiAir' | 'coastalForts' | 
   refinery: 'refineries',
 };
 
-function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefined, country: CountryId, effect: AgendaEffect, day: number): void {
+function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefined, country: CountryId, effect: AgendaEffect, day: number, ctx?: EffectContext): void {
   const c = state.countries[country]!;
   switch (effect.type) {
     case 'mandate':
@@ -454,12 +485,9 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
       break;
     }
     case 'condition': {
-      const agenda = ensureAgenda(state, country);
       const modifiers = book.conditions[effect.condition];
       if (!modifiers) break;
-      agenda.conditions = agenda.conditions.filter((x) => x.id !== effect.condition);
-      if (agenda.conditions.length >= book.rules.maxConditions) agenda.conditions.shift();
-      agenda.conditions.push({ id: effect.condition, untilDay: effect.days > 0 ? day + effect.days : -1, modifiers: { ...modifiers } });
+      startCondition(state, country, effect.condition, modifiers, effect.days > 0 ? day + effect.days : -1, book.rules.maxConditions);
       break;
     }
     case 'endCondition': {
@@ -473,6 +501,8 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
     case 'takeStates':
       for (const id of effect.states) transferState(state, map, id, country);
       break;
+    default:
+      applyWorldEffect(state, ctx ?? {}, country, effect);
   }
 }
 

@@ -146,6 +146,13 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   if (land?.air?.atomic && state.atomicStrikes.length > land.air.atomic.maxRecord) alarm('unbounded', `the record of atomic strikes has ${state.atomicStrikes.length} entries`);
   if (state.conferences.length > 50) alarm('unbounded', `${state.conferences.length} peace conferences are open at once`);
   if (state.diplomacy.offers.length > 500) alarm('unbounded', `${state.diplomacy.offers.length} diplomatic offers are waiting`);
+  if ((state.diplomacy.treatyOffers?.length ?? 0) > 500) alarm('unbounded', `${state.diplomacy.treatyOffers!.length} treaty offers are waiting`);
+  for (const [key, until] of Object.entries(state.diplomacy.treaties ?? {})) {
+    const [a, b] = key.split('|');
+    if (!a || !b || a >= b) alarm('bad-war', `treaty key ${key} is not a sorted pair`);
+    if (!Number.isInteger(until)) alarm('fraction', `treaty ${key} ends on day ${until}`);
+  }
+  if ((state.events?.pending.length ?? 0) > 400) alarm('unbounded', `${state.events!.pending.length} events wait for an answer`);
   if ((state.landings?.length ?? 0) > 500) alarm('unbounded', `${state.landings!.length} landings are being prepared`);
 
   for (const code in counts) if (counts[code]! > MAX_PER_CODE) alarms.push({ code, detail: `...and ${counts[code]! - MAX_PER_CODE} more of this kind` });
