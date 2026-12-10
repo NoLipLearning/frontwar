@@ -1,4 +1,5 @@
 import { EventsPanel } from './EventsPanel';
+import { atWarAtAll } from '../sim';
 import { useEffect, useRef, useState } from 'react';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
@@ -30,6 +31,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, type ModeContext } from './mapModes';
 import { LedgerScreen } from './LedgerScreen';
+import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
 import { SearchBox, type SearchHit } from './SearchBox';
 import { Briefing, Encyclopaedia } from './Encyclopaedia';
@@ -84,6 +86,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [modsOpen, setModsOpen] = useState(false);
   const [outlinerOpen, setOutlinerOpen] = useState(false);
   /** The encyclopaedia page shown, '' for closed. */
   const [wikiPage, setWikiPage] = useState('');
@@ -455,6 +458,10 @@ export function App() {
     setLoaded(data);
     game.setWorld(data.world);
   };
+
+  // The music follows the game: war while the player fights, tension while the world is alarmed, else peace.
+  const mood = game.state.countries[player] && atWarAtAll(game.state, player) ? 'war' : (game.state.diplomacy?.alarmMilli ?? 0) >= 500 ? 'tension' : 'peace';
+  useEffect(() => sound.setMood(mood), [mood]);
 
   /** Shows a province: selects it and centres the map on it. */
   const showPlace = (province: number) => {
@@ -960,7 +967,8 @@ export function App() {
           onClose={() => setConsoleOpen(false)}
         />
       )}
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} onMods={() => { setSettingsOpen(false); setModsOpen(true); }} />}
+      {modsOpen && <ModsPanel online={online} onClose={() => setModsOpen(false)} />}
       {savesOpen && (
         <SavesPanel
           onExport={() => {
