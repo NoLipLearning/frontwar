@@ -404,3 +404,8 @@ html.contrast { --text: #ffffff; --muted: #c9d1d9; --line: #6b7785; --line-soft:
 html.contrast button { border-color: var(--line); }
 html.calm *, html.calm *::before, html.calm *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* Portraits of real leaders and generals (public/portraits, made by tools/art/portraits.py) */
+.portrait { display: inline-block; width: 80px; height: 100px; border-radius: 2px; vertical-align: middle; object-fit: cover; }
+.portrait.small { width: 2rem; height: 2.5rem; margin-right: 0.35rem; box-shadow: 0 0 0 1px var(--accent); }
+.portrait.blank { background: #2e3a30; color: var(--accent); font-size: 0.7rem; line-height: 2.5rem; text-align: center; font-weight: 600; }

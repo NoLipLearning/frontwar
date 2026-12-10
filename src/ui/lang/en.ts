@@ -1030,6 +1030,8 @@ export const en = {
   'ideology.authoritarian.why': 'Monarchy, military or one-party rule without a mass ideology. Can prepare wars once Alarm is 15%.',
   'politics.headOfState': 'Head of state',
   'politics.headOfGovernment': 'Head of government',
+  'portrait.credit': 'Photo ({year}): {author}. {licence}.',
+  'portrait.unknownAuthor': 'unknown photographer',
   'politics.party': 'Ruling party',
   'politics.newGovernment': 'New government',
   'politics.government': 'Government',
