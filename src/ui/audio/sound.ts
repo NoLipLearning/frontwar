@@ -4,11 +4,13 @@
  * Every effect is made here, in code, with the browser's Web Audio synthesiser, so the game
  * ships no recorded sound it would need a licence for. Music plays the tracks listed in
  * `public/audio/music/tracks.json` (add only music we made or hold a licence for, and record
- * the licence next to the file); while that list is empty, a quiet chord pad made here plays.
+ * the licence next to the file); while that list is empty, the game's own score (score.ts) plays, following the mood of the game.
  *
  * Browsers only allow sound after the person has clicked or pressed a key, so nothing starts
  * until then. This file is presentation only: it never touches the game state.
  */
+
+import { Score, type Mood } from './score';
 
 export type Cue = 'click' | 'select' | 'order' | 'error' | 'war' | 'peace' | 'battle' | 'confirm' | 'build';
 
@@ -42,8 +44,8 @@ class SoundBoard {
   private tracks: Track[] | null = null;
   private trackIndex = 0;
   private musicElement: HTMLAudioElement | null = null;
-  private padTimer = 0;
-  private padStep = 0;
+  private score: Score | null = null;
+  private mood: Mood = 'peace';
   private musicOn = false;
 
   constructor() {
@@ -202,51 +204,22 @@ class SoundBoard {
     void el.play().catch(() => undefined);
   }
 
-  /**
-   * The stand-in music: slow, quiet chords in a minor key, one every few seconds, with
-   * long fades. Made here, so it is ours.
-   */
+  /** The game's own score (score.ts), in the mood of the game. */
   private startPad(): void {
-    const chords = [
-      [110, 130.8, 164.8],
-      [98, 116.5, 146.8],
-      [87.3, 110, 130.8],
-      [82.4, 103.8, 123.5],
-      [110, 130.8, 164.8],
-      [73.4, 87.3, 110],
-      [82.4, 98, 123.5],
-      [82.4, 103.8, 123.5],
-    ];
-    const next = () => {
-      const ctx = this.ctx!;
-      const chord = chords[this.padStep % chords.length]!;
-      this.padStep += 1;
-      const start = ctx.currentTime + 0.05;
-      for (const f of chord) {
-        for (const detune of [-4, 4]) {
-          const osc = ctx.createOscillator();
-          osc.type = 'triangle';
-          osc.frequency.value = f * 2;
-          osc.detune.value = detune;
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0, start);
-          g.gain.linearRampToValueAtTime(0.05, start + 2.5);
-          g.gain.linearRampToValueAtTime(0.0, start + 8.5);
-          osc.connect(g);
-          g.connect(this.musicGain!);
-          g.connect(this.reverb!);
-          osc.start(start);
-          osc.stop(start + 9);
-        }
-      }
-    };
-    next();
-    this.padTimer = window.setInterval(next, 6500);
+    this.score = new Score(this.ctx!, this.musicGain!, this.reverb!);
+    this.score.start(this.mood);
+  }
+
+  /** The mood of the game, which the music follows from the end of the bar playing. */
+  setMood(mood: Mood): void {
+    this.mood = mood;
+    this.score?.setMood(mood);
   }
 
   /** Stops all music, for tests or a future settings screen. */
   stopMusic(): void {
-    window.clearInterval(this.padTimer);
+    this.score?.stop();
+    this.score = null;
     this.musicElement?.pause();
     this.musicElement = null;
     this.musicOn = false;
