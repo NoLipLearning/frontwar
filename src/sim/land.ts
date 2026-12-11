@@ -1,7 +1,7 @@
 import { tally } from './ledger';
 import { randomInt } from './rng';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import type { PoliticsRules } from './politics';
+import { warSupportEffect, type PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airLifts, airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import { carrierAirMilli, type NavyRules } from './navy';
@@ -1472,6 +1472,7 @@ export function dailyArmies(state: GameState, land: LandData): void {
 export function dailyArmiesWith(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
   const combat = land.rules.combat, rules = land.rules.supply;
   let rebuilding: UnitId[] | undefined, fighting: Set<CountryId> | undefined;
+  const moraleRecovery = new Map<CountryId, number>();
   for (const id in state.units) {
     const unit = state.units[id]!;
     const supply = supplyOf(table, land, unit);
@@ -1485,7 +1486,10 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       else if ((unit.dugInMilli ?? 0) < dig.maxMilli) unit.dugInMilli = Math.min(dig.maxMilli, (unit.dugInMilli ?? 0) + withBonus(dig.dailyMilli, companies?.digIn ?? 0));
     }
     if (rested && unit.organisationMilli < MILLI) {
-      const recovery = withBonus(combat.orgRecoveryDailyMilli, techBonus(state, unit.owner, 'land.orgRecovery') + (companies?.orgRecovery ?? 0));
+      // War support: a people that wants the war gets its formations back on their feet sooner.
+      let morale = moraleRecovery.get(unit.owner);
+      if (morale === undefined) moraleRecovery.set(unit.owner, (morale = warSupportEffect(state, land.politicsRules, unit.owner, 'orgRecoveryMilli')));
+      const recovery = withBonus(combat.orgRecoveryDailyMilli, techBonus(state, unit.owner, 'land.orgRecovery') + (companies?.orgRecovery ?? 0) + morale);
       unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((recovery * supply) / MILLI));
     }
     // Short supply wastes a formation away, but only in a country at war: at peace an army

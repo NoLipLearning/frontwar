@@ -360,6 +360,12 @@
      "type": "equipment",
      "equipment": "infantry_kit",
      "amount": 300
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 45
@@ -403,6 +409,12 @@
      "type": "equipment",
      "equipment": "fighter",
      "amount": 40
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30

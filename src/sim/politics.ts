@@ -113,12 +113,56 @@ export interface DiplomacyAiRules {
   };
 }
 
+/**
+ * How a value from 0 to 1000 (stability or war support) changes other numbers. At `pivotMilli` nothing
+ * changes; below it each effect slides towards its `atZero` value, above it towards its `atFull` value.
+ */
+export interface MoraleScale {
+  pivotMilli: number;
+  atZero: Partial<Record<MoraleEffect, number>>;
+  atFull: Partial<Record<MoraleEffect, number>>;
+}
+
+/**
+ * outputMilli: Arsenal and shipyard output. orgRecoveryMilli: how fast formations get organisation back.
+ * commandMilli: command power gained each day. All changes in thousandths.
+ */
+export type MoraleEffect = 'outputMilli' | 'orgRecoveryMilli' | 'commandMilli';
+
+/** The change a value on a morale scale makes to one effect, in thousandths. Straight line either side of the pivot. */
+export function moraleEffect(scale: MoraleScale | undefined, valueMilli: number, effect: MoraleEffect): number {
+  if (!scale) return 0;
+  const pivot = scale.pivotMilli;
+  if (valueMilli < pivot) {
+    const low = scale.atZero[effect] ?? 0;
+    return pivot > 0 ? Math.trunc((low * (pivot - valueMilli)) / pivot) : 0;
+  }
+  const high = scale.atFull[effect] ?? 0;
+  return pivot < MILLI ? Math.trunc((high * (valueMilli - pivot)) / (MILLI - pivot)) : 0;
+}
+
+/** What a country's stability does to one effect today, in thousandths (0 without the rule). */
+export function stabilityEffect(state: GameState, rules: PoliticsRules | undefined, country: CountryId, effect: MoraleEffect): number {
+  const scale = rules?.effects?.stability;
+  if (!scale || !state.politics[country]) return 0;
+  return moraleEffect(scale, stabilityOf(state, rules, country).totalMilli, effect);
+}
+
+/** What a country's war support does to one effect today, in thousandths (0 without the rule). */
+export function warSupportEffect(state: GameState, rules: PoliticsRules | undefined, country: CountryId, effect: MoraleEffect): number {
+  const scale = rules?.effects?.warSupport;
+  if (!scale || !state.politics[country]) return 0;
+  return moraleEffect(scale, warSupportOf(state, rules, country).totalMilli, effect);
+}
+
 /** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
 export interface PoliticsRules {
   ideologies: Ideology[];
   mandate: { baseDailyMilli: number; capMilli: number; stabilityPivotMilli: number; lowStabilityLossMilli: number; highStabilityGainMilli: number };
   stability: { atWarMilli: number; defendingMilli: number; subjectDefaultMilli: number };
   warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number; /** Added for both sides of a civil war. */ civilWarMilli?: number };
+  /** What stability and war support do to the rest of the game. Absent = nothing beyond Mandate, laws and surrender. */
+  effects?: { stability?: MoraleScale; warSupport?: MoraleScale };
   lawChangeCostMilli: number;
   laws: Record<LawGroup, LawRule[]>;
   maxAdvisors: number;
@@ -138,7 +182,12 @@ export interface PoliticsRules {
     /** Share of each kind in store that one shipment from the map sends, in thousandths. */
     shipmentShareMilli: number;
     /** The computer at peace arms a country of its own ideology that was attacked. */
-    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number };
+    /**
+     * `rawShareMilli`: share of each raw material in `rawKinds` it has in store that it also sends, for
+     * materials of which it holds more than `rawOverMilli` thousandths of what the friend holds and
+     * none is already on its way there (absent: none).
+     */
+    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number; rawKinds?: string[] };
     /** Shipments leave the sender's store over days and travel by convoy (src/sim/shipping.ts). Absent = they arrive at once. */
     stream?: LendLeaseStreamRules;
   };

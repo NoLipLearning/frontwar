@@ -1,5 +1,5 @@
 import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
-import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
+import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
@@ -8,7 +8,7 @@ import { baseHolder, findSeaPath, fleetAttack, fleetSize, type FleetState } from
 import { enemyMines, freeAdmirals, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
-import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
+import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
 import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
@@ -481,7 +481,7 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
     const allowed = (id: string) => { const rule = rules.equipment[id]; return !!rule && (!rule.requires || own.research.done.includes(rule.requires)); };
     const targets = productionTargets(plan.strategy, plan.posture, total, allowed);
     if (needs) leanToScarce(targets, own.stockpile, needs, total);
-    return mixOrders(state, country, targets, total, rules.maxProductionLines);
+    return mixOrders(state, country, targets, total, rules.maxProductionLines, !!rules.lineSwitch);
   } else if (own.production.length === 0) {
     const artillery = Math.floor((total * 25) / 100), support = Math.floor((total * 10) / 100);
     const lines: Array<[string, number]> = [['infantry_kit', total - artillery - support], ['artillery', artillery], ['support_kit', support]];
@@ -543,8 +543,15 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   const commands: Command[] = [];
   // One special site a month at most, for a country with industry to spare: a refinery when oil
   // runs short, and in wartime radar over the capital and coastal forts at its ports.
-  if (wanted > 1 && ledger.workshops >= AI_SPECIAL_MIN_WORKSHOPS && !own.construction.some((p) => p.building === 'refinery' || p.building === 'radar' || p.building === 'coastalFort')) {
+  if (wanted > 1 && ledger.workshops >= AI_SPECIAL_MIN_WORKSHOPS && !own.construction.some((p) => p.building === 'refinery' || p.building === 'radar' || p.building === 'coastalFort' || p.building === 'airfield')) {
     const tries: { state: string; building: Building }[] = [];
+    // An airfield with more aircraft than room gets another level.
+    const air = round.land?.air;
+    if (air && rules.buildings.airfield) {
+      for (const id of sortedIds(state.airfields)) {
+        if (state.states[id]?.owner === country && airfieldLoad(state, id) > airfieldCapacity(state, air, id)) tries.push({ state: id, building: 'airfield' });
+      }
+    }
     const byWorks = [...mine].sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops || (a < b ? -1 : 1));
     if ((own.resourceStock.oil ?? 0) < AI_OIL_RESERVE_TONNES) for (const id of byWorks.slice(0, 3)) tries.push({ state: id, building: 'refinery' });
     if (atWarNow && round.land) {
@@ -1545,6 +1552,14 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
     options = [...options].sort((a, b) => key.get(a.id)! - key.get(b.id)! || (a.id < b.id ? -1 : 1));
   }
   if (first.length > 0) options.sort((a, b) => rank(a.id) - rank(b.id));
+  // A waiting research bonus from an Agenda goal is used first, on the earliest technology of its branch.
+  if (research.boosts?.length) {
+    const boosted = new Set(research.boosts.map((b) => b.branch));
+    const picked = new Set<string>();
+    const lead: TechRule[] = [];
+    for (const tech of options) if (boosted.has(tech.branch) && !picked.has(tech.branch) && !tech.path) { lead.push(tech); picked.add(tech.branch); }
+    if (lead.length > 0) options = [...lead, ...options.filter((t) => !lead.includes(t))];
+  }
   for (const tech of options) {
     if (commands.length >= free) break;
     if (tech.path) {

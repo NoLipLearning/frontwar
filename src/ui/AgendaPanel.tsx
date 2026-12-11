@@ -20,6 +20,7 @@ import {
 } from '../sim';
 import { at } from './lang/agendas.en';
 import { describeWorldEffect } from './lang/events.en';
+import { rt } from './lang/research.en';
 
 const CARD_W = 160;
 const CARD_H = 66;
@@ -89,6 +90,8 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
       case 'resource': return [at('effect.resource', { sign: sign(e.amount), n: Math.abs(e.amount), resource: at(`resource.${e.resource}`), where: where(e) })];
       case 'equipment': return [at('effect.equipment', { n: e.amount, equipment: at(`equipment.${e.equipment}`) })];
       case 'convoys': return [at('effect.convoys', { n: e.amount })];
+      case 'researchBonus': return [at('effect.researchBonus', { branch: rt(`research.branch.${e.branch}`), n: e.milli / 10, uses: e.uses === 1 ? at('effect.researchBonus.one') : at('effect.researchBonus.many', { n: e.uses }) })];
+      case 'researchSlot': return [at('effect.researchSlot', { n: e.count })];
       case 'stability': case 'warSupport': return [at(`effect.${e.type}`, { sign: sign(e.milli), n: Math.abs(e.milli) / 10 })];
       case 'condition': {
         const length = e.days > 0 ? at('agenda.days', { n: e.days }) : at('agenda.permanent');

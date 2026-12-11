@@ -1,4 +1,5 @@
 import { factionOf, type GameState, type IntelReport, type LandData } from '../sim';
+import { RULES } from '../game/setup';
 import type { MapMode } from './map/renderer';
 
 /**
@@ -25,7 +26,11 @@ export const OWN: Rgb = [150, 150, 150];
 const step = (n: number, max: number): Rgb => (n <= 0 ? NONE : RAMP[Math.min(RAMP.length - 1, Math.max(0, Math.round((n / max) * (RAMP.length - 1))))]!);
 
 /** Raw materials, each its own colour (chosen apart in lightness as well as hue). */
-export const RESOURCE_COLOURS: Record<string, Rgb> = { coal: [150, 100, 60], steel: [86, 180, 233], oil: [240, 228, 66], other: [204, 121, 167] };
+export const RESOURCE_COLOURS: Record<string, Rgb> = {
+  coal: [150, 100, 60], steel: [86, 180, 233], oil: [240, 228, 66],
+  aluminium: [0, 158, 115], rubber: [213, 94, 0], tungsten: [0, 114, 178], chromium: [230, 159, 0],
+  other: [204, 121, 167],
+};
 
 /** Faction colours, in the order factions were founded (Okabe and Ito's colour-blind safe set). */
 const FACTION_COLOURS: Rgb[] = [[0, 114, 178], [213, 94, 0], [0, 158, 115], [204, 121, 167], [240, 228, 66], [86, 180, 233]];
@@ -53,11 +58,17 @@ export interface StateMode {
 
 const ramp = (labels: string[]): LegendRow[] => labels.map((label, i) => ({ colour: i === 0 ? NONE : RAMP[Math.min(RAMP.length - 1, Math.round((i / (labels.length - 1)) * (RAMP.length - 1)))]!, label }));
 
-/** The biggest raw material a state yields, or '' for none. */
+/**
+ * The most valuable raw material a state yields, or '' for none: tonnes a year weighed by what a
+ * Workshop buys of each (a tonne of tungsten ore is worth far more than a tonne of coal).
+ */
 export function mainResource(state: GameState, stateId: string): string {
   const r = state.states[stateId]?.resources ?? {};
   let best = '', most = 0;
-  for (const k of Object.keys(r).sort()) if (r[k]! > most) { best = k; most = r[k]!; }
+  for (const k of Object.keys(r).sort()) {
+    const value = (r[k]! * (RULES.resources[k]?.tonnesPerUnit ?? 1000)) / (RULES.trade?.tonnesPerWorkshop[k] ?? 1000);
+    if (value > most) { best = k; most = value; }
+  }
   return best;
 }
 

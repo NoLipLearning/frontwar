@@ -1,3 +1,4 @@
+import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
 import { atWarAtAll } from '../sim';
 import { useEffect, useRef, useState } from 'react';
@@ -915,6 +916,23 @@ export function App() {
                         }}
                       >
                         {t('war.lendLease', { name: owner.name })}
+                      </button>
+                    )}
+                    {RULES.politics?.lendLease && !atWar(game.state, player, region.owner) && game.state.wars.some((w) => w.split('|').includes(region.owner)) && (
+                      <button
+                        data-testid="lend-lease-raw"
+                        title={t('war.lendLeaseRawWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: owner.name })}
+                        onClick={() => {
+                          const store = game.state.countries[player]!.resourceStock;
+                          let sent = 0;
+                          for (const resource of Object.keys(RULES.resources).sort()) {
+                            const amount = Math.floor(((store[resource] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
+                            if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment: resource, amount }).ok) sent += amount;
+                          }
+                          flash(sent > 0 ? t('war.lendLeaseRawSent', { name: owner.name, kt: (sent / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('war.lendLeaseNothing'));
+                        }}
+                      >
+                        {t('war.lendLeaseRaw', { name: owner.name })}
                       </button>
                     )}
                   </div>
