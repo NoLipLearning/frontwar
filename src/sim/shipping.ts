@@ -54,10 +54,13 @@ export interface ShippingWay {
   arrivedMilli?: number;
 }
 
-/** Equipment on its way to a country at war: a stream, not a single delivery. */
+/** Equipment, or a raw material, on its way to a country at war: a stream, not a single delivery. */
 export interface LendLeaseShipment extends ShippingWay {
   to: CountryId;
+  /** What is sent: an equipment ID, or a raw material ID when `raw` is set. */
   equipment: EquipmentId;
+  /** A raw material (tonnes from and to the resource store), not equipment. Absent: equipment. */
+  raw?: boolean;
   /** Items still to leave the sender's store. */
   left: number;
   /** Items to send each day. */
@@ -273,7 +276,10 @@ export function dailyShipping(state: GameState, rules: EconomyRules, land: LandD
         shipment.link = w.link;
         shipment.route = w.route;
         shipment.km = w.km;
-        shipment.convoys = w.link === 'sea' ? lendLeaseConvoys(stream, shipping, shipment.daily, w.km) : 0;
+        // Raw materials take convoys as trade does, by the Workshops' worth of goods a day.
+        shipment.convoys = w.link !== 'sea' ? 0 : shipment.raw && shipping
+          ? tradeConvoys(shipping, dealWorkshopsOf(rules, { resource: shipment.equipment, tonnesDaily: shipment.daily }), w.km)
+          : lendLeaseConvoys(stream, shipping, shipment.daily, w.km);
       }
       if (shipment.link === 'sea') need.set(id, (need.get(id) ?? 0) + (shipment.convoys ?? 0));
     }
@@ -319,12 +325,13 @@ export function dailyShipping(state: GameState, rules: EconomyRules, land: LandD
     const sender = state.countries[id]!;
     if (!sender.lendLease) continue;
     for (const shipment of sender.lendLease) {
-      const ready = Math.min(shipment.daily, shipment.left, sender.stockpile[shipment.equipment] ?? 0);
+      const from = shipment.raw ? sender.resourceStock : sender.stockpile;
+      const ready = Math.min(shipment.daily, shipment.left, from[shipment.equipment] ?? 0);
       const { sent, arrived } = ship(id, shipment, ready);
       shipment.arrivedMilli = ready > 0 ? Math.floor((arrived * MILLI) / ready) : 0;
       if (sent <= 0) continue;
-      sender.stockpile[shipment.equipment] = (sender.stockpile[shipment.equipment] ?? 0) - sent;
-      const to = state.countries[shipment.to]!.stockpile;
+      from[shipment.equipment] = (from[shipment.equipment] ?? 0) - sent;
+      const to = shipment.raw ? state.countries[shipment.to]!.resourceStock : state.countries[shipment.to]!.stockpile;
       to[shipment.equipment] = (to[shipment.equipment] ?? 0) + arrived;
       shipment.left -= sent;
       shipment.delivered += arrived;
@@ -342,10 +349,10 @@ function dealWorkshopsOf(rules: EconomyRules, deal: { resource: ResourceId; tonn
 }
 
 /** Starts or adds to a lend-lease stream. Returns false when the sender has too many under way. */
-export function startShipment(state: GameState, stream: LendLeaseStreamRules, sender: CountryId, to: CountryId, equipment: EquipmentId, amount: number): boolean {
+export function startShipment(state: GameState, stream: LendLeaseStreamRules, sender: CountryId, to: CountryId, equipment: EquipmentId, amount: number, raw = false): boolean {
   const country = state.countries[sender]!;
   const list = (country.lendLease ??= []);
-  const same = list.find((s) => s.to === to && s.equipment === equipment);
+  const same = list.find((s) => s.to === to && s.equipment === equipment && !!s.raw === raw);
   const days = Math.max(1, stream.streamDays);
   if (same) {
     same.left += amount;
@@ -357,6 +364,6 @@ export function startShipment(state: GameState, stream: LendLeaseStreamRules, se
     if (list.length === 0) delete country.lendLease;
     return false;
   }
-  list.push({ to, equipment, left: amount, daily: Math.ceil(amount / days), delivered: 0, lost: 0 });
+  list.push({ to, equipment, ...(raw ? { raw: true } : {}), left: amount, daily: Math.ceil(amount / days), delivered: 0, lost: 0 });
   return true;
 }

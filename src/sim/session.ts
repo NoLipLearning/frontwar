@@ -252,8 +252,11 @@ export class GameSession {
           begin('computer: planTradeOrders');
           for (const command of planTradeOrders(this.state, this.rules, country, this.land, tradeRound)) {
             put(command);
-            // A deal changes what sellers have to spare.
-            if (command.type === 'trade.buy') tradeRound.table = undefined;
+            // A deal changes what the seller has to spare: take it off the shared table rather than count it all again.
+            if (command.type === 'trade.buy') {
+              const row = tradeRound.table?.[command.seller];
+              if (row) row[command.resource] = Math.max(0, (row[command.resource] ?? 0) - command.tonnesDaily);
+            }
             build.traded = undefined;
           }
           end('computer: planTradeOrders');

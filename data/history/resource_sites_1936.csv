@@ -17,3 +17,27 @@ SUN,coal,Karaganda,,3937,1937,73.1,49.8,WIKI_SIBERIA,weak source
 SUN,coal,Cheremkhovo,,3000,1937,103.1,53.15,WIKI_SIBERIA,about 3 million tonnes; weak source
 SUN,coal,Artem and Suchan,,2700,1937,132.2,43.4,WIKI_SIBERIA,2110 + 590 thousand tonnes; weak source
 ROU,oil,Prahova and Dambovita,99,,1936,25.9,44.95,ZAVOICO_ROU_1937,'99 per cent of output comes from the Dambovita and Prahova districts'
+FRA,bauxite,Var and Herault (Brignoles),100,,1936,6.06,43.4,SITE_REF,"the bauxite of Provence and Languedoc, named after Les Baux; placement only"
+USA,bauxite,Arkansas (Saline County),95,,1936,-92.6,34.6,SITE_REF,"Arkansas gave nearly all American bauxite; share an estimate"
+SUN,bauxite,Tikhvin,60,,1936,33.5,59.6,SITE_REF,"share an estimate; the Urals mines opened in 1934"
+SUN,bauxite,North Urals (Severouralsk),40,,1936,60.2,60.15,SITE_REF,share an estimate
+HUN,bauxite,Bakony and Vertes (Gant),100,,1936,18.4,47.4,SITE_REF,placement only
+YUG,bauxite,Herzegovina and Dalmatia (Mostar),100,,1936,17.8,43.35,SITE_REF,placement only
+GRC,bauxite,Parnassus (Phocis),100,,1936,22.5,38.5,SITE_REF,placement only
+TUR,chromite,Guleman (Elazig),50,,1936,39.6,38.4,SITE_REF,share an estimate
+TUR,chromite,Fethiye and Mugla,50,,1936,28.9,36.7,SITE_REF,share an estimate
+SUN,chromite,Middle Urals (Sarany),100,,1936,58.8,58.5,SITE_REF,"Khromtau in Kazakhstan opened only in 1938; placement only"
+ZAF,chromite,Western Transvaal (Rustenburg),100,,1936,27.2,-25.6,SITE_REF,placement only
+IND,chromite,Mysore,50,,1936,76.6,12.3,SITE_REF,"share an estimate; the Baluchistan mines lie outside the map's India"
+IND,chromite,Singhbhum (Bihar),50,,1936,86.0,22.5,SITE_REF,share an estimate
+GRC,chromite,Thessaly (Domokos),100,,1936,22.3,39.1,SITE_REF,placement only
+YUG,chromite,Southern Serbia (Radusa near Skopje),100,,1936,21.2,42.0,SITE_REF,placement only
+CHN,tungsten,Southern Jiangxi (Dayu),100,,1936,114.4,25.4,SITE_REF,"the world's largest tungsten field; placement only"
+USA,tungsten,Nevada (Mill City),50,,1936,-118.1,40.7,SITE_REF,share an estimate
+USA,tungsten,California (Atolia and Bishop),50,,1936,-118.4,37.36,SITE_REF,share an estimate
+BOL,tungsten,Oruro and Potosi,100,,1936,-66.9,-18.5,SITE_REF,placement only
+MMR,tungsten,Tavoy (Tenasserim),100,,1936,98.2,14.1,SITE_REF,placement only
+PRT,tungsten,Panasqueira (Beira),100,,1936,-7.75,40.15,SITE_REF,placement only
+IDN,rubber,East coast of Sumatra (Medan),60,,1936,98.7,3.6,SITE_REF,share an estimate
+IDN,rubber,West Java,25,,1936,107.6,-6.9,SITE_REF,share an estimate
+IND,rubber,Travancore,100,,1936,76.6,9.5,SITE_REF,placement only
