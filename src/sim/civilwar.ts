@@ -8,7 +8,7 @@
  */
 import { HOURS_PER_DAY, dayFromText } from './calendar';
 import type { LandData } from './land';
-import { fixCapital, statesOf, surrenderTable, transfer, type PeaceRules } from './peace';
+import { fixCapital, mustSurrender, statesOf, surrenderTable, transfer, type PeaceRules } from './peace';
 import { logEvent, shiftPopularity, type Ideology } from './politics';
 import { MILLI, newCountry, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { leaveAllWars, openWar } from './wars';
@@ -27,7 +27,7 @@ export interface CivilWarRules {
   /** Popularity the winning ideology gains when the rebels win. */
   winnerPopularityMilli: number;
   /** Civil wars that begin on a set day, if the country is still at peace and not yet ruled by that ideology. */
-  historical?: { country: CountryId; date: string; ideology: Ideology; shareMilli: number }[];
+  historical?: { country: CountryId; date: string; ideology: Ideology; shareMilli: number; armyShareMilli?: number }[];
 }
 
 /** A civil war under way. */
@@ -74,8 +74,12 @@ export function rebelStates(state: GameState, land: LandData, country: CountryId
   return walk(seed, (id) => id !== capital).slice(0, want).sort();
 }
 
-/** Splits a country. Returns false when it cannot split (too small, a puppet, already split, no politics). */
-export function startCivilWar(state: GameState, land: LandData, rules: CivilWarRules, parent: CountryId, ideology: Ideology, shareMilli: number): boolean {
+/**
+ * Splits a country. Returns false when it cannot split (too small, a puppet, already split, no politics).
+ * With `armyShareMilli`, the rebels take at least that share of the formations: first those standing on their land,
+ * then those nearest to it (furthest overland from the capital), as when an army rises with its officers.
+ */
+export function startCivilWar(state: GameState, land: LandData, rules: CivilWarRules, parent: CountryId, ideology: Ideology, shareMilli: number, armyShareMilli = 0): boolean {
   const home = state.countries[parent], politics = state.politics[parent];
   if (!home || !politics || home.overlord !== '' || politics.ideology === ideology || civilWarOf(state, parent)) return false;
   if (statesOf(state, parent).length < rules.minStates) return false;
@@ -125,6 +129,31 @@ export function startCivilWar(state: GameState, land: LandData, rules: CivilWarR
     unit.owner = rebel;
     unit.path = [];
     turned.add(id);
+  }
+  if (armyShareMilli > 0) {
+    // The rest of the rising: formations nearest the rebels' land go over until they hold their share.
+    const stay = sortedIds(state.units).filter((id) => state.units[id]!.owner === parent);
+    const need = Math.floor(((stay.length + turned.size) * armyShareMilli) / MILLI) - turned.size;
+    if (need > 0) {
+      const rank = new Map<StateId, number>();
+      const capital = land.state[home.capital] ?? '';
+      const order = capital ? [capital] : [];
+      const seen = new Set(order);
+      for (let i = 0; i < order.length; i++) {
+        rank.set(order[i]!, i);
+        for (const n of (land.stateNeighbours[land.stateIndex[order[i]!]!] ?? []).map((k) => land.stateIds[k]!).sort()) {
+          if (!seen.has(n) && state.states[n]?.owner === parent) { seen.add(n); order.push(n); }
+        }
+      }
+      const far = (id: string) => rank.get(land.state[state.units[id]!.province] ?? '') ?? -1;
+      const pick = stay.sort((a, b) => far(b) - far(a) || (a < b ? -1 : a > b ? 1 : 0)).slice(0, need);
+      for (const id of pick) {
+        const unit = state.units[id]!;
+        unit.owner = rebel;
+        unit.path = [];
+        turned.add(id);
+      }
+    }
   }
   if (turned.size > 0) {
     state.marching = state.marching.filter((id) => !turned.has(id));
@@ -198,7 +227,7 @@ export function dailyCivilWars(state: GameState, land: LandData): void {
   if (state.civilWars && state.civilWars.length > 0) {
     const table = surrenderTable(state, land, peace);
     for (const record of [...state.civilWars]) {
-      const lost = (c: CountryId) => (table.get(c)?.pressureMilli ?? 0) >= peace.surrender.surrenderAtMilli || statesOf(state, c).length === 0;
+      const lost = (c: CountryId) => { const line = table.get(c); return (line !== undefined && mustSurrender(peace, line)) || statesOf(state, c).length === 0; };
       const parentLost = lost(record.parent), rebelLost = lost(record.rebel);
       // A side also fighting a foreign enemy surrenders to that war's winners at the peace round instead.
       const onlyEachOther = (c: CountryId, other: CountryId) => state.wars.every((key) => !key.split('|').includes(c) || key === warKeyOf(c, other));
@@ -210,7 +239,7 @@ export function dailyCivilWars(state: GameState, land: LandData): void {
   const day = Math.floor(state.hour / HOURS_PER_DAY) - 1; // the day that has just ended
   for (const planned of rules.historical ?? []) {
     if (dayFromText(planned.date) !== day || atWarAtAll(state, planned.country)) continue;
-    startCivilWar(state, land, rules, planned.country, planned.ideology, planned.shareMilli);
+    startCivilWar(state, land, rules, planned.country, planned.ideology, planned.shareMilli, planned.armyShareMilli);
   }
   if (day % 30 !== 0) return;
   for (const id of sortedIds(state.politics)) {

@@ -3,6 +3,7 @@ import { locale } from './lang/language';
 import { useState } from 'react';
 import {
   MILLI,
+  alliesToCall,
   dateFromHour,
   factionOf,
   guarantees,
@@ -208,6 +209,9 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
                   {t('diplomacy.warLine', { attackers: c.attackers.map(name).join(', '), defenders: c.defenders.map(name).join(', '), since: when(c.sinceDay) })}
                   {c.limited ? ` ${t('diplomacy.warLimited')}` : ''}
                 </span>
+                {alliesToCall(state, c.id, player).length > 0 && !c.limited && (
+                  <Button command={{ type: 'diplomacy.callAllies', country: player, war: c.id }} label={t('diplomacy.callAllies')} why={t('diplomacy.callAlliesWhy', { allies: alliesToCall(state, c.id, player).map(name).join(', ') })} testId="call-allies" />
+                )}
               </li>
             ))}
           </ul>

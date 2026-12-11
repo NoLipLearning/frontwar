@@ -377,3 +377,4 @@ export function dailyWartime(state: GameState, land: LandData, ids: string[] = s
     if (Object.keys(exiles).length === 0) delete state.diplomacy.exiles;
   }
 }
+

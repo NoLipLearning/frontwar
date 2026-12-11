@@ -9,7 +9,10 @@
   "surrender": {
     "note": "A country at war gives up when the worth of its ground held by enemies, as a share of all it owns, reaches surrenderAtMilli. Losing the capital province adds capitalLostMilli on top.",
     "surrenderAtMilli": 800,
-    "capitalLostMilli": 150
+    "capitalLostMilli": 150,
+    "byWarSupportNote": "With politics in play the line moves with war support, as a people's will to fight decides how much it endures: 65% of its worth lost at 20% war support or less, 90% at 80% or more, straight between. A war in its first minWarDays days brings no surrender (a capital taken in the first hours is not yet defeat).",
+    "byWarSupport": { "supportLowMilli": 200, "lineLowMilli": 650, "supportHighMilli": 800, "lineHighMilli": 900 },
+    "minWarDays": 7
   },
   "conference": {
     "note": "Each winner gets points: joinShareMilli of the loser's whole worth for taking part, plus heldValueMilli times the worth it holds. Demands cost worth: a state the winner holds in full costs heldDiscountMilli of its worth. Winners pick one demand at a time, most points first. Anything left goes back to the loser. Winners who have not chosen when the deadline passes have their advisers choose for them.",
@@ -116,7 +119,7 @@
     "defaultEndYear": 2100
   },
   "civilWar": {
-    "note": "A country at peace with at least minStates states splits when its stability (before laws and advisors) is at most maxStabilityMilli and a rival ideology has at least minPopularityMilli support; this is looked at once a month. The rebels take a joined-up part of the country furthest overland from the capital: a share of its states equal to the rival's support, kept between minShareMilli and maxShareMilli, with the formations and aircraft standing there and the same share of stores and manpower. The two halves fight as separate countries. When one would surrender (data above), the country is whole again: under the rebels' ideology if they won (the ideology gains winnerPopularityMilli support), and its stability is brought up to stabilityAfterMilli. historical lists risings that begin on a fixed day if the country is at peace and not already ruled by that ideology: Spain on 17 July 1936, when the army rose in Morocco and across the peninsula.",
+    "note": "A country at peace with at least minStates states splits when its stability (before laws and advisors) is at most maxStabilityMilli and a rival ideology has at least minPopularityMilli support; this is looked at once a month. The rebels take a joined-up part of the country furthest overland from the capital: a share of its states equal to the rival's support, kept between minShareMilli and maxShareMilli, with the formations and aircraft standing there and the same share of stores and manpower. The two halves fight as separate countries. When one would surrender (data above), the country is whole again: under the rebels' ideology if they won (the ideology gains winnerPopularityMilli support), and its stability is brought up to stabilityAfterMilli. historical lists risings that begin on a fixed day if the country is at peace and not already ruled by that ideology: Spain on 17 July 1936, when the army rose in Morocco and across the peninsula. armyShareMilli: the rebels take at least that share of the formations, those on their land first and then those nearest to it; in Spain the Army of Africa and about half the army at home joined the rising (H. Thomas, The Spanish Civil War; A. Beevor, The Battle for Spain), so 550.",
     "minStates": 4,
     "minPopularityMilli": 350,
     "maxStabilityMilli": 250,
@@ -129,7 +132,8 @@
         "country": "ESP",
         "date": "1936-07-17",
         "ideology": "fascist",
-        "shareMilli": 450
+        "shareMilli": 450,
+        "armyShareMilli": 550
       }
     ]
   }

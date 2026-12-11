@@ -93,6 +93,12 @@ describe('construction', () => {
     expect(add()).toEqual({ ok: false, reason: 'No free building slots in that state' });
   });
 
+  it('counts Shipyards in building slots', () => {
+    const state = newState();
+    state.states['DEU-001']!.shipyards = 2;
+    expect(freeSlots(state, 'DEU-001')).toBe(0);
+  });
+
   it('refuses to build in another country', () => {
     const session = new GameSession(newState(), rules);
     expect(session.issue({ type: 'construction.add', country: 'DEU', state: 'POL-001', building: 'workshop' }).ok).toBe(false);

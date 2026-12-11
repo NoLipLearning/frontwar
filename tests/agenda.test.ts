@@ -12,6 +12,7 @@ import {
   economyLedger,
   loadGame,
   modifierOf,
+  MODIFIER_CAP_MILLI,
   planAgendaPick,
   saveGame,
   STATE_VERSION,
@@ -76,6 +77,18 @@ describe('the Agenda data', () => {
     expect(problems.some((p) => p.includes('unknown goal b'))).toBe(true);
     expect(problems.some((p) => p.includes('must name each other'))).toBe(true);
     expect(problems.some((p) => p.includes('share a place'))).toBe(true);
+  });
+});
+
+describe('Conditions', () => {
+  it('add up to at most half either way, with Mandate left alone', () => {
+    const state = start();
+    const agenda = (state.agendas.DEU = agendaOf(state, 'DEU'));
+    agenda.conditions.push({ id: 'a', modifiers: { attackMilli: 400, dailyMandateMilli: 600, civilianNeedsMilli: -300 } } as never);
+    agenda.conditions.push({ id: 'b', modifiers: { attackMilli: 400, dailyMandateMilli: 600, civilianNeedsMilli: -300 } } as never);
+    expect(modifierOf(state, 'DEU', 'attackMilli')).toBe(MODIFIER_CAP_MILLI);
+    expect(modifierOf(state, 'DEU', 'civilianNeedsMilli')).toBe(-MODIFIER_CAP_MILLI);
+    expect(modifierOf(state, 'DEU', 'dailyMandateMilli')).toBe(1200);
   });
 });
 

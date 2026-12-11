@@ -31,10 +31,13 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
       worth: line.worth,
       share: line.worth === 0 ? 100 : pct(Math.floor(line.lostMilli / line.worth)),
       capital: line.capitalLost ? t('peace.capitalLost', { percent: pct(rules.surrender.capitalLostMilli) }) : '',
-      limit: pct(rules.surrender.surrenderAtMilli),
+      limit: pct(line.limitMilli),
+      line: line.warSupportMilli !== undefined && rules.surrender.byWarSupport
+        ? t('peace.lineWhy', { support: pct(line.warSupportMilli), low: pct(rules.surrender.byWarSupport.lineLowMilli), lowSupport: pct(rules.surrender.byWarSupport.supportLowMilli), high: pct(rules.surrender.byWarSupport.lineHighMilli), highSupport: pct(rules.surrender.byWarSupport.supportHighMilli), days: rules.surrender.minWarDays ?? 0 })
+        : '',
       capitalWorth: rules.worth.capitalWeight,
     });
-    const fill = Math.min(100, Math.round((line.pressureMilli * 100) / rules.surrender.surrenderAtMilli));
+    const fill = Math.min(100, Math.round((line.pressureMilli * 100) / line.limitMilli));
     return (
       <div className="surrender" title={why} data-testid={`surrender-${country}`}>
         <span>{country === player ? t('peace.you') : name(country)}</span>

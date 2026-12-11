@@ -239,6 +239,23 @@ describe('sea battles', () => {
   });
 });
 
+describe('repair in port', () => {
+  it('a damaged fleet in its own port mends by the base level each day; at sea it does not', () => {
+    const state = start();
+    const session = new GameSession(state, rules, land);
+    const fleet = Object.values(state.fleets).find((f) => f.owner === 'GBR' && f.sea === 0 && (state.navalBases[f.base] ?? 0) > 0)!;
+    const level = state.navalBases[fleet.base]!;
+    fleet.damage = 1000;
+    session.advance(24);
+    expect(fleet.damage).toBe(1000 - Math.floor((1000 * Math.min(1000, navyRules.repairPerLevelMilli! * level)) / 1000));
+    const north = world.seas.find((s) => s.name === 'North Sea')!.id;
+    const before = fleet.damage;
+    fleet.sea = north;
+    session.advance(24);
+    expect(fleet.damage).toBe(before);
+  });
+});
+
 describe('the fleet AI', () => {
   it('stays in port at peace, and calls fleets at sea home', () => {
     const state = start();

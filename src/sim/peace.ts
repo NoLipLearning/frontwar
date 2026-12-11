@@ -23,7 +23,7 @@
 import { dateFromHour } from './calendar';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
-import { logEvent } from './politics';
+import { logEvent, warSupportOf } from './politics';
 import { randomInt } from './rng';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { leaveAllWars, makePeaceBetween } from './wars';
@@ -35,7 +35,14 @@ export interface PeaceRules {
   /** Civil wars. Without this block no country splits. */
   civilWar?: CivilWarRules;
   worth: { baseWeight: number; perWorkshop: number; perArsenal: number; capitalWeight: number };
-  surrender: { surrenderAtMilli: number; capitalLostMilli: number };
+  surrender: {
+    surrenderAtMilli: number;
+    capitalLostMilli: number;
+    /** The surrender line moves with war support: lineLowMilli at war support supportLowMilli or less, lineHighMilli at supportHighMilli or more, straight between. Absent: surrenderAtMilli for all. */
+    byWarSupport?: { supportLowMilli: number; lineLowMilli: number; supportHighMilli: number; lineHighMilli: number };
+    /** No country gives up in its first days of war. */
+    minWarDays?: number;
+  };
   conference: {
     deadlineDays: number;
     joinShareMilli: number;
@@ -336,15 +343,35 @@ export interface Surrender {
   /** Worth held by enemies, in thousandths. A state partly held counts in proportion. */
   lostMilli: number;
   capitalLost: boolean;
-  /** How close it is to giving up: at the rules' surrender point it does. */
+  /** How close it is to giving up: at `limitMilli` it does. */
   pressureMilli: number;
+  /** Its surrender line, which moves with war support. */
+  limitMilli: number;
+  /** War support the line was worked out from, in thousandths, when politics are in play. */
+  warSupportMilli?: number;
+  /** Days since it joined the oldest war it is in. */
+  warDays: number;
+}
+
+/** Where a country's surrender line stands, from its war support (no politics rules: the flat line). */
+export function surrenderLine(rules: PeaceRules, warSupportMilli: number | undefined): number {
+  const r = rules.surrender, by = r.byWarSupport;
+  if (!by || warSupportMilli === undefined) return r.surrenderAtMilli;
+  if (warSupportMilli <= by.supportLowMilli) return by.lineLowMilli;
+  if (warSupportMilli >= by.supportHighMilli) return by.lineHighMilli;
+  return by.lineLowMilli + Math.floor(((warSupportMilli - by.supportLowMilli) * (by.lineHighMilli - by.lineLowMilli)) / (by.supportHighMilli - by.supportLowMilli));
+}
+
+/** True when this line of the surrender table means giving up now. */
+export function mustSurrender(rules: PeaceRules, line: Surrender): boolean {
+  return line.pressureMilli >= line.limitMilli && line.warDays >= (rules.surrender.minWarDays ?? 0);
 }
 
 /** Surrender pressure for every country at war, worked out in one pass over the map. */
 export function surrenderTable(state: GameState, land: LandData, rules: PeaceRules): Map<CountryId, Surrender> {
   const table = new Map<CountryId, Surrender>();
   if (state.wars.length === 0) return table;
-  for (const key of state.wars) for (const c of key.split('|')) if (!table.has(c)) table.set(c, { country: c, worth: 0, lostMilli: 0, capitalLost: false, pressureMilli: 0 });
+  for (const key of state.wars) for (const c of key.split('|')) if (!table.has(c)) table.set(c, { country: c, worth: 0, lostMilli: 0, capitalLost: false, pressureMilli: 0, limitMilli: rules.surrender.surrenderAtMilli, warDays: 0 });
   const enemyHeld: Record<StateId, number> = {};
   for (const p in state.control) {
     const s = land.state[Number(p)] ?? '';
@@ -364,6 +391,16 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
     const holder = capital > 0 ? state.control[capital] : undefined;
     line.capitalLost = holder !== undefined && atWar(state, line.country, holder);
     line.pressureMilli = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth) + (line.capitalLost ? rules.surrender.capitalLostMilli : 0) + (collaboratorOf(state, line.country) ? (rules.occupation.collaboration?.surrenderMilli ?? 0) : 0);
+    const support = land.politicsRules && state.politics[line.country] ? warSupportOf(state, land.politicsRules, line.country).totalMilli : undefined;
+    line.limitMilli = surrenderLine(rules, support);
+    if (support !== undefined) line.warSupportMilli = support;
+  }
+  const today = Math.floor(state.hour / HOURS_PER_DAY);
+  for (const conflict of state.conflicts) {
+    for (const c of [...conflict.attackers, ...conflict.defenders]) {
+      const line = table.get(c);
+      if (line) line.warDays = Math.max(line.warDays, today - (conflict.joined[c] ?? conflict.sinceDay));
+    }
   }
   return table;
 }
@@ -829,7 +866,7 @@ export function dailyPeace(state: GameState, land: LandData): void {
   if (state.wars.length > 0) {
     const table = surrenderTable(state, land, rules);
     for (const c of [...table.keys()].sort()) {
-      if (table.get(c)!.pressureMilli >= rules.surrender.surrenderAtMilli && state.wars.some((key) => key.split('|').includes(c))) capitulate(state, land, rules, c);
+      if (mustSurrender(rules, table.get(c)!) && state.wars.some((key) => key.split('|').includes(c))) capitulate(state, land, rules, c);
     }
   }
   let treaty = false;

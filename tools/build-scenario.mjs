@@ -592,6 +592,8 @@ for (const owner of yardOwners) {
     if (s) s.shipyards = (s.shipyards ?? 0) + 1;
   }
 }
+// Shipyards take building slots like factories, so a state always has room for what it holds in 1936.
+for (const s of states) s.slots = Math.max(s.slots, s.workshops + s.arsenals + (s.shipyards ?? 0));
 
 // Fuel: each country starts with three months of its own crude oil output in store, and never
 // less than 50,000 tonnes (an estimate: 1936 military fuel reserves are not compiled yet).

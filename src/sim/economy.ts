@@ -198,7 +198,7 @@ export function queuedCount(state: GameState, stateId: StateId, building: Buildi
 export function freeSlots(state: GameState, stateId: StateId): number {
   const s = state.states[stateId];
   if (!s) return 0;
-  return s.slots - s.workshops - s.arsenals - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal');
+  return s.slots - s.workshops - s.arsenals - (s.shipyards ?? 0) - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal') - queuedCount(state, stateId, 'shipyard');
 }
 
 /** Runs one day of construction for every country. */
@@ -222,6 +222,8 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
       project.progressMilli += ledger.projects[i]!.dailyMilli;
       if (project.progressMilli < rules.buildings[project.building].costMilli) {
         unfinished.push(project);
+      } else if (rules.buildings[project.building].maxLevel > 0 && buildingLevel(target, project.building) >= rules.buildings[project.building].maxLevel) {
+        // Already raised to the top while this site was being worked on (by an Agenda goal): nothing more to add.
       } else if (project.building === 'workshop') {
         target.workshops += 1;
       } else if (project.building === 'arsenal') {

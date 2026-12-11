@@ -10,6 +10,8 @@ import {
   resistanceTarget,
   loadGame,
   modifierOf,
+  openWar,
+  syncWars,
   saveGame,
   checkInvariants,
   type AirRules,
@@ -122,8 +124,11 @@ describe('governments in exile', () => {
     const { state, session } = setup(['DEU', 'POL', 'GBR']);
     const id = String(++state.diplomacy.nextFactionId);
     state.diplomacy.factions[id] = { id, name: 'Allies', leader: 'GBR', members: ['GBR', 'POL'] };
-    state.wars.push('DEU|POL', 'DEU|GBR');
-    state.wars.sort();
+    openWar(state, 'DEU', 'POL');
+    openWar(state, 'DEU', 'GBR');
+    syncWars(state);
+    // Nobody gives up in the first week of a war.
+    session.advance(day * (peace.surrender.minWarDays ?? 0));
     const polish = unitsOf(state, 'POL').length;
     for (const s of statesOf(state, 'POL')) for (const p of land.provincesOfState[s]!) state.control[p] = 'DEU';
     session.advance(day);

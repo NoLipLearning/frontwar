@@ -177,6 +177,8 @@ describe('land taken at a peace', () => {
   const annexed = () => {
     const game = setup();
     openWar(game.state, 'DEU', 'AUT');
+    // Nobody gives up in the first week of a war.
+    game.session.advance(7 * day);
     overrun(game.state, 'DEU', statesOf(game.state, 'AUT'));
     game.state.countries.DEU!.manpower = 2_000_000;
     game.session.advance(day);
@@ -275,7 +277,8 @@ describe('collaboration governments', () => {
     // The peace turns it into the government: France becomes Germany's puppet, and the record is closed.
     overrun(state, 'DEU', statesOf(state, 'FRA'));
     session.aiCountries = ['DEU'];
-    session.advance(3 * day);
+    // Nobody gives up in the first week of a war.
+    session.advance(10 * day);
     expect(state.countries.FRA!.overlord).toBe('DEU');
     expect(state.diplomacy.collaboration).toBeUndefined();
   });
