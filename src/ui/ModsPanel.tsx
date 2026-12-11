@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { BASE_BOOKS, MODS_IN_USE } from '../game/setup';
 import { checkMod, readModList, writeModList, type Mod, type ModList } from '../game/mods';
 import { wt } from './lang/war.en';
+import { st } from './lang/setup.en';
 
 /**
  * The Mods screen: add a mod file, turn mods on and off, put them in order, and see why one cannot
@@ -18,6 +19,27 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
   const inUse = MODS_IN_USE.map((m) => m.id).join();
   const wanted = list.mods.filter((m) => list.on.includes(m.id) && checkMod(m, BASE_BOOKS).length === 0).map((m) => m.id).join();
   const changed = inUse !== wanted;
+  const [dropping, setDropping] = useState(false);
+  /** Adds mod files, one after another, each on top of the list the one before left. */
+  const addFiles = async (files: File[]) => {
+    let next = list;
+    for (const picked of files) {
+      let mod: Mod;
+      try {
+        mod = JSON.parse(await picked.text()) as Mod;
+        if (!mod || typeof mod !== 'object') throw new Error('not a mod');
+      } catch {
+        setProblem(wt('mods.notJson'));
+        continue;
+      }
+      const problems = checkMod(mod, BASE_BOOKS);
+      setProblem(problems.length > 0 ? wt('mods.cannotUse', { n: problems.length }) : '');
+      // Added even with problems, so the list can show what to fix; such a mod stays off.
+      const id = typeof mod.id === 'string' ? mod.id : picked.name;
+      next = { mods: [...next.mods.filter((m) => m.id !== id), { ...mod, id }], on: next.on };
+    }
+    if (next !== list) save(next);
+  };
   const move = (i: number, by: number) => {
     const mods = [...list.mods];
     const [m] = mods.splice(i, 1);
@@ -25,10 +47,14 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
     save({ ...list, mods });
   };
   return (
-    <div className="overlay" role="dialog" aria-label={wt('mods.title')} data-testid="mods">
+    <div className={`overlay${dropping ? ' dropping' : ''}`} role="dialog" aria-label={wt('mods.title')} data-testid="mods"
+      onDragOver={(e) => { e.preventDefault(); setDropping(true); }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={(e) => { e.preventDefault(); setDropping(false); void addFiles([...e.dataTransfer.files]); }}>
       <section className="panel start-panel wide-panel">
         <h1>{wt('mods.title')}</h1>
         <p className="hint">{wt('mods.why')}</p>
+        <p className="hint">{dropping ? st('mods.dropHere') : st('mods.drop')}</p>
         {problem && <p className="bad">{problem}</p>}
         {list.mods.length === 0 ? <p className="muted">{wt('mods.none')}</p> : (
           <table className="ledger plain" data-testid="mod-list">
@@ -55,24 +81,10 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
             </tbody>
           </table>
         )}
-        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => {
-          const picked = e.target.files?.[0];
+        <input ref={file} type="file" accept=".json,application/json" multiple hidden data-testid="mod-file" onChange={(e) => {
+          const picked = [...(e.target.files ?? [])];
           e.target.value = '';
-          if (!picked) return;
-          void picked.text().then((text) => {
-            let mod: Mod;
-            try {
-              mod = JSON.parse(text) as Mod;
-            } catch {
-              setProblem(wt('mods.notJson'));
-              return;
-            }
-            const problems = checkMod(mod, BASE_BOOKS);
-            setProblem(problems.length > 0 ? wt('mods.cannotUse', { n: problems.length }) : '');
-            // Added even with problems, so the list can show what to fix; such a mod stays off.
-            const id = typeof mod.id === 'string' ? mod.id : picked.name;
-            save({ mods: [...list.mods.filter((m) => m.id !== id), { ...mod, id }], on: list.on });
-          });
+          void addFiles(picked);
         }} />
         <div className="build">
           <button data-testid="mod-add" onClick={() => file.current?.click()}>{wt('mods.add')}</button>

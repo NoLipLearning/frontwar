@@ -2,10 +2,11 @@ import { locale } from './lang/language';
 import { useEffect, useState } from 'react';
 import { dateFromHour, formatDate } from '../sim';
 import { t } from './lang/en';
+import { st } from './lang/setup.en';
 import { GAME_VERSION, RULES_FINGERPRINT } from '../game/version';
 import { deleteSave, listSaves, type SaveEntry } from './saveStore';
 
-type Listed = Omit<SaveEntry, 'text' | 'stats'>;
+type Listed = Omit<SaveEntry, 'text' | 'stats' | 'replay'>;
 
 interface Props {
   /** Country names by ID, for the list. */
@@ -18,10 +19,12 @@ interface Props {
   onExport: () => void;
   /** Opens a save file from this computer. */
   onImport: () => void;
+  /** The game on screen is an ironman game: one save, no names, no file. */
+  ironman: boolean;
 }
 
 /** The save library: every save kept in this browser, newest first, with its country, game date and version. */
-export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, onImport }: Props) {
+export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, onImport, ironman }: Props) {
   const [saves, setSaves] = useState<Listed[] | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
@@ -33,8 +36,9 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
       <section className="panel start-panel">
         <h1>{t('saves.title')}</h1>
         <p className="hint">{t('saves.why')}</p>
+        {ironman && <p className="hint" data-testid="saves-ironman">{st('saves.ironman')}</p>}
         <div className="build">
-          <input value={name} placeholder={t('saves.namePlaceholder')} aria-label={t('saves.name')} onChange={(e) => setName(e.target.value)} data-testid="save-name" />
+          <input disabled={ironman} value={name} placeholder={t('saves.namePlaceholder')} aria-label={t('saves.name')} onChange={(e) => setName(e.target.value)} data-testid="save-name" />
           <button className="primary" data-testid="save-now" onClick={() => { void onSave(name.trim()).then((ok) => { setProblem(ok ? '' : t('saves.failed')); setName(''); void refresh(); }); }}>{t('saves.saveNow')}</button>
         </div>
         {problem && <p className="bad">{problem}</p>}
@@ -48,7 +52,7 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
                 const other = s.game !== GAME_VERSION ? t('saves.otherVersion', { version: s.game, now: GAME_VERSION }) : s.rules !== RULES_FINGERPRINT ? t('saves.otherRules') : '';
                 return (
                   <tr key={s.id}>
-                    <td>{s.name || t(`saves.kind.${s.kind}`)}</td>
+                    <td>{s.name || (s.kind === 'ironman' ? st('rules.ironman') : t(`saves.kind.${s.kind}`))}</td>
                     <td>{names[s.country] ?? (s.country || t('saves.watching'))}</td>
                     <td>{formatDate(dateFromHour(s.hour))}</td>
                     <td>{when(s.savedAt)}</td>
@@ -64,7 +68,7 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
           </table>
         )}
         <div className="build">
-          <button title={t('app.saveFileWhy')} data-testid="save-file" onClick={onExport}>{t('app.saveFile')}</button>
+          <button disabled={ironman} title={ironman ? st('saves.ironman') : t('app.saveFileWhy')} data-testid="save-file" onClick={onExport}>{t('app.saveFile')}</button>
           <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} data-testid="load-file" onClick={onImport}>{t('app.loadFile')}</button>
           <button onClick={onClose}>{t('saves.close')}</button>
         </div>

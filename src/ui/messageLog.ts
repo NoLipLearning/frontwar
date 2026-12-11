@@ -1,5 +1,6 @@
 import type { GameState, PoliticalEvent } from '../sim';
 import { wt } from './lang/war.en';
+import type { NewsGroup, NewsMode } from './settings';
 
 export type Tone = 'war' | 'peace' | 'bad' | 'good' | 'info';
 
@@ -12,6 +13,22 @@ export interface Message {
   mine: boolean;
   /** Worth a headline across the map, not only a line in the log. */
   big: boolean;
+  /** The kind of news, for the player's choice of what to show (`settings.news`). */
+  group: NewsGroup;
+}
+
+const GROUPS: Partial<Record<PoliticalEvent['kind'], NewsGroup>> = {
+  war: 'wars', joinedWar: 'wars', civilWar: 'wars', uprising: 'wars',
+  civilWarEnded: 'peace', borderPeace: 'peace',
+  treaty: 'treaties', treatyBroken: 'treaties', guarantee: 'treaties', factionCreated: 'treaties', factionJoined: 'treaties',
+  demand: 'threats', demandRefused: 'threats', demandMet: 'threats', justify: 'threats', warGoal: 'threats',
+};
+/** The kind of news an event is. */
+export const newsGroup = (kind: PoliticalEvent['kind']): NewsGroup => GROUPS[kind] ?? 'other';
+
+/** Applies the player's choices: hidden kinds are dropped, log-only kinds lose their headline. */
+export function filterNews(messages: Message[], news: Record<NewsGroup, NewsMode>): Message[] {
+  return messages.filter((m) => news[m.group] !== 'off').map((m) => (news[m.group] === 'log' && m.big ? { ...m, big: false } : m));
 }
 
 /** What of the state the messages are worked out from: kept from one look to the next. */
@@ -53,19 +70,19 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
   for (const e of fresh) {
     const mine = e.a === player || e.b === player;
     if (SMALL.includes(e.kind) && !mine) continue;
-    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind) });
+    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind) });
   }
   const name = (id: string) => state.countries[id]?.name ?? id;
   for (const loser of state.conferences.map((c) => c.loser)) {
     if (before.conferences.includes(loser)) continue;
-    out.push({ key: `s${loser}${state.hour}`, hour: state.hour, text: wt(loser === player ? 'msg.surrenderYou' : 'msg.surrender', { name: name(loser) }), tone: loser === player ? 'bad' : 'peace', mine: loser === player, big: true });
+    out.push({ key: `s${loser}${state.hour}`, hour: state.hour, text: wt(loser === player ? 'msg.surrenderYou' : 'msg.surrender', { name: name(loser) }), tone: loser === player ? 'bad' : 'peace', mine: loser === player, big: true, group: 'peace' });
   }
   const now = new Set(state.conflicts.map((c) => c.id));
   for (const id in before.wars) {
     if (now.has(Number(id))) continue;
     const [a, b, members] = before.wars[id]!.split('|');
     const mine = (members ?? '').split(',').includes(player);
-    out.push({ key: `p${id}`, hour: state.hour, text: wt('msg.peace', { a: a ?? '', b: b ?? '' }), tone: 'peace', mine, big: true });
+    out.push({ key: `p${id}`, hour: state.hour, text: wt('msg.peace', { a: a ?? '', b: b ?? '' }), tone: 'peace', mine, big: true, group: 'peace' });
   }
   return out;
 }

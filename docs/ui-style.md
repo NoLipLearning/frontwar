@@ -167,3 +167,13 @@ as the button's name.
 - Lead with pictures and figures, not tables: the leader's portrait on Government (`.leader-card`), `.figures` tiles for the vital numbers, one `.line-card` per thing with its picture (formation designs and training on Recruit, raw materials on Trade, air wings on Air). Long reference lists fold away in a `<details className="fold">`.
 - A card carries its own action (Train, Buy) so the player never has to pick from a drop-down first.
 
+
+## Setting up a game, flags and replay
+
+- The start screen has two columns: who to play (the great powers with their flags, then every other country) and the rules of the game (difficulty, the computer's strength, historical or free Agendas, the last year, ironman). A picked country shows a card with its flag, its government, its figures and two or three lines about it (`country.about.<ID>` in `src/ui/lang/setup.en.ts`; add one for every country that gets its own Agenda tree).
+- Flags are drawn by `src/ui/Flag.tsx` from the country's map colour: a band layout and a simple charge. They are our own emblems, never real flags. A country without a hand-set design in `FLAG_DESIGNS` gets one worked out from its ID, so a new country always has a flag.
+- The rules of a running game are read-only (Menu, Game rules). In multiplayer the host sets them in the lobby.
+- The replay (Menu, Replay, and on the end screen) paints the map as it stood week by week from `GameSession.replay`; `ReplayBar` sits at the bottom of the map and nothing in the game moves while it is open.
+- Interface size is one setting (`uiScale`, 80 to 150%) applied as a zoom on the whole screen; the map is zoomed back so it stays sharp. Size new things in the usual units and they follow.
+- The colour-blind setting (`html.colour-blind`) swaps green and red for blue and orange in `--good`, `--bad` and the supply colours. Never tell two things apart by green against red alone.
+- Every kind of news belongs to a group (`newsGroup` in `messageLog.ts`); the player sets each group to headline, log only or off in Settings or in the message log.
