@@ -1,4 +1,4 @@
-import { factionOf, type GameState, type IntelReport, type LandData } from '../sim';
+import { dateFromHour, factionOf, weatherAt, type GameState, type IntelReport, type LandData } from '../sim';
 import { RULES } from '../game/setup';
 import type { MapMode } from './map/renderer';
 
@@ -134,7 +134,29 @@ export const STATE_MODES: Partial<Record<MapMode, StateMode>> = {
       ...ramp([text('mode.intelNone'), text('mode.intel', { n: '1-30' }), text('mode.intel', { n: '30-70' }), text('mode.intel', { n: '70-100' })]).slice(1),
     ],
   },
+  weather: {
+    colour: (id, { state, land }) => {
+      const sky = skyOf(state, land, id);
+      return sky === 'snow' ? SKY.snow : sky === 'mud' ? SKY.mud : SKY.clear;
+    },
+    legend: ({ land }, text) => {
+      const effects = land?.terrainRules.weather?.effects;
+      const why = (sky: 'mud' | 'snow') => (effects ? text(`mode.weatherWhy.${sky}`, { slower: effects[sky].movementCostMilli / 10, attack: `${effects[sky].attackMilli > 0 ? '+' : '−'}${Math.abs(effects[sky].attackMilli) / 10}` }) : text(`weather.${sky}`));
+      return [{ colour: SKY.clear, label: text('weather.clear') }, { colour: SKY.mud, label: why('mud') }, { colour: SKY.snow, label: why('snow') }];
+    },
+  },
 };
 
+/** Weather colours: green for clear, brown for mud, near white for snow (apart in lightness as well as hue). */
+const SKY: Record<'clear' | 'mud' | 'snow', Rgb> = { clear: [112, 150, 96], mud: [134, 92, 48], snow: [236, 242, 248] };
+
+/** The weather over a state today: '' when the rules have no seasons. */
+export function skyOf(state: GameState, land: LandData | undefined, stateId: string): 'clear' | 'mud' | 'snow' {
+  const rules = land?.terrainRules.weather;
+  const index = land?.stateIndex[stateId];
+  if (!rules || !land || index === undefined) return 'clear';
+  return weatherAt(rules, land.stateLat[index]!, dateFromHour(state.hour).month);
+}
+
 /** Every map mode, in the order of the buttons, with the key that picks it (Alt and the key). */
-export const ALL_MODES: MapMode[] = ['political', 'diplomacy', 'factions', 'ideology', 'terrain', 'supply', 'infrastructure', 'resources', 'industry', 'people', 'air', 'naval', 'occupation', 'intel', 'states', 'provinces'];
+export const ALL_MODES: MapMode[] = ['political', 'diplomacy', 'factions', 'ideology', 'terrain', 'weather', 'supply', 'infrastructure', 'resources', 'industry', 'people', 'air', 'naval', 'occupation', 'intel', 'states', 'provinces'];

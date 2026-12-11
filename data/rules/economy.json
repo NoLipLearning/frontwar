@@ -63,6 +63,18 @@
         "oil": 400,
         "rubber": 10
       }
+    },
+    "airfield": {
+      "note": "Each level has room for air.json planesPerAirfieldLevel aircraft. Kept by state in GameState.airfields; a state without one gets its first level.",
+      "costMilli": 1000000,
+      "usesSlot": false,
+      "maxLevel": 10
+    },
+    "navalBase": {
+      "note": "Built in the state's biggest naval base, else its port, else its first coastal province, which becomes a port. Each level repairs ships faster (navy.json repairPerLevelMilli) and adds anti-aircraft fire against port strikes. Needs a coast.",
+      "costMilli": 2000000,
+      "usesSlot": false,
+      "maxLevel": 10
     }
   },
   "arsenalOutputDailyMilli": 3000,
@@ -70,6 +82,17 @@
   "lineEfficiencyStartMilli": 100,
   "lineEfficiencyCapMilli": 500,
   "lineEfficiencyGainMilli": 8,
+  "lineSwitch": {
+    "note": "Switching a production line to other equipment keeps part of its efficiency: keepMilli of it for unrelated equipment, familyKeepMilli within one family (the same factory floor, tools and skills: light to medium tanks, fighters to bombers). Never below a new line's start. Work on the unfinished item is lost. Equipment in no family counts as unrelated to everything.",
+    "keepMilli": 300,
+    "familyKeepMilli": 700,
+    "families": {
+      "armour": ["light_tank", "medium_tank", "heavy_tank", "motor_transport"],
+      "aircraft": ["fighter", "close_support", "bomber", "naval_bomber", "transport"],
+      "smallArms": ["infantry_kit", "support_kit"],
+      "ordnance": ["artillery", "guided_missile"]
+    }
+  },
   "equipment": {
     "infantry_kit": {
       "costMilli": 400

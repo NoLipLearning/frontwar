@@ -46,6 +46,10 @@
      "type": "condition",
      "condition": "gbr_shadow_scheme",
      "days": 0
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 45
@@ -65,6 +69,12 @@
      "type": "condition",
      "condition": "gbr_national_grid",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 35
@@ -189,6 +199,12 @@
      "type": "equipment",
      "equipment": "bomber",
      "amount": 60
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 40
@@ -212,6 +228,12 @@
       "GBR-007",
       "GBR-006"
      ]
+    },
+    {
+     "type": "researchBonus",
+     "branch": "electronics",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 38
@@ -304,6 +326,12 @@
       "GBR-009",
       "GBR-006"
      ]
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30
@@ -364,6 +392,12 @@
      "type": "equipment",
      "equipment": "motor_transport",
      "amount": 300
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 22

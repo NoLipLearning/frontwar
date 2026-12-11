@@ -20,6 +20,10 @@
      "type": "condition",
      "condition": "pol_central_district",
      "days": 0
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 45
@@ -178,6 +182,12 @@
      "type": "equipment",
      "equipment": "light_tank",
      "amount": 100
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 38
@@ -202,6 +212,12 @@
      "type": "build",
      "building": "arsenal",
      "count": 1
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30

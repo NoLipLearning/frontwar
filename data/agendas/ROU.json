@@ -317,6 +317,12 @@
      "type": "raise",
      "formation": "infantry",
      "count": 2
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 35
