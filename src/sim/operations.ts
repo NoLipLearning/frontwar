@@ -1,6 +1,6 @@
 import type { Terrain } from './world';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { atWar, canEnter, findPath, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, findPath, holdersOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import type { CommandRules } from './wartime';
@@ -302,9 +302,7 @@ export function planningDailyMilli(rules: OperationRules, army: ArmyState): numb
 
 /** Who holds each province, by province number. Worked out once per round of orders. */
 export function holders(state: GameState, land: LandData): CountryId[] {
-  const out = new Array<CountryId>(land.neighbours.length).fill('');
-  for (let p = 1; p < land.neighbours.length; p++) out[p] = state.control[p] ?? state.states[land.state[p] ?? '']?.owner ?? '';
-  return out;
+  return holdersOf(state, land);
 }
 
 /** A place where a country's ground touches another's: its province, the other's, and who holds that. */
@@ -470,6 +468,32 @@ export function foreignUnitsAt(state: GameState, country: CountryId): Map<Provin
   return count;
 }
 
+/**
+ * `foreignUnitsAt` for many countries from one pass over the formations: every formation by
+ * province, less the country's own. Gives the same counts, without looping over every formation
+ * once per country.
+ */
+function foreignCounter(state: GameState): (country: CountryId) => Map<ProvinceId, number> {
+  const all = new Map<ProvinceId, number>();
+  const own = new Map<CountryId, Map<ProvinceId, number>>();
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    all.set(u.province, (all.get(u.province) ?? 0) + 1);
+    let mine = own.get(u.owner);
+    if (!mine) own.set(u.owner, (mine = new Map()));
+    mine.set(u.province, (mine.get(u.province) ?? 0) + 1);
+  }
+  return (country) => {
+    const mine = own.get(country);
+    const count = new Map<ProvinceId, number>();
+    for (const [p, n] of all) {
+      const rest = n - (mine?.get(p) ?? 0);
+      if (rest > 0) count.set(p, rest);
+    }
+    return count;
+  };
+}
+
 /** The nearest province with room, by hops over the army's own ground, from where a formation stands. */
 function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, from: ProvinceId, open: Map<ProvinceId, number>): ProvinceId {
   if ((open.get(from) ?? 0) > 0) return from;
@@ -529,6 +553,7 @@ export function runOperations(state: GameState, land: LandData): void {
   // Worked out once for the round: formations do not change province or army while orders are given.
   let armies: Map<UnitId, ArmyState> | undefined;
   const foreignByOwner = new Map<CountryId, Map<ProvinceId, number>>();
+  let foreignOf: ((country: CountryId) => Map<ProvinceId, number>) | undefined;
   for (const id of ids) {
     const army = state.armies[id]!;
     if (army.plan === 'none' || army.units.length === 0) continue;
@@ -540,7 +565,7 @@ export function runOperations(state: GameState, land: LandData): void {
     if (army.plan === 'front' && army.sector.length > 0) growSector(state, land, army, rules.maxSectorStates, contacts);
     const targetHops = army.target > 0 ? targetHopsOf(land, army.target, rules.targetSearchDepth) : undefined;
     let foreign = foreignByOwner.get(army.owner);
-    if (!foreign) foreignByOwner.set(army.owner, (foreign = foreignUnitsAt(state, army.owner)));
+    if (!foreign) foreignByOwner.set(army.owner, (foreign = (foreignOf ??= foreignCounter(state))(army.owner)));
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held), foreign);
     if (picture.front.length === 0) continue;
     const units = army.units.map((u) => state.units[u]!);

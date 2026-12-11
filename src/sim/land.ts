@@ -505,20 +505,33 @@ export function supplyDemandMilli(land: LandData, unit: UnitState, state?: GameS
 }
 
 /** What a commercial port adds to a state's capacity for the country that holds the port: ships unload straight onto the quays. */
-export function supplyPortCapacity(state: GameState, land: LandData, country: CountryId, stateId: string): number {
+export function supplyPortCapacity(state: GameState, land: LandData, country: CountryId, stateId: string, portsOf?: ReadonlyMap<string, ProvinceId[]>): number {
   const extra = land.rules.supply.portCapacity ?? 0;
   if (extra <= 0) return 0;
-  for (const p of state.ports) if (land.state[p] === stateId && controllerOf(state, land, p) === country) return extra;
+  for (const p of portsOf ? portsOf.get(stateId) ?? [] : state.ports) if (land.state[p] === stateId && controllerOf(state, land, p) === country) return extra;
   return 0;
 }
 
+/** The ports in each state, in province order: `state.ports` grouped once for a whole supply table. */
+function portsByState(state: GameState, land: LandData): Map<string, ProvinceId[]> {
+  const out = new Map<string, ProvinceId[]>();
+  for (const p of state.ports) {
+    const id = land.state[p];
+    if (id === undefined) continue;
+    const list = out.get(id);
+    if (list) list.push(p);
+    else out.set(id, [p]);
+  }
+  return out;
+}
+
 /** How many formations a state can feed for one country, in thousandths. Less on foreign ground. */
-export function supplyCapacityMilli(state: GameState, land: LandData, country: CountryId, stateId: string): number {
+export function supplyCapacityMilli(state: GameState, land: LandData, country: CountryId, stateId: string, portsOf?: ReadonlyMap<string, ProvinceId[]>): number {
   const rules = land.rules.supply;
   const region = state.states[stateId];
   // Bombed roads and railways carry less: half the state's bomb damage (src/sim/air.ts).
   const roads = Math.floor(((region?.infrastructure ?? 0) * rules.capacityPerInfrastructure * (MILLI - Math.floor((region?.bombedMilli ?? 0) / 2))) / MILLI);
-  const full = withBonus((rules.baseCapacity + roads + supplyPortCapacity(state, land, country, stateId)) * MILLI, techBonus(state, country, 'supply.capacity'));
+  const full = withBonus((rules.baseCapacity + roads + supplyPortCapacity(state, land, country, stateId, portsOf)) * MILLI, techBonus(state, country, 'supply.capacity'));
   return region?.owner === country ? full : Math.floor((full * rules.foreignGroundMilli) / MILLI);
 }
 
@@ -547,7 +560,10 @@ interface SupplyIndex {
   ownedStates: Map<CountryId, number[]>;
   heldStates: Map<CountryId, number[]>;
   lostProvinces: Map<CountryId, Map<number, number>>;
-  unitIds: string[];
+  /** Who holds each province, by province number ('' for none), as `controllerOf` gives it. */
+  held: CountryId[];
+  /** Every formation in ID order, worked out when first wanted. */
+  unitIds(): string[];
 }
 
 function supplyIndex(state: GameState, land: LandData): SupplyIndex {
@@ -574,7 +590,46 @@ function supplyIndex(state: GameState, land: LandData): SupplyIndex {
     if (!lost) lostProvinces.set(owner, (lost = new Map()));
     lost.set(i, (lost.get(i) ?? 0) + 1);
   }
-  return { ownedStates, heldStates, lostProvinces, unitIds: Object.keys(state.units).sort() };
+  let ids: string[] | undefined;
+  return { ownedStates, heldStates, lostProvinces, held: holdersOf(state, land), unitIds: () => (ids ??= Object.keys(state.units).sort()) };
+}
+
+/** Each province's state as a number into a list of the map's state IDs: fixed facts about the map, kept per map. */
+const provinceStates = new WeakMap<LandData, { ids: string[]; of: Int32Array }>();
+
+function provinceStatesOf(land: LandData): { ids: string[]; of: Int32Array } {
+  let found = provinceStates.get(land);
+  if (!found || found.of.length !== land.neighbours.length) {
+    const ids: string[] = [], at = new Map<string, number>();
+    const of = new Int32Array(land.neighbours.length);
+    for (let p = 0; p < land.neighbours.length; p++) {
+      const id = land.state[p] ?? '';
+      let i = at.get(id);
+      if (i === undefined) { i = ids.length; ids.push(id); at.set(id, i); }
+      of[p] = i;
+    }
+    provinceStates.set(land, (found = { ids, of }));
+  }
+  return found;
+}
+
+/**
+ * Who holds each province, by province number: an occupier if there is one, otherwise the owner of
+ * its state; '' for none (and for province 0). The same as `controllerOf` for every province, worked
+ * out with one look-up per state rather than two per province.
+ */
+export function holdersOf(state: GameState, land: LandData): CountryId[] {
+  const { ids, of } = provinceStatesOf(land);
+  const owners = ids.map((id) => state.states[id]?.owner ?? '');
+  const n = land.neighbours.length;
+  const out = new Array<CountryId>(n);
+  out[0] = '';
+  for (let p = 1; p < n; p++) out[p] = owners[of[p]!]!;
+  for (const key in state.control) {
+    const p = Number(key);
+    if (p >= 1 && p < n) out[p] = state.control[p]!;
+  }
+  return out;
 }
 
 /** Marks with `mark` every open state that can be reached overland from `from`. */
@@ -687,6 +742,7 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
   const byCountry = new Map<CountryId, SupplyLine[]>();
   // A general with a head for logistics feeds his army on less.
   const cuts = logisticsCuts(state, land.rules.operations);
+  let portsOf: Map<string, ProvinceId[]> | undefined;
   for (const id in state.units) {
     const unit = state.units[id]!;
     // Each country's supply is worked out apart from the others', so a caller may ask for a few only.
@@ -696,7 +752,7 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     let line = table.get(key);
     if (!line) {
       const region = state.states[stateId];
-      line = { state: stateId, country: unit.owner, infrastructure: region?.infrastructure ?? 0, foreign: region?.owner !== unit.owner, capacityMilli: supplyCapacityMilli(state, land, unit.owner, stateId), demandMilli: 0, formations: 0, supplyMilli: MILLI, link: 'land', linkMilli: MILLI, route: [], homePort: 0, farPort: 0, convoys: 0 };
+      line = { state: stateId, country: unit.owner, infrastructure: region?.infrastructure ?? 0, foreign: region?.owner !== unit.owner, capacityMilli: supplyCapacityMilli(state, land, unit.owner, stateId, (portsOf ??= portsByState(state, land))), demandMilli: 0, formations: 0, supplyMilli: MILLI, link: 'land', linkMilli: MILLI, route: [], homePort: 0, farPort: 0, convoys: 0 };
       table.set(key, line);
       const list = byCountry.get(unit.owner);
       if (list) list.push(line);
@@ -711,7 +767,7 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     lines.sort((a, b) => (a.state < b.state ? -1 : 1));
     linkToCapital(state, land, country, lines, index);
   }
-  for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table, index!.unitIds);
+  for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table, index!);
   if (table.size > 0) applyAirLift(state, land, table);
   for (const line of table.values()) {
     const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI) + (line.airMilli ?? 0);
@@ -752,26 +808,27 @@ export const pocketKey = (country: CountryId, province: ProvinceId) => `${countr
  * whatever their state's link. Their need is taken off their state's line and kept under
  * `pocketKey`, so the rest of the state is fed as before.
  */
-function findPockets(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], table: Map<string, SupplyLine>, unitIds: readonly string[]): void {
+function findPockets(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], table: Map<string, SupplyLine>, index: SupplyIndex): void {
+  const held = index.held;
   if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return;
   const capital = state.countries[country]?.capital ?? 0;
-  if (capital === 0 || controllerOf(state, land, capital) !== country) return;
+  if (capital === 0 || held[capital] !== country) return;
   const count = land.neighbours.length;
   const reached = new Uint8Array(count);
   const queue: ProvinceId[] = [capital];
   reached[capital] = 1;
   if ((state.countries[country]?.convoys ?? 0) > 0 && land.navy) {
-    for (const p of state.ports) if (!reached[p] && controllerOf(state, land, p) === country) { reached[p] = 1; queue.push(p); }
+    for (const p of state.ports) if (!reached[p] && held[p] === country) { reached[p] = 1; queue.push(p); }
     // Where supplies are landed over the beach, every stretch of coast the country holds in that state is a way in.
     for (const line of lines) {
       if (line.link !== 'sea' || line.farPort !== 0) continue;
-      for (const p of land.provincesOfState[line.state] ?? []) if (!reached[p] && land.seaOf[p]! > 0 && controllerOf(state, land, p) === country) { reached[p] = 1; queue.push(p); }
+      for (const p of land.provincesOfState[line.state] ?? []) if (!reached[p] && land.seaOf[p]! > 0 && held[p] === country) { reached[p] = 1; queue.push(p); }
     }
   }
   while (queue.length > 0) {
     const at = queue.pop()!;
     for (const n of land.neighbours[at]!) {
-      if (!reached[n] && controllerOf(state, land, n) === country) { reached[n] = 1; queue.push(n); }
+      if (!reached[n] && held[n] === country) { reached[n] = 1; queue.push(n); }
     }
   }
   const linked = new Set(lines.filter((l) => l.link !== 'none').map((l) => l.state));
@@ -787,7 +844,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
     for (let i = 0; i < patch.length; i++) {
       if (land.seaOf[patch[i]!]! > 0) coast = true;
       for (const n of land.neighbours[patch[i]!]!) {
-        const holder = controllerOf(state, land, n);
+        const holder = held[n]!;
         if (holder === country) { if (!reached[n]) { reached[n] = 2; patch.push(n); } }
         else if (holder !== undefined && holder !== '' && atWar(state, country, holder)) touched = true;
       }
@@ -796,7 +853,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
     if (mark !== 2) for (const p of patch) reached[p] = mark;
     return mark;
   };
-  for (const id of unitIds) {
+  for (const id of index.unitIds()) {
     const unit = state.units[id]!;
     if (unit.owner !== country || reached[unit.province] === 1 || !linked.has(land.state[unit.province]!)) continue;
     const mark = cutOff(unit.province);
@@ -1546,11 +1603,19 @@ export function hourlyMovement(state: GameState, land: LandData): void {
     const ahead = weather ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';
     unit.progressMilli += ahead === 'clear' ? MILLI : Math.floor((MILLI * MILLI) / (MILLI + weather!.effects[ahead].movementCostMilli));
     if (unit.progressMilli >= step.hoursMilli) {
+      // Kept up to date as formations move, rather than built again after every arrival.
+      if (standing) {
+        const left = standing.get(unit.province);
+        if (left) { const i = left.indexOf(unit); if (i >= 0) left.splice(i, 1); }
+        const here = standing.get(next);
+        if (here) here.push(unit);
+        else standing.set(next, [unit]);
+      }
       unit.province = next;
       delete unit.dugInMilli;
       unit.path.shift();
       unit.progressMilli = 0;
-      if (state.wars.length > 0) { takeControl(state, land, unit); standing = undefined; }
+      if (state.wars.length > 0) takeControl(state, land, unit);
       if (unit.path.length === 0) (arrived ??= []).push(id);
     }
   }
