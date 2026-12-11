@@ -7,7 +7,9 @@ import {
   createInitialState,
   currentBattles,
   economyLedger,
+  shipWorkDaily,
   shipyardCount,
+  yardSlots,
   type AirRules,
   type EconomyRules,
   type LandRules,
@@ -75,6 +77,34 @@ describe('shipyards', () => {
     expect(session.state.countries.DEU!.convoys).toBe(convoys + 1);
     expect(Object.values(session.state.fleets).filter((f) => f.owner === 'DEU').reduce((s, f) => s + (f.ships.destroyer ?? 0), 0)).toBe(destroyers + 1);
     expect(session.state.countries.DEU!.shipQueue).toBeUndefined();
+  });
+});
+
+describe('shipyards build several ships at once', () => {
+  const trade = rules.trade!;
+  it('share yards among up to three ships, ten yards to a ship at most, each extra yard a little less useful', () => {
+    expect(yardSlots(trade, 7, 1)).toEqual([7]);
+    expect(yardSlots(trade, 7, 5)).toEqual([3, 2, 2]);
+    expect(yardSlots(trade, 40, 2)).toEqual([10, 10]);
+    expect(yardSlots(trade, 0, 2)).toEqual([]);
+    const one = shipWorkDaily(trade, 1);
+    expect(shipWorkDaily(trade, 10)).toBeLessThan(10 * one);
+    expect(shipWorkDaily(trade, 10)).toBeGreaterThan(6 * one);
+  });
+
+  it('two destroyers are built side by side, not one after the other', () => {
+    const session = new GameSession(start(), rules, land);
+    const count = () => Object.values(session.state.fleets).filter((f) => f.owner === 'GBR').reduce((s, f) => s + (f.ships.destroyer ?? 0), 0);
+    const before = count();
+    session.issue({ type: 'shipyard.queue', country: 'GBR', kind: 'destroyer' });
+    session.issue({ type: 'shipyard.queue', country: 'GBR', kind: 'destroyer' });
+    const queue = session.state.countries.GBR!.shipQueue!;
+    session.advance(24);
+    // Both ships get work from the first day.
+    expect(queue[0]!.progressMilli).toBeGreaterThan(0);
+    expect(queue[1]!.progressMilli).toBeGreaterThan(0);
+    session.advance(24 * 320);
+    expect(count()).toBe(before + 2);
   });
 });
 

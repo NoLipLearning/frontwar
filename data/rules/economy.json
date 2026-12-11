@@ -121,6 +121,11 @@
     "maxDealsPerCountry": 8,
     "shortageFloorMilli": 250,
     "shipyardOutputDailyMilli": 2500,
+    "maxParallelShips": 3,
+    "maxYardsPerShip": 10,
+    "yardFalloffMilli": 20,
+    "yardFloorMilli": 600,
+    "parallelNote": "The yards build up to maxParallelShips ships at once, front of the queue first, sharing the yards evenly; no more than maxYardsPerShip yards work on one ship, so yards beyond 30 stand idle. Every yard after the first on one ship does yardFalloffMilli less of its work (2% each, never below 60%): ten yards on one hull work at 82% each. With ten yards a battleship takes about two and a half years and a destroyer about ten weeks.",
     "maxShipQueue": 10,
     "ships": {
       "convoy": {

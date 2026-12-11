@@ -337,20 +337,31 @@ export function blendedEfficiency(rules: EconomyRules, line: ProductionLine, ars
   return Math.floor((line.efficiencyMilli * line.arsenals + rules.lineEfficiencyStartMilli * added) / arsenals);
 }
 
-/** Runs one day of production for every country. */
-export function dailyProduction(state: GameState, rules: EconomyRules, ids: string[] = sortedIds(state.countries)): void {
+/**
+ * Arsenals lost with their states come off the last lines first. Run before production and again
+ * at the end of the day, after peace deals, civil wars and events have moved land.
+ */
+export function trimProductionLines(state: GameState, ids: string[] = sortedIds(state.countries)): void {
   let totals: Record<CountryId, number> | undefined;
   for (const countryId of ids) {
     const country = state.countries[countryId]!;
     if (country.production.length === 0) continue;
     totals ??= arsenalTotals(state);
-    // Arsenals lost with their states come off the last lines first.
     let over = country.production.reduce((sum, line) => sum + line.arsenals, 0) - (totals[countryId] ?? 0);
     for (let i = country.production.length - 1; i >= 0 && over > 0; i--) {
       const cut = Math.min(over, country.production[i]!.arsenals);
       country.production[i]!.arsenals -= cut;
       over -= cut;
     }
+  }
+}
+
+/** Runs one day of production for every country. */
+export function dailyProduction(state: GameState, rules: EconomyRules, ids: string[] = sortedIds(state.countries)): void {
+  trimProductionLines(state, ids);
+  for (const countryId of ids) {
+    const country = state.countries[countryId]!;
+    if (country.production.length === 0) continue;
     const cap = lineEfficiencyCap(state, rules, countryId);
     const gainMilli = withBonus(rules.lineEfficiencyGainMilli, techBonus(state, countryId, 'industry.lineGain'));
     for (const line of country.production) {
