@@ -1,6 +1,7 @@
 import { EventsPanel } from './EventsPanel';
 import { atWarAtAll } from '../sim';
 import { useEffect, useRef, useState } from 'react';
+import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
@@ -848,7 +849,7 @@ export function App() {
                           title={check.ok ? why : region.owner !== player ? t('build.notYours') : `${check.reason}${why ? `\n${why}` : ''}`}
                           onClick={() => { const r = game.issue({ type: 'construction.add', country: player, state: region.id, building }); sound.play(r.ok ? 'build' : 'error'); }}
                         >
-                          {t(`build.${building}`)}
+                          <ArtIcon id={building} />{t(`build.${building}`)}
                         </button>
                       );
                     })}

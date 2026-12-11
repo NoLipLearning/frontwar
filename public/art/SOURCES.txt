@@ -1,0 +1,6 @@
+Final picks (Eric, 2026-12-11)
+title       Grok
+events      ChatGPT
+equipment   ChatGPT
+icons       ChatGPT, with a pale halo and dark outline added by Claude (tools: comparison/icons-outline-test.png)
+textures    Claude

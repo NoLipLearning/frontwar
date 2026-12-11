@@ -29,7 +29,7 @@ export function StartScreen({ countries, saved, difficulties, onNew, onContinue,
   const byName = [...countries].sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1));
   const nameOf = (id: string) => countries.find((c) => c.id === id)?.name ?? id;
   return (
-    <div className="overlay start" role="dialog" aria-label={t('start.title')} data-testid="start-screen">
+    <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${import.meta.env.BASE_URL}art/title/title.webp)` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
       <section className="panel start-panel">
         <h1>{t('start.title')}</h1>
         <p className="muted">{t('start.subtitle')}</p>

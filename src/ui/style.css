@@ -343,7 +343,8 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .console input { width: 100%; font: inherit; color: var(--text); background: #10151b; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
 .console input:focus { outline: 1px solid var(--accent); }
 /* Start screen */
-.start { align-items: center; padding: 24px; background: rgba(10, 13, 17, 0.82); z-index: 30; }
+.start { align-items: center; padding: 24px; background-color: rgba(10, 13, 17, 0.82); background-size: cover; background-position: center; z-index: 30; }
+.start-panel { background: rgba(22, 26, 30, 0.9); }
 .start-panel { width: min(560px, 100%); }
 .start-panel h1 { margin: 0; font-size: 2rem; letter-spacing: 0.04em; }
 .start-panel h2 { margin: 16px 0 6px; font-size: 1rem; }
@@ -409,3 +410,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
 .portrait { display: inline-block; width: 80px; height: 100px; border-radius: 2px; vertical-align: middle; object-fit: cover; }
 .portrait.small { width: 2rem; height: 2.5rem; margin-right: 0.35rem; box-shadow: 0 0 0 1px var(--accent); }
 .portrait.blank { background: #2e3a30; color: var(--accent); font-size: 0.7rem; line-height: 2.5rem; text-align: center; font-weight: 600; }
+
+/* Art: event pictures, resource and building icons, equipment pictures (public/art, see SOURCES.txt). */
+.event-picture { display: block; width: calc(100% + 32px); margin: -14px -16px 10px; border-radius: 6px 6px 0 0; aspect-ratio: 8 / 5; object-fit: cover; border-bottom: 1px solid var(--accent); }
+.art-icon { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-right: 0.25em; }
+.art-icon.big { width: 2.5em; height: 2.5em; vertical-align: middle; }
+.equipment-picture { width: 96px; height: 60px; object-fit: contain; vertical-align: middle; margin-right: 6px; background: #E9DFC7; border-radius: 3px; }
+.equipment-picture.small { width: 48px; height: 30px; }
+.build button .equipment-picture { display: block; margin: 0 auto 4px; }
+.resources td:has(> .equipment-picture) { display: flex; align-items: center; }

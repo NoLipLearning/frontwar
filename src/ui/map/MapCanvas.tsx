@@ -120,6 +120,7 @@ export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry,
         const W = world.width, H = world.height;
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
+        void renderer.loadTextures(import.meta.env.BASE_URL).then((ok) => { if (ok && !cancelled) dirty = true; });
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
         let mapBases: MapBase[] = [];
         let mapPlans: MapPlan[] = [], mapMarks: number[] = [];

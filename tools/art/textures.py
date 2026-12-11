@@ -650,10 +650,31 @@ def t_paper():
         img = ink(img, broad, hexc('#C9B996'), 0.12)
     return contrast(img, 0.9)
 
+def _canopy(n, seed, cmin, cmax, dark, mid, light, clear, clear_amt):
+    # tree crowns: fine rounded noise lit from the north-west, with darker gaps between crowns
+    crowns = fft_noise(n, seed, cmin, cmax, 0.6) + 0.35 * fft_noise(n, seed + 1, cmin * 2, cmax * 2, 0.4)
+    hs = hillshade(crowns * 0.06 * n / 256, 6.0)
+    tone = norm01(fft_noise(n, seed + 2, 2, 8, 1.2))
+    base = ramp(tone, [(0, hexc(dark)), (0.5, hexc(mid)), (1, hexc(light))])
+    img = base * (1 + (np.clip(hs, 0.4, 1.6) - 1) * 0.55)[..., None]
+    gaps = np.clip((-crowns - 1.1) * 1.5, 0, 1)
+    img = mix(img, img * 0.72, gaps)
+    # clearings and meadows
+    cl = np.clip((fft_noise(n, seed + 3, 3, 10, 1.0) - clear) * 3, 0, 1)
+    img = mix(img, ramp(tone, [(0, hexc('#A7A67A')), (1, hexc('#B4AE84'))]), cl * clear_amt)
+    img *= (1 + grain(n, seed + 4, 0.016))[..., None]
+    return contrast(img, 0.9)
+
+def t_forest():
+    return _canopy(N, 141, 40, 90, '#55663F', '#63744A', '#738256', 1.7, 0.8)
+
+def t_jungle():
+    return _canopy(N, 151, 55, 120, '#3F5E3A', '#4C6C40', '#5C7A48', 2.2, 0.6)
+
 TEXTURES = [
     ('terrain-plains', t_plains), ('terrain-hills', t_hills), ('terrain-mountain', t_mountain),
     ('terrain-desert', t_desert), ('terrain-tundra', t_tundra), ('terrain-marsh', t_marsh),
-    ('terrain-ice', t_ice), ('terrain-urban', t_urban), ('sea', t_sea), ('paper', t_paper),
+    ('terrain-ice', t_ice), ('terrain-urban', t_urban), ('terrain-forest', t_forest), ('terrain-jungle', t_jungle), ('sea', t_sea), ('paper', t_paper),
 ]
 
 def seam_score(a):

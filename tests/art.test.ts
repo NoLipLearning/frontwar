@@ -1,0 +1,30 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { TERRAINS } from '../src/sim';
+import { ICONS, PICTURES } from '../src/ui/Art';
+import { eventPicture } from '../src/ui/eventPictures';
+
+const art = (path: string) => `public/art/${path}`;
+
+describe('art', () => {
+  it('has painted ground for every kind of terrain and the sea', () => {
+    for (const t of TERRAINS) expect(existsSync(art(`textures/terrain-${t}.webp`)), t).toBe(true);
+    expect(existsSync(art('textures/sea.webp'))).toBe(true);
+  });
+
+  it('has every icon and equipment picture the interface asks for', () => {
+    for (const [id, file] of Object.entries(ICONS)) expect(existsSync(art(`icons/icon-${file}.webp`)), id).toBe(true);
+    for (const [id, file] of Object.entries(PICTURES)) expect(existsSync(art(`equipment/eq-${file}.webp`)), id).toBe(true);
+  });
+
+  it('has a picture for every event and the title screen', () => {
+    const events = JSON.parse(readFileSync('data/rules/events.json', 'utf8')).events as { id: string }[];
+    for (const e of events) expect(existsSync(art(`events/event-${eventPicture(e.id)}.webp`)), e.id).toBe(true);
+    expect(existsSync(art('title/title.webp'))).toBe(true);
+  });
+
+  it('says where every picture came from', () => {
+    const sources = readFileSync(art('SOURCES.txt'), 'utf8');
+    for (const kind of ['title', 'events', 'equipment', 'icons', 'textures']) expect(sources).toMatch(new RegExp(`^${kind}\\s`, 'm'));
+  });
+});
