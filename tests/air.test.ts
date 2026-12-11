@@ -106,9 +106,9 @@ describe('air combat', () => {
     session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
     expect(currentAirBattles(state, AIR)).toHaveLength(1);
     session.advance(24);
-    // 50 fighters are 500 attack: 1 aircraft a day. 100 fighters are 1,000 attack: 2 a day.
-    expect(state.wings[a]!.planes).toBe(99);
-    expect(state.wings[b]!.planes).toBe(48);
+    // 50 fighters are 500 attack: 2 aircraft a day at 5 a thousand. 100 fighters are 1,000 attack: 5 a day.
+    expect(state.wings[a]!.planes).toBe(98);
+    expect(state.wings[b]!.planes).toBe(45);
   });
 
   it('refills a wing from stockpiled aircraft', () => {
@@ -168,8 +168,146 @@ describe('air support', () => {
     const after = currentBattles(backed.state, backed.land)[0]!;
     expect(after.attackers.air.milli).toBe(100);
     expect(after.attackers.power).toBe(Math.floor((before.attackers.power * 1100) / 1000));
-    expect(after.defenders.power).toBe(before.defenders.power);
+    // The defenders have no aircraft up against 100 supporting ones: they hold none of the sky and fight up to 15% weaker.
+    expect(after.defenders.lowAirMilli).toBe(150);
+    expect(after.defenders.power).toBe(Math.floor((before.defenders.power * 850) / 1000));
+    expect(after.attackers.lowAirMilli).toBe(0);
     expect(after.defenders.orgLossMilli).toBeGreaterThan(before.defenders.orgLossMilli);
+  });
+
+  it('weakens a side that holds under 30% of the air attack, in proportion, and spares one that holds more', () => {
+    const units = [{ owner: 'AAA', formation: 'infantry', province: 1 }, { owner: 'BBB', formation: 'infantry', province: 2 }];
+    const game = (defenders: number) => {
+      const g = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: defenders, base: 'B-1' }], units);
+      g.session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+      const attacker = Object.keys(g.state.units).sort()[0]!;
+      g.session.issue({ type: 'unit.move', country: 'AAA', unit: attacker, path: [2] });
+      const [a, b] = Object.keys(g.state.wings).sort() as [string, string];
+      g.session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+      g.session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+      return currentBattles(g.state, g.land)[0]!;
+    };
+    // 100 against 100: half the sky each, no penalty.
+    expect(game(100).defenders.lowAirMilli).toBe(0);
+    // 100 against 20: the smaller side holds 1/6 of the sky: 15% x (300 - 166) / 300 is 6%.
+    expect(game(20).defenders.lowAirMilli).toBe(Math.floor((150 * (300 - 166)) / 300));
+    expect(game(20).attackers.lowAirMilli).toBe(0);
+  });
+});
+
+describe('air losses', () => {
+  const war = (wings: { owner: string; type: string; planes: number; base: string }[]) => {
+    const g = setup(wings);
+    g.session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    return g;
+  };
+
+  it('lose 5 aircraft for every 1,000 points of enemy attack, and each lost aircraft costs 2 men', () => {
+    expect(AIR.combat.planesLostPer1000Attack).toBe(5);
+    const { session, state } = war([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }]);
+    const [a, b] = Object.keys(state.wings).sort() as [string, string];
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    state.countries.AAA!.manpower = 1000;
+    state.countries.BBB!.manpower = 1000;
+    session.advance(24);
+    // 1,000 points of attack each: 5 aircraft lost on each side, 10 men.
+    expect(state.wings[a]!.planes).toBe(95);
+    expect(state.wings[b]!.planes).toBe(95);
+    expect(state.countries.AAA!.manpower).toBe(990);
+    expect(state.countries.BBB!.manpower).toBe(990);
+  });
+
+  it('never take a country below no men', () => {
+    const { session, state } = war([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }]);
+    const [a, b] = Object.keys(state.wings).sort() as [string, string];
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    state.countries.AAA!.manpower = 3;
+    session.advance(24);
+    expect(state.countries.AAA!.manpower).toBe(0);
+  });
+});
+
+describe('anti-air', () => {
+  it('shoots down one aircraft a day per level from each enemy wing flying support or superiority over the state', () => {
+    const { session, state } = setup([
+      { owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' },
+      { owner: 'AAA', type: 'close_support', planes: 100, base: 'A-1' },
+      { owner: 'AAA', type: 'bomber', planes: 100, base: 'A-1' },
+    ]);
+    const [f, c, bomber] = Object.keys(state.wings).sort() as [string, string, string];
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: f, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: c, mission: 'support', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: bomber, mission: 'bombing', target: 'B-1' });
+    state.states['B-1']!.antiAir = 3;
+    session.advance(24);
+    // Not at war: the guns stay quiet.
+    expect(state.wings[f]!.planes).toBe(100);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    state.countries.AAA!.manpower = 100;
+    session.advance(24);
+    expect(state.wings[f]!.planes).toBe(97);
+    expect(state.wings[c]!.planes).toBe(97);
+    // Raids on industry are not shot at by this rule.
+    expect(state.wings[bomber]!.planes).toBe(100);
+    // Six aircraft lost, 2 men each.
+    expect(state.countries.AAA!.manpower).toBe(88);
+  });
+
+  it('does not touch the guns\' own side, or a state with no anti-air', () => {
+    const { session, state } = setup([{ owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }, { owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }]);
+    const [b, a] = Object.keys(state.wings).sort() as [string, string];
+    state.states['B-1']!.antiAir = 5;
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    session.advance(24);
+    expect(state.wings[b]!.planes).toBe(100);
+    // With the defenders' own fighters back on the ground there is no air battle either: only the guns could hurt.
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'rest', target: '' });
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    state.states['B-1']!.antiAir = 0;
+    session.advance(24);
+    expect(state.wings[a]!.planes).toBe(100);
+  });
+});
+
+describe('forming new wings', () => {
+  it('takes a full wing of aircraft from store, rests for the deploy time, then can fly', () => {
+    expect(AIR.deployDays).toBe(7);
+    const { session, state } = setup([]);
+    state.countries.AAA!.stockpile.fighter = 250;
+    expect(session.issue({ type: 'wing.form', country: 'AAA', plane: 'fighter', base: 'B-1' }).ok).toBe(false);
+    expect(session.issue({ type: 'wing.form', country: 'AAA', plane: 'nonsense', base: 'A-1' }).ok).toBe(false);
+    expect(session.issue({ type: 'wing.form', country: 'AAA', plane: 'fighter', base: 'A-1' })).toEqual({ ok: true });
+    const id = Object.keys(state.wings)[0]!;
+    expect(state.wings[id]).toMatchObject({ owner: 'AAA', type: 'fighter', planes: 100, size: 100, base: 'A-1', mission: 'rest' });
+    expect(state.countries.AAA!.stockpile.fighter).toBe(150);
+    const mission = () => session.issue({ type: 'wing.mission', country: 'AAA', wing: id, mission: 'superiority', target: 'B-1' });
+    expect(mission().ok).toBe(false);
+    session.advance(24 * 6);
+    expect(mission().ok).toBe(false);
+    session.advance(24 + 1);
+    expect(mission()).toEqual({ ok: true });
+    expect(state.wings[id]!.readyHour).toBeUndefined();
+  });
+
+  it('needs aircraft in store, room on the airfield and a wing to spare', () => {
+    const { session, state } = setup([{ owner: 'BBB', type: 'fighter', planes: 100, base: 'B-2' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-2' }]);
+    state.countries.BBB!.stockpile.fighter = 99;
+    expect(session.issue({ type: 'wing.form', country: 'BBB', plane: 'fighter', base: 'B-1' }).ok).toBe(false);
+    state.countries.BBB!.stockpile.fighter = 300;
+    // B-2 is level 1 (room for 200) and holds two wings already.
+    expect(session.issue({ type: 'wing.form', country: 'BBB', plane: 'fighter', base: 'B-2' }).ok).toBe(false);
+    expect(session.issue({ type: 'wing.form', country: 'BBB', plane: 'fighter', base: 'B-1' }).ok).toBe(true);
+  });
+
+  it('is done by the computer once a wing\'s worth of aircraft is in store', () => {
+    const { state, land } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }]);
+    state.countries.AAA!.stockpile.fighter = 99;
+    expect(planAirOrders(state, land, 'AAA').some((c) => c.type === 'wing.form')).toBe(false);
+    state.countries.AAA!.stockpile.fighter = 100;
+    expect(planAirOrders(state, land, 'AAA').find((c) => c.type === 'wing.form')).toMatchObject({ plane: 'fighter', base: 'A-1' });
   });
 });
 
