@@ -107,14 +107,14 @@
   },
   "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships.",
   "trade": {
-    "note": "Trade: one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store runs below a day's need, Arsenals work at the share in store, never under shortageFloorMilli. Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
+    "note": "Trade: one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store runs below a day's need, Arsenals work at the share in store, never under shortageFloorMilli (a quarter: a factory short of steel and oil makes little, though stocks, scrap and substitutes keep some work going). Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
     "tonnesPerWorkshop": {
       "coal": 20000,
       "steel": 2000,
       "oil": 3000
     },
     "maxDealsPerCountry": 8,
-    "shortageFloorMilli": 500,
+    "shortageFloorMilli": 250,
     "shipyardOutputDailyMilli": 2500,
     "maxShipQueue": 10,
     "ships": {

@@ -62,7 +62,7 @@
       { "fromDegrees": 62, "mud": [5, 9], "snow": [10, 11, 12, 1, 2, 3, 4] }
     ],
     "effects": {
-      "mud": { "movementCostMilli": 600, "attackMilli": -150 },
+      "mud": { "movementCostMilli": 600, "attackMilli": -300 },
       "snow": { "movementCostMilli": 300, "attackMilli": -200 }
     }
   }

@@ -23,7 +23,9 @@
     "atWarMilli": 150,
     "defendingMilli": 150,
     "attackingMilli": -100,
-    "attackingNote": "A country that started every war it is in has its war support cut by a tenth: a people asked to march on others is less sure than one attacked."
+    "attackingNote": "A country that started every war it is in has its war support cut by a tenth: a people asked to march on others is less sure than one attacked.",
+    "civilWarMilli": 300,
+    "civilWarNote": "Both sides of a civil war fight for their own country and their lives: their war support rises by civilWarMilli instead of the attacking or defending change, so neither gives up easily (Spain fought on for nearly three years)."
   },
   "lawChangeCostMilli": 150000,
   "laws": {

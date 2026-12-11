@@ -122,7 +122,7 @@ export interface PoliticsRules {
   ideologies: Ideology[];
   mandate: { baseDailyMilli: number; capMilli: number; stabilityPivotMilli: number; lowStabilityLossMilli: number; highStabilityGainMilli: number };
   stability: { atWarMilli: number; defendingMilli: number; subjectDefaultMilli: number };
-  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number };
+  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number; /** Added for both sides of a civil war. */ civilWarMilli?: number };
   lawChangeCostMilli: number;
   laws: Record<LawGroup, LawRule[]>;
   maxAdvisors: number;
@@ -503,7 +503,9 @@ export function warSupportOf(state: GameState, rules: PoliticsRules, country: Co
   }
   if (atWarAtAll(state, country)) {
     parts.push({ key: 'atWar', milli: rules.warSupport.atWarMilli });
-    if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.warSupport.defendingMilli });
+    const civil = (state.civilWars ?? []).some((r) => r.parent === country || r.rebel === country);
+    if (civil && rules.warSupport.civilWarMilli) parts.push({ key: 'civilWar', milli: rules.warSupport.civilWarMilli });
+    else if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.warSupport.defendingMilli });
     else if (rules.warSupport.attackingMilli) parts.push({ key: 'attacking', milli: rules.warSupport.attackingMilli });
   }
   return { totalMilli: clampMilli(parts.reduce((s, x) => s + x.milli, 0)), parts };

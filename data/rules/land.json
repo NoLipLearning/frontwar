@@ -320,7 +320,9 @@
     "luckNote": "The fortunes of war: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
     "luckMilli": 300,
     "fortDefencePerLevelMilli": 150,
-    "antiAirPerLevelMilli": 120
+    "antiAirPerLevelMilli": 120,
+    "maxBonusNote": "Ground, rivers, forts, Conditions, the general, the plan and experience multiply a formation's attack or defence; together they never add more than maxBonusMilli (60%), so no stack of bonuses makes a formation unbeatable. Air support and broken codes come on top.",
+    "maxBonusMilli": 600
   },
   "supply": {
     "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
@@ -330,6 +332,8 @@
     "lowSupplyMilli": 500,
     "attritionDailyMilli": 10,
     "minCombatMilli": 500,
+    "minDefenceMilli": 750,
+    "minDefenceNote": "With no supply at all a formation attacks at minCombatMilli (half) of its strength but defends at minDefenceMilli (three quarters): troops dug in with what they carry hold on longer than they can push.",
     "reinforceDailyMilli": 20,
     "cutOffMilli": 0,
     "noPortMilli": 500,
@@ -355,7 +359,7 @@
     "planningMaxMilli": 300,
     "planningDailyPerSkillMilli": 5,
     "planningMaxPerSkillMilli": 20,
-    "planningDecayDailyMilli": 20,
+    "planningDecayDailyMilli": 10,
     "planningDefenceShareMilli": 500,
     "skillAttackMilli": 25,
     "skillDefenceMilli": 25,

@@ -65,8 +65,10 @@ export interface SupplyRules {
   /** Below this, formations waste away and get no reinforcements. */
   lowSupplyMilli: number;
   attritionDailyMilli: number;
-  /** A formation with no supply at all fights at this share of its strength. */
+  /** A formation with no supply at all attacks at this share of its strength. */
   minCombatMilli: number;
+  /** ...and defends at this share: men dug in with what they carry hold better than they attack. Absent: minCombatMilli. */
+  minDefenceMilli?: number;
   /** Share of capacity that reaches a state with no link to the capital. */
   cutOffMilli: number;
   /** Share that gets ashore where the far end of a sea link has no port. */
@@ -105,6 +107,19 @@ export interface CombatRules {
   fortDefencePerLevelMilli?: number;
   /** Air support for the owner's enemies cut per anti-aircraft level over the state, in thousandths. */
   antiAirPerLevelMilli?: number;
+  /** The most that ground, forts, Conditions, the general and the plan together add to a formation's attack or defence, in thousandths. Absent: no cap. */
+  maxBonusMilli?: number;
+}
+
+/**
+ * A formation's combined multiplier from ground, rivers, forts, Conditions, the general, the plan
+ * and experience, in thousandths, held to the cap (`combat.maxBonusMilli`). Every bonus to attack or
+ * defence a formation carries into battle goes through here, so new ones are capped too.
+ * Returns the multiplier and how much the cap took off.
+ */
+export function cappedBonusMilli(combat: CombatRules, multiplierMilli: number): { milli: number; cutMilli: number } {
+  const most = combat.maxBonusMilli === undefined ? multiplierMilli : MILLI + combat.maxBonusMilli;
+  return multiplierMilli > most ? { milli: most, cutMilli: multiplierMilli - most } : { milli: multiplierMilli, cutMilli: 0 };
 }
 
 /** Balance numbers for armies, loaded from data/rules/land.json. */
@@ -760,8 +775,8 @@ export function supplyLineOf(table: Map<string, SupplyLine>, land: LandData, uni
 }
 
 /** How hard a formation fights for its supply: full when fed, down to the minimum with nothing. */
-export function supplyCombatMilli(land: LandData, supplyMilli: number): number {
-  const min = land.rules.supply.minCombatMilli;
+export function supplyCombatMilli(land: LandData, supplyMilli: number, defending = false): number {
+  const min = defending ? (land.rules.supply.minDefenceMilli ?? land.rules.supply.minCombatMilli) : land.rules.supply.minCombatMilli;
   return min + Math.floor(((MILLI - min) * supplyMilli) / MILLI);
 }
 
@@ -786,7 +801,7 @@ export interface BattleSide {
   /** How much the state's anti-aircraft guns cut this side's air support, in thousandths. */
   antiAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; supplyMilli: number; planMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; supplyMilli: number; planMilli: number; capMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -810,7 +825,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   return map;
 }
 
-function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number }, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean): BattleSide {
+function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number }, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean, defending = false): BattleSide {
   const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lines: [] };
   let hard = 0, pierce = 0;
   let used = 0;
@@ -822,16 +837,17 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0 } = strengthOf(unit);
     const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli);
     const supplyMilli = supplyOf(supply, land, unit);
-    let fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli)) / MILLI);
+    let fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli, defending)) / MILLI);
     // Tanks and lorries with no fuel left fight at a fraction of their strength.
     if (dry?.(unit)) fed = Math.floor((fed * (land.rules.supply.outOfFuelMilli ?? MILLI)) / MILLI);
     // The general and the plan come on top of the ground.
     const planMilli = planOf(unit);
-    const power = Math.max(1, Math.floor((Math.floor((fed * modifier) / MILLI) * (MILLI + planMilli)) / MILLI));
+    const combined = cappedBonusMilli(land.rules.combat, Math.floor((modifier * (MILLI + planMilli)) / MILLI));
+    const power = Math.max(1, Math.floor((fed * combined.milli) / MILLI));
     side.engaged.push(unit.id);
     hard += formationRule(state, land, unit.formation)?.hardnessMilli ?? 0;
     pierce += formationRule(state, land, unit.formation)?.piercingMilli ?? 0;
-    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, conditionMilli, fortMilli, supplyMilli, planMilli, power });
+    side.lines.push({ unit: unit.id, base, terrainMilli, riverMilli, conditionMilli, fortMilli, supplyMilli, planMilli, capMilli: combined.cutMilli, power });
     side.power += power;
   }
   if (side.engaged.length > 0) {
@@ -927,7 +943,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       conditionMilli: modifierOf(state, u.owner, 'defenceMilli'),
       // Forts serve the state's owner only.
       fortMilli: region?.owner === u.owner ? (region.forts ?? 0) * (combat.fortDefencePerLevelMilli ?? 0) : 0,
-    }), planOf(false), dry);
+    }), planOf(false), dry, true);
     if (attack.engaged.length === 0) continue;
     if (land.air && (Object.keys(state.wings).length > 0 || land.navy?.carrierAir)) {
       flying ??= wingsByTarget(state);

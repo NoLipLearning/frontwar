@@ -170,11 +170,18 @@ export function startCondition(state: GameState, country: CountryId, id: string,
 /** Sum of one modifier over a country's Conditions. Cheap: a handful of Conditions at most. */
 export function modifierOf(state: GameState, country: CountryId, key: Modifier): number {
   const agenda = state.agendas[country];
-  let sum = state.handicaps?.[country]?.modifiers[key] ?? 0;
-  if (!agenda) return sum;
+  const handicap = state.handicaps?.[country]?.modifiers[key] ?? 0;
+  if (!agenda) return handicap;
+  let sum = 0;
   for (const c of agenda.conditions) sum += c.modifiers[key] ?? 0;
-  return sum;
+  // Conditions that are shares (all but Mandate) add up to at most half either way, so no pile of
+  // them breaks the game; the difficulty handicap comes on top.
+  if (key !== 'dailyMandateMilli') sum = Math.max(-CONDITION_CAP_MILLI, Math.min(CONDITION_CAP_MILLI, sum));
+  return handicap + sum;
 }
+
+/** The most that Conditions together move a share modifier either way, in thousandths (50%). A guard on the rules' shape rather than a balance number. */
+export const CONDITION_CAP_MILLI = 500;
 
 /** Each Condition's share of one modifier, for tooltips. */
 export function modifierSources(state: GameState, country: CountryId, key: Modifier): { condition: string; milli: number }[] {
