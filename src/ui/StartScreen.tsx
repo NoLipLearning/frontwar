@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { t } from './lang/en';
 import { wt } from './lang/war.en';
+import { effectiveSkin, settings, skinFolder, useSkinned } from './settings';
 
 /** The countries offered as big buttons. Every other country is in the list below them. */
 const MAJORS = ['DEU', 'GBR', 'FRA', 'SUN', 'USA', 'ITA', 'JPN'];
@@ -25,13 +26,15 @@ export function StartScreen({ countries, saved, difficulties, onNew, onContinue,
   const [year, setYear] = useState(1936);
   const [difficulty, setDifficulty] = useState('normal');
   const parts = Object.entries(difficulties[difficulty] ?? {}).map(([k, v]) => wt(`difficulty.part.${k}`, { n: `${v! > 0 ? '+' : ''}${k === 'dailyMandateMilli' ? v! / 1000 : v! / 10}` }));
+  const skinned = useSkinned();
   const file = useRef<HTMLInputElement>(null);
   const byName = [...countries].sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1));
   const nameOf = (id: string) => countries.find((c) => c.id === id)?.name ?? id;
   return (
     <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${import.meta.env.BASE_URL}art/title/title.webp)` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
+      {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
       <section className="panel start-panel">
-        <h1>{t('start.title')}</h1>
+        <h1 className={skinned ? 'sr-only' : undefined}>{t('start.title')}</h1>
         <p className="muted">{t('start.subtitle')}</p>
         <h2>{t('start.pick')}</h2>
         <div className="build start-majors">
