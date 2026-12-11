@@ -1,4 +1,5 @@
 import { HOURS_PER_DAY, hourOfYearStart } from './calendar';
+import { factionOf } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 
 /**
@@ -28,6 +29,10 @@ export interface TechRule {
 
 export interface ResearchRules {
   slots: { base: number; byFactories: { factories: number; slots: number }[]; max: number };
+  /** New effects of a finished technology build up over this many days. Absent = they count at once. */
+  phaseInDays?: number;
+  /** Research speed from friends: `perMemberMilli` for each other member of the country's faction, `maxMilli` at most. Absent = none. */
+  ally?: { perMemberMilli: number; maxMilli: number };
   aheadPerYearMilli: number;
   aheadMaxMilli: number;
   behindPerYearMilli: number;
@@ -53,6 +58,18 @@ export interface CountryResearch {
   partial: Record<string, number>;
   /** All finished technologies' effects added up, by effect key. Rebuilt whenever one finishes. */
   bonus: Record<string, number>;
+  /** Technologies finished lately whose effects are still building up (see `phaseInDays`). Absent when none; a few at most. */
+  phase?: PhasingTech[];
+}
+
+/** The effects of one recently finished technology, which count for more each hour until `until`. */
+export interface PhasingTech {
+  tech: string;
+  /** The hours at which the effects began and reach full strength. */
+  from: number;
+  until: number;
+  /** The effects that build up (whole-slot effects count at once and are left out). */
+  effects: Record<string, number>;
 }
 
 export function emptyResearch(): CountryResearch {
@@ -75,7 +92,17 @@ export function techIndex(rules: ResearchRules): Map<string, TechRule> {
 
 /** A research bonus a country has, in thousandths (0 when none). Cheap: one lookup. */
 export function techBonus(state: GameState, country: CountryId, key: string): number {
-  return state.countries[country]?.research?.bonus[key] ?? 0;
+  const research = state.countries[country]?.research;
+  const full = research?.bonus[key] ?? 0;
+  const phase = research?.phase;
+  if (!phase) return full;
+  // Effects of recently finished technologies are only partly in force yet.
+  let waiting = 0;
+  for (const p of phase) {
+    const effect = p.effects[key];
+    if (effect && state.hour < p.until) waiting += Math.trunc((effect * (p.until - state.hour)) / Math.max(1, p.until - p.from));
+  }
+  return full - waiting;
 }
 
 /** Scales a value by a bonus in thousandths: 100 means +10%. Never below zero. */
@@ -173,19 +200,21 @@ export interface ResearchPace {
   behindMilli: number;
   /** Research speed from finished technologies, in thousandths. */
   speedMilli: number;
+  /** Research speed from the other members of the country's faction, in thousandths. */
+  allyMilli: number;
   /** Work done per day, in thousandths of a slot-day. */
   dailyMilli: number;
   costMilli: number;
 }
 
-export function researchPace(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, hour = state.hour): ResearchPace {
+export function researchPace(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, hour = state.hour, allyMilli = allyResearchMilli(state, rules, country)): ResearchPace {
   const days = Math.floor((hourOfYearStart(tech.year) - hour) / HOURS_PER_DAY);
   const aheadMilli = days > 0 ? Math.min(rules.aheadMaxMilli, Math.floor((days * rules.aheadPerYearMilli) / DAYS_PER_YEAR)) : 0;
   const behindMilli = days < 0 ? Math.min(rules.behindMaxMilli, Math.floor((-days * rules.behindPerYearMilli) / DAYS_PER_YEAR)) : 0;
   const speedMilli = techBonus(state, country, 'research.speed');
   const timeMilli = Math.max(1, MILLI + aheadMilli - behindMilli);
-  const dailyMilli = Math.max(1, Math.floor((MILLI * (MILLI + speedMilli)) / timeMilli));
-  return { aheadMilli, behindMilli, speedMilli, dailyMilli, costMilli: tech.days * MILLI };
+  const dailyMilli = Math.max(1, Math.floor((MILLI * (MILLI + speedMilli + allyMilli)) / timeMilli));
+  return { aheadMilli, behindMilli, speedMilli, allyMilli, dailyMilli, costMilli: tech.days * MILLI };
 }
 
 /** Whole days left on a project at today's pace. */
@@ -207,13 +236,29 @@ export function modelGeneration(state: GameState, rules: ResearchRules, country:
   return best;
 }
 
-function finish(rules: ResearchRules, research: CountryResearch, id: string): void {
-  if (!research.done.includes(id)) {
+function finish(rules: ResearchRules, research: CountryResearch, id: string, hour: number): void {
+  const fresh = !research.done.includes(id);
+  if (fresh) {
     research.done.push(id);
     research.done.sort();
   }
   delete research.partial[id];
   research.bonus = researchBonus(rules, research.done);
+  // The effects of what was just learned build up over time instead of arriving at once.
+  const tech = techIndex(rules).get(id);
+  if (fresh && tech && rules.phaseInDays) {
+    const effects: Record<string, number> = {};
+    for (const key of Object.keys(tech.effects).sort()) if (key !== 'research.slots' && tech.effects[key] !== 0) effects[key] = tech.effects[key]!;
+    if (Object.keys(effects).length > 0) research.phase = [...(research.phase ?? []), { tech: id, from: hour, until: hour + rules.phaseInDays * HOURS_PER_DAY, effects }];
+  }
+}
+
+/** Research speed from friends: a share for each other member of the country's faction, up to a limit. */
+export function allyResearchMilli(state: GameState, rules: ResearchRules, country: CountryId): number {
+  if (!rules.ally || !state.diplomacy) return 0;
+  const faction = factionOf(state, country);
+  if (!faction) return 0;
+  return Math.min(rules.ally.maxMilli, (faction.members.length - 1) * rules.ally.perMemberMilli);
 }
 
 /** Gives every country what it knew on 1 January 1936. Call once, on a new game. */
@@ -258,6 +303,11 @@ export function dailyResearch(state: GameState, rules: ResearchRules, ids: strin
   let totals: Record<CountryId, number> | undefined;
   for (const id of ids) {
     const research = state.countries[id]!.research;
+    // Effects that have finished building up stop being tracked.
+    if (research.phase) {
+      research.phase = research.phase.filter((p) => p.until > state.hour);
+      if (research.phase.length === 0) delete research.phase;
+    }
     if (research.active.length === 0) continue;
     totals ??= factoryTotals(state);
     // A country that has lost industry loses slots: the last projects wait, keeping their work.
@@ -268,16 +318,17 @@ export function dailyResearch(state: GameState, rules: ResearchRules, ids: strin
     }
     const index = techIndex(rules);
     const finished: string[] = [];
+    const ally = allyResearchMilli(state, rules, id);
     for (const project of research.active) {
       const tech = index.get(project.tech);
       if (!tech) continue;
-      const pace = researchPace(state, rules, id, tech);
+      const pace = researchPace(state, rules, id, tech, state.hour, ally);
       project.progressMilli += pace.dailyMilli;
       if (project.progressMilli >= pace.costMilli) finished.push(project.tech);
     }
     if (finished.length === 0) continue;
     research.active = research.active.filter((p) => !finished.includes(p.tech));
-    for (const tech of finished) finish(rules, research, tech);
+    for (const tech of finished) finish(rules, research, tech, state.hour);
   }
 }
 

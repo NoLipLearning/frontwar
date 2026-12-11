@@ -2,6 +2,7 @@ import { locale } from './lang/language';
 import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { designName } from './FormationsPanel';
+import { LAND_RULES } from './useGame';
 
 export const unitName = (state: GameState, unit: UnitState) => t('army.name', { kind: designName(state, unit.formation), n: Number(unit.id.slice(1)) });
 
@@ -186,11 +187,11 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                     </>
                   ) : (
                     <>
-                      <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('sea')} title={t('landing.seaWhy', { days: land.rules.landings.seaPrepDays, convoys: land.rules.landings.convoysPerLanding })} data-testid="unit-land-sea">
+                      <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('sea')} title={t('landing.seaWhy', { days: land.rules.landings.seaPrepDays, convoys: land.rules.landings.convoysPerLanding, ratio: Math.floor((land.rules.landings.navalSuperiorityMilli ?? 1000) / 10) })} data-testid="unit-land-sea">
                         {t('landing.sea')}
                       </button>
                       {land.rules.landings.paratroopers.includes(unit.formation) && (
-                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('air')} title={t('landing.airWhy', { days: land.rules.landings.airPrepDays, km: land.rules.landings.dropRangeKm })} data-testid="unit-land-air">
+                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('air')} title={t('landing.airWhy', { days: land.rules.landings.airPrepDays, km: land.rules.landings.dropRangeKm, air: Math.floor((land.rules.landings.airSuperiorityMilli ?? 0) / 10) })} data-testid="unit-land-air">
                           {t('landing.air')}
                         </button>
                       )}
@@ -235,6 +236,7 @@ function Side({ label, side, state, cap }: { label: string; side: BattleSide; st
       {side.intelMilli > 0 && <span className="good" data-testid="battle-codes" title={t('battle.codesWhy', { n: side.intelMilli / 10 })}>{t('battle.codes', { n: side.intelMilli / 10 })}</span>}
       {side.air.points > 0 && <span className="muted" data-testid="battle-air" title={t('battle.airWhy', { points: side.air.points, share: Math.floor(side.air.shareMilli / 10) })}>{t('battle.air', { n: side.air.milli / 10 })}</span>}
       {side.antiAirMilli > 0 && <span className="muted">{t('battle.antiAir', { n: Math.floor(side.antiAirMilli / 10) })}</span>}
+      {side.lowAirMilli > 0 && <span className="bad" data-testid="battle-low-air" title={t('battle.lowAirWhy', { share: Math.floor(side.air.shareMilli / 10), low: Math.floor((LAND_RULES.combat.lowAirShareBelowMilli ?? 0) / 10), most: Math.floor((LAND_RULES.combat.lowAirPowerLossMilli ?? 0) / 10) })}>{t('battle.lowAir', { n: Math.floor(side.lowAirMilli / 10) })}</span>}
       {side.armourMilli > 0 && <span className="muted" data-testid="battle-armour" title={t('battle.armourWhy', { hard: Math.floor(side.hardnessMilli / 10), pierce: Math.floor(side.piercingMilli / 10) })}>{t('battle.armour', { n: Math.floor(side.armourMilli / 10) })}</span>}
       {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}
     </p>

@@ -1,6 +1,7 @@
 import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
+import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, launchMissiles, withinKm, type Mission, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import { conferenceFor, occupationLawOf, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
@@ -42,6 +43,8 @@ export type Command =
   /** A peace with no terms: the war stops and occupied ground goes back to its owners. Puppets follow their overlords. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
   | { type: 'diplomacy.lendLease'; country: CountryId; target: CountryId; equipment: string; amount: number }
+  /** Stops a lend-lease stream; what has not left yet stays at home. */
+  | { type: 'diplomacy.stopLendLease'; country: CountryId; index: number }
   /** A winner's demands at the peace conference on a defeated country, in the order it wants them. Can be changed until the conference settles. */
   | { type: 'peace.submit'; country: CountryId; loser: CountryId; demands: Demand[] }
   /** Send a fleet to another naval base its country holds. It sails there by the shortest way and enters port. */
@@ -52,6 +55,8 @@ export type Command =
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
   | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Form a new wing from aircraft in store at one of the country's airfields. It takes days to deploy before it can fly. */
+  | { type: 'wing.form'; country: CountryId; plane: PlaneId; base: StateId }
   /** Set the levels of the intelligence bureau and of counter-intelligence, each 0 to 5. */
   | { type: 'intel.budget'; country: CountryId; bureau: number; counter: number }
   /** Concentrate the bureau on one other country, or on none (''). */
@@ -258,7 +263,16 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!state.wars.some((w) => w.split('|').includes(command.target))) return { ok: false, reason: 'That country is not at war' };
       if (!Number.isInteger(command.amount) || command.amount <= 0) return { ok: false, reason: 'Send a whole number of items' };
       if ((country.stockpile[command.equipment] ?? 0) < command.amount) return { ok: false, reason: 'You do not have that much in store' };
+      const stream = rules.politics.lendLease.stream;
+      if (stream && land) {
+        const list = country.lendLease ?? [];
+        if (list.length >= stream.maxShipments && !list.some((s) => s.to === command.target && s.equipment === command.equipment)) return { ok: false, reason: 'Too many shipments under way' };
+        if (planWay(state, land, command.country, command.target).link === 'none') return { ok: false, reason: 'There is no way to ship arms to them: no open way overland and no ports on both sides' };
+      }
       return { ok: true };
+    }
+    case 'diplomacy.stopLendLease': {
+      return Number.isInteger(command.index) && country.lendLease?.[command.index] ? { ok: true } : { ok: false, reason: 'No such shipment' };
     }
     case 'peace.submit': {
       const conference = conferenceFor(state, command.loser);
@@ -298,6 +312,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!wing || wing.owner !== command.country) return { ok: false, reason: 'No such air wing' };
       if (!land?.air) return { ok: false, reason: 'The map is not loaded' };
       if (command.mission === 'rest') return command.target === '' ? { ok: true } : { ok: false, reason: 'A resting wing has no target' };
+      if (deployDaysLeft(state, wing) > 0) return { ok: false, reason: `The wing is still deploying: ready in ${deployDaysLeft(state, wing)} days` };
       const rule = land.air.planes[wing.type];
       if (!rule || !rule.missions.includes(command.mission)) return { ok: false, reason: 'This kind of aircraft cannot fly that mission' };
       if (land.stateIndex[command.target] === undefined) return { ok: false, reason: 'No such state' };
@@ -312,6 +327,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (state.airfields[command.base] === undefined || state.states[command.base]?.owner !== command.country) return { ok: false, reason: 'Your country holds no airfield there' };
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
+    }
+    case 'wing.form': {
+      if (!land?.air) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkWingForm(state, land, command.country, command.plane, command.base);
+      return why === '' ? { ok: true } : { ok: false, reason: why };
     }
     case 'intel.budget': {
       if (!land?.intel) return { ok: false, reason: 'The map is not loaded' };
@@ -441,7 +461,9 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     }
     case 'trade.buy': {
       const why = checkDeal(state, rules, command.country, { resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
-      return why ? { ok: false, reason: why } : { ok: true };
+      if (why) return { ok: false, reason: why };
+      if (land && rules.trade?.shipping && planWay(state, land, command.seller, command.country).link === 'none') return { ok: false, reason: 'There is no way to ship it to you: no open way overland and no ports on both sides' };
+      return { ok: true };
     }
     case 'trade.cancel':
       return Number.isInteger(command.index) && country.trades?.[command.index] ? { ok: true } : { ok: false, reason: 'No such deal' };
@@ -585,6 +607,11 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       whitePeace(state, land, command.country, command.target);
       break;
     case 'diplomacy.lendLease': {
+      // A stream over days by convoy where the rules say so; otherwise it arrives at once.
+      if (rules.politics?.lendLease?.stream && land) {
+        startShipment(state, rules.politics.lendLease.stream, command.country, command.target, command.equipment, command.amount);
+        break;
+      }
       const to = state.countries[command.target]!.stockpile;
       country.stockpile[command.equipment] = (country.stockpile[command.equipment] ?? 0) - command.amount;
       to[command.equipment] = (to[command.equipment] ?? 0) + command.amount;
@@ -627,6 +654,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.target = '';
       break;
     }
+    case 'wing.form':
+      formWing(state, land!, command.country, command.plane, command.base);
+      break;
     case 'intel.budget': {
       const country = state.countries[command.country]!;
       country.intelBureau = command.bureau;
@@ -717,6 +747,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       if (check.ok) takeDecision(state, land!, command.country, check.rule, rules);
       break;
     }
+    case 'diplomacy.stopLendLease':
+      country.lendLease!.splice(command.index, 1);
+      if (country.lendLease!.length === 0) delete country.lendLease;
+      break;
     case 'trade.buy':
       (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
       break;

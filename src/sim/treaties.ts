@@ -26,6 +26,8 @@ export interface TreatyRules {
   breakMandateMilli: number;
   breakStabilityMilli: number;
   breakAlarmMilli: number;
+  /** A treaty cannot be broken in its first this many days. Absent = it can be broken at once. */
+  minBreakDays?: number;
 }
 
 export interface TreatyOffer {
@@ -60,6 +62,13 @@ export function underTreaty(state: GameState, a: CountryId, b: CountryId): boole
   return treatyUntil(state, a, b) >= 0;
 }
 
+/** Days until a treaty between the two may be broken: 0 when it can be now (or when none holds). */
+export function treatyBreakWait(state: GameState, rules: TreatyRules | undefined, a: CountryId, b: CountryId): number {
+  const signed = state.diplomacy?.treatySigned?.[pair(a, b)];
+  if (signed === undefined || !rules?.minBreakDays || !underTreaty(state, a, b)) return 0;
+  return Math.max(0, signed + rules.minBreakDays - today(state));
+}
+
 /** Every country `country` has a treaty with, in ID order. */
 export function treatyPartners(state: GameState, country: CountryId): CountryId[] {
   const out: CountryId[] = [];
@@ -78,6 +87,7 @@ export function signTreaty(state: GameState, a: CountryId, b: CountryId, days: n
   if (a === b || !state.countries[a] || !state.countries[b] || isAtWar(state, a, b)) return;
   const d = state.diplomacy;
   d.treaties = { ...(d.treaties ?? {}), [pair(a, b)]: today(state) + days };
+  d.treatySigned = { ...(d.treatySigned ?? {}), [pair(a, b)]: today(state) };
   d.treatyOffers = (d.treatyOffers ?? []).filter((o) => pair(o.from, o.to) !== pair(a, b));
   if (d.treatyOffers.length === 0) delete d.treatyOffers;
   logEvent(state, 'treaty', a, b);
@@ -91,6 +101,12 @@ export function breakTreaty(state: GameState, rules: TreatyRules | undefined, by
   void _gone;
   if (Object.keys(rest).length === 0) delete d.treaties;
   else d.treaties = rest;
+  if (d.treatySigned) {
+    const { [pair(by, other)]: _day, ...signed } = d.treatySigned;
+    void _day;
+    if (Object.keys(signed).length === 0) delete d.treatySigned;
+    else d.treatySigned = signed;
+  }
   if (rules) {
     const c = state.countries[by]!;
     c.mandateMilli = Math.max(0, c.mandateMilli - rules.breakMandateMilli);
@@ -132,8 +148,11 @@ export function validateTreatyCommand(state: GameState, rules: PoliticsRules | u
       if (command.accept && isAtWar(state, me, command.from)) return no('You are at war with that country');
       return ok;
     }
-    case 'treaty.break':
-      return underTreaty(state, me, command.target) ? ok : no('No treaty with that country');
+    case 'treaty.break': {
+      if (!underTreaty(state, me, command.target)) return no('No treaty with that country');
+      const wait = treatyBreakWait(state, r, me, command.target);
+      return wait > 0 ? no(`A treaty cannot be broken in its first year: ${wait} more days`) : ok;
+    }
   }
 }
 
@@ -159,21 +178,28 @@ export function applyTreatyCommand(state: GameState, rules: PoliticsRules, comma
 /** Once a day: offers past their day lapse, treaties past their day end. */
 export function dailyTreaties(state: GameState): void {
   const d = state.diplomacy;
-  if (!d || (!d.treaties && !d.treatyOffers)) return;
+  if (!d || (!d.treaties && !d.treatyOffers && !d.treatySigned)) return;
   const day = today(state);
   if (d.treatyOffers) {
     d.treatyOffers = d.treatyOffers.filter((o) => o.untilDay > day && state.countries[o.from] && state.countries[o.to]);
     if (d.treatyOffers.length === 0) delete d.treatyOffers;
   }
-  if (d.treaties) {
+  if (d.treaties || d.treatySigned) {
     const kept: Record<string, number> = {};
-    for (const key of Object.keys(d.treaties).sort()) {
+    const running = d.treaties ?? {};
+    for (const key of Object.keys(running).sort()) {
       const [a, b] = key.split('|') as [string, string];
       // A treaty ends with its term, or when the two end up at war anyway (called in by an ally).
-      if (d.treaties[key]! > day && !isAtWar(state, a, b)) kept[key] = d.treaties[key]!;
+      if (running[key]! > day && !isAtWar(state, a, b)) kept[key] = running[key]!;
     }
     if (Object.keys(kept).length === 0) delete d.treaties;
     else d.treaties = kept;
+    if (d.treatySigned) {
+      const signed: Record<string, number> = {};
+      for (const key of Object.keys(d.treatySigned).sort()) if (kept[key] !== undefined) signed[key] = d.treatySigned[key]!;
+      if (Object.keys(signed).length === 0) delete d.treatySigned;
+      else d.treatySigned = signed;
+    }
   }
 }
 

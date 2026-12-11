@@ -107,6 +107,9 @@ export interface CombatRules {
   fortDefencePerLevelMilli?: number;
   /** Air support for the owner's enemies cut per anti-aircraft level over the state, in thousandths. */
   antiAirPerLevelMilli?: number;
+  /** A side holding less than this share of the air attack over a battle fights weaker, by up to `lowAirPowerLossMilli` at none. In thousandths. */
+  lowAirShareBelowMilli?: number;
+  lowAirPowerLossMilli?: number;
   /** The most that ground, forts, Conditions, the general and the plan together add to a formation's attack or defence, in thousandths. Absent: no cap. */
   maxBonusMilli?: number;
 }
@@ -550,7 +553,7 @@ const seaCache = new WeakMap<LandData, Map<number, { dist: number[]; prev: numbe
  * Sea distances depend on the map alone, which never changes, so each answer is kept: a cache of
  * fixed facts about the map, not game state, and the same on every machine. Callers must not change it.
  */
-function seaDistances(land: LandData, from: number): { dist: number[]; prev: number[] } {
+export function seaDistances(land: LandData, from: number): { dist: number[]; prev: number[] } {
   let cache = seaCache.get(land);
   if (!cache) seaCache.set(land, (cache = new Map()));
   let found = cache.get(from);
@@ -720,49 +723,71 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
 export function dailyConvoys(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
   const navy = land.navy;
   if (!navy || state.wars.length === 0) return;
-  let raid: Map<string, number> | undefined;
+  let raid: RaidTable | undefined;
   for (const key of [...table.keys()].sort()) {
     const line = table.get(key)!;
     if (line.link !== 'sea' || line.convoys === 0) continue;
-    const owner = state.countries[line.country]!;
-    if (!raid) {
-      // Raiding strength and escort by country and zone, counted once for the day.
-      raid = new Map();
-      for (const id in state.fleets) {
-        const fleet = state.fleets[id]!;
-        if (fleet.sea === 0) continue;
-        let subs = 0, others = 0, screens = 0;
-        for (const kind in fleet.ships) {
-          const role = navy.classes[kind]?.role;
-          if (role === 'submarine') subs += fleet.ships[kind]!;
-          else others += fleet.ships[kind]!;
-          if (role === 'screen') screens += fleet.ships[kind]!;
-        }
-        const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
-        const raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid'));
-        raid.set(r, (raid.get(r) ?? 0) + raiding);
-        raid.set(e, (raid.get(e) ?? 0) + withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort')));
-      }
-    }
-    let loss = 0;
-    for (const zone of line.route) {
-      let attack = 0;
-      for (const war of state.wars) {
-        const [a, b] = war.split('|') as [string, string];
-        const enemy = a === line.country ? b : b === line.country ? a : '';
-        if (enemy) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
-      }
-      loss += Math.max(0, attack - (raid.get(`e|${line.country}|${zone}`) ?? 0));
-    }
-    // A route cannot lose more in a day than the convoys sailing it.
-    owner.convoyLossMilli += Math.min(loss, line.convoys * MILLI);
-    while (owner.convoyLossMilli >= MILLI && owner.convoys > 0) {
-      owner.convoyLossMilli -= MILLI;
-      owner.convoys -= 1;
-      owner.convoysSunk += 1;
-    }
-    if (owner.convoys === 0) owner.convoyLossMilli = 0;
+    raid ??= raidTable(state, land);
+    sinkConvoys(state, line.country, routeLossMilli(state, raid, line.country, line.route, line.convoys));
   }
+}
+
+/** Raiding strength (`r|country|zone`) and escort (`e|country|zone`) at sea today, in thousandths of a convoy. */
+export type RaidTable = Map<string, number>;
+
+/** Raiding strength and escort by country and sea zone, counted once for the day from the fleets at sea. */
+export function raidTable(state: GameState, land: LandData): RaidTable {
+  const raid: RaidTable = new Map();
+  const navy = land.navy;
+  if (!navy) return raid;
+  for (const id in state.fleets) {
+    const fleet = state.fleets[id]!;
+    if (fleet.sea === 0) continue;
+    let subs = 0, others = 0, screens = 0;
+    for (const kind in fleet.ships) {
+      const role = navy.classes[kind]?.role;
+      if (role === 'submarine') subs += fleet.ships[kind]!;
+      else others += fleet.ships[kind]!;
+      if (role === 'screen') screens += fleet.ships[kind]!;
+    }
+    const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
+    const raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid'));
+    raid.set(r, (raid.get(r) ?? 0) + raiding);
+    raid.set(e, (raid.get(e) ?? 0) + withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort')));
+  }
+  return raid;
+}
+
+/**
+ * Thousandths of a convoy one country loses in a day on a sea route: in each zone, what its
+ * enemies' ships there sink less what its own screens there fend off. Never more than the
+ * convoys sailing it.
+ */
+export function routeLossMilli(state: GameState, raid: RaidTable, owner: CountryId, route: ReadonlyArray<number>, convoys: number): number {
+  let loss = 0;
+  for (const zone of route) {
+    let attack = 0;
+    for (const war of state.wars) {
+      const [a, b] = war.split('|') as [string, string];
+      const enemy = a === owner ? b : b === owner ? a : '';
+      if (enemy) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
+    }
+    loss += Math.max(0, attack - (raid.get(`e|${owner}|${zone}`) ?? 0));
+  }
+  return Math.min(loss, convoys * MILLI);
+}
+
+/** Losses build up in thousandths until a whole convoy goes down. */
+export function sinkConvoys(state: GameState, country: CountryId, lossMilli: number): void {
+  const owner = state.countries[country];
+  if (!owner || lossMilli <= 0) return;
+  owner.convoyLossMilli += lossMilli;
+  while (owner.convoyLossMilli >= MILLI && owner.convoys > 0) {
+    owner.convoyLossMilli -= MILLI;
+    owner.convoys -= 1;
+    owner.convoysSunk += 1;
+  }
+  if (owner.convoys === 0) owner.convoyLossMilli = 0;
 }
 
 export function supplyOf(table: Map<string, SupplyLine>, land: LandData, unit: UnitState): number {
@@ -800,6 +825,8 @@ export interface BattleSide {
   armourMilli: number;
   /** How much the state's anti-aircraft guns cut this side's air support, in thousandths. */
   antiAirMilli: number;
+  /** How much this side's strength is cut because the enemy holds the sky over the battle, in thousandths. */
+  lowAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
   lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; supplyMilli: number; planMilli: number; capMilli: number; power: number }[];
 }
@@ -826,7 +853,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
 }
 
 function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number }, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean, defending = false): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lines: [] };
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lowAirMilli: 0, lines: [] };
   let hard = 0, pierce = 0;
   let used = 0;
   for (const unit of units) {
@@ -976,6 +1003,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         }
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
+        // A side with hardly any of the sky is bombed and strafed as it fights.
+        const low = combat.lowAirShareBelowMilli ?? 0, most = combat.lowAirPowerLossMilli ?? 0;
+        if (low > 0 && most > 0) for (const side of [attack, defence]) {
+          if (side.air.shareMilli >= low) continue;
+          side.lowAirMilli = Math.floor((most * (low - side.air.shareMilli)) / low);
+          side.power = Math.floor((side.power * (MILLI - side.lowAirMilli)) / MILLI);
+        }
       }
     }
     // Armour the other side cannot pierce cuts this side's losses.

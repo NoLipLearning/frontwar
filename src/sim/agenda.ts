@@ -35,6 +35,10 @@ export const MODIFIERS = [
   'defenceMilli',
 ] as const;
 export type Modifier = (typeof MODIFIERS)[number];
+/** The most (or least) the Conditions of one country may add up to for one modifier that is a share: 50%. */
+export const MODIFIER_CAP_MILLI = 500;
+/** The cap is on shares of a normal value; extra Mandate a day is a flat amount and has none. */
+const CAPPED = (key: Modifier) => key !== 'dailyMandateMilli';
 export type Modifiers = Partial<Record<Modifier, number>>;
 
 /** A test on the world, used for when a goal can be taken, or skipped. */
@@ -169,19 +173,21 @@ export function startCondition(state: GameState, country: CountryId, id: string,
 
 /** Sum of one modifier over a country's Conditions. Cheap: a handful of Conditions at most. */
 export function modifierOf(state: GameState, country: CountryId, key: Modifier): number {
-  const agenda = state.agendas[country];
   const handicap = state.handicaps?.[country]?.modifiers[key] ?? 0;
+  const agenda = state.agendas[country];
   if (!agenda) return handicap;
   let sum = 0;
   for (const c of agenda.conditions) sum += c.modifiers[key] ?? 0;
-  // Conditions that are shares (all but Mandate) add up to at most half either way, so no pile of
-  // them breaks the game; the difficulty handicap comes on top.
-  if (key !== 'dailyMandateMilli') sum = Math.max(-CONDITION_CAP_MILLI, Math.min(CONDITION_CAP_MILLI, sum));
-  return handicap + sum;
+  // Conditions pile up, so their sum stops at half the normal value either way; difficulty is added on top.
+  return (CAPPED(key) ? Math.max(-MODIFIER_CAP_MILLI, Math.min(MODIFIER_CAP_MILLI, sum)) : sum) + handicap;
 }
 
-/** The most that Conditions together move a share modifier either way, in thousandths (50%). A guard on the rules' shape rather than a balance number. */
-export const CONDITION_CAP_MILLI = 500;
+/** True when the Conditions' sum for a modifier is cut short by the cap (for tooltips). */
+export function modifierCapped(state: GameState, country: CountryId, key: Modifier): boolean {
+  let sum = 0;
+  for (const c of state.agendas[country]?.conditions ?? []) sum += c.modifiers[key] ?? 0;
+  return CAPPED(key) && Math.abs(sum) > MODIFIER_CAP_MILLI;
+}
 
 /** Each Condition's share of one modifier, for tooltips. */
 export function modifierSources(state: GameState, country: CountryId, key: Modifier): { condition: string; milli: number }[] {

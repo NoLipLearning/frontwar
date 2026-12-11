@@ -1,6 +1,11 @@
 {
-  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. peaceSlowdown: countries that build slower until they are at war (the United States before 1941). aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
   "civilianNeedsMilli": 300,
+  "peaceSlowdown": {
+    "USA": {
+      "constructionMilli": -350
+    }
+  },
   "workshopOutputDailyMilli": 4000,
   "maxWorkshopsPerProject": 12,
   "maxQueueLength": 30,
@@ -139,7 +144,13 @@
       "carrier": {
         "costMilli": 16000000
       }
-    }
+    },
+    "shipping": {
+      "convoysPerWorkshopMilli": 2000,
+      "per1000KmMilli": 250,
+      "refreshDays": 7
+    },
+    "shippingNote": "Trade by sea (src/sim/shipping.ts). Goods go overland when the buyer's and seller's ground joins up through countries at war with neither; otherwise by sea between their nearest ports, in the buyer's convoys: 2 convoys for each Workshop the deal costs, a quarter more for every 1,000 km of sea. Armies overseas take convoys first; with too few left each deal carries less. Enemy warships on the route sink convoys as on supply routes, and the goods on board are lost. The way is looked at again every refreshDays. FrontWar's own values: oil from the United States to Japan, about 9,000 km, ties up about 7 convoys a Workshop."
   },
   "aiArsenalsFromDay": 731,
   "buildingsNote": "Coastal forts (states with a coast) leave troops landing from the sea more disorganised, per level. Radar makes the owner's aircraft hit harder in air battles over the state, per level (data/rules/air.json). Each refinery level makes yieldsYearly thousand tonnes of oil a year from coal, as the synthetic fuel plants of the 1930s did."

@@ -12,7 +12,7 @@ import {
   economyLedger,
   loadGame,
   modifierOf,
-  CONDITION_CAP_MILLI,
+  MODIFIER_CAP_MILLI,
   planAgendaPick,
   saveGame,
   STATE_VERSION,
@@ -86,8 +86,8 @@ describe('Conditions', () => {
     const agenda = (state.agendas.DEU = agendaOf(state, 'DEU'));
     agenda.conditions.push({ id: 'a', modifiers: { attackMilli: 400, dailyMandateMilli: 600, civilianNeedsMilli: -300 } } as never);
     agenda.conditions.push({ id: 'b', modifiers: { attackMilli: 400, dailyMandateMilli: 600, civilianNeedsMilli: -300 } } as never);
-    expect(modifierOf(state, 'DEU', 'attackMilli')).toBe(CONDITION_CAP_MILLI);
-    expect(modifierOf(state, 'DEU', 'civilianNeedsMilli')).toBe(-CONDITION_CAP_MILLI);
+    expect(modifierOf(state, 'DEU', 'attackMilli')).toBe(MODIFIER_CAP_MILLI);
+    expect(modifierOf(state, 'DEU', 'civilianNeedsMilli')).toBe(-MODIFIER_CAP_MILLI);
     expect(modifierOf(state, 'DEU', 'dailyMandateMilli')).toBe(1200);
   });
 });

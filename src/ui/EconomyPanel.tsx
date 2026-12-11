@@ -190,6 +190,11 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
                       <span className="muted">{t('trade.cost', { n: dealWorkshops(RULES.trade!, d) })}</span>
                       <button aria-label={t('trade.cancel')} title={t('trade.cancel')} onClick={() => issue({ type: 'trade.cancel', country: player, index: i })}>✕</button>
                     </div>
+                    {d.link && (
+                      <div className={d.link === 'none' || (d.link === 'sea' && (d.arrivedMilli ?? MILLI) < MILLI) ? 'bad' : 'muted'} title={t('trade.wayWhy')} data-testid="trade-way">
+                        {d.link === 'land' ? t('trade.way.land') : d.link === 'none' ? t('trade.way.none') : t('trade.way.sea', { convoys: d.convoys ?? 0, arrived: Math.floor((d.arrivedMilli ?? MILLI) / 10) })}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -207,6 +212,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
               <tr title={t('production.idleWhy')}><td>{t('production.idle')}</td><td className="num" data-testid="idle-arsenals">{production.idle}</td></tr>
             </tbody>
           </table>
+          {production.bonusMilli !== 0 && <p className="hint" title={t('production.bonusWhy')}>{t('production.bonus', { percent: `${production.bonusMilli > 0 ? '+' : ''}${production.bonusMilli / 10}` })}</p>}
           <h2>{t('production.lines')}</h2>
           {production.lines.length === 0 && <p className="hint">{t('production.none')}</p>}
           <ol className="queue">
@@ -263,6 +269,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           ))}
         </tbody>
       </table>
+      {ledger.peaceSlowMilli < 0 && <p className="hint" title={t('economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
       <h2>{t('economy.queue')}</h2>
       {ledger.projects.length === 0 && <p className="hint">{t('economy.queueEmpty')}</p>}
       <ol className="queue">
