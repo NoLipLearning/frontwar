@@ -20,10 +20,12 @@
  * All rules here run once a day, after the armies. Numbers live in data/rules/peace.json.
  */
 
+import { formationRule } from './formations';
 import { dateFromHour } from './calendar';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
 import { logEvent, warSupportOf } from './politics';
+import { modifierOf } from './agenda';
 import { randomInt } from './rng';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { leaveAllWars, makePeaceBetween } from './wars';
@@ -401,7 +403,8 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
     line.capitalLost = holder !== undefined && atWar(state, line.country, holder);
     line.pressureMilli = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth) + (line.capitalLost ? rules.surrender.capitalLostMilli : 0) + (collaboratorOf(state, line.country) ? (rules.occupation.collaboration?.surrenderMilli ?? 0) : 0);
     const support = land.politicsRules && state.politics[line.country] ? warSupportOf(state, land.politicsRules, line.country).totalMilli : undefined;
-    line.limitMilli = surrenderLine(rules, support);
+    // A people that will trade space for time (China's Condition from 1937) gives up later.
+    line.limitMilli = surrenderLine(rules, support) + modifierOf(state, line.country, 'surrenderLineMilli');
     // A side in a civil war breaks sooner (below, once the war has run long enough).
     if (civil !== undefined && state.civilWars?.some((w) => w.parent === line.country || w.rebel === line.country)) civilSides.push(line);
     if (support !== undefined) line.warSupportMilli = support;
@@ -757,7 +760,8 @@ export function dailyOccupation(state: GameState, land: LandData, rules: PeaceRu
   for (const id in state.units) {
     const unit = state.units[id]!;
     const key = `${land.state[unit.province] ?? ''}|${unit.owner}`;
-    troops.set(key, (troops.get(key) ?? 0) + 1);
+    // Military police count for more in holding the people down.
+    troops.set(key, (troops.get(key) ?? 0) + 1 + Math.floor((formationRule(state, land, unit.formation)?.effects?.suppression ?? 0) / MILLI));
     standing.add(`${unit.province}|${unit.owner}`);
   }
   const maxDamage = land.air?.bombing?.maxDamageMilli ?? 0;

@@ -1,7 +1,7 @@
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
-import { atWarAtAll } from '../sim';
-import { useEffect, useRef, useState } from 'react';
+import { atWarAtAll, optionsOf } from '../sim';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
@@ -10,6 +10,10 @@ import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel, type EconomyTab } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
+import { GameRulesPanel } from './GameRules';
+import { ReplayBar, replayControl } from './Replay';
+import { st } from './lang/setup.en';
+import { replayLength } from '../sim';
 import { AgendaPanel } from './AgendaPanel';
 import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
@@ -17,8 +21,9 @@ import { ChartsScreen } from './ChartsScreen';
 import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { SoundMenu, TopBar } from './TopBar';
-import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, type Screen, type ScreenButton } from './Hud';
+import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, WIDE_SCREENS, type Screen, type ScreenButton } from './Hud';
 import { StatePeople } from './StatePeople';
+import { SupplyScreen } from './SupplyScreen';
 import { sound } from './audio/sound';
 import { ResearchScreen } from './ResearchScreen';
 import { HoverCards } from './HoverCard';
@@ -26,7 +31,7 @@ import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapHover, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
+import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
 import { WarRoomPanel } from './WarRoomPanel';
@@ -79,26 +84,28 @@ export function App() {
   const player = online ? game.net!.country : localPlayer;
   const setPlayer = online ? (id: string) => game.net!.pick(id) : setLocalPlayer;
   const [debugOpen, setDebugOpen] = useState(false);
-  const [researchOpen, setResearchOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
   /** Formations boxed on the map: orders go to all of them. Empty when one or none is picked. */
   const [picked, setPicked] = useState<string[]>([]);
   const [outcomeSeen, setOutcomeSeen] = useState(-1);
   const [logSeen, setLogSeen] = useState(0);
-  const [agendaOpen, setAgendaOpen] = useState(false);
   const [armyId, setArmyId] = useState('');
   const [draw, setDraw] = useState<DrawMode>('none');
   const [draft, setDraft] = useState<(string | number)[]>([]);
-  const [chartsOpen, setChartsOpen] = useState(false);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
-  const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  /** The moment of the replay on the map, or -1 while the game itself is shown. */
+  const [replayAtStep, setReplayAtStep] = useState(-1);
   const [modsOpen, setModsOpen] = useState(false);
   const [outlinerOpen, setOutlinerOpen] = useState(true);
   /** The encyclopaedia page shown, '' for closed. */
-  const [wikiPage, setWikiPage] = useState('');
+  const [wikiPage, setWikiPage] = useState('basics');
+  /** Opens a screen, or closes it when it is the one showing. */
+  const toggleScreen = (id: Screen) => setScreen((now) => (now === id ? '' : id));
+  const openWiki = (page: string) => { setWikiPage(page); setScreen('wiki'); };
   const [briefingFor, setBriefingFor] = useState('');
   const [focus, setFocus] = useState({ province: 0, n: 0 });
   const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
@@ -136,7 +143,7 @@ export function App() {
         e.preventDefault();
         setConsoleOpen((open) => !open);
       } else if (e.code === keys.charts && plain) {
-        setChartsOpen((open) => !open);
+        toggleScreen('charts');
       } else if (plain && SCREEN_BUTTONS.some((b) => keys[b.key] === e.code)) {
         pressScreen.current(SCREEN_BUTTONS.find((b) => keys[b.key] === e.code)!);
       } else if (e.code === keys.save && plain) {
@@ -152,22 +159,17 @@ export function App() {
       } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'KeyL' && plain) {
-        setLedgerOpen((open) => !open);
+        toggleScreen('ledger');
       } else if (e.code === 'KeyO' && plain) {
         setOutlinerOpen((open) => !open);
       } else if (e.code === 'KeyH' && plain) {
-        setWikiPage((page) => (page ? '' : 'basics'));
+        toggleScreen('wiki');
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         setMode((m) => MODES[(MODES.indexOf(m) + (e.shiftKey ? MODES.length - 1 : 1)) % MODES.length]!);
       } else if (e.code === 'Escape') {
         setScreen('');
-        setResearchOpen(false);
         setSettingsOpen(false);
-        setAgendaOpen(false);
-        setLedgerOpen(false);
-        setWikiPage('');
         setBriefingFor('');
-        setChartsOpen(false);
         setSelected(0);
         setUnitId('');
         setPicked([]);
@@ -183,21 +185,31 @@ export function App() {
   /** A press on a screen button, or its key: opens it, or closes it when it is the one showing. */
   const pressScreen = useRef<(b: ScreenButton) => void>(() => {});
   pressScreen.current = (b) => {
-    if (b.id === 'research') setResearchOpen((open) => !open);
-    else if (b.id === 'agenda') setAgendaOpen((open) => !open);
-    else if (b.id === 'decisions') setDecisionsOpen((open) => !open);
+    if (b.id === 'decisions') setDecisionsOpen((open) => !open);
     else setScreen((now) => (b.screens.includes(now) ? '' : b.screens[0]!));
   };
-  const screenShowing = (b: ScreenButton) => (b.id === 'research' ? researchOpen : b.id === 'agenda' ? agendaOpen : b.id === 'decisions' ? decisionsOpen : b.screens.includes(screen));
+  const screenShowing = (b: ScreenButton) => (b.id === 'decisions' ? decisionsOpen : b.screens.includes(screen));
   /** Where each alert is put right. */
   const onAlert = (id: string) => {
-    if (id === 'research') setResearchOpen(true);
-    else if (id === 'agenda') setAgendaOpen(true);
-    else if (id === 'event') setDecisionsOpen(true);
-    else if (id === 'supply') setMode('supply');
-    else setScreen(({ conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
+    if (id === 'event') setDecisionsOpen(true);
+    else if (id === 'supply') { setMode('supply'); setScreen('supply'); }
+    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
+  /** A country's map colour (a rebel side shares its country's). */
+  const colourOf = (id: string) => loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour;
+  /** Plays the game back on the map from its first day. The game itself stands still meanwhile. */
+  const openReplay = () => {
+    if (!online) game.setSpeed(0);
+    setScreen('');
+    setMode('political');
+    setReplayAtStep(0);
+  };
+  const replaying = replayAtStep >= 0;
+  const replayMap = useMemo(
+    () => (replaying && loaded ? replayControl(game.replay, replayAtStep, (p) => loaded.world.countries[loaded.countryIndexOf[p]!]?.id ?? '') : null),
+    [replaying, replayAtStep, loaded, game.replay],
+  );
   const flash = (text: string) => {
     setNotice(text);
     setTimeout(() => setNotice(''), 2500);
@@ -420,7 +432,7 @@ export function App() {
   const army = game.state.armies[armyId]?.owner === player ? game.state.armies[armyId] : undefined;
   const startDraw = (next: DrawMode) => {
     setDraw(next);
-    setDraft(next === 'sector' && army ? [...army.sector] : next === 'line' && army ? [...army.line] : []);
+    setDraft(next === 'sector' && army ? [...army.sector] : next === 'line' && army ? [...army.line] : next === 'fallback' && army ? [...(army.fallback ?? [])] : []);
   };
   const finishDraw = () => {
     if (army && draw === 'sector') {
@@ -429,6 +441,9 @@ export function App() {
     } else if (army && draw === 'line') {
       const r = game.issue({ type: 'army.line', country: player, army: army.id, provinces: draft as number[] });
       flash(r.ok ? t('ops.frontSet') : r.reason);
+    } else if (army && draw === 'fallback') {
+      const r = game.issue({ type: 'army.fallback', country: player, army: army.id, provinces: draft as number[] });
+      flash(r.ok ? t('ops.fallbackSet') : r.reason);
     }
     setDraw('none');
   };
@@ -436,17 +451,12 @@ export function App() {
   const pick = (id: number) => {
     if (draw !== 'none' && army && game.land && id > 0) {
       if (draw === 'sector') toggle(game.land.state[id]!);
-      else if (draw === 'line') toggle(id);
+      else if (draw === 'line' || draw === 'fallback') toggle(id);
       else if (draw === 'landing') {
-        // Every formation of the army that can sail prepares to land at the province clicked.
-        let sent = 0, why = '';
-        for (const u of army.units) {
-          const r = game.issue({ type: 'unit.land', country: player, unit: u, target: id, by: 'sea' });
-          if (r.ok) sent++;
-          else why ||= r.reason;
-        }
-        sound.play(sent > 0 ? 'order' : 'error');
-        flash(sent > 0 ? wt('landing.planned', { n: sent }) : wt('landing.none', { why }));
+        // The army's landing plan: its formations gather in the nearest port and sail together for the coast clicked.
+        const r = game.issue({ type: 'army.invade', country: player, army: army.id, target: id });
+        sound.play(r.ok ? 'order' : 'error');
+        flash(r.ok ? wt('landing.planned', { n: army.units.length }) : wt('landing.none', { why: r.reason }));
         setDraw('none');
       } else {
         const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
@@ -483,6 +493,8 @@ export function App() {
       const from = !hops ? [] : picture.spearhead.length > 0 ? picture.spearhead : [...picture.front].sort((x, y) => far(x) - far(y) || x - y).slice(0, 3);
       mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId, executing: a.executing });
     }
+    if (draw === 'fallback') marks = draft as number[];
+    else if (army?.fallback && draw === 'none') marks = [...army.fallback];
     if (draw === 'sector') marks = (draft as string[]).map((s) => land.provincesOfState[s]?.[0] ?? 0).filter((p) => p > 0);
   }
   // Landings being prepared, as arrows from where the troops wait to where they will land.
@@ -509,7 +521,8 @@ export function App() {
       sound.play('confirm');
       flash(wt('achievements.unlocked', { name: wt(`achievement.${id}`) }));
     }
-    const every = settings.get().autosaveDays;
+    // An ironman game saves itself at least once a month, whatever the setting.
+    const every = game.ironman ? Math.min(settings.get().autosaveDays || 30, 30) : settings.get().autosaveDays;
     if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) void game.save('auto');
   }, [today, started]);
   // The map's hover cards, box select and weather marks.
@@ -549,9 +562,13 @@ export function App() {
     if (hit.kind === 'country') showPlace(game.state.countries[hit.id]?.capital || (hit.province ?? 0));
     else if (hit.kind === 'state') showPlace(hit.province ?? 0);
     else if (hit.kind === 'army') { setArmyId(hit.id); setDraw('none'); setScreen('armies'); }
-    else if (hit.kind === 'tech') setResearchOpen(true);
-    else if (hit.kind === 'topic') setWikiPage(hit.id);
+    else if (hit.kind === 'tech') setScreen('research');
+    else if (hit.kind === 'topic') openWiki(hit.id);
   };
+
+  const head = <ScreenHead screen={screen} onScreen={setScreen} />;
+  /** A screen that needs most of the width (Research, the Agenda, the Ledger...) pushes the map cards aside. */
+  const wide = WIDE_SCREENS[screen];
 
   return (
     <div className="app">
@@ -561,7 +578,8 @@ export function App() {
         lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
         onSpeed={game.setSpeed}
-        playerName={playerCountry?.name ?? player}
+        playerName={game.state.countries[player]?.name ?? playerCountry?.name ?? player}
+        playerId={player}
         playerColour={playerCountry?.colour}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
         resources={game.ready && <ResourceStrip state={game.state} player={player} onScreen={setScreen} />}
@@ -573,6 +591,12 @@ export function App() {
         )}
         alerts={<>
           <AlertRow alerts={alerts} onAlert={onAlert} />
+          {game.net?.started && game.net.speed === 0 && game.net.pause && (
+            <button className="running pause-chip" data-testid="pause-chip" title={st('pause.why')} disabled={game.net.pause.votes.includes(game.net.you)} onClick={() => game.net!.setSpeed(3)}>
+              {game.net.pause.by > 0 ? st('pause.by', { name: game.net.playerName(game.net.pause.by) }) : st('pause.nobody')} {st('pause.votes', { n: game.net.pause.votes.length, needed: game.net.pause.needed })}
+              {game.net.pause.votes.includes(game.net.you) ? '' : ` · ${st('pause.vote')}`}
+            </button>
+          )}
           {game.running && <div className="running" role="status">{t('app.running', { days: Math.ceil(game.running.left / 24) })}</div>}
         </>}
         alarm={game.state.diplomacy && (
@@ -582,10 +606,10 @@ export function App() {
           </div>
         )}
         utilities={<>
-          <button className={ledgerOpen ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => setLedgerOpen((o) => !o)}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
-          <button className={chartsOpen ? 'active' : ''} title={t('app.chartsHint')} onClick={() => setChartsOpen((o) => !o)} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
+          <button className={screen === 'ledger' ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => toggleScreen('ledger')}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
+          <button className={screen === 'charts' ? 'active' : ''} title={t('app.chartsHint')} onClick={() => toggleScreen('charts')} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
           <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
-          <button className={wikiPage ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => setWikiPage((p) => (p ? '' : 'basics'))}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
+          <button className={screen === 'wiki' ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => { setWikiPage('basics'); toggleScreen('wiki'); }}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
           <button className={mpOpen ? 'active' : ''} title={t('app.multiplayer')} onClick={() => setScreen(mpOpen ? '' : 'mp')} data-testid="mp-open">
             <IconLabel icon="multiplayer" keep={game.net?.room ? <span className="skin-count">({game.net.room})</span> : undefined}>{t('app.multiplayer')}</IconLabel>
           </button>
@@ -596,14 +620,16 @@ export function App() {
               <div className="menu-list">
                 <button data-testid="menu-save" onClick={() => { close(); void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
                 <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
-                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-rules" title={st('rules.openWhy')} onClick={() => { close(); setRulesOpen(true); }}>{st('rules.open')}</button>
+                <button data-testid="menu-replay" title={st('replay.openWhy')} onClick={() => { close(); openReplay(); }}>{st('replay.open')}</button>
                 <button onClick={() => { close(); setSettingsOpen(true); }}>{wt('settings.open')}</button>
                 <button data-testid="open-console" title={t('app.consoleHint')} onClick={() => { close(); setConsoleOpen((o) => !o); }}>{t('app.console')}</button>
               </div>
               {game.ready && game.state.countries[player] && (<>
                 <label className="play-as">
                   {t('economy.playAs')}
-                  <select value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
+                  <select disabled={game.ironman} title={game.ironman ? st('rules.ironmanWhy') : undefined} value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
                     {sortedIds(game.state.countries)
                       .sort((x, y) => game.state.countries[x]!.name.localeCompare(game.state.countries[y]!.name, 'en') || (x < y ? -1 : 1))
                       .map((id) => <option key={id} value={id}>{game.state.countries[id]!.name}</option>)}
@@ -612,7 +638,7 @@ export function App() {
                 {!online && (
                   <label className="play-as" title={t('economy.watchWhy')}>
                     {t('economy.watch')}
-                    <input type="checkbox" checked={game.watching} onChange={(e) => game.setWatching(e.target.checked)} data-testid="watch" />
+                    <input type="checkbox" disabled={game.ironman} checked={game.watching} onChange={(e) => game.setWatching(e.target.checked)} data-testid="watch" />
                   </label>
                 )}
               </>)}
@@ -678,6 +704,7 @@ export function App() {
           </h1>
           {game.state.outcome.country === player && <p>{t('outcome.youWon')}</p>}
           <button onClick={() => setOutcomeSeen(game.state.outcome!.hour)}>{t('outcome.continue')}</button>
+          <button data-testid="outcome-replay" onClick={() => { setOutcomeSeen(game.state.outcome!.hour); openReplay(); }}>{st('replay.outcome')}</button>
         </div>
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
@@ -689,11 +716,19 @@ export function App() {
           saved={game.savedPlayer()}
           difficulties={RULES.difficulty?.levels ?? { normal: {} }}
           computerLevels={RULES.difficulty?.computer ?? { normal: {} }}
-          onNew={(country, watch, year, difficulty, computer) => {
+          state={game.state}
+          agendaTrees={RULES.agendas?.countries ?? {}}
+          colourOf={colourOf}
+          onNew={(country, watch, year, setup) => {
             void game.restartFrom(year).then((ok) => {
               if (!ok) return flash(wt('start.1939Missing'));
               setLocalPlayer(country);
               game.setWatching(watch);
+              // The rules first: an ironman game refuses nothing here, since none of these is a cheat.
+              const standard = !setup.ironman && setup.agendas === 'historical' && setup.endYear === optionsOf(game.state).endYear;
+              // Free Agendas get fresh luck for the computer, so no two such games go the same way.
+              if (!standard) game.issue({ type: 'game.setOptions', country, ironman: setup.ironman, agendas: setup.agendas, endYear: setup.endYear, ...(setup.agendas === 'free' ? { luck: Date.now() % 1_000_000_000 } : {}) });
+              const { difficulty, computer } = setup;
               if (difficulty !== 'normal' && !watch) game.issue({ type: 'game.setDifficulty', country, level: difficulty });
               // The computer's strength goes to every great power it plays.
               const strong = RULES.difficulty?.computer?.[computer];
@@ -715,23 +750,33 @@ export function App() {
           onMultiplayer={() => { setStarted(true); setScreen('mp'); }}
         />
       )}
-      <main className="content">
+      <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas tipFor={tipFor} onBox={onBox} skies={skies} zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} battleOdds={battleOdds} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
-
-        {agendaOpen && game.ready && game.state.countries[player] && RULES.agendas && (
-          <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} onClose={() => setAgendaOpen(false)} onNotice={flash} />
-        )}
+        <MapCanvas tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
           {screen !== '' && (
-            <div className="dock-screen" data-testid="screen">
+            <div className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
               {screen === 'mp' ? (
-                <MultiplayerPanel head={<ScreenHead screen={screen} onScreen={setScreen} />} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
-              ) : !game.ready || !game.state.countries[player] ? null : screen === 'war' ? (
-                game.land && <WarRoomPanel head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
+                <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} issue={game.issue} />
+              ) : screen === 'wiki' ? (
+                <Encyclopaedia key={wikiPage} page={wikiPage} head={head} />
+              ) : !game.ready || !game.state.countries[player] ? null : screen === 'research' ? (
+                <ResearchScreen state={game.state} player={player} rules={RESEARCH_RULES} pools={game.land?.rules.experiencePools} issue={game.issue} head={head} equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)} flash={flash} />
+              ) : screen === 'agenda' ? (
+                RULES.agendas && <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} head={head} onNotice={flash} />
+              ) : screen === 'ledger' ? (
+                <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} head={head} onPick={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
+              ) : screen === 'charts' ? (
+                <ChartsScreen state={game.state} stats={game.stats} player={player} head={head} />
+              ) : screen === 'supply' ? (
+                game.land && supplyLines && <SupplyScreen state={game.state} land={game.land} player={player} lines={supplyLines} stateName={stateName} portName={baseName} issue={game.issue} flash={flash} head={head}
+                  onState={(id) => showPlace(game.land!.provincesOfState[id]?.[0] ?? 0)} />
+              ) : screen === 'war' ? (
+                game.land && <WarRoomPanel head={head} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
               ) : (
-            <EconomyPanel tab={screen as EconomyTab} head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={(id) => { const c = loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour; return c ? `rgb(${c.join(',')})` : undefined; }}
+            <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={colourOf}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}
@@ -942,7 +987,7 @@ export function App() {
                             : building === 'coastalFort'
                               ? t('build.coastalFortWhy', { n: (game.land?.rules.landings?.orgLossPerFortMilli ?? 0) / 10, level: region.coastalForts ?? 0, max: RULES.buildings.coastalFort.maxLevel })
                               : building === 'radar'
-                                ? t('build.radarWhy', { n: (game.land?.air?.combat.radarAttackPerLevelMilli ?? 0) / 10, level: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })
+                                ? t('build.radarWhy', { n: (game.land?.air?.combat.radarAttackPerLevelMilli ?? 0) / 10, m: (game.land?.air?.raids?.radarInterceptPerLevelMilli ?? 0) / 10, level: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })
                                 : building === 'refinery'
                                   ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
                                   : '';
@@ -1097,7 +1142,7 @@ export function App() {
           <div className="legend panel">
             {(['full', 'short', 'starving'] as const).map((k) => (
               <div key={k} className="legend-row">
-                <span className="legend-swatch" style={{ background: `rgb(${SUPPLY_COLOURS[k].join(',')})` }} />
+                <span className="legend-swatch" style={{ background: `rgb(${supplyPalette()[k].join(',')})` }} />
                 {t(`supply.${k}`)}
               </div>
             ))}
@@ -1113,27 +1158,10 @@ export function App() {
         </div>
       </main>
       <HoverCards />
-      {researchOpen && (
-        <ResearchScreen
-          state={game.state}
-          player={player}
-          rules={RESEARCH_RULES}
-          issue={game.issue}
-          onClose={() => setResearchOpen(false)}
-          equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)}
-          flash={flash}
-        />
-      )}
-      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
-      {ledgerOpen && (
-        <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} onClose={() => setLedgerOpen(false)}
-          onPick={(id) => { setLedgerOpen(false); showPlace(game.state.countries[id]?.capital ?? 0); }} />
-      )}
-      {wikiPage && <Encyclopaedia page={wikiPage} onClose={() => setWikiPage('')} />}
+      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : draw === 'fallback' ? 'ops.drawFallbackHint' : 'ops.drawArrowHint')}</div>}
       {briefingFor && started && game.state.countries[briefingFor] && (
-        <Briefing country={briefingFor} name={game.state.countries[briefingFor]!.name} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); setWikiPage('basics'); }} />
+        <Briefing country={briefingFor} name={game.state.countries[briefingFor]!.name} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); openWiki('basics'); }} />
       )}
-      {chartsOpen && <ChartsScreen state={game.state} stats={game.stats} player={player} onClose={() => setChartsOpen(false)} />}
       {consoleOpen && (
         <Console
           context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}
@@ -1146,6 +1174,7 @@ export function App() {
         />
       )}
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} onMods={() => { setSettingsOpen(false); setModsOpen(true); }} />}
+      {rulesOpen && <GameRulesPanel state={game.state} player={player} onClose={() => setRulesOpen(false)} />}
       {modsOpen && <ModsPanel online={online} onClose={() => setModsOpen(false)} />}
       {savesOpen && (
         <SavesPanel
@@ -1160,6 +1189,7 @@ export function App() {
           onImport={() => fileInput.current?.click()}
           names={Object.fromEntries(Object.entries(game.state.countries).map(([id, c]) => [id, c.name]))}
           online={online}
+          ironman={game.ironman}
           onSave={(name) => game.save('manual', name)}
           onOpen={(id) => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
           onClose={() => setSavesOpen(false)}

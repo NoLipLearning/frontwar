@@ -222,8 +222,10 @@ describe('research by the computer', () => {
     const began = performance.now();
     session.advance(10958 * 24);
     // Thirty years: about 7 seconds on a laptop, most of it the economy; the shared build machines
-    // are slower. The run to 2100 with every system on is the stress tool's job (npm run stress).
-    expect(performance.now() - began).toBeLessThan(30000);
+    // are slower: they took 30.0 to 31.3 seconds on main in December 2026, so the limit here only
+    // catches a run that has become several times slower. The speed budget itself is `npm run speed`;
+    // the run to 2100 with every system on is the stress tool's job (npm run stress).
+    expect(performance.now() - began).toBeLessThan(60000);
     expect(availableTechs(session.state, research, 'DEU')).toEqual([]);
     expect(session.state.countries.DEU!.research.active).toEqual([]);
   }, 120000);

@@ -3,7 +3,9 @@ import { dateFromHour, formatDate, type GameState } from '../sim';
 import { sound } from './audio/sound';
 import { newsLine } from './DiplomacyPanel';
 import { wt } from './lang/war.en';
-import { look, messagesSince, type Message, type Seen } from './messageLog';
+import { filterNews, look, messagesSince, type Message, type Seen } from './messageLog';
+import { st } from './lang/setup.en';
+import { NEWS_GROUPS, NEWS_MODES, settings, useSettings, type NewsMode } from './settings';
 
 const LOG_CAP = 80;
 const HEADLINE_MS = 9000;
@@ -20,6 +22,7 @@ export function Messages({ state, player, ready }: { state: GameState; player: s
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const day = Math.floor(state.hour / 24);
+  const news = useSettings().news;
 
   useEffect(() => {
     if (!ready) { seen.current = null; return; }
@@ -28,7 +31,7 @@ export function Messages({ state, player, ready }: { state: GameState; player: s
     const jumped = state.hour < seenHour.current || state.hour - seenHour.current > 24 * 31;
     seenHour.current = state.hour;
     if (!seen.current || jumped) { seen.current = look(state); setLog([]); setHeadlines([]); setUnread(0); return; }
-    const fresh = messagesSince(seen.current, state, player, newsLine);
+    const fresh = filterNews(messagesSince(seen.current, state, player, newsLine), settings.get().news);
     seen.current = look(state);
     if (fresh.length === 0) return;
     setLog((old) => [...old, ...fresh].slice(-LOG_CAP));
@@ -61,7 +64,19 @@ export function Messages({ state, player, ready }: { state: GameState; player: s
           {wt('msg.log')}{!open && unread > 0 ? <span className="badge">{unread}</span> : null}
         </button>
         {open && (
-          <ol className="messages-list panel">
+          <div className="messages-body panel">
+          <details className="news-settings" data-testid="news-settings">
+            <summary title={st('news.why')}>{st('news.title')}</summary>
+            {NEWS_GROUPS.map((group) => (
+              <label key={group} className="play-as">
+                {st(`news.group.${group}`)}
+                <select value={news[group]} data-testid={`news-${group}`} onChange={(e) => settings.update({ news: { ...news, [group]: e.target.value as NewsMode } })}>
+                  {NEWS_MODES.map((mode) => <option key={mode} value={mode}>{st(`news.mode.${mode}`)}</option>)}
+                </select>
+              </label>
+            ))}
+          </details>
+          <ol className="messages-list">
             {log.length === 0 && <li className="muted">{wt('msg.none')}</li>}
             {[...log].reverse().map((m) => (
               <li key={m.key} className={`tone-${m.tone}${m.mine ? ' mine' : ''}`}>
@@ -69,6 +84,7 @@ export function Messages({ state, player, ready }: { state: GameState; player: s
               </li>
             ))}
           </ol>
+          </div>
         )}
       </div>
     </>

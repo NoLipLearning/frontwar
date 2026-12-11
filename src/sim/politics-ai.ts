@@ -27,6 +27,7 @@ import {
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
+import { earnedOpinion } from './relations';
 import { treatyBreakWait, underTreaty, wouldSignTreaty } from './treaties';
 
 /**
@@ -37,6 +38,13 @@ import { treatyBreakWait, underTreaty, wouldSignTreaty } from './treaties';
 
 function affinity(ai: DiplomacyAiRules, a: string, b: string): number {
   return ai.affinityMilli[a]?.[b] ?? 0;
+}
+
+/** What the computer adds to its liking for `other` from opinion it has earned (relations.ts), in affinity thousandths. */
+function earned(state: GameState, rules: PoliticsRules, country: CountryId, other: CountryId): number {
+  const weight = rules.ai?.opinionWeightMilli ?? 0;
+  if (!rules.relations || weight === 0) return 0;
+  return Math.trunc((earnedOpinion(state, rules.relations, country, other) * weight) / MILLI);
 }
 
 function leansTo(ai: DiplomacyAiRules, country: CountryId, other: CountryId): boolean {
@@ -76,7 +84,7 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
   const need = ai.joinMinAlarmMilli[me.ideology] ?? 0;
   if (state.diplomacy.alarmMilli < need && !atWarAtAll(state, country)) return false;
   if (leansTo(ai, country, leader)) return true;
-  const a = affinity(ai, me.ideology, them.ideology);
+  const a = affinity(ai, me.ideology, them.ideology) + earned(state, rules, country, leader);
   if (a >= ai.acceptFactionAffinityMilli) return true;
   return (isThreatened(state, country) || atWarAtAll(state, country)) && a >= ai.threatenedAcceptAffinityMilli;
 }
@@ -96,7 +104,7 @@ function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, a
   if (theirEnemies.length > 0 && theirEnemies.every((e) => isAtWar(state, leader, e))) return true;
   // Otherwise only a like-minded country, and only once the world is tense enough for this government.
   if (state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0)) return false;
-  if (affinity(ai, me.ideology, them.ideology) < ai.acceptFactionAffinityMilli) return false;
+  if (affinity(ai, me.ideology, them.ideology) + earned(state, rules, leader, applicant) < ai.acceptFactionAffinityMilli) return false;
   // No being dragged into an applicant's war with a large power or a faction that is not already ours.
   const workshops = workshopTotals(state);
   for (const enemy of enemiesOf(state, applicant)) {
@@ -126,7 +134,7 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   // Already fighting that enemy: of course.
   if (isAtWar(state, country, foe)) return true;
   if (state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0)) return false;
-  let score = affinity(ai, me.ideology, them.ideology);
+  let score = affinity(ai, me.ideology, them.ideology) + earned(state, rules, country, offer.from);
   const f = factionOf(state, country);
   if (f && f.members.includes(offer.from)) score += f.leader === offer.from ? call.factionLeaderBonusMilli : call.factionMemberBonusMilli;
   if (leansTo(ai, country, offer.from)) score += call.leaningBonusMilli;

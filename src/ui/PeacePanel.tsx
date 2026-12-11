@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { MILLI, occupationReport, troopsByState, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
+import { MILLI, modifierOf, occupationReport, troopsByState, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { PEACE_RULES } from './useGame';
 
@@ -35,6 +35,7 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
       line: line.warSupportMilli !== undefined && rules.surrender.byWarSupport
         ? t('peace.lineWhy', { support: pct(line.warSupportMilli), low: pct(rules.surrender.byWarSupport.lineLowMilli), lowSupport: pct(rules.surrender.byWarSupport.supportLowMilli), high: pct(rules.surrender.byWarSupport.lineHighMilli), highSupport: pct(rules.surrender.byWarSupport.supportHighMilli), days: rules.surrender.minWarDays ?? 0 })
         : '',
+      conditions: modifierOf(state, country, 'surrenderLineMilli') !== 0 ? t('peace.lineConditions', { percent: pct(modifierOf(state, country, 'surrenderLineMilli')) }) : '',
       capitalWorth: rules.worth.capitalWeight,
     });
     const fill = Math.min(100, Math.round((line.pressureMilli * 100) / line.limitMilli));

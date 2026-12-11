@@ -31,6 +31,13 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   };
   const whole = (n: unknown) => typeof n === 'number' && Number.isInteger(n);
 
+  // Game rules chosen at set-up: only the known ones, each absent at its standard.
+  if (state.options) {
+    for (const key of Object.keys(state.options)) if (key !== 'ironman' && key !== 'agendas') alarm('options', `Unknown game rule ${key}`);
+    if (state.options.ironman !== undefined && state.options.ironman !== true) alarm('options', 'Ironman is stored only when on');
+    if (state.options.agendas !== undefined && state.options.agendas !== 'free') alarm('options', `Unknown Agenda rule ${String(state.options.agendas)}`);
+  }
+
   // Every number anywhere in the game must be a whole number (architecture rule 6), and nothing may be undefined.
   const walk = (value: unknown, path: string, depth: number) => {
     if (typeof value === 'number') {
@@ -149,6 +156,8 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.armies) {
     const a = state.armies[id]!;
     if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
+    if (a.fallback && (a.fallback.length === 0 || a.fallback.length > (land?.rules.operations?.maxLineProvinces ?? 80))) alarm('army-plan', `army ${id} has a fallback line of ${a.fallback.length} provinces`);
+    if (a.invasion && (!Number.isInteger(a.invasion.target) || a.invasion.target <= 0 || a.invasion.since > state.hour)) alarm('army-plan', `army ${id} plans a landing on ${a.invasion.target} from hour ${a.invasion.since}`);
     for (const u of a.units) if (state.units[u]?.owner !== a.owner) alarm('ghost', `army ${id} of ${a.owner} lists formation ${u}, which ${state.units[u] ? `belongs to ${state.units[u]!.owner}` : 'no longer exists'}`);
   }
 
@@ -169,6 +178,11 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const c = state.countries[id]!;
     if ((c.commandMilli ?? 0) < 0) alarm('negative-command', `${id} has ${c.commandMilli} command power`);
     if ((c.garrison ?? 0) < 0) alarm('negative-garrison', `${id} has ${c.garrison} men on garrison duty`);
+    const xpCap = land?.rules.experiencePools?.max;
+    if (c.experience) for (const pool of ['army', 'navy', 'air'] as const) {
+      const v = c.experience[pool];
+      if (!Number.isInteger(v) || v < 0 || (xpCap !== undefined && v > xpCap * 1000)) alarm('experience', `${id} has ${v} ${pool} experience (thousandths)`);
+    }
     const top = land?.rules.operations?.command?.maxMilli;
     if (top !== undefined && (c.commandMilli ?? 0) > top) alarm('over-command', `${id} has ${c.commandMilli} command power, more than the most allowed`);
   }
@@ -193,6 +207,23 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const [a, b] = key.split('|');
     if (!a || !b || a >= b) alarm('bad-war', `treaty key ${key} is not a sorted pair`);
     if (!Number.isInteger(until)) alarm('fraction', `treaty ${key} ends on day ${until}`);
+  }
+  // Diplomacy in depth (relations.ts): bounded lists, sensible numbers, countries that exist.
+  const d = state.diplomacy;
+  for (const [key, v] of Object.entries(d.opinion ?? {})) {
+    const [a, b] = key.split('>');
+    if (!a || !b || !state.countries[a] || !state.countries[b]) alarm('unknown-country', `opinion kept for ${key}`);
+    if (Math.abs(v) > 100000) alarm('out-of-range', `remembered opinion ${key} is ${v}`);
+  }
+  if (Object.keys(d.opinion ?? {}).length > 20000) alarm('unbounded', `${Object.keys(d.opinion!).length} remembered opinions`);
+  for (const [id, v] of Object.entries(d.autonomy ?? {})) {
+    if (!state.countries[id] || !state.countries[id]!.overlord) alarm('unknown-country', `autonomy kept for ${id}, which is no subject`);
+    if (v < 0 || v > 1000) alarm('out-of-range', `${id}'s autonomy is ${v}`);
+  }
+  if ((d.improving?.length ?? 0) > 2000 || (d.risings?.length ?? 0) > 1000 || (d.peaceOffers?.length ?? 0) > 500) alarm('unbounded', 'too many diplomatic orders or peace offers');
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.expedition && !u.volunteerOf) alarm('unknown-country', `formation ${id} is lent by nobody`);
   }
   if ((state.events?.pending.length ?? 0) > 400) alarm('unbounded', `${state.events!.pending.length} events wait for an answer`);
   if ((state.landings?.length ?? 0) > 500) alarm('unbounded', `${state.landings!.length} landings are being prepared`);

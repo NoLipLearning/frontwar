@@ -238,3 +238,37 @@ html[data-skin='plain'] {
   .hud-alert { width: 2.1rem; height: 2.1rem; }
   .hud-alert .art-icon { width: 1.4rem; height: 1.4rem; }
 }
+
+/* Wide screens (Research, the Agenda, the Ledger, Charts, the Encyclopaedia): the same left panel, as wide as it needs. */
+.content.wide-open .dock-inspect, .content.wide-open .army-bar { display: none; }
+.dock-screen.wide > .panel { display: flex; flex-direction: column; width: 100%; max-width: none; }
+.dock-screen.wide > .panel > .screen-top { flex: none; }
+.dock-screen .research.panel, .dock-screen .agenda.panel, .dock-screen .charts.panel { width: 100%; max-width: none; gap: 0; }
+.dock-screen .research-head { margin: 0 0 8px; gap: 18px; }
+.dock-screen .research-slots { margin-bottom: 10px; }
+.dock-screen .research-main { margin-bottom: 8px; }
+.dock-screen .agenda-head h2 { margin: 0; }
+.dock-screen .agenda-body { margin-top: 6px; }
+.ledger-screen .scroll, .wiki-screen .wiki { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.ledger-screen thead th { position: sticky; top: 0; background: #12161b; z-index: 1; }
+.ledger-screen > input { align-self: flex-start; margin-bottom: 6px; }
+.wiki-screen .wiki-contents { max-height: none; position: sticky; top: 0; align-self: flex-start; }
+.dock-screen .charts-head { margin-bottom: 6px; }
+/* The supply screen. */
+.lines .line-card.supply-card { display: grid; flex-direction: unset; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; border-left: 4px solid var(--line); }
+.supply-card.good { border-left-color: var(--good); }
+.supply-card.warn { border-left-color: var(--accent); }
+.supply-card.bad { border-left-color: var(--bad); }
+.supply-name { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 0; }
+.supply-name strong { font-size: 1.05rem; }
+.supply-figures { display: flex; align-items: center; gap: 10px; cursor: help; white-space: nowrap; }
+.supply-figures .art-icon { width: 1.3rem; height: 1.3rem; vertical-align: middle; margin-right: 4px; }
+.supply-met { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.supply-met.good { color: var(--good); }
+.supply-met.warn { color: var(--accent); }
+.supply-met.bad { color: var(--bad); }
+.supply-bar, .supply-foot { grid-column: 1 / -1; }
+.supply-bar.bad > div { background: var(--bad); }
+.supply-bar.good > div { background: var(--good); }
+.supply-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.supply-foot button { padding: 3px 10px; font-size: 0.85rem; }

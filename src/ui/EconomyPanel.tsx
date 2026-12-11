@@ -51,7 +51,7 @@ interface Props {
   /** The building picked in Construction to place on the map, or ''. */
   buildTool: Building | '';
   onBuildTool: (building: Building | '') => void;
-  colourOf: (id: string) => string | undefined;
+  colourOf: (id: string) => readonly [number, number, number] | undefined;
 }
 
 /** A raw material's name. */
@@ -69,7 +69,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
       {tab === 'intel' && <IntelPanel state={state} player={player} issue={issue} land={land} mapCountry={mapCountry} />}
       {tab === 'peace' && <PeacePanel state={state} player={player} issue={issue} land={land} stateName={stateName} />}
       {tab === 'politics' && <PoliticsPanel state={state} player={player} issue={issue} />}
-      {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} colourOf={colourOf} />}
+      {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} colourOf={colourOf} land={land} stateName={stateName} />}
       {tab === 'armies' && armies}
       {tab === 'equipment' && (
         <>
@@ -113,14 +113,14 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                 <EquipmentPicture id={item.kind} small />
                 <div className="line-body">
                   <div className="line-head">
-                    <strong>{`ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</strong>
-                    {RULES.trade!.yardEfficiency && (
+                    <strong>{item.kind === 'refit' ? t('ships.refitOf', { n: Number((item.fleet ?? 'F0').slice(1)) }) : `ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</strong>
+                    {RULES.trade!.yardEfficiency && item.kind !== 'refit' && (
                       <span className="muted" title={t('ships.efficiencyWhy', { start: RULES.trade!.yardEfficiency.startMilli / 10, cap: RULES.trade!.yardEfficiency.capMilli / 10 })}>
                         {t('ships.efficiency', { percent: Math.round((yardEfficiency(state, RULES.trade!, player, item.kind) * 100) / RULES.trade!.yardEfficiency.capMilli) })}
                       </span>
                     )}
                   </div>
-                  <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
+                  <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (item.costMilli ?? RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
                 </div>
                 <div className="line-buttons">
                   <button aria-label={t('ships.cancel')} title={t('ships.cancel')} onClick={() => issue({ type: 'shipyard.cancel', country: player, index: i })}>✕</button>
@@ -219,7 +219,7 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
       <div className="figures">
         <div className="figure" title={t('navy.convoysWhy')}><strong data-testid="convoys">{state.countries[player]!.convoys.toLocaleString(locale())}</strong><small>{t('navy.convoys')}</small></div>
         <div className={`figure${convoysInUse > state.countries[player]!.convoys ? ' bad' : ''}`} title={t('navy.convoysInUseWhy', { per: LAND_RULES.supply.convoysPerFormation, km: LAND_RULES.supply.convoysPer1000Km })}><strong data-testid="convoys-used">{convoysInUse.toLocaleString(locale())}</strong><small>{t('navy.convoysInUse')}</small></div>
-        <div className={`figure${state.countries[player]!.convoysSunk > 0 ? ' warn' : ''}`}><strong data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</strong><small>{t('navy.convoysSunk')}</small></div>
+        <div className={`figure${state.countries[player]!.convoysSunk > 0 ? ' warn' : ''}`} title={t('navy.convoysSunkWhy')}><strong data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</strong><small>{t('navy.convoysSunk')}</small></div>
       </div>
       {fleets.length === 0 && <p className="muted">{t('navy.none')}</p>}
       <ol className="lines">

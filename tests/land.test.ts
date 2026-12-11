@@ -48,8 +48,10 @@ describe('the 1936 armies', () => {
     expect(count('DEU')).toBe(37);
     expect(count('SUN')).toBeGreaterThan(count('DEU'));
     expect(Object.values(state.units).filter((u) => u.owner === 'DEU' && u.formation === 'armour').length).toBe(3);
+    // Every formation stands on its own country's ground, or a subject's (Japan's Kwantung Army in Manchukuo).
     for (const unit of Object.values(state.units)) {
-      expect(state.states[land.state[unit.province]!]!.owner).toBe(unit.owner);
+      const owner = state.states[land.state[unit.province]!]!.owner;
+      expect(owner === unit.owner || (unit.owner === 'JPN' && owner === 'XMC'), `${unit.id} in ${owner}`).toBe(true);
     }
   });
 });

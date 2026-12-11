@@ -110,7 +110,7 @@ export function volunteerLimits(state: GameState, land: LandData, country: Count
   let abroad = 0, own = 0;
   for (const id in state.units) {
     const u = state.units[id]!;
-    if (u.volunteerOf === country) abroad++;
+    if (u.volunteerOf === country && !u.expedition) abroad++;
     if (u.owner === country) own++;
   }
   if (!rules) return { abroad, limit: 0, own };
@@ -242,6 +242,7 @@ function comeHome(state: GameState, land: LandData, id: string, home: CountryId)
   if (state.landings) state.landings = state.landings.filter((l) => l.unit !== id);
   unit.owner = home;
   delete unit.volunteerOf;
+  delete unit.expedition;
   delete unit.exileOf;
   sendTo(state, id, state.countries[home]!.capital);
   void land;

@@ -9,6 +9,7 @@ import {
   createInitialState,
   grantStartingResearch,
   loadGame,
+  replayEnd,
   newStatsHistory,
   type AirRules,
   type IntelRules,
@@ -20,6 +21,7 @@ import {
   type PopulationRules,
   type GameState,
   isStatsHistory,
+  isReplayHistory,
   type LandData,
   type LandRules,
   type NavyRules,
@@ -204,8 +206,16 @@ export function useGame() {
    * Saves the game into the save library (and the simple browser storage, as a fallback for
    * Continue). Autosaves roll over; manual saves stay until deleted. False when nothing was kept.
    */
+  const ironRef = useRef('');
   const save = useCallback(async (kind: SaveKind = 'manual', name = ''): Promise<boolean> => {
     const session = netRef.current?.session ?? sessionRef.current!;
+    // An ironman game has one save, written over every time, whatever kind of save was asked for.
+    const iron = session.state.options?.ironman === true && !netRef.current?.session;
+    if (iron) {
+      kind = 'ironman';
+      name = '';
+      ironRef.current ||= `i${Date.now()}`;
+    }
     const text = saveGame(session.state, SAVE_STAMP);
     let kept = false;
     try {
@@ -218,7 +228,7 @@ export function useGame() {
     }
     try {
       // The time of saving is this computer's clock, kept beside the save and never inside the game.
-      await putSave({ kind, name, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats });
+      await putSave({ kind, name, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay }, iron ? ironRef.current : undefined);
       kept = true;
     } catch {
       // No database in this browser (private browsing in some browsers): the simple storage has it.
@@ -228,9 +238,13 @@ export function useGame() {
 
   /** Puts a saved game on the screen. `stats` is its chart history, if it came with one. */
   const noteRef = useRef('');
-  const open = useCallback((text: string, stats: unknown): void => {
+  const open = useCallback((text: string, stats: unknown, replay?: unknown, id = ''): void => {
     noteRef.current = saveNote(text);
     sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
+    // The one save of an ironman game is written over under its own ID; any other source starts a new one.
+    ironRef.current = id.startsWith('i') ? id : '';
+    // The replay carries on only if it ends where the save does and was made on this map.
+    if (isReplayHistory(replay) && replayEnd(replay) <= sessionRef.current.state.hour && (!landRef.current || replay.first.length === landRef.current.state.length)) sessionRef.current.replay = replay;
     // Only history that ends where the save does belongs to it. Anything else is dropped; the charts start again from the loaded date.
     if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
       sessionRef.current.stats = stats;
@@ -245,7 +259,7 @@ export function useGame() {
     try {
       const entry = await getSave(id ?? (await newestSave())?.id ?? '');
       if (entry) {
-        open(entry.text, entry.stats);
+        open(entry.text, entry.stats, entry.replay, entry.id);
         return entry.country;
       }
     } catch {
@@ -279,15 +293,15 @@ export function useGame() {
   /** The game as the text of a save file, to keep or to send to a friend. */
   const exportSave = useCallback((): string => {
     const session = netRef.current?.session ?? sessionRef.current!;
-    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats });
+    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats, replay: session.replay });
   }, []);
 
   /** Opens the text of a save file. Returns the country it was played as, or null when it is not a FrontWar save. */
   const importSave = useCallback((text: string): string | null => {
     try {
-      const file = JSON.parse(text) as { format?: unknown; player?: unknown; save?: unknown; stats?: unknown };
+      const file = JSON.parse(text) as { format?: unknown; player?: unknown; save?: unknown; stats?: unknown; replay?: unknown };
       if (file.format !== FILE_FORMAT || typeof file.save !== 'string') return null;
-      open(file.save, file.stats);
+      open(file.save, file.stats, file.replay);
       return typeof file.player === 'string' ? file.player : '';
     } catch {
       return null;
@@ -299,6 +313,7 @@ export function useGame() {
    * (public/scenario/1939.json, built by tools/build-1939.ts), fetched when first asked for.
    */
   const restartFrom = useCallback(async (year: number): Promise<boolean> => {
+    ironRef.current = '';
     if (year === 1939) {
       try {
         const file = (await (await fetch(`${import.meta.env.BASE_URL}scenario/1939.json`)).json()) as { format?: string; save?: string };
@@ -316,6 +331,7 @@ export function useGame() {
   }, []);
 
   const restart = useCallback(() => {
+    ironRef.current = '';
     sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
     setSpeed(0);
     redraw();
@@ -336,6 +352,7 @@ export function useGame() {
     if (netRef.current?.session) netRef.current.session.land = landRef.current;
     // The first sample was taken before the map arrived, so it lacks provinces: take it again.
     const first = sessionRef.current!;
+    first.sampleStats();
     if (first.stats.hours.length === 1 && first.stats.hours[0] === first.state.hour) {
       first.stats = newStatsHistory();
       first.sampleStats();
@@ -379,5 +396,5 @@ export function useGame() {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

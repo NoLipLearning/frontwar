@@ -1,6 +1,7 @@
 import { et, hasEventText } from './lang/events.en';
 import { locale } from './lang/language';
 import { useEffect, useMemo, useState } from 'react';
+import { Flag } from './Flag';
 import {
   MILLI,
   alliesToCall,
@@ -23,8 +24,11 @@ import {
   type Command,
   type CommandResult,
   type GameState,
+  type LandData,
   type PoliticalEvent,
 } from '../sim';
+import { DiplomacyDepth, PeaceOffers } from './DiplomacyDepth';
+import { dpt } from './lang/diplomacy.en';
 import { en, t, type TextKey } from './lang/en';
 import { IDEOLOGY_COLOURS, PopularityBar, ideologyName } from './PoliticsPanel';
 import { POLITICS_RULES, RULES } from './useGame';
@@ -37,7 +41,10 @@ interface Props {
   /** The country that owns the province picked on the map, or ''. */
   target: string;
   /** A country's map colour, for its flag. */
-  colourOf: (id: string) => string | undefined;
+  colourOf: (id: string) => readonly [number, number, number] | undefined;
+  /** The map as armies see it: needed for demands, peace offers and expeditions. */
+  land?: LandData;
+  stateName?: (id: string) => string;
 }
 
 const num = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
@@ -71,13 +78,13 @@ export function newsLine(state: GameState, e: PoliticalEvent): string {
 }
 
 /** Alarm, the picked country and what can be done with it, the player's faction, offers and world news. */
-export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props) {
+export function DiplomacyPanel({ state, player, issue, target, colourOf, land, stateName = (id) => id }: Props) {
   const [factionName, setFactionName] = useState('');
   const rules = POLITICS_RULES;
   const me = state.politics[player];
   if (!me) return null;
   const name = (id: string) => state.countries[id]?.name ?? id;
-  const check = (command: Command) => validateCommand(state, command, RULES);
+  const check = (command: Command) => validateCommand(state, command, RULES, land);
   const act = (command: Command) => issue(command);
   // The country in hand: one picked from the list here, else the one picked on the map.
   const [picked, setPicked] = useState('');
@@ -125,7 +132,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
       {op && (
         <div className="diplomacy-target">
           <div className="country-head">
-            <span className="country-flag" style={{ background: colourOf(other) }} aria-hidden="true" />
+            <Flag id={other} colour={colourOf(other)} className="country-flag" />
             {op.headOfGovernment && <Portrait name={op.headOfGovernment} small />}
             <div>
               <h3 data-testid="diplomacy-target">{name(other)}</h3>
@@ -200,6 +207,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
               <Button command={{ type: 'diplomacy.askToJoin', country: player, faction: theirFaction.id }} label={t('diplomacy.askToJoin', { name: theirFaction.name })} />
             )}
           </div>
+          <DiplomacyDepth state={state} player={player} other={other} land={land} rules={rules} issue={act} check={check} name={name} stateName={stateName} ideologyName={ideologyName} />
         </div>
       )}
 
@@ -211,7 +219,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
           return (
             <li key={c.id}>
               <button className={c.id === other ? 'active' : ''} aria-pressed={c.id === other} onClick={() => setPicked(c.id)} title={t('diplomacy.rowWhy', { name: name(c.id), ideology: p ? ideologyName(p.ideology) : '', n: c.size })}>
-                <span className="country-flag" style={{ background: colourOf(c.id) }} aria-hidden="true" />
+                <Flag id={c.id} colour={colourOf(c.id)} className="country-flag" />
                 <span className="country-name">{name(c.id)}</span>
                 {c.rel.slice(0, 2).map((k) => <span key={k} className={`chip ${BAD.includes(k) ? 'bad' : 'good'}`}>{t(`${k}.short` as TextKey)}</span>)}
                 {p && <span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} />}
@@ -227,6 +235,19 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
           <p data-testid="my-faction">
             <strong>{myFaction.name}</strong>: {myFaction.members.map((m) => (m === myFaction.leader ? `${name(m)} (${t('diplomacy.leader')})` : name(m))).join(', ')}
           </p>
+          {myFaction.leader === player && rules.relations && myFaction.members.length > 1 && (
+            <ul className="queue" data-testid="faction-members">
+              {myFaction.members.filter((m) => m !== player).map((m) => (
+                <li key={m} className="queue-head">
+                  <span>{name(m)}</span>
+                  <span>
+                    <Button command={{ type: 'faction.handOver', country: player, target: m }} label={dpt('faction.handOver')} why={dpt('faction.handOverWhy', { n: Math.round(rules.relations!.handOverMilli / MILLI) })} />
+                    <Button command={{ type: 'faction.kick', country: player, target: m }} label={dpt('faction.kick')} why={dpt('faction.kickWhy', { cost: num(rules.relations!.faction.kickCostMilli), insult: Math.round(rules.relations!.insults.kicked / MILLI) })} danger />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           <button onClick={() => act({ type: 'diplomacy.leaveFaction', country: player })}>{t('diplomacy.leave')}</button>
         </>
       ) : (
@@ -257,6 +278,8 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
           </ul>
         </>
       )}
+
+      <PeaceOffers state={state} player={player} issue={act} name={name} />
 
       {offers.length > 0 && (
         <>

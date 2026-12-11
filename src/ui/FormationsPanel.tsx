@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { MILLI, checkComposition, deriveFormation, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
+import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { rt } from './lang/research.en';
@@ -69,6 +69,9 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
     const c = template ?? rules.standardFormations[id]!;
     setEditing({ id: template ? id : '', name: template ? template.name : t('design.copyName', { name: designName(state, id) }), c: { battalions: { ...c.battalions }, support: { ...c.support } } });
   };
+  const pools = rules.experiencePools;
+  const xpCost = (asNew: boolean) => (editing ? designCost(pools, asNew || editing.id === '' ? undefined : state.templates[editing.id], editing.c) : 0);
+  const xpHeld = Math.floor(poolMilli(state, pools, player, 'army') / MILLI);
   const save = (asNew: boolean) => {
     if (!editing) return;
     const result = asNew || editing.id === ''
@@ -89,8 +92,8 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           <strong data-testid="manpower">{country.manpower.toLocaleString(locale())}</strong>
           <small>{t('recruit.manpower')}</small>
         </div>
-        <div className="figure"><strong>{inField}</strong><small>{t('recruit.inField')}</small></div>
-        <div className="figure"><strong>{country.training.length}</strong><small>{t('recruit.inTraining')}</small></div>
+        <div className="figure" title={t('recruit.inFieldWhy')}><strong>{inField}</strong><small>{t('recruit.inField')}</small></div>
+        <div className="figure" title={t('recruit.inTrainingWhy')}><strong>{country.training.length}</strong><small>{t('recruit.inTraining')}</small></div>
       </div>
 
       <h2>{t('recruit.title')}</h2>
@@ -234,6 +237,8 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
               <tr title={causes(land, editing.c, 'men', preview.men)}><th>{t('design.men')}</th><td>{preview.men.toLocaleString(locale())}</td></tr>
               <tr title={causes(land, editing.c, 'attack', preview.attack)}><th>{t('design.attack')}</th><td data-testid="stat-attack">{preview.attack}</td></tr>
               <tr title={causes(land, editing.c, 'hardAttack', preview.hardAttack ?? 0) + '\n' + t('design.hardAttackWhy')}><th>{t('design.hardAttack')}</th><td data-testid="stat-hard-attack">{preview.hardAttack ?? 0}</td></tr>
+              <tr title={t('design.breakthroughWhy', { per: (rules.combat.breakthrough?.perPointMilli ?? 0) / 10, max: (rules.combat.breakthrough?.maxCutMilli ?? 0) / 10 })}><th>{t('design.breakthrough')}</th><td data-testid="stat-breakthrough">{preview.breakthrough ?? 0}</td></tr>
+              <tr title={t('design.reliabilityWhy', { ref: (rules.combat.reliability?.referenceMilli ?? 0) / 10 })}><th>{t('design.reliability')}</th><td data-testid="stat-reliability">{Math.floor((preview.reliabilityMilli ?? MILLI) / 10)}%</td></tr>
               <tr title={t('design.armourWhy', { cut: Math.floor((rules.combat.armourCutMilli ?? 0) / 10) })}><th>{t('design.armour')}</th><td>{t('army.armourValue', { hard: Math.floor((preview.hardnessMilli ?? 0) / 10), pierce: Math.floor((preview.piercingMilli ?? 0) / 10) })}</td></tr>
               {preview.effects && Object.keys(preview.effects).length > 0 && (
                 <tr title={t('design.companiesWhy')}><th>{t('design.companies')}</th><td>{Object.keys(preview.effects).sort().map((k) => t(`effect.${k}` as TextKey, { n: Math.floor((preview.effects![k as keyof typeof preview.effects] ?? 0) / 10) })).join(', ')}</td></tr>
@@ -255,6 +260,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           {editing.id && designUse(state, editing.id).field > 0 && <p className="hint">{t('design.refitWarning', { org: rules.designs.relinkOrganisationMilli / 10 })}</p>}
           {problem && <p className="bad">{problem}</p>}
           {!problem && lacking && <p className="hint" data-testid="design-lacking">{t('design.lacking', { tech: rt(`tech.${lacking}`) })}</p>}
+          {pools && <p className="hint" data-testid="design-xp" title={t('design.xpWhy', { create: pools.designCreate, part: pools.designPerPart, min: pools.designMinEdit })}>{t('design.xpCost', { cost: xpCost(false), held: xpHeld })}</p>}
           <div className="build">
             <button disabled={!!problem} onClick={() => save(false)} data-testid="design-save">{editing.id ? t('design.save') : t('design.create')}</button>
             {editing.id && <button disabled={!!problem} onClick={() => save(true)}>{t('design.saveAsNew')}</button>}

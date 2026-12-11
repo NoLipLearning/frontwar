@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { t } from './lang/en';
 import { BRIEFINGS, ENCYCLOPAEDIA } from './lang/encyclopaedia.en';
 
@@ -9,18 +9,20 @@ export const entryTitle = (id: string) => ENCYCLOPAEDIA[id]?.title ?? id;
 interface Props {
   /** The page to open on, or '' for the contents. */
   page: string;
-  onClose: () => void;
+  /** The screen's banner (ScreenHead). */
+  head: ReactNode;
 }
 
 /** The in-game encyclopaedia: a short page on every idea in the game, with links between them. */
-export function Encyclopaedia({ page, onClose }: Props) {
+export function Encyclopaedia({ page, head }: Props) {
   const [at, setAt] = useState(page || 'basics');
   const entry = ENCYCLOPAEDIA[at] ?? ENCYCLOPAEDIA.basics!;
   return (
-    <div className="overlay" role="dialog" aria-label={t('wiki.title')} data-testid="encyclopaedia">
-      <section className="panel wide-panel wiki">
+      <section className="panel wiki-screen" aria-label={t('wiki.title')} data-testid="encyclopaedia">
+        {head}
+        <div className="wiki">
         <nav className="wiki-contents" aria-label={t('wiki.contents')}>
-          <h2>{t('wiki.title')}</h2>
+          <h2>{t('wiki.contents')}</h2>
           <ul>
             {ENTRIES.map((id) => (
               <li key={id}><button className={`link${id === at ? ' active' : ''}`} aria-current={id === at ? 'page' : undefined} onClick={() => setAt(id)}>{entryTitle(id)}</button></li>
@@ -35,10 +37,9 @@ export function Encyclopaedia({ page, onClose }: Props) {
               <span key={id}>{i > 0 ? ', ' : ''}<button className="link" onClick={() => setAt(id)}>{entryTitle(id)}</button></span>
             ))}</p>
           )}
-          <div className="build"><button onClick={onClose}>{t('wiki.close')}</button></div>
         </article>
+        </div>
       </section>
-    </div>
   );
 }
 

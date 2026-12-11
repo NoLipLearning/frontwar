@@ -36,11 +36,13 @@ export const LEDGER_KEYS: Record<string, string> = {
   'replaced.men': 'Men taken from the manpower pool to rebuild formations',
   'battle.strength': 'Formation strength lost in land battles, in thousandths of a formation',
   'battle.hours': 'Hours formations spent fighting',
+  'attrition.weather': 'Formation strength lost to winter, mud and breakdowns on campaign, in thousandths of a formation',
   'formations.raised': 'Formations put on the map',
   'formations.lost': 'Formations taken off the map (destroyed, disbanded or merged)',
   'provinces.taken': 'Provinces a formation took hold of',
   'planes.lost': 'Aircraft lost',
   'ships.sunk.': 'Warships sunk, by class',
+  'ships.sunkBy.': 'Warships sunk, by cause: battle (at sea), air (strikes at sea), port (strikes in port), mines',
   'convoys.sunk': 'Convoys sunk',
   'captured.': 'Equipment taken from beaten enemy formations, by kind',
 };

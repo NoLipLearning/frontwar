@@ -1,3 +1,4 @@
+import { planDoctrineBoosts } from './experience';
 import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -16,9 +17,11 @@ import { begin, end } from './profile';
 import { planPeaceDemands, warsWithGroundHeld } from './peace';
 import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
+import { newReplayHistory, recordReplay, replayDue, type ReplayHistory } from './replay';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
-import { computerAnswer, eventRuleOf } from './events';
+import { eventRuleOf } from './events';
+import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders } from './strategy';
 
 /**
@@ -111,6 +114,8 @@ export class GameSession {
   stats: StatsHistory = newStatsHistory();
   /** Land battles as they begin and end, for the interface. Kept beside the state, not in it. Off unless `logBattles` is set. */
   battles: BattleLog = newBattleLog();
+  /** Who held every province over time, for the replay viewer. Beside the state like the statistics. */
+  replay: ReplayHistory = newReplayHistory();
   logBattles = false;
   /**
    * A test tool may watch every command as it is applied: the command, whether it was accepted, and
@@ -335,11 +340,26 @@ export class GameSession {
           for (const command of commands) this.record(command, this.aiSeq++);
         }
       }
-      // The computer answers events put to it with what happened in history.
+      // Once a week the computer spends the experience it has gathered on its doctrines.
+      if (research && this.land?.rules.experiencePools && this.aiCountries.length > 0 && hour % (7 * HOURS_PER_DAY) === 0) {
+        for (const country of [...this.aiCountries].sort()) {
+          for (const command of planDoctrineBoosts(this.state, this.land.rules.experiencePools, research, country)) this.record(command, this.aiSeq++);
+        }
+      }
+      // The computer answers events put to it: history unless things have plainly turned out otherwise (relations-ai.ts).
       if (this.land && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
         for (const waiting of [...this.state.events.pending]) {
           if (!this.aiCountries.includes(waiting.country)) continue;
-          if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: computerAnswer(this.state, this.land, waiting) }, this.aiSeq++);
+          if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: judgeEvent(this.state, this.land, this.rules, waiting) }, this.aiSeq++);
+        }
+      }
+      // Peace offered to the computer is answered daily; once a month it mends friendships and holds its subjects.
+      if (this.land && this.rules.politics?.relations && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0) {
+        const monthly = relationsMonthly(hour);
+        if (monthly || this.state.diplomacy.peaceOffers?.length) {
+          begin('computer: planRelationsOrders');
+          for (const country of [...this.aiCountries].sort()) for (const command of planRelationsOrders(this.state, this.rules.politics, this.land, country, monthly)) this.record(command, this.aiSeq++);
+          end('computer: planRelationsOrders');
         }
       }
       // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.
@@ -438,6 +458,7 @@ export class GameSession {
   /** Records the country statistics when a sample is due. Cheap: about once a week of game time. */
   sampleStats(): void {
     if (statsDue(this.stats, this.state.hour)) recordStats(this.stats, this.state.hour, measureCountries(this.state, this.land));
+    if (this.land && replayDue(this.replay, this.state.hour)) recordReplay(this.replay, this.state, this.land);
   }
 
   /** Saves the game as the new starting point for replays and drops the commands before it. */

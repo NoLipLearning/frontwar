@@ -103,7 +103,7 @@ describe('soft and hard attack', () => {
     const d = deriveFormation(land.rules, { battalions: { infantry: 2, anti_tank: 1 }, support: { maintenance: 1, field_hospital: 1 } });
     expect(d.attack).toBe(2 * 4 + 3);
     expect(d.hardAttack).toBe(2 * 2 + 30);
-    expect(d.effects).toEqual({ capture: 100, attritionCut: 300, casualtyCut: 250 });
+    expect(d.effects).toEqual({ reliability: 100, capture: 100, attritionCut: 300, casualtyCut: 250 });
   });
 
   it('keeps all of a formation\'s strength against men and only its hard attack\'s share against armour', () => {

@@ -14,6 +14,7 @@
 import { dateFromHour } from './calendar';
 import { addUnit, controllerOf, type FormationId, type FormationRule, type LandData, type UnitState } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { designCost, poolMilli, spendExperience } from './experience';
 import type { ProvinceId } from './world';
 
 export type TemplateId = string;
@@ -44,6 +45,10 @@ export interface PartRule {
   fuelDailyTonnes?: number;
   /** Technology a country needs before it can train a design that holds this part. Absent: none. */
   requires?: string;
+  /** How well it keeps an attack going under fire (tanks high), summed into the formation. Absent = 0. */
+  breakthrough?: number;
+  /** Share of its equipment that keeps working, in thousandths (combat.reliability). Battalions only; absent = the rules' reference. */
+  reliabilityMilli?: number;
   /** What a support company does beyond its numbers (see `FormationEffect`), in thousandths. */
   effects?: Partial<Record<FormationEffect, number>>;
 }
@@ -52,9 +57,10 @@ export interface PartRule {
  * Lasting effects of support companies, summed into the formation, in thousandths:
  * antiAir cuts the enemy's air support against its side, orgRecovery and digIn speed those up,
  * capture adds to the equipment taken from a beaten enemy, attritionCut and casualtyCut cut the
- * strength lost to short supply and in battle.
+ * strength lost to short supply and in battle, reliability adds to the formation's reliability,
+ * and suppression makes it count for more when holding down resistance (military police).
  */
-export type FormationEffect = 'antiAir' | 'orgRecovery' | 'digIn' | 'capture' | 'attritionCut' | 'casualtyCut';
+export type FormationEffect = 'antiAir' | 'orgRecovery' | 'digIn' | 'capture' | 'attritionCut' | 'casualtyCut' | 'reliability' | 'suppression';
 
 /** What a design is made of: how many of each battalion and support company. */
 export interface Composition {
@@ -139,7 +145,7 @@ export const templateId = (n: number): TemplateId => `T${String(n).padStart(7, '
 export function deriveFormation(rules: { battalions: Record<string, PartRule>; support: Record<string, PartRule>; unitTypePriority: string[] }, c: Composition): FormationRule {
   const out: FormationRule = { unitType: '', speedKmPerDay: 0, men: 0, attack: 0, defence: 0, width: 0, equipment: {}, organisation: 0, supplyMilli: 0, trainingDays: 0 };
   let parts = 0, organisation = 0, speed = 0, typeRank = rules.unitTypePriority.length;
-  let battalions = 0, hardness = 0, piercing = 0, bestPiercing = 0, fuel = 0, hardAttack = 0;
+  let battalions = 0, hardness = 0, piercing = 0, bestPiercing = 0, fuel = 0, hardAttack = 0, breakthrough = 0, reliability = 0, rated = 0;
   const add = (table: Record<string, PartRule>, counts: Record<string, number>, line: boolean) => {
     for (const id of Object.keys(counts).sort()) {
       const n = counts[id]!;
@@ -160,12 +166,15 @@ export function deriveFormation(rules: { battalions: Record<string, PartRule>; s
       organisation += part.organisation * n;
       parts += n;
       fuel += (part.fuelDailyTonnes ?? 0) * n;
+      breakthrough += (part.breakthrough ?? 0) * n;
       if (line) {
         battalions += n;
         hardness += (part.hardnessMilli ?? 0) * n;
         piercing += (part.piercingMilli ?? 0) * n;
-        bestPiercing = Math.max(bestPiercing, part.piercingMilli ?? 0);
+        if (part.reliabilityMilli !== undefined) { reliability += part.reliabilityMilli * n; rated += n; }
       }
+      // A support anti-tank company's guns count towards the formation's best piercing.
+      bestPiercing = Math.max(bestPiercing, part.piercingMilli ?? 0);
       if (part.speedKmPerDay > 0) speed = speed === 0 ? part.speedKmPerDay : Math.min(speed, part.speedKmPerDay);
       out.trainingDays = Math.max(out.trainingDays, part.trainingDays);
       for (const kind of Object.keys(part.equipment).sort()) out.equipment[kind] = (out.equipment[kind] ?? 0) + part.equipment[kind]! * n;
@@ -182,6 +191,8 @@ export function deriveFormation(rules: { battalions: Record<string, PartRule>; s
   }
   if (fuel > 0) out.fuelDailyTonnes = fuel;
   if (hardAttack > 0) out.hardAttack = hardAttack;
+  if (breakthrough > 0) out.breakthrough = breakthrough;
+  if (rated > 0) out.reliabilityMilli = Math.min(MILLI, Math.floor(reliability / rated) + (out.effects?.reliability ?? 0));
   out.organisation = parts > 0 ? Math.floor(organisation / parts) : 0;
   out.speedKmPerDay = speed;
   out.unitType = rules.unitTypePriority[typeRank] ?? 'infantry';
@@ -393,6 +404,19 @@ export function dailyTraining(state: GameState, land: LandData, ids: string[] = 
   }
 }
 
+/** Why a country cannot afford a design in army experience, or null. */
+function affordDesign(state: GameState, land: LandData, country: CountryId, before: Composition | undefined, after: Composition): string | null {
+  const pools = land.rules.experiencePools;
+  const cost = designCost(pools, before, cleanComposition(after));
+  return cost * MILLI > poolMilli(state, pools, country, 'army') ? `Needs ${cost} army experience` : null;
+}
+
+function payForDesign(state: GameState, land: LandData, country: CountryId, before: Composition | undefined, after: Composition): void {
+  const pools = land.rules.experiencePools;
+  const cost = designCost(pools, before, cleanComposition(after));
+  if (pools && cost > 0) spendExperience(state, pools, country, 'army', cost);
+}
+
 /** Player and computer actions on designs and recruiting. Part of `Command` (commands.ts). */
 export type FormationCommand =
   /** A new design of the country's own. */
@@ -418,13 +442,13 @@ export function validateFormationCommand(state: GameState, command: FormationCom
   switch (command.type) {
     case 'template.create': {
       if (templateCount(state, command.country) >= land.rules.designs.maxPerCountry) return { ok: false, reason: `At most ${land.rules.designs.maxPerCountry} designs` };
-      const problem = checkComposition(land, command.name, command);
+      const problem = checkComposition(land, command.name, command) ?? affordDesign(state, land, command.country, undefined, command);
       return problem ? { ok: false, reason: problem } : { ok: true };
     }
     case 'template.edit': {
       const template = state.templates[command.template];
       if (!template || template.owner !== command.country) return { ok: false, reason: 'No such design of yours' };
-      const problem = checkComposition(land, command.name, command);
+      const problem = checkComposition(land, command.name, command) ?? affordDesign(state, land, command.country, template, command);
       return problem ? { ok: false, reason: problem } : { ok: true };
     }
     case 'template.delete': {
@@ -450,8 +474,10 @@ export function validateFormationCommand(state: GameState, command: FormationCom
       let units = 0;
       for (const id in state.units) if (state.units[id]!.owner === command.country) units++;
       if (units + country.training.length + command.count > land.rules.maxUnitsPerCountry) return { ok: false, reason: 'Your army is at its largest size' };
-      if (!Number.isInteger(command.province) || controllerOf(state, land, command.province) !== command.country || state.states[land.state[command.province] ?? '']?.owner !== command.country) {
-        return { ok: false, reason: 'Formations take the field on your own soil' };
+      // Own soil, or a subject's (Japan's divisions mustered in Manchukuo).
+      const ours = (c: string | undefined) => c !== undefined && (c === command.country || state.countries[c]?.overlord === command.country);
+      if (!Number.isInteger(command.province) || !ours(controllerOf(state, land, command.province)) || !ours(state.states[land.state[command.province] ?? '']?.owner)) {
+        return { ok: false, reason: 'Formations take the field on your own soil or a subject\'s' };
       }
       const lacking = missingTechnology(state, land, command.country, command.template);
       if (lacking) return { ok: false, reason: `Needs the technology ${lacking}` };
@@ -479,12 +505,14 @@ export function applyFormationCommand(state: GameState, command: FormationComman
   const country = state.countries[command.country]!;
   switch (command.type) {
     case 'template.create': {
+      payForDesign(state, land, command.country, undefined, command);
       state.nextTemplateId += 1;
       const id = templateId(state.nextTemplateId);
       state.templates[id] = { id, owner: command.country, name: command.name.trim(), ...cleanComposition(command) };
       break;
     }
     case 'template.edit': {
+      payForDesign(state, land, command.country, state.templates[command.template], command);
       const before = formationRule(state, land, command.template)!;
       // A new object, so the worked-out numbers are worked out afresh.
       state.templates[command.template] = { id: command.template, owner: command.country, name: command.name.trim(), ...cleanComposition(command) };
