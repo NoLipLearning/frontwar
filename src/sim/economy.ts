@@ -3,7 +3,7 @@ import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
 import { civilianNeedsFor, constructionBonusFor, type PoliticsRules } from './politics';
 import { modifierOf, type AgendaBook } from './agenda';
-import { MILLI, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
+import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
 import { tradeWorkshops, type TradeRules } from './trade';
 import type { PopulationRules } from './population';
 
@@ -209,7 +209,7 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
       // A state lost to another country takes its building sites with it.
       if (!target || target.owner !== countryId) return;
       // Work stops on ground the enemy holds in full, and starts again when it is back.
-      if (state.occupation[project.state]) { unfinished.push(project); return; }
+      if (enemyHeld(state, project.state)) { unfinished.push(project); return; }
       project.progressMilli += ledger.projects[i]!.dailyMilli;
       if (project.progressMilli < rules.buildings[project.building].costMilli) {
         unfinished.push(project);

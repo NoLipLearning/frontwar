@@ -73,11 +73,23 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
     arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
+    if (s.unrestMilli !== undefined && (!Number.isInteger(s.unrestMilli) || s.unrestMilli <= 0 || s.unrestMilli > MILLI)) alarm('occupation', `state ${id} remembers unrest of ${s.unrestMilli}`);
+    const occ = state.occupation[id];
+    if (occ) {
+      for (const value of [occ.resistanceMilli, occ.complianceMilli, occ.yieldMilli]) if (!Number.isInteger(value) || value < 0 || value > MILLI) alarm('occupation', `state ${id} has an occupation figure of ${value}`);
+      if (!state.countries[occ.occupier]) alarm('unknown-country', `state ${id} is occupied by ${occ.occupier}, which does not exist`);
+      if (occ.annexed && occ.occupier !== s.owner) alarm('occupation', `state ${id} is marked unsettled under ${occ.occupier} but belongs to ${s.owner}`);
+    }
     const occupier = state.occupation[id]?.occupier;
     if (occupier && occupier !== s.owner) arsenalsOwned[occupier] = (arsenalsOwned[occupier] ?? 0) + s.arsenals;
   }
   for (const id in arsenalsUsed) {
     if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but has ${arsenalsOwned[id] ?? 0}`);
+  }
+
+  for (const country in state.diplomacy.collaboration ?? {}) {
+    const by = state.diplomacy.collaboration![country]!;
+    if (!state.countries[country] || !state.countries[by] || by === country) alarm('occupation', `collaboration government in ${country} by ${by}`);
   }
 
   const unitsOf: Record<string, number> = {};

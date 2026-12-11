@@ -393,6 +393,61 @@
         "earn": "defence",
         "hours": 30000,
         "defenceMilli": 50
+      },
+      "mountaineer": {
+        "earn": "any",
+        "ground": [
+          "mountain",
+          "hills"
+        ],
+        "hours": 4000,
+        "attackMilli": 100,
+        "defenceMilli": 100
+      },
+      "street_fighter": {
+        "earn": "any",
+        "ground": [
+          "urban"
+        ],
+        "hours": 2000,
+        "attackMilli": 100,
+        "defenceMilli": 100
+      },
+      "desert_hand": {
+        "earn": "any",
+        "ground": [
+          "desert"
+        ],
+        "hours": 3000,
+        "attackMilli": 100,
+        "defenceMilli": 100
+      },
+      "marsh_hand": {
+        "earn": "any",
+        "ground": [
+          "marsh"
+        ],
+        "hours": 2500,
+        "attackMilli": 100,
+        "defenceMilli": 100
+      },
+      "winter_soldier": {
+        "earn": "any",
+        "ground": [
+          "tundra",
+          "ice"
+        ],
+        "hours": 2500,
+        "attackMilli": 100,
+        "defenceMilli": 100
+      },
+      "armour_leader": {
+        "earn": "attack",
+        "unitTypes": [
+          "armour"
+        ],
+        "hours": 5000,
+        "attackMilli": 100
       }
     },
     "command": {
@@ -452,10 +507,28 @@
     "guardNote": "A landing needs an empty target, so the computer keeps one formation in each of its most industrial home ports: up to a fifth of its army and twelve ports. Guards stay out of its armies and are never sent on landings."
   },
   "wartime": {
-    "note": "Volunteers: a country at peace may have one formation abroad for every ownPerVolunteer it has, maxFormations at most. Governments in exile: exileShareMilli of a fallen country's formations escape to the leader of its faction if that leader fights on.",
+    "note": "Volunteers: a country at peace may have one formation abroad for every ownPerVolunteer it has, maxFormations at most. Governments in exile: exileShareMilli of a fallen country's formations escape to the leader of its faction if that leader fights on. The computer (volunteers.ai) sends volunteers only at peace and with at least minFormations formations, to the side in someone else's war that scores at least minScoreMilli: the nearness of the two governments (the affinity table of the diplomacy rules), less its nearness to that side's nearest enemy, plus rivalMilli when the enemy is its rival, friendMilli when the side is a friend, and foeMilli when the enemy's ideology is one its own is set against (foes). At war it calls them home.",
     "volunteers": {
       "maxFormations": 5,
-      "ownPerVolunteer": 8
+      "ownPerVolunteer": 8,
+      "ai": {
+        "minFormations": 20,
+        "minScoreMilli": 500,
+        "rivalMilli": 500,
+        "friendMilli": 300,
+        "foeMilli": 500,
+        "foes": {
+          "communist": [
+            "fascist"
+          ],
+          "fascist": [
+            "communist"
+          ],
+          "democratic": [
+            "fascist"
+          ]
+        }
+      }
     },
     "exileShareMilli": 250
   }

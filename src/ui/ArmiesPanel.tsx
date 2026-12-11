@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { AGGRESSIONS, armyBonusMilli, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
+import { AGGRESSIONS, armyBonusMilli, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 
@@ -47,6 +47,27 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
   // Countries the player's ground touches, for the front.
   const neighbours = [...new Set(contactsOf(land, holders(state, land), player).map((c) => c.enemy))].sort((a, b) => (state.countries[a]?.name ?? a).localeCompare(state.countries[b]?.name ?? b, 'en'));
   const mineHere = here.filter((u) => u.owner === player).map((u) => u.id);
+  /** Why a general has, or will have, a trait: the hours it takes, the kind of fighting, and what it adds where. */
+  const traitWhy = (id: string) => {
+    const rule = ops.traits?.[id];
+    const name = t(`ops.trait.${id}` as TextKey);
+    if (!rule) return name;
+    const both = (rule.attackMilli ?? 0) > 0 && (rule.defenceMilli ?? 0) > 0;
+    const why = t('ops.traitWhy', { name, hours: rule.hours.toLocaleString(locale()), kind: t(`ops.trait.kind.${rule.earn}` as TextKey), bonus: (rule.attackMilli ?? rule.defenceMilli ?? 0) / 10, what: t(both ? 'ops.trait.what.both' : rule.attackMilli ? 'ops.trait.what.attack' : 'ops.trait.what.defence') });
+    if (!rule.ground && !rule.unitTypes) return why;
+    const on = rule.ground ? t('ops.trait.on', { ground: rule.ground.map((g) => t(`terrain.${g}` as TextKey).toLowerCase()).join(', ') }) : '';
+    const kinds = rule.unitTypes ? t('ops.trait.with', { kinds: rule.unitTypes.map((k) => t(`unitType.${k}` as TextKey).toLowerCase()).join(', ') }) : '';
+    return why + t('ops.traitOnly', { on, with: kinds });
+  };
+  /** Traits the selected army's general is part of the way to, nearest first. */
+  const earning = army && ops.traits
+    ? Object.keys(ops.traits).sort()
+        .filter((id) => !army.general.traits?.includes(id))
+        .map((id) => ({ id, have: traitHoursOf(army.general, id, ops.traits![id]!), need: ops.traits![id]!.hours }))
+        .filter((e) => e.have > 0)
+        .sort((a, b) => b.have * a.need - a.have * b.need || (a.id < b.id ? -1 : 1))
+        .slice(0, 3)
+    : [];
   return (
     <div data-testid="armies">
       <p className="hint">{t('ops.intro', { max: ops.maxUnitsPerArmy })}</p>
@@ -90,13 +111,16 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
                 <dd data-testid="army-traits">
                   {(army.general.traits ?? []).length === 0
                     ? t('ops.noTraits')
-                    : (army.general.traits ?? []).map((id, i) => {
-                        const rule = ops.traits?.[id];
-                        const name = t(`ops.trait.${id}` as Parameters<typeof t>[0]);
-                        const why = rule ? t('ops.traitWhy', { name, hours: rule.hours.toLocaleString(locale()), kind: t(`ops.trait.kind.${rule.earn}` as Parameters<typeof t>[0]), bonus: ((rule.attackMilli ?? rule.defenceMilli ?? 0) / 10), what: t(rule.attackMilli ? 'ops.trait.what.attack' : 'ops.trait.what.defence') }) : name;
-                        return <span key={id} title={why} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{name}</span>;
-                      })}
+                    : (army.general.traits ?? []).map((id, i) => <span key={id} title={traitWhy(id)} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{t(`ops.trait.${id}` as TextKey)}</span>)}
                 </dd>
+                {earning.length > 0 && (
+                  <>
+                    <dt>{t('ops.traitsNext')}</dt>
+                    <dd data-testid="army-traits-next">
+                      {earning.map((e, i) => <span key={e.id} title={traitWhy(e.id)} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{t('ops.traitProgress', { name: t(`ops.trait.${e.id}` as TextKey), have: e.have.toLocaleString(locale()), need: e.need.toLocaleString(locale()) })}</span>)}
+                    </dd>
+                  </>
+                )}
               </>
             )}
             <dt>{t('ops.plan')}</dt>
