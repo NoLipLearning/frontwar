@@ -16,6 +16,7 @@ import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from '
 import { applyWorldEffect, type EffectContext, type WorldEffect } from './effects';
 import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
 import { leaveAllWars } from './wars';
+import { addResearchBoost } from './research';
 
 // ---------------------------------------------------------------------------------------------
 // Data: the trees as loaded from data/agendas
@@ -81,6 +82,10 @@ export type AgendaEffect =
   | ({ type: 'resource'; resource: ResourceId; amount: number } & Placement)
   | { type: 'equipment'; equipment: EquipmentId; amount: number }
   | { type: 'convoys'; amount: number }
+  /** The next `uses` technologies started in a research branch go `milli` faster (thousandths, 500 = half as fast again). */
+  | { type: 'researchBonus'; branch: string; milli: number; uses: number }
+  /** More research slots for good, on top of those from industry. */
+  | { type: 'researchSlot'; count: number }
   /** The country's own stability or war support moves for good, in thousandths (50 = 5 points). */
   | { type: 'stability'; milli: number }
   | { type: 'warSupport'; milli: number }
@@ -389,6 +394,9 @@ export function dailyAgendas(state: GameState, book: AgendaBook | undefined, map
 // ---------------------------------------------------------------------------------------------
 // Rewards
 
+/** Research slots Agenda goals can add to one country, in all. */
+export const MAX_AGENDA_SLOTS = 3;
+
 function freeRoom(state: GameState, id: StateId): number {
   // Sites already being built count as taken, or the state would end up with more factories than room.
   return freeSlots(state, id);
@@ -447,6 +455,18 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
         }
         break;
       }
+      if (effect.building === 'airfield') {
+        const cap = book.rules.maxLevels?.airfield || 10;
+        while (left > 0) {
+          const target = placeStates(state, map, country, effect, (s) => (state.airfields[s] ?? 0) < cap)[0];
+          if (!target) break;
+          state.airfields[target] = (state.airfields[target] ?? 0) + 1;
+          left -= 1;
+        }
+        break;
+      }
+      // Naval bases need the coast, which Agendas do not see: a goal grants them through events or not at all.
+      if (effect.building === 'navalBase') break;
       const levelled = LEVELLED[effect.building];
       if (levelled) {
         // Forts, radar and the like: one level at a time, named states first, never past the most a state can hold.
@@ -489,6 +509,15 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
     case 'convoys':
       c.convoys = Math.max(0, c.convoys + effect.amount);
       break;
+    case 'researchBonus':
+      addResearchBoost(c.research, effect.branch, effect.milli, effect.uses);
+      break;
+    case 'researchSlot': {
+      const slots = Math.min(MAX_AGENDA_SLOTS, Math.max(0, (c.research.extraSlots ?? 0) + effect.count));
+      if (slots > 0) c.research.extraSlots = slots;
+      else delete c.research.extraSlots;
+      break;
+    }
     case 'stability': {
       const p = state.politics[country];
       if (p) p.stabilityBaseMilli = Math.min(MILLI, Math.max(0, p.stabilityBaseMilli + effect.milli));
@@ -631,6 +660,8 @@ export function checkAgendaBook(book: AgendaBook, stateIds?: ReadonlySet<string>
         else if (!(other.exclusive ?? []).includes(goal.id)) problems.push(`Rival goals must name each other: ${at} and ${g}`);
       }
       for (const effect of goal.effects) {
+        if (effect.type === 'researchBonus' && (!Number.isInteger(effect.milli) || effect.milli <= 0 || !Number.isInteger(effect.uses) || effect.uses < 1)) problems.push(`A research bonus needs a whole milli above 0 and at least one use: ${at}`);
+        if (effect.type === 'researchSlot' && (!Number.isInteger(effect.count) || effect.count < 1)) problems.push(`A research slot reward needs a whole count of 1 or more: ${at}`);
         if ((effect.type === 'condition' || effect.type === 'endCondition') && !book.conditions[effect.condition]) problems.push(`Unknown Condition ${effect.condition}: ${at}`);
         const named = effect.type === 'takeStates' ? effect.states : 'states' in effect ? effect.states ?? [] : [];
         if (stateIds) for (const s of named) if (!stateIds.has(s)) problems.push(`Unknown state ${s}: ${at}`);

@@ -1,10 +1,11 @@
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, controllerOf, setMarching, unitCount, type LandData } from './land';
 import { releaseUnits, type ArmyId } from './operations';
-import { areAllied, guarantees, hasPact, logEvent } from './politics';
+import { areAllied, guarantees, hasPact, logEvent, warSupportEffect } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { Modifiers } from './agenda';
 import type { VolunteerAiRules } from './resistance';
+import { withBonus } from './research';
 
 /**
  * The high command and wartime diplomacy.
@@ -350,7 +351,8 @@ export function dailyWartime(state: GameState, land: LandData, ids: string[] = s
     for (const id of ids) {
       const c = state.countries[id]!;
       const have = c.commandMilli ?? 0;
-      if (have < cmd.maxMilli) c.commandMilli = Math.min(cmd.maxMilli, have + cmd.dailyMilli);
+      // War support speeds or slows the gain (data/rules/politics.json, effects).
+      if (have < cmd.maxMilli) c.commandMilli = Math.min(cmd.maxMilli, have + withBonus(cmd.dailyMilli, warSupportEffect(state, land.politicsRules, id, 'commandMilli')));
     }
     for (const id in state.armies) {
       const army = state.armies[id]!;

@@ -349,7 +349,7 @@ export function productionTargets(strategy: Strategy, posture: Posture, total: n
  * of their efficiency: spare Arsenals go to the kind furthest below its share; otherwise up to a
  * tenth of all Arsenals move from the line furthest above its share to the kind furthest below.
  */
-export function mixOrders(state: GameState, country: CountryId, targets: Record<string, number>, total: number, maxLines: number): Command[] {
+export function mixOrders(state: GameState, country: CountryId, targets: Record<string, number>, total: number, maxLines: number, switchable = false): Command[] {
   const own = state.countries[country];
   if (!own) return [];
   const kinds = Object.keys(targets).sort();
@@ -363,7 +363,12 @@ export function mixOrders(state: GameState, country: CountryId, targets: Record<
   const add = (kind: string, arsenals: number): Command[] => {
     const index = lineOf(kind);
     if (index >= 0) return [{ type: 'production.setArsenals', country, index, arsenals: own.production[index]!.arsenals + arsenals }];
-    if (own.production.length >= maxLines) return [];
+    if (own.production.length >= maxLines) {
+      // No room for a line: an idle line switches over, keeping part of what its Arsenals learned.
+      const idle = own.production.findIndex((l) => l.arsenals === 0);
+      if (idle < 0 || !switchable) return [];
+      return [{ type: 'production.switchLine', country, index: idle, equipment: kind }, { type: 'production.setArsenals', country, index: idle, arsenals }];
+    }
     return [{ type: 'production.addLine', country, equipment: kind }, { type: 'production.setArsenals', country, index: own.production.length, arsenals }];
   };
   if (used < total) {
@@ -383,7 +388,12 @@ export function mixOrders(state: GameState, country: CountryId, targets: Record<
   if (donor < 0) return [];
   const move = Math.min(over, gap(short), Math.max(1, Math.floor(total / 10)));
   const index = lineOf(short);
-  if (index < 0 && own.production.length >= maxLines) return [];
+  if (index < 0 && own.production.length >= maxLines) {
+    // No room for a line: a line making something outside the mix switches over whole.
+    const line = own.production[donor]!;
+    if (!switchable || (targets[line.equipment] ?? 0) > 0) return [];
+    return [{ type: 'production.switchLine', country, index: donor, equipment: short }];
+  }
   const commands: Command[] = [{ type: 'production.setArsenals', country, index: donor, arsenals: own.production[donor]!.arsenals - move }];
   return commands.concat(add(short, move));
 }
