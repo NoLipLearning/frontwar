@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOccupationOrders, planVolunteerOrders } from './resistance';
@@ -401,6 +401,9 @@ export class GameSession {
             begin('computer: planLandingOrders');
             for (const command of planLandingOrders(this.state, this.land, country, round, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
             end('computer: planLandingOrders');
+            begin('computer: planDropOrders');
+            for (const command of planDropOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
+            end('computer: planDropOrders');
             begin('computer: planMissileOrders');
             for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             end('computer: planMissileOrders');
