@@ -83,59 +83,65 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
       {armies.length === 0 ? (
         <p className="muted">{t('ops.none')}</p>
       ) : (
-        <ul className="units">
-          {armies.map((a) => (
-            <li key={a.id}>
-              <button className={a.id === army?.id ? 'active' : ''} onClick={() => onPickArmy(a.id === army?.id ? '' : a.id)} data-testid="army-row">
-                <span>{armyName(a)} <small>{t('ops.formations', { n: a.units.length })}</small></span>
-                <span className="muted">{planLabel(state, a)}</span>
-              </button>
-            </li>
-          ))}
+        <ul className="lines">
+          {armies.map((a) => {
+            const units = a.units.map((u) => state.units[u]).filter((u) => u !== undefined);
+            const org = units.length > 0 ? Math.floor(units.reduce((n, u) => n + u.organisationMilli, 0) / units.length / 10) : 0;
+            const fighting = units.some((u) => u.lastCombatHour >= 0 && u.lastCombatHour >= state.hour - 2);
+            return (
+              <li key={a.id}>
+                <button className={`line-card army-row${a.id === army?.id ? ' active' : ''}${fighting ? ' fighting' : ''}`} onClick={() => onPickArmy(a.id === army?.id ? '' : a.id)} data-testid="army-row">
+                  <Portrait name={a.general.name} small />
+                  <span className="line-body">
+                    <span className="line-head"><strong>{armyName(a)}</strong><span className="stars">{stars(a.general.skill)}</span></span>
+                    <small className="muted">{generalName(a)} · {t('ops.formations', { n: a.units.length })}</small>
+                    <span className="bar" title={t('ops.orgWhy', { n: org })}><span style={{ width: `${org}%` }} /></span>
+                    <small className={a.executing ? 'bad' : 'muted'}>{planLabel(state, a)}</small>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {army && (
         <div className="unit" data-testid="army-details">
-          <h2>{armyName(army)}</h2>
-          <dl>
-            <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })}>
-              <dt>{t('ops.general')}</dt>
-              <dd data-testid="army-general">{army.general.name && <Portrait name={army.general.name} small />} {generalName(army)} <span className="stars">{stars(army.general.skill)}</span></dd>
+          <div className="leader-card">
+            <Portrait name={army.general.name} />
+            <div className="leader-facts">
+              <strong className="leader-name">{armyName(army)}</strong>
+              <span data-testid="army-general" title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })} style={{ cursor: 'help' }}>{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></span>
+              <div className="chips" data-testid="army-traits">
+                {(army.general.traits ?? []).length === 0
+                  ? <small className="muted">{t('ops.noTraits')}</small>
+                  : (army.general.traits ?? []).map((id) => <span key={id} className="chip" title={traitWhy(id)}>{t(`ops.trait.${id}` as TextKey)}</span>)}
+              </div>
+              {earning.length > 0 && (
+                <small className="muted" data-testid="army-traits-next">
+                  {t('ops.traitsNext')}: {earning.map((e, i) => <span key={e.id} title={traitWhy(e.id)} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{t('ops.traitProgress', { name: t(`ops.trait.${e.id}` as TextKey), have: e.have.toLocaleString(locale()), need: e.need.toLocaleString(locale()) })}</span>)}
+                </small>
+              )}
+              {(ops.skillHours || ops.traits) && (
+                <small className="muted" data-testid="army-hours" title={t('ops.battleHoursWhy', { steps: (ops.skillHours ?? []).map((h) => h.toLocaleString(locale())).join(', ') })} style={{ cursor: 'help' }}>
+                  {t('ops.battleHours')}: {t('ops.battleHoursValue', { attack: (army.general.attackHours ?? 0).toLocaleString(locale()), defence: (army.general.defenceHours ?? 0).toLocaleString(locale()) })}
+                </small>
+              )}
             </div>
-            {(ops.skillHours || ops.traits) && (
-              <>
-                <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.battleHoursWhy', { steps: (ops.skillHours ?? []).map((h) => h.toLocaleString(locale())).join(', ') })}>
-                  <dt>{t('ops.battleHours')}</dt>
-                  <dd data-testid="army-hours">{t('ops.battleHoursValue', { attack: (army.general.attackHours ?? 0).toLocaleString(locale()), defence: (army.general.defenceHours ?? 0).toLocaleString(locale()) })}</dd>
-                </div>
-                <dt>{t('ops.traits')}</dt>
-                <dd data-testid="army-traits">
-                  {(army.general.traits ?? []).length === 0
-                    ? t('ops.noTraits')
-                    : (army.general.traits ?? []).map((id, i) => <span key={id} title={traitWhy(id)} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{t(`ops.trait.${id}` as TextKey)}</span>)}
-                </dd>
-                {earning.length > 0 && (
-                  <>
-                    <dt>{t('ops.traitsNext')}</dt>
-                    <dd data-testid="army-traits-next">
-                      {earning.map((e, i) => <span key={e.id} title={traitWhy(e.id)} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{t('ops.traitProgress', { name: t(`ops.trait.${e.id}` as TextKey), have: e.have.toLocaleString(locale()), need: e.need.toLocaleString(locale()) })}</span>)}
-                    </dd>
-                  </>
-                )}
-              </>
-            )}
-            <dt>{t('ops.plan')}</dt>
-            <dd data-testid="army-plan">{planLabel(state, army)}</dd>
-            <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.planningWhy', { daily: planningDailyMilli(ops, army) / 10, max: pct(planningMaxMilli(ops, army)), decay: ops.planningDecayDailyMilli / 10, defence: ops.planningDefenceShareMilli / 10 })}>
-              <dt>{t('ops.planning')}</dt>
-              <dd data-testid="army-planning">{t('ops.planningValue', { now: pct(army.planningMilli), max: pct(planningMaxMilli(ops, army)) })}</dd>
+          </div>
+          <div className="figures two">
+            <div className="figure" title={t('ops.planningWhy', { daily: planningDailyMilli(ops, army) / 10, max: pct(planningMaxMilli(ops, army)), decay: ops.planningDecayDailyMilli / 10, defence: ops.planningDefenceShareMilli / 10 })}>
+              <strong data-testid="army-planning">{t('ops.planningValue', { now: pct(army.planningMilli), max: pct(planningMaxMilli(ops, army)) })}</strong>
+              <div className="bar"><div style={{ width: `${planningMaxMilli(ops, army) > 0 ? Math.min(100, (army.planningMilli * 100) / planningMaxMilli(ops, army)) : 0}%` }} /></div>
+              <small>{t('ops.planning')}</small>
             </div>
-            <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.bonusWhy')}>
-              <dt>{t('ops.bonus')}</dt>
-              <dd>{t('ops.bonusValue', { atk: pct(armyBonusMilli(ops, army, true)), def: pct(armyBonusMilli(ops, army, false)) })}</dd>
+            <div className="figure" title={t('ops.bonusWhy')}>
+              <strong>{t('ops.bonusValue', { atk: pct(armyBonusMilli(ops, army, true)), def: pct(armyBonusMilli(ops, army, false)) })}</strong>
+              <small>{t('ops.bonus')}</small>
             </div>
-          </dl>
-          <h2>{t('ops.formationsTitle')}</h2>
+          </div>
+          <p className="hint" data-testid="army-plan">{t('ops.plan')}: {planLabel(state, army)}</p>
+          <details className="fold">
+          <summary><h2>{t('ops.formationsTitle')} <small className="muted">{army.units.length}</small></h2></summary>
           <ul className="queue">
             {army.units.slice(0, 30).map((id) => {
               const u = state.units[id];
@@ -147,6 +153,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               ) : null;
             })}
           </ul>
+          </details>
           <div className="build">
             <button disabled={!unit || unit.owner !== player || army.units.includes(unit.id)} onClick={() => unit && run({ type: 'army.assign', country: player, army: army.id, units: [unit.id] }, t('ops.added'))}>{t('ops.addSelected')}</button>
             <button disabled={mineHere.filter((id) => !army.units.includes(id)).length === 0} onClick={() => run({ type: 'army.assign', country: player, army: army.id, units: mineHere.filter((id) => !army.units.includes(id)) }, t('ops.added'))}>{t('ops.addHere')}</button>
