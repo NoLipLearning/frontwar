@@ -36,14 +36,14 @@
     "uprisingReliefMilli": 400,
     "uprisingGarrisonLossMilli": 150,
     "target": {
-      "baseMilli": 450,
+      "baseMilli": 500,
       "stepUpMilli": 6,
       "stepDownMilli": 4,
       "complianceMilli": 400,
       "unguardedMilli": 450,
       "perFormationMilli": 60,
       "maxFormations": 3,
-      "fightingOnMilli": 100,
+      "fightingOnMilli": 150,
       "exileMilli": 100
     },
     "sabotage": {

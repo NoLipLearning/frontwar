@@ -134,6 +134,8 @@ describe('sabotage and risings', () => {
     post(state, 'DEU', land.provincesOfState['FRA-003']![0]!, 'G1');
     post(state, 'DEU', land.provincesOfState['FRA-003']![0]!, 'G2');
     state.countries.DEU!.occupationLaw = 'military';
+    session.advance(day);
+    state.occupation['FRA-003']!.complianceMilli = 600;
     session.advance(120 * day);
     expect(state.occupation['FRA-003']!.resistanceMilli).toBeLessThanOrEqual(occ.sabotage!.fromMilli);
     expect(state.occupation['FRA-003']!.sabotages).toBeUndefined();
