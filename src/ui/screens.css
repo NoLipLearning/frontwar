@@ -279,3 +279,6 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .d
 .fleet-card .build { display: flex; gap: 4px; margin: 2px 0 0; }
 .fleet-card .build select { min-width: 0; flex: 1; }
 [data-testid="shipyards"] .palette { margin-bottom: 8px; }
+
+/* Production: switch a line to other equipment. */
+.line-switch { width: 100%; margin: 2px 0 4px; font-size: 0.85em; }

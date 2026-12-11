@@ -90,11 +90,14 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
     flash(result.ok ? rt('research.started', { name: name(tech.id) }) : result.reason);
   };
 
-  const paceWhy = (tech: TechRule) => {
-    const pace = researchPace(state, rules, player, tech);
+  // A technology not yet started would take the biggest waiting Agenda bonus of its branch.
+  const waitingBoost = (tech: TechRule) => research.boosts?.find((b) => b.branch === tech.branch)?.milli ?? 0;
+  const paceWhy = (tech: TechRule, boostMilli = waitingBoost(tech)) => {
+    const pace = researchPace(state, rules, player, tech, state.hour, undefined, boostMilli);
     let why = pace.aheadMilli > 0 ? rt('research.paceAhead', { pct: pace.aheadMilli / 10, year: tech.year }) : pace.behindMilli > 0 ? rt('research.paceBehind', { pct: pace.behindMilli / 10, year: tech.year }) : rt('research.paceNormal');
     if (pace.speedMilli > 0) why += rt('research.paceSpeed', { pct: pace.speedMilli / 10 });
     if (pace.allyMilli > 0) why += rt('research.paceAlly', { pct: pace.allyMilli / 10 });
+    if (pace.boostMilli > 0) why += rt('research.paceBoost', { pct: pace.boostMilli / 10 });
     return { pace, why };
   };
 
@@ -233,7 +236,7 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
           <h1>{rt('research.title')}</h1>
           <span
             className="muted"
-            title={rt('research.slotsWhy', { base: slots.base, industry: slots.fromIndustry, factories: slots.factories, next: slots.nextAt > 0 ? rt('research.slotsNext', { n: slots.nextAt }) : rt('research.slotsTop'), fromResearch: slots.fromResearch })}
+            title={`${rt('research.slotsWhy', { base: slots.base, industry: slots.fromIndustry, factories: slots.factories, next: slots.nextAt > 0 ? rt('research.slotsNext', { n: slots.nextAt }) : rt('research.slotsTop'), fromResearch: slots.fromResearch })}${slots.fromAgenda > 0 ? rt('research.slotsAgenda', { n: slots.fromAgenda }) : ''}${research.boosts?.length ? rt('research.boostsWaiting', { list: research.boosts.map((b) => rt('research.boostItem', { branch: rt(`research.branch.${b.branch}`), pct: b.milli / 10, n: b.uses })).join(', ') }) : ''}`}
             data-testid="research-slot-count"
           >
             {rt('research.slots')}: {research.active.length} / {slots.total}
@@ -246,7 +249,7 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
             const project = research.active[i];
             const tech = project ? index.get(project.tech) : undefined;
             if (!project || !tech) return <div key={i} className="slot slot-empty" data-testid="research-slot">{rt('research.emptySlot')}</div>;
-            const { pace, why } = paceWhy(tech);
+            const { pace, why } = paceWhy(tech, project.boost?.milli ?? 0);
             const pct = Math.min(100, Math.floor((project.progressMilli * 100) / pace.costMilli));
             return (
               <div key={i} className="slot" data-testid="research-slot" title={rt('research.progressWhy', { done: (project.progressMilli / MILLI).toFixed(0), cost: tech.days, daily: (pace.dailyMilli / MILLI).toFixed(2), why })}>

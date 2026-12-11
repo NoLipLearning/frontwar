@@ -7,7 +7,7 @@ const ART = `${import.meta.env.BASE_URL}art/`;
 /** Icons by building or resource ID. A building or resource without one shows no icon. */
 export const ICONS: Record<string, string> = {
   workshop: 'workshop', arsenal: 'arsenal', shipyard: 'shipyard', infrastructure: 'roads', fort: 'fort',
-  coastalFort: 'fort', antiAir: 'anti-air', radar: 'research', airfield: 'airfield', port: 'port', refinery: 'oil',
+  coastalFort: 'fort', antiAir: 'anti-air', radar: 'research', airfield: 'airfield', port: 'port', navalBase: 'port', refinery: 'oil',
   coal: 'coal', oil: 'oil', steel: 'steel', manpower: 'manpower', mandate: 'mandate', research: 'research',
 };
 

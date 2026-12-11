@@ -2,7 +2,7 @@ import { tally } from './ledger';
 import type { StrategyBook } from './strategy';
 import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
-import { atWarAtAll, civilianNeedsFor, conscriptionOutputMilli, constructionBonusFor, type PoliticsRules } from './politics';
+import { atWarAtAll, civilianNeedsFor, conscriptionOutputMilli, constructionBonusFor, stabilityEffect, type PoliticsRules } from './politics';
 import { modifierOf, type AgendaBook } from './agenda';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
 import { tradeWorkshops, type TradeRules } from './trade';
@@ -14,7 +14,7 @@ export function afterBombing(count: number, bombedMilli: number | undefined): nu
 }
 
 /** Things that can be built in a state. Shipyards arrive with the navy. */
-export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir', 'shipyard', 'coastalFort', 'radar', 'refinery'] as const;
+export const BUILDINGS = ['workshop', 'arsenal', 'infrastructure', 'fort', 'antiAir', 'shipyard', 'coastalFort', 'radar', 'refinery', 'airfield', 'navalBase'] as const;
 export type Building = (typeof BUILDINGS)[number];
 
 /** The level of a building that has levels (infrastructure, forts, anti-aircraft guns) in a state. */
@@ -26,7 +26,30 @@ export function buildingLevel(region: RegionState, building: Building): number {
   if (building === 'coastalFort') return region.coastalForts ?? 0;
   if (building === 'radar') return region.radar ?? 0;
   if (building === 'refinery') return region.refineries ?? 0;
+  // Airfields and naval bases are kept outside the state record: see siteLevel.
+  if (building === 'airfield' || building === 'navalBase') return 0;
   return building === 'workshop' ? region.workshops : region.arsenals;
+}
+
+/**
+ * The level of a building at a site: airfields are kept by state (`GameState.airfields`), naval bases
+ * by coastal province (`GameState.navalBases`), everything else on the state itself.
+ */
+export function siteLevel(state: GameState, stateId: StateId, building: Building, province?: number): number {
+  if (building === 'airfield') return state.airfields[stateId] ?? 0;
+  if (building === 'navalBase') return province !== undefined ? state.navalBases[province] ?? 0 : 0;
+  const region = state.states[stateId];
+  return region ? buildingLevel(region, building) : 0;
+}
+
+/** How many of a building are queued by a state's owner at one site (for naval bases, one province). */
+export function queuedAt(state: GameState, stateId: StateId, building: Building, province?: number): number {
+  const owner = state.states[stateId]?.owner;
+  let count = 0;
+  for (const project of (owner ? state.countries[owner]?.construction : undefined) ?? []) {
+    if (project.state === stateId && project.building === building && project.province === province) count++;
+  }
+  return count;
 }
 
 /** Balance numbers, loaded from data/rules/economy.json. */
@@ -54,6 +77,12 @@ export interface EconomyRules {
   lineEfficiencyCapMilli: number;
   /** Each day a line closes this share (thousandths) of its gap to the cap. */
   lineEfficiencyGainMilli: number;
+  /**
+   * Switching a line to other equipment: it keeps `keepMilli` of its efficiency, or `familyKeepMilli` when
+   * both are in one family (light to medium tanks, fighters to bombers), never less than a new line's start.
+   * Absent: a line cannot be switched, only removed and added again.
+   */
+  lineSwitch?: { keepMilli: number; familyKeepMilli: number; families: Record<string, EquipmentId[]> };
   /** What can be produced, the work one item takes in thousandths, and the technology needed first, if any. */
   equipment: Record<EquipmentId, { costMilli: number; requires?: string }>;
   /** Raw materials, and what each Workshop or Arsenal uses of them per day, in tonnes. */
@@ -93,6 +122,8 @@ export interface ConstructionProject {
   state: StateId;
   building: Building;
   progressMilli: number;
+  /** For a naval base: the coastal province it is built in. */
+  province?: number;
 }
 
 /** Workshops a country owns across all its states. */
@@ -225,7 +256,7 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
       project.progressMilli += ledger.projects[i]!.dailyMilli;
       if (project.progressMilli < rules.buildings[project.building].costMilli) {
         unfinished.push(project);
-      } else if (rules.buildings[project.building].maxLevel > 0 && buildingLevel(target, project.building) >= rules.buildings[project.building].maxLevel) {
+      } else if (rules.buildings[project.building].maxLevel > 0 && siteLevel(state, project.state, project.building, project.province) >= rules.buildings[project.building].maxLevel) {
         // Already raised to the top while this site was being worked on (by an Agenda goal): nothing more to add.
       } else if (project.building === 'workshop') {
         target.workshops += 1;
@@ -243,11 +274,38 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
         target.radar = (target.radar ?? 0) + 1;
       } else if (project.building === 'refinery') {
         target.refineries = (target.refineries ?? 0) + 1;
+      } else if (project.building === 'airfield') {
+        state.airfields[project.state] = (state.airfields[project.state] ?? 0) + 1;
+      } else if (project.building === 'navalBase') {
+        if (project.province !== undefined) addNavalBaseLevel(state, project.province);
       } else {
         target.infrastructure += 1;
       }
     });
     country.construction = unfinished;
+  }
+}
+
+/**
+ * Where a state's next naval base level goes: its biggest naval base (lowest province on a tie), else its
+ * first commercial port, else its first coastal province. -1 for a state with no coast.
+ */
+export function navalBaseSite(state: GameState, map: { provincesOfState: Record<string, number[]>; seaOf: number[] }, stateId: StateId): number {
+  const provinces = map.provincesOfState[stateId] ?? [];
+  let best = -1;
+  for (const p of provinces) if (state.navalBases[p] !== undefined && (best < 0 || state.navalBases[p]! > state.navalBases[best]!)) best = p;
+  if (best >= 0) return best;
+  for (const p of provinces) if ((map.seaOf[p] ?? 0) > 0 && state.ports.includes(p)) return p;
+  for (const p of provinces) if ((map.seaOf[p] ?? 0) > 0) return p;
+  return -1;
+}
+
+/** Raises a naval base by one level, making the province a port if it was not one. */
+export function addNavalBaseLevel(state: GameState, province: number): void {
+  state.navalBases[province] = (state.navalBases[province] ?? 0) + 1;
+  if (!state.ports.includes(province)) {
+    state.ports.push(province);
+    state.ports.sort((a, b) => a - b);
   }
 }
 
@@ -278,24 +336,26 @@ export interface LedgerLine {
 
 /** Where a country's Arsenals go and what they turn out, with the figures behind each number. */
 export interface ProductionLedger {
-  /** Extra output from Conditions, in thousandths. */
+  /** Change to output from Conditions, the conscription law and stability, in thousandths. */
   bonusMilli: number;
+  /** The part of `bonusMilli` that comes from stability. */
+  stabilityMilli: number;
   arsenals: number;
   assigned: number;
   idle: number;
   lines: LedgerLine[];
 }
 
-/** Change to Arsenal output from Conditions and the conscription law, in thousandths. */
+/** Change to Arsenal output from Conditions, the conscription law and stability, in thousandths. */
 export function productionBonusMilli(state: GameState, rules: EconomyRules, country: CountryId): number {
-  return modifierOf(state, country, 'productionOutputMilli') + (rules.politics ? conscriptionOutputMilli(state, rules.politics, country) : 0);
+  return modifierOf(state, country, 'productionOutputMilli') + (rules.politics ? conscriptionOutputMilli(state, rules.politics, country) + stabilityEffect(state, rules.politics, country, 'outputMilli') : 0);
 }
 
-function lineDailyMilli(state: GameState, rules: EconomyRules, country: CountryId, line: ProductionLine): number {
+function lineDailyMilli(state: GameState, rules: EconomyRules, country: CountryId, line: ProductionLine, bonusMilli = productionBonusMilli(state, rules, country)): number {
   const output = withBonus(rules.arsenalOutputDailyMilli, techBonus(state, country, 'industry.arsenalOutput'));
   const daily = Math.floor((line.arsenals * output * line.efficiencyMilli) / MILLI);
-  // Extra output from Agenda Conditions, less what a heavy conscription law takes from the factories.
-  return Math.max(0, Math.floor((daily * (MILLI + productionBonusMilli(state, rules, country))) / MILLI));
+  // Extra output from Agenda Conditions and high stability, less what a heavy conscription law or unrest takes.
+  return Math.max(0, Math.floor((daily * (MILLI + bonusMilli)) / MILLI));
 }
 
 /** Work one item takes a country, in thousandths. Newer generations from research cost more. */
@@ -319,7 +379,7 @@ export function productionLedger(state: GameState, rules: EconomyRules, countryI
   for (const line of country?.production ?? []) {
     assigned += line.arsenals;
     const costMilli = equipmentCostMilli(state, rules, countryId, line.equipment);
-    const dailyMilli = lineDailyMilli(state, rules, countryId, line);
+    const dailyMilli = lineDailyMilli(state, rules, countryId, line, bonusMilli);
     lines.push({
       equipment: line.equipment,
       arsenals: line.arsenals,
@@ -330,7 +390,7 @@ export function productionLedger(state: GameState, rules: EconomyRules, countryI
       stock: country?.stockpile[line.equipment] ?? 0,
     });
   }
-  return { arsenals, assigned, idle: arsenals - assigned, lines, bonusMilli };
+  return { arsenals, assigned, idle: arsenals - assigned, lines, bonusMilli, stabilityMilli: stabilityEffect(state, rules.politics, countryId, 'outputMilli') };
 }
 
 /** Efficiency of a line after Arsenals are added: the newcomers start at the bottom and pull the average down. */
@@ -338,6 +398,23 @@ export function blendedEfficiency(rules: EconomyRules, line: ProductionLine, ars
   if (arsenals <= line.arsenals || arsenals === 0) return line.efficiencyMilli;
   const added = arsenals - line.arsenals;
   return Math.floor((line.efficiencyMilli * line.arsenals + rules.lineEfficiencyStartMilli * added) / arsenals);
+}
+
+/** The family an equipment belongs to for switching lines, or '' for none. */
+export function equipmentFamily(rules: EconomyRules, equipment: EquipmentId): string {
+  const families = rules.lineSwitch?.families;
+  if (!families) return '';
+  for (const family of Object.keys(families).sort()) if (families[family]!.includes(equipment)) return family;
+  return '';
+}
+
+/** Efficiency a line keeps when its Arsenals switch from one equipment to another, and what share that is. */
+export function switchedEfficiency(rules: EconomyRules, line: ProductionLine, to: EquipmentId): { efficiencyMilli: number; keepMilli: number; sameFamily: boolean } {
+  const sw = rules.lineSwitch;
+  const family = equipmentFamily(rules, line.equipment);
+  const sameFamily = family !== '' && family === equipmentFamily(rules, to);
+  const keepMilli = !sw ? 0 : sameFamily ? sw.familyKeepMilli : sw.keepMilli;
+  return { efficiencyMilli: Math.max(rules.lineEfficiencyStartMilli, Math.floor((line.efficiencyMilli * keepMilli) / MILLI)), keepMilli, sameFamily };
 }
 
 /**
@@ -366,13 +443,14 @@ export function dailyProduction(state: GameState, rules: EconomyRules, ids: stri
     const country = state.countries[countryId]!;
     if (country.production.length === 0) continue;
     const cap = lineEfficiencyCap(state, rules, countryId);
+    let bonusMilli: number | undefined;
     const gainMilli = withBonus(rules.lineEfficiencyGainMilli, techBonus(state, countryId, 'industry.lineGain'));
     for (const line of country.production) {
       if (line.arsenals === 0) continue;
       const cost = equipmentCostMilli(state, rules, countryId, line.equipment);
       if (cost <= 0) continue;
       // Short of raw materials, the Arsenals turn out less.
-      line.progressMilli += Math.floor((lineDailyMilli(state, rules, countryId, line) * (country.industryMilli ?? MILLI)) / MILLI);
+      line.progressMilli += Math.floor((lineDailyMilli(state, rules, countryId, line, (bonusMilli ??= productionBonusMilli(state, rules, countryId))) * (country.industryMilli ?? MILLI)) / MILLI);
       const made = Math.floor(line.progressMilli / cost);
       if (made > 0) {
         line.progressMilli -= made * cost;
