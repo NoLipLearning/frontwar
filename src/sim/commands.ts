@@ -3,6 +3,7 @@ import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
+import { applyFleetOrder, checkFleetOrder, endMission, type NavalMission } from './missions';
 import { conferenceFor, occupationLawOf, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
@@ -52,6 +53,14 @@ export type Command =
   | { type: 'fleet.rebase'; country: CountryId; fleet: FleetId; base: ProvinceId }
   /** Put to sea along `path`: each sea zone must touch the one before it. The fleet stays in the last one. An empty path halts it. */
   | { type: 'fleet.sail'; country: CountryId; fleet: FleetId; path: SeaId[] }
+  /** Give a fleet a mission over up to a few sea zones (src/sim/missions.ts), or take it off its mission ('none', empty area). Sailing or rebasing by hand also ends the mission. */
+  | { type: 'fleet.mission'; country: CountryId; fleet: FleetId; mission: NavalMission; area: SeaId[] }
+  /** Put an admiral on record (by name) at the head of a fleet, taking him from another fleet if he leads one; '' relieves the fleet's admiral. */
+  | { type: 'fleet.admiral'; country: CountryId; fleet: FleetId; name: string }
+  /** Split ships off into a new fleet in the same place, with no mission and no admiral. */
+  | { type: 'fleet.split'; country: CountryId; fleet: FleetId; ships: Record<string, number> }
+  /** Join a fleet into another in the same place (both in the same port, or both stopped in the same sea zone). */
+  | { type: 'fleet.merge'; country: CountryId; fleet: FleetId; into: FleetId }
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
@@ -311,6 +320,13 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       }
       return { ok: true };
     }
+    case 'fleet.mission':
+    case 'fleet.admiral':
+    case 'fleet.split':
+    case 'fleet.merge': {
+      const reason = checkFleetOrder(state, land, command);
+      return reason ? { ok: false, reason } : { ok: true };
+    }
     case 'wing.mission': {
       const wing = state.wings[command.wing];
       if (!wing || wing.owner !== command.country) return { ok: false, reason: 'No such air wing' };
@@ -328,6 +344,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       }
       if (command.mission === 'portStrike' && !Object.keys(state.navalBases).some((p) => land.state[Number(p)] === command.target)) return { ok: false, reason: 'There is no naval base in that state' };
       if (command.mission === 'navalStrike' && !(land.stateSeas[command.target]?.length)) return { ok: false, reason: 'That state has no coast' };
+      if (command.mission === 'airSupply' && !Object.keys(state.units).some((u) => state.units[u]!.owner === command.country && land.state[state.units[u]!.province] === command.target)) return { ok: false, reason: 'You have no formations in that state to supply' };
       return { ok: true };
     }
     case 'wing.rebase': {
@@ -643,11 +660,19 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       fleet.path = findSeaPath(land!, fleet.sea, land!.seaOf[command.base]!) ?? [];
       fleet.progressMilli = 0;
       fleet.dockAt = command.base;
+      endMission(fleet);
       if (fleet.path.length === 0) enterPort(state, land!, fleet);
       break;
     }
+    case 'fleet.mission':
+    case 'fleet.admiral':
+    case 'fleet.split':
+    case 'fleet.merge':
+      applyFleetOrder(state, land!, command);
+      break;
     case 'fleet.sail': {
       const fleet = state.fleets[command.fleet]!;
+      endMission(fleet);
       // Leaving port puts the fleet in the waters off its base.
       fleet.sea = fleetSea(land!, fleet);
       fleet.path = [...command.path];

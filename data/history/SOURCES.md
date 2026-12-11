@@ -170,6 +170,10 @@ Merchant fleets: the country rows of `merchant_fleet_1936.csv` add up exactly to
   (`WIKI_BIO`). Only Germany, France, Poland and the USSR so far. The skill rating (1 to 5) is a game estimate, not a
   historical figure: it reflects how each did as a field commander in 1939-41 where they got the chance. Armies take
   generals in the order of the file; once a country's list runs out its armies get unnamed commanders of skill 1.
+- **Admirals** (`admirals_1936.csv`): names, 1936 posts and wartime commands from the English Wikipedia biography of
+  each officer (`WIKI_BIO`), for Germany, the United Kingdom, the United States, Japan, Italy, France, the USSR, the
+  Netherlands and Nationalist Spain. Where a 1936 post could not be confirmed the file says so. The skill rating (1 to 5)
+  is a game estimate of each one's record as a fleet commander in 1939-45. Fleets get them by order (`fleet.admiral`).
 - **Fortifications** (`fortifications_1936.csv`): places and building dates from J. E. Kaufmann and H. W. Kaufmann,
   *Fortress Europe: European Fortifications of World War II* (1999), and the English Wikipedia articles on each line.
   Levels (1 to 5) are game estimates: 4 for the finished Maginot works around Metz, 1 for lines only begun by 1936.

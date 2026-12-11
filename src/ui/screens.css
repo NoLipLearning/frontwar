@@ -270,3 +270,4 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active { b
 html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .dock-screen button.army-row.active { color: var(--text); }
 .dock-screen button.army-row.active strong { color: var(--accent); }
 [data-testid="army-details"] .figure strong { font-size: 1.05rem; white-space: normal; }
+.mission-buttons button { flex: 1 1 30%; }

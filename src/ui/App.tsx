@@ -730,6 +730,12 @@ export function App() {
               onSail={sail}
               onHalt={() => fleet && game.issue({ type: 'fleet.sail', country: fleet.owner, fleet: fleet.id, path: [] })}
               battle={seaBattle}
+              onOrder={(command) => {
+                const result = game.issue(command);
+                sound.play(result.ok ? 'order' : 'error');
+                if (!result.ok) flash(result.reason);
+                else if (command.type === 'fleet.merge') setFleetId(command.into);
+              }}
             />
           )}
           {game.land && (unit || (selected > 0 && (here.length > 0 || foreignHere.length > 0 || battle))) && (

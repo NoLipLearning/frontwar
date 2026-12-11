@@ -16,6 +16,9 @@ const FAMILY: Record<string, (generation: number) => string> = {
   fighter: () => 'fighter',
   close_support: () => 'close-support',
   bomber: () => 'bomber',
+  // TODO: these two need their own pictures; they borrow the bomber's until then.
+  naval_bomber: () => 'bomber',
+  transport: () => 'bomber',
 };
 
 /** Everything else, by the start of its ID (first match wins) or its doctrine path. */

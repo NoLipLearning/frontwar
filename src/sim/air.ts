@@ -7,7 +7,7 @@ import { carrierAirMilli, damageFleet, fleetAntiAir, fleetSize, type FleetId } f
 
 export type WingId = string;
 export type PlaneId = string;
-export type Mission = 'rest' | 'superiority' | 'support' | 'bombing' | 'interception' | 'portStrike' | 'navalStrike';
+export type Mission = 'rest' | 'superiority' | 'support' | 'bombing' | 'interception' | 'portStrike' | 'navalStrike' | 'airSupply';
 
 /** Missions that attack something on the ground or at sea, and so meet interceptors and anti-air. */
 export const isRaid = (mission: Mission) => mission === 'bombing' || mission === 'portStrike' || mission === 'navalStrike';
@@ -23,6 +23,8 @@ export interface PlaneRule {
   bombing?: number;
   /** Strike points against ships on a port or naval strike, per plane. Absent means none. */
   naval?: number;
+  /** Supply carried to the country's own formations in the target state on an air supply mission, per plane, in thousandths of a standard formation's need. Absent means none. */
+  airLiftMilli?: number;
   /** Missions this type can fly, besides resting. */
   missions: Mission[];
 }
@@ -80,6 +82,8 @@ export interface AirRules {
     /** Damage repaired each day, in thousandths. */
     repairDailyMilli: number;
   };
+  /** Wing experience and aces. Without this block wings never gain either. */
+  experience?: ExperienceRules;
   /** Guided missiles: fired from a country's own ground at enemy industry in range. Needs the `bombing` block too. */
   missiles?: {
     /** The equipment a launch uses up. */
@@ -92,6 +96,37 @@ export interface AirRules {
   };
   /** The atomic bomb: who can carry it and what it does. Without this block there are no atomic strikes. */
   atomic?: AtomicRules;
+}
+
+export interface ExperienceLevel {
+  /** Experience at which a wing reaches this level, in thousandths. */
+  fromMilli: number;
+  /** Added to the wing's air attack and ground support, in thousandths. */
+  bonusMilli: number;
+}
+
+export interface ExperienceRules {
+  /** Experience a wing gains each day it flies a mission while its country is at war, in thousandths. */
+  gainPerDayMilli: number;
+  /** The most experience a wing can have, in thousandths. */
+  maxMilli: number;
+  /** Levels from green upwards, by `fromMilli` ascending; the first starts at 0. */
+  levels: ExperienceLevel[];
+  /** Part of the experience that new aircrews take away when replacements arrive, in thousandths: the wing's experience falls by this share of the replacements' share of the wing. */
+  replacementCostMilli: number;
+  /** Aces: pilots who stand out in air battles. */
+  aces: {
+    /** Chance in 10,000 a day that a wing which fought an air battle produces an ace. */
+    chancePer10000: number;
+    /** Added to the wing's air attack for each ace, in thousandths. */
+    attackMilli: number;
+    maxPerWing: number;
+    maxPerCountry: number;
+    /** An ace is at risk while his wing is below this share of its full strength, in thousandths. */
+    atRiskBelowMilli: number;
+    /** Chance in 1,000 a day, for each ace of a wing below that mark, that he is lost. */
+    lossPer1000: number;
+  };
 }
 
 export interface AtomicRules {
@@ -145,6 +180,10 @@ export interface WingState {
   target: StateId;
   /** The hour a newly formed wing finishes deploying; until then it can only rest. Absent once it has. */
   readyHour?: number;
+  /** Experience from flying missions at war, in thousandths. Absent: none. */
+  experienceMilli?: number;
+  /** Aces in the wing, each adding to its air attack. Absent: none. */
+  aces?: number;
 }
 
 export interface StartingWing {
@@ -194,6 +233,35 @@ export function deployDaysLeft(state: GameState, wing: WingState): number {
 export function wingCount(state: GameState, country: CountryId): number {
   let n = 0;
   for (const id of Object.keys(state.wings)) if (state.wings[id]!.owner === country) n++;
+  return n;
+}
+
+/** What a wing's experience and aces add, with the level it has reached (0 is green). Nothing without the experience rules. */
+export interface WingSkill {
+  level: number;
+  /** Added to air attack: the level's bonus and the aces', in thousandths. */
+  attackMilli: number;
+  /** Added to ground support: the level's bonus, in thousandths. */
+  supportMilli: number;
+  levelMilli: number;
+  acesMilli: number;
+}
+
+export function wingSkill(rules: AirRules, wing: WingState): WingSkill {
+  const xp = rules.experience;
+  if (!xp) return { level: 0, attackMilli: 0, supportMilli: 0, levelMilli: 0, acesMilli: 0 };
+  const have = wing.experienceMilli ?? 0;
+  let level = 0;
+  for (let i = 0; i < xp.levels.length; i++) if (have >= xp.levels[i]!.fromMilli) level = i;
+  const levelMilli = xp.levels[level]?.bonusMilli ?? 0;
+  const acesMilli = (wing.aces ?? 0) * xp.aces.attackMilli;
+  return { level, attackMilli: levelMilli + acesMilli, supportMilli: levelMilli, levelMilli, acesMilli };
+}
+
+/** Aces a country's wings have in all. */
+export function acesOf(state: GameState, country: CountryId): number {
+  let n = 0;
+  for (const id of Object.keys(state.wings)) if (state.wings[id]!.owner === country) n += state.wings[id]!.aces ?? 0;
   return n;
 }
 
@@ -250,11 +318,59 @@ export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owner
     if (!rule) continue;
     total.planes += wing.planes;
     const bonus = (value: 'airAttack' | 'support') => (state ? techBonus(state, wing.owner, `air.${wing.type}.${value}`) + techBonus(state, wing.owner, `air.all.${value}`) : 0);
-    const attack = withBonus(wing.planes * rule.airAttack, bonus('airAttack'));
+    const skill = wingSkill(rules, wing);
+    const attack = withBonus(Math.floor((wing.planes * rule.airAttack * (MILLI + skill.attackMilli)) / MILLI), bonus('airAttack'));
     total.airAttack += wing.mission === 'interception' ? Math.floor((attack * (MILLI + (rules.raids?.interceptAttackMilli ?? 0))) / MILLI) : attack;
-    if (wing.mission === 'support') total.support += withBonus(wing.planes * rule.support, bonus('support'));
+    if (wing.mission === 'support') total.support += withBonus(Math.floor((wing.planes * rule.support * (MILLI + skill.supportMilli)) / MILLI), bonus('support'));
   }
   return total;
+}
+
+/** Supply flown in today to one country's formations in one state, with its causes. */
+export interface AirLift {
+  state: StateId;
+  country: CountryId;
+  /** Transport aircraft on the mission. */
+  planes: number;
+  /** What they carry, in thousandths of a standard formation's need, before the enemy's fighters are counted. */
+  pointsMilli: number;
+  /** The share of the sky over the state held by the country's side, in thousandths. */
+  shareMilli: number;
+  /** What gets through: pointsMilli cut by the enemy's share of the sky. */
+  milli: number;
+}
+
+/**
+ * Air supply being flown today, by `country|state`. Each transport wing on an air supply mission
+ * carries `airLiftMilli` per plane; the enemy's air attack over the state cuts it down in proportion
+ * to its share of the sky (the country's own fighters over the state count against it).
+ */
+export function airLifts(state: GameState, rules: AirRules | undefined): Map<string, AirLift> {
+  const out = new Map<string, AirLift>();
+  if (!rules) return out;
+  let flying = false;
+  for (const id in state.wings) if (state.wings[id]!.mission === 'airSupply') { flying = true; break; }
+  if (!flying) return out;
+  const byTarget = wingsByTarget(state);
+  for (const target of [...byTarget.keys()].sort()) {
+    const wings = byTarget.get(target)!;
+    for (const country of [...new Set(wings.filter((w) => w.mission === 'airSupply').map((w) => w.owner))].sort()) {
+      let planes = 0, pointsMilli = 0;
+      for (const w of wings) {
+        const lift = rules.planes[w.type]?.airLiftMilli ?? 0;
+        if (w.owner !== country || w.mission !== 'airSupply' || lift <= 0) continue;
+        planes += w.planes;
+        pointsMilli += withBonus(w.planes * lift, techBonus(state, country, `air.${w.type}.airLift`) + techBonus(state, country, 'air.all.airLift'));
+      }
+      if (pointsMilli <= 0) continue;
+      const enemies = [...new Set(wings.map((w) => w.owner))].filter((o) => atWarWith(state, country, o));
+      const theirs = presence(rules, wings, enemies, state).airAttack;
+      const mine = presence(rules, wings, [country], state).airAttack;
+      const shareMilli = theirs === 0 ? MILLI : Math.floor((mine * MILLI) / (mine + theirs));
+      out.set(`${country}|${target}`, { state: target, country, planes, pointsMilli, shareMilli, milli: Math.floor((pointsMilli * shareMilli) / MILLI) });
+    }
+  }
+  return out;
 }
 
 /** The causes of the air support one side gets in a land battle. */
@@ -416,7 +532,7 @@ export function currentStrikes(state: GameState, land: LandData, byTarget: Map<S
         });
         if (hit.length === 0) continue;
         let points = 0;
-        for (const w of wings) if (w.owner === country && w.mission === kind) points += withBonus(w.planes * (rules.planes[w.type]?.naval ?? 0), techBonus(state, country, 'air.all.naval'));
+        for (const w of wings) if (w.owner === country && w.mission === kind) points += withBonus(w.planes * (rules.planes[w.type]?.naval ?? 0), techBonus(state, country, 'air.all.naval') + techBonus(state, country, `air.${w.type}.naval`));
         if (points <= 0) continue;
         const victims = [...new Set(hit.map((id) => state.fleets[id]!.owner))];
         const flying = [...new Set(wings.map((w) => w.owner))];
@@ -504,7 +620,7 @@ function dailyAntiAir(state: GameState, rules: AirRules, byTarget: Map<StateId, 
     if (!region || level <= 0) continue;
     const holder = state.occupation[target]?.occupier ?? region.owner;
     for (const wing of byTarget.get(target)!) {
-      if ((wing.mission === 'superiority' || wing.mission === 'support') && wing.planes > 0 && atWarWith(state, holder, wing.owner)) lose(wing, gunLosses(state, wing, level, odds, per));
+      if ((wing.mission === 'superiority' || wing.mission === 'support' || wing.mission === 'airSupply') && wing.planes > 0 && atWarWith(state, holder, wing.owner)) lose(wing, gunLosses(state, wing, level, odds, per));
     }
   }
 }
@@ -542,9 +658,11 @@ export function dailyAir(state: GameState, land: LandData): void {
     tally('planes.lost', wing.owner, n);
     return n;
   };
+  const fought = new Set<WingId>();
   for (const battle of currentAirBattles(state, rules)) {
     const wings = byTarget!.get(battle.state)!;
     for (const side of battle.sides) {
+      for (const w of wings) if (w.owner === side.country && (battle.raid || w.mission !== 'interception') && w.planes > 0) fought.add(w.id);
       if (side.losses === 0) continue;
       const mine = wings.filter((w) => w.owner === side.country && (battle.raid || w.mission !== 'interception'));
       let left = side.losses;
@@ -604,6 +722,7 @@ export function dailyAir(state: GameState, land: LandData): void {
     const country = state.countries[id];
     if (country) country.manpower = Math.max(0, country.manpower - lost[id]! * crew);
   }
+  if (rules.experience) dailyExperience(state, rules, ids, fought);
   for (const id of ids) {
     const wing = state.wings[id];
     if (!wing || wing.planes >= wing.size) continue;
@@ -611,8 +730,50 @@ export function dailyAir(state: GameState, land: LandData): void {
     const have = stock?.[wing.type] ?? 0;
     if (!stock || have <= 0) continue;
     const add = Math.min(have, wing.size - wing.planes, Math.max(1, Math.floor((wing.size * rules.reinforceDailyMilli) / MILLI)));
+    // New aircrews are green: the wing's experience falls by a share of the replacements' share of the wing.
+    if (rules.experience && wing.experienceMilli) {
+      const cut = Math.floor((Math.floor((wing.experienceMilli * add) / (wing.planes + add)) * rules.experience.replacementCostMilli) / MILLI);
+      wing.experienceMilli = Math.max(0, wing.experienceMilli - Math.max(cut, 0));
+      if (wing.experienceMilli === 0) delete wing.experienceMilli;
+    }
     wing.planes += add;
     stock[wing.type] = have - add;
+  }
+}
+
+/**
+ * The day's experience and aces, in wing ID order.
+ * - A wing flying a mission while its country is at war gains `gainPerDayMilli`, up to `maxMilli`.
+ * - A wing that fought an air battle today may produce an ace (dice from the simulation's generator), up to the per-wing and per-country caps.
+ * - Each ace of a wing below `atRiskBelowMilli` of its strength may be lost.
+ */
+function dailyExperience(state: GameState, rules: AirRules, ids: WingId[], fought: ReadonlySet<WingId>): void {
+  const xp = rules.experience!;
+  const warring = new Set<CountryId>();
+  for (const war of state.wars) for (const c of war.split('|')) warring.add(c);
+  const aces: Record<CountryId, number> = {};
+  for (const id of ids) {
+    const wing = state.wings[id];
+    if (wing?.aces) aces[wing.owner] = (aces[wing.owner] ?? 0) + wing.aces;
+  }
+  for (const id of ids) {
+    const wing = state.wings[id];
+    if (!wing || wing.planes <= 0) continue;
+    if (wing.mission !== 'rest' && warring.has(wing.owner)) wing.experienceMilli = Math.min(xp.maxMilli, (wing.experienceMilli ?? 0) + xp.gainPerDayMilli);
+    const have = wing.aces ?? 0;
+    if (have > 0 && wing.planes * MILLI < wing.size * xp.aces.atRiskBelowMilli) {
+      let kept = have;
+      for (let i = 0; i < have; i++) if (randomInt(state, 1000) < xp.aces.lossPer1000) kept--;
+      if (kept < have) {
+        aces[wing.owner] = (aces[wing.owner] ?? 0) - (have - kept);
+        if (kept > 0) wing.aces = kept;
+        else delete wing.aces;
+      }
+    }
+    if (fought.has(id) && (wing.aces ?? 0) < xp.aces.maxPerWing && (aces[wing.owner] ?? 0) < xp.aces.maxPerCountry && randomInt(state, 10000) < xp.aces.chancePer10000) {
+      wing.aces = (wing.aces ?? 0) + 1;
+      aces[wing.owner] = (aces[wing.owner] ?? 0) + 1;
+    }
   }
 }
 

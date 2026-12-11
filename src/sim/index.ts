@@ -12,6 +12,7 @@ export * from './terrain';
 export * from './land';
 export * from './ai';
 export * from './navy';
+export * from './missions';
 export * from './air';
 export * from './intel';
 export * from './research';

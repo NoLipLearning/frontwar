@@ -183,6 +183,11 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
+  // 21 -> 22: naval missions and mines. Nobody has laid any mines yet; fleets have no mission or admiral.
+  21: (old) => {
+    old.mines ??= {};
+    return old;
+  },
 };
 
 export function saveGame(state: GameState, stamp?: SaveStamp): string {
