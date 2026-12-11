@@ -137,3 +137,11 @@ listed in `tools/art/ui-spec.json`; `tools/art/ui.py` and `tools/art/ui_icons.py
 `tools/art/ui_import.py` brings an outside pack to the exact sizes, and `tools/art/ui_sheet.py` makes
 contact and comparison sheets. Toolbar buttons show an icon through `<SkinIcon>` and keep their words
 as the button's name.
+
+## Headlines, the message log and battle odds
+
+- `src/ui/Messages.tsx` shows a headline across the top of the map (with a sound) for a war, a surrender, a peace, and any news that touches the player; everything else goes only to the message log (the "Messages" button above the map tools, last 80 lines). `src/ui/messageLog.ts` works both out by comparing two looks at the state: it stores nothing in the game.
+- New kinds of news need a `news.<kind>` text; give them a tone in `TONES` there (red for war, amber for a warning, green for peace and good news).
+- An alert (`src/ui/alerts.ts`) is for something the player can put right now; give it an icon in `ALERT_ICON` and a place to go in `onAlert` (`App.tsx`).
+- On the map, a battle the player is in is a round plate with their share of the organisation left on the field (green from 50, red below); other battles stay a red burst.
+

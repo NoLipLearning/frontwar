@@ -166,3 +166,27 @@ html[data-skin]:not([data-skin='plain']) {
 html[data-skin]:not([data-skin='plain']) {
   .country-list button { border-width: 5px; border-image-width: 5px; padding: 0 4px; }
 }
+
+/* Headlines over the map and the message log in the corner (src/ui/Messages.tsx). */
+.headlines { position: fixed; left: 50%; top: calc(var(--topbar-h, 96px) + 12px); transform: translateX(-50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: min(46rem, 60vw); }
+.headline { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 14px; text-align: left; font-size: 1.05rem; background: #12161b; border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: 3px; box-shadow: var(--shadow); animation: headline-in 0.35s ease-out; }
+.headline.mine { font-weight: 700; font-size: 1.15rem; }
+.headline-kind { flex: none; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.headline-text { font-family: var(--font-display); }
+.headline.tone-war { border-left-color: var(--bad); } .headline.tone-war .headline-kind { color: var(--bad); }
+.headline.tone-bad { border-left-color: var(--accent); } .headline.tone-bad .headline-kind { color: var(--accent); }
+.headline.tone-peace, .headline.tone-good { border-left-color: var(--good); } .headline.tone-peace .headline-kind, .headline.tone-good .headline-kind { color: var(--good); }
+@keyframes headline-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+html.calm .headline { animation: none; }
+.messages { position: relative; z-index: 4; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.messages-toggle { font-size: 0.85rem; padding: 3px 10px; }
+.messages-list { list-style: none; margin: 0; padding: 8px 10px; width: 24rem; max-height: 16rem; overflow-y: auto; scrollbar-width: thin; font-size: 0.86rem; display: flex; flex-direction: column; gap: 4px; }
+.messages-list li { padding-left: 8px; border-left: 3px solid var(--line); }
+.messages-list li.tone-war { border-left-color: var(--bad); }
+.messages-list li.tone-bad { border-left-color: var(--accent); }
+.messages-list li.tone-peace, .messages-list li.tone-good { border-left-color: var(--good); }
+.messages-list li.mine { font-weight: 600; }
+html[data-skin]:not([data-skin='plain']) {
+  .headline { border-image: none; border-width: 1px 1px 1px 6px; background: #12161b; padding: 9px 14px; }
+  .headline:hover:not(:disabled) { border-image: none; background: #1a2027; }
+}

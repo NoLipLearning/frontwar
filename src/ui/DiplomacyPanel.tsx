@@ -65,6 +65,7 @@ export function relations(state: GameState, me: string, other: string): string[]
 export function newsLine(state: GameState, e: PoliticalEvent): string {
   const name = (id: string) => state.countries[id]?.name ?? id;
   const detail = e.kind === 'election' || e.kind === 'takeover' || e.kind === 'civilWar' || e.kind === 'civilWarEnded' ? ideologyName(e.detail).toLowerCase() : e.detail;
+  if (e.kind === 'access') return t(e.detail === 'on' ? 'news.access.on' : 'news.access.off', { a: name(e.a), b: name(e.b) });
   if (hasEventText(`news.${e.kind}`) && !(`news.${e.kind}` in en)) return et(`news.${e.kind}`, { a: name(e.a), b: name(e.b), detail });
   return t(`news.${e.kind}` as TextKey, { a: name(e.a), b: name(e.b), detail });
 }

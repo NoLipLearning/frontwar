@@ -25,6 +25,8 @@ interface Props {
   onOrder: (province: number) => void;
   /** Provinces being fought over this hour. */
   battles: number[];
+  /** For each battle, how it goes for the player from 0 (lost) to 100 (won); -1 where the player is not in it. */
+  battleOdds?: number[];
   /** Occupied provinces and the ID of the country holding each. */
   control: Record<number, string>;
   /** Naval bases, with the ships lying at each. */
@@ -98,7 +100,7 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -107,7 +109,7 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +125,7 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
         let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
         void renderer.loadTextures(import.meta.env.BASE_URL).then((ok) => { if (ok && !cancelled) dirty = true; });
-        let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [];
+        let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [], mapOdds: number[] = [];
         let mapBases: MapBase[] = [];
         let mapPlans: MapPlan[] = [], mapMarks: number[] = [];
         let mapFleets: MapFleet[] = [], mapSeaRoute: number[] = [], mapSeaBattles: number[] = [], mapConvoyRoutes: number[][] = [];
@@ -356,23 +358,6 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
             ctx.fillStyle = '#f2c94c';
             ctx.fill();
           }
-          // A battle is a red burst on the province being fought over.
-          for (const id of mapBattles) {
-            const at = toScreen(id, w, h);
-            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
-            const r = Math.max(9, Math.min(20, 9 * view.zoom));
-            ctx.beginPath();
-            for (let i = 0; i < 16; i++) {
-              const angle = (i / 16) * Math.PI * 2, radius = i % 2 === 0 ? r : r * 0.55;
-              ctx.lineTo(at.x + Math.cos(angle) * radius, at.y - bhOffset + Math.sin(angle) * radius);
-            }
-            ctx.closePath();
-            ctx.fillStyle = 'rgba(214, 48, 38, 0.92)';
-            ctx.fill();
-            ctx.strokeStyle = '#1a0d0b';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-          }
           // The sea: the selected fleet's route, battles, and a counter for each country's ships in a zone.
           const seaScreen = (id: number, slot = 0) => {
             const sea = world.seas[id - 1];
@@ -580,6 +565,42 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
               ctx.stroke();
             }
           }
+          // A battle is a red burst on the province being fought over, drawn over the counters so it is never buried.
+          for (let k = 0; k < mapBattles.length; k++) {
+            const id = mapBattles[k]!;
+            const at = toScreen(id, w, h);
+            if (at.x < -30 || at.x > w + 30 || at.y < -30 || at.y > h + 30) continue;
+            const r = Math.max(9, Math.min(20, 9 * view.zoom));
+            const odds = mapOdds[k] ?? -1;
+            if (odds >= 0) {
+              // The player's own battle: a round plate, green while it goes well and red while it does not, with the odds on it.
+              const cy = at.y - bhOffset;
+              ctx.beginPath();
+              ctx.arc(at.x, cy, r + 2, 0, Math.PI * 2);
+              ctx.fillStyle = odds >= 50 ? 'rgba(52, 140, 72, 0.95)' : 'rgba(198, 48, 38, 0.95)';
+              ctx.fill();
+              ctx.strokeStyle = '#f4eede';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.fillStyle = '#fff';
+              ctx.font = `700 ${Math.round(r * 1.05)}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(String(odds), at.x, cy + 0.5);
+              continue;
+            }
+            ctx.beginPath();
+            for (let i = 0; i < 16; i++) {
+              const angle = (i / 16) * Math.PI * 2, radius = i % 2 === 0 ? r : r * 0.55;
+              ctx.lineTo(at.x + Math.cos(angle) * radius, at.y - bhOffset + Math.sin(angle) * radius);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(214, 48, 38, 0.92)';
+            ctx.fill();
+            ctx.strokeStyle = '#1a0d0b';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
           // Offensive arrows over the counters, so they read clearly.
           drawPlans(ctx, w, h, true);
         };
@@ -691,7 +712,7 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
           setPeople: (v) => { renderer.setPeople(v); dirty = true; },
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
-          setUnits: (u, r, b) => { mapUnits = u; mapRoute = r; mapBattles = b; dirty = true; },
+          setUnits: (u, r, b, o) => { mapUnits = u; mapRoute = r; mapBattles = b; mapOdds = o ?? []; dirty = true; },
           setBases: (b) => { mapBases = b; dirty = true; },
           setPlans: (p, m) => { mapPlans = p; mapMarks = m; dirty = true; },
           setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; dirty = true; },
@@ -746,8 +767,8 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
   useEffect(() => api.current?.setPeople(people), [peopleKey, status]);
   const supplyKey = supply.map((c) => c.join('.')).join(',');
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
-  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}${u.hidden ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',');
-  useEffect(() => api.current?.setUnits(units, route, battles), [unitsKey, status]);
+  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}${u.hidden ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',') + '|' + (battleOdds ?? []).join(',');
+  useEffect(() => api.current?.setUnits(units, route, battles, battleOdds), [unitsKey, status]);
   const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}${b.hidden ? 1 : 0}`).join(',');
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
   const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}${f.hidden ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
