@@ -13,7 +13,8 @@ import {
   type GameState,
 } from '../src/sim';
 
-const rules = JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules;
+// The base arithmetic, without a country's peacetime slowdown (Germany has one from 1936).
+const rules = { ...(JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules), peaceSlowdown: {} };
 
 const newState = (): GameState =>
   createInitialState({

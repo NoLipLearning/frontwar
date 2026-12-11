@@ -38,6 +38,12 @@ export interface TradeRules {
   /** Each yard after the first on one ship does this much less of its work, in thousandths, never below `yardFloorMilli`. */
   yardFalloffMilli?: number;
   yardFloorMilli?: number;
+  /**
+   * Yards learn each kind of ship as Arsenals learn a product: a kind the country has never built starts
+   * at startMilli and moves gainMilli of the way to capMilli each day the yards work on it. Work is scaled
+   * so that at capMilli it is the full shipyardOutputDailyMilli. Absent: full output from the first day.
+   */
+  yardEfficiency?: { startMilli: number; capMilli: number; gainMilli: number };
   /** Work for each kind of ship, in thousandths. `convoy` is a merchant convoy. */
   ships: Record<string, { costMilli: number }>;
   /** Trade travels by convoy where there is no way overland (src/sim/shipping.ts). Absent = goods arrive at once. */
@@ -212,6 +218,13 @@ export function shipWorkDaily(rules: TradeRules, yards: number, industryMilli = 
   return Math.floor((Math.floor((yards * rules.shipyardOutputDailyMilli * yardEfficiencyMilli(rules, yards)) / MILLI) * industryMilli) / MILLI);
 }
 
+/** How well a country's yards build a kind of ship, in thousandths (see TradeRules.yardEfficiency). */
+export function yardEfficiency(state: GameState, rules: TradeRules, country: CountryId, kind: string): number {
+  const learning = rules.yardEfficiency;
+  if (!learning) return MILLI;
+  return state.countries[country]?.yardEfficiency?.[kind] ?? learning.startMilli;
+}
+
 /** Once a day: shipyards work on the ship queue, a few ships at a time, front first. */
 export function dailyShipyards(state: GameState, rules: EconomyRules, land?: LandData, ids: string[] = sortedIds(state.countries)): void {
   const trade = rules.trade;
@@ -232,11 +245,26 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
     queue.forEach((item, i) => { if (item.progressMilli >= cost(item.kind) && launch(state, land, id, item.kind)) done.add(i); });
     const building = queue.map((_, i) => i).filter((i) => !done.has(i) && queue[i]!.progressMilli < cost(queue[i]!.kind));
     const slots = yardSlots(trade, yards[id] ?? 0, building.length);
+    const learning = trade.yardEfficiency;
+    const worked = new Set<string>();
     slots.forEach((n, k) => {
       const i = building[k]!, item = queue[i]!;
-      item.progressMilli = Math.min(cost(item.kind), item.progressMilli + shipWorkDaily(trade, n, country.industryMilli ?? MILLI));
+      let work = shipWorkDaily(trade, n, country.industryMilli ?? MILLI);
+      if (learning && n > 0) {
+        work = Math.floor((work * yardEfficiency(state, trade, id, item.kind)) / learning.capMilli);
+        worked.add(item.kind);
+      }
+      item.progressMilli = Math.min(cost(item.kind), item.progressMilli + work);
       if (item.progressMilli >= cost(item.kind) && launch(state, land, id, item.kind)) done.add(i);
     });
+    // The yards get better at every kind they worked on today.
+    if (learning) {
+      for (const kind of [...worked].sort()) {
+        const now = yardEfficiency(state, trade, id, kind);
+        const gap = learning.capMilli - now;
+        (country.yardEfficiency ??= {})[kind] = gap > 0 ? now + Math.max(1, Math.floor((gap * learning.gainMilli) / MILLI)) : now;
+      }
+    }
     if (done.size > 0) country.shipQueue = queue.filter((_, i) => !done.has(i));
     if (country.shipQueue!.length === 0) delete country.shipQueue;
   }

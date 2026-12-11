@@ -52,6 +52,10 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (c.manpower < 0) alarm('negative-manpower', `${id} has ${c.manpower} men to call up`);
     for (const kind in c.stockpile) if (c.stockpile[kind]! < 0) alarm('negative-stockpile', `${id} has ${c.stockpile[kind]} ${kind}`);
     for (const kind in c.resourceStock) if (c.resourceStock[kind]! < 0) alarm('negative-resource', `${id} has ${c.resourceStock[kind]} ${kind}`);
+    for (const kind in c.yardEfficiency ?? {}) {
+      const e = c.yardEfficiency![kind]!;
+      if (e < 0 || e > MILLI || !rules.trade?.ships[kind]) alarm('bad-yard-efficiency', `${id} builds ${kind} at ${e} thousandths`);
+    }
     if (c.construction.length > rules.maxQueueLength) alarm('queue-too-long', `${id} has ${c.construction.length} building sites`);
     if (c.production.length > rules.maxProductionLines) alarm('too-many-lines', `${id} has ${c.production.length} production lines`);
     if (land && c.training.length > land.rules.training.maxQueue) alarm('queue-too-long', `${id} has ${c.training.length} formations in training`);
