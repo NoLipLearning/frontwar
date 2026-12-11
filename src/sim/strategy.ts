@@ -135,6 +135,11 @@ export interface OffensiveStyle {
   minManpowerMilli: number;
   /** Formations in one of its armies (at most the rules' cap): smaller armies share out between fronts more finely. */
   armyUnits: number;
+  /**
+   * Formations the main effort wants, against the enemy's there. While it has fewer, theatres
+   * that only hold send it what they have beyond their `holdMilli` share, a few a day.
+   */
+  mainWantMilli?: number;
 }
 
 /** The default strategy and each country's own (only what differs from the default). */

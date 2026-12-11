@@ -842,7 +842,11 @@
           "democratic": [
             "fascist"
           ]
-        }
+        },
+        "stayOutNote": "Democracies sent no formations to the wars of others in these years: France and Britain led the Non-Intervention Committee over Spain from August 1936, and the volunteers who fought for the Republic came as individuals in the International Brigades, organised by the Comintern (H. Thomas, The Spanish Civil War). Germany, Italy and the Soviet Union sent whole units.",
+        "stayOut": [
+          "democratic"
+        ]
       }
     },
     "exileShareMilli": 250

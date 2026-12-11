@@ -331,7 +331,8 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
     let kept = 0;
     for (; kept < blocks.length && budget > 0; kept++) {
       const p = blocks[kept]!;
-      const n = Math.min(need.get(p)!, budget);
+      // No more than fit without crowding: past that each one weakens the rest.
+      const n = Math.min(need.get(p)!, budget, land.rules.combat.stacking?.freeFormations ?? budget);
       need.set(p, n);
       budget -= n;
     }
@@ -691,6 +692,8 @@ export function musterPoint(state: GameState, land: LandData, country: CountryId
   return behind || border || own.capital;
 }
 
+/** Formations the theatres that only hold send the main effort in a day, when it is short. */
+const MAIN_MOVES_A_DAY = 6;
 /** Fast formations an army that only holds gives back to the main effort in a day. */
 const FAST_SWAPS_A_DAY = 3;
 
@@ -1482,10 +1485,37 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const since = state.diplomacy?.warSince ?? {};
   const began = (t: Theatre) => Math.min(...t.enemies.map((e) => since[e < country ? `${e}|${country}` : `${country}|${e}`] ?? 0));
   const ownStrength = round.unitsOf.get(country)?.length ?? 0;
-  const worthy = list.filter((t) => t.strength * 10 >= ownStrength);
-  let main = worthy.length > 0 ? worthy[0]! : list[0]!;
-  for (const t of worthy) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
-  if (worthy.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
+  // A theatre its formations cannot walk to (a beachhead across the sea) is never the main effort
+  // while one they can walk to is left: walking from the capital over ground it holds.
+  const walk = new Set<ProvinceId>();
+  const start = state.countries[country]?.capital ?? 0;
+  if (start !== 0 && held[start] === country) {
+    const queue = [start];
+    walk.add(start);
+    for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) if (!walk.has(n) && held[n] === country) { walk.add(n); queue.push(n); }
+  }
+  const walkable = list.filter((t) => t.contacts.some((c) => walk.has(c.own)));
+  // Worth the name: at least a tenth of this country's strength stands near the border there (a
+  // handful of colonial troops holding a corner, or a beachhead, is not a main effort).
+  const near = (t: Theatre) => {
+    const enemies = new Set(t.enemies);
+    const seen = new Set<ProvinceId>();
+    let count = 0;
+    for (const c of t.contacts) for (const p of [c.foe, ...land.neighbours[c.foe]!]) {
+      if (seen.has(p)) continue;
+      seen.add(p);
+      for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) count++;
+    }
+    return count;
+  };
+  const worthy = (walkable.length > 0 ? walkable : list).filter((t) => t.strength * 10 >= ownStrength && near(t) * 10 >= ownStrength);
+  // Enemies its strategy names as foes (a negative attitude) come first: Germany takes Poland,
+  // then France, before it turns on Romania for keeping a promise to Poland.
+  const foe = (t: Theatre) => t.enemies.some((e) => (strategy?.attitudes?.[e] ?? 0) < 0);
+  const chosen = worthy.some(foe) ? worthy.filter(foe) : worthy;
+  let main = chosen.length > 0 ? chosen[0]! : list[0]!;
+  for (const t of chosen) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
+  if (chosen.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
   for (const t of list) {
     if (t === main) continue;
     const hold = Math.ceil((t.strength * style.holdMilli) / (MILLI * size));
@@ -1556,6 +1586,36 @@ export function planOperations(state: GameState, land: LandData, country: Countr
         commands.push({ type: 'army.release', country, units: fast.slice(0, n) });
         if (swap.length > 0) commands.push({ type: 'army.release', country, units: swap.map((s) => s.u) });
       }
+    }
+  }
+  // The main effort short of formations takes them from theatres that only hold, beyond what
+  // they need to hold (HoI4's fronts ask for a least, a wanted and a most; this is the wanted).
+  if (list.length > 1 && main.armies.length > 0 && style.mainWantMilli) {
+    const units = (t: Theatre) => t.armies.reduce((n, a) => n + a.units.length, 0);
+    let wanted = Math.min(MAIN_MOVES_A_DAY, Math.ceil((main.strength * style.mainWantMilli) / MILLI) - units(main));
+    const moved = new Set(commands.flatMap((c) => (c.type === 'army.release' ? c.units : [])));
+    const room = new Map(main.armies.map((a) => [a.id, size - a.units.length]));
+    const sent = new Map<string, UnitId[]>();
+    for (const t of list) {
+      if (t === main || wanted <= 0) continue;
+      let spare = units(t) - Math.ceil((t.strength * style.holdMilli) / MILLI);
+      for (const army of [...t.armies].sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))) {
+        for (const u of army.units) {
+          if (spare <= 0 || wanted <= 0) break;
+          if (moved.has(u) || isFast(state, land, u)) continue;
+          const to = main.armies.find((a) => room.get(a.id)! > 0);
+          if (!to) { wanted = 0; break; }
+          room.set(to.id, room.get(to.id)! - 1);
+          sent.set(to.id, [...(sent.get(to.id) ?? []), u]);
+          moved.add(u);
+          spare--;
+          wanted--;
+        }
+      }
+    }
+    for (const a of main.armies) {
+      const give = sent.get(a.id);
+      if (give) commands.push({ type: 'army.assign', country, army: a.id, units: give });
     }
   }
   for (const t of list) {

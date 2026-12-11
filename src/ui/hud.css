@@ -46,13 +46,23 @@
 .research-overlay { padding-top: calc(var(--topbar-h, 96px) + 10px); }
 
 /* Left: the open screen, and beside it what is picked on the map. */
-.dock { position: absolute; left: 8px; top: 8px; bottom: 8px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 4; max-width: calc(100% - 16px); }
+.dock { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 4; max-width: calc(100% - 16px); }
 .content { --dock-w: 27rem; --inspect-w: 21rem; }
-.dock-screen { width: var(--dock-w); max-width: 100%; max-height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.dock-screen > .panel { overflow-y: auto; scrollbar-width: thin; max-height: 100%; }
+.dock-screen { width: var(--dock-w); max-width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.dock-screen > .panel { overflow-y: auto; scrollbar-width: thin; height: 100%; margin: 0; border-radius: 0; border: 0; border-right: 2px solid #8c7136; padding: 0 12px 14px; background: #12161b; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45); }
+.dock-inspect { margin: 8px 0; }
 .dock-inspect { width: var(--inspect-w); max-width: 100%; max-height: 100%; align-self: flex-end; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; pointer-events: none; }
-.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.screen-head h1 { font-size: 1.35rem; margin: 0; }
+/* The top of a screen: a banner with the screen's picture, name and key, then its tabs. It stays put while the screen scrolls. */
+.screen-top { position: sticky; top: 0; z-index: 5; margin: 0 -12px 10px; background: #12161b; }
+.screen-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: linear-gradient(180deg, #2a323b 0%, #171c22 100%); border-bottom: 2px solid var(--accent); }
+.screen-head-icon { flex: none; width: 3rem; height: 3rem; display: grid; place-items: center; }
+.screen-head-icon:empty { display: none; }
+.screen-head-icon .skin-icon { width: 100%; height: 100%; object-fit: contain; }
+.screen-head-title { flex: 1 1 auto; min-width: 0; }
+.screen-head h1 { font-size: 1.45rem; margin: 0; line-height: 1.15; }
+.screen-head small { display: block; color: var(--muted); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen-head .hud-key { position: static; flex: none; }
+.screen-top .tabs { margin: 0; padding: 6px 6px 0; border-bottom: 1px solid var(--line); background: #0e1114; }
 .close-x { width: 1.9rem; height: 1.9rem; padding: 0; flex: none; line-height: 1; }
 .dock .tabs button { flex: 1 1 0; }
 .state-card .sub { margin: 2px 0 8px; }
@@ -65,7 +75,7 @@
 .more summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 
 /* Right: the outliner. */
-.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - 15rem); font-size: 0.9rem; z-index: 3; }
+.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - 20rem); font-size: 0.9rem; z-index: 3; }
 .outliner ul { padding-left: 0; }
 .outliner li { padding: 3px 6px; border-left: 3px solid var(--line); margin: 3px 0; background: rgba(14, 17, 20, 0.5); }
 .outliner-army { border-left-color: var(--accent) !important; }
@@ -112,6 +122,7 @@
 }
 
 html[data-skin]:not([data-skin='plain']) {
+  .dock-screen > .panel { border: 0; border-right: 2px solid #8c7136; border-image: none; padding: 0 12px 14px; background: #12161b; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45); }
   .topbar { flex-wrap: nowrap; gap: 10px; padding: 2px 0 0; align-items: stretch; }
   .flag { border: 2px solid #8c7136; border-image: none; border-radius: 0; background: #0e1114; padding: 3px; width: 8rem; height: 5.4rem; }
   .flag:hover:not(:disabled) { border-color: var(--accent); border-image: none; background: #0e1114; }
@@ -126,6 +137,7 @@ html[data-skin]:not([data-skin='plain']) {
     display: block; position: absolute; right: -3px; bottom: -4px; font: 700 0.65rem var(--font-ui); line-height: 1.2;
     background: var(--bg); border: 1px solid #8c7136; color: #f0cf86; border-radius: 3px; padding: 0 3px;
   }
+  .screen-head .hud-key { position: static; font-size: 0.8rem; padding: 1px 6px; }
   .hud-alert { border: 1px solid var(--accent); border-image: none; border-radius: 4px; background: #4a3d18; padding: 0; width: 2.5rem; height: 2.5rem; }
   .hud-alert.urgent { border-color: var(--bad); background: #5a241d; }
   .hud-alert:hover:not(:disabled) { border-image: none; filter: brightness(1.25); }

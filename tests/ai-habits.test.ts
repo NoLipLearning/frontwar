@@ -6,6 +6,7 @@ import {
   aiLuck,
   aiRound,
   applyCommand,
+  estimatePower,
   planBorderWatchOrders,
   planConstructionOrders,
   planCounterIntelOrders,
@@ -159,5 +160,16 @@ describe('the computer opponent habits', () => {
     expect(state.handicaps?.['DEU']?.modifiers).toEqual(RULES.difficulty!.computer!['hard']);
     expect(RULES.difficulty!.computer!['hard']!.productionOutputMilli).toBeGreaterThan(0);
     expect(session.issue({ type: 'game.setDifficulty', country: 'DEU', level: 'nonsense', computer: true }).ok).toBe(false);
+  });
+  it('weighs a crowd of defenders and an attack from several sides as the battle does', () => {
+    const state = newGameState(scenario, 1);
+    const base = Object.values(state.units).find((u) => u.owner === 'DEU' && u.formation === 'infantry')!;
+    const plains = Object.keys(land.terrain).map(Number).find((p) => land.terrain[p] === 'plains')!;
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...base, id: `T${i}`, province: plains }));
+    const none = new Map();
+    // Twenty men's worth crowded into one province defend worse than the few that fit, uncrowded.
+    expect(estimatePower(state, land, many(20), plains, false, none)).toBeLessThan(estimatePower(state, land, many(6), plains, false, none));
+    // Twelve attacking from three sides bring more to bear than from one.
+    expect(estimatePower(state, land, many(12), plains, true, none, 3)).toBeGreaterThan(estimatePower(state, land, many(12), plains, true, none, 1));
   });
 });

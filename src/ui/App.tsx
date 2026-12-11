@@ -20,6 +20,8 @@ import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCRE
 import { StatePeople } from './StatePeople';
 import { sound } from './audio/sound';
 import { ResearchScreen } from './ResearchScreen';
+import { HoverCards } from './HoverCard';
+import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
@@ -65,6 +67,7 @@ export function App() {
   const [localPlayer, setLocalPlayer] = useState('DEU');
   /** The screen open on the left ('' for none): one at a time, as the row of screen buttons picks. */
   const [screen, setScreen] = useState<Screen>('');
+  const [buildTool, setBuildTool] = useState<Building | ''>('');
   const mpOpen = screen === 'mp';
   const zoom = useRef<((factor: number) => void) | null>(null);
   const [started, setStarted] = useState(false);
@@ -165,6 +168,7 @@ export function App() {
         setUnitId('');
         setFleetId('');
         setDraw('none');
+        setBuildTool('');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -186,7 +190,7 @@ export function App() {
     else if (id === 'agenda') setAgendaOpen(true);
     else if (id === 'event') setDecisionsOpen(true);
     else if (id === 'supply') setMode('supply');
-    else setScreen(({ conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
+    else setScreen(({ conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   const flash = (text: string) => {
@@ -371,6 +375,16 @@ export function App() {
   }
   const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
   const battles = game.land ? currentBattles(game.state, game.land) : [];
+  // How each battle goes for the player: their side's share of the organisation left on the field.
+  const battleOdds = battles.map((b) => {
+    const left = (ids: string[]) => ids.reduce((n, id) => n + (game.state.units[id]?.organisationMilli ?? 0), 0);
+    const mineAttack = b.attackers.engaged.some((id) => game.state.units[id]?.owner === player);
+    const mineDefend = b.defenders.engaged.some((id) => game.state.units[id]?.owner === player);
+    if (!mineAttack && !mineDefend) return -1;
+    const a = left([...b.attackers.engaged, ...b.attackers.reserve]), d = left([...b.defenders.engaged, ...b.defenders.reserve]);
+    const share = a + d > 0 ? Math.round(((mineAttack ? a : d) * 100) / (a + d)) : 50;
+    return Math.max(0, Math.min(99, share));
+  });
   const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
     ?? battles.find((b) => b.province === selected);
   // A rumble of guns when a new battle starts somewhere the player is fighting.
@@ -418,6 +432,14 @@ export function App() {
         flash(r.ok ? t('ops.arrowSet') : r.reason);
         setDraw('none');
       }
+      return;
+    }
+    // Construction's build tool: every click on the map queues the picked building in that state.
+    if (buildTool && screen === 'construction' && game.land && id > 0) {
+      const target = game.land.state[id]!;
+      const r = game.issue({ type: 'construction.add', country: player, state: target, building: buildTool });
+      sound.play(r.ok ? 'build' : 'error');
+      flash(r.ok ? t('construct.queued', { building: t(`building.${buildTool}`), state: stateName(target) }) : r.reason);
       return;
     }
     setSelected(id);
@@ -656,7 +678,7 @@ export function App() {
       )}
       <main className="content">
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} battleOdds={battleOdds} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {agendaOpen && game.ready && game.state.countries[player] && RULES.agendas && (
           <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} onClose={() => setAgendaOpen(false)} onNotice={flash} />
@@ -670,7 +692,7 @@ export function App() {
               ) : !game.ready || !game.state.countries[player] ? null : screen === 'war' ? (
                 game.land && <WarRoomPanel head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
               ) : (
-            <EconomyPanel tab={screen as EconomyTab} head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''}
+            <EconomyPanel tab={screen as EconomyTab} head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={(id) => { const c = loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour; return c ? `rgb(${c.join(',')})` : undefined; }}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}
@@ -908,6 +930,7 @@ export function App() {
         )}
 
         <div className="map-dock">
+          <Messages state={game.state} player={player} ready={game.ready} />
         {mode === 'terrain' && (
           <div className="legend panel">
             {TERRAINS.map((terrain) => (
@@ -993,6 +1016,7 @@ export function App() {
             search={game.ready && game.state.countries[player] && <SearchBox state={game.state} land={game.land} player={player} research={RESEARCH_RULES} states={loaded?.world.states ?? []} onHit={onSearch} />} />
         </div>
       </main>
+      <HoverCards />
       {researchOpen && (
         <ResearchScreen
           state={game.state}

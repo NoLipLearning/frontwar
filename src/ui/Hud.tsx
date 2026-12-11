@@ -71,12 +71,18 @@ export function ScreenButtons({ open, onPress, count }: { open: (b: ScreenButton
 
 /** The top of a screen on the left: its name, a close button and, where its button holds more than one screen, tabs. */
 export function ScreenHead({ screen, onScreen }: { screen: Screen; onScreen: (screen: Screen) => void }) {
+  const keys = useSettings().keys;
   const button = buttonOf(screen);
   const tabs = button && button.screens.length > 1 ? button.screens : [];
   return (
-    <>
+    <div className="screen-top">
       <div className="screen-head">
-        <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
+        {button && <span className="screen-head-icon" aria-hidden="true"><SkinIcon name={button.icon} /></span>}
+        <div className="screen-head-title">
+          <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
+          {button && <small>{wt(`hud.screen.${button.id}.why`)}</small>}
+        </div>
+        {button && <kbd className="hud-key" aria-hidden="true">{keyLabel(keys[button.key])}</kbd>}
         <CloseButton onClose={() => onScreen('')} />
       </div>
       {tabs.length > 0 && (
@@ -86,7 +92,7 @@ export function ScreenHead({ screen, onScreen }: { screen: Screen; onScreen: (sc
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -138,9 +144,9 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
 }
 
 /** Alerts that mean harm now; the others are reminders. */
-const URGENT = new Set(['event', 'conference', 'supply', 'invaded', 'manpower', 'oil', 'rising', 'garrison']);
+const URGENT = new Set(['event', 'conference', 'supply', 'invaded', 'manpower', 'oil', 'rising', 'garrison', 'offers', 'battles']);
 /** The picture on an alert, from the game's own icons. */
-const ALERT_ICON: Record<string, string> = { research: 'research', workshops: 'workshop', arsenals: 'arsenal', manpower: 'manpower', oil: 'oil', agenda: 'mandate', garrison: 'fort', supply: 'infrastructure', loose: 'manpower', warGoal: 'mandate' };
+const ALERT_ICON: Record<string, string> = { research: 'research', workshops: 'workshop', arsenals: 'arsenal', manpower: 'manpower', oil: 'oil', agenda: 'mandate', garrison: 'fort', supply: 'infrastructure', loose: 'manpower', warGoal: 'mandate', idleArsenals: 'arsenal', equipment: 'steel', battles: 'fort', offers: 'mandate' };
 
 /** One small square per thing that needs the player, in the middle of the top bar. A click goes to where it is fixed. */
 export function AlertRow({ alerts, onAlert }: { alerts: Alert[]; onAlert: (id: string) => void }) {

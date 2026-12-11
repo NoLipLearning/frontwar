@@ -1,6 +1,6 @@
 import type { Terrain } from './world';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { atWar, canEnter, findPath, setMarching, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, findPath, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import type { CommandRules } from './wartime';
@@ -524,7 +524,18 @@ export function runOperations(state: GameState, land: LandData): void {
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
       // No more go at one province than fight there at full strength: the rest crowd in for nothing.
-      const crowd = land.rules.combat.stacking?.freeFormations ?? Number.MAX_SAFE_INTEGER;
+      // Attackers from several sides fight on a wider front (flanking), so more of them fit; more
+      // than the free number go only against a crowd of defenders (a surrounded city), where fewer
+      // would not be enough.
+      const free = land.rules.combat.stacking?.freeFormations ?? Number.MAX_SAFE_INTEGER;
+      const flank = land.rules.combat.flanking;
+      const sides = new Map<ProvinceId, number>();
+      for (const c of picture.contacts) sides.set(c.foe, (sides.get(c.foe) ?? 0) + 1);
+      const crowdAt = (p: ProvinceId) => {
+        if (!flank || free === Number.MAX_SAFE_INTEGER || defendersAt(p).length <= free) return free;
+        const extra = Math.min(flank.maxExtraProvinces, Math.max(0, (sides.get(p) ?? 1) - 1));
+        return free + Math.floor((free * flank.perProvinceMilli * extra) / MILLI);
+      };
       for (const u of units) {
         if (u.path.length > 0 || u.organisationMilli < rules.readyOrganisationMilli) continue;
         if (from && !from.has(u.province)) continue;
@@ -534,7 +545,7 @@ export function runOperations(state: GameState, land: LandData): void {
         for (const c of contactsAt.get(u.province) ?? []) {
           if (far(targetHops, c.foe) > far(targetHops, u.province) || !canEnter(state, land, u.owner, c.foe)) continue;
           const load = (plans.get(c.foe)?.length ?? 0) + (committed.get(c.foe) ?? 0);
-          if (load >= crowd) continue;
+          if (load >= crowdAt(c.foe)) continue;
           const key = army.style === 'spearhead'
             ? [far(targetHops, c.foe), defendersAt(c.foe).length, c.foe]
             : [defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];
@@ -551,7 +562,8 @@ export function runOperations(state: GameState, land: LandData): void {
         if (defenders.length > 0 && army.aggression !== 'bold') {
           // Weigh the odds as a commander would: the strength that fits on the ground, both sides.
           const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[m.path.length - 1] === target && m.path.length === 1);
-          const attack = estimatePower(state, land, [...onTheWay, ...group], target, true, armies);
+          const coming = [...onTheWay, ...group];
+          const attack = estimatePower(state, land, coming, target, true, armies, new Set(coming.map((m) => m.province)).size);
           const defence = estimatePower(state, land, defenders, target, false, armies);
           if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) continue;
         }
@@ -625,23 +637,29 @@ function growSector(state: GameState, land: LandData, army: ArmyState, cap: numb
 
 /**
  * A rough reckoning of the strength one side can bring to bear in a province: as many formations
- * as fit on the ground, strongest first, with the ground, the general and the plan. Supply, rivers
- * and aircraft are left out; the battle itself counts them.
+ * as fit on the ground, strongest first, with the ground, the general, the plan and crowding (too
+ * many formations in one place get in each other's way). Attackers coming from several provinces
+ * (`fromProvinces`) get the wider front the battle gives them. Supply, rivers and aircraft are left
+ * out; the battle itself counts them.
  */
-export function estimatePower(state: GameState, land: LandData, units: readonly UnitState[], province: ProvinceId, attacking: boolean, armies: Map<UnitId, ArmyState>): number {
+export function estimatePower(state: GameState, land: LandData, units: readonly UnitState[], province: ProvinceId, attacking: boolean, armies: Map<UnitId, ArmyState>, fromProvinces = 1): number {
   const rules = land.rules.operations!;
   const ground = land.terrainRules.terrain[land.terrain[province]!];
+  const flank = land.rules.combat.flanking;
+  const extra = attacking && flank ? Math.min(flank.maxExtraProvinces, Math.max(0, fromProvinces - 1)) : 0;
+  const width = ground.combatWidth + (flank ? Math.floor((ground.combatWidth * flank.perProvinceMilli * extra) / MILLI) : 0);
+  const crowding = stackingMilli(land.rules.combat, units.length);
   const each = units.map((u) => {
     const f = formationRule(state, land, u.formation);
     const own = land.terrainRules.unitTypes[f?.unitType ?? '']?.[land.terrain[province]!];
     const base = attacking ? f?.attack ?? 0 : f?.defence ?? 0;
     const terrain = attacking ? ground.attackMilli + (own?.attackMilli ?? 0) : ground.defenceMilli + (own?.defenceMilli ?? 0);
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrain) + armyBonusMilli(rules, armies.get(u.id), attacking) + experienceBonusMilli(land.rules.combat, u);
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrain + crowding) + armyBonusMilli(rules, armies.get(u.id), attacking) + experienceBonusMilli(land.rules.combat, u);
     return { width: f?.width ?? 0, power: Math.floor((Math.floor((base * u.strengthMilli) / MILLI) * modifier) / MILLI), id: u.id };
   }).sort((a, b) => b.power - a.power || (a.id < b.id ? -1 : 1));
   let used = 0, total = 0;
   for (const e of each) {
-    if (total > 0 && used + e.width > ground.combatWidth) break;
+    if (total > 0 && used + e.width > width) break;
     used += e.width;
     total += e.power;
   }

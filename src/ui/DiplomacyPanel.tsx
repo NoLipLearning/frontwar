@@ -1,10 +1,13 @@
 import { et, hasEventText } from './lang/events.en';
 import { locale } from './lang/language';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MILLI,
   alliesToCall,
   dateFromHour,
+  factoryTotals,
+  isAlive,
+  sortedIds,
   factionOf,
   guarantees,
   hasPact,
@@ -25,6 +28,7 @@ import {
 import { en, t, type TextKey } from './lang/en';
 import { IDEOLOGY_COLOURS, PopularityBar, ideologyName } from './PoliticsPanel';
 import { POLITICS_RULES, RULES } from './useGame';
+import { Portrait } from './Portrait';
 
 interface Props {
   state: GameState;
@@ -32,6 +36,8 @@ interface Props {
   issue: (command: Command) => CommandResult;
   /** The country that owns the province picked on the map, or ''. */
   target: string;
+  /** A country's map colour, for its flag. */
+  colourOf: (id: string) => string | undefined;
 }
 
 const num = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
@@ -59,12 +65,13 @@ export function relations(state: GameState, me: string, other: string): string[]
 export function newsLine(state: GameState, e: PoliticalEvent): string {
   const name = (id: string) => state.countries[id]?.name ?? id;
   const detail = e.kind === 'election' || e.kind === 'takeover' || e.kind === 'civilWar' || e.kind === 'civilWarEnded' ? ideologyName(e.detail).toLowerCase() : e.detail;
+  if (e.kind === 'access') return t(e.detail === 'on' ? 'news.access.on' : 'news.access.off', { a: name(e.a), b: name(e.b) });
   if (hasEventText(`news.${e.kind}`) && !(`news.${e.kind}` in en)) return et(`news.${e.kind}`, { a: name(e.a), b: name(e.b), detail });
   return t(`news.${e.kind}` as TextKey, { a: name(e.a), b: name(e.b), detail });
 }
 
 /** Alarm, the picked country and what can be done with it, the player's faction, offers and world news. */
-export function DiplomacyPanel({ state, player, issue, target }: Props) {
+export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props) {
   const [factionName, setFactionName] = useState('');
   const rules = POLITICS_RULES;
   const me = state.politics[player];
@@ -72,7 +79,18 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
   const name = (id: string) => state.countries[id]?.name ?? id;
   const check = (command: Command) => validateCommand(state, command, RULES);
   const act = (command: Command) => issue(command);
-  const other = target && target !== player ? target : '';
+  // The country in hand: one picked from the list here, else the one picked on the map.
+  const [picked, setPicked] = useState('');
+  const [find, setFind] = useState('');
+  useEffect(() => setPicked(''), [target]);
+  const chosen = picked || target;
+  const other = chosen && chosen !== player ? chosen : '';
+  const totals = useMemo(() => factoryTotals(state), [Math.floor(state.hour / 720)]);
+  const BAD = ['rel.war', 'rel.theyJustify', 'rel.theyHaveGoal'];
+  const countries = sortedIds(state.countries)
+    .filter((id) => id !== player && isAlive(state, id) && (state.countries[id]?.name ?? id).toLowerCase().includes(find.trim().toLowerCase()))
+    .map((id) => ({ id, rel: relations(state, player, id), size: totals[id] ?? 0 }))
+    .sort((a, b) => Number(b.rel.includes('rel.war')) - Number(a.rel.includes('rel.war')) || Number(b.rel.length > 0) - Number(a.rel.length > 0) || b.size - a.size || (a.id < b.id ? -1 : 1));
   const op = other ? state.politics[other] : undefined;
   const myFaction = factionOf(state, player);
   const theirFaction = other ? factionOf(state, other) : undefined;
@@ -102,21 +120,25 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
   return (
     <div data-testid="diplomacy">
       <h2>{t('diplomacy.target')}</h2>
-      {!target && <p className="muted">{t('diplomacy.pick')}</p>}
-      {target === player && <p className="muted">{t('diplomacy.you')}</p>}
+      {!chosen && <p className="muted">{t('diplomacy.pick')}</p>}
+      {chosen === player && <p className="muted">{t('diplomacy.you')}</p>}
       {op && (
         <div className="diplomacy-target">
-          <h3 data-testid="diplomacy-target">
-            <span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[op.ideology]?.join(',')})` }} /> {name(other)}
-          </h3>
-          <p className="muted">
-            {ideologyName(op.ideology)}
-            {op.headOfGovernment ? ` · ${op.headOfGovernment}` : ''}
-            {theirFaction ? ` · ${theirFaction.name}` : ''}
-          </p>
+          <div className="country-head">
+            <span className="country-flag" style={{ background: colourOf(other) }} aria-hidden="true" />
+            {op.headOfGovernment && <Portrait name={op.headOfGovernment} small />}
+            <div>
+              <h3 data-testid="diplomacy-target">{name(other)}</h3>
+              <p className="muted">
+                <span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[op.ideology]?.join(',')})` }} /> {ideologyName(op.ideology)}
+                {op.headOfGovernment ? ` · ${op.headOfGovernment}` : ''}
+                {theirFaction ? ` · ${theirFaction.name}` : ''}
+              </p>
+            </div>
+          </div>
           <PopularityBar popularity={op.popularity} />
-          <p data-testid="relations">
-            <strong>{t('diplomacy.relations')}:</strong> {rel.length === 0 ? t('diplomacy.none') : rel.map((k) => t(k as TextKey)).join(', ')}
+          <p className="chips" data-testid="relations" aria-label={t('diplomacy.relations')}>
+            {rel.length === 0 ? <span className="chip muted">{t('diplomacy.none')}</span> : rel.map((k) => <span key={k} className={`chip ${BAD.includes(k) ? 'bad' : 'good'}`}>{t(k as TextKey)}</span>)}
           </p>
           {justifying && (
             <p data-testid="justifying">
@@ -180,6 +202,24 @@ export function DiplomacyPanel({ state, player, issue, target }: Props) {
           </div>
         </div>
       )}
+
+      <h2>{t('diplomacy.countries')}</h2>
+      <input className="country-find" value={find} placeholder={t('diplomacy.find')} aria-label={t('diplomacy.find')} onChange={(e) => setFind(e.target.value)} />
+      <ul className="country-list" data-testid="country-list">
+        {countries.map((c) => {
+          const p = state.politics[c.id];
+          return (
+            <li key={c.id}>
+              <button className={c.id === other ? 'active' : ''} aria-pressed={c.id === other} onClick={() => setPicked(c.id)} title={t('diplomacy.rowWhy', { name: name(c.id), ideology: p ? ideologyName(p.ideology) : '', n: c.size })}>
+                <span className="country-flag" style={{ background: colourOf(c.id) }} aria-hidden="true" />
+                <span className="country-name">{name(c.id)}</span>
+                {c.rel.slice(0, 2).map((k) => <span key={k} className={`chip ${BAD.includes(k) ? 'bad' : 'good'}`}>{t(`${k}.short` as TextKey)}</span>)}
+                {p && <span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
 
       <h2>{t('diplomacy.myFaction')}</h2>
       {myFaction ? (
