@@ -3,7 +3,7 @@ import { HOURS_PER_DAY } from './calendar';
 import { afterBombing, materialNeeds, resourceLedger, resourceTotals, tonnesPerUnit, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
 import { warKey, type LandData } from './land';
-import { baseHolder, fleetFuel, fleetId, newFleet } from './navy';
+import { addShips, baseHolder, finishRefit, fleetFuel, fleetId, newFleet, shipFit } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
 import { planWay, type ShippingRules, type ShippingWay } from './shipping';
@@ -268,11 +268,12 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
       // Bombed shipyards work as bombed factories do (src/sim/air.ts).
       for (const s in state.states) { const r = state.states[s]!; if (r.shipyards) yards[r.owner] = (yards[r.owner] ?? 0) + afterBombing(r.shipyards, r.bombedMilli); }
     }
-    const cost = (kind: string) => trade.ships[kind]?.costMilli ?? 0;
+    // A refit's work was worked out when it was ordered; a ship's comes from its kind.
+    const cost = (item: { kind: string; costMilli?: number }) => item.costMilli ?? trade.ships[item.kind]?.costMilli ?? 0;
     const done = new Set<number>();
     // Ships finished but waiting for a naval base to go to try again; they do not hold a berth.
-    queue.forEach((item, i) => { if (item.progressMilli >= cost(item.kind) && launch(state, land, id, item.kind)) done.add(i); });
-    const building = queue.map((_, i) => i).filter((i) => !done.has(i) && queue[i]!.progressMilli < cost(queue[i]!.kind));
+    queue.forEach((item, i) => { if (item.progressMilli >= cost(item) && launch(state, land, id, item)) done.add(i); });
+    const building = queue.map((_, i) => i).filter((i) => !done.has(i) && queue[i]!.progressMilli < cost(queue[i]!));
     const slots = yardSlots(trade, yards[id] ?? 0, building.length);
     const learning = trade.yardEfficiency;
     const stability = stabilityEffect(state, rules.politics, id, 'outputMilli');
@@ -280,17 +281,18 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
     slots.forEach((n, k) => {
       const i = building[k]!, item = queue[i]!;
       let work = shipWorkDaily(trade, n, country.industryMilli ?? MILLI);
+      // Yards learn each kind of new ship; a refit is work on ships they know, done at full speed.
       // Unrest slows the yards as it slows the Arsenals; a settled country works them harder.
       if (stability) work = withBonus(work, stability);
       // Warships need their own materials; short of them the yards work at the share in store, front ship first.
       const materials = yardMaterialShare(state, trade, id, item.kind, n);
       if (materials < MILLI) work = Math.floor((work * materials) / MILLI);
-      if (learning && n > 0) {
+      if (learning && n > 0 && item.kind !== REFIT) {
         work = Math.floor((work * yardEfficiency(state, trade, id, item.kind)) / learning.capMilli);
         worked.add(item.kind);
       }
-      item.progressMilli = Math.min(cost(item.kind), item.progressMilli + work);
-      if (item.progressMilli >= cost(item.kind) && launch(state, land, id, item.kind)) done.add(i);
+      item.progressMilli = Math.min(cost(item), item.progressMilli + work);
+      if (item.progressMilli >= cost(item) && launch(state, land, id, item)) done.add(i);
     });
     // The yards get better at every kind they worked on today.
     if (learning) {
@@ -328,8 +330,18 @@ function yardMaterialShare(state: GameState, trade: TradeRules, country: Country
   return working;
 }
 
-/** Puts a finished ship to use. False if a warship has no naval base to go to yet. */
-function launch(state: GameState, land: LandData | undefined, country: CountryId, kind: string): boolean {
+/** The kind of a ship queue item that refits a fleet (`fleet` names it) rather than building a ship. */
+export const REFIT = 'refit';
+
+/** Puts a finished ship to use, or ends a refit. False if a warship has no naval base to go to yet. */
+function launch(state: GameState, land: LandData | undefined, country: CountryId, item: { kind: string; fleet?: string }): boolean {
+  const kind = item.kind;
+  if (kind === REFIT) {
+    // A fleet sunk or handed over while in the yards: the work is lost.
+    const fleet = item.fleet ? state.fleets[item.fleet] : undefined;
+    if (fleet && fleet.owner === country) finishRefit(state, fleet);
+    return true;
+  }
   if (kind === 'convoy') {
     state.countries[country]!.convoys += 1;
     return true;
@@ -337,8 +349,8 @@ function launch(state: GameState, land: LandData | undefined, country: CountryId
   if (!land) return false;
   for (const id of sortedIds(state.fleets)) {
     const fleet = state.fleets[id]!;
-    if (fleet.owner === country && fleet.sea === 0 && fleet.path.length === 0 && baseHolder(state, land.state, fleet.base) === country) {
-      fleet.ships[kind] = (fleet.ships[kind] ?? 0) + 1;
+    if (fleet.owner === country && fleet.sea === 0 && fleet.path.length === 0 && !fleet.refitting && baseHolder(state, land.state, fleet.base) === country) {
+      addShips(fleet, kind, 1, land.navy?.refit ? shipFit(state, country, kind) : undefined);
       return true;
     }
   }
@@ -348,6 +360,7 @@ function launch(state: GameState, land: LandData | undefined, country: CountryId
   state.nextFleetId += 1;
   const id = fleetId(state.nextFleetId);
   state.fleets[id] = newFleet(id, country, base, { [kind]: 1 });
+  if (land.navy?.refit) state.fleets[id]!.fitted = { [kind]: shipFit(state, country, kind) };
   return true;
 }
 

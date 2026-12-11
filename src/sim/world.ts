@@ -57,6 +57,8 @@ export interface WorldSea {
   /** A point on the zone's own water, for its marker. */
   x: number;
   y: number;
+  /** Latitude of the zone's middle, in hundredths of a degree, north positive (its weather follows it). Absent on old maps: 0. */
+  lat?: number;
   area: number;
   neighbours: SeaId[];
   /** Kilometres to the middle of each neighbour, in the same order as `neighbours`. */

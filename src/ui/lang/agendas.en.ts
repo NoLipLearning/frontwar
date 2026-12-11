@@ -96,6 +96,8 @@ export const agendaEn: Record<string, string> = {
   'equipment.motor_transport': 'motor vehicles',
   'equipment.light_tank': 'light tanks',
   'equipment.fighter': 'fighters',
+  'equipment.heavy_fighter': 'heavy fighters',
+  'equipment.jet_fighter': 'jet fighters',
   'equipment.close_support': 'close support aircraft',
   'equipment.bomber': 'bombers',
   'equipment.naval_bomber': 'naval bombers',

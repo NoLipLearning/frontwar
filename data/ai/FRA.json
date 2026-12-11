@@ -19,7 +19,9 @@
    "light_tank": 4,
    "medium_tank": 7,
    "heavy_tank": 1,
-   "fighter": 12
+   "fighter": 9,
+   "heavy_fighter": 2,
+   "jet_fighter": 1
   }
  },
  "ships": {

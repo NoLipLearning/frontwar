@@ -1,3 +1,4 @@
+import { formationRule } from './formations';
 import { HOURS_PER_DAY } from './calendar';
 import type { Command } from './commands';
 import { atWar, unitCount, type LandData } from './land';
@@ -120,7 +121,8 @@ export function troopsByState(state: GameState, land: LandData): Map<string, num
   for (const id in state.units) {
     const unit = state.units[id]!;
     const key = `${land.state[unit.province] ?? ''}|${unit.owner}`;
-    troops.set(key, (troops.get(key) ?? 0) + 1);
+    // Military police count for more in holding the people down.
+    troops.set(key, (troops.get(key) ?? 0) + 1 + Math.floor((formationRule(state, land, unit.formation)?.effects?.suppression ?? 0) / MILLI));
   }
   return troops;
 }

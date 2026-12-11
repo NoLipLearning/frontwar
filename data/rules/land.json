@@ -2,7 +2,7 @@
   "note": "Balance numbers for armies. Speeds are kilometres a day on good ground; terrain and rivers slow them (data/rules/terrain.json). Attack and defence are strength in battle. Width is how much of the front a formation takes up; a province's combat width (terrain.json) limits how many fight at once.",
   "maxUnitsPerCountry": 600,
   "maxPathLength": 300,
-  "formationsNote": "Formations (division designs) are built from battalions and support companies. A design's men, attack, defence, width, equipment and supply use are the sums of its parts; its speed is that of its slowest battalion (support companies keep up with any design); its organisation is the average of all its parts; its training time is the longest of its battalions. The 1936 armies of the great powers organised a division as three regiments of three infantry battalions with an artillery regiment and divisional engineer, reconnaissance and signals units; the standard designs follow that shape. Values are FrontWar's own. Hardness is the average of the battalions' hardness; piercing is 40% of the best battalion's plus 60% of the average; daily fuel is the sum.",
+  "formationsNote": "Formations (division designs) are built from battalions and support companies. A design's men, attack, defence, width, equipment and supply use are the sums of its parts; its speed is that of its slowest battalion (support companies keep up with any design); its organisation is the average of all its parts; its training time is the longest of its battalions. The 1936 armies of the great powers organised a division as three regiments of three infantry battalions with an artillery regiment and divisional engineer, reconnaissance and signals units; the standard designs follow that shape. Values are FrontWar's own. Hardness is the average of the battalions' hardness; piercing is 40% of the best battalion's plus 60% of the average; daily fuel is the sum. Breakthrough is the sum of the battalions' breakthrough; reliability is the average of the battalions' reliabilityMilli, plus any reliability its support companies add.",
   "battalions": {
     "infantry": {
       "unitType": "infantry",
@@ -19,7 +19,9 @@
         "infantry_kit": 100
       },
       "hardnessMilli": 0,
-      "piercingMilli": 150
+      "piercingMilli": 150,
+      "breakthrough": 1,
+      "reliabilityMilli": 900
     },
     "mountaineers": {
       "unitType": "mountain_infantry",
@@ -37,7 +39,9 @@
         "support_kit": 5
       },
       "hardnessMilli": 0,
-      "piercingMilli": 150
+      "piercingMilli": 150,
+      "breakthrough": 1,
+      "reliabilityMilli": 900
     },
     "cavalry": {
       "unitType": "cavalry",
@@ -54,7 +58,9 @@
         "infantry_kit": 90
       },
       "hardnessMilli": 0,
-      "piercingMilli": 100
+      "piercingMilli": 100,
+      "breakthrough": 2,
+      "reliabilityMilli": 900
     },
     "motorised": {
       "unitType": "motorised",
@@ -73,7 +79,9 @@
       },
       "hardnessMilli": 100,
       "piercingMilli": 150,
-      "fuelDailyTonnes": 6
+      "fuelDailyTonnes": 6,
+      "breakthrough": 3,
+      "reliabilityMilli": 850
     },
     "artillery": {
       "unitType": "",
@@ -91,7 +99,9 @@
         "infantry_kit": 20
       },
       "hardnessMilli": 0,
-      "piercingMilli": 250
+      "piercingMilli": 250,
+      "breakthrough": 1,
+      "reliabilityMilli": 900
     },
     "motorised_artillery": {
       "unitType": "",
@@ -111,7 +121,9 @@
       },
       "hardnessMilli": 100,
       "piercingMilli": 250,
-      "fuelDailyTonnes": 4
+      "fuelDailyTonnes": 4,
+      "breakthrough": 1,
+      "reliabilityMilli": 850
     },
     "light_armour": {
       "unitType": "armour",
@@ -130,7 +142,9 @@
       },
       "hardnessMilli": 800,
       "piercingMilli": 600,
-      "fuelDailyTonnes": 12
+      "fuelDailyTonnes": 12,
+      "breakthrough": 12,
+      "reliabilityMilli": 800
     },
     "anti_tank": {
       "unitType": "",
@@ -148,7 +162,9 @@
         "infantry_kit": 30
       },
       "hardnessMilli": 0,
-      "piercingMilli": 900
+      "piercingMilli": 900,
+      "breakthrough": 1,
+      "reliabilityMilli": 900
     },
     "paratroopers": {
       "unitType": "infantry",
@@ -165,7 +181,9 @@
         "infantry_kit": 90
       },
       "hardnessMilli": 0,
-      "piercingMilli": 150
+      "piercingMilli": 150,
+      "breakthrough": 2,
+      "reliabilityMilli": 900
     },
     "medium_armour": {
       "unitType": "armour",
@@ -184,7 +202,9 @@
       },
       "hardnessMilli": 900,
       "piercingMilli": 800,
-      "fuelDailyTonnes": 14
+      "fuelDailyTonnes": 14,
+      "breakthrough": 14,
+      "reliabilityMilli": 750
     },
     "heavy_armour": {
       "unitType": "armour",
@@ -203,7 +223,9 @@
       },
       "hardnessMilli": 950,
       "piercingMilli": 1000,
-      "fuelDailyTonnes": 18
+      "fuelDailyTonnes": 18,
+      "breakthrough": 12,
+      "reliabilityMilli": 650
     },
     "tank_destroyer": {
       "unitType": "",
@@ -224,7 +246,9 @@
       "hardnessMilli": 800,
       "piercingMilli": 1000,
       "fuelDailyTonnes": 10,
-      "requires": "tank_destroyers"
+      "requires": "tank_destroyers",
+      "breakthrough": 4,
+      "reliabilityMilli": 750
     },
     "self_propelled_artillery": {
       "unitType": "",
@@ -245,7 +269,9 @@
       "hardnessMilli": 800,
       "piercingMilli": 400,
       "fuelDailyTonnes": 8,
-      "requires": "self_propelled_guns"
+      "requires": "self_propelled_guns",
+      "breakthrough": 3,
+      "reliabilityMilli": 750
     },
     "marines": {
       "unitType": "marine",
@@ -263,7 +289,103 @@
         "support_kit": 5
       },
       "hardnessMilli": 0,
-      "piercingMilli": 150
+      "piercingMilli": 150,
+      "breakthrough": 1,
+      "reliabilityMilli": 900
+    },
+    "anti_air_guns": {
+      "unitType": "",
+      "men": 500,
+      "width": 1,
+      "attack": 3,
+      "hardAttack": 6,
+      "defence": 4,
+      "organisation": 20,
+      "speedKmPerDay": 30,
+      "supplyMilli": 90,
+      "trainingDays": 100,
+      "equipment": {
+        "artillery": 10,
+        "infantry_kit": 20
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 400,
+      "breakthrough": 1,
+      "reliabilityMilli": 850,
+      "effects": {
+        "antiAir": 350
+      }
+    },
+    "armoured_cars": {
+      "unitType": "motorised",
+      "men": 600,
+      "width": 1,
+      "attack": 6,
+      "hardAttack": 2,
+      "defence": 4,
+      "organisation": 40,
+      "speedKmPerDay": 110,
+      "supplyMilli": 100,
+      "trainingDays": 110,
+      "equipment": {
+        "motor_transport": 25,
+        "light_tank": 8,
+        "infantry_kit": 20
+      },
+      "hardnessMilli": 400,
+      "piercingMilli": 300,
+      "fuelDailyTonnes": 4,
+      "breakthrough": 4,
+      "reliabilityMilli": 850,
+      "requires": "armoured_cars"
+    },
+    "rocket_artillery": {
+      "unitType": "",
+      "men": 600,
+      "width": 1,
+      "attack": 14,
+      "hardAttack": 2,
+      "defence": 2,
+      "organisation": 15,
+      "speedKmPerDay": 30,
+      "supplyMilli": 110,
+      "trainingDays": 120,
+      "equipment": {
+        "artillery": 10,
+        "motor_transport": 6,
+        "infantry_kit": 15
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 200,
+      "breakthrough": 1,
+      "reliabilityMilli": 800,
+      "requires": "rocket_artillery"
+    },
+    "sp_anti_air": {
+      "unitType": "",
+      "men": 500,
+      "width": 1,
+      "attack": 4,
+      "hardAttack": 10,
+      "defence": 6,
+      "organisation": 20,
+      "speedKmPerDay": 90,
+      "supplyMilli": 140,
+      "trainingDays": 150,
+      "equipment": {
+        "medium_tank": 15,
+        "artillery": 8,
+        "infantry_kit": 10
+      },
+      "hardnessMilli": 850,
+      "piercingMilli": 500,
+      "fuelDailyTonnes": 8,
+      "breakthrough": 4,
+      "reliabilityMilli": 750,
+      "effects": {
+        "antiAir": 500
+      },
+      "requires": "mobile_anti_air"
     }
   },
   "support": {
@@ -390,7 +512,8 @@
       },
       "effects": {
         "capture": 100,
-        "attritionCut": 300
+        "attritionCut": 300,
+        "reliability": 100
       }
     },
     "field_hospital": {
@@ -412,6 +535,43 @@
         "casualtyCut": 250
       },
       "requires": "field_hospitals"
+    },
+    "support_anti_tank": {
+      "unitType": "",
+      "men": 200,
+      "width": 0,
+      "attack": 1,
+      "hardAttack": 8,
+      "defence": 2,
+      "organisation": 20,
+      "speedKmPerDay": 0,
+      "supplyMilli": 30,
+      "trainingDays": 0,
+      "equipment": {
+        "artillery": 4,
+        "infantry_kit": 5
+      },
+      "piercingMilli": 800,
+      "requires": "anti_tank_guns"
+    },
+    "military_police": {
+      "unitType": "",
+      "men": 300,
+      "width": 0,
+      "attack": 0,
+      "hardAttack": 0,
+      "defence": 1,
+      "organisation": 20,
+      "speedKmPerDay": 0,
+      "supplyMilli": 30,
+      "trainingDays": 0,
+      "equipment": {
+        "support_kit": 5,
+        "infantry_kit": 10
+      },
+      "effects": {
+        "suppression": 1000
+      }
     }
   },
   "unitTypePriority": [
@@ -625,7 +785,42 @@
     "capture": {
       "shareMilli": 20
     },
-    "captureNote": "Equipment capture: when a formation loses strength in battle, the leading country of the side it fights takes shareMilli (2%) of the equipment lost, plus any capture its own formations' maintenance companies add; a formation that surrenders with nowhere to fall back leaves that share of all it still had."
+    "captureNote": "Equipment capture: when a formation loses strength in battle, the leading country of the side it fights takes shareMilli (2%) of the equipment lost, plus any capture its own formations' maintenance companies add; a formation that surrenders with nowhere to fall back leaves that share of all it still had.",
+    "breakthroughNote": "Breakthrough: how well an attacking formation keeps its order under fire, from tanks above all. A side's breakthrough per width of front (the sum of its engaged formations' breakthrough, in thousandths per width) above referencePerWidthMilli cuts the organisation that side loses while attacking by perPointMilli thousandths per thousandth above it, up to maxCutMilli (25%). An infantry division (550 a width) gets nothing; a tank division (3,300 to 3,800) about a sixth. HoI4-style: armour that attacks keeps going where infantry would stall.",
+    "breakthrough": {
+      "referencePerWidthMilli": 600,
+      "perPointMilli": 60,
+      "maxCutMilli": 250
+    },
+    "nightNote": "Night: between startHour and endHour local time (worked out from the longitude of the battle's state, an hour for every 15 degrees) attackers fight attackMilli weaker (10%) and both sides' air support is cut by airMilli (half). Night-fighting research (land.night, in thousandths) takes that share off the attack penalty.",
+    "night": {
+      "startHour": 20,
+      "endHour": 6,
+      "attackMilli": -50,
+      "airMilli": -500
+    },
+    "shoreBombardmentNote": "Shore bombardment: warships at sea in the zone a coastal province looks out on fire for their side in a battle there, as long as their side holds at least as much ship power there as the enemy. Each ship adds its class's points (byClass; other classes otherPerAttackMilli of their attack, carriers and submarines none); each point cuts the other side's strength by perPointMilli thousandths, up to maxMilli (25%). Four battleships cut a defence by 16%. The battle panel shows it.",
+    "shoreBombardment": {
+      "byClass": {
+        "battleship": 20,
+        "heavy_cruiser": 8,
+        "light_cruiser": 4,
+        "destroyer": 1
+      },
+      "otherPerAttackMilli": 400,
+      "none": [
+        "carrier",
+        "submarine"
+      ],
+      "perPointMilli": 2,
+      "maxMilli": 250
+    },
+    "reliabilityNote": "Reliability: how much of a formation's equipment keeps working, 0 to 1000 (infantry 900, tanks 650 to 800). Below referenceMilli it makes weather and supply attrition worse: they grow by attritionScaleMilli thousandths for every thousandth below (a 750 heavy-tank unit takes 30% more). Vehicles (anything that burns fuel) also break down on the march at war: breakdownPerMilli thousandths of their unreliability a day (a 750 tank division loses 0.25% a day while moving). Maintenance companies add reliability.",
+    "reliability": {
+      "referenceMilli": 900,
+      "attritionScaleMilli": 2000,
+      "breakdownPerMilli": 10
+    }
   },
   "supply": {
     "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
@@ -647,7 +842,15 @@
     "convoysPerFormation": 2,
     "convoysPer1000Km": 1,
     "outOfFuelMilli": 500,
-    "wingFuelDailyTonnes": 20
+    "wingFuelDailyTonnes": 20,
+    "weatherAttritionNote": "Winter and mud: at war, a formation campaigning on ground its country does not own (far from barracks and depots, as in Russia in 1941 or Finland in 1939) and standing in snow loses snowDailyMilli (0.3%) of its strength a day and a vehicle formation in mud mudVehicleDailyMilli (0.2%), made worse by low reliability, cut by its kind (unitTypeCutMilli: mountain troops are equipped for cold), by winter-equipment research (land.winter) and by maintenance companies, and never below attritionFloorMilli. Mud and snow also slow marches and attacks (terrain.json).",
+    "weatherAttrition": {
+      "snowDailyMilli": 1,
+      "mudVehicleDailyMilli": 1,
+      "unitTypeCutMilli": {
+        "mountain_infantry": 500
+      }
+    }
   },
   "convoys": {
     "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",
@@ -798,7 +1001,12 @@
       3000,
       6000
     ],
-    "logisticsNote": "A general's logistics, 1 to 5, starts at 1 and rises as the army's formations spend days short of supply (logisticsDays: formation-days for levels 2, 3, 4 and 5). Each level above 1 cuts what the army's formations need from the supply line by logisticsCutMilli (5%), up to 20% at level 5."
+    "logisticsNote": "A general's logistics, 1 to 5, starts at 1 and rises as the army's formations spend days short of supply (logisticsDays: formation-days for levels 2, 3, 4 and 5). Each level above 1 cuts what the army's formations need from the supply line by logisticsCutMilli (5%), up to 20% at level 5.",
+    "fallbackNote": "Fallback line: provinces painted behind an army's front. A formation of the army whose organisation falls below wornBelowMilli (30%) leaves the front for the nearest province of the fallback line, rests and digs in there, and goes back to the front once its organisation is above returnAboveMilli (80%). The front thins while it rests, but the army does not bleed out formation by formation.",
+    "fallback": {
+      "wornBelowMilli": 300,
+      "returnAboveMilli": 800
+    }
   },
   "landings": {
     "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays (a month, as the great landings took). When they go in, your ships off the target must hold naval superiority: if the enemy has any warships there, yours must be at least navalSuperiorityMilli (1.5 times) of theirs, or the landing is beaten back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays, and need airSuperiorityMilli (half) of the air attack over the target both when ordered and when they jump; with no enemy aircraft flying there the sky is theirs. The target must be empty of enemies when they arrive. Troops landing from the sea arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level; paratroopers arrive with dropArriveOrgMilli.",
@@ -836,7 +1044,12 @@
     },
     "guardNote": "A landing needs an empty target, so the computer keeps one formation in each of its most industrial home ports: up to a fifth of its army and twelve ports. Guards stay out of its armies and are never sent on landings.",
     "marineArriveOrgMilli": 700,
-    "marinesNote": "Marines (formations led by marine battalions) come ashore from the sea with marineArriveOrgMilli (70%) organisation, before forts, where other troops arrive with arriveOrgMilli (30%)."
+    "marinesNote": "Marines (formations led by marine battalions) come ashore from the sea with marineArriveOrgMilli (70%) organisation, before forts, where other troops arrive with arriveOrgMilli (30%).",
+    "armyPlanNote": "An army's sea-landing plan: its formations march to the nearest port the country holds and each, once there, prepares a landing (convoysPerLanding convoys each). They go ashore together, seaPrepDays after the plan was drawn or minPrepDays after the last of them reached port, whichever is later, spread over the target and up to spreadProvinces coastal enemy provinces next to it on the same sea. When they are ashore the army takes the target's holder as its front.",
+    "armyPlan": {
+      "spreadProvinces": 3,
+      "minPrepDays": 7
+    }
   },
   "wartime": {
     "note": "Volunteers: a country at peace with at least minFormations formations may have one formation abroad for every ownPerVolunteer it has, maxFormations at most. Governments in exile: exileShareMilli of a fallen country's formations escape to the leader of its faction if that leader fights on. The computer (volunteers.ai) sends volunteers only at peace and with at least minFormations formations, to the side in someone else's war that scores at least minScoreMilli: the nearness of the two governments (the affinity table of the diplomacy rules), less its nearness to that side's nearest enemy, plus rivalMilli when the enemy is its rival, friendMilli when the side is a friend, and foeMilli when the enemy's ideology is one its own is set against (foes). At war it calls them home.",
@@ -870,5 +1083,41 @@
     "exileShareMilli": 250
   },
   "attackTypesNote": "Soft and hard attack. A battalion's attack is its soft attack, the fire it brings against men; hardAttack is the fire it brings against armour. In battle each formation's strength is weighed against how armoured the other side is (its average hardness): against a side of hardness h it fights at (1 - h) + h x hardAttack / attack of its strength, never more than its full strength. So infantry with no anti-tank guns fights an armoured division at about four fifths of its strength (light, medium and heavy tanks are 80, 90 and 95% armoured, as in the hardnessMilli of each battalion; a formation's hardness is the average over its battalions and support companies, so soft companies lower it), while anti-tank guns, tank destroyers and medium and heavy tanks keep theirs. On top of that, armour the enemy cannot pierce still cuts losses (combat.armourCutMilli).",
-  "supportEffectsNote": "What support companies do beyond their numbers, in thousandths, summed into the formation: antiAir cuts the air support the enemy gets against the formation's side (averaged over the side, 200 = a fifth) and softens being outflown; orgRecovery adds that share to the organisation it regains out of battle; digIn adds that share to how fast it digs in; capture adds that share of a beaten enemy's lost equipment to what the side takes; attritionCut cuts the strength it loses to short supply and harsh ground; casualtyCut cuts the strength (men and equipment) it loses in battle, though not its organisation."
+  "supportEffectsNote": "What support companies do beyond their numbers, in thousandths, summed into the formation: antiAir cuts the air support the enemy gets against the formation's side (averaged over the side, 200 = a fifth) and softens being outflown; orgRecovery adds that share to the organisation it regains out of battle; digIn adds that share to how fast it digs in; capture adds that share of a beaten enemy's lost equipment to what the side takes; attritionCut cuts the strength it loses to short supply and harsh ground; casualtyCut cuts the strength (men and equipment) it loses in battle, though not its organisation. reliability adds that many thousandths to the formation's reliability (see combat.reliability); suppression makes the formation count that many thousandths of a formation more when holding down resistance in an occupied state (military police). A support anti-tank company's piercing counts towards the formation's best piercing, so it raises the formation's piercing without being a battalion.",
+  "experiencePoolsNote": "Army, navy and air experience: three pools per country, in points (kept in thousandths), up to max. Each starts at start and grows by peaceDailyMilli a day (exercises and manoeuvres) and much faster in war: perFormationHourMilli for each formation-hour of land battle, perShipDayMilli for each ship in a fleet that fought at sea that day, perWingDayMilli for each air wing that fought in the air that day. Army experience pays for Formation designs (a new design costs designCreate, a change designPerPart for each battalion or company added or removed, at least designMinEdit). Any pool pays for doctrines: doctrine.cost points of the pool for the doctrine's group (doctrinePools) put doctrine.shareMilli (25%) of the doctrine's days into the slot working on it. The computer spends what it has beyond ai.keep on its doctrines.",
+  "experiencePools": {
+    "start": {
+      "army": 30,
+      "navy": 15,
+      "air": 15
+    },
+    "max": 500,
+    "peaceDailyMilli": {
+      "army": 50,
+      "navy": 30,
+      "air": 30
+    },
+    "perFormationHourMilli": 2,
+    "perShipDayMilli": 20,
+    "perWingDayMilli": 100,
+    "designCreate": 10,
+    "designPerPart": 1,
+    "designMinEdit": 2,
+    "doctrine": {
+      "cost": 30,
+      "shareMilli": 250
+    },
+    "doctrinePools": {
+      "land_doctrine": "army",
+      "naval_doctrine": "navy",
+      "air_doctrine": "air"
+    },
+    "ai": {
+      "keep": {
+        "army": 25,
+        "navy": 0,
+        "air": 0
+      }
+    }
+  }
 }

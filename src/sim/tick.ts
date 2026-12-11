@@ -4,13 +4,14 @@ import { applyCommand, compareScheduled, type ScheduledCommand } from './command
 import { dailyConstruction, dailyProduction, dailyResources, trimProductionLines, type EconomyRules } from './economy';
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
+import { dailyExperiencePools, dailyWarExperience } from './experience';
 import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
 import { dailyCivilWars } from './civilwar';
 import { dailyTraining } from './formations';
 import { homelandOf, isNewYear, yearlyPopulation, type PopulationRules } from './population';
-import { dailyCarrierAir, dailyRepair, dailySeaBattles, hourlySailing } from './navy';
+import { dailyCarrierAir, dailyFits, dailyRepair, dailySeaBattles, hourlySailing } from './navy';
 import { dailyAdmirals, dailyMines, dailyNavalMissions } from './missions';
 import { dailyPolitics, recruitableMilli } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
@@ -89,6 +90,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       if (shipsByConvoy(rules, land)) dailyShipping(state, rules, land, supply, ids);
       end('shipping');
       begin('sea battles');
+      dailyFits(state, land);
       const fought = dailySeaBattles(state, land);
       dailyRepair(state, land);
       dailyCarrierAir(state, land);
@@ -99,8 +101,12 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyNavalMissions(state, land, supply);
       end('naval missions');
       begin('air');
-      dailyAir(state, land);
+      const flown = dailyAir(state, land);
       end('air');
+      begin('experience');
+      dailyExperiencePools(state, land.rules.experiencePools);
+      dailyWarExperience(state, land.rules.experiencePools, fought, flown);
+      end('experience');
       begin('civil wars');
       dailyCivilWars(state, land);
       end('civil wars');
