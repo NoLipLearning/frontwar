@@ -317,6 +317,8 @@
     "orgRecoveryDailyMilli": 240,
     "minModifierMilli": 100,
     "armourCutMilli": 700,
+    "luckNote": "The fortunes of war: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
+    "luckMilli": 300,
     "fortDefencePerLevelMilli": 150,
     "antiAirPerLevelMilli": 120,
     "lowAirShareBelowMilli": 300,

@@ -220,13 +220,18 @@
     }
   },
   "lendLease": {
-    "note": "A country can give equipment from its store to a country that is at war, as long as the two are not at war with each other. It arrives at once. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked.",
+    "note": "A country can give equipment from its store to a country that is at war, as long as the two are not at war with each other. A shipment is a stream: it leaves the sender's store over stream.streamDays days and travels like trade (overland where it can, otherwise by sea in the sender's convoys, one convoy for every stream.itemsPerConvoyDaily items a day, a quarter more per 1,000 km). Raiders on the route sink convoys and the arms on board. The stream stops when the receiver makes peace or goes to war with the sender. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked.",
     "shipmentShareMilli": 100,
     "ai": {
       "minAlarmMilli": 400,
       "keep": 2000,
       "shareMilli": 200,
       "maxKinds": 3
+    },
+    "stream": {
+      "streamDays": 30,
+      "itemsPerConvoyDaily": 10,
+      "maxShipments": 24
     }
   },
   "treaty": {
