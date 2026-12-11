@@ -97,6 +97,20 @@ describe('the computer opponent attacks', () => {
     expect(shortOfMen(state, 'DEU', strategy)).toBe(false);
   });
 
+  it('draws a fallback line one province behind its front, and keeps it while the front holds', () => {
+    const { state, session, army } = offensiveReady();
+    const order = planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.fallback' && c.army === army.id);
+    expect(order).toBeDefined();
+    const line = (order as { provinces: number[] }).provinces;
+    expect(line.length).toBeGreaterThan(0);
+    for (const p of line) {
+      expect(state.control[p] ?? state.states[land.state[p]!]!.owner).toBe('DEU');
+      for (const n of land.neighbours[p]!) expect(state.control[n] ?? state.states[land.state[n]!]?.owner).toBe('DEU');
+    }
+    expect(session.issue(order!)).toEqual({ ok: true });
+    expect(planOperations(state, land, 'DEU', undefined, strategy).some((c) => c.type === 'army.fallback')).toBe(false);
+  });
+
   it('leaves a target alone for 30 days after an attack on it breaks down, and aims elsewhere meanwhile', () => {
     const { state, session, army } = offensiveReady();
     army.executing = true;

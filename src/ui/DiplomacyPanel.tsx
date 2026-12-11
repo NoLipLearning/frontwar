@@ -168,7 +168,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
                 command={{ type: 'diplomacy.declareWar', country: player, target: other }}
                 label={t('diplomacy.declare')}
                 why={(() => {
-                  const s = warSides(state, player, other);
+                  const s = warSides(state, player, other, rules);
                   const asked = [...s.called.attackers, ...s.called.defenders];
                   return t('diplomacy.sides', { ours: s.attackers.map(name).join(', '), theirs: s.defenders.map(name).join(', ') }) + (asked.length > 0 ? ' ' + t('diplomacy.sidesCalled', { called: asked.map(name).join(', ') }) : '');
                 })()}
