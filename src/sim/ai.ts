@@ -5,14 +5,14 @@ import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRul
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, supplyTable, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState } from './navy';
-import { enemyMines, freeAdmirals, landingZones, type NavalMission } from './missions';
+import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
-import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
+import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
-import { convoysInLandings, hasNavalSuperiority } from './landings';
+import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 import { intelCostMilli } from './intel';
 
@@ -1094,6 +1094,58 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   return commands;
 }
 
+/** Paratroopers the computer drops at once, at most. */
+const MAX_DROPS_AT_ONCE = 2;
+
+/**
+ * The computer's paratroopers, weekly in wartime: one standing ready in a state of its own with an
+ * airfield is dropped on an empty enemy province just behind the enemy's line, the one touching the
+ * most enemy-held provinces with enemy formations in them (to cut them off), lowest ID on a tie. It
+ * is taken out of its army first, or the army's plan would march it away while it waits to jump.
+ */
+export function planDropOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
+  const rules = land.rules.landings, ai = rules?.ai;
+  if (!rules || !ai || rules.paratroopers.length === 0) return [];
+  const round = roundFor(state, land, given);
+  const foes = enemiesOf(round, country);
+  if (foes.size === 0) return [];
+  const preparing = (state.landings ?? []).filter((l) => state.units[l.unit]?.owner === country && l.by === 'air');
+  let free = MAX_DROPS_AT_ONCE - preparing.length;
+  if (free <= 0) return [];
+  const busy = new Set((state.landings ?? []).map((l) => l.unit));
+  const chosen = new Set(preparing.map((l) => l.target));
+  const held = round.held;
+  const foesAt = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).some((id) => foes.has(state.units[id]?.owner ?? ''));
+  // Enemy provinces touching ours: the enemy's line. Behind it, the empty enemy provinces next to it.
+  const line = new Set<ProvinceId>();
+  for (const p of round.provincesOf.get(country) ?? []) for (const n of land.neighbours[p]!) if (foes.has(held[n]!)) line.add(n);
+  const behind: { p: ProvinceId; score: number }[] = [];
+  const seen = new Set<ProvinceId>();
+  for (const p of [...line].sort((a, b) => a - b)) for (const n of land.neighbours[p]!) {
+    if (seen.has(n) || line.has(n) || !foes.has(held[n]!) || foesAt(n)) continue;
+    seen.add(n);
+    let score = 0;
+    for (const m of land.neighbours[n]!) if (line.has(m) && foesAt(m)) score++;
+    if (score > 0) behind.push({ p: n, score });
+  }
+  if (behind.length === 0) return [];
+  behind.sort((a, b) => b.score - a.score || a.p - b.p);
+  const inArmy = ownArmyOf(state, country);
+  const commands: Command[] = [];
+  for (const u of ownUnits(state, round, country)) {
+    if (free <= 0) break;
+    if (!rules.paratroopers.includes(u.formation) || busy.has(u.id) || u.path.length > 0) continue;
+    if (u.organisationMilli < READY_ORGANISATION_MILLI || u.strengthMilli < ai.minStrengthMilli) continue;
+    const target = behind.find((b) => !chosen.has(b.p) && checkLanding(state, land, country, u.id, b.p, 'air') === null);
+    if (!target) continue;
+    if (inArmy.has(u.id)) commands.push({ type: 'army.release', country, units: [u.id] });
+    commands.push({ type: 'unit.land', country, unit: u.id, target: target.p, by: 'air' });
+    chosen.add(target.p);
+    free--;
+  }
+  return commands;
+}
+
 /**
  * The computer's peace offers, once a month. A war that has run for the rules' stalemate time
  * with neither side holding any of the other's land ends in a peace that changes nothing.
@@ -1182,7 +1234,12 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
       if (pick && area.length > 0) { commands.push({ type: 'fleet.mission', country, fleet: pick.id, mission: 'invasion', area }); covers.add(pick.id); }
     }
   }
-  const missionOrders = planFleetMissions(state, land, country, mine, enemies, strategy);
+  // Fleets lying idle in the same port join up, the weaker into the stronger: a squadron too small
+  // to put to sea on its own adds its guns to a fleet that can.
+  const merged = mergeIdleFleets(state, land, country, mine.filter((f) => !covers.has(f.id)));
+  commands.push(...merged);
+  const joining = new Set(merged.map((c) => (c.type === 'fleet.merge' ? c.fleet : '')));
+  const missionOrders = planFleetMissions(state, land, country, mine.filter((f) => !joining.has(f.id)), enemies, strategy);
   commands.push(...missionOrders);
   const ordered = new Set(missionOrders.map((c) => ('fleet' in c ? c.fleet : '')));
   for (const id of covers) ordered.add(id);
@@ -1213,7 +1270,7 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
   };
   for (const fleet of mine) {
     // Fleets on a mission are moved by the mission rule (src/sim/missions.ts).
-    if ((fleet.mission ?? 'none') !== 'none' || ordered.has(fleet.id)) continue;
+    if ((fleet.mission ?? 'none') !== 'none' || ordered.has(fleet.id) || joining.has(fleet.id)) continue;
     const attack = fleetAttack(rules, fleet, state);
     if (attack === 0 || land.seaOf[fleet.base] === 0) continue;
     // Too small to fight on its own (fewer than three warships by default): it stays in port.
@@ -1255,6 +1312,25 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     }
     const path = target ? findSeaPath(land, fleet.sea, target) : null;
     if (path && path.length > 0) commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path });
+  }
+  return commands;
+}
+
+/** At war, idle surface fleets in the same port join the strongest of them, one join a day per port. */
+function mergeIdleFleets(state: GameState, land: LandData, country: CountryId, mine: FleetState[]): Command[] {
+  const rules = land.navy!;
+  // Submarines keep their own fleets: they raid apart from the surface ships.
+  const idle = mine.filter((f) => f.sea === 0 && f.path.length === 0 && f.dockAt === 0 && (f.mission ?? 'none') === 'none' && !(f.ships.submarine ?? 0) && fleetAttack(rules, f, state) > 0);
+  const commands: Command[] = [];
+  const done = new Set<string>();
+  for (const fleet of idle) {
+    if (done.has(fleet.id)) continue;
+    const together = idle.filter((f) => !done.has(f.id) && samePlace(f, fleet));
+    if (together.length < 2) continue;
+    together.sort((a, b) => fleetAttack(rules, b, state) - fleetAttack(rules, a, state) || (a.id < b.id ? -1 : 1));
+    const into = together[0]!, weakest = together[together.length - 1]!;
+    commands.push({ type: 'fleet.merge', country, fleet: weakest.id, into: into.id });
+    for (const f of together) done.add(f.id);
   }
   return commands;
 }
@@ -2078,6 +2154,9 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     } else if (short || holding) commands.push({ type: 'army.execute', country, army: army.id, on: false });
     return;
   }
+  // A front that only holds is careful: its formations go in only at good odds.
+  const stance = (aggression: Aggression) => { if (army.aggression !== aggression) commands.push({ type: 'army.aggression', country, army: army.id, aggression }); };
+  if (short || holding) stance('careful');
   // Too few men left to replace losses, or a front that only holds: hold the line.
   if (short || holding || organisation < 700) return;
   // Wait for the plan to be built far enough (two-thirds by default), unless the odds are so
@@ -2121,6 +2200,10 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // taking Beijing.)
   const rushOdds = strategy?.habits?.rushOddsMilli ?? 0;
   const rush = rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds;
+  // An attacking army is balanced: its formations go in where they match what faces them. (Bold,
+  // going in everywhere whatever the odds, was tried for armies far stronger than their enemy and
+  // dropped: they bled on forts and rivers, Japan's army wasted away in China and Helsinki fell.)
+  stance('balanced');
   if ((planned || rush) && attack * MILLI >= defence * odds) commands.push({ type: 'army.execute', country, army: army.id, on: true });
 }
 
