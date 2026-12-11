@@ -2,10 +2,14 @@ import type { LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus } from './research';
 import { randomInt } from './rng';
+import { carrierAirMilli, damageFleet, fleetAntiAir, fleetSize, type FleetId } from './navy';
 
 export type WingId = string;
 export type PlaneId = string;
-export type Mission = 'rest' | 'superiority' | 'support' | 'bombing';
+export type Mission = 'rest' | 'superiority' | 'support' | 'bombing' | 'interception' | 'portStrike' | 'navalStrike';
+
+/** Missions that attack something on the ground or at sea, and so meet interceptors and anti-air. */
+export const isRaid = (mission: Mission) => mission === 'bombing' || mission === 'portStrike' || mission === 'navalStrike';
 
 export interface PlaneRule {
   /** Strength against other aircraft, per plane. */
@@ -16,6 +20,8 @@ export interface PlaneRule {
   rangeKm: number;
   /** Damage done to industry on a bombing mission, per plane. Absent means none. */
   bombing?: number;
+  /** Strike points against ships on a port or naval strike, per plane. Absent means none. */
+  naval?: number;
   /** Missions this type can fly, besides resting. */
   missions: Mission[];
 }
@@ -35,6 +41,20 @@ export interface AirRules {
     radarAttackPerLevelMilli?: number;
     supportMilliPer1000Points: number;
     maxSupportMilli: number;
+  };
+  /**
+   * Raids (bombing, port and naval strikes) against the defence. Interceptors are fighters that
+   * fly only against raids, and hit raiders harder; anti-air guns in a state shoot raiders down and
+   * spoil the bombing. Without this block interception and anti-air do nothing to raids.
+   */
+  raids?: {
+    /** Extra air attack interceptors have against raiders, in thousandths. */
+    interceptAttackMilli: number;
+    /** Raiding aircraft each level of a state's anti-air shoots down a day, per raiding wing. */
+    antiAirPlanesPerLevel: number;
+    /** Bomb damage each level of anti-air spoils, in thousandths, up to maxAntiAirCutMilli. */
+    antiAirCutPerLevelMilli: number;
+    maxAntiAirCutMilli: number;
   };
   /** Bombing of industry. Without this block bombing missions do nothing. */
   bombing?: {
@@ -198,15 +218,18 @@ export function wingsByTarget(state: GameState): Map<StateId, WingState[]> {
 }
 
 /** Aircraft, air attack and support points of some countries' wings. With `state`, research bonuses count. */
-export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>, state?: GameState): AirPresence {
+export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>, state?: GameState, raid = false): AirPresence {
   const total: AirPresence = { planes: 0, airAttack: 0, support: 0 };
   for (const wing of wings) {
     if (!owners.includes(wing.owner)) continue;
+    // Interceptors rise only against raids; over a land battle they are not in the sky.
+    if (wing.mission === 'interception' && !raid) continue;
     const rule = rules.planes[wing.type];
     if (!rule) continue;
     total.planes += wing.planes;
     const bonus = (value: 'airAttack' | 'support') => (state ? techBonus(state, wing.owner, `air.${wing.type}.${value}`) + techBonus(state, wing.owner, `air.all.${value}`) : 0);
-    total.airAttack += withBonus(wing.planes * rule.airAttack, bonus('airAttack'));
+    const attack = withBonus(wing.planes * rule.airAttack, bonus('airAttack'));
+    total.airAttack += wing.mission === 'interception' ? Math.floor((attack * (MILLI + (rules.raids?.interceptAttackMilli ?? 0))) / MILLI) : attack;
     if (wing.mission === 'support') total.support += withBonus(wing.planes * rule.support, bonus('support'));
   }
   return total;
@@ -245,6 +268,8 @@ export function airSupport(rules: AirRules, wings: ReadonlyArray<WingState> | un
 /** An air battle over one state, worked out fresh from the missions being flown. */
 export interface AirBattle {
   state: StateId;
+  /** Raiders are over the state, so interceptors fight too. */
+  raid?: boolean;
   sides: { country: CountryId; planes: number; airAttack: number; losses: number }[];
 }
 
@@ -258,23 +283,26 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
   if (state.wars.length === 0) return battles;
   const byTarget = wingsByTarget(state);
   for (const target of [...byTarget.keys()].sort()) {
-    const wings = byTarget.get(target)!;
+    const all = byTarget.get(target)!;
+    const raid = all.some((w) => isRaid(w.mission) && all.some((o) => o.mission === 'interception' && atWarWith(state, o.owner, w.owner)));
+    // Without raiders, interceptors stay on the ground.
+    const wings = raid ? all : all.filter((w) => w.mission !== 'interception');
     const owners = [...new Set(wings.map((w) => w.owner))].sort();
     if (owners.length < 2) continue;
     const sides: AirBattle['sides'] = [];
     for (const country of owners) {
       const enemies = owners.filter((o) => atWarWith(state, country, o));
       if (enemies.length === 0) continue;
-      const mine = presence(rules, wings, [country], state);
-      const theirs = presence(rules, wings, enemies, state);
+      const mine = presence(rules, wings, [country], state, raid);
+      const theirs = presence(rules, wings, enemies, state, raid);
       // Radar: the state's owner sees the raid coming, and its aircraft hit harder over it.
       const owner = state.states[target]?.owner ?? '';
       const radar = (state.states[target]?.radar ?? 0) * (rules.combat.radarAttackPerLevelMilli ?? 0);
-      if (radar > 0 && enemies.includes(owner)) theirs.airAttack += Math.floor((presence(rules, wings, [owner], state).airAttack * radar) / MILLI);
+      if (radar > 0 && enemies.includes(owner)) theirs.airAttack += Math.floor((presence(rules, wings, [owner], state, raid).airAttack * radar) / MILLI);
       const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000)));
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }
-    if (sides.some((s) => s.losses > 0)) battles.push({ state: target, sides });
+    if (sides.some((s) => s.losses > 0)) battles.push(raid ? { state: target, raid, sides } : { state: target, sides });
   }
   return battles;
 }
@@ -286,6 +314,8 @@ export interface BombingRaid {
   points: number;
   /** The share of the sky the bombers' side holds, in thousandths. */
   shareMilli: number;
+  /** Bomb damage the state's anti-air spoils, in thousandths. */
+  antiAirCutMilli: number;
   /** Damage added today, in thousandths of the state's industry, before the cap. */
   damageMilli: number;
 }
@@ -306,13 +336,112 @@ export function currentBombing(state: GameState, rules: AirRules, byTarget: Map<
     if (points === 0) continue;
     const friends = [...new Set(wings.map((w) => w.owner))].filter((o) => raiders.includes(o) || atWarWith(state, o, user));
     const defenders = [...new Set(wings.map((w) => w.owner))].filter((o) => !friends.includes(o) && raiders.some((r) => atWarWith(state, o, r)));
-    const mine = presence(rules, wings, friends, state).airAttack;
-    const theirs = presence(rules, wings, defenders, state).airAttack;
+    // Escorts fly with the bombers; interceptors and other fighters over the state defend it.
+    const mine = presence(rules, wings, friends, state, true).airAttack;
+    const theirs = presence(rules, wings, defenders, state, true).airAttack;
     const shareMilli = theirs === 0 ? MILLI : Math.floor((mine * MILLI) / (mine + theirs));
-    const damageMilli = Math.floor((Math.floor((points * shareMilli) / MILLI) * rules.bombing.damageMilliPer1000Points) / 1000);
-    raids.push({ state: target, points, shareMilli, damageMilli });
+    const antiAirCutMilli = rules.raids ? Math.min(rules.raids.maxAntiAirCutMilli, (region.antiAir ?? 0) * rules.raids.antiAirCutPerLevelMilli) : 0;
+    const through = Math.floor((Math.floor((points * shareMilli) / MILLI) * (MILLI - antiAirCutMilli)) / MILLI);
+    const damageMilli = Math.floor((through * rules.bombing.damageMilliPer1000Points) / 1000);
+    raids.push({ state: target, points, shareMilli, antiAirCutMilli, damageMilli });
   }
   return raids;
+}
+
+/** A port or naval strike being flown today, with its causes. */
+export interface ShipStrike {
+  state: StateId;
+  kind: 'portStrike' | 'navalStrike';
+  country: CountryId;
+  /** Strike points flown. */
+  points: number;
+  /** The strikers' share of the sky over the target, counting enemy carrier fighters, in thousandths. */
+  shareMilli: number;
+  /** Anti-air of the ships struck, and of the state's guns in port. */
+  antiAir: number;
+  /** Part of the strike the anti-air spoils, in thousandths. */
+  spoilMilli: number;
+  /** Damage dealt to the ships today. */
+  hits: number;
+  /** The fleets in reach, in ID order. */
+  fleets: FleetId[];
+}
+
+/**
+ * Every port and naval strike being flown today, by target state and then by country. A port strike
+ * hits enemy fleets lying at a naval base in the state; a naval strike hits enemy fleets at sea in
+ * the waters off its coast.
+ */
+export function currentStrikes(state: GameState, land: LandData, byTarget: Map<StateId, WingState[]> = wingsByTarget(state)): ShipStrike[] {
+  const rules = land.air, navy = land.navy, strike = navy?.airStrike;
+  const out: ShipStrike[] = [];
+  if (!rules || !navy || !strike || state.wars.length === 0) return out;
+  let fleets: string[] | undefined;
+  for (const target of [...byTarget.keys()].sort()) {
+    const wings = byTarget.get(target)!;
+    for (const kind of ['portStrike', 'navalStrike'] as const) {
+      const strikers = [...new Set(wings.filter((w) => w.mission === kind).map((w) => w.owner))].sort();
+      if (strikers.length === 0) continue;
+      const seas = kind === 'navalStrike' ? land.stateSeas[target] ?? [] : [];
+      for (const country of strikers) {
+        fleets ??= sortedIds(state.fleets);
+        const hit = fleets.filter((id) => {
+          const f = state.fleets[id];
+          if (!f || !atWarWith(state, country, f.owner) || fleetSize(f) === 0) return false;
+          return kind === 'portStrike' ? f.sea === 0 && land.state[f.base] === target : f.sea !== 0 && seas.includes(f.sea);
+        });
+        if (hit.length === 0) continue;
+        let points = 0;
+        for (const w of wings) if (w.owner === country && w.mission === kind) points += withBonus(w.planes * (rules.planes[w.type]?.naval ?? 0), techBonus(state, country, 'air.all.naval'));
+        if (points <= 0) continue;
+        const victims = [...new Set(hit.map((id) => state.fleets[id]!.owner))];
+        const flying = [...new Set(wings.map((w) => w.owner))];
+        const friends = flying.filter((o) => o === country || (!victims.includes(o) && victims.some((v) => atWarWith(state, o, v))));
+        const foes = flying.filter((o) => victims.includes(o) || (!friends.includes(o) && atWarWith(state, o, country)));
+        const mine = presence(rules, wings, friends, state, true).airAttack;
+        let theirs = presence(rules, wings, foes, state, true).airAttack;
+        let antiAir = 0;
+        for (const id of hit) {
+          const f = state.fleets[id]!;
+          antiAir += fleetAntiAir(navy, f);
+          // Carrier fighters of a fleet at sea fly over their own ships.
+          if (f.sea !== 0 && navy.carrierAir) theirs += Math.floor((carrierAirMilli(navy, f) * navy.carrierAir.airAttack) / MILLI);
+        }
+        const region = state.states[target];
+        if (kind === 'portStrike' && region && victims.includes(state.occupation[target]?.occupier ?? region.owner)) antiAir += (region.antiAir ?? 0) * strike.antiAirPerStateLevel;
+        const shareMilli = theirs === 0 ? MILLI : Math.floor((mine * MILLI) / (mine + theirs));
+        const spoilMilli = Math.min(strike.maxSpoilMilli, antiAir * strike.spoilPerAntiAirMilli);
+        let hits = Math.floor((Math.floor((points * shareMilli) / MILLI) * strike.hitMilli) / MILLI);
+        hits = Math.floor((hits * (MILLI - spoilMilli)) / MILLI);
+        if (kind === 'portStrike') hits = Math.floor((hits * strike.inPortMilli) / MILLI);
+        out.push({ state: target, kind, country, points, shareMilli, antiAir, spoilMilli, hits, fleets: hit });
+      }
+    }
+  }
+  return out;
+}
+
+/** A day of strikes on ships: damage lands on the fleets in ID order, and the ships' guns shoot strikers down. */
+function dailyStrikes(state: GameState, land: LandData, byTarget: Map<StateId, WingState[]>): void {
+  const navy = land.navy, strike = navy?.airStrike;
+  if (!navy || !strike) return;
+  for (const s of currentStrikes(state, land, byTarget)) {
+    let hits = s.hits;
+    for (const id of s.fleets) {
+      const fleet = state.fleets[id];
+      if (!fleet || hits <= 0) continue;
+      hits = damageFleet(navy, fleet, hits, s.kind === 'portStrike' ? strike.inPortTargetOrder : navy.battle.targetOrder);
+      if (fleetSize(fleet) === 0) delete state.fleets[id];
+    }
+    let lost = Math.floor((s.antiAir * strike.planesLostPer1000AntiAir) / 1000);
+    for (const wing of byTarget.get(s.state)!) {
+      if (lost <= 0) break;
+      if (wing.owner !== s.country || wing.mission !== s.kind) continue;
+      const down = Math.min(wing.planes, lost);
+      wing.planes -= down;
+      lost -= down;
+    }
+  }
 }
 
 /** The nearest airfield a country still holds, by state ID order, or '' when it has none. */
@@ -346,7 +475,7 @@ export function dailyAir(state: GameState, land: LandData): void {
     const wings = byTarget!.get(battle.state)!;
     for (const side of battle.sides) {
       if (side.losses === 0) continue;
-      const mine = wings.filter((w) => w.owner === side.country);
+      const mine = wings.filter((w) => w.owner === side.country && (battle.raid || w.mission !== 'interception'));
       let left = side.losses;
       for (const wing of mine) {
         const share = Math.min(wing.planes, Math.floor((side.losses * wing.planes) / side.planes));
@@ -373,6 +502,22 @@ export function dailyAir(state: GameState, land: LandData): void {
     if (byTarget) for (const raid of currentBombing(state, rules, byTarget)) {
       const region = state.states[raid.state]!;
       if (raid.damageMilli > 0) region.bombedMilli = Math.min(rules.bombing.maxDamageMilli, (region.bombedMilli ?? 0) + raid.damageMilli);
+    }
+  }
+  if (byTarget) {
+    // Port and naval strikes on enemy ships, then anti-air guns fire at every raider over a state.
+    dailyStrikes(state, land, byTarget);
+    if (rules.raids && rules.raids.antiAirPlanesPerLevel > 0) {
+      for (const target of [...byTarget.keys()].sort()) {
+        const region = state.states[target];
+        const level = region?.antiAir ?? 0;
+        if (!region || level <= 0) continue;
+        const holder = state.occupation[target]?.occupier ?? region.owner;
+        for (const wing of byTarget.get(target)!) {
+          if (!isRaid(wing.mission) || !atWarWith(state, wing.owner, holder)) continue;
+          wing.planes -= Math.min(wing.planes, level * rules.raids.antiAirPlanesPerLevel);
+        }
+      }
     }
   }
   for (const id of ids) {

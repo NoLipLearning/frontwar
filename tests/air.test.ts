@@ -192,7 +192,7 @@ describe('bombing of industry', () => {
     expect(region.bombedMilli).toBeUndefined();
     session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
     // 300 bombers fly 3,000 points: 3% a day with nobody in the way.
-    expect(currentBombing(state, AIR)).toEqual([{ state: 'B-1', points: 3000, shareMilli: 1000, damageMilli: 30 }]);
+    expect(currentBombing(state, AIR)).toEqual([{ state: 'B-1', antiAirCutMilli: 0, points: 3000, shareMilli: 1000, damageMilli: 30 }]);
     session.advance(24 * 10);
     const after = region.bombedMilli!;
     expect(after).toBe(10 * 30 - 9 * AIR.bombing!.repairDailyMilli);

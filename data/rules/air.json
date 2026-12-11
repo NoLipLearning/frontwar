@@ -11,7 +11,8 @@
       "support": 0,
       "rangeKm": 600,
       "missions": [
-        "superiority"
+        "superiority",
+        "interception"
       ]
     },
     "close_support": {
@@ -19,8 +20,11 @@
       "support": 10,
       "rangeKm": 600,
       "missions": [
-        "support"
-      ]
+        "support",
+        "navalStrike",
+        "portStrike"
+      ],
+      "naval": 6
     },
     "bomber": {
       "airAttack": 2,
@@ -29,16 +33,27 @@
       "bombing": 10,
       "missions": [
         "support",
-        "bombing"
-      ]
+        "bombing",
+        "navalStrike",
+        "portStrike"
+      ],
+      "naval": 4
     }
   },
+  "missionsNote": "Superiority: fight for the sky over a state. Interception (fighters): rise only against enemy raiders (bombing, port and naval strikes) over a state, with interceptAttackMilli more air attack; they take no part over land battles. Support: help the army below. Bombing: put industry and shipyards out of work. Port strike: hit enemy ships lying at a naval base in the target state. Naval strike: hit enemy fleets at sea in the waters off the target state's coast. naval is strike points per plane against ships (data/rules/navy.json airStrike turns them into damage).",
+  "raids": {
+    "interceptAttackMilli": 500,
+    "antiAirPlanesPerLevel": 1,
+    "antiAirCutPerLevelMilli": 60,
+    "maxAntiAirCutMilli": 450
+  },
+  "raidsNote": "Against raids (bombing, port and naval strikes). Interceptors hit raiders half as hard again. Each level of anti-air in a state shoots down 1 aircraft a day from every raiding wing over it and spoils 6% of the bombing, up to 45% at level 8 and above. Escorts are your own fighters flying superiority over the same state: they win back the share of the sky that defending fighters take, which is what lets bombs through. FrontWar's own values.",
   "bombing": {
     "damageMilliPer1000Points": 10,
     "maxDamageMilli": 600,
     "repairDailyMilli": 4
   },
-  "bombingNote": "Bombers on a bombing mission over a state whose industry works for a country they are at war with put part of its Workshops and Arsenals out of work. A full wing of 100 bombers flies 1,000 bombing points; every 1,000 points that get through add 1% damage a day. What gets through is the bombers' side's share of the air attack over the state, so fighters defending cut it and escorts restore it. Damage is repaired at 0.4% a day and never passes 60%. FrontWar's own values: three unopposed wings halve a state's industry in about a month, and it recovers in about four months once the raids stop.",
+  "bombingNote": "Bombers on a bombing mission over a state whose industry works for a country they are at war with put part of its Workshops and Arsenals out of work. A full wing of 100 bombers flies 1,000 bombing points; every 1,000 points that get through add 1% damage a day. What gets through is the bombers' side's share of the air attack over the state, so fighters defending cut it and escorts restore it. Damage is repaired at 0.4% a day and never passes 60%. FrontWar's own values: three unopposed wings halve a state's industry in about a month, and it recovers in about four months once the raids stop. Bomb damage also slows the state's shipyards and cuts the supply its roads carry by half as much.",
   "missiles": {
     "equipment": "guided_missile",
     "rangeKm": 400,
