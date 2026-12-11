@@ -535,6 +535,11 @@
               "type": "joinFactionOf",
               "country": "@",
               "of": "DEU"
+            },
+            {
+              "type": "joinWarsOf",
+              "country": "@",
+              "of": "DEU"
             }
           ]
         },

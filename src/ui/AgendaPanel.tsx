@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   HOURS_PER_DAY,
   MILLI,
@@ -35,7 +35,8 @@ interface Props {
   player: string;
   issue: (command: Command) => CommandResult;
   stateName: (id: string) => string;
-  onClose: () => void;
+  /** The screen's banner (ScreenHead). */
+  head: ReactNode;
   onNotice: (text: string) => void;
 }
 
@@ -43,7 +44,7 @@ const sign = (n: number) => (n >= 0 ? '+' : '−');
 const list = (items: string[]) => items.join(', ');
 
 /** The Agenda screen: the tree, what is under way, the queue and the Conditions in force. */
-export function AgendaPanel({ state, book, player, issue, stateName, onClose, onNotice }: Props) {
+export function AgendaPanel({ state, book, player, issue, stateName, head, onNotice }: Props) {
   const [focus, setFocus] = useState('');
   const tree = treeOf(book, player);
   const agenda = agendaOf(state, player);
@@ -119,11 +120,10 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
   const today = Math.floor(state.hour / HOURS_PER_DAY);
 
   return (
-    <div className="agenda-overlay" data-testid="agenda-panel">
-      <div className="agenda panel">
+      <section className="agenda panel" data-testid="agenda-panel">
+        {head}
         <header className="agenda-head">
-          <h1>{at('agenda.title', { country: countryName(player) })}</h1>
-          <button onClick={onClose}>{at('agenda.close')}</button>
+          <h2>{at('agenda.title', { country: countryName(player) })}</h2>
         </header>
         {book.countries[player] === undefined && <p className="sub">{at('agenda.generic')}</p>}
         <div className="agenda-body">
@@ -221,7 +221,6 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
           </div>
         </div>
         <p className="sub agenda-today">{formatDate(dateFromHour(today * HOURS_PER_DAY)).replace(/^\d\d:\d\d, /, '')}</p>
-      </div>
-    </div>
+      </section>
   );
 }

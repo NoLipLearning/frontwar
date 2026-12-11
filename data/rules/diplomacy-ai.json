@@ -253,5 +253,7 @@
       "JPN": "1941-12-07",
       "ROU": "1940-11-23"
     }
-  }
+  },
+  "opinionWeightMilli": 5,
+  "opinionNote": "opinionWeightMilli: affinity the computer adds per point of opinion earned in play (remembered favours and insults, risings backed against it, embargoes, trade; src/sim/relations.ts earnedOpinion) when it answers faction offers and calls to arms. 5: an opinion of +60 earned by improving relations adds 300, half the way from hostile to friendly governments."
 }
