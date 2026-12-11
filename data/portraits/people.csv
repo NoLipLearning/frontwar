@@ -1,0 +1,134 @@
+person,country_id,role
+"Adolf Hitler",DEU,head_of_state
+"Victor Emmanuel III",ITA,head_of_state
+"Benito Mussolini",ITA,head_of_government
+"Mikhail Kalinin",SUN,head_of_state
+"Vyacheslav Molotov",SUN,head_of_government
+"Albert Lebrun",FRA,head_of_state
+"Pierre Laval",FRA,head_of_government
+"George V",GBR,head_of_state
+"Stanley Baldwin",GBR,head_of_government
+"Franklin D. Roosevelt",USA,head_of_state
+"Hirohito",JPN,head_of_state
+"Keisuke Okada",JPN,head_of_government
+"Ignacy Moscicki",POL,head_of_state
+"Marian Zyndram-Koscialkowski",POL,head_of_government
+"Lin Sen",CHN,head_of_state
+"Chiang Kai-shek",CHN,head_of_government
+"Niceto Alcala-Zamora",ESP,head_of_state
+"Manuel Portela Valladares",ESP,head_of_government
+"Edvard Benes",CSK,head_of_state
+"Milan Hodza",CSK,head_of_government
+"Wilhelm Miklas",AUT,head_of_state
+"Kurt Schuschnigg",AUT,head_of_government
+"Miklos Horthy",HUN,head_of_state
+"Gyula Gombos",HUN,head_of_government
+"Carol II",ROU,head_of_state
+"Gheorghe Tatarescu",ROU,head_of_government
+"Peter II (regency of Prince Paul)",YUG,head_of_state
+"Milan Stojadinovic",YUG,head_of_government
+"Boris III",BGR,head_of_state
+"Georgi Kyoseivanov",BGR,head_of_government
+"George II",GRC,head_of_state
+"Konstantinos Demertzis",GRC,head_of_government
+"Mustafa Kemal Ataturk",TUR,head_of_state
+"Ismet Inonu",TUR,head_of_government
+"Leopold III",BEL,head_of_state
+"Paul van Zeeland",BEL,head_of_government
+"Wilhelmina",NLD,head_of_state
+"Hendrikus Colijn",NLD,head_of_government
+"Gustaf V",SWE,head_of_state
+"Per Albin Hansson",SWE,head_of_government
+"Haakon VII",NOR,head_of_state
+"Johan Nygaardsvold",NOR,head_of_government
+"Christian X",DNK,head_of_state
+"Thorvald Stauning",DNK,head_of_government
+"Pehr Evind Svinhufvud",FIN,head_of_state
+"Toivo Kivimaki",FIN,head_of_government
+"Eamon de Valera",IRL,head_of_government
+"Oscar Carmona",PRT,head_of_state
+"Antonio de Oliveira Salazar",PRT,head_of_government
+"Antanas Smetona",LTU,head_of_state
+"Juozas Tubelis",LTU,head_of_government
+"Alberts Kviesis",LVA,head_of_state
+"Karlis Ulmanis",LVA,head_of_government
+"Konstantin Pats",EST,head_of_state
+"Zog I",ALB,head_of_state
+"Mehdi Frasheri",ALB,head_of_government
+"Charlotte",LUX,head_of_state
+"Joseph Bech",LUX,head_of_government
+"Franz I",LIE,head_of_state
+"Josef Hoop",LIE,head_of_government
+"Pere Torres",AND,head_of_government
+"Hermann Jonasson",ISL,head_of_government
+"William Lyon Mackenzie King",CAN,head_of_government
+"Joseph Lyons",AUS,head_of_government
+"Michael Joseph Savage",NZL,head_of_government
+"J. B. M. Hertzog",ZAF,head_of_government
+"Lazaro Cardenas",MEX,head_of_state
+"Getulio Vargas",BRA,head_of_state
+"Agustin P. Justo",ARG,head_of_state
+"Arturo Alessandri",CHL,head_of_state
+"Alfonso Lopez Pumarejo",COL,head_of_state
+"Oscar R. Benavides",PER,head_of_state
+"Manuel Esteban Rodriguez",PER,head_of_government
+"Eleazar Lopez Contreras",VEN,head_of_state
+"Gabriel Terra",URY,head_of_state
+"Jose Luis Tejada Sorzano",BOL,head_of_state
+"Eusebio Ayala",PRY,head_of_state
+"Federico Paez",ECU,head_of_state
+"Jose Agripino Barnet",CUB,head_of_state
+"Jorge Ubico",GTM,head_of_state
+"Tiburcio Carias Andino",HND,head_of_state
+"Maximiliano Hernandez Martinez",SLV,head_of_state
+"Juan Bautista Sacasa",NIC,head_of_state
+"Ricardo Jimenez Oreamuno",CRI,head_of_state
+"Harmodio Arias Madrid",PAN,head_of_state
+"Stenio Vincent",HTI,head_of_state
+"Rafael Trujillo",DOM,head_of_state
+"Mohammed Zahir Shah",AFG,head_of_state
+"Mohammad Hashim Khan",AFG,head_of_government
+"Reza Shah",IRN,head_of_state
+"Mahmoud Jam",IRN,head_of_government
+"Ghazi",IRQ,head_of_state
+"Yasin al-Hashimi",IRQ,head_of_government
+"Ananda Mahidol (regency)",THA,head_of_state
+"Phraya Phahon",THA,head_of_government
+"Tribhuvan",NPL,head_of_state
+"Juddha Shumsher Rana",NPL,head_of_government
+"Ibn Saud",SAU,head_of_state
+"Yahya Muhammad Hamid ed-Din",YEM,head_of_state
+"Said bin Taimur",OMN,head_of_state
+"Fuad I",EGY,head_of_state
+"Muhammad Tawfiq Nasim",EGY,head_of_government
+"Haile Selassie",ETH,head_of_state
+"Edwin Barclay",LBR,head_of_state
+"Anandyn Amar",MNG,head_of_state
+"Peljidiin Genden",MNG,head_of_government
+"Gerd von Rundstedt",DEU,commander
+"Fedor von Bock",DEU,commander
+"Wilhelm Ritter von Leeb",DEU,commander
+"Walther von Brauchitsch",DEU,commander
+"Heinz Guderian",DEU,commander
+"Erich von Manstein",DEU,commander
+"Werner von Fritsch",DEU,commander
+"Ludwig Beck",DEU,commander
+"Alphonse Georges",FRA,commander
+"Henri Giraud",FRA,commander
+"Gaston Billotte",FRA,commander
+"André-Gaston Prételat",FRA,commander
+"Charles Huntziger",FRA,commander
+"Maurice Gamelin",FRA,commander
+"Tadeusz Kutrzeba",POL,commander
+"Kazimierz Sosnkowski",POL,commander
+"Juliusz Rómmel",POL,commander
+"Wacław Stachiewicz",POL,commander
+"Edward Rydz-Śmigły",POL,commander
+"Mikhail Tukhachevsky",SUN,commander
+"Ieronim Uborevich",SUN,commander
+"Iona Yakir",SUN,commander
+"Georgy Zhukov",SUN,commander
+"Vasily Blyukher",SUN,commander
+"Alexander Yegorov",SUN,commander
+"Semyon Budyonny",SUN,commander
+"Kliment Voroshilov",SUN,commander

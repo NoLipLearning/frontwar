@@ -29,6 +29,7 @@ exact steps whenever something has to be done by hand.
 - `src/ui/` the interface: React panels now, the map renderer from milestone 1.
 - `tests/` Vitest tests. `tests/architecture.test.ts` enforces the rules below.
 - `tools/build-map.mjs` builds the world map (`public/map/`) from Natural Earth public-domain data. Run `node tools/build-map.mjs` to rebuild.
+- `public/art/` the game's pictures (title, event pictures, equipment, icons, map textures; `SOURCES.txt` says where each came from) and `public/portraits/` real leaders' archive photos (`tools/art/portraits.py`, credits in `docs/picture-credits.md`). `src/ui/Art.tsx` and `src/ui/eventPictures.ts` say which picture goes where; `tests/art.test.ts` fails when one is missing. The map paints each terrain's texture under the country colours (`loadTextures` in `src/ui/map/renderer.ts`): a new terrain needs `public/art/textures/terrain-<id>.webp`.
 - `src/ui/map/` the map renderer. `src/ui/lang/` all player-facing text.
 - `docs/ui-style.md` the interface style: colours, shared panel classes, map art, sound. Follow it for every new panel.
 - `src/ui/TopBar.tsx` the top bar and game clock. `src/ui/audio/sound.ts` sound effects (synthesised in code) and music (`public/audio/music/tracks.json`; licensed or own music only).

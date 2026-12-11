@@ -67,3 +67,10 @@ Players change volumes with the speaker button; settings are kept in the browser
 - Never tell things apart by colour alone: map modes come with a legend in words, and new colour sets come from the colour-blind safe ones in `src/ui/mapModes.ts`.
 - All words go through a text function (`t`, `wt`, `rt`, `at`, `et`), which `src/ui/lang/language.ts` routes to the chosen language. Write whole sentences with `{placeholders}`; never glue pieces of sentences together in code, because other languages order words differently. Write numbers with `num()` or `toLocaleString(locale())`.
 - Check a new screen with the language set to "Stretched test text": any word shown without ⟦ ⟧ is not going through a text file, and a ⟧ cut off means the box is too small for longer languages.
+
+## Pictures
+
+- All pictures live in `public/art/` as WebP; `SOURCES.txt` records which tool made each category (Eric's picks, December 2026: Grok title; ChatGPT event pictures, equipment and icons, the icons with a pale halo and dark outline added so they read at 32 px; map textures made in code by `tools/art/textures.py`).
+- Keep one source per category: styles clash inside a category.
+- No real flags, emblems or recognisable real people in made pictures. Real leaders appear only as licensed archive photos (`public/portraits/`).
+- Event cards show the picture for the event's kind (`src/ui/eventPictures.ts`); an unlisted event shows the crisis picture.

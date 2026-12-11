@@ -1,6 +1,6 @@
 import type { LoadedWorld } from './loadWorld';
 
-import type { Terrain } from '../../sim';
+import { TERRAINS, type Terrain } from '../../sim';
 
 export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces' | 'resources' | 'infrastructure' | 'air' | 'naval' | 'occupation' | 'factions' | 'intel';
 /** Map modes coloured state by state from a list supplied by the interface. */
@@ -77,6 +77,10 @@ uniform ivec2 u_size;
 uniform int u_selected;
 uniform int u_hover;
 uniform float u_blend;   // how strongly the map mode's colour covers the ground (1 = not at all visible)
+precision highp sampler2DArray;
+uniform sampler2DArray u_tex;  // painted ground, one layer per kind of terrain, then the sea
+uniform float u_hasTex;
+uniform float u_seaLayer;
 out vec4 outColour;
 
 // ---- Noise. Only for looks: nothing here feeds the simulation. ----
@@ -124,6 +128,11 @@ ivec2 metaOf(int id) {
 }
 // Row 2 of the palette: the province's ground colour, and in alpha how rugged it is.
 vec4 groundOf(int id) { return texelFetch(u_palette, ivec2(id, 2), 0); }
+// Row 3: which layer of the painted ground the province uses.
+float layerOf(int id) { return floor(texelFetch(u_palette, ivec2(id, 3), 0).r * 255.0 + 0.5); }
+// The painted ground repeats every TEX_CELLS map cells.
+const float TEX_CELLS = 128.0;
+vec3 paintedGround(vec2 raw, float layer) { return texture(u_tex, vec3(raw / TEX_CELLS, layer)).rgb; }
 float riverAt(vec2 p) {
   ivec2 q = ivec2(floor(p));
   if (q.y < 0 || q.y >= u_size.y) return 0.0;
@@ -194,6 +203,11 @@ void main() {
     colour = mix(deep, vec3(0.175, 0.300, 0.350), shelf * 0.8);
     float swell = fbm(raw * 0.06, zoom * 16.0, false);
     colour *= 0.93 + 0.12 * swell;
+    if (u_hasTex > 0.5) {
+      // The painted sea lends its waves and its tone, while the depth shading above stays.
+      vec3 sea = paintedGround(raw, u_seaLayer);
+      colour = mix(colour, colour * sea / vec3(0.19, 0.26, 0.32), 0.55);
+    }
     // Sea zones: a faint line where one zone meets the next, and a tint on the one picked.
     int sea = seaAt(p);
     if (sea != 0) {
@@ -225,6 +239,7 @@ void main() {
     float light = clamp(dot(normal, normalize(vec3(-0.55, -0.65, 0.75))), 0.0, 1.0);
     float relief = 0.72 + 0.42 * light;
     vec3 groundColour = ground.rgb * mix(0.92, 1.06, fbm(raw * 0.19, zoom * 5.0, false));
+    if (u_hasTex > 0.5) groundColour = mix(groundColour, paintedGround(raw, layerOf(id)), 0.8);
     // High ground pales towards bare rock and snow.
     if (u_hasRelief > 0.5) {
       float real = realHeight(raw);   // 0.58 is about 2,000 m, 0.82 about 4,000 m
@@ -304,7 +319,7 @@ export class MapRenderer {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private paletteTexture: WebGLTexture;
-  private palette = new Uint8Array(PALETTE_WIDTH * 3 * 4);
+  private palette = new Uint8Array(PALETTE_WIDTH * 4 * 4);
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private mode: MapMode = 'political';
   /** Workshops per state, in the order of the world's state list. Used by the industry map mode. */
@@ -328,7 +343,7 @@ export class MapRenderer {
 
     this.program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(this.program);
-    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_relief', 'u_hasRelief', 'u_selSea', 'u_hoverSea', 'u_blend']) {
+    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_relief', 'u_hasRelief', 'u_selSea', 'u_hoverSea', 'u_blend', 'u_tex', 'u_hasTex', 'u_seaLayer']) {
       this.uniforms[name] = gl.getUniformLocation(this.program, name);
     }
 
@@ -368,6 +383,15 @@ export class MapRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(this.uniforms.u_relief!, 4);
     gl.uniform1f(this.uniforms.u_hasRelief!, relief ? 1 : 0);
+
+    // A blank stands in for the painted ground until loadTextures brings it.
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.uniform1i(this.uniforms.u_tex!, 5);
+    gl.uniform1f(this.uniforms.u_hasTex!, 0);
 
     gl.activeTexture(gl.TEXTURE1);
     this.paletteTexture = gl.createTexture()!;
@@ -411,11 +435,14 @@ export class MapRenderer {
       pal[gi + 1] = ground.colour[1];
       pal[gi + 2] = ground.colour[2];
       pal[gi + 3] = ground.rugged;
+      const li = (PALETTE_WIDTH * 3 + id) * 4;
+      pal[li] = Math.max(0, TERRAINS.indexOf(province.terrain));
+      pal[li + 3] = 255;
     }
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 3, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
     gl.useProgram(this.program);
     gl.uniform1f(this.uniforms.u_blend!, BLEND[mode]);
   }
@@ -446,6 +473,44 @@ export class MapRenderer {
 
   getMode(): MapMode {
     return this.mode;
+  }
+
+  /**
+   * Loads the painted ground (public/art/textures): one picture per kind of terrain and one for
+   * the sea. Until it arrives, or if it cannot be loaded, the map paints plain colours.
+   */
+  async loadTextures(base: string): Promise<boolean> {
+    const names = [...TERRAINS.map((t) => `terrain-${t}`), 'sea'];
+    const size = 512;
+    try {
+      const layers = await Promise.all(names.map(async (name) => {
+        const response = await fetch(`${base}art/textures/${name}.webp`);
+        if (!response.ok) throw new Error(`${name}: ${response.status}`);
+        const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+        const canvas = new OffscreenCanvas(size, size);
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return ctx.getImageData(0, 0, size, size).data;
+      }));
+      const gl = this.gl;
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, size, size, names.length);
+      layers.forEach((data, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, data));
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.useProgram(this.program);
+      gl.uniform1i(this.uniforms.u_tex!, 5);
+      gl.uniform1f(this.uniforms.u_seaLayer!, names.length - 1);
+      gl.uniform1f(this.uniforms.u_hasTex!, 1);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   draw(view: MapView, selected: number, hover: number): void {

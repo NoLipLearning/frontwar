@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { MILLI, civilianNeedsFor, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
+import { ArtIcon, EquipmentPicture } from './Art';
 import { IntelPanel } from './IntelPanel';
 import { PeacePanel } from './PeacePanel';
 import { DiplomacyPanel } from './DiplomacyPanel';
@@ -105,7 +106,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             <tbody>
               {equipmentLedger(state, RULES, land, player).map((e) => (
                 <tr key={e.equipment} data-testid={`equipment-${e.equipment}`} title={t('equipment.why', { arsenals: e.arsenals, shortfall: e.shortfall.toLocaleString(locale()) })}>
-                  <td>{equipmentName(e.equipment)}</td>
+                  <td><EquipmentPicture id={e.equipment} small />{equipmentName(e.equipment)}</td>
                   <td className="num">{e.stock.toLocaleString(locale())}</td>
                   <td className="num">{(e.madeDailyMilli / MILLI).toFixed(2)}</td>
                   <td className="num">{e.inUse.toLocaleString(locale())}</td>
@@ -126,6 +127,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             {Object.keys(RULES.trade.ships).map((kind) => (
               <button key={kind} disabled={shipyardCount(state, player) === 0} title={t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
                 onClick={() => issue({ type: 'shipyard.queue', country: player, kind })}>
+                <EquipmentPicture id={kind} />
                 {`ship.${kind}` in EN_KEYS ? t(`ship.${kind}` as TextKey) : kind}
               </button>
             ))}
@@ -153,7 +155,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
             <tbody>
               {resourceLedger(state, RULES, player).map((r) => (
                 <tr key={r.resource} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily) })}>
-                  <td>{`resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource}</td>
+                  <td><ArtIcon id={r.resource} />{`resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource}</td>
                   <td className="num">{kt(r.outputDaily)}</td>
                   <td className="num">{kt(r.needDaily)}</td>
                   <td className={`num ${r.balanceDaily < 0 ? 'bad' : 'good'}`}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</td>
@@ -227,7 +229,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
                 start: RULES.lineEfficiencyStartMilli / 10,
               })}>
                 <div className="queue-head">
-                  <span>{equipmentName(line.equipment)}</span>
+                  <span><EquipmentPicture id={line.equipment} small />{equipmentName(line.equipment)}</span>
                   <span className="muted">{t('production.perDay', { n: (line.itemsDailyMilli / MILLI).toFixed(2) })}</span>
                 </div>
                 <div className="bar"><div style={{ width: `${(line.efficiencyMilli * 100) / RULES.lineEfficiencyCapMilli}%` }} /></div>
@@ -287,7 +289,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           return (
             <li key={i} title={why}>
               <div className="queue-head">
-                <span>{t(`building.${p.building}`)} · {stateName(p.state)}</span>
+                <span><ArtIcon id={p.building} />{t(`building.${p.building}`)} · {stateName(p.state)}</span>
                 <span className="muted">{p.daysLeft >= 0 ? t('economy.days', { n: p.daysLeft }) : t('economy.waiting')}</span>
               </div>
               <div className="bar"><div style={{ width: `${Math.min(100, (p.progressMilli * 100) / p.costMilli)}%` }} /></div>

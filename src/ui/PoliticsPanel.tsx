@@ -19,6 +19,7 @@ import {
 } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { POLITICS_RULES, RULES } from './useGame';
+import { Portrait } from './Portrait';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
 export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
@@ -108,11 +109,11 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           </tr>
           <tr>
             <th>{t('politics.headOfState')}</th>
-            <td>{p.headOfState || '—'}</td>
+            <td>{p.headOfState && <Portrait name={p.headOfState} small />} {p.headOfState || '—'}</td>
           </tr>
           <tr>
             <th>{t('politics.headOfGovernment')}</th>
-            <td data-testid="head-of-government">{p.headOfGovernment || t('politics.newGovernment')}</td>
+            <td data-testid="head-of-government">{p.headOfGovernment && <Portrait name={p.headOfGovernment} small />} {p.headOfGovernment || t('politics.newGovernment')}</td>
           </tr>
           {p.party && (
             <tr>

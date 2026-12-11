@@ -2,6 +2,7 @@ import type { Command, CommandResult, EventsData, GameState, LandData } from '..
 import { decisionCheck, eventRuleOf } from '../sim';
 import { t } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
+import { eventPictureUrl } from './eventPictures';
 
 /** Events put to the player, as cards with a button per answer, treaty offers, and the menu of decisions. */
 export function EventsPanel({ state, land, player, issue, decisionsOpen, stateName }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean; stateName?: (id: string) => string }) {
@@ -28,6 +29,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, stateNa
         const values = { from: countryName(w.from ?? ''), list: (w.states ?? []).map(names.state).join(', ') };
         return (
           <section key={w.event} className="panel event-card" data-testid={`event-${w.event}`}>
+            <img className="event-picture" src={eventPictureUrl(w.event)} alt="" loading="lazy" />
             <h2>{et(`event.${k}.title`, values)}</h2>
             <p>{et(`event.${k}.text`, values)}</p>
             {rule.options.map((o, i) => {
@@ -46,6 +48,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, stateNa
       })}
       {offers.map((o) => (
         <section key={`treaty-${o.from}`} className="panel event-card" data-testid={`treaty-${o.from}`}>
+          <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-diplomacy.webp`} alt="" loading="lazy" />
           <h2>{et('treaty.title')}</h2>
           <p>{et('treaty.offered', { from: countryName(o.from) })}</p>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: true })}>{et('treaty.accept')}</button>

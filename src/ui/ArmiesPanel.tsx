@@ -2,6 +2,7 @@ import { locale } from './lang/language';
 import { AGGRESSIONS, armyBonusMilli, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
+import { Portrait } from './Portrait';
 
 export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing';
 
@@ -99,7 +100,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
           <dl>
             <div style={{ display: 'contents', cursor: 'help' }} title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })}>
               <dt>{t('ops.general')}</dt>
-              <dd data-testid="army-general">{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></dd>
+              <dd data-testid="army-general">{army.general.name && <Portrait name={army.general.name} small />} {generalName(army)} <span className="stars">{stars(army.general.skill)}</span></dd>
             </div>
             {(ops.skillHours || ops.traits) && (
               <>
