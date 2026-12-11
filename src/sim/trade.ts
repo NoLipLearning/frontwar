@@ -84,16 +84,18 @@ export function spareTable(state: GameState, rules: EconomyRules): Record<Countr
   const spare: Record<CountryId, Record<ResourceId, number>> = {};
   const factories: Record<CountryId, number> = {};
   const output: Record<CountryId, Record<ResourceId, number>> = {};
+  const yards: Record<CountryId, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
     factories[s.owner] = (factories[s.owner] ?? 0) + s.workshops + s.arsenals;
+    if (s.shipyards) yards[s.owner] = (yards[s.owner] ?? 0) + afterBombing(s.shipyards, s.bombedMilli);
     for (const r of resources) if (s.resources[r]) (output[s.owner] ??= {})[r] = (output[s.owner]![r] ?? 0) + s.resources[r]!;
   }
   const units = resources.map((r) => tonnesPerUnit(rules, r));
   for (const id of sortedIds(state.countries)) {
     const mine: Record<ResourceId, number> = {};
     // What its own production lines and shipyards use is not for sale either.
-    const lines = state.countries[id]!.production.length > 0 || state.countries[id]!.shipQueue ? materialNeeds(state, rules, id) : {};
+    const lines = state.countries[id]!.production.length > 0 || state.countries[id]!.shipQueue ? materialNeeds(state, rules, id, yards[id] ?? 0) : {};
     resources.forEach((r, i) => {
       const daily = Math.floor(((output[id]?.[r] ?? 0) * units[i]!) / 365);
       mine[r] = daily - (factories[id] ?? 0) * (rules.resources[r]?.needPerFactoryDailyTonnes ?? 0) - (lines[r] ?? 0);
