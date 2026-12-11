@@ -1,7 +1,7 @@
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
-import { atWarAtAll } from '../sim';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { atWarAtAll, optionsOf } from '../sim';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
@@ -10,6 +10,10 @@ import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel, type EconomyTab } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
+import { GameRulesPanel } from './GameRules';
+import { ReplayBar, replayControl } from './Replay';
+import { st } from './lang/setup.en';
+import { replayLength } from '../sim';
 import { AgendaPanel } from './AgendaPanel';
 import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
@@ -27,7 +31,7 @@ import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapHover, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { SUPPLY_COLOURS, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
+import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
 import { WarRoomPanel } from './WarRoomPanel';
@@ -92,6 +96,9 @@ export function App() {
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  /** The moment of the replay on the map, or -1 while the game itself is shown. */
+  const [replayAtStep, setReplayAtStep] = useState(-1);
   const [modsOpen, setModsOpen] = useState(false);
   const [outlinerOpen, setOutlinerOpen] = useState(true);
   /** The encyclopaedia page shown, '' for closed. */
@@ -189,6 +196,20 @@ export function App() {
     else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
+  /** A country's map colour (a rebel side shares its country's). */
+  const colourOf = (id: string) => loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour;
+  /** Plays the game back on the map from its first day. The game itself stands still meanwhile. */
+  const openReplay = () => {
+    if (!online) game.setSpeed(0);
+    setScreen('');
+    setMode('political');
+    setReplayAtStep(0);
+  };
+  const replaying = replayAtStep >= 0;
+  const replayMap = useMemo(
+    () => (replaying && loaded ? replayControl(game.replay, replayAtStep, (p) => loaded.world.countries[loaded.countryIndexOf[p]!]?.id ?? '') : null),
+    [replaying, replayAtStep, loaded, game.replay],
+  );
   const flash = (text: string) => {
     setNotice(text);
     setTimeout(() => setNotice(''), 2500);
@@ -500,7 +521,8 @@ export function App() {
       sound.play('confirm');
       flash(wt('achievements.unlocked', { name: wt(`achievement.${id}`) }));
     }
-    const every = settings.get().autosaveDays;
+    // An ironman game saves itself at least once a month, whatever the setting.
+    const every = game.ironman ? Math.min(settings.get().autosaveDays || 30, 30) : settings.get().autosaveDays;
     if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) void game.save('auto');
   }, [today, started]);
   // The map's hover cards, box select and weather marks.
@@ -556,7 +578,8 @@ export function App() {
         lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
         onSpeed={game.setSpeed}
-        playerName={playerCountry?.name ?? player}
+        playerName={game.state.countries[player]?.name ?? playerCountry?.name ?? player}
+        playerId={player}
         playerColour={playerCountry?.colour}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
         resources={game.ready && <ResourceStrip state={game.state} player={player} onScreen={setScreen} />}
@@ -568,6 +591,12 @@ export function App() {
         )}
         alerts={<>
           <AlertRow alerts={alerts} onAlert={onAlert} />
+          {game.net?.started && game.net.speed === 0 && game.net.pause && (
+            <button className="running pause-chip" data-testid="pause-chip" title={st('pause.why')} disabled={game.net.pause.votes.includes(game.net.you)} onClick={() => game.net!.setSpeed(3)}>
+              {game.net.pause.by > 0 ? st('pause.by', { name: game.net.playerName(game.net.pause.by) }) : st('pause.nobody')} {st('pause.votes', { n: game.net.pause.votes.length, needed: game.net.pause.needed })}
+              {game.net.pause.votes.includes(game.net.you) ? '' : ` · ${st('pause.vote')}`}
+            </button>
+          )}
           {game.running && <div className="running" role="status">{t('app.running', { days: Math.ceil(game.running.left / 24) })}</div>}
         </>}
         alarm={game.state.diplomacy && (
@@ -591,14 +620,16 @@ export function App() {
               <div className="menu-list">
                 <button data-testid="menu-save" onClick={() => { close(); void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
                 <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
-                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-rules" title={st('rules.openWhy')} onClick={() => { close(); setRulesOpen(true); }}>{st('rules.open')}</button>
+                <button data-testid="menu-replay" title={st('replay.openWhy')} onClick={() => { close(); openReplay(); }}>{st('replay.open')}</button>
                 <button onClick={() => { close(); setSettingsOpen(true); }}>{wt('settings.open')}</button>
                 <button data-testid="open-console" title={t('app.consoleHint')} onClick={() => { close(); setConsoleOpen((o) => !o); }}>{t('app.console')}</button>
               </div>
               {game.ready && game.state.countries[player] && (<>
                 <label className="play-as">
                   {t('economy.playAs')}
-                  <select value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
+                  <select disabled={game.ironman} title={game.ironman ? st('rules.ironmanWhy') : undefined} value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
                     {sortedIds(game.state.countries)
                       .sort((x, y) => game.state.countries[x]!.name.localeCompare(game.state.countries[y]!.name, 'en') || (x < y ? -1 : 1))
                       .map((id) => <option key={id} value={id}>{game.state.countries[id]!.name}</option>)}
@@ -607,7 +638,7 @@ export function App() {
                 {!online && (
                   <label className="play-as" title={t('economy.watchWhy')}>
                     {t('economy.watch')}
-                    <input type="checkbox" checked={game.watching} onChange={(e) => game.setWatching(e.target.checked)} data-testid="watch" />
+                    <input type="checkbox" disabled={game.ironman} checked={game.watching} onChange={(e) => game.setWatching(e.target.checked)} data-testid="watch" />
                   </label>
                 )}
               </>)}
@@ -673,6 +704,7 @@ export function App() {
           </h1>
           {game.state.outcome.country === player && <p>{t('outcome.youWon')}</p>}
           <button onClick={() => setOutcomeSeen(game.state.outcome!.hour)}>{t('outcome.continue')}</button>
+          <button data-testid="outcome-replay" onClick={() => { setOutcomeSeen(game.state.outcome!.hour); openReplay(); }}>{st('replay.outcome')}</button>
         </div>
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
@@ -684,11 +716,19 @@ export function App() {
           saved={game.savedPlayer()}
           difficulties={RULES.difficulty?.levels ?? { normal: {} }}
           computerLevels={RULES.difficulty?.computer ?? { normal: {} }}
-          onNew={(country, watch, year, difficulty, computer) => {
+          state={game.state}
+          agendaTrees={RULES.agendas?.countries ?? {}}
+          colourOf={colourOf}
+          onNew={(country, watch, year, setup) => {
             void game.restartFrom(year).then((ok) => {
               if (!ok) return flash(wt('start.1939Missing'));
               setLocalPlayer(country);
               game.setWatching(watch);
+              // The rules first: an ironman game refuses nothing here, since none of these is a cheat.
+              const standard = !setup.ironman && setup.agendas === 'historical' && setup.endYear === optionsOf(game.state).endYear;
+              // Free Agendas get fresh luck for the computer, so no two such games go the same way.
+              if (!standard) game.issue({ type: 'game.setOptions', country, ironman: setup.ironman, agendas: setup.agendas, endYear: setup.endYear, ...(setup.agendas === 'free' ? { luck: Date.now() % 1_000_000_000 } : {}) });
+              const { difficulty, computer } = setup;
               if (difficulty !== 'normal' && !watch) game.issue({ type: 'game.setDifficulty', country, level: difficulty });
               // The computer's strength goes to every great power it plays.
               const strong = RULES.difficulty?.computer?.[computer];
@@ -712,13 +752,14 @@ export function App() {
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas tipFor={tipFor} onBox={onBox} skies={skies} zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} battleOdds={battleOdds} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
           {screen !== '' && (
             <div className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
               {screen === 'mp' ? (
-                <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
+                <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} issue={game.issue} />
               ) : screen === 'wiki' ? (
                 <Encyclopaedia key={wikiPage} page={wikiPage} head={head} />
               ) : !game.ready || !game.state.countries[player] ? null : screen === 'research' ? (
@@ -735,7 +776,7 @@ export function App() {
               ) : screen === 'war' ? (
                 game.land && <WarRoomPanel head={head} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
               ) : (
-            <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={(id) => { const c = loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour; return c ? `rgb(${c.join(',')})` : undefined; }}
+            <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={colourOf}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}
@@ -1101,7 +1142,7 @@ export function App() {
           <div className="legend panel">
             {(['full', 'short', 'starving'] as const).map((k) => (
               <div key={k} className="legend-row">
-                <span className="legend-swatch" style={{ background: `rgb(${SUPPLY_COLOURS[k].join(',')})` }} />
+                <span className="legend-swatch" style={{ background: `rgb(${supplyPalette()[k].join(',')})` }} />
                 {t(`supply.${k}`)}
               </div>
             ))}
@@ -1133,6 +1174,7 @@ export function App() {
         />
       )}
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} onMods={() => { setSettingsOpen(false); setModsOpen(true); }} />}
+      {rulesOpen && <GameRulesPanel state={game.state} player={player} onClose={() => setRulesOpen(false)} />}
       {modsOpen && <ModsPanel online={online} onClose={() => setModsOpen(false)} />}
       {savesOpen && (
         <SavesPanel
@@ -1147,6 +1189,7 @@ export function App() {
           onImport={() => fileInput.current?.click()}
           names={Object.fromEntries(Object.entries(game.state.countries).map(([id, c]) => [id, c.name]))}
           online={online}
+          ironman={game.ironman}
           onSave={(name) => game.save('manual', name)}
           onOpen={(id) => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
           onClose={() => setSavesOpen(false)}

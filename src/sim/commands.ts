@@ -19,6 +19,7 @@ import { cancelLanding, checkLanding, orderLanding } from './landings';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
 import { applyResistanceCommand, isResistanceCommand, validateResistanceCommand, type ResistanceCommand } from './resistance';
+import { applyOptionsCommand, isOptionsCommand, validateOptionsCommand, type OptionsCommand } from './options';
 import { applyRelationsCommand, isRelationsCommand, validateRelationsCommand, type RelationsCommand } from './relations';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
@@ -133,6 +134,8 @@ export type Command =
   | FormationCommand
   /** Field marshals, army orders, volunteers, military access and difficulty: see wartime.ts. */
   | WartimeCommand
+  /** Game rules chosen at set-up (ironman, how the computer picks Agendas, the last year): see options.ts. */
+  | OptionsCommand
   /** Non-aggression treaties: offer, answer, break. See treaties.ts. */
   | TreatyCommand
   | StrategyCommand
@@ -181,6 +184,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (!country) return { ok: false, reason: `Unknown country ${command.country}` };
   if (isPoliticsCommand(command)) return validatePoliticsCommand(state, rules.politics, command);
   if (isFormationCommand(command)) return validateFormationCommand(state, command, land);
+  if (state.options?.ironman && isCheat(command)) return { ok: false, reason: 'Cheats are off in an ironman game' };
+  if (isOptionsCommand(command)) return validateOptionsCommand(state, command);
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
   if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
   if (isStrategyCommand(command)) return validateStrategyCommand(state, command);
@@ -598,6 +603,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isFormationCommand(command)) {
     applyFormationCommand(state, command, land!);
+    return { ok: true };
+  }
+  if (isOptionsCommand(command)) {
+    applyOptionsCommand(state, command);
     return { ok: true };
   }
   if (isWartimeCommand(command)) {

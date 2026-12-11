@@ -1,5 +1,5 @@
 {
-  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost 25 to 75 Mandate (in thousandths) and can be taken again after 90 to 365 days (cooldownDays; 0 means once). Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940).",
+  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost 25 to 75 Mandate (in thousandths) and can be taken again after 90 to 365 days (cooldownDays; 0 means once). Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940). 'peace' ends the fighting between two countries (a separate peace, or the end of the war when both lead their sides). 'joinWarsOf' puts a country into another's wars on its side (the Communists joining China against Japan in 1937).",
   "answerDays": 30,
   "events": [
     {
@@ -57,6 +57,16 @@
               "type": "war",
               "attacker": "JPN",
               "target": "@"
+            },
+            {
+              "type": "condition",
+              "condition": "chn_space_for_time",
+              "days": 0
+            },
+            {
+              "type": "joinWarsOf",
+              "country": "XCC",
+              "of": "@"
             }
           ]
         },
@@ -996,6 +1006,64 @@
       "historical": 0
     },
     {
+      "id": "army_of_africa",
+      "country": "ESP_R",
+      "date": "1936-07-20",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "airlift",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "esp_army_of_africa",
+              "days": 0
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "militia_columns",
+      "country": "ESP",
+      "date": "1936-07-20",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "arm_the_people",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "esp_militia_columns",
+              "days": 300
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "spain_aid_deu",
       "country": "DEU",
       "date": "1936-07-25",
@@ -1070,6 +1138,12 @@
               "to": "ESP_R",
               "equipment": "artillery",
               "amount": 60
+            },
+            {
+              "type": "raise",
+              "formation": "infantry",
+              "count": 3,
+              "country": "ESP_R"
             },
             {
               "type": "manpower",
@@ -1610,6 +1684,12 @@
             {
               "type": "stability",
               "milli": -100
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "XCC",
+              "limited": true
             }
           ]
         }
@@ -4959,6 +5039,15 @@
     },
     "dominion_volunteers": {
       "attackMilli": 25
+    },
+    "chn_space_for_time": {
+      "surrenderLineMilli": 300
+    },
+    "esp_army_of_africa": {
+      "attackMilli": 100
+    },
+    "esp_militia_columns": {
+      "attackMilli": -100
     }
   }
 }

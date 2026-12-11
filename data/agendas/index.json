@@ -368,6 +368,10 @@
  },
  "rules": {
   "maxQueue": 5,
-  "maxConditions": 24
+  "maxConditions": 24,
+  "free": {
+   "floor": 20,
+   "luckMilli": 3000
+  }
  }
 }

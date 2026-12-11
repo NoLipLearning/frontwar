@@ -7,6 +7,7 @@
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { EventsState } from './events';
 import type { StrategicPlan } from './strategy';
+import type { GameOptions } from './options';
 import type { TradeDeal } from './trade';
 import type { Licence } from './traderelations';
 import type { LendLeaseShipment } from './shipping';
@@ -225,6 +226,8 @@ export interface GameState {
   handicaps?: Record<CountryId, { level: string; modifiers: Partial<Record<string, number>> }>;
   /** The hour the game began, when it did not begin on 1 January 1936. */
   startHour?: number;
+  /** Game rules chosen at set-up that differ from the standard (see options.ts). Absent in a standard game. */
+  options?: GameOptions;
   /** Countries' own Formation designs keyed by ID. Capped per country by the land rules. */
   templates: Record<TemplateId, TemplateState>;
   /** The number given to the last design created. IDs are never reused. */

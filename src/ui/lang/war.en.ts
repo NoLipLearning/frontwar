@@ -228,6 +228,7 @@ export const warText: Record<string, string> = {
   'difficulty.part.constructionSpeedMilli': 'building speed {n}%',
   'difficulty.part.attackMilli': 'attack {n}%',
   'difficulty.part.defenceMilli': 'defence {n}%',
+  'difficulty.part.surrenderLineMilli': 'surrender line {n} points',
   'difficulty.part.dailyMandateMilli': 'Mandate {n} a day',
   'difficulty.part.civilianNeedsMilli': 'civilian needs {n}%',
   'loading.title': 'FRONTWAR',

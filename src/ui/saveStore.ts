@@ -5,7 +5,8 @@
  * can be walked back. Files can still be exported to keep them outside the browser.
  */
 
-export type SaveKind = 'manual' | 'auto' | 'beforeUpdate';
+/** 'ironman' is the one save of an ironman game: it is written over, never added to. */
+export type SaveKind = 'manual' | 'auto' | 'beforeUpdate' | 'ironman';
 
 export interface SaveEntry {
   id: string;
@@ -24,6 +25,8 @@ export interface SaveEntry {
   /** The save itself (`saveGame`) and its chart history. */
   text: string;
   stats: unknown;
+  /** Who held the map over time, for the replay viewer. Absent in saves from before it existed. */
+  replay?: unknown;
 }
 
 /** Autosaves kept; older ones are dropped as new ones are made. */
@@ -54,10 +57,10 @@ function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRe
 }
 
 /** Every save, newest first, without the game text (cheap to list). */
-export async function listSaves(): Promise<Omit<SaveEntry, 'text' | 'stats'>[]> {
+export async function listSaves(): Promise<Omit<SaveEntry, 'text' | 'stats' | 'replay'>[]> {
   const all = await run<SaveEntry[]>('readonly', (s) => s.getAll() as IDBRequest<SaveEntry[]>);
   return all
-    .map(({ text: _t, stats: _s, ...rest }) => rest)
+    .map(({ text: _t, stats: _s, replay: _r, ...rest }) => rest)
     .sort((a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1));
 }
 
@@ -68,7 +71,7 @@ export const deleteSave = (id: string) => run('readwrite', (s) => s.delete(id));
  * Keeps a save. Autosaves roll over (only the newest `AUTOSAVES_KEPT` stay). The first save made
  * by a new version of the game also keeps a copy of the newest save from the version before.
  */
-export async function putSave(entry: Omit<SaveEntry, 'id'>): Promise<SaveEntry> {
+export async function putSave(entry: Omit<SaveEntry, 'id'>, id?: string): Promise<SaveEntry> {
   const saves = await listSaves();
   const newest = saves[0];
   if (newest && newest.game !== entry.game && !saves.some((s) => s.kind === 'beforeUpdate' && s.game === newest.game)) {
@@ -76,7 +79,8 @@ export async function putSave(entry: Omit<SaveEntry, 'id'>): Promise<SaveEntry> 
     if (old) await run('readwrite', (s) => s.put({ ...old, id: `u${old.savedAt}`, kind: 'beforeUpdate' }));
     for (const s of saves.filter((x) => x.kind === 'beforeUpdate').slice(BEFORE_UPDATE_KEPT - 1)) await deleteSave(s.id);
   }
-  const saved: SaveEntry = { ...entry, id: `${entry.kind[0]}${entry.savedAt}` };
+  // An ironman game keeps its one save under the same ID, so each save writes over the last.
+  const saved: SaveEntry = { ...entry, id: id ?? `${entry.kind[0]}${entry.savedAt}` };
   await run('readwrite', (s) => s.put(saved));
   if (entry.kind === 'auto') {
     for (const s of saves.filter((x) => x.kind === 'auto').slice(AUTOSAVES_KEPT - 1)) await deleteSave(s.id);
@@ -85,6 +89,6 @@ export async function putSave(entry: Omit<SaveEntry, 'id'>): Promise<SaveEntry> 
 }
 
 /** The newest save of all, for Continue on the start screen. */
-export async function newestSave(): Promise<Omit<SaveEntry, 'text' | 'stats'> | undefined> {
+export async function newestSave(): Promise<Omit<SaveEntry, 'text' | 'stats' | 'replay'> | undefined> {
   return (await listSaves())[0];
 }

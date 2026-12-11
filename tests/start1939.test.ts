@@ -41,7 +41,8 @@ describe('Manchuria in 1936', () => {
   it('is held by Japan and is rightly China\'s', () => {
     const scenario = read('public/scenario/1936.json') as Scenario;
     const held = scenario.states!.find((s) => s.id === 'CHN-019')!;
-    expect(held.owner).toBe('JPN');
+    expect(held.owner).toBe('XMC');
+    expect(scenario.countries.find((c) => c.id === 'XMC')).toBeDefined();
     expect(held.core).toBe('CHN');
   });
 });

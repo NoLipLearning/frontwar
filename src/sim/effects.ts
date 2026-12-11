@@ -53,7 +53,8 @@ export type WorldEffect =
   /** `country` (default '@') is swallowed by `to`: its states change hands and its forces are disbanded. */
   | { type: 'annexedBy'; to: CountryId; country?: CountryId }
   /** Formations of this design gather at the capital. */
-  | { type: 'raise'; formation: string; count: number }
+  /** New formations at the capital of `country` ('@' or absent: the country the effect is for), such as volunteers sent abroad. */
+  | { type: 'raise'; formation: string; count: number; country?: CountryId }
   | { type: 'manpower'; amount: number }
   | { type: 'equipment'; equipment: string; amount: number }
   | { type: 'convoys'; count: number }
@@ -212,9 +213,9 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       if (ctx.land) annex(state, ctx.land, me(effect.country), me(effect.to));
       break;
     case 'raise': {
-      const land = ctx.land;
-      if (!own || !land || own.capital === 0 || state.states[land.state[own.capital]!]?.owner !== self) break;
-      for (let i = 0; i < effect.count && unitCount(state, self) < land.rules.maxUnitsPerCountry; i++) addUnit(state, self, effect.formation, own.capital);
+      const land = ctx.land, to = me(effect.country), them = state.countries[to];
+      if (!them || !land || them.capital === 0 || state.states[land.state[them.capital]!]?.owner !== to) break;
+      for (let i = 0; i < effect.count && unitCount(state, to) < land.rules.maxUnitsPerCountry; i++) addUnit(state, to, effect.formation, them.capital);
       break;
     }
     case 'manpower':
