@@ -219,7 +219,7 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
       <div className="figures">
         <div className="figure" title={t('navy.convoysWhy')}><strong data-testid="convoys">{state.countries[player]!.convoys.toLocaleString(locale())}</strong><small>{t('navy.convoys')}</small></div>
         <div className={`figure${convoysInUse > state.countries[player]!.convoys ? ' bad' : ''}`} title={t('navy.convoysInUseWhy', { per: LAND_RULES.supply.convoysPerFormation, km: LAND_RULES.supply.convoysPer1000Km })}><strong data-testid="convoys-used">{convoysInUse.toLocaleString(locale())}</strong><small>{t('navy.convoysInUse')}</small></div>
-        <div className={`figure${state.countries[player]!.convoysSunk > 0 ? ' warn' : ''}`}><strong data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</strong><small>{t('navy.convoysSunk')}</small></div>
+        <div className={`figure${state.countries[player]!.convoysSunk > 0 ? ' warn' : ''}`} title={t('navy.convoysSunkWhy')}><strong data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</strong><small>{t('navy.convoysSunk')}</small></div>
       </div>
       {fleets.length === 0 && <p className="muted">{t('navy.none')}</p>}
       <ol className="lines">
