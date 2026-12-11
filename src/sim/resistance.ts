@@ -212,6 +212,8 @@ export interface VolunteerAiRules {
   foeMilli: number;
   /** Ideologies each ideology is set against. */
   foes: Record<string, string[]>;
+  /** Governments of these ideologies send no formations abroad (the democracies' non-intervention in Spain). */
+  stayOut?: string[];
 }
 
 /**
@@ -223,7 +225,7 @@ export function volunteerScore(state: GameState, ai: VolunteerAiRules, politics:
   const mine = state.politics[country]?.ideology ?? '';
   const theirs = state.politics[target]?.ideology ?? '';
   const enemies = enemiesOf(state, target);
-  if (enemies.length === 0 || enemies.includes(country)) return -1;
+  if (enemies.length === 0 || enemies.includes(country) || ai.stayOut?.includes(mine)) return -1;
   const affinity = (a: string, b: string) => politics?.ai?.affinityMilli[a]?.[b] ?? (a === b ? MILLI : 0);
   const attitudes = book ? strategyOf(book, country).attitudes : {};
   const rival = planOf(state, country)?.rival ?? '';
@@ -271,14 +273,17 @@ export function planVolunteerOrders(state: GameState, land: LandData, politics: 
     if (score > bestScore) { best = target; bestScore = score; }
   }
   if (best === '') return [];
-  // Formations that belong to no army go first; never ones that are themselves guests.
+  // Formations that belong to no army go first, then (at peace, a border watch can hold every
+  // formation in an army) ones from its armies; never ones that are themselves guests.
   const inArmy = armyOfUnits(state);
   const spare: string[] = [];
-  for (const id of sortedIds(state.units)) {
-    const unit = state.units[id]!;
-    if (unit.owner !== country || unit.volunteerOf || unit.exileOf || inArmy.has(id)) continue;
-    spare.push(id);
-    if (spare.length === room) break;
+  for (const pass of [false, true]) {
+    for (const id of sortedIds(state.units)) {
+      if (spare.length === room) break;
+      const unit = state.units[id]!;
+      if (unit.owner !== country || unit.volunteerOf || unit.exileOf || inArmy.has(id) !== pass) continue;
+      spare.push(id);
+    }
   }
   if (spare.length === 0) return [];
   const command = { type: 'volunteers.send' as const, country, target: best, units: spare };

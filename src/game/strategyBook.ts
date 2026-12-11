@@ -8,6 +8,7 @@ import fra from '../../data/ai/FRA.json';
 import usa from '../../data/ai/USA.json';
 import chn from '../../data/ai/CHN.json';
 import pol from '../../data/ai/POL.json';
+import esp from '../../data/ai/ESP.json';
 import type { Strategy, StrategyBook } from '../sim';
 
 /**
@@ -16,5 +17,5 @@ import type { Strategy, StrategyBook } from '../sim';
  */
 export const STRATEGIES: StrategyBook = {
   default: defaults as unknown as Strategy,
-  countries: { DEU: deu, ITA: ita, JPN: jpn, SUN: sun, GBR: gbr, FRA: fra, USA: usa, CHN: chn, POL: pol } as unknown as Record<string, Partial<Strategy>>,
+  countries: { DEU: deu, ITA: ita, JPN: jpn, SUN: sun, GBR: gbr, FRA: fra, USA: usa, CHN: chn, POL: pol, ESP: esp } as unknown as Record<string, Partial<Strategy>>,
 };

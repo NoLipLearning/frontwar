@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { agendaOf, economyLedger, enemiesOf, garrisonNeeds, validateCommand, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import { agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, validateCommand, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
 import { wt } from './lang/war.en';
 
 export interface Alert {
@@ -25,6 +25,20 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
   const ledger = economyLedger(state, rules, player);
   if (ledger.idle > 0) add('workshops', { n: ledger.idle });
   if (me.production.length === 0 && sortedIds(state.states).some((id) => state.states[id]!.owner === player && state.states[id]!.arsenals > 0)) add('arsenals');
+  const idleArsenals = productionLedger(state, rules, player).idle;
+  if (me.production.length > 0 && idleArsenals > 0) add('idleArsenals', { n: idleArsenals });
+  if (land) {
+    const short = equipmentLedger(state, rules, land, player).filter((e) => e.shortfall > 0).length;
+    if (short > 0) add('equipment', { n: short });
+    const fields = new Set<number>();
+    for (const id in state.units) {
+      const u = state.units[id]!;
+      if (u.owner === player && u.lastCombatHour >= 0 && u.lastCombatHour >= state.hour - 2) fields.add(u.province);
+    }
+    if (fields.size > 0) add('battles', { n: fields.size });
+  }
+  const offers = state.diplomacy?.offers.filter((o) => o.to === player).length ?? 0;
+  if (offers > 0) add('offers', { n: offers });
   const atWar = state.wars.some((w) => w.split('|').includes(player));
   if (supply && land) {
     let hungry = 0;

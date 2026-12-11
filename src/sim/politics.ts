@@ -67,6 +67,10 @@ export interface Ambition {
   onlyIfTargetAtWar?: boolean;
   /** Strength wanted over the target's side, in thousandths. Defaults to the AI rule. */
   minRatioMilli?: number;
+  /** Only while the country is at war with this one: the target is the way into it (Belgium into France). */
+  onlyIfAtWarWith?: CountryId;
+  /** May be prepared and acted on while the country is already at war (otherwise one war at a time). */
+  whileAtWar?: boolean;
 }
 
 export interface DiplomacyAiRules {

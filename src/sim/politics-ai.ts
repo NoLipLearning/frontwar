@@ -309,8 +309,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     // Not a government without land of its own: there is nothing left to take.
     if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target) || !ownsLand(state, target)) continue;
     if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;
+    if (amb.onlyIfAtWarWith && !isAtWar(state, country, amb.onlyIfAtWarWith)) continue;
     // Only one new war at a time: finish what is under way first, unless it is going well.
-    if (war && !hasWarGoal(state, country, target)) continue;
+    if (war && !amb.whileAtWar && !hasWarGoal(state, country, target)) continue;
     if (hasWarGoal(state, country, target)) {
       // The computer weighs its side against the target and the target's own faction. It gambles that
       // pacts and guarantees will not all be honoured with full force, as the aggressors of the 1930s did.

@@ -71,6 +71,16 @@ else about a card is in its hover card (`.tech-tip`): every bonus under "Bonuses
 under "Drawbacks", what it needs, what it leads to, the choice it closes and why it takes the time
 it does. Cards keep to this; do not put effect lists back on the cards.
 
+Hover cards: write a plain `title` on anything that needs explaining. `src/ui/HoverCard.tsx`
+(mounted once in App) shows it as a card in the game's look in place of the browser's hint: one
+sentence or line per row, figures picked out, and a line of the form `Cause: +2%` gets its figure
+on the right in green (adds) or red (takes away). So write cause lists one cause per line.
+
+Other screens follow the same parts: big figures at the top (`.figures`), cards with a picture
+(`.line-card`), a pip per factory on the job (`.pips`), and a grid of pictures to choose from
+(`.palette`). Construction's palette arms a build tool: every click on the map then queues that
+building in the clicked state, until Escape.
+
 ## The clock
 
 `src/ui/TopBar.tsx`. Space pauses and resumes, keys 1 to 5 pick a speed, plus and minus step
@@ -127,3 +137,17 @@ listed in `tools/art/ui-spec.json`; `tools/art/ui.py` and `tools/art/ui_icons.py
 `tools/art/ui_import.py` brings an outside pack to the exact sizes, and `tools/art/ui_sheet.py` makes
 contact and comparison sheets. Toolbar buttons show an icon through `<SkinIcon>` and keep their words
 as the button's name.
+
+## Headlines, the message log and battle odds
+
+- `src/ui/Messages.tsx` shows a headline across the top of the map (with a sound) for a war, a surrender, a peace, and any news that touches the player; everything else goes only to the message log (the "Messages" button above the map tools, last 80 lines). `src/ui/messageLog.ts` works both out by comparing two looks at the state: it stores nothing in the game.
+- New kinds of news need a `news.<kind>` text; give them a tone in `TONES` there (red for war, amber for a warning, green for peace and good news).
+- An alert (`src/ui/alerts.ts`) is for something the player can put right now; give it an icon in `ALERT_ICON` and a place to go in `onAlert` (`App.tsx`).
+- On the map, a battle the player is in is a round plate with their share of the organisation left on the field (green from 50, red below); other battles stay a red burst.
+
+## How a screen opens
+
+- A screen is a full-height panel flush with the left edge, under the top bar. `ScreenHead` (`Hud.tsx`) gives it a banner that stays put while the screen scrolls: the screen's icon, its name, one line on what it is for, its key and a close button, then its tabs.
+- Lead with pictures and figures, not tables: the leader's portrait on Government (`.leader-card`), `.figures` tiles for the vital numbers, one `.line-card` per thing with its picture (formation designs and training on Recruit, raw materials on Trade, air wings on Air). Long reference lists fold away in a `<details className="fold">`.
+- A card carries its own action (Train, Buy) so the player never has to pick from a drop-down first.
+

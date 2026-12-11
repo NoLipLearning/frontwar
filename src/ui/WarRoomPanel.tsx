@@ -151,6 +151,11 @@ export function WarRoomPanel({ head, state, land, rules, player, army, alerts, b
   return (
     <section className="panel war-room" data-testid="war-room">
       {head ?? <h2>{wt('war.title')}</h2>}
+      <div className="figures">
+        <div className="figure"><strong>{Object.values(state.armies).filter((a) => a.owner === player).length}</strong><small>{wt('war.fig.armies')}</small></div>
+        <div className="figure"><strong>{Object.values(state.units).filter((u) => u.owner === player).length}</strong><small>{wt('war.fig.formations')}</small></div>
+        <div className={`figure${battles.records.some((b) => b.endHour < 0 && (b.attacker === player || b.defender === player)) ? ' warn' : ''}`}><strong>{battles.records.filter((b) => b.endHour < 0 && (b.attacker === player || b.defender === player)).length}</strong><small>{wt('war.fig.battles')}</small></div>
+      </div>
       <h3>{wt('alerts.title')}</h3>
       {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
       <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />
