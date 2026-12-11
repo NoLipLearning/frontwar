@@ -206,7 +206,7 @@ export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
   | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
   | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused'
-  | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded';
+  | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded' | 'borderPeace';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {

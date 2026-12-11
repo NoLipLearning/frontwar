@@ -6,6 +6,8 @@
     "perArsenal": 1,
     "capitalWeight": 10
   },
+  "borderWarNote": "A limited war (a border war, such as the Winter War) ends at the table once the defender is halfway to its surrender line after at least 30 days: it gives up the states the attacker holds in full, never the capital's, and keeps the rest. Finland signed the Moscow Peace on 13 March 1940 once the Mannerheim Line broke, ceding Karelia while Helsinki held.",
+  "borderWar": { "settleAtLineShareMilli": 500, "minDays": 30 },
   "surrender": {
     "note": "A country at war gives up when the worth of its ground held by enemies, as a share of all it owns, reaches surrenderAtMilli. Losing the capital province adds capitalLostMilli on top.",
     "surrenderAtMilli": 800,
