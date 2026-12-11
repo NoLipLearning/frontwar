@@ -16,6 +16,7 @@ import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
+import { applyResistanceCommand, isResistanceCommand, validateResistanceCommand, type ResistanceCommand } from './resistance';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
 /**
@@ -119,6 +120,8 @@ export type Command =
   | StrategyCommand
   /** Choose how occupied land is ruled (peace rules, `occupation.laws`). */
   | { type: 'occupation.setLaw'; country: CountryId; law: string }
+  /** Collaboration governments: see resistance.ts. */
+  | ResistanceCommand
   /*
    * Cheats, for setting up a situation to test. They go through the queue like any command,
    * so replays still work. `GameSession.allowCheats` refuses them (it is off in multiplayer).
@@ -161,6 +164,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
   if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
   if (isStrategyCommand(command)) return validateStrategyCommand(state, command);
+  if (isResistanceCommand(command)) return validateResistanceCommand(state, command, land);
   if (command.type === 'occupation.setLaw') {
     if (!land?.peace?.occupation.laws?.[command.law]) return { ok: false, reason: 'Unknown occupation law' };
     if (occupationLawOf(land.peace, country) === command.law) return { ok: false, reason: 'That law is already in force' };
@@ -552,6 +556,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isStrategyCommand(command)) {
     applyStrategyCommand(state, command);
+    return { ok: true };
+  }
+  if (isResistanceCommand(command)) {
+    applyResistanceCommand(state, command, land!);
     return { ok: true };
   }
   if (command.type === 'occupation.setLaw') {

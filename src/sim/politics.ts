@@ -201,7 +201,8 @@ export interface Offer {
 export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
   | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
-  | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused';
+  | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused'
+  | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -239,6 +240,8 @@ export interface DiplomacyState {
   access?: Record<string, 1>;
   /** Governments in exile: the fallen country and the host its soldiers fight under. */
   exiles?: Record<CountryId, CountryId>;
+  /** Collaboration governments: the occupied country and the occupier that set one up in it (src/sim/resistance.ts). Absent when none. */
+  collaboration?: Record<CountryId, CountryId>;
   /** Non-aggression treaties by pair key "A|B": the day each runs out (src/sim/treaties.ts). Absent when none. */
   treaties?: Record<string, number>;
   /** The day each treaty in `treaties` was signed, for the first year in which it cannot be broken. Absent when none. */

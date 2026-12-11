@@ -256,6 +256,7 @@ describe('experience', () => {
     generalLearns(ops, general, 5_000_000, 5_000_000);
     expect(general.skill).toBe(5);
     expect(general.attackHours).toBe(MAX_BATTLE_HOURS);
-    expect(general.traits).toEqual(Object.keys(ops.traits!).sort());
+    // Traits for a kind of ground or of formation need hours of that kind, which this fighting did not say.
+    expect(general.traits).toEqual(Object.keys(ops.traits!).filter((id) => !ops.traits![id]!.ground && !ops.traits![id]!.unitTypes).sort());
   });
 });
