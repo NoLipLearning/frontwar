@@ -198,11 +198,14 @@ for (const country of world.countries) {
   let arsenalsLeft = arsenalsFor(country.id, workshops);
   const arsenals = given.map(() => 0);
   while (arsenalsLeft > 0) {
-    let best = 0;
-    for (let i = 1; i < given.length; i++) {
-      if (given[i] - arsenals[i] * 9 > given[best] - arsenals[best] * 9) best = i;
+    // Only a state with a Workshop left can take one: a bare state must never win the pick,
+    // or the rest of the country's Arsenals were lost (Germany 21 of 25, Japan 7 of 15).
+    let best = -1;
+    for (let i = 0; i < given.length; i++) {
+      if (given[i] <= 0) continue;
+      if (best < 0 || given[i] - arsenals[i] * 9 > given[best] - arsenals[best] * 9) best = i;
     }
-    if (given[best] <= 0) break;
+    if (best < 0) break;
     given[best]--; arsenals[best]++; arsenalsLeft--;
   }
   // Raw materials are spread over the states by their industry. An estimate until deposits are mapped.
