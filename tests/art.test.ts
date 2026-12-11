@@ -39,3 +39,14 @@ describe('art', () => {
     expect([...SKIN_FRAMES].sort()).toEqual(spec.frames.map((f) => f.file).sort());
   });
 });
+
+import { readFileSync as readText } from 'node:fs';
+import { branchPicture, pictureFile, techPicture } from '../src/ui/techPictures';
+
+describe('research pictures', () => {
+  const rules = JSON.parse(readText('data/rules/research.json', 'utf8')) as { branches: string[]; techs: Parameters<typeof techPicture>[0][] };
+  it('has a picture for every technology and every field of research', () => {
+    for (const tech of rules.techs) expect(existsSync(`public/art/${pictureFile(techPicture(tech))}`), tech.id).toBe(true);
+    for (const b of rules.branches) expect(existsSync(`public/art/${pictureFile(branchPicture(b))}`), b).toBe(true);
+  });
+});

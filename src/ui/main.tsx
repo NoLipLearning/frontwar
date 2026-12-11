@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './style.css';
 import './hud.css';
+import './screens.css';
 import './skin.css';
 import { MOD_TEXT } from '../game/setup';
 import { LANGUAGES } from './lang/language';
