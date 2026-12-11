@@ -5043,7 +5043,8 @@
       "attackMilli": 100
     },
     "esp_militia_columns": {
-      "attackMilli": -100
+      "attackMilli": -100,
+      "surrenderLineMilli": 300
     }
   }
 }
