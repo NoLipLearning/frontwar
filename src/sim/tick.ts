@@ -1,7 +1,7 @@
 import { weeklyWarContact } from './wars';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
-import { dailyConstruction, dailyProduction, dailyResources, type EconomyRules } from './economy';
+import { dailyConstruction, dailyProduction, dailyResources, trimProductionLines, type EconomyRules } from './economy';
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
 import { dailyIntel } from './intel';
@@ -115,6 +115,8 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       begin('fuel');
       dailyFuel(state, land);
       end('fuel');
+      // Land may have changed hands since production ran: no line keeps Arsenals its country lost.
+      trimProductionLines(state);
     }
   }
 }

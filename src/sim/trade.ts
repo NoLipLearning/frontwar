@@ -31,6 +31,13 @@ export interface TradeRules {
   /** Work one shipyard does a day, in thousandths. */
   shipyardOutputDailyMilli: number;
   maxShipQueue: number;
+  /** Ships the yards build at once, each with its own yards. Absent: one at a time. */
+  maxParallelShips?: number;
+  /** The most yards that can work on one ship. Absent: no limit. */
+  maxYardsPerShip?: number;
+  /** Each yard after the first on one ship does this much less of its work, in thousandths, never below `yardFloorMilli`. */
+  yardFalloffMilli?: number;
+  yardFloorMilli?: number;
   /** Work for each kind of ship, in thousandths. `convoy` is a merchant convoy. */
   ships: Record<string, { costMilli: number }>;
   /** Trade travels by convoy where there is no way overland (src/sim/shipping.ts). Absent = goods arrive at once. */
@@ -181,31 +188,57 @@ export function shipyardCount(state: GameState, country: CountryId): number {
   return n;
 }
 
-/** Once a day: shipyards work on the ship queue, front first. */
+/** Share of its work one yard does when `yards` yards share a ship, in thousandths. */
+export function yardEfficiencyMilli(rules: TradeRules, yards: number): number {
+  if (yards <= 1) return MILLI;
+  return Math.max(rules.yardFloorMilli ?? MILLI, MILLI - (rules.yardFalloffMilli ?? 0) * (yards - 1));
+}
+
+/**
+ * How a country's yards are shared among the ships being built: the front ships get the yards
+ * evenly, `maxParallelShips` ships at most and `maxYardsPerShip` yards to a ship. Yards beyond that stand idle.
+ */
+export function yardSlots(rules: TradeRules, yards: number, ships: number): number[] {
+  const slots = Math.min(Math.max(1, rules.maxParallelShips ?? 1), ships);
+  if (slots <= 0 || yards <= 0) return [];
+  const cap = rules.maxYardsPerShip ?? Infinity;
+  const out: number[] = [];
+  for (let i = 0; i < slots; i++) out.push(Math.min(cap, Math.floor(yards / slots) + (i < yards % slots ? 1 : 0)));
+  return out;
+}
+
+/** Work a day, in thousandths, that `yards` yards put into one ship. */
+export function shipWorkDaily(rules: TradeRules, yards: number, industryMilli = MILLI): number {
+  return Math.floor((Math.floor((yards * rules.shipyardOutputDailyMilli * yardEfficiencyMilli(rules, yards)) / MILLI) * industryMilli) / MILLI);
+}
+
+/** Once a day: shipyards work on the ship queue, a few ships at a time, front first. */
 export function dailyShipyards(state: GameState, rules: EconomyRules, land?: LandData, ids: string[] = sortedIds(state.countries)): void {
   const trade = rules.trade;
   if (!trade) return;
   let yards: Record<CountryId, number> | undefined;
   for (const id of ids) {
     const country = state.countries[id]!;
-    if (!country.shipQueue?.length) continue;
+    const queue = country.shipQueue;
+    if (!queue?.length) continue;
     if (!yards) {
       yards = {};
       // Bombed shipyards work as bombed factories do (src/sim/air.ts).
       for (const s in state.states) { const r = state.states[s]!; if (r.shipyards) yards[r.owner] = (yards[r.owner] ?? 0) + afterBombing(r.shipyards, r.bombedMilli); }
     }
-    let work = Math.floor(((yards[id] ?? 0) * trade.shipyardOutputDailyMilli * (country.industryMilli ?? MILLI)) / MILLI);
-    while (work > 0 && country.shipQueue.length > 0) {
-      const item = country.shipQueue[0]!;
-      const cost = trade.ships[item.kind]?.costMilli ?? 0;
-      const step = Math.min(work, cost - item.progressMilli);
-      item.progressMilli += step;
-      work -= step;
-      if (item.progressMilli < cost) break;
-      if (!launch(state, land, id, item.kind)) { item.progressMilli = cost; break; }
-      country.shipQueue.shift();
-    }
-    if (country.shipQueue.length === 0) delete country.shipQueue;
+    const cost = (kind: string) => trade.ships[kind]?.costMilli ?? 0;
+    const done = new Set<number>();
+    // Ships finished but waiting for a naval base to go to try again; they do not hold a berth.
+    queue.forEach((item, i) => { if (item.progressMilli >= cost(item.kind) && launch(state, land, id, item.kind)) done.add(i); });
+    const building = queue.map((_, i) => i).filter((i) => !done.has(i) && queue[i]!.progressMilli < cost(queue[i]!.kind));
+    const slots = yardSlots(trade, yards[id] ?? 0, building.length);
+    slots.forEach((n, k) => {
+      const i = building[k]!, item = queue[i]!;
+      item.progressMilli = Math.min(cost(item.kind), item.progressMilli + shipWorkDaily(trade, n, country.industryMilli ?? MILLI));
+      if (item.progressMilli >= cost(item.kind) && launch(state, land, id, item.kind)) done.add(i);
+    });
+    if (done.size > 0) country.shipQueue = queue.filter((_, i) => !done.has(i));
+    if (country.shipQueue!.length === 0) delete country.shipQueue;
   }
 }
 
