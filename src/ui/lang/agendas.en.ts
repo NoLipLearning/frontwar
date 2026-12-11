@@ -21,6 +21,8 @@ export const agendaEn: Record<string, string> = {
   'agenda.drop': 'Drop',
   'agenda.dropHint': 'Drop this goal. Progress on it is lost, and queued goals that need it are dropped too.',
   'agenda.conditions': 'Conditions',
+  'agenda.capped': 'Some effects are at the 50% cap.',
+  'agenda.cappedWhy': 'Conditions add up to at most +50% or -50% for any one effect. Anything above that is wasted.',
   'agenda.noConditions': 'No Conditions in force.',
   'agenda.until': 'until {date}',
   'agenda.permanent': 'lasting',

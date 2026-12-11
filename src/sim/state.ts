@@ -8,6 +8,7 @@ import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } fro
 import type { EventsState } from './events';
 import type { StrategicPlan } from './strategy';
 import type { TradeDeal } from './trade';
+import type { LendLeaseShipment } from './shipping';
 import type { Landing } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
@@ -53,6 +54,8 @@ export interface CountryState {
   convoys: number;
   /** Raw materials bought from other countries, paid for in Workshops. Absent when none. */
   trades?: TradeDeal[];
+  /** Lend-lease streams this country is sending. Absent when none. */
+  lendLease?: LendLeaseShipment[];
   /** Ships ordered from the country's shipyards, front first. Absent when none. */
   shipQueue?: { kind: string; progressMilli: number }[];
   /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */

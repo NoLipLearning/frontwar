@@ -1,9 +1,10 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
+import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
 import { ACHIEVEMENTS, unlockedAchievements } from './achievements';
 import type { Alert } from './alerts';
 import { wt } from './lang/war.en';
+import { en as EN_KEYS, t, type TextKey } from './lang/en';
 
 const pts = (milli: number) => Math.floor(milli / 1000);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -73,6 +74,33 @@ interface Props {
   onPlanLanding: () => void;
 }
 
+/** Merchant convoys and the arms this country is sending abroad, with a way to stop each stream. */
+function Shipping({ state, land, player, name, run }: { state: GameState; land: LandData; player: string; name: (id: string) => string; run: (command: Command, done?: string) => void }) {
+  const me = state.countries[player]!;
+  let armies = 0;
+  for (const line of supplyTable(state, land, new Set([player])).values()) if (line.link === 'sea') armies += line.convoys;
+  const equipment = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
+  const n = (x: number) => x.toLocaleString(locale());
+  const way = (s: { link?: string; convoys?: number }) => (s.link === 'sea' ? wt('shipping.way.sea', { convoys: s.convoys ?? 0 }) : s.link === 'none' ? wt('shipping.way.none') : s.link === 'land' ? wt('shipping.way.land') : '');
+  return (
+    <div data-testid="shipping">
+      <h3>{wt('shipping.title')}</h3>
+      <p title={wt('shipping.convoysWhy', { sunk: n(me.convoysSunk) })}>{wt('shipping.convoys', { n: n(me.convoys), armies: n(Math.min(armies, me.convoys)), free: n(Math.max(0, me.convoys - armies)) })}</p>
+      {(me.lendLease ?? []).length === 0 ? <p className="muted">{wt('shipping.none')}</p> : (
+        <ul data-testid="shipments">
+          {me.lendLease!.map((s, i) => (
+            <li key={`${s.to}|${s.equipment}`}>
+              {wt('shipping.shipment', { equipment: equipment(s.equipment), name: name(s.to), left: n(s.left), daily: n(s.daily), delivered: n(s.delivered), lost: n(s.lost) })}
+              {s.link ? ` (${way(s)})` : ''}{' '}
+              <button aria-label={wt('shipping.stop')} title={wt('shipping.stop')} onClick={() => run({ type: 'diplomacy.stopLendLease', country: player, index: i })}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** One place for what a war leader watches: alerts, the high command, occupied land, volunteers, access, battles, achievements. */
 export function WarRoomPanel({ state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
   const [target, setTarget] = useState('');
@@ -122,6 +150,7 @@ export function WarRoomPanel({ state, land, rules, player, army, alerts, battles
       <h3>{wt('alerts.title')}</h3>
       {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
       <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />
+      <Shipping state={state} land={land} player={player} name={name} run={run} />
       {laws && (
         <div data-testid="occupation">
           <h3>{wt('occupation.title')}</h3>

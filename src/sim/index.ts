@@ -22,6 +22,7 @@ export * from './agenda';
 export * from './operations';
 export * from './events';
 export * from './trade';
+export * from './shipping';
 export * from './equipment';
 export * from './landings';
 export * from './formations';

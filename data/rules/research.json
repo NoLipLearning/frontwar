@@ -1,5 +1,5 @@
 {
-  "note": "Research rules: FrontWar's own tree and values. Equipment improves as whole items, one generation at a time (no part-by-part designers). Each slot works on one technology; a technology takes `days` days of one slot at normal speed. Working on a technology before its year costs extra time (aheadPerYearMilli for each year early, up to aheadMaxMilli); working on one after its year is quicker (behindPerYearMilli for each year late, up to behindMaxMilli), so that countries left behind can catch up. Effects add thousandths to the named value (100 means +10%), except research.slots, which adds whole slots.",
+  "note": "Research rules: FrontWar's own tree and values. Equipment improves as whole items, one generation at a time (no part-by-part designers). Each slot works on one technology; a technology takes `days` days of one slot at normal speed. Working on a technology before its year costs extra time (aheadPerYearMilli for each year early, up to aheadMaxMilli); working on one after its year is quicker (behindPerYearMilli for each year late, up to behindMaxMilli), so that countries left behind can catch up. A finished technology's effects build up evenly over phaseInDays days. Each other member of a country's faction adds ally.perMemberMilli to its research speed, up to ally.maxMilli. Effects add thousandths to the named value (100 means +10%), except research.slots, which adds whole slots.",
   "effectsNote": "Effect keys: land.<infantry|motorised|armour|all>.<attack|defence>; land.orgRecovery; land.reinforce; supply.capacity; air.<fighter|close_support|bomber|all>.<airAttack|support>; navy.<ship class|all>.attack; navy.raid; navy.escort; industry.construction; industry.arsenalOutput; industry.lineCap; industry.lineGain; industry.resource.<coal|steel|oil>; research.speed; research.slots; cost.<equipment> (makes each item take more work: better kit costs more).",
   "slots": {
     "note": "Research slots grow with the size of a country's industry (Workshops and Arsenals together). Most small countries have 2, the industrial powers of 1936 have 4, the United States 5. Agendas will add more later.",
@@ -10,6 +10,11 @@
       { "factories": 100, "slots": 5 }
     ],
     "max": 7
+  },
+  "phaseInDays": 90,
+  "ally": {
+    "perMemberMilli": 100,
+    "maxMilli": 300
   },
   "aheadPerYearMilli": 1000,
   "aheadMaxMilli": 3000,

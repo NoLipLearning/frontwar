@@ -2,10 +2,12 @@ import { useState } from 'react';
 import {
   HOURS_PER_DAY,
   MILLI,
+  MODIFIERS,
   agendaOf,
   dateFromHour,
   formatDate,
   goalBlocker,
+  modifierCapped,
   treeOf,
   type AgendaBook,
   type AgendaCheck,
@@ -148,6 +150,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, onClose, on
               </ol>
             )}
             <h2>{at('agenda.conditions')}</h2>
+            {MODIFIERS.some((m) => modifierCapped(state, player, m)) && <p className="sub" title={at('agenda.cappedWhy')}>{at('agenda.capped')}</p>}
             {agenda.conditions.length === 0 ? (
               <p className="sub">{at('agenda.noConditions')}</p>
             ) : (

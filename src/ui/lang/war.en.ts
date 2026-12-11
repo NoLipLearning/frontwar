@@ -2,8 +2,17 @@ import { fill, localise } from './language';
 /** English text for the war room, the high command, wartime diplomacy, alerts, achievements and settings. */
 export const warText: Record<string, string> = {
   'war.open': 'War room',
-  'war.openWhy': 'Alerts, the high command, occupied land, volunteers, military access, the battle log and achievements (key {key})',
+  'war.openWhy': 'Alerts, the high command, shipping, occupied land, volunteers, military access, the battle log and achievements (key {key})',
   'war.title': 'War room',
+  'shipping.title': 'Shipping',
+  'shipping.convoys': 'Merchant convoys: {n} ({armies} supplying armies overseas, {free} free for trade and arms)',
+  'shipping.convoysWhy': 'Armies overseas take their convoys first. Trade bought by sea and arms you send by sea share what is left; with too few, each carries less. Raiders sink convoys and the cargo on board. Lost so far: {sunk}.',
+  'shipping.none': 'No arms on their way abroad. Send them from the map: select a country at war and choose Send arms.',
+  'shipping.shipment': '{equipment} to {name}: {left} still to leave ({daily} a day), {delivered} arrived, {lost} lost at sea',
+  'shipping.way.land': 'overland',
+  'shipping.way.sea': 'by sea, {convoys} convoys',
+  'shipping.way.none': 'no way through',
+  'shipping.stop': 'Stop this shipment; what has not left stays in your store',
   'alerts.title': 'Needs your attention',
   'alerts.none': 'Nothing needs you right now.',
   'alert.event': 'An event is waiting for your answer',
