@@ -216,12 +216,15 @@ const REAR_TARGETS = 8;
 const REAR_SEARCH_DEPTH = 12;
 /** A patch of enemy ground inside its own states with no more enemy formations than this is cleared by the rear. */
 const REAR_MAX_RAIDERS = 3;
+/** Enemy ground or formations this many provinces from the capital, or nearer, are met whatever their numbers. */
+const CAPITAL_ALERT_HOPS = 3;
 
 /**
  * Daily at war: enemies behind the lines. Ground in the country's own states that a few enemy
- * formations raid or hold (a stray division, ground left empty) gets the nearest formations standing
- * idle on home ground: two for each enemy formation there, one for empty ground. The army they
- * belong to takes them back once they are done.
+ * formations raid or hold (a stray division, ground left empty), or any enemy within a few
+ * provinces of the capital, gets the nearest formations standing idle on home ground: two for
+ * each enemy formation there, one for empty ground. The army they belong to takes them back once
+ * they are done.
  */
 export function planRearOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
   const round = roundFor(state, land, given);
@@ -238,6 +241,19 @@ export function planRearOrders(state: GameState, land: LandData, country: Countr
   const home = new Set(statesOwned);
   const seenPatch = new Set<ProvinceId>();
   const targets: ProvinceId[] = [];
+  // Hops from the capital, a few out: an enemy this close is met whatever its numbers.
+  const capital = state.countries[country]?.capital ?? 0;
+  const nearCapital = new Map<ProvinceId, number>();
+  if (capital !== 0) {
+    nearCapital.set(capital, 0);
+    let ring = [capital];
+    for (let hop = 1; hop <= CAPITAL_ALERT_HOPS; hop++) {
+      const next: ProvinceId[] = [];
+      for (const at of ring) for (const n of land.neighbours[at]!) if (!nearCapital.has(n)) { nearCapital.set(n, hop); next.push(n); }
+      ring = next;
+    }
+  }
+  const alerts: ProvinceId[] = [];
   for (const id of statesOwned) {
     for (const start of land.provincesOfState[id] ?? []) {
       if (seenPatch.has(start) || !isTarget(start)) continue;
@@ -252,11 +268,15 @@ export function planRearOrders(state: GameState, land: LandData, country: Countr
           patch.push(n);
         }
       }
-      if (raiders <= REAR_MAX_RAIDERS) targets.push(...patch);
+      if (patch.some((p) => nearCapital.has(p))) alerts.push(...patch.filter((p) => nearCapital.has(p)));
+      else if (raiders <= REAR_MAX_RAIDERS) targets.push(...patch);
     }
   }
-  if (targets.length === 0) return [];
+  if (targets.length === 0 && alerts.length === 0) return [];
+  // Threats to the capital first, nearest first; then raids, in province order.
+  alerts.sort((a, b) => nearCapital.get(a)! - nearCapital.get(b)! || a - b);
   targets.sort((a, b) => a - b);
+  targets.unshift(...alerts);
   const mine = ownUnits(state, round, country);
   const going = new Map<ProvinceId, number>();
   for (const u of mine) {

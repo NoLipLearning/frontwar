@@ -171,8 +171,16 @@ describe('the computer clears raiders behind its lines', () => {
     expect(orders.length).toBe(2);
     for (const o of orders) expect(o).toMatchObject({ type: 'unit.move', country: 'DEU' });
     for (const o of orders) expect((o as { path: number[] }).path.at(-1)).toBe(deep);
-    // Four raiders together are an invasion: that is for the armies.
+    // Four raiders together are an invasion, for the armies, unless they are this close to the capital.
     for (let i = 0; i < 3; i++) state.units[`RAID${i}`] = { ...german, id: `RAID${i}`, owner: 'LUX', province: deep, path: [] };
+    expect(planRearOrders(state, land, 'DEU').length).toBeGreaterThan(2);
+    const hops = new Map<number, number>([[berlin, 0]]);
+    let ring = [berlin];
+    for (let h = 1; h <= 6; h++) { const next: number[] = []; for (const at of ring) for (const n of land.neighbours[at]!) if (!hops.has(n)) { hops.set(n, h); next.push(n); } ring = next; }
+    const far = [...hops.keys()].sort((a, b) => a - b).find((p) => hops.get(p)! >= 5 && state.states[land.state[p]!]!.owner === 'DEU' && land.neighbours[p]!.every((n) => state.states[land.state[n]!]?.owner === 'DEU'))!;
+    for (const id of ['RAID', 'RAID0', 'RAID1', 'RAID2']) state.units[id]!.province = far;
+    delete state.control[deep];
+    state.control[far] = 'LUX';
     expect(planRearOrders(state, land, 'DEU')).toEqual([]);
   });
 });
