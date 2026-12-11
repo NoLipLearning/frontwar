@@ -18,7 +18,8 @@ import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
-import { computerAnswer, eventRuleOf } from './events';
+import { eventRuleOf } from './events';
+import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders } from './strategy';
 
 /**
@@ -320,11 +321,20 @@ export class GameSession {
           for (const command of commands) this.record(command, this.aiSeq++);
         }
       }
-      // The computer answers events put to it with what happened in history.
+      // The computer answers events put to it: history unless things have plainly turned out otherwise (relations-ai.ts).
       if (this.land && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
         for (const waiting of [...this.state.events.pending]) {
           if (!this.aiCountries.includes(waiting.country)) continue;
-          if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: computerAnswer(this.state, this.land, waiting) }, this.aiSeq++);
+          if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: judgeEvent(this.state, this.land, this.rules, waiting) }, this.aiSeq++);
+        }
+      }
+      // Peace offered to the computer is answered daily; once a month it mends friendships and holds its subjects.
+      if (this.land && this.rules.politics?.relations && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0) {
+        const monthly = relationsMonthly(hour);
+        if (monthly || this.state.diplomacy.peaceOffers?.length) {
+          begin('computer: planRelationsOrders');
+          for (const country of [...this.aiCountries].sort()) for (const command of planRelationsOrders(this.state, this.rules.politics, this.land, country, monthly)) this.record(command, this.aiSeq++);
+          end('computer: planRelationsOrders');
         }
       }
       // Once a week the computer queues the next Agenda goal for its countries, one ahead of the goal under way.
