@@ -1,3 +1,4 @@
+import { randomInt } from './rng';
 import { MILLI, type CountryId, type GameState } from './state';
 import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
@@ -87,6 +88,8 @@ export interface CombatRules {
   /** Organisation both sides lose each hour at equal strength, in thousandths. */
   baseOrgLossMilli: number;
   maxOrgLossMilli: number;
+  /** Each hour a side's loss in a battle moves by up to this share either way, by the seeded dice. */
+  luckMilli?: number;
   /** Strength lost for each point of organisation lost, in thousandths. */
   strengthLossShareMilli: number;
   /** Organisation regained each day out of battle. */
@@ -1037,9 +1040,14 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
 export function hourlyCombat(state: GameState, land: LandData): void {
   const battles = currentBattles(state, land);
   if (battles.length === 0) return;
+  // The fortunes of war: each side's loss in each battle moves by up to luckMilli either way this hour.
+  // Rolled here, never in currentBattles, which the interface also calls.
+  const luck = land.rules.combat.luckMilli ?? 0;
+  const roll = (lossMilli: number) => (luck > 0 ? Math.max(1, Math.floor((lossMilli * (MILLI - luck + randomInt(state, 2 * luck + 1))) / MILLI)) : lossMilli);
   for (const battle of battles) {
-    for (const id of battle.attackers.engaged) hit(state, land, state.units[id]!, battle.attackers.orgLossMilli);
-    for (const id of battle.defenders.engaged) hit(state, land, state.units[id]!, battle.defenders.orgLossMilli);
+    const attackLoss = roll(battle.attackers.orgLossMilli), defenceLoss = roll(battle.defenders.orgLossMilli);
+    for (const id of battle.attackers.engaged) hit(state, land, state.units[id]!, attackLoss);
+    for (const id of battle.defenders.engaged) hit(state, land, state.units[id]!, defenceLoss);
   }
   // Generals learn from the hour's fighting.
   const ops = land.rules.operations;
