@@ -149,6 +149,8 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.armies) {
     const a = state.armies[id]!;
     if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
+    if (a.fallback && (a.fallback.length === 0 || a.fallback.length > (land?.rules.operations?.maxLineProvinces ?? 80))) alarm('army-plan', `army ${id} has a fallback line of ${a.fallback.length} provinces`);
+    if (a.invasion && (!Number.isInteger(a.invasion.target) || a.invasion.target <= 0 || a.invasion.since > state.hour)) alarm('army-plan', `army ${id} plans a landing on ${a.invasion.target} from hour ${a.invasion.since}`);
     for (const u of a.units) if (state.units[u]?.owner !== a.owner) alarm('ghost', `army ${id} of ${a.owner} lists formation ${u}, which ${state.units[u] ? `belongs to ${state.units[u]!.owner}` : 'no longer exists'}`);
   }
 
@@ -169,6 +171,11 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const c = state.countries[id]!;
     if ((c.commandMilli ?? 0) < 0) alarm('negative-command', `${id} has ${c.commandMilli} command power`);
     if ((c.garrison ?? 0) < 0) alarm('negative-garrison', `${id} has ${c.garrison} men on garrison duty`);
+    const xpCap = land?.rules.experiencePools?.max;
+    if (c.experience) for (const pool of ['army', 'navy', 'air'] as const) {
+      const v = c.experience[pool];
+      if (!Number.isInteger(v) || v < 0 || (xpCap !== undefined && v > xpCap * 1000)) alarm('experience', `${id} has ${v} ${pool} experience (thousandths)`);
+    }
     const top = land?.rules.operations?.command?.maxMilli;
     if (top !== undefined && (c.commandMilli ?? 0) > top) alarm('over-command', `${id} has ${c.commandMilli} command power, more than the most allowed`);
   }

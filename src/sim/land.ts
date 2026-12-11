@@ -4,7 +4,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airLifts, airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
-import { carrierAirMilli, type NavyRules } from './navy';
+import { carrierAirMilli, type FleetState, type NavyRules } from './navy';
 import { admiralBonus, mineRaidMilli, type AdmiralRecord } from './missions';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
@@ -16,6 +16,7 @@ import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
 import type { LandingRules } from './landings';
 import type { WartimeRules } from './wartime';
+import { gainExperience, type ExperienceRules } from './experience';
 import { deriveFormation, formationRule, type Composition, type DesignRules, type FormationEffect, type ManpowerRules, type PartRule, type TrainingRules } from './formations';
 
 export type FormationId = string;
@@ -52,6 +53,10 @@ export interface FormationRule {
   trainingDays: number;
   /** What its support companies do beyond their numbers, in thousandths (see `FormationEffect` in formations.ts). */
   effects?: Partial<Record<FormationEffect, number>>;
+  /** How well it keeps an attack going under fire: the sum of its parts' breakthrough. Absent = 0. */
+  breakthrough?: number;
+  /** Share of its equipment that keeps working, in thousandths. Absent = the rules' reference (combat.reliability). */
+  reliabilityMilli?: number;
 }
 
 export interface ConvoyRules {
@@ -86,6 +91,8 @@ export interface SupplyRules {
   /** Convoys a sea link ties up for each formation it feeds, plus more for each 1,000 km of route. */
   convoysPerFormation: number;
   convoysPer1000Km: number;
+  /** Winter and mud: strength a formation loses a day standing in snow, and a vehicle formation in mud, at war, in thousandths; cut by kind of formation. Absent: weather wears no one down. */
+  weatherAttrition?: { snowDailyMilli: number; mudVehicleDailyMilli: number; unitTypeCutMilli: Record<string, number> };
   /** Strength a fully supplied formation can rebuild in a day. */
   reinforceDailyMilli: number;
   /** Share of strength formations that burn fuel keep when their country's oil is gone, in thousandths. */
@@ -137,6 +144,42 @@ export interface CombatRules {
   lowAirPowerLossMilli?: number;
   /** The most that ground, forts, Conditions, the general and the plan together add to a formation's attack or defence, in thousandths. Absent: no cap. */
   maxBonusMilli?: number;
+  /** Breakthrough: a side's breakthrough per width of front above `referencePerWidthMilli` cuts the organisation it loses attacking, `perPointMilli` per thousandth, up to `maxCutMilli`. Absent: none. */
+  breakthrough?: { referencePerWidthMilli: number; perPointMilli: number; maxCutMilli: number };
+  /** Night, from `startHour` to `endHour` local time: attackers fight `attackMilli` weaker and air support changes by `airMilli`. Absent: no night. */
+  night?: { startHour: number; endHour: number; attackMilli: number; airMilli: number };
+  /** Warships offshore fire on a coastal battle: points per ship by class (others: `otherPerAttackMilli` of their attack; classes in `none` give nothing), each cutting the enemy's strength by `perPointMilli`, up to `maxMilli`. Absent: none. */
+  shoreBombardment?: { byClass: Record<string, number>; otherPerAttackMilli: number; none: string[]; perPointMilli: number; maxMilli: number };
+  /** Reliability below `referenceMilli` makes attrition worse by `attritionScaleMilli` per thousandth, and vehicles break down on the march at war, `breakdownPerMilli` of their unreliability a day. Absent: equipment never fails. */
+  reliability?: { referenceMilli: number; attritionScaleMilli: number; breakdownPerMilli: number };
+}
+
+/** A formation's reliability, in thousandths. */
+export function reliabilityOf(combat: CombatRules, rule: FormationRule | undefined): number {
+  return rule?.reliabilityMilli ?? combat.reliability?.referenceMilli ?? MILLI;
+}
+
+/** What reliability does to attrition, in thousandths (MILLI = no change, more when unreliable). */
+export function unreliableScaleMilli(combat: CombatRules, rule: FormationRule | undefined): number {
+  const r = combat.reliability;
+  if (!r) return MILLI;
+  return Math.max(0, MILLI + Math.floor(((r.referenceMilli - reliabilityOf(combat, rule)) * r.attritionScaleMilli) / MILLI));
+}
+
+/** The local hour, 0 to 23, at a state's centre: an hour for every 15 degrees east of Greenwich. */
+export function localHour(state: GameState, land: LandData, stateId: string): number {
+  const index = land.stateIndex[stateId];
+  const lon = index === undefined ? 0 : land.stateLon[index]!;
+  const offset = Math.floor((lon + 750) / 1500);
+  return (((state.hour + offset) % 24) + 24) % 24;
+}
+
+/** Whether it is night at a province now (combat.night). */
+export function isNight(state: GameState, land: LandData, province: ProvinceId): boolean {
+  const night = land.rules.combat.night;
+  if (!night) return false;
+  const h = localHour(state, land, land.state[province] ?? '');
+  return night.startHour > night.endHour ? h >= night.startHour || h < night.endHour : h >= night.startHour && h < night.endHour;
 }
 
 /**
@@ -175,6 +218,8 @@ export interface LandRules {
   wartime?: WartimeRules;
   /** Landings from the sea and by parachute. Without them there are none. */
   landings?: LandingRules;
+  /** Army, navy and air experience (experience.ts). Without it there is none and designs are free. */
+  experiencePools?: ExperienceRules;
 }
 
 /** One formation on the map. */
@@ -943,8 +988,16 @@ export interface BattleSide {
   fieldAntiAirMilli: number;
   /** How much this side's strength is cut because the enemy holds the sky over the battle, in thousandths. */
   lowAirMilli: number;
+  /** This side's breakthrough per width of front, and how much it cut the organisation the side loses attacking, in thousandths. */
+  breakthroughPerWidthMilli: number;
+  breakthroughMilli: number;
+  /** How much enemy warships offshore cut this side's strength, in thousandths, and the bombardment points this side's own ships bring. */
+  shoreMilli: number;
+  shorePoints: number;
+  /** How much the dark cut this side's air support, in thousandths (zero or less). */
+  nightAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; digMilli: number; stackMilli: number; supplyMilli: number; planMilli: number; capMilli: number; hardMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; digMilli: number; nightMilli: number; stackMilli: number; supplyMilli: number; planMilli: number; capMilli: number; hardMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -956,6 +1009,8 @@ export interface Battle {
   attackWidth: number;
   /** Provinces the attackers beyond the first come from, counted for the flanking bonus. */
   flankProvinces: number;
+  /** Whether it is night at the battle. */
+  night: boolean;
   attackers: BattleSide;
   defenders: BattleSide;
 }
@@ -973,7 +1028,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
 }
 
 /** What the ground and the formation's own state do to its strength, before supply and the plan. */
-interface GroundStrength { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number; digMilli?: number }
+interface GroundStrength { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number; digMilli?: number; nightMilli?: number }
 
 /** The cut to every formation of a side that has more than the free number of formations in one province, as thousandths (zero or less). */
 export function stackingMilli(combat: CombatRules, formations: number): number {
@@ -984,15 +1039,15 @@ export function stackingMilli(combat: CombatRules, formations: number): number {
 }
 
 function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => GroundStrength, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean, defending = false): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, fortuneMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, fieldAntiAirMilli: 0, lowAirMilli: 0, lines: [] };
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, fortuneMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, fieldAntiAirMilli: 0, lowAirMilli: 0, breakthroughPerWidthMilli: 0, breakthroughMilli: 0, shoreMilli: 0, shorePoints: 0, nightAirMilli: 0, lines: [] };
   const stackMilli = stackingMilli(land.rules.combat, units.length);
-  let hard = 0, pierce = 0, guns = 0;
+  let hard = 0, pierce = 0, guns = 0, breakthrough = 0;
   let used = 0;
   // Each formation's strength is worked out first: the strongest take the front, and when the front is full the rest wait in reserve and step in, strongest first, as the front's formations break.
   const rated = units.map((unit) => {
     const ground = strengthOf(unit);
-    const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0, digMilli = 0 } = ground;
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli + digMilli + stackMilli);
+    const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0, digMilli = 0, nightMilli = 0 } = ground;
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli + digMilli + nightMilli + stackMilli);
     const supplyMilli = supplyOf(supply, land, unit);
     let fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli, defending)) / MILLI);
     // Tanks and lorries with no fuel left fight at a fraction of their strength.
@@ -1001,7 +1056,7 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     const planMilli = planOf(unit);
     const combined = cappedBonusMilli(land.rules.combat, Math.floor((modifier * (MILLI + planMilli)) / MILLI));
     const power = Math.max(1, Math.floor((fed * combined.milli) / MILLI));
-    return { unit, base, terrainMilli, riverMilli, conditionMilli, fortMilli, digMilli, supplyMilli, planMilli, capMilli: combined.cutMilli, power };
+    return { unit, base, terrainMilli, riverMilli, conditionMilli, fortMilli, digMilli, nightMilli, supplyMilli, planMilli, capMilli: combined.cutMilli, power };
   }).sort((a, b) => b.power - a.power || (a.unit.id < b.unit.id ? -1 : 1));
   for (const r of rated) {
     const unit = r.unit;
@@ -1011,17 +1066,19 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     if (unit.organisationMilli <= 0 || (side.engaged.length > 0 && used + w > width)) { side.reserve.push(unit.id); continue; }
     used += w;
     hard += rule?.hardnessMilli ?? 0;
+    breakthrough += rule?.breakthrough ?? 0;
     guns += rule?.effects?.antiAir ?? 0;
     // Anti-tank research sharpens the formation's piercing.
     pierce += withBonus(rule?.piercingMilli ?? 0, techBonus(state, unit.owner, 'land.piercing'));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base: r.base, terrainMilli: r.terrainMilli, riverMilli: r.riverMilli, conditionMilli: r.conditionMilli, fortMilli: r.fortMilli, digMilli: r.digMilli, stackMilli, supplyMilli: r.supplyMilli, planMilli: r.planMilli, capMilli: r.capMilli, hardMilli: 0, power: r.power });
+    side.lines.push({ unit: unit.id, base: r.base, terrainMilli: r.terrainMilli, riverMilli: r.riverMilli, conditionMilli: r.conditionMilli, fortMilli: r.fortMilli, digMilli: r.digMilli, nightMilli: r.nightMilli, stackMilli, supplyMilli: r.supplyMilli, planMilli: r.planMilli, capMilli: r.capMilli, hardMilli: 0, power: r.power });
     side.power += r.power;
   }
   if (side.engaged.length > 0) {
     side.hardnessMilli = Math.floor(hard / side.engaged.length);
     side.piercingMilli = Math.floor(pierce / side.engaged.length);
     side.fieldAntiAirMilli = Math.min(MILLI, Math.floor(guns / side.engaged.length));
+    side.breakthroughPerWidthMilli = Math.floor((breakthrough * MILLI) / Math.max(1, used));
   }
   return side;
 }
@@ -1063,6 +1120,19 @@ function carriersBySea(state: GameState, navy: NavyRules): Map<number, Record<Co
   return map;
 }
 
+/** Fleets at sea, by sea zone, in fleet ID order. Built once for a round of battles. */
+function fleetsBySea(state: GameState): Map<number, FleetState[]> {
+  const map = new Map<number, FleetState[]>();
+  for (const id of sortedIds(state.fleets)) {
+    const fleet = state.fleets[id]!;
+    if (fleet.sea === 0) continue;
+    const list = map.get(fleet.sea);
+    if (list) list.push(fleet);
+    else map.set(fleet.sea, [fleet]);
+  }
+  return map;
+}
+
 /** Every battle being fought this hour, in province order. */
 export function currentBattles(state: GameState, land: LandData): Battle[] {
   if (state.wars.length === 0 || state.marching.length === 0) return [];
@@ -1093,6 +1163,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
   let carriersAt: Map<number, Record<CountryId, number>> | undefined;
+  let fleetsAt: Map<number, FleetState[]> | undefined;
   const ops = land.rules.operations;
   const seasons = land.terrainRules.weather;
   let monthNow: number | undefined;
@@ -1119,6 +1190,9 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     // Mud and snow weaken the attack.
     const sky = seasons ? weatherOf(state, land, province, (monthNow ??= dateFromHour(state.hour).month)) : 'clear';
     const weatherAttack = sky === 'clear' ? 0 : seasons!.effects[sky].attackMilli;
+    // Attacking in the dark is slower and air support thins out; night-fighting research takes the edge off.
+    const dark = isNight(state, land, province);
+    const nightAttack = (u: UnitState) => (dark ? Math.floor((combat.night!.attackMilli * (MILLI - Math.min(MILLI, techBonus(state, u.owner, 'land.night')))) / MILLI) : 0);
     const researched = (u: UnitState, value: 'attack' | 'defence') => {
       const rule = formationRule(state, land, u.formation);
       return withBonus(rule?.[value] ?? 0, techBonus(state, u.owner, `land.${rule?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
@@ -1131,6 +1205,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0) + weatherAttack,
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
         conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
+        nightMilli: nightAttack(u),
       };
     }, planOf(true, terrain), dry);
     const region = state.states[land.state[province]!];
@@ -1167,6 +1242,11 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         const from = (mine: number, theirs: number) => (mine + theirs > 0 ? { points: Math.floor((mine * per.supportPoints) / MILLI), airAttack: Math.floor((mine * per.airAttack) / MILLI), enemyAirAttack: Math.floor((theirs * per.airAttack) / MILLI) } : undefined);
         attack.air = airSupport(land.air, overhead, a, d, state, from(aDecks, dDecks));
         defence.air = airSupport(land.air, overhead, d, a, state, from(dDecks, aDecks));
+        // Fewer sorties fly in the dark.
+        if (dark && combat.night!.airMilli !== 0) for (const side of [attack, defence]) {
+          side.nightAirMilli = combat.night!.airMilli;
+          side.air.milli = Math.max(0, Math.floor((side.air.milli * (MILLI + combat.night!.airMilli)) / MILLI));
+        }
         // Aircraft with no fuel fly half as much.
         for (const [side, owners] of [[attack, a], [defence, d]] as const) {
           if ((land.rules.supply.wingFuelDailyTonnes ?? 0) > 0 && owners.every((o) => (state.countries[o]?.resourceStock.oil ?? 0) <= 0)) side.air.milli = Math.floor(side.air.milli / 2);
@@ -1193,6 +1273,36 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         }
       }
     }
+    // Warships offshore fire for their side when it holds the sea there.
+    const shore = combat.shoreBombardment, sea = land.seaOf[province] ?? 0;
+    if (shore && sea > 0 && land.navy) {
+      fleetsAt ??= fleetsBySea(state);
+      const here = fleetsAt.get(sea);
+      if (here) {
+        const owners = (side: BattleSide) => new Set(side.engaged.map((id) => state.units[id]!.owner));
+        const a = owners(attack), d = owners(defence);
+        const ships = (who: Set<CountryId>) => {
+          let power = 0, points = 0;
+          for (const fleet of here) {
+            if (!who.has(fleet.owner)) continue;
+            for (const kind of Object.keys(fleet.ships).sort()) {
+              const n = fleet.ships[kind]!, cls = land.navy!.classes[kind];
+              power += n * (cls?.attack ?? 0);
+              if (shore.none.includes(kind)) continue;
+              points += n * (shore.byClass[kind] ?? Math.floor(((cls?.attack ?? 0) * shore.otherPerAttackMilli) / MILLI));
+            }
+          }
+          return { power, points };
+        };
+        const ta = ships(a), td = ships(d);
+        for (const [mine, theirs, side, foe] of [[ta, td, attack, defence], [td, ta, defence, attack]] as const) {
+          if (mine.points <= 0 || mine.power < theirs.power) continue;
+          side.shorePoints = mine.points;
+          foe.shoreMilli = Math.min(shore.maxMilli, mine.points * shore.perPointMilli);
+          foe.power = Math.floor((foe.power * (MILLI - foe.shoreMilli)) / MILLI);
+        }
+      }
+    }
     // Armour the other side cannot pierce cuts this side's losses.
     const armour = (mine: BattleSide, theirs: BattleSide) => Math.floor((Math.floor((mine.hardnessMilli * Math.max(0, MILLI - theirs.piercingMilli)) / MILLI) * (combat.armourCutMilli ?? 0)) / MILLI);
     attack.armourMilli = armour(attack, defence);
@@ -1211,10 +1321,16 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     // Defenders with no organisation left cannot hold: they are swept aside this hour.
     defence.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(attack.power, defence.power, defence.armourMilli);
     attack.orgLossMilli = defence.engaged.length === 0 ? 0 : loss(defence.power, attack.power, attack.armourMilli);
+    // Tanks keep an attack going where infantry would stall: breakthrough cuts the attackers' loss.
+    const bt = combat.breakthrough;
+    if (bt && attack.orgLossMilli > 0) {
+      attack.breakthroughMilli = Math.min(bt.maxCutMilli, Math.max(0, Math.floor(((attack.breakthroughPerWidthMilli - bt.referencePerWidthMilli) * bt.perPointMilli) / MILLI)));
+      if (attack.breakthroughMilli > 0) attack.orgLossMilli = Math.max(1, Math.floor((attack.orgLossMilli * (MILLI - attack.breakthroughMilli)) / MILLI));
+    }
     // The fortunes this battle drew earlier still hold (hourlyCombat draws them).
     const fortune = state.fortunes?.[province];
     if (fortune && fortune[0] > state.hour) setFortune(attack, defence, fortune[1], fortune[2]);
-    battles.push({ province, terrain, width, attackWidth, flankProvinces, attackers: attack, defenders: defence });
+    battles.push({ province, terrain, width, attackWidth, flankProvinces, night: dark, attackers: attack, defenders: defence });
   }
   return battles;
 }
@@ -1264,6 +1380,9 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
   unit.lastCombatHour = state.hour;
   const experience = land.rules.combat.experience;
   if (experience) unit.experienceMilli = Math.min(MILLI, (unit.experienceMilli ?? 0) + experience.gainHourlyMilli);
+  // Each hour of battle adds to the country's army experience.
+  const pools = land.rules.experiencePools;
+  if (pools) gainExperience(state, pools, unit.owner, 'army', pools.perFormationHourMilli);
   return strengthBefore - unit.strengthMilli;
 }
 
@@ -1444,7 +1563,7 @@ export function dailyArmies(state: GameState, land: LandData): void {
 /** The same, with the day's supply table already worked out. */
 export function dailyArmiesWith(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
   const combat = land.rules.combat, rules = land.rules.supply;
-  let rebuilding: UnitId[] | undefined, fighting: Set<CountryId> | undefined;
+  let rebuilding: UnitId[] | undefined, fighting: Set<CountryId> | undefined, month: number | undefined;
   for (const id in state.units) {
     const unit = state.units[id]!;
     const supply = supplyOf(table, land, unit);
@@ -1463,8 +1582,35 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     }
     // Short supply wastes a formation away, but only in a country at war: at peace an army
     // crowded onto one border waits in its camps and is fed, however slowly.
-    if (supply < rules.lowSupplyMilli && (fighting ??= countriesAtWar(state)).has(unit.owner)) unit.strengthMilli = Math.max(Math.min(unit.strengthMilli, rules.attritionFloorMilli ?? 1), 1, unit.strengthMilli - withBonus(rules.attritionDailyMilli, -Math.min(900, companies?.attritionCut ?? 0)));
-    else if (rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
+    const rule = formationRule(state, land, unit.formation);
+    const floor = Math.max(Math.min(unit.strengthMilli, rules.attritionFloorMilli ?? 1), 1);
+    // Unreliable equipment makes every kind of attrition worse.
+    const worn = (milli: number) => Math.floor((withBonus(milli, -Math.min(900, companies?.attritionCut ?? 0)) * unreliableScaleMilli(combat, rule)) / MILLI);
+    const atWarNow = (fighting ??= countriesAtWar(state)).has(unit.owner);
+    let wasted = false;
+    if (supply < rules.lowSupplyMilli && atWarNow) {
+      unit.strengthMilli = Math.max(floor, unit.strengthMilli - worn(rules.attritionDailyMilli));
+      wasted = true;
+    }
+    if (atWarNow) {
+      // Winter and mud wear down formations campaigning on foreign ground, far from barracks and depots:
+      // the cold most, and vehicles bog down in mud.
+      const wa = rules.weatherAttrition;
+      const abroad = state.states[land.state[unit.province] ?? '']?.owner !== unit.owner;
+      const sky = wa && abroad && land.terrainRules.weather ? weatherOf(state, land, unit.province, (month ??= dateFromHour(state.hour).month)) : 'clear';
+      let lost = 0;
+      if (sky === 'snow') lost = withBonus(wa!.snowDailyMilli, -Math.min(MILLI, techBonus(state, unit.owner, 'land.winter') + (wa!.unitTypeCutMilli[rule?.unitType ?? ''] ?? 0)));
+      else if (sky === 'mud' && (rule?.fuelDailyTonnes ?? 0) > 0) lost = wa!.mudVehicleDailyMilli;
+      // Vehicles break down on the march.
+      const rel = combat.reliability;
+      if (rel && unit.path.length > 0 && (rule?.fuelDailyTonnes ?? 0) > 0) lost += Math.floor((Math.max(0, MILLI - reliabilityOf(combat, rule)) * rel.breakdownPerMilli) / MILLI);
+      if (lost > 0) {
+        const before = unit.strengthMilli;
+        unit.strengthMilli = Math.max(floor, unit.strengthMilli - worn(lost));
+        if (before > unit.strengthMilli) tally('attrition.weather', unit.owner, before - unit.strengthMilli);
+      }
+    }
+    if (!wasted && rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
   }
   // Generals learn logistics from the days their formations go short.
   if (land.rules.operations?.logisticsDays) {
