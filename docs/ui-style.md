@@ -27,7 +27,36 @@ Use the variables at the top of `src/ui/style.css`, never new hex colours in a p
 - Number tables: `<table className="ledger">`, numbers in `td.num`. Every number gets a
   tooltip (`title`) that lists its causes.
 - Progress: `<div className="bar"><div style={{ width }} /></div>`.
-- Side panels go in `aside.side` (left) or `aside.side.right`.
+- Side panels go in the dock (see "The game screen"), never in a new corner of their own.
+
+## The game screen
+
+`src/ui/Hud.tsx` holds the pieces, `src/ui/hud.css` places them, `src/ui/App.tsx` puts them together.
+The map fills the screen and everything else sits on its edges, each thing always in the same place:
+
+- **Top left**: the player's flag, then the resource strip (`ResourceStrip`: Mandate, stability, war
+  support, manpower, Workshops, Arsenals, Shipyards, resource balances; each opens its screen and
+  explains itself in its tooltip), then the row of screen buttons (`ScreenButtons`, listed in
+  `SCREEN_BUTTONS`).
+- **Top middle**: alerts (`AlertRow`), one square each; red and pulsing when urgent; a click goes to
+  the screen that fixes it.
+- **Top right**: Alarm, the clock, and the utilities (ledger, charts, outliner, help, multiplayer,
+  sound, settings, Menu). Saving, loading, a new game, the console and the test controls live in Menu.
+- **Left**: one screen at a time, docked (`.dock-screen`). A screen button or its key opens it, the
+  same again or Escape closes it. A screen gets its title, close button and sub-tabs from
+  `<ScreenHead>`; it never draws its own. Beside it (`.dock-inspect`) is whatever is picked on the
+  map: the state card, formations, a fleet. Research and the Agenda are full-screen overlays.
+- **Right**: the outliner. **Bottom middle**: one card per army with its general (`ArmyBar`).
+  **Bottom right**: legend, find, zoom and map modes (`MapTools`).
+
+Screen keys follow the row from left to right: Q government, W research, E diplomacy, R trade,
+T construction, Y production, U recruit, I high command, then A agenda, N navy, F air,
+G intelligence, D decisions. They can be changed in Settings; L, O, H, C, M and Space are fixed.
+A new screen means a new entry in `SCREEN_BUTTONS`, a key in `KEY_ACTIONS`, its texts
+(`hud.screen.<id>`, `hud.screen.<id>.why`, `key.<action>`) and an icon; `tests/hud.test.ts` checks
+them. Sizes are in rem and step up once on screens 1600 pixels wide or more. The plain skin
+spells the buttons out in words and lays the bar out as a grid; both skins must stay usable at
+1366 by 768.
 
 ## The clock
 

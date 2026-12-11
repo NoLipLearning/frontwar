@@ -156,8 +156,6 @@ select { font: inherit; color: var(--text); background: var(--raised); border: 1
 .bar div { height: 100%; background: var(--accent); }
 .build { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
 .build button { flex: 1; font-size: 0.85rem; white-space: nowrap; }
-.legend { right: 378px; }
-.map-zoom { right: 330px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 6px; }
 .tabs button { flex: 1 1 30%; font-size: 0.85rem; }
 .ledger.plain tr:nth-child(3) td { font-weight: 400; border-top: none; }
@@ -171,8 +169,6 @@ select { font: inherit; color: var(--text); background: var(--raised); border: 1
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 .side.right { width: 340px; }
-.legend { right: 418px; }
-.map-zoom { right: 370px; }
 .tabs button { padding: 5px 4px; }
 .effects { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 .effects dl { margin-top: 4px; font-size: 0.86rem; gap: 4px 14px; }

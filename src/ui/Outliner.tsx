@@ -63,13 +63,14 @@ export function Outliner({ state, land, player, stateName, onArmy, onFleet, onPl
         {armies.map((a) => {
           const units = a.units.map((u) => state.units[u]).filter((u) => u !== undefined);
           const org = units.length > 0 ? Math.floor(units.reduce((n, u) => n + u.organisationMilli, 0) / units.length) : 0;
-          const fighting = units.some((u) => u.lastCombatHour >= state.hour - 2);
+          const fighting = units.some((u) => u.lastCombatHour >= 0 && u.lastCombatHour >= state.hour - 2);
           return (
-            <li key={a.id}>
+            <li key={a.id} className={`outliner-army${fighting ? ' fighting' : ''}`}>
               <button className="link" title={t('outliner.armyWhy', { plan: name(`outliner.plan.${a.plan}`), org: pct(org) })} onClick={() => { onArmy(a.id); if (units[0]) onPlace(units[0].province); }}>
                 {armyName(a)}
               </button>
               <small> {t('ops.formations', { n: a.units.length })}{fighting ? ` · ${t('outliner.fighting')}` : ''}{a.executing ? ` · ${t('outliner.attacking')}` : ''}</small>
+              <div className="bar"><div style={{ width: pct(org) }} /></div>
             </li>
           );
         })}

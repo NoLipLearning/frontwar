@@ -2,12 +2,14 @@ import { setLanguage } from './lang/language';
 import { useSyncExternalStore } from 'react';
 
 /** Things a key can do. The names are also the text keys (`key.<action>` in war.en.ts). */
-export const KEY_ACTIONS = ['pause', 'faster', 'slower', 'charts', 'console', 'warRoom', 'research', 'agenda', 'decisions', 'save'] as const;
+export const KEY_ACTIONS = ['pause', 'faster', 'slower', 'charts', 'console', 'warRoom', 'research', 'agenda', 'decisions', 'save', 'politics', 'diplomacy', 'trade', 'construction', 'production', 'recruit', 'navy', 'air', 'intel'] as const;
 export type KeyAction = (typeof KEY_ACTIONS)[number];
 
 export interface Settings {
   /** Keyboard key (KeyboardEvent.code) for each action. */
   keys: Record<KeyAction, string>;
+  /** Which set of default keys the saved keys started from: an older set is replaced by today's defaults. */
+  keysVersion: number;
   /** Days of game time between autosaves, or 0 for none. */
   autosaveDays: number;
   pauseOnEvent: boolean;
@@ -33,14 +35,16 @@ export const SKIN_FRAMES = ['ui-bar-fill', 'ui-bar-track', 'ui-button-danger-hov
 
 export const TEXT_SIZES = [85, 100, 115, 130, 150, 175, 200];
 
-export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyW', research: 'KeyR', agenda: 'KeyA', decisions: 'KeyD', save: 'F5' };
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, language: 'en', skin: 'claude' };
+export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG' };
+/** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
+const KEYS_VERSION = 2;
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, language: 'en', skin: 'claude' };
 const KEY = 'frontwar.settings';
 
 function read(): Settings {
   try {
     const saved = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') as Partial<Settings>;
-    return { ...DEFAULTS, ...saved, keys: { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } };
+    return { ...DEFAULTS, ...saved, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
   } catch {
     return DEFAULTS;
   }
