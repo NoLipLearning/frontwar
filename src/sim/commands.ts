@@ -44,6 +44,7 @@ export type Command =
   | { type: 'diplomacy.declareWar'; country: CountryId; target: CountryId }
   /** A peace with no terms: the war stops and occupied ground goes back to its owners. Puppets follow their overlords. */
   | { type: 'diplomacy.makePeace'; country: CountryId; target: CountryId }
+  /** `equipment` may name a raw material (`amount` is then tonnes from the resource store). */
   | { type: 'diplomacy.lendLease'; country: CountryId; target: CountryId; equipment: string; amount: number }
   /** Stops a lend-lease stream; what has not left yet stays at home. */
   | { type: 'diplomacy.stopLendLease'; country: CountryId; index: number }
@@ -275,11 +276,13 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (atWar(state, command.country, command.target)) return { ok: false, reason: 'You are at war with that country' };
       if (!state.wars.some((w) => w.split('|').includes(command.target))) return { ok: false, reason: 'That country is not at war' };
       if (!Number.isInteger(command.amount) || command.amount <= 0) return { ok: false, reason: 'Send a whole number of items' };
-      if ((country.stockpile[command.equipment] ?? 0) < command.amount) return { ok: false, reason: 'You do not have that much in store' };
+      // A raw material is sent from the resource store, equipment from the stockpile.
+      const raw = !!rules.resources[command.equipment];
+      if (((raw ? country.resourceStock : country.stockpile)[command.equipment] ?? 0) < command.amount) return { ok: false, reason: 'You do not have that much in store' };
       const stream = rules.politics.lendLease.stream;
       if (stream && land) {
         const list = country.lendLease ?? [];
-        if (list.length >= stream.maxShipments && !list.some((s) => s.to === command.target && s.equipment === command.equipment)) return { ok: false, reason: 'Too many shipments under way' };
+        if (list.length >= stream.maxShipments && !list.some((s) => s.to === command.target && s.equipment === command.equipment && !!s.raw === raw)) return { ok: false, reason: 'Too many shipments under way' };
         if (planWay(state, land, command.country, command.target).link === 'none') return { ok: false, reason: 'There is no way to ship arms to them: no open way overland and no ports on both sides' };
       }
       return { ok: true };
@@ -641,11 +644,13 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'diplomacy.lendLease': {
       // A stream over days by convoy where the rules say so; otherwise it arrives at once.
       if (rules.politics?.lendLease?.stream && land) {
-        startShipment(state, rules.politics.lendLease.stream, command.country, command.target, command.equipment, command.amount);
+        startShipment(state, rules.politics.lendLease.stream, command.country, command.target, command.equipment, command.amount, !!rules.resources[command.equipment]);
         break;
       }
-      const to = state.countries[command.target]!.stockpile;
-      country.stockpile[command.equipment] = (country.stockpile[command.equipment] ?? 0) - command.amount;
+      const raw = !!rules.resources[command.equipment];
+      const to = raw ? state.countries[command.target]!.resourceStock : state.countries[command.target]!.stockpile;
+      const from = raw ? country.resourceStock : country.stockpile;
+      from[command.equipment] = (from[command.equipment] ?? 0) - command.amount;
       to[command.equipment] = (to[command.equipment] ?? 0) + command.amount;
       break;
     }
@@ -791,9 +796,15 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.lendLease!.splice(command.index, 1);
       if (country.lendLease!.length === 0) delete country.lendLease;
       break;
-    case 'trade.buy':
-      (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
+    case 'trade.buy': {
+      // More of the same from the same seller adds to the deal already running.
+      const same = country.trades?.find((d) => d.resource === command.resource && d.seller === command.seller);
+      if (same) {
+        same.tonnesDaily += command.tonnesDaily;
+        delete same.link; // the convoys it needs change with the amount
+      } else (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
       break;
+    }
     case 'trade.cancel':
       country.trades!.splice(command.index, 1);
       if (country.trades!.length === 0) delete country.trades;
