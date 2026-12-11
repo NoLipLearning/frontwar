@@ -93,6 +93,10 @@
      "type": "build",
      "building": "arsenal",
      "count": 3
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 40
@@ -145,6 +149,12 @@
      "type": "condition",
      "condition": "usa_war_production",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 70
@@ -482,6 +492,12 @@
       "USA-027",
       "USA-007"
      ]
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30
@@ -563,6 +579,12 @@
      "type": "equipment",
      "equipment": "bomber",
      "amount": 80
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 28
@@ -671,6 +693,12 @@
      "type": "equipment",
      "equipment": "motor_transport",
      "amount": 500
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 26
@@ -690,6 +718,12 @@
      "type": "condition",
      "condition": "usa_mobile_army",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25

@@ -95,7 +95,7 @@ export function parseConsole(line: string, ctx: ConsoleContext): ConsoleAction {
       return amountThenFor('equipment <kind> <amount> [country]', (amount, country) => ({ type: 'cheat.equipment', country, equipment: args[0]!, amount }));
     case 'resource':
       if (args.length === 0) return say(Object.keys(ctx.rules.resources).join(', '));
-      return amountThenFor('resource <coal|steel|oil> <tonnes> [country]', (amount, country) => ({ type: 'cheat.resource', country, resource: args[0]!, amount }));
+      return amountThenFor('resource <coal|steel|oil|aluminium|chromium|rubber|tungsten> <tonnes> [country]', (amount, country) => ({ type: 'cheat.resource', country, resource: args[0]!, amount }));
     case 'mandate':
       return amountThen('mandate <amount> [country]', (amount, country) => ({ type: 'cheat.mandate', country, amount }));
     case 'convoys':

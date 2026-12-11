@@ -31,6 +31,10 @@ export const researchText: Record<string, string> = {
   'research.paceBehind': '{pct}% less time because it is past {year} and others already know how.',
   'research.paceSpeed': ' Research speed adds {pct}%.',
   'research.paceAlly': ' Allies in your faction add {pct}%.',
+  'research.paceBoost': ' An Agenda research bonus adds {pct}%.',
+  'research.slotsAgenda': ' {n} more from Agenda goals.',
+  'research.boostsWaiting': '\nAgenda research bonuses waiting: {list}. Each is used by the next technology started in its branch.',
+  'research.boostItem': '{branch} +{pct}% (×{n})',
   'research.branch.land': 'Land',
   'research.branch.naval': 'Naval',
   'research.branch.air': 'Air',
@@ -324,7 +328,7 @@ export function rt(key: string, values: Record<string, string | number> = {}): s
   return fill(localise(key, researchText[key] ?? key), values);
 }
 
-const RESOURCE: Record<string, string> = { coal: 'Coal', steel: 'Steel', oil: 'Oil' };
+const RESOURCE: Record<string, string> = { coal: 'Coal', steel: 'Steel', oil: 'Oil', aluminium: 'Aluminium', chromium: 'Chromium', rubber: 'Rubber', tungsten: 'Tungsten' };
 
 /** One effect as a line of text, and whether it is good for the player. */
 export function effectText(key: string, value: number, equipmentName: (id: string) => string): { text: string; good: boolean } {

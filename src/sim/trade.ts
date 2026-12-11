@@ -1,12 +1,14 @@
 import { nextShip, strategyOf } from './strategy';
 import { HOURS_PER_DAY } from './calendar';
-import { afterBombing, resourceLedger, resourceTotals, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
+import { afterBombing, materialNeeds, resourceLedger, resourceTotals, tonnesPerUnit, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
 import { warKey, type LandData } from './land';
 import { baseHolder, fleetFuel, fleetId, newFleet } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
 import { planWay, type ShippingRules, type ShippingWay } from './shipping';
+import { stabilityEffect } from './politics';
+import { withBonus } from './research';
 
 /**
  * The war economy: buying raw materials from other countries, building ships, and fuel.
@@ -45,7 +47,7 @@ export interface TradeRules {
    */
   yardEfficiency?: { startMilli: number; capMilli: number; gainMilli: number };
   /** Work for each kind of ship, in thousandths. `convoy` is a merchant convoy. */
-  ships: Record<string, { costMilli: number }>;
+  ships: Record<string, { costMilli: number; /** Raw materials each yard working on it uses a day, in thousandths of a tonne (armour plate needs chromium). */ materialsMilli?: Record<ResourceId, number> }>;
   /** Trade travels by convoy where there is no way overland (src/sim/shipping.ts). Absent = goods arrive at once. */
   shipping?: ShippingRules;
 }
@@ -84,17 +86,22 @@ export function spareTable(state: GameState, rules: EconomyRules): Record<Countr
   const spare: Record<CountryId, Record<ResourceId, number>> = {};
   const factories: Record<CountryId, number> = {};
   const output: Record<CountryId, Record<ResourceId, number>> = {};
+  const yards: Record<CountryId, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
     factories[s.owner] = (factories[s.owner] ?? 0) + s.workshops + s.arsenals;
+    if (s.shipyards) yards[s.owner] = (yards[s.owner] ?? 0) + afterBombing(s.shipyards, s.bombedMilli);
     for (const r of resources) if (s.resources[r]) (output[s.owner] ??= {})[r] = (output[s.owner]![r] ?? 0) + s.resources[r]!;
   }
+  const units = resources.map((r) => tonnesPerUnit(rules, r));
   for (const id of sortedIds(state.countries)) {
     const mine: Record<ResourceId, number> = {};
-    for (const r of resources) {
-      const daily = Math.floor(((output[id]?.[r] ?? 0) * 1000) / 365);
-      mine[r] = daily - (factories[id] ?? 0) * (rules.resources[r]?.needPerFactoryDailyTonnes ?? 0);
-    }
+    // What its own production lines and shipyards use is not for sale either.
+    const lines = state.countries[id]!.production.length > 0 || state.countries[id]!.shipQueue ? materialNeeds(state, rules, id, yards[id] ?? 0) : {};
+    resources.forEach((r, i) => {
+      const daily = Math.floor(((output[id]?.[r] ?? 0) * units[i]!) / 365);
+      mine[r] = daily - (factories[id] ?? 0) * (rules.resources[r]?.needPerFactoryDailyTonnes ?? 0) - (lines[r] ?? 0);
+    });
     spare[id] = mine;
   }
   for (const id of sortedIds(state.countries)) for (const deal of state.countries[id]!.trades ?? []) {
@@ -117,7 +124,8 @@ export function checkDeal(state: GameState, rules: EconomyRules, buyer: CountryI
   if (!Number.isInteger(deal.tonnesDaily) || deal.tonnesDaily <= 0) return 'Amount must be a positive whole number';
   if (deal.seller === buyer || !state.countries[deal.seller]) return 'Unknown seller';
   if (state.wars.includes(warKey(buyer, deal.seller))) return 'You are at war with them';
-  if ((state.countries[buyer]!.trades ?? []).length >= trade.maxDealsPerCountry) return 'Too many trade deals';
+  const deals = state.countries[buyer]!.trades ?? [];
+  if (deals.length >= trade.maxDealsPerCountry && !deals.some((d) => d.resource === deal.resource && d.seller === deal.seller)) return 'Too many trade deals';
   if (spareDaily(state, rules, deal.seller, deal.resource) < deal.tonnesDaily) return 'They do not have that much to spare';
   return null;
 }
@@ -246,10 +254,16 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
     const building = queue.map((_, i) => i).filter((i) => !done.has(i) && queue[i]!.progressMilli < cost(queue[i]!.kind));
     const slots = yardSlots(trade, yards[id] ?? 0, building.length);
     const learning = trade.yardEfficiency;
+    const stability = stabilityEffect(state, rules.politics, id, 'outputMilli');
     const worked = new Set<string>();
     slots.forEach((n, k) => {
       const i = building[k]!, item = queue[i]!;
       let work = shipWorkDaily(trade, n, country.industryMilli ?? MILLI);
+      // Unrest slows the yards as it slows the Arsenals; a settled country works them harder.
+      if (stability) work = withBonus(work, stability);
+      // Warships need their own materials; short of them the yards work at the share in store, front ship first.
+      const materials = yardMaterialShare(state, trade, id, item.kind, n);
+      if (materials < MILLI) work = Math.floor((work * materials) / MILLI);
       if (learning && n > 0) {
         work = Math.floor((work * yardEfficiency(state, trade, id, item.kind)) / learning.capMilli);
         worked.add(item.kind);
@@ -268,6 +282,29 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
     if (done.size > 0) country.shipQueue = queue.filter((_, i) => !done.has(i));
     if (country.shipQueue!.length === 0) delete country.shipQueue;
   }
+}
+
+/**
+ * Share of the materials `yards` yards building one ship of `kind` need today that the country has
+ * in store, in thousandths (never under the shortage floor), taking what they use from store.
+ */
+function yardMaterialShare(state: GameState, trade: TradeRules, country: CountryId, kind: string, yards: number): number {
+  const per = trade.ships[kind]?.materialsMilli;
+  if (!per || yards <= 0) return MILLI;
+  const store = state.countries[country]!.resourceStock;
+  let share = MILLI;
+  const kinds = Object.keys(per).sort();
+  for (const r of kinds) {
+    const need = yards * per[r]!;
+    const have = (store[r] ?? 0) * 1000;
+    if (need > 0 && have < need) share = Math.min(share, Math.floor((have * MILLI) / need));
+  }
+  const working = Math.max(trade.shortageFloorMilli, share);
+  for (const r of kinds) {
+    const used = Math.ceil((yards * per[r]! * Math.min(working, share)) / (MILLI * 1000));
+    if (used > 0) store[r] = Math.max(0, (store[r] ?? 0) - used);
+  }
+  return working;
 }
 
 /** Puts a finished ship to use. False if a warship has no naval base to go to yet. */
@@ -366,7 +403,8 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     const amount = Math.min(want, spare);
     if (seller === '' || amount <= 0) continue;
     commands.push({ type: 'trade.buy', country, resource: line.resource, seller, tonnesDaily: amount });
-    deals++;
+    // More from a seller already selling it adds to that deal and takes no new place.
+    if (!(own.trades ?? []).some((d) => d.resource === line.resource && d.seller === seller)) deals++;
   }
   // Fuel: enough oil coming in to run every tank, lorry and wing for three months.
   if (land && deals < trade.maxDealsPerCountry && (trade.tonnesPerWorkshop.oil ?? 0) > 0) {

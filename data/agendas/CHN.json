@@ -235,6 +235,10 @@
      "states": [
       "CHN-013"
      ]
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 42
@@ -451,6 +455,12 @@
      "type": "equipment",
      "equipment": "infantry_kit",
      "amount": 2000
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 43
@@ -534,6 +544,12 @@
     {
      "type": "mandate",
      "amount": 25
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 28
@@ -558,6 +574,12 @@
      "type": "equipment",
      "equipment": "bomber",
      "amount": 30
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25

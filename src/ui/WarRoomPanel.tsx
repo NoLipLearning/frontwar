@@ -92,7 +92,9 @@ function Shipping({ state, land, player, name, run }: { state: GameState; land: 
         <ul data-testid="shipments">
           {me.lendLease!.map((s, i) => (
             <li key={`${s.to}|${s.equipment}`}>
-              {wt('shipping.shipment', { equipment: equipment(s.equipment), name: name(s.to), left: n(s.left), daily: n(s.daily), delivered: n(s.delivered), lost: n(s.lost) })}
+              {s.raw
+                ? wt('shipping.shipmentRaw', { resource: `resource.${s.equipment}` in EN_KEYS ? t(`resource.${s.equipment}` as TextKey) : s.equipment, name: name(s.to), left: n(s.left), daily: n(s.daily), delivered: n(s.delivered), lost: n(s.lost) })
+                : wt('shipping.shipment', { equipment: equipment(s.equipment), name: name(s.to), left: n(s.left), daily: n(s.daily), delivered: n(s.delivered), lost: n(s.lost) })}
               {s.link ? ` (${way(s)})` : ''}{' '}
               <button aria-label={wt('shipping.stop')} title={wt('shipping.stop')} onClick={() => run({ type: 'diplomacy.stopLendLease', country: player, index: i })}>✕</button>
             </li>

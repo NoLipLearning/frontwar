@@ -81,6 +81,12 @@
      "type": "raise",
      "formation": "infantry",
      "count": 2
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 40
@@ -214,6 +220,12 @@
      "type": "equipment",
      "equipment": "fighter",
      "amount": 40
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25

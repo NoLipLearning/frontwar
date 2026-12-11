@@ -352,6 +352,12 @@
      "type": "equipment",
      "equipment": "light_tank",
      "amount": 200
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 5
@@ -414,6 +420,12 @@
      "type": "equipment",
      "equipment": "infantry_kit",
      "amount": 3000
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 36
@@ -456,6 +468,10 @@
     {
      "type": "build",
      "building": "arsenal",
+     "count": 1
+    },
+    {
+     "type": "researchSlot",
      "count": 1
     }
    ],
@@ -620,6 +636,12 @@
     {
      "type": "convoys",
      "amount": 10
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30
@@ -644,6 +666,12 @@
      "type": "equipment",
      "equipment": "bomber",
      "amount": 100
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 34
