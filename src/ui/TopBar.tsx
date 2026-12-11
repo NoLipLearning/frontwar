@@ -4,6 +4,8 @@ import { dateFromHour, formatDate } from '../sim';
 import { sound } from './audio/sound';
 import { t } from './lang/en';
 import type { MapMode } from './map/renderer';
+import { IconLabel, SkinIcon } from './SkinIcon';
+import { useSkinned } from './settings';
 
 interface Props {
   hour: number;
@@ -35,6 +37,7 @@ interface Props {
 export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, playerColour, modes, mode, onMode, onSave, onLoad, onNew, online, extra }: Props) {
   const [time, date] = formatDate(dateFromHour(hour)).split(', ');
   const paused = speed === 0;
+  const skinned = useSkinned();
   const bar = useRef<HTMLElement>(null);
   // The bar wraps onto more rows on narrow screens; screens below it read its height from --topbar-h.
   useEffect(() => {
@@ -61,7 +64,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
           title={paused ? t('top.resume') : t('app.pauseHint')}
           aria-label={paused ? t('top.resume') : t('app.pause')}
         >
-          {paused ? '▶' : '❚❚'}
+          {skinned ? <SkinIcon name={paused ? 'play' : 'pause'} /> : paused ? '▶' : '❚❚'}
         </button>
         <div className="clock-face">
           <div className="date" data-testid="date">{date}</div>
@@ -71,7 +74,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
           </div>
         </div>
         <div className="speed" role="group" aria-label={t('top.speedGroup')}>
-          <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.max(1, speed - 1)); }} title={t('top.slower')} aria-label={t('top.slower')}>−</button>
+          <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.max(1, speed - 1)); }} title={t('top.slower')} aria-label={t('top.slower')}>{skinned ? <SkinIcon name="slower" /> : '−'}</button>
           {Array.from({ length: speeds }, (_, i) => i + 1).map((n) => (
             <button
               key={n}
@@ -82,14 +85,14 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
               aria-pressed={speed === n}
             />
           ))}
-          <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.min(speeds, speed + 1)); }} title={t('top.faster')} aria-label={t('top.faster')}>+</button>
+          <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.min(speeds, speed + 1)); }} title={t('top.faster')} aria-label={t('top.faster')}>{skinned ? <SkinIcon name="faster" /> : '+'}</button>
         </div>
       </div>
 
       <div className="modes" role="group" aria-label={t('map.mode')}>
         {modes.slice(0, MAIN_MODES).map((m) => (
-          <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} title={t('map.modeKeys')} onClick={() => { sound.play('click'); onMode(m); }}>
-            {t(`map.mode.${m}`)}
+          <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} title={skinned ? t(`map.mode.${m}`) : t('map.modeKeys')} onClick={() => { sound.play('click'); onMode(m); }}>
+            <IconLabel icon={`mode-${m}`}>{t(`map.mode.${m}`)}</IconLabel>
           </button>
         ))}
         <select className={modes.indexOf(mode) >= MAIN_MODES ? 'active' : ''} aria-label={t('map.moreModes')} title={t('map.modeKeys')} value={modes.indexOf(mode) >= MAIN_MODES ? mode : ''} onChange={(e) => { if (e.target.value) { sound.play('click'); onMode(e.target.value as MapMode); } }} data-testid="more-modes">
@@ -100,9 +103,9 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
 
       <div className="actions">
         <SoundMenu />
-        <button onClick={onSave}>{t('app.save')}</button>
-        <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={onLoad}>{t('app.load')}</button>
-        <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={onNew}>{t('app.newGame')}</button>
+        <button title={skinned ? t('app.save') : undefined} onClick={onSave}><IconLabel icon="save">{t('app.save')}</IconLabel></button>
+        <button disabled={online} title={online ? t('app.notInMultiplayer') : skinned ? t('app.load') : ''} onClick={onLoad}><IconLabel icon="load">{t('app.load')}</IconLabel></button>
+        <button disabled={online} title={online ? t('app.notInMultiplayer') : skinned ? t('app.newGame') : ''} onClick={onNew}><IconLabel icon="new-game">{t('app.newGame')}</IconLabel></button>
         {extra}
       </div>
     </header>
@@ -114,6 +117,7 @@ const MAIN_MODES = 6;
 
 /** A speaker button that opens volume sliders. Settings are kept in the browser. */
 function SoundMenu() {
+  const skinned = useSkinned();
   const settings = useSyncExternalStore((l) => sound.subscribe(l), () => sound.settings);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -147,7 +151,7 @@ function SoundMenu() {
         aria-label={t('sound.title')}
         aria-expanded={open}
       >
-        {settings.muted ? '🔇' : '🔊'}
+        {skinned ? <SkinIcon name="sound" /> : settings.muted ? '🔇' : '🔊'}
       </button>
       {open && (
         <div className="panel sound-pop" role="dialog" aria-label={t('sound.title')}>

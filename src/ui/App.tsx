@@ -34,6 +34,7 @@ import { ALL_MODES, STATE_MODES, type ModeContext } from './mapModes';
 import { LedgerScreen } from './LedgerScreen';
 import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
+import { IconLabel } from './SkinIcon';
 import { SearchBox, type SearchHit } from './SearchBox';
 import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
@@ -499,9 +500,9 @@ export function App() {
           {game.ready && game.state.countries[player] && (
             <SearchBox state={game.state} land={game.land} player={player} research={RESEARCH_RULES} states={loaded?.world.states ?? []} onHit={onSearch} />
           )}
-          <button className={ledgerOpen ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => setLedgerOpen((o) => !o)}>{t('ledger.open')}</button>
-          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}>{t('outliner.toggle')}</button>
-          <button className={wikiPage ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => setWikiPage((p) => (p ? '' : 'basics'))}>{t('wiki.open')}</button>
+          <button className={ledgerOpen ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => setLedgerOpen((o) => !o)}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
+          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
+          <button className={wikiPage ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => setWikiPage((p) => (p ? '' : 'basics'))}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
           <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
             const picked = e.target.files?.[0];
             e.target.value = '';
@@ -515,12 +516,12 @@ export function App() {
             });
           }} />
           <button className={warOpen ? 'active' : ''} data-testid="war-room-open" title={wt('war.openWhy', { key: keyLabel(settings.get().keys.warRoom) })} onClick={() => setWarOpen(!warOpen)}>
-            {wt('war.open')}{alerts.length > 0 && <span className="badge" data-testid="alert-count">{alerts.length}</span>}
+            <IconLabel icon="war-room" keep={alerts.length > 0 ? <span className="badge" data-testid="alert-count">{alerts.length}</span> : undefined}>{wt('war.open')}</IconLabel>
           </button>
-          <button data-testid="settings-open" onClick={() => setSettingsOpen(true)}>{wt('settings.open')}</button>
-          <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}>{t('decisions.open')}</button>
+          <button data-testid="settings-open" title={wt('settings.open')} onClick={() => setSettingsOpen(true)}><IconLabel icon="settings">{wt('settings.open')}</IconLabel></button>
+          <button className={decisionsOpen ? 'active' : ''} data-testid="decisions-open" onClick={() => setDecisionsOpen(!decisionsOpen)}><IconLabel icon="decisions">{t('decisions.open')}</IconLabel></button>
           {game.ready && game.state.countries[player] && RULES.agendas && (
-            <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}>{at('agenda.open')}</button>
+            <button title={at('agenda.openHint', { country: game.state.countries[player]!.name })} onClick={() => setAgendaOpen(!agendaOpen)}><IconLabel icon="agenda">{at('agenda.open')}</IconLabel></button>
           )}
           {game.state.diplomacy && (
             <div className="alarm" data-testid="alarm" title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
@@ -529,14 +530,13 @@ export function App() {
             </div>
           )}
           <button className={researchOpen ? 'active' : ''} onClick={() => setResearchOpen(!researchOpen)} title={rt('research.openWhy')} data-testid="research-open">
-            {rt('research.open')} {game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}
+            <IconLabel icon="research" keep={<span className="skin-count">{game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}</span>}>{rt('research.open')}</IconLabel>
           </button>
           {game.running && <div className="running" role="status">{t('app.running', { days: Math.ceil(game.running.left / 24) })}</div>}
-          <button className={chartsOpen ? 'active' : ''} title={t('app.chartsHint')} onClick={() => setChartsOpen((o) => !o)} data-testid="open-charts">{t('app.charts')}</button>
-          <button className={consoleOpen ? 'active' : ''} title={t('app.consoleHint')} onClick={() => setConsoleOpen((o) => !o)} data-testid="open-console">{t('app.console')}</button>
+          <button className={chartsOpen ? 'active' : ''} title={t('app.chartsHint')} onClick={() => setChartsOpen((o) => !o)} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
+          <button className={consoleOpen ? 'active' : ''} title={t('app.consoleHint')} onClick={() => setConsoleOpen((o) => !o)} data-testid="open-console"><IconLabel icon="console">{t('app.console')}</IconLabel></button>
           <button className={mpOpen ? 'active' : ''} onClick={() => setMpOpen(!mpOpen)} data-testid="mp-open">
-            {t('app.multiplayer')}
-            {game.net?.room ? ` (${game.net.room})` : ''}
+            <IconLabel icon="multiplayer" keep={game.net?.room ? <span className="skin-count">({game.net.room})</span> : undefined}>{t('app.multiplayer')}</IconLabel>
           </button>
         </>}
       />

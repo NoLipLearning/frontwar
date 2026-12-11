@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../lang/en';
+import { SkinIcon } from '../SkinIcon';
+import { useSkinned } from '../settings';
 import { loadWorld, type LoadedWorld } from './loadWorld';
 import { MapRenderer, type MapMode, type MapView } from './renderer';
 
@@ -97,6 +99,7 @@ const MAX_ZOOM = 6;
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
 export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+  const skinned = useSkinned();
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -756,12 +759,16 @@ export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry,
 
   return (
     <div className="map">
+      <span className="map-corner tl" aria-hidden="true" />
+      <span className="map-corner tr" aria-hidden="true" />
+      <span className="map-corner bl" aria-hidden="true" />
+      <span className="map-corner br" aria-hidden="true" />
       <canvas ref={glCanvas} className="map-canvas" data-testid="map" />
       <canvas ref={labelCanvas} className="map-labels" />
       {status === 'ready' && (
         <div className="map-zoom">
-          <button onClick={() => api.current?.zoomBy(1.5)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>+</button>
-          <button onClick={() => api.current?.zoomBy(1 / 1.5)} aria-label={t('map.zoomOut')} title={t('map.zoomOut')}>−</button>
+          <button onClick={() => api.current?.zoomBy(1.5)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>{skinned ? <SkinIcon name="zoom-in" /> : '+'}</button>
+          <button onClick={() => api.current?.zoomBy(1 / 1.5)} aria-label={t('map.zoomOut')} title={t('map.zoomOut')}>{skinned ? <SkinIcon name="zoom-out" /> : '−'}</button>
         </div>
       )}
       {status === 'loading' && <div className="map-status">{t('map.loading')}</div>}
