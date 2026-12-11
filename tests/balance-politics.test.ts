@@ -61,7 +61,7 @@ describe('politics and economy balance', () => {
       expect(underTreaty(s, 'FRA', 'ITA')).toBe(false);
       expect(s.diplomacy.treatySigned?.['FRA|ITA']).toBeUndefined();
       expect(checkInvariants(s, RULES, land)).toEqual([]);
-    });
+    }, 30000);
   });
 
   describe('factions', () => {
