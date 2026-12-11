@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameSession, createInitialState, loadGame, productionLedger, saveGame, type EconomyRules, type GameState } from '../src/sim';
 
-const rules = JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules;
+// Without peacetime slowdowns (Germany has one from 1936): these tests use DEU as any country.
+const rules = { ...(JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules), peaceSlowdown: {} };
 
 const newState = (): GameState =>
   createInitialState({

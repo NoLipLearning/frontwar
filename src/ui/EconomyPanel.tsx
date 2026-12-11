@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import { useEffect, useState, type ReactNode } from 'react';
-import { MILLI, civilianNeedsFor, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, civilianNeedsFor, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, yardEfficiency, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { ArtIcon, EquipmentPicture } from './Art';
@@ -137,6 +137,11 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
               <li key={i}>
                 <div className="queue-head">
                   <span>{`ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</span>
+                  {RULES.trade!.yardEfficiency && (
+                    <span className="num" title={t('ships.efficiencyWhy', { start: RULES.trade!.yardEfficiency.startMilli / 10, cap: RULES.trade!.yardEfficiency.capMilli / 10 })}>
+                      {t('ships.efficiency', { percent: Math.round((yardEfficiency(state, RULES.trade!, player, item.kind) * 100) / RULES.trade!.yardEfficiency.capMilli) })}
+                    </span>
+                  )}
                   <button aria-label={t('ships.cancel')} title={t('ships.cancel')} onClick={() => issue({ type: 'shipyard.cancel', country: player, index: i })}>✕</button>
                 </div>
                 <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
@@ -271,7 +276,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           ))}
         </tbody>
       </table>
-      {ledger.peaceSlowMilli < 0 && <p className="hint" title={t('economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
+      {ledger.peaceSlowMilli < 0 && <p className="hint" title={t(ledger.peaceSlowReason ? (`economy.peaceSlowWhy.${ledger.peaceSlowReason}` as TextKey) : 'economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
       <h2>{t('economy.queue')}</h2>
       {ledger.projects.length === 0 && <p className="hint">{t('economy.queueEmpty')}</p>}
       <ol className="queue">

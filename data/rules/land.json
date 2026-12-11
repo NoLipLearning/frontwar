@@ -504,7 +504,7 @@
       }
     },
     "command": {
-      "note": "The high command. Every country gains dailyMilli command power a day, up to maxMilli. Making a general a field marshal costs promoteCostMilli: his army holds marshalUnitsFactor times the formations and fights better. A trait can be taught for traitCostMilli (at most maxTraits a general). Orders cost command power and add to the army's attack or defence for their days.",
+      "note": "The high command. Every country gains dailyMilli command power a day, up to maxMilli. Making a general a field marshal costs promoteCostMilli: his army holds marshalUnitsFactor times the formations and fights better. A trait can be taught for traitCostMilli (at most maxTraits a general). Orders cost command power and add to the army's attack or defence for their days; staff planning instead makes the army's planning build twice as fast (planningSpeedMilli) while it stands ready.",
       "dailyMilli": 400,
       "maxMilli": 100000,
       "promoteCostMilli": 25000,
@@ -523,6 +523,11 @@
           "costMilli": 10000,
           "days": 10,
           "defenceMilli": 150
+        },
+        "staff_planning": {
+          "costMilli": 10000,
+          "days": 14,
+          "planningSpeedMilli": 1000
         }
       }
     }

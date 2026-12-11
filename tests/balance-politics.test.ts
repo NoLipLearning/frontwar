@@ -159,6 +159,16 @@ describe('politics and economy balance', () => {
       state.wars.push('JPN|USA');
       expect(economyLedger(state, RULES, 'USA').peaceSlowMilli).toBe(0);
     });
+
+    it('slows Germany in 1936 so its free Workshops build like about 16, with the reason in the tooltip', () => {
+      const state = newGameState(scenario);
+      const ledger = economyLedger(state, RULES, 'DEU');
+      expect(ledger.available).toBe(25);
+      expect(ledger.peaceSlowReason).toBe('rawMaterials');
+      const effective = Math.floor((ledger.available * (1000 + ledger.peaceSlowMilli)) / 1000);
+      expect(effective).toBeGreaterThanOrEqual(14);
+      expect(effective).toBeLessThanOrEqual(18);
+    });
   });
 
   describe('decisions', () => {

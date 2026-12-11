@@ -189,8 +189,11 @@ describe('sea battles', () => {
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
     const hits = Math.floor(((4 * 40 + 6 * 4) * navyRules.battle.dailyHitsMilli) / 1000);
     session.advance(24);
-    // One day: the British deal `hits`, which sinks whole destroyers (10 each) and carries the rest over.
-    expect(a.ships.destroyer ?? 0).toBe(Math.max(0, 3 - Math.floor(hits / 10)));
+    // One day: the British deal `hits`, give or take the day's luck, which sinks whole destroyers (10 each) and carries the rest over.
+    const luck = navyRules.battle.luckMilli ?? 0;
+    const most = Math.floor((hits * (1000 + luck)) / 1000), least = Math.floor((hits * (1000 - luck)) / 1000);
+    expect(a.ships.destroyer ?? 0).toBeGreaterThanOrEqual(Math.max(0, 3 - Math.floor(most / 10)));
+    expect(a.ships.destroyer ?? 0).toBeLessThanOrEqual(Math.max(0, 3 - Math.floor(least / 10)));
     expect(a.ships.battleship).toBe(1);
     session.advance(24 * 30);
     expect(state.fleets[a.id]).toBeUndefined();
@@ -225,6 +228,24 @@ describe('sea battles', () => {
     a.progressMilli = 0;
     session.advance(1);
     expect(a.progressMilli).toBe(navyRules.outOfFuelMilli);
+  });
+
+  it('have luck: each side\'s hits move by up to a fifth from day to day', () => {
+    const luck = navyRules.battle.luckMilli!;
+    expect(luck).toBeGreaterThan(0);
+    const dealt = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { state, session, a } = meet({ battleship: 40 }, { battleship: 3 });
+      state.rngState = seed * 7919;
+      session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
+      const hits = Math.floor((3 * 40 * navyRules.battle.dailyHitsMilli) / 1000);
+      session.advance(24);
+      const taken = a.damage;
+      expect(taken).toBeGreaterThanOrEqual(Math.floor((hits * (1000 - luck)) / 1000));
+      expect(taken).toBeLessThanOrEqual(Math.floor((hits * (1000 + luck)) / 1000));
+      dealt.add(taken);
+    }
+    expect(dealt.size).toBeGreaterThan(1);
   });
 
   it('replay identically', () => {
