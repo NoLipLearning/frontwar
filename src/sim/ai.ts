@@ -221,6 +221,12 @@ const REAR_SEARCH_DEPTH = 12;
 const REAR_MAX_RAIDERS = 3;
 /** Enemy ground or formations this many provinces from the capital, or nearer, are met whatever their numbers. */
 const CAPITAL_ALERT_HOPS = 3;
+/**
+ * At most this share of a country's formations block the road to its capital. Without a cap a
+ * capital near the front (the Spanish rebels' Burgos) kept nearly the whole army standing in its
+ * way, with nothing left to attack.
+ */
+const CAPITAL_BLOCK_SHARE_MILLI = 500;
 
 /**
  * Daily at war: enemies behind the lines. Ground in the country's own states that a few enemy
@@ -321,6 +327,15 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
       blocks.push(p);
       need.set(p, Math.max(1, foesNext));
     }
+    let budget = Math.max(1, Math.floor((ownUnits(state, round, country).length * CAPITAL_BLOCK_SHARE_MILLI) / MILLI));
+    let kept = 0;
+    for (; kept < blocks.length && budget > 0; kept++) {
+      const p = blocks[kept]!;
+      const n = Math.min(need.get(p)!, budget);
+      need.set(p, n);
+      budget -= n;
+    }
+    for (const p of blocks.splice(kept)) need.delete(p);
   }
   targets.sort((a, b) => a - b);
   for (const p of targets) need.set(p, Math.max(1, 2 * foesAt(p)));
@@ -1701,10 +1716,10 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // call goes one way in one game and the other way in the next.
   const luck = strategy?.habits?.luckMilli ?? 0;
   if (luck > 0) odds = Math.floor((odds * (MILLI - luck + aiLuck(state, country, `odds:${army.id}`, 2 * luck + 1))) / MILLI);
-  // Careful, balanced or rush, as the odds stand: a country losing its war (posture defend) only
-  // attacks at half as much again; one that far outmatches what faces it goes without waiting
-  // for its plan.
-  if (postureOf(state, country) === 'defend') odds = Math.floor((odds * 3) / 2);
+  // Balanced or rush, as the odds stand: an army that far outmatches what faces it goes without
+  // waiting for its plan. (Being more careful when outnumbered overall was tried and dropped:
+  // the posture counts formations worldwide, so Japan, facing China's many formations, stopped
+  // taking Beijing.)
   const rushOdds = strategy?.habits?.rushOddsMilli ?? 0;
   const rush = rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds;
   if ((planned || rush) && attack * MILLI >= defence * odds) commands.push({ type: 'army.execute', country, army: army.id, on: true });
