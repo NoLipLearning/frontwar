@@ -20,6 +20,7 @@ import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCRE
 import { StatePeople } from './StatePeople';
 import { sound } from './audio/sound';
 import { ResearchScreen } from './ResearchScreen';
+import { HoverCards } from './HoverCard';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
@@ -65,6 +66,7 @@ export function App() {
   const [localPlayer, setLocalPlayer] = useState('DEU');
   /** The screen open on the left ('' for none): one at a time, as the row of screen buttons picks. */
   const [screen, setScreen] = useState<Screen>('');
+  const [buildTool, setBuildTool] = useState<Building | ''>('');
   const mpOpen = screen === 'mp';
   const zoom = useRef<((factor: number) => void) | null>(null);
   const [started, setStarted] = useState(false);
@@ -165,6 +167,7 @@ export function App() {
         setUnitId('');
         setFleetId('');
         setDraw('none');
+        setBuildTool('');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -420,6 +423,14 @@ export function App() {
       }
       return;
     }
+    // Construction's build tool: every click on the map queues the picked building in that state.
+    if (buildTool && screen === 'construction' && game.land && id > 0) {
+      const target = game.land.state[id]!;
+      const r = game.issue({ type: 'construction.add', country: player, state: target, building: buildTool });
+      sound.play(r.ok ? 'build' : 'error');
+      flash(r.ok ? t('construct.queued', { building: t(`building.${buildTool}`), state: stateName(target) }) : r.reason);
+      return;
+    }
     setSelected(id);
   };
   const mapPlans: MapPlan[] = [];
@@ -670,7 +681,7 @@ export function App() {
               ) : !game.ready || !game.state.countries[player] ? null : screen === 'war' ? (
                 game.land && <WarRoomPanel head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
               ) : (
-            <EconomyPanel tab={screen as EconomyTab} head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''}
+            <EconomyPanel tab={screen as EconomyTab} head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={(id) => { const c = loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour; return c ? `rgb(${c.join(',')})` : undefined; }}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}
@@ -993,6 +1004,7 @@ export function App() {
             search={game.ready && game.state.countries[player] && <SearchBox state={game.state} land={game.land} player={player} research={RESEARCH_RULES} states={loaded?.world.states ?? []} onHit={onSearch} />} />
         </div>
       </main>
+      <HoverCards />
       {researchOpen && (
         <ResearchScreen
           state={game.state}
