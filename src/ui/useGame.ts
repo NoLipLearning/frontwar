@@ -101,7 +101,7 @@ export function useGame() {
       .then((scenario) => {
         if (cancelled) return;
         scenarioRef.current = scenario;
-        if (landRef.current) landRef.current.commanders = scenario.commanders;
+        if (landRef.current) { landRef.current.commanders = scenario.commanders; landRef.current.admirals = scenario.admirals; }
         sessionRef.current = new GameSession(newState(scenario), RULES, landRef.current);
         setReady(true);
       })

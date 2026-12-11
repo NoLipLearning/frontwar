@@ -870,6 +870,11 @@ out.commanders = {};
 for (const row of readCsv('commanders_1936.csv')) {
   (out.commanders[row.country_id] ??= []).push({ name: row.name, skill: Math.max(1, Math.min(5, Number(row.skill))) });
 }
+// 8. Admirals: admirals_1936.csv, in file order (most senior sea commander first). Skill is a game estimate.
+out.admirals = {};
+for (const row of readCsv('admirals_1936.csv')) {
+  (out.admirals[row.country_id] ??= []).push({ name: row.name, skill: Math.max(1, Math.min(5, Number(row.skill))) });
+}
 
 writeFileSync(join(ROOT, 'public', 'scenario', '1936.json'), JSON.stringify(out));
 const known = countries.filter((c) => c.populationThousands && c.incomePerPersonUsd);

@@ -15,7 +15,8 @@
    "support_kit": 8,
    "light_tank": 7,
    "fighter": 12,
-   "bomber": 8
+   "bomber": 8,
+   "naval_bomber": 3
   }
  },
  "ships": {

@@ -184,9 +184,14 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
-  // 21 -> 22: Aluminium, chromium, rubber and tungsten. Every state gets the deposits it had in the
-  // 1936 start, and every country the 1936 store of them, so lines that now need them keep working.
+  // 21 -> 22: naval missions and mines. Nobody has laid any mines yet; fleets have no mission or admiral.
   21: (old) => {
+    old.mines ??= {};
+    return old;
+  },
+  // 22 -> 23: Aluminium, chromium, rubber and tungsten. Every state gets the deposits it had in the
+  // 1936 start, and every country the 1936 store of them, so lines that now need them keep working.
+  22: (old) => {
     for (const id of Object.keys(MATERIALS_1936).sort()) {
       const s = old.states?.[id];
       if (!s) continue;
