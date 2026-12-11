@@ -58,6 +58,19 @@ them. Sizes are in rem and step up once on screens 1600 pixels wide or more. The
 spells the buttons out in words and lays the bar out as a grid; both skins must stay usable at
 1366 by 768.
 
+## Inside a screen
+
+`src/ui/screens.css`. A screen shows the game's art wherever it names a thing: equipment and
+technologies with their picture (`EquipmentPicture`, `techPicture` in `src/ui/techPictures.ts`),
+buildings and resources with their icon (`ArtIcon`). A list of things is rows or cards with the
+picture on the left, the name, then its figures; never a bare table of words where a picture exists.
+
+Research (`src/ui/ResearchScreen.tsx`) is the model for a tree: fields down the left, years across
+the top, one line of development per row, compact cards (picture, name, state, days). Everything
+else about a card is in its hover card (`.tech-tip`): every bonus under "Bonuses", every penalty
+under "Drawbacks", what it needs, what it leads to, the choice it closes and why it takes the time
+it does. Cards keep to this; do not put effect lists back on the cards.
+
 ## The clock
 
 `src/ui/TopBar.tsx`. Space pauses and resumes, keys 1 to 5 pick a speed, plus and minus step

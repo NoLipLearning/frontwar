@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { MILLI, allyResearchMilli, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
+import { useState, type CSSProperties } from 'react';
+import { MILLI, allyResearchMilli, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
+import { CloseButton } from './Hud';
+import { branchPicture, pictureFile, techPicture, type TechPicture } from './techPictures';
 
 interface Props {
   state: GameState;
@@ -50,9 +52,27 @@ export function branchColumns(rules: ResearchRules, branch: string): TechRule[][
   return columns.sort((x, y) => x[0]!.year - y[0]!.year || (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0) || (x[0]!.id < y[0]!.id ? -1 : 1));
 }
 
-/** The research tree: slots at the top, one branch at a time below, laid out by year. */
+const ART = `${import.meta.env.BASE_URL}art/`;
+
+function TechArt({ picture, big = false }: { picture: TechPicture; big?: boolean }) {
+  return (
+    <span className={`tech-pic ${picture.kind}${big ? ' big' : ''}`}>
+      <img src={`${ART}${pictureFile(picture)}`} alt="" aria-hidden="true" loading="lazy" />
+    </span>
+  );
+}
+
+/** Where the hover card sits: beside the technology, on whichever side has the room. */
+interface Tip { tech: TechRule; style: CSSProperties }
+
+/**
+ * The research screen: fields of research down the left, the slots on top, and one field's tree
+ * laid out with years across and one line of development per row. Hovering a technology shows
+ * everything about it: every bonus and drawback, what it needs, what it leads to and how long it takes.
+ */
 export function ResearchScreen({ state, player, rules, issue, onClose, equipmentName, flash }: Props) {
   const [branch, setBranch] = useState(rules.branches[0]!);
+  const [tip, setTip] = useState<Tip | null>(null);
   const country = state.countries[player];
   if (!country) return null;
   const research = country.research;
@@ -61,8 +81,9 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
   const ally = allyResearchMilli(state, rules, player);
   const speed = techBonus(state, player, 'research.speed') + ally;
   const name = (id: string) => rt(`tech.${id}`);
-  const columns = branchColumns(rules, branch);
-  const years = [...new Set(columns.flat().map((t) => t.year))].sort((a, b) => a - b);
+  const lines = branchColumns(rules, branch);
+  const years = [...new Set(lines.flat().map((t) => t.year))].sort((a, b) => a - b);
+  const yearColumn = (year: number) => years.indexOf(year) + 2;
 
   const start = (tech: TechRule) => {
     const result = issue({ type: 'research.start', country: player, tech: tech.id });
@@ -77,52 +98,129 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
     return { pace, why };
   };
 
-  const card = (tech: TechRule) => {
-    const status = techStatus(state, rules, player, tech.id);
-    const needs = tech.requires.filter((r) => !research.done.includes(r)).map(name).join(', ');
-    const statusText =
-      status === 'locked' ? rt('research.status.locked', { needs })
-      : status === 'closed' ? rt('research.status.closed', { path: rt(`path.${chosen(tech)}`) })
-      : rt(`research.status.${status}`);
-    const days = daysToFinish(state, rules, player, tech, research.active.find((p) => p.tech === tech.id)?.progressMilli ?? research.partial[tech.id] ?? 0);
-    const kept = research.partial[tech.id];
-    return (
-      <button
-        key={tech.id}
-        className={`tech tech-${status}`}
-        data-testid={`tech-${tech.id}`}
-        disabled={status !== 'available'}
-        onClick={() => start(tech)}
-        title={statusText}
-      >
-        <span className="tech-name">{name(tech.id)}</span>
-        {tech.path && <span className="tech-path">{rt('research.path', { path: rt(`path.${tech.path.name}`) })}</span>}
-        <span className="tech-effects">
-          {Object.keys(tech.effects)
-            .sort()
-            .map((key) => ({ key, ...effectText(key, tech.effects[key]!, equipmentName) }))
-            .sort((a, b) => Number(b.good) - Number(a.good))
-            .map((e) => <span key={e.key} className={e.good ? 'good' : 'bad'}>{e.text}</span>)}
-          {`techNote.${tech.id}` in researchText && <span className="muted" data-testid={`tech-note-${tech.id}`}>{rt(`techNote.${tech.id}`)}</span>}
-        </span>
-        <span className="tech-foot">
-          <span>{statusText}</span>
-          {status !== 'done' && (
-            <span title={rt('research.daysWhy', { n: days, base: tech.days })}>
-              {kept ? rt('research.kept', { pct: Math.floor((kept * 100) / (tech.days * MILLI)) }) + ' · ' : ''}
-              {rt('research.days', { n: days })}
-            </span>
-          )}
-        </span>
-      </button>
-    );
-  };
-
   const chosen = (tech: TechRule) => {
     for (const id of [...research.done, ...research.active.map((p) => p.tech)]) {
       const p = index.get(id)?.path;
       if (p && tech.path && p.group === tech.path.group) return p.name;
     }
+    return '';
+  };
+
+  const statusText = (tech: TechRule) => {
+    const status = techStatus(state, rules, player, tech.id);
+    const needs = tech.requires.filter((r) => !research.done.includes(r)).map(name).join(', ');
+    return status === 'locked' ? rt('research.status.locked', { needs })
+      : status === 'closed' ? rt('research.status.closed', { path: rt(`path.${chosen(tech)}`) })
+      : rt(`research.status.${status}`);
+  };
+
+  const progressOf = (tech: TechRule) => research.active.find((p) => p.tech === tech.id)?.progressMilli ?? research.partial[tech.id] ?? 0;
+
+  const showTip = (tech: TechRule, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const width = 352;
+    const style: CSSProperties = r.right + width + 12 < window.innerWidth ? { left: r.right + 8 } : { left: Math.max(8, r.left - width - 8) };
+    if (r.top > window.innerHeight / 2) style.bottom = Math.max(8, window.innerHeight - r.bottom);
+    else style.top = Math.max(8, r.top);
+    setTip({ tech, style });
+  };
+
+  const card = (tech: TechRule) => {
+    const status = techStatus(state, rules, player, tech.id);
+    const progress = progressOf(tech);
+    const days = daysToFinish(state, rules, player, tech, progress);
+    const pct = status === 'done' ? 100 : Math.min(100, Math.floor((progress * 100) / Math.max(1, researchPace(state, rules, player, tech).costMilli)));
+    const good = Object.values(tech.effects).length;
+    return (
+      <button
+        key={tech.id}
+        className={`tech tech-${status}`}
+        data-testid={`tech-${tech.id}`}
+        aria-disabled={status !== 'available'}
+        aria-describedby={tip?.tech.id === tech.id ? 'tech-tip' : undefined}
+        onClick={() => { if (status === 'available') start(tech); }}
+        onMouseEnter={(e) => showTip(tech, e.currentTarget)}
+        onFocus={(e) => showTip(tech, e.currentTarget)}
+        onMouseLeave={() => setTip(null)}
+        onBlur={() => setTip(null)}
+      >
+        <TechArt picture={techPicture(tech)} />
+        <span className="tech-body">
+          <span className="tech-name">{name(tech.id)}</span>
+          <span className="tech-foot">
+            <span className="tech-state">{rt(`research.short.${status}`)}</span>
+            {status !== 'done' && status !== 'closed' && <span>{rt('research.days', { n: days })}</span>}
+            {status === 'done' && good > 0 && <span aria-hidden="true">✓</span>}
+          </span>
+        </span>
+        {(status === 'active' || (status !== 'done' && pct > 0)) && <span className="tech-progress"><span style={{ width: `${pct}%` }} /></span>}
+      </button>
+    );
+  };
+
+  /** The hover card: everything a technology does, needs and leads to. */
+  const tipCard = (tech: TechRule) => {
+    const status = techStatus(state, rules, player, tech.id);
+    const effects = Object.keys(tech.effects).sort().map((key) => ({ key, ...effectText(key, tech.effects[key]!, equipmentName) }));
+    const gives = effects.filter((e) => e.good);
+    const costs = effects.filter((e) => !e.good);
+    const { why } = paceWhy(tech);
+    const days = daysToFinish(state, rules, player, tech, progressOf(tech));
+    const leads = rules.techs.filter((t) => t.requires.includes(tech.id));
+    const others = tech.path ? [...new Set(rules.techs.filter((t) => t.path && t.path.group === tech.path!.group && t.path.name !== tech.path!.name).map((t) => rt(`path.${t.path!.name}`)))] : [];
+    return (
+      <div id="tech-tip" className="tech-tip panel" role="tooltip" style={tip!.style} data-testid="tech-tip">
+        <div className="tech-tip-head">
+          <TechArt picture={techPicture(tech)} big />
+          <div>
+            <strong>{name(tech.id)}</strong>
+            <div className="muted">{rt('research.tip.year', { year: tech.year })} · {rt(`research.branch.${tech.branch}`)}</div>
+            <div className={`tech-tip-status tech-tip-${status}`}>{statusText(tech)}</div>
+          </div>
+        </div>
+        {tech.model && <p>{rt('research.tip.model', { family: rt(`model.${tech.model.family}`), generation: rt('model.generation', { n: tech.model.generation }) })}</p>}
+        {gives.length > 0 && (
+          <>
+            <h3>{rt('research.tip.gives')}</h3>
+            <ul className="tech-tip-effects">{gives.map((e) => <li key={e.key} className="good">{e.text}</li>)}</ul>
+          </>
+        )}
+        {costs.length > 0 && (
+          <>
+            <h3>{rt('research.tip.costs')}</h3>
+            <ul className="tech-tip-effects">{costs.map((e) => <li key={e.key} className="bad">{e.text}</li>)}</ul>
+          </>
+        )}
+        {effects.length === 0 && !tech.model && <p className="muted">{rt('research.tip.none')}</p>}
+        {`techNote.${tech.id}` in researchText && <p data-testid={`tech-note-${tech.id}`}>{rt(`techNote.${tech.id}`)}</p>}
+        {others.length > 0 && <p className="bad">{rt('research.tip.choice', { others: others.join(', ') })}</p>}
+        {tech.requires.length > 0 && (
+          <>
+            <h3>{rt('research.tip.needs')}</h3>
+            <ul className="tech-tip-list">
+              {tech.requires.map((r) => {
+                const have = research.done.includes(r);
+                return <li key={r} className={have ? 'good' : 'bad'}>{have ? '✓' : '✗'} {name(r)} <small className="muted">({rt(have ? 'research.tip.have' : 'research.tip.missing')})</small></li>;
+              })}
+            </ul>
+          </>
+        )}
+        {leads.length > 0 && (
+          <>
+            <h3>{rt('research.tip.leads')}</h3>
+            <p className="muted">{leads.map((t) => name(t.id)).join(', ')}</p>
+          </>
+        )}
+        {status !== 'done' && <p className="muted">{rt('research.tip.time', { n: days, base: tech.days, why })}</p>}
+        {effects.length > 0 && (rules.phaseInDays ?? 0) > 0 && status !== 'done' && <p className="muted">{rt('research.tip.phase', { days: rules.phaseInDays ?? 0 })}</p>}
+      </div>
+    );
+  };
+
+  const lineName = (line: TechRule[]) => {
+    const first = line[0]!;
+    if (first.model && `model.${first.model.family}` in researchText) return rt(`model.${first.model.family}`);
+    if (first.path) return rt(`path.${first.path.name}`);
     return '';
   };
 
@@ -141,7 +239,7 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
             {rt('research.slots')}: {research.active.length} / {slots.total}
           </span>
           <span className="muted" title={rt('research.speedWhy', { bonus: (speed - ally) / 10, ally: ally / 10, per: (rules.ally?.perMemberMilli ?? 0) / 10, max: (rules.ally?.maxMilli ?? 0) / 10 })}>{rt('research.speed', { pct: 100 + speed / 10 })}</span>
-          <button onClick={onClose} data-testid="research-close">{rt('research.close')}</button>
+          <span className="research-close"><CloseButton onClose={onClose} testid="research-close" /></span>
         </div>
         <div className="research-slots">
           {Array.from({ length: slots.total }, (_, i) => {
@@ -152,65 +250,91 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
             const pct = Math.min(100, Math.floor((project.progressMilli * 100) / pace.costMilli));
             return (
               <div key={i} className="slot" data-testid="research-slot" title={rt('research.progressWhy', { done: (project.progressMilli / MILLI).toFixed(0), cost: tech.days, daily: (pace.dailyMilli / MILLI).toFixed(2), why })}>
-                <div className="queue-head">
-                  <strong>{name(tech.id)}</strong>
-                  <button onClick={() => issue({ type: 'research.stop', country: player, tech: tech.id })} title={rt('research.stopWhy')}>{rt('research.stop')}</button>
+                <TechArt picture={techPicture(tech)} />
+                <div className="slot-body">
+                  <div className="queue-head">
+                    <strong>{name(tech.id)}</strong>
+                    <button onClick={() => issue({ type: 'research.stop', country: player, tech: tech.id })} title={rt('research.stopWhy')}>{rt('research.stop')}</button>
+                  </div>
+                  <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+                  <small className="muted">{rt('research.daysLeft', { n: daysToFinish(state, rules, player, tech, project.progressMilli) })}</small>
                 </div>
-                <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-                <small className="muted">{rt('research.daysLeft', { n: daysToFinish(state, rules, player, tech, project.progressMilli) })}</small>
               </div>
             );
           })}
         </div>
-        <div className="tabs" role="tablist">
-          {rules.branches.map((b) => (
-            <button key={b} role="tab" aria-selected={branch === b} className={branch === b ? 'active' : ''} onClick={() => setBranch(b)} data-testid={`research-branch-${b}`}>
-              {rt(`research.branch.${b}`)}
-            </button>
-          ))}
-        </div>
-        <div className="research-tree" style={{ gridTemplateColumns: `3.5em repeat(${columns.length}, minmax(170px, 1fr))` }}>
-          {years.map((year, row) => (
-            <div key={year} className="tree-year" style={{ gridRow: row + 1, gridColumn: 1 }}>{year}</div>
-          ))}
-          {columns.map((col, c) =>
-            years.map((year, row) => {
-              const here = col.filter((t) => t.year === year);
-              if (here.length === 0) return null;
+        <div className="research-main">
+          <div className="research-branches" role="tablist" aria-label={rt('research.branches')} aria-orientation="vertical">
+            {rules.branches.map((b) => {
+              const techs = rules.techs.filter((t) => t.branch === b);
+              const done = techs.filter((t) => research.done.includes(t.id)).length;
+              const active = techs.filter((t) => research.active.some((p) => p.tech === t.id)).length;
               return (
-                <div key={`${c}-${year}`} className="tree-cell" style={{ gridRow: row + 1, gridColumn: c + 2 }}>
-                  {here.map(card)}
-                </div>
+                <button key={b} role="tab" aria-selected={branch === b} className={branch === b ? 'active' : ''} onClick={() => { setBranch(b); setTip(null); }} data-testid={`research-branch-${b}`} title={rt('research.branchWhy', { name: rt(`research.branch.${b}`), done, total: techs.length, active })}>
+                  <TechArt picture={branchPicture(b)} />
+                  <span className="branch-name">{rt(`research.branch.${b}`)}</span>
+                  <small>{rt('research.branchCount', { done, total: techs.length })}{active > 0 ? ' ●' : ''}</small>
+                </button>
               );
-            }),
-          )}
-        </div>
-        <div className="research-summary">
-          <div title={rt('research.modelsWhy')}>
-            <h2>{rt('research.models')}</h2>
-            <ul>
-              {MODEL_FAMILIES.map((f) => {
-                const g = modelGeneration(state, rules, player, f);
-                const tech = rules.techs.find((t) => t.model?.family === f && t.model.generation === g);
-                return <li key={f}>{rt(`model.${f}`)}: {tech ? name(tech.id) : '-'} <small className="muted">({rt('model.generation', { n: g })})</small></li>;
-              })}
-            </ul>
+            })}
           </div>
-          <div>
-            <h2>{rt('research.bonuses')}</h2>
-            {bonuses.length === 0 ? <p className="muted">{rt('research.noBonuses')}</p> : (
-              <ul data-testid="research-bonuses">
-                {bonuses.map((k) => {
-                  const e = effectText(k, techBonus(state, player, k), equipmentName);
-                  return <li key={k} className={e.good ? 'good' : 'bad'}>{e.text}</li>;
+          <div className="research-tree" style={{ gridTemplateColumns: `8.5rem repeat(${years.length}, minmax(13.5rem, 1fr))` }} onScroll={() => setTip(null)}>
+            <div className="tree-corner" style={{ gridRow: 1, gridColumn: 1 }} />
+            {years.map((year) => (
+              <div key={year} className={`tree-year${year <= dateFromHour(state.hour).year ? ' past' : ''}`} style={{ gridRow: 1, gridColumn: yearColumn(year) }}>{year}</div>
+            ))}
+            {lines.map((line, r) => {
+              const from = yearColumn(line[0]!.year);
+              const to = yearColumn(line[line.length - 1]!.year);
+              const label = lineName(line);
+              return [
+                <div key={`label-${r}`} className="tree-line-name" style={{ gridRow: r + 2, gridColumn: 1 }}>{label}</div>,
+                to > from ? <div key={`link-${r}`} className="tree-link" style={{ gridRow: r + 2, gridColumn: `${from} / ${to + 1}` }} aria-hidden="true" /> : null,
+                ...years.map((year) => {
+                  const here = line.filter((t) => t.year === year);
+                  if (here.length === 0) return null;
+                  return (
+                    <div key={`${r}-${year}`} className="tree-cell" style={{ gridRow: r + 2, gridColumn: yearColumn(year) }}>
+                      {here.map(card)}
+                    </div>
+                  );
+                }),
+              ];
+            })}
+          </div>
+          <div className="research-summary">
+            <div title={rt('research.modelsWhy')}>
+              <h2>{rt('research.models')}</h2>
+              <ul className="research-models">
+                {MODEL_FAMILIES.map((f) => {
+                  const g = modelGeneration(state, rules, player, f);
+                  const tech = rules.techs.find((t) => t.model?.family === f && t.model.generation === g);
+                  return (
+                    <li key={f}>
+                      {tech && <TechArt picture={techPicture(tech)} />}
+                      <span>{rt(`model.${f}`)}<br /><small className="muted">{tech ? name(tech.id) : '-'} ({rt('model.generation', { n: g })})</small></span>
+                    </li>
+                  );
                 })}
               </ul>
-            )}
+            </div>
+            <div>
+              <h2>{rt('research.bonuses')}</h2>
+              {bonuses.length === 0 ? <p className="muted">{rt('research.noBonuses')}</p> : (
+                <ul data-testid="research-bonuses">
+                  {bonuses.map((k) => {
+                    const e = effectText(k, techBonus(state, player, k), equipmentName);
+                    return <li key={k} className={e.good ? 'good' : 'bad'}>{e.text}</li>;
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
         {(research.phase?.length ?? 0) > 0 && <p className="hint" data-testid="research-phasing">{rt('research.phasing', { days: rules.phaseInDays ?? 0 })}</p>}
         <p className="hint">{rt('research.hint')}</p>
       </section>
+      {tip && tipCard(tip.tech)}
     </div>
   );
 }

@@ -90,8 +90,8 @@ export function ScreenHead({ screen, onScreen }: { screen: Screen; onScreen: (sc
   );
 }
 
-export function CloseButton({ onClose }: { onClose: () => void }) {
-  return <button className="close-x" onClick={onClose} aria-label={wt('hud.close')} title={wt('hud.closeWhy')}>✕</button>;
+export function CloseButton({ onClose, testid }: { onClose: () => void; testid?: string }) {
+  return <button className="close-x" onClick={onClose} aria-label={wt('hud.close')} title={wt('hud.closeWhy')} data-testid={testid}>✕</button>;
 }
 
 const compact = (n: number) => n.toLocaleString(locale(), { notation: 'compact', maximumFractionDigits: n >= 1_000_000 ? 2 : 1 });
