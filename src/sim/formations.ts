@@ -101,6 +101,10 @@ export interface TrainingRules {
      * it only ever trains infantry and its tanks rust in store.
      */
     mobileDesigns?: string[];
+    /** The equipment a mobile design waits for before it is trained: the first of these kinds it uses. Absent: everything it needs. */
+    mobileKeyEquipment?: string[];
+    /** Share of its key equipment, in thousandths, a mobile design waits for before it is trained. Absent: all of it. */
+    mobileKeyShareMilli?: number;
     mobilePerMonth?: number;
   };
 }

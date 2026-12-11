@@ -1,26 +1,28 @@
 {
- "note": "Soviet Union: the five-year plans put heavy industry first; masses of infantry, guns and tanks; a coastal fleet of submarines. Non-aggression treaties with its western neighbours (signed 1932) and with Japan in 1941.",
+ "note": "Soviet Union: the five-year plans put heavy industry first; masses of infantry, guns and tanks; a coastal fleet of submarines. Non-aggression treaties with its western neighbours (signed 1932) and with Japan in 1941. Lorries added 2026-12-11 so its tank divisions can be filled (6 of the infantry kit share). Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41.",
  "production": {
   "peace": {
-   "infantry_kit": 50,
+   "infantry_kit": 42,
    "artillery": 20,
    "support_kit": 8,
    "light_tank": 4,
-   "medium_tank": 5,
+   "medium_tank": 8,
    "heavy_tank": 1,
    "fighter": 8,
-   "close_support": 4
+   "close_support": 4,
+   "motor_transport": 5
   },
   "war": {
-   "infantry_kit": 52,
+   "infantry_kit": 43,
    "artillery": 20,
    "support_kit": 8,
    "light_tank": 3,
-   "medium_tank": 6,
+   "medium_tank": 9,
    "heavy_tank": 1,
    "fighter": 7,
    "close_support": 3,
-   "transport": 2
+   "transport": 2,
+   "motor_transport": 6
   }
  },
  "ships": {

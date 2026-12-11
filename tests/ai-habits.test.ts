@@ -107,9 +107,9 @@ describe('the computer opponent habits', () => {
     pol.stockpile.light_tank = 0;
     pol.stockpile.motor_transport = 0;
     expect(templates().every((t) => t.startsWith('infantry'))).toBe(true);
-    // Enough for one armoured formation and no more.
+    // Enough tanks to start one armoured formation and no more (the rest of its kit arrives while it trains).
     const armour = formationRule(state, land, 'armour')!;
-    pol.stockpile.light_tank = armour.equipment.light_tank!;
+    pol.stockpile.light_tank = Math.floor((armour.equipment.light_tank! * (land.rules.training.ai!.mobileKeyShareMilli ?? 1000)) / 1000);
     pol.stockpile.motor_transport = armour.equipment.motor_transport!;
     expect(templates()[0]).toBe('armourx1');
     expect(templates().some((t) => t.startsWith('infantry'))).toBe(true);
