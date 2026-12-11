@@ -1,3 +1,4 @@
+import { tally } from './ledger';
 import type { StrategyBook } from './strategy';
 import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
@@ -374,6 +375,7 @@ export function dailyProduction(state: GameState, rules: EconomyRules, ids: stri
       if (made > 0) {
         line.progressMilli -= made * cost;
         country.stockpile[line.equipment] = (country.stockpile[line.equipment] ?? 0) + made;
+        tally(`made.${line.equipment}`, countryId, made);
       }
       const gap = cap - line.efficiencyMilli;
       if (gap > 0) line.efficiencyMilli += Math.max(1, Math.floor((gap * gainMilli) / MILLI));

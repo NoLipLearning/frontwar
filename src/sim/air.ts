@@ -1,3 +1,4 @@
+import { tally } from './ledger';
 import type { LandData } from './land';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus } from './research';
@@ -453,6 +454,7 @@ function dailyStrikes(state: GameState, land: LandData, byTarget: Map<StateId, W
       const down = Math.min(wing.planes, lost);
       wing.planes -= down;
       lost -= down;
+      tally('planes.lost', wing.owner, down);
     }
   }
 }
@@ -512,6 +514,7 @@ export function dailyAir(state: GameState, land: LandData): void {
     n = Math.min(wing.planes, n);
     wing.planes -= n;
     lost[wing.owner] = (lost[wing.owner] ?? 0) + n;
+    tally('planes.lost', wing.owner, n);
     return n;
   };
   for (const battle of currentAirBattles(state, rules)) {

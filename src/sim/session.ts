@@ -105,6 +105,11 @@ export class GameSession {
   /** Land battles as they begin and end, for the interface. Kept beside the state, not in it. Off unless `logBattles` is set. */
   battles: BattleLog = newBattleLog();
   logBattles = false;
+  /**
+   * A test tool may watch every command as it is applied: the command, whether it was accepted, and
+   * whether the computer gave it. Only for counting and logging: it must never change the game.
+   */
+  onCommand?: (command: Command, ok: boolean, byComputer: boolean) => void;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -126,6 +131,7 @@ export class GameSession {
 
   private record(command: Command, seq: number): CommandResult {
     const result = applyCommand(this.state, command, this.rules, this.land);
+    this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE);
     if (result.ok) this.history.push({ hour: this.state.hour, seq, command });
     return result;
   }

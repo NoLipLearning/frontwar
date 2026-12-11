@@ -178,6 +178,66 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   if ((state.events?.pending.length ?? 0) > 400) alarm('unbounded', `${state.events!.pending.length} events wait for an answer`);
   if ((state.landings?.length ?? 0) > 500) alarm('unbounded', `${state.landings!.length} landings are being prepared`);
 
+  // The game's own bookkeeping: the clock, the dice, and lists that other rules trust to be in order.
+  if (!whole(state.hour) || state.hour < 0) alarm('bad-clock', `the game hour is ${state.hour}`);
+  if (!whole(state.rngState) || state.rngState < 0 || state.rngState > 0xffffffff) alarm('bad-dice', `the state of the dice is ${state.rngState}`);
+  for (let i = 1; i < state.marching.length; i++) if (state.marching[i - 1]! >= state.marching[i]!) { alarm('out-of-order', `the list of marching formations is out of order at ${state.marching[i]}`); break; }
+  const armyOf: Record<string, string> = {};
+  for (const id in state.armies) {
+    for (const u of state.armies[id]!.units) {
+      if (armyOf[u] !== undefined) alarm('ghost', `formation ${u} is listed in two armies (${armyOf[u]} and ${id})`);
+      armyOf[u] = id;
+    }
+  }
+  for (const id in state.countries) {
+    const c = state.countries[id]!;
+    if (c.recruitable < 0) alarm('negative-manpower', `${id} could call up ${c.recruitable} men in all`);
+    for (const line of c.production) if (line.arsenals < 0 || line.progressMilli < 0 || line.efficiencyMilli < 0) alarm('bad-line', `${id}'s line of ${line.equipment}: ${line.arsenals} Arsenals, progress ${line.progressMilli}, efficiency ${line.efficiencyMilli}`);
+    for (const order of c.training) {
+      if (order.daysLeft < 0) alarm('bad-training', `${id} has a formation with ${order.daysLeft} days of training left`);
+      if (land && !formationRule(state, land, order.template)) alarm('unknown-design', `${id} trains a formation of design ${order.template}, which does not exist`);
+    }
+    const done = c.research.done;
+    for (let i = 1; i < done.length; i++) if (done[i - 1]! >= done[i]!) { alarm('out-of-order', `${id}'s finished technologies are out of order or listed twice at ${done[i]}`); break; }
+    for (const project of c.research.active) if (done.includes(project.tech)) alarm('bad-research', `${id} is researching ${project.tech}, which it has finished`);
+    const support = state.politics[id]?.popularity;
+    if (support) {
+      let total = 0;
+      for (const ideology in support) total += support[ideology as keyof typeof support]!;
+      if (total !== MILLI) alarm('bad-politics', `support for the ideologies in ${id} adds up to ${total / 10}%`);
+    }
+  }
+  const factionOf: Record<string, string> = {};
+  for (const id in state.diplomacy.factions) {
+    const faction = state.diplomacy.factions[id]!;
+    if (!faction.members.includes(faction.leader)) alarm('bad-faction', `faction ${id} is led by ${faction.leader}, who is not a member`);
+    for (const member of faction.members) {
+      if (!state.countries[member]) alarm('unknown-country', `faction ${id} lists ${member}, which does not exist`);
+      if (factionOf[member] !== undefined) alarm('bad-faction', `${member} is in two factions (${factionOf[member]} and ${id})`);
+      factionOf[member] = id;
+    }
+  }
+  for (const id in state.wings) {
+    const w = state.wings[id]!;
+    if (w.planes > w.size) alarm('over-strength', `wing ${id} has ${w.planes} aircraft of ${w.size}`);
+    if (w.target !== '' && !state.states[w.target]) alarm('off-the-map', `wing ${id} flies over ${w.target}, which does not exist`);
+  }
+  for (const id in state.occupation) if (!state.states[id]) alarm('off-the-map', `an occupation is on record for ${id}, which is not a state`);
+  if (land) {
+    for (const id in state.fleets) {
+      const f = state.fleets[id]!;
+      if (f.sea < 0 || f.sea >= land.seaNeighbours.length) alarm('off-the-map', `fleet ${id} is in sea zone ${f.sea}, which does not exist`);
+      for (const zone of f.path) if (zone <= 0 || zone >= land.seaNeighbours.length) alarm('off-the-map', `fleet ${id} is sailing to sea zone ${zone}, which does not exist`);
+    }
+    for (const key in state.control) {
+      const province = Number(key);
+      const region = state.states[land.state[province] ?? ''];
+      if (!region) alarm('off-the-map', `province ${key} is held by ${state.control[province]} but is not land`);
+      else if (region.owner === state.control[province]) alarm('stale-control', `province ${key} is marked as held by ${region.owner}, who owns it anyway`);
+    }
+    for (const id in state.units) if (state.units[id]!.path.length > land.rules.maxPathLength) alarm('unbounded', `formation ${id} has ${state.units[id]!.path.length} provinces still to march`);
+  }
+
   for (const code in counts) if (counts[code]! > MAX_PER_CODE) alarms.push({ code, detail: `...and ${counts[code]! - MAX_PER_CODE} more of this kind` });
   return alarms;
 }

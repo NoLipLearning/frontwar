@@ -9,12 +9,13 @@
  *                                checked against the speed budget in data/rules/speed.json and the kept result in docs/speed-baseline.json
  *                                (add --keep to make this run the new kept result, --strict to fail when over budget)
  *
- * Options (after `--`): --games 3  --years 15  --seed 1  --out reports
+ * Options (after `--`): --games 3  --years 15  --seed 1  --out reports  --jobs 4 (soak: games played at once; one per processor when left out)
  * Each run writes a report to the `reports` folder and prints a short summary.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
+import { defaultJobs, runJobs } from './lib/parallel';
 import { GameSession, HOURS_PER_DAY, setProfiler, type Profiler, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, warCensus, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
@@ -134,7 +135,7 @@ function warCensusOf(state: GameState): { warRecords: number; atWar: number; lar
 }
 
 /** Plays one computer-only game, checking it once a game month, and measuring it every `snapshotYears`. */
-function play(world: World, seed: number, years: number, snapshotYears: number, log: (line: string) => void): GameReport {
+export function play(world: World, seed: number, years: number, snapshotYears: number, log: (line: string) => void): GameReport {
   const session = newSession(world, seed);
   const state = session.state;
   const start = owners(state);
@@ -314,9 +315,15 @@ function write(out: string, file: string, text: string): string {
   return path;
 }
 
-function soak(options: Options, world: World): number {
-  const reports: GameReport[] = [];
-  for (let g = 0; g < options.games; g++) reports.push(play(world, options.seed + g, options.years, 5, console.log));
+async function soak(options: Options, world: World, jobs: number): Promise<number> {
+  let reports: GameReport[] = [];
+  // Several games are played at once, one per processor (--jobs 1 plays them one after another).
+  if (jobs > 1 && options.games > 1) {
+    console.log(`Playing ${options.games} games, ${Math.min(jobs, options.games)} at a time...`);
+    reports = await runJobs<GameReport>(Array.from({ length: options.games }, (_, g) => ({ kind: 'soak', label: `seed ${options.seed + g}`, params: { seed: options.seed + g, years: options.years } })), jobs);
+  } else {
+    for (let g = 0; g < options.games; g++) reports.push(play(world, options.seed + g, options.years, 5, console.log));
+  }
   const alarms = reports.reduce((n, r) => n + r.alarms.length, 0);
   const notes = reports.reduce((n, r) => n + observations(r, options.years).length, 0);
   const head = [
@@ -538,5 +545,6 @@ export async function main(args: string[]): Promise<number> {
   if (options.mode === 'stress') return stress(options, world);
   if (options.mode === 'determinism') return determinism(options, world);
   if (options.mode === 'speed') return speed(options, world, args.includes('--keep'), args.includes('--strict'));
-  return soak(options, world);
+  const jobsAt = args.indexOf('--jobs');
+  return soak(options, world, jobsAt >= 0 ? Number(args[jobsAt + 1]) || 1 : defaultJobs());
 }

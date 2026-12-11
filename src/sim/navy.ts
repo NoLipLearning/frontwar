@@ -3,6 +3,7 @@
  * zones they sail through and fight in, and each country's merchant convoys.
  */
 
+import { tally } from './ledger';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
@@ -396,6 +397,7 @@ export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, o
     while (hull > 0 && (fleet.ships[kind] ?? 0) > 0 && fleet.damage >= hull) {
       fleet.damage -= hull;
       fleet.ships[kind]! -= 1;
+      tally(`ships.sunk.${kind}`, fleet.owner, 1);
       if (fleet.ships[kind] === 0) delete fleet.ships[kind];
     }
     // Ships behind the first class still afloat are not reached.

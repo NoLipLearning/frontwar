@@ -1,0 +1,558 @@
+{
+ "note": "The battle lab's standard battles (npm run battle). Each is fought many times with different dice on real ground chosen to fit. 'expect.winner' and 'harderThan' / 'easierThan' are sense checks, not balance targets: they say which way a rule must push (a river never helps the attacker), and the report lists any that do not hold. Sides: country (its research counts), formations by design ID, and optionally strengthPercent, organisationPercent, experiencePercent, techYear, techs. Ground: terrain, river (0, 1, 2), forts, weather (clear, mud, snow), dugInDays, attackFrom (provinces), infrastructure, maxDays.",
+ "battles": [
+  {
+   "id": "inf-1v1-plains",
+   "name": "One infantry formation attacks one on open ground",
+   "terrain": "plains",
+   "expect": {
+    "winner": "defender"
+   },
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-2v1-plains",
+   "name": "Two infantry formations attack one on open ground",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 2
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-plains",
+   "name": "Three infantry formations attack one on open ground",
+   "terrain": "plains",
+   "expect": {
+    "winner": "attacker"
+   },
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-forest",
+   "name": "Three to one into forest",
+   "terrain": "forest",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-hills",
+   "name": "Three to one into hills",
+   "terrain": "hills",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-mountain",
+   "name": "Three to one into mountains",
+   "terrain": "mountain",
+   "harderThan": "inf-3v1-hills",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-marsh",
+   "name": "Three to one into marsh",
+   "terrain": "marsh",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-urban",
+   "name": "Three to one into a city",
+   "terrain": "urban",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-river",
+   "name": "Three to one across a river",
+   "terrain": "plains",
+   "river": 1,
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-great-river",
+   "name": "Three to one across a great river",
+   "terrain": "plains",
+   "river": 2,
+   "harderThan": "inf-3v1-river",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-forts",
+   "name": "Three to one against level 3 forts",
+   "terrain": "plains",
+   "forts": 3,
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-dug-in",
+   "name": "Three to one against defenders dug in for five days",
+   "terrain": "plains",
+   "dugInDays": 5,
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-mud",
+   "name": "Three to one in mud",
+   "terrain": "plains",
+   "weather": "mud",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-snow",
+   "name": "Three to one in snow",
+   "terrain": "plains",
+   "weather": "snow",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-flank",
+   "name": "Three to one, attacking from three sides",
+   "terrain": "plains",
+   "attackFrom": 3,
+   "easierThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-2v1-veterans",
+   "name": "Two veteran formations attack one green one",
+   "terrain": "plains",
+   "easierThan": "inf-2v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 2
+    },
+    "experiencePercent": 100
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-2v1-tech-1940",
+   "name": "Two formations with 1940 weapons attack one with 1936 weapons",
+   "terrain": "plains",
+   "easierThan": "inf-2v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 2
+    },
+    "techYear": 1940
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-3v1-half-strength",
+   "name": "Three half-strength formations attack one at full strength",
+   "terrain": "plains",
+   "harderThan": "inf-3v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 3
+    },
+    "strengthPercent": 50
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "armour-1v1-plains",
+   "name": "One armoured formation attacks infantry with no anti-tank guns",
+   "terrain": "plains",
+   "expect": {
+    "winner": "attacker"
+   },
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "armour-1v1-anti-tank",
+   "name": "One armoured formation attacks infantry with anti-tank guns",
+   "terrain": "plains",
+   "harderThan": "armour-1v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry_at": 1
+    }
+   }
+  },
+  {
+   "id": "armour-1v1-forest",
+   "name": "One armoured formation attacks infantry in forest",
+   "terrain": "forest",
+   "harderThan": "armour-1v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "armour-1v1-urban",
+   "name": "One armoured formation attacks infantry in a city",
+   "terrain": "urban",
+   "harderThan": "armour-1v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "armour-1v1-river",
+   "name": "One armoured formation attacks infantry across a river",
+   "terrain": "plains",
+   "river": 1,
+   "harderThan": "armour-1v1-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "motorised-2v1-plains",
+   "name": "Two motorised formations attack one infantry formation",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "motorised": 2
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "cavalry-2v1-plains",
+   "name": "Two cavalry formations attack one infantry formation",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "cavalry": 2
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "mountain-3v1-mountain",
+   "name": "Three mountain formations attack one infantry formation in mountains",
+   "terrain": "mountain",
+   "easierThan": "inf-3v1-mountain",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "mountain": 3
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   }
+  },
+  {
+   "id": "inf-8v4-plains",
+   "name": "Eight infantry formations attack four (the front fills up)",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 8
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 4
+    }
+   }
+  },
+  {
+   "id": "inf-8v4-flank",
+   "name": "Eight infantry formations attack four from three sides",
+   "terrain": "plains",
+   "attackFrom": 3,
+   "easierThan": "inf-8v4-plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 8
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 4
+    }
+   }
+  },
+  {
+   "id": "inf-12v4-plains",
+   "name": "Twelve infantry formations attack four (crowding)",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 12
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 4
+    }
+   }
+  },
+  {
+   "id": "mixed-corps-v-line",
+   "name": "Two armoured and four infantry formations attack three infantry formations",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 2,
+     "infantry": 4
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 3
+    }
+   }
+  }
+ ]
+}
