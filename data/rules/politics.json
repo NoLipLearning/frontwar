@@ -264,5 +264,107 @@
     "breakStabilityMilli": -50,
     "breakAlarmMilli": 50,
     "minBreakDays": 365
+  },
+  "relations": {
+    "note": "Diplomacy in depth (src/sim/relations.ts). Opinion is -100 to +100 points, in thousandths: the sum of its causes plus a remembered part that improving relations raises, insults lower, and that fades by memoryDecayDailyMilli a day. Improving relations costs Mandate daily. Demands from the Diplomacy screen cost Mandate and raise Alarm. A white peace is offered and the other side decides. A subject's autonomy (0-1000) drifts by driftDailyMilli a day towards targetBase plus targetIndustryScale times its share of its overlord's industry; its band sets the share of its daily Mandate gain and of its men ready for service (weekly) paid to the overlord; at 1000 it goes free. Backing a rising costs Mandate daily and each month moves support towards the backer's ideology and wears down stability, until the country splits (peace.json civilWar). Expeditionary forces: up to maxShareMilli of a country's formations lent to an ally fighting the same enemy.",
+    "causes": {
+      "ideologyScaleMilli": 50,
+      "ideologyPivotMilli": 400,
+      "faction": 30000,
+      "pact": 20000,
+      "guaranteesUs": 20000,
+      "weGuarantee": 10000,
+      "treaty": 10000,
+      "atWar": -100000,
+      "threatens": -30000,
+      "occupiesCore": -40000,
+      "overlord": -10000,
+      "subject": 10000,
+      "rising": -40000,
+      "embargo": -25000,
+      "tradePerDeal": 5000,
+      "tradeMax": 15000
+    },
+    "memoryDecayDailyMilli": 100,
+    "memoryMinMilli": -60000,
+    "memoryMaxMilli": 60000,
+    "improve": {
+      "dailyCostMilli": 300,
+      "dailyGainMilli": 500,
+      "maxAtOnce": 3
+    },
+    "insults": {
+      "demand": -30000,
+      "kicked": -50000,
+      "peaceRefused": -10000,
+      "tightened": -15000
+    },
+    "handOverMilli": 30000,
+    "faction": {
+      "kickCostMilli": 25000
+    },
+    "demand": {
+      "costMilli": 50000,
+      "alarmMilli": 30,
+      "maxStates": 4,
+      "minAlarmMilli": {
+        "democratic": 800,
+        "authoritarian": 200,
+        "fascist": 0,
+        "communist": 100
+      }
+    },
+    "peace": {
+      "offerDays": 30,
+      "maxOffers": 40,
+      "minWarDays": 60
+    },
+    "rising": {
+      "dailyCostMilli": 750,
+      "monthlyPopularityMilli": 30,
+      "monthlyStabilityMilli": 15,
+      "maxAtOnce": 2,
+      "minTargetStates": 4
+    },
+    "autonomy": {
+      "startMilli": 300,
+      "bands": [
+        {
+          "id": "direct",
+          "fromMilli": 0,
+          "mandateShareMilli": 250,
+          "manpowerWeeklyMilli": 20
+        },
+        {
+          "id": "puppet",
+          "fromMilli": 250,
+          "mandateShareMilli": 50,
+          "manpowerWeeklyMilli": 10
+        },
+        {
+          "id": "protectorate",
+          "fromMilli": 500,
+          "mandateShareMilli": 20,
+          "manpowerWeeklyMilli": 3
+        },
+        {
+          "id": "dominion",
+          "fromMilli": 750,
+          "mandateShareMilli": 0,
+          "manpowerWeeklyMilli": 0
+        }
+      ],
+      "driftDailyMilli": 1,
+      "targetBaseMilli": 250,
+      "targetIndustryScaleMilli": 750,
+      "targetOverlordAtWarMilli": 100,
+      "tightenCostMilli": 50000,
+      "tightenMilli": 100,
+      "integrateCostMilli": 150000,
+      "integrateBelowMilli": 100
+    },
+    "expedition": {
+      "maxShareMilli": 500
+    }
   }
 }

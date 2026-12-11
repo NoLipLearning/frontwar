@@ -45,7 +45,7 @@ The map fills the screen and everything else sits on its edges, each thing alway
 - **Left**: one screen at a time, docked (`.dock-screen`). A screen button or its key opens it, the
   same again or Escape closes it. A screen gets its title, close button and sub-tabs from
   `<ScreenHead>`; it never draws its own. Beside it (`.dock-inspect`) is whatever is picked on the
-  map: the state card, formations, a fleet. Research and the Agenda are full-screen overlays.
+  map: the state card, formations, a fleet. Research, the Agenda, the Ledger, Charts and the Encyclopaedia are wide screens: they open in the same left dock under the same banner (`ScreenHead`), take the width given in `WIDE_SCREENS` in `Hud.tsx`, and hide the right dock and the army bar while open. Nothing opens as an overlay over the whole map any more. The Supply screen is a tab of High command (`SupplyScreen.tsx`): one card per state where the player has formations, worst supplied first, and every figure's hover lists what feeds it.
 - **Right**: the outliner. **Bottom middle**: one card per army with its general (`ArmyBar`).
   **Bottom right**: legend, find, zoom and map modes (`MapTools`).
 

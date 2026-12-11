@@ -79,6 +79,15 @@ export const effectText: Record<string, string> = {
   'news.demand': '{a} makes demands on {b}',
   'news.demandMet': '{a} gives way to the demands of {b}',
   'news.demandRefused': '{a} refuses the demands of {b}',
+  'news.peaceOffered': '{a} offers {b} a white peace',
+  'news.peaceRefused': '{a} turns down peace with {b}',
+  'news.whitePeace': '{a} and {b} make a white peace',
+  'news.factionKicked': '{a} is thrown out of {detail} by {b}',
+  'news.factionLeader': '{a} takes over the leadership of {detail} from {b}',
+  'news.subjectFreed': '{a} breaks free of {b}',
+  'news.subjectIntegrated': '{a} becomes part of {b}',
+  'news.expedition': '{a} lends {detail} formations to {b}',
+  'news.risingBacked': '{a} backs a rising in {b}',
 };
 
 const all: Record<string, string> = { ...(en as Record<string, string>), ...effectText, ...eventStory };

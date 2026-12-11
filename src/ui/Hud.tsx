@@ -22,7 +22,17 @@ import { POLITICS_RULES, RULES } from './useGame';
  */
 
 /** A screen that opens on the left: the economy panel's own, the war room and multiplayer. '' is none. */
-export type Screen = '' | EconomyTab | 'war' | 'mp';
+export type Screen = '' | EconomyTab | 'war' | 'mp' | 'research' | 'agenda' | 'supply' | 'ledger' | 'charts' | 'wiki';
+
+/** Screens that need more room than the usual column: the width each takes (the rest of the map stays in view). */
+export const WIDE_SCREENS: Partial<Record<Screen, string>> = { research: 'min(112rem, calc(100vw - 1rem))', agenda: 'min(100rem, calc(100vw - 1rem))', ledger: 'min(72rem, calc(100vw - 1rem))', charts: 'min(60rem, calc(100vw - 1rem))', wiki: 'min(62rem, calc(100vw - 1rem))' };
+
+/** Screens opened from the utilities on the right of the top bar, with no button in the row: their icon, what they are for and their fixed key. */
+const UTILITY_SCREENS: Partial<Record<Screen, { icon: string; why: TextKey; key: string }>> = {
+  ledger: { icon: 'ledger', why: 'ledger.openWhy', key: 'L' },
+  charts: { icon: 'charts', why: 'app.chartsHint', key: '' },
+  wiki: { icon: 'help', why: 'wiki.openWhy', key: 'H' },
+};
 
 /** A button in the row of screens. `screens` are the tabs it holds (the first opens); none means the app handles it (a full-screen view). */
 export interface ScreenButton {
@@ -35,14 +45,14 @@ export interface ScreenButton {
 /** The row of screens, in the order of their keys (Q W E R T Y U I, then the rest). */
 export const SCREEN_BUTTONS: ScreenButton[] = [
   { id: 'politics', screens: ['politics'], icon: 'screen-politics', key: 'politics' },
-  { id: 'research', screens: [], icon: 'research', key: 'research' },
+  { id: 'research', screens: ['research'], icon: 'research', key: 'research' },
   { id: 'diplomacy', screens: ['diplomacy', 'peace'], icon: 'screen-diplomacy', key: 'diplomacy' },
   { id: 'trade', screens: ['resources'], icon: 'screen-trade', key: 'trade' },
   { id: 'construction', screens: ['construction'], icon: 'screen-construction', key: 'construction' },
   { id: 'production', screens: ['production', 'equipment'], icon: 'screen-production', key: 'production' },
   { id: 'recruit', screens: ['army'], icon: 'screen-recruit', key: 'recruit' },
-  { id: 'command', screens: ['armies', 'war'], icon: 'screen-command', key: 'warRoom' },
-  { id: 'agenda', screens: [], icon: 'agenda', key: 'agenda' },
+  { id: 'command', screens: ['armies', 'war', 'supply'], icon: 'screen-command', key: 'warRoom' },
+  { id: 'agenda', screens: ['agenda'], icon: 'agenda', key: 'agenda' },
   { id: 'navy', screens: ['navy'], icon: 'screen-navy', key: 'navy' },
   { id: 'air', screens: ['air'], icon: 'screen-air', key: 'air' },
   { id: 'intel', screens: ['intel'], icon: 'screen-intel', key: 'intel' },
@@ -70,20 +80,23 @@ export function ScreenButtons({ open, onPress, count }: { open: (b: ScreenButton
 }
 
 /** The top of a screen on the left: its name, a close button and, where its button holds more than one screen, tabs. */
-export function ScreenHead({ screen, onScreen }: { screen: Screen; onScreen: (screen: Screen) => void }) {
+export function ScreenHead({ screen, onScreen, extra }: { screen: Screen; onScreen: (screen: Screen) => void; extra?: ReactNode }) {
   const keys = useSettings().keys;
   const button = buttonOf(screen);
+  const utility = UTILITY_SCREENS[screen];
   const tabs = button && button.screens.length > 1 ? button.screens : [];
   return (
     <div className="screen-top">
       <div className="screen-head">
-        {button && <span className="screen-head-icon" aria-hidden="true"><SkinIcon name={button.icon} /></span>}
+        {(button || utility) && <span className="screen-head-icon" aria-hidden="true"><SkinIcon name={button?.icon ?? utility!.icon} /></span>}
         <div className="screen-head-title">
           <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
-          {button && <small>{wt(`hud.screen.${button.id}.why`)}</small>}
+          {button ? <small>{wt(`hud.screen.${button.id}.why`)}</small> : utility && <small>{t(utility.why)}</small>}
         </div>
+        {extra}
         {button && <kbd className="hud-key" aria-hidden="true">{keyLabel(keys[button.key])}</kbd>}
-        <CloseButton onClose={() => onScreen('')} />
+        {utility && (utility.key || screen === 'charts') && <kbd className="hud-key" aria-hidden="true">{utility.key || keyLabel(keys.charts)}</kbd>}
+        <CloseButton onClose={() => onScreen('')} testid="screen-close" />
       </div>
       {tabs.length > 0 && (
         <div className="tabs" role="tablist">

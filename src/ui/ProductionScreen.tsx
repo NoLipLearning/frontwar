@@ -34,7 +34,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
     <>
       <div className="figures">
         <div className="figure" title={t('production.arsenalsWhy')}><ArtIcon id="arsenal" big /><strong>{production.arsenals}</strong><small>{t('production.arsenals')}</small></div>
-        <div className="figure"><strong>{production.assigned}</strong><small>{t('production.assigned')}</small></div>
+        <div className="figure" title={t('production.assignedWhy')}><strong>{production.assigned}</strong><small>{t('production.assigned')}</small></div>
         <div className={`figure${production.idle > 0 ? ' warn' : ''}`} title={t('production.idleWhy')}><strong data-testid="idle-arsenals">{production.idle}</strong><small>{t('production.idle')}</small></div>
         {production.bonusMilli !== 0 && (
           <div className={`figure ${production.bonusMilli > 0 ? 'good' : 'bad'}`} title={`${t('production.bonusWhy')}${production.stabilityMilli !== 0 ? `\n${t('production.stabilityWhy', { n: `${production.stabilityMilli > 0 ? '+' : ''}${production.stabilityMilli / 10}` })}` : ''}`}><strong>{production.bonusMilli > 0 ? '+' : ''}{production.bonusMilli / 10}%</strong><small>{t('production.output')}</small></div>

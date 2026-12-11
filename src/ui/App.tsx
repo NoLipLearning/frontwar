@@ -1,7 +1,7 @@
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
 import { atWarAtAll } from '../sim';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
@@ -17,8 +17,9 @@ import { ChartsScreen } from './ChartsScreen';
 import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { SoundMenu, TopBar } from './TopBar';
-import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, type Screen, type ScreenButton } from './Hud';
+import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, WIDE_SCREENS, type Screen, type ScreenButton } from './Hud';
 import { StatePeople } from './StatePeople';
+import { SupplyScreen } from './SupplyScreen';
 import { sound } from './audio/sound';
 import { ResearchScreen } from './ResearchScreen';
 import { HoverCards } from './HoverCard';
@@ -79,26 +80,25 @@ export function App() {
   const player = online ? game.net!.country : localPlayer;
   const setPlayer = online ? (id: string) => game.net!.pick(id) : setLocalPlayer;
   const [debugOpen, setDebugOpen] = useState(false);
-  const [researchOpen, setResearchOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
   const [fleetId, setFleetId] = useState('');
   /** Formations boxed on the map: orders go to all of them. Empty when one or none is picked. */
   const [picked, setPicked] = useState<string[]>([]);
   const [outcomeSeen, setOutcomeSeen] = useState(-1);
   const [logSeen, setLogSeen] = useState(0);
-  const [agendaOpen, setAgendaOpen] = useState(false);
   const [armyId, setArmyId] = useState('');
   const [draw, setDraw] = useState<DrawMode>('none');
   const [draft, setDraft] = useState<(string | number)[]>([]);
-  const [chartsOpen, setChartsOpen] = useState(false);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
-  const [ledgerOpen, setLedgerOpen] = useState(false);
   const [modsOpen, setModsOpen] = useState(false);
   const [outlinerOpen, setOutlinerOpen] = useState(true);
   /** The encyclopaedia page shown, '' for closed. */
-  const [wikiPage, setWikiPage] = useState('');
+  const [wikiPage, setWikiPage] = useState('basics');
+  /** Opens a screen, or closes it when it is the one showing. */
+  const toggleScreen = (id: Screen) => setScreen((now) => (now === id ? '' : id));
+  const openWiki = (page: string) => { setWikiPage(page); setScreen('wiki'); };
   const [briefingFor, setBriefingFor] = useState('');
   const [focus, setFocus] = useState({ province: 0, n: 0 });
   const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
@@ -136,7 +136,7 @@ export function App() {
         e.preventDefault();
         setConsoleOpen((open) => !open);
       } else if (e.code === keys.charts && plain) {
-        setChartsOpen((open) => !open);
+        toggleScreen('charts');
       } else if (plain && SCREEN_BUTTONS.some((b) => keys[b.key] === e.code)) {
         pressScreen.current(SCREEN_BUTTONS.find((b) => keys[b.key] === e.code)!);
       } else if (e.code === keys.save && plain) {
@@ -152,22 +152,17 @@ export function App() {
       } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
       } else if (e.code === 'KeyL' && plain) {
-        setLedgerOpen((open) => !open);
+        toggleScreen('ledger');
       } else if (e.code === 'KeyO' && plain) {
         setOutlinerOpen((open) => !open);
       } else if (e.code === 'KeyH' && plain) {
-        setWikiPage((page) => (page ? '' : 'basics'));
+        toggleScreen('wiki');
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         setMode((m) => MODES[(MODES.indexOf(m) + (e.shiftKey ? MODES.length - 1 : 1)) % MODES.length]!);
       } else if (e.code === 'Escape') {
         setScreen('');
-        setResearchOpen(false);
         setSettingsOpen(false);
-        setAgendaOpen(false);
-        setLedgerOpen(false);
-        setWikiPage('');
         setBriefingFor('');
-        setChartsOpen(false);
         setSelected(0);
         setUnitId('');
         setPicked([]);
@@ -183,19 +178,15 @@ export function App() {
   /** A press on a screen button, or its key: opens it, or closes it when it is the one showing. */
   const pressScreen = useRef<(b: ScreenButton) => void>(() => {});
   pressScreen.current = (b) => {
-    if (b.id === 'research') setResearchOpen((open) => !open);
-    else if (b.id === 'agenda') setAgendaOpen((open) => !open);
-    else if (b.id === 'decisions') setDecisionsOpen((open) => !open);
+    if (b.id === 'decisions') setDecisionsOpen((open) => !open);
     else setScreen((now) => (b.screens.includes(now) ? '' : b.screens[0]!));
   };
-  const screenShowing = (b: ScreenButton) => (b.id === 'research' ? researchOpen : b.id === 'agenda' ? agendaOpen : b.id === 'decisions' ? decisionsOpen : b.screens.includes(screen));
+  const screenShowing = (b: ScreenButton) => (b.id === 'decisions' ? decisionsOpen : b.screens.includes(screen));
   /** Where each alert is put right. */
   const onAlert = (id: string) => {
-    if (id === 'research') setResearchOpen(true);
-    else if (id === 'agenda') setAgendaOpen(true);
-    else if (id === 'event') setDecisionsOpen(true);
-    else if (id === 'supply') setMode('supply');
-    else setScreen(({ conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
+    if (id === 'event') setDecisionsOpen(true);
+    else if (id === 'supply') { setMode('supply'); setScreen('supply'); }
+    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   const flash = (text: string) => {
@@ -549,9 +540,13 @@ export function App() {
     if (hit.kind === 'country') showPlace(game.state.countries[hit.id]?.capital || (hit.province ?? 0));
     else if (hit.kind === 'state') showPlace(hit.province ?? 0);
     else if (hit.kind === 'army') { setArmyId(hit.id); setDraw('none'); setScreen('armies'); }
-    else if (hit.kind === 'tech') setResearchOpen(true);
-    else if (hit.kind === 'topic') setWikiPage(hit.id);
+    else if (hit.kind === 'tech') setScreen('research');
+    else if (hit.kind === 'topic') openWiki(hit.id);
   };
+
+  const head = <ScreenHead screen={screen} onScreen={setScreen} />;
+  /** A screen that needs most of the width (Research, the Agenda, the Ledger...) pushes the map cards aside. */
+  const wide = WIDE_SCREENS[screen];
 
   return (
     <div className="app">
@@ -582,10 +577,10 @@ export function App() {
           </div>
         )}
         utilities={<>
-          <button className={ledgerOpen ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => setLedgerOpen((o) => !o)}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
-          <button className={chartsOpen ? 'active' : ''} title={t('app.chartsHint')} onClick={() => setChartsOpen((o) => !o)} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
+          <button className={screen === 'ledger' ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => toggleScreen('ledger')}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
+          <button className={screen === 'charts' ? 'active' : ''} title={t('app.chartsHint')} onClick={() => toggleScreen('charts')} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
           <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
-          <button className={wikiPage ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => setWikiPage((p) => (p ? '' : 'basics'))}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
+          <button className={screen === 'wiki' ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => { setWikiPage('basics'); toggleScreen('wiki'); }}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
           <button className={mpOpen ? 'active' : ''} title={t('app.multiplayer')} onClick={() => setScreen(mpOpen ? '' : 'mp')} data-testid="mp-open">
             <IconLabel icon="multiplayer" keep={game.net?.room ? <span className="skin-count">({game.net.room})</span> : undefined}>{t('app.multiplayer')}</IconLabel>
           </button>
@@ -715,23 +710,32 @@ export function App() {
           onMultiplayer={() => { setStarted(true); setScreen('mp'); }}
         />
       )}
-      <main className="content">
+      <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
         <MapCanvas tipFor={tipFor} onBox={onBox} skies={skies} zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} battleOdds={battleOdds} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
-        {agendaOpen && game.ready && game.state.countries[player] && RULES.agendas && (
-          <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} onClose={() => setAgendaOpen(false)} onNotice={flash} />
-        )}
-
         <div className="dock">
           {screen !== '' && (
-            <div className="dock-screen" data-testid="screen">
+            <div className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
               {screen === 'mp' ? (
-                <MultiplayerPanel head={<ScreenHead screen={screen} onScreen={setScreen} />} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
-              ) : !game.ready || !game.state.countries[player] ? null : screen === 'war' ? (
-                game.land && <WarRoomPanel head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
+                <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} />
+              ) : screen === 'wiki' ? (
+                <Encyclopaedia key={wikiPage} page={wikiPage} head={head} />
+              ) : !game.ready || !game.state.countries[player] ? null : screen === 'research' ? (
+                <ResearchScreen state={game.state} player={player} rules={RESEARCH_RULES} issue={game.issue} head={head} equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)} flash={flash} />
+              ) : screen === 'agenda' ? (
+                RULES.agendas && <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} head={head} onNotice={flash} />
+              ) : screen === 'ledger' ? (
+                <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} head={head} onPick={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
+              ) : screen === 'charts' ? (
+                <ChartsScreen state={game.state} stats={game.stats} player={player} head={head} />
+              ) : screen === 'supply' ? (
+                game.land && supplyLines && <SupplyScreen state={game.state} land={game.land} player={player} lines={supplyLines} stateName={stateName} portName={baseName} issue={game.issue} flash={flash} head={head}
+                  onState={(id) => showPlace(game.land!.provincesOfState[id]?.[0] ?? 0)} />
+              ) : screen === 'war' ? (
+                game.land && <WarRoomPanel head={head} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
               ) : (
-            <EconomyPanel tab={screen as EconomyTab} head={<ScreenHead screen={screen} onScreen={setScreen} />} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={(id) => { const c = loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour; return c ? `rgb(${c.join(',')})` : undefined; }}
+            <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={(id) => { const c = loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour; return c ? `rgb(${c.join(',')})` : undefined; }}
               armies={game.land && (
                 <ArmiesPanel
                   state={game.state}
@@ -1113,27 +1117,10 @@ export function App() {
         </div>
       </main>
       <HoverCards />
-      {researchOpen && (
-        <ResearchScreen
-          state={game.state}
-          player={player}
-          rules={RESEARCH_RULES}
-          issue={game.issue}
-          onClose={() => setResearchOpen(false)}
-          equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)}
-          flash={flash}
-        />
-      )}
       {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
-      {ledgerOpen && (
-        <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} onClose={() => setLedgerOpen(false)}
-          onPick={(id) => { setLedgerOpen(false); showPlace(game.state.countries[id]?.capital ?? 0); }} />
-      )}
-      {wikiPage && <Encyclopaedia page={wikiPage} onClose={() => setWikiPage('')} />}
       {briefingFor && started && game.state.countries[briefingFor] && (
-        <Briefing country={briefingFor} name={game.state.countries[briefingFor]!.name} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); setWikiPage('basics'); }} />
+        <Briefing country={briefingFor} name={game.state.countries[briefingFor]!.name} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); openWiki('basics'); }} />
       )}
-      {chartsOpen && <ChartsScreen state={game.state} stats={game.stats} player={player} onClose={() => setChartsOpen(false)} />}
       {consoleOpen && (
         <Console
           context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}

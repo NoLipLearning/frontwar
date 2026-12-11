@@ -208,6 +208,23 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!by || !target || by === target || !state.countries[by] || !state.countries[target]) alarm('unknown-country', `embargo ${embargoes![i]} names a country that is gone`);
     if (i > 0 && embargoes![i - 1]! >= embargoes![i]!) alarm('unsorted', 'the embargo list is not sorted');
   }
+  // Diplomacy in depth (relations.ts): bounded lists, sensible numbers, countries that exist.
+  const d = state.diplomacy;
+  for (const [key, v] of Object.entries(d.opinion ?? {})) {
+    const [a, b] = key.split('>');
+    if (!a || !b || !state.countries[a] || !state.countries[b]) alarm('unknown-country', `opinion kept for ${key}`);
+    if (Math.abs(v) > 100000) alarm('out-of-range', `remembered opinion ${key} is ${v}`);
+  }
+  if (Object.keys(d.opinion ?? {}).length > 20000) alarm('unbounded', `${Object.keys(d.opinion!).length} remembered opinions`);
+  for (const [id, v] of Object.entries(d.autonomy ?? {})) {
+    if (!state.countries[id] || !state.countries[id]!.overlord) alarm('unknown-country', `autonomy kept for ${id}, which is no subject`);
+    if (v < 0 || v > 1000) alarm('out-of-range', `${id}'s autonomy is ${v}`);
+  }
+  if ((d.improving?.length ?? 0) > 2000 || (d.risings?.length ?? 0) > 1000 || (d.peaceOffers?.length ?? 0) > 500) alarm('unbounded', 'too many diplomatic orders or peace offers');
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.expedition && !u.volunteerOf) alarm('unknown-country', `formation ${id} is lent by nobody`);
+  }
   if ((state.events?.pending.length ?? 0) > 400) alarm('unbounded', `${state.events!.pending.length} events wait for an answer`);
   if ((state.landings?.length ?? 0) > 500) alarm('unbounded', `${state.landings!.length} landings are being prepared`);
 

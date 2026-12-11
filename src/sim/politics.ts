@@ -4,6 +4,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type WarReason, type WarSide } from './wars';
 import { treatyBreakWait, underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
 import type { LendLeaseStreamRules } from './shipping';
+import type { PeaceOffer, RelationsRules } from './relations';
 
 /**
  * Politics and diplomacy: governments, Mandate, laws, advisors, Alarm (world tension),
@@ -93,6 +94,8 @@ export interface DiplomacyAiRules {
   factionNames: Record<string, string>;
   leanings: Record<CountryId, CountryId[]>;
   ambitions: Ambition[];
+  /** Affinity (thousandths) the computer adds per point of opinion it has earned of another country (relations.ts `earnedOpinion`), in thousandths. Absent = none. */
+  opinionWeightMilli?: number;
   /** How the computer answers a call to arms. Absent = it always refuses. */
   callToArms?: {
     /** Score needed to say yes, in thousandths: affinity with the caller's government plus the bonuses. */
@@ -194,6 +197,8 @@ export interface PoliticsRules {
   ai?: DiplomacyAiRules;
   /** Non-aggression treaties (src/sim/treaties.ts). Without this block nobody can sign one. */
   treaty?: TreatyRules;
+  /** Opinion, improving relations, demands, peace offers, autonomy, expeditions, risings (src/sim/relations.ts). Without it none of these. */
+  relations?: RelationsRules;
 }
 
 export interface Justification {
@@ -259,7 +264,8 @@ export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
   | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
   | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused'
-  | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded' | 'borderPeace';
+  | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded' | 'borderPeace'
+  | 'peaceOffered' | 'peaceRefused' | 'whitePeace' | 'factionKicked' | 'factionLeader' | 'subjectFreed' | 'subjectIntegrated' | 'expedition' | 'risingBacked';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -307,6 +313,16 @@ export interface DiplomacyState {
   embargoes?: string[];
   /** Treaties offered and not yet answered. Absent when none; capped by the treaty rules. */
   treatyOffers?: TreatyOffer[];
+  /** Remembered opinion, by "FROM>TO" (what FROM thinks of TO), in thousandths of a point; fades daily (src/sim/relations.ts). Absent when none. */
+  opinion?: Record<string, number>;
+  /** Standing orders to improve relations, as "FROM>TO", sorted. Absent when none. */
+  improving?: string[];
+  /** Risings backed abroad, as "BACKER>TARGET", sorted. Absent when none. */
+  risings?: string[];
+  /** White peace offered and not yet answered (src/sim/relations.ts). Absent when none. */
+  peaceOffers?: PeaceOffer[];
+  /** Autonomy of subjects, 0 to 1000, where it has moved from the start (src/sim/relations.ts). Absent when none. */
+  autonomy?: Record<CountryId, number>;
   events: PoliticalEvent[];
 }
 
