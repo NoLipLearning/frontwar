@@ -2,7 +2,7 @@ import { weeklyWarContact } from './wars';
 import { HOURS_PER_DAY } from './calendar';
 import { applyCommand, compareScheduled, type ScheduledCommand } from './commands';
 import { dailyConstruction, dailyProduction, dailyResources, trimProductionLines, type EconomyRules } from './economy';
-import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
+import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData, type StandingKeep } from './land';
 import { dailyAir } from './air';
 import { dailyExperiencePools, dailyWarExperience } from './experience';
 import { dailyIntel } from './intel';
@@ -49,10 +49,11 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
     if (every > 0 && state.hour % every === 0) runOperations(state, land);
     end('battle plans');
     begin('combat');
-    hourlyCombat(state, land);
+    const keep: StandingKeep = {};
+    hourlyCombat(state, land, keep);
     end('combat');
     begin('marching');
-    hourlyMovement(state, land);
+    hourlyMovement(state, land, keep);
     end('marching');
     begin('landings');
     hourlyLandings(state, land);
@@ -133,7 +134,9 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyFuel(state, land);
       end('fuel');
       // Land may have changed hands since production ran: no line keeps Arsenals its country lost.
+      begin('production');
       trimProductionLines(state);
+      end('production');
     }
   }
 }

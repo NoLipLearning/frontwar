@@ -104,14 +104,19 @@ export function armyCapacity(land: LandData, army: { general: { fieldMarshal?: b
 }
 
 /** Formations of `country` now fighting for others, and how many it may send in all. */
-export function volunteerLimits(state: GameState, land: LandData, country: CountryId): { abroad: number; limit: number } {
+export function volunteerLimits(state: GameState, land: LandData, country: CountryId): { abroad: number; limit: number; own: number } {
   const rules = land.rules.wartime?.volunteers;
-  let abroad = 0;
-  for (const id in state.units) if (state.units[id]!.volunteerOf === country && !state.units[id]!.expedition) abroad++;
-  if (!rules) return { abroad, limit: 0 };
+  // One pass over the formations: those sent abroad and those the country owns.
+  let abroad = 0, own = 0;
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.volunteerOf === country && !u.expedition) abroad++;
+    if (u.owner === country) own++;
+  }
+  if (!rules) return { abroad, limit: 0, own };
   // A small army cannot spare men: below the minimum nothing may be sent.
-  if (rules.minFormations && unitCount(state, country) + abroad < rules.minFormations) return { abroad, limit: 0 };
-  return { abroad, limit: Math.min(rules.maxFormations, Math.floor((unitCount(state, country) + abroad) / rules.ownPerVolunteer)) };
+  if (rules.minFormations && own + abroad < rules.minFormations) return { abroad, limit: 0, own };
+  return { abroad, limit: Math.min(rules.maxFormations, Math.floor((own + abroad) / rules.ownPerVolunteer)), own };
 }
 
 /** Whether `target` would let `country` march over its ground, and why not. */
