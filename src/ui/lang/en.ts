@@ -843,6 +843,7 @@ export const en = {
   'economy.idleWhy': 'Free Workshops with nothing to build. Queue more construction to use them.',
   'economy.peaceSlow': 'Building is {percent}% slower while you are at peace.',
   'economy.peaceSlowWhy': 'The country has the means but not the will to arm: construction speeds up to normal once it is at war.',
+  'economy.peaceSlowWhy.rawMaterials': 'Short of foreign currency to buy steel, oil and rubber abroad, the country cannot keep its building sites supplied: construction speeds up to normal once it is at war.',
   'production.bonus': 'Arsenal output {percent}%',
   'production.bonusWhy': 'Output from Agenda Conditions (capped at plus or minus 50%) and from the conscription law: heavy call-ups take men out of the factories.',
   'economy.queue': 'Construction queue',

@@ -271,7 +271,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           ))}
         </tbody>
       </table>
-      {ledger.peaceSlowMilli < 0 && <p className="hint" title={t('economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
+      {ledger.peaceSlowMilli < 0 && <p className="hint" title={t(ledger.peaceSlowReason ? (`economy.peaceSlowWhy.${ledger.peaceSlowReason}` as TextKey) : 'economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
       <h2>{t('economy.queue')}</h2>
       {ledger.projects.length === 0 && <p className="hint">{t('economy.queueEmpty')}</p>}
       <ol className="queue">
