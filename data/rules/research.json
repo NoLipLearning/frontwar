@@ -1,6 +1,6 @@
 {
   "note": "Research rules: FrontWar's own tree and values. Equipment improves as whole items, one generation at a time (no part-by-part designers). Each slot works on one technology; a technology takes `days` days of one slot at normal speed. Working on a technology before its year costs extra time (aheadPerYearMilli for each year early, up to aheadMaxMilli); working on one after its year is quicker (behindPerYearMilli for each year late, up to behindMaxMilli), so that countries left behind can catch up. A finished technology's effects build up evenly over phaseInDays days. Each other member of a country's faction adds ally.perMemberMilli to its research speed, up to ally.maxMilli. Effects add thousandths to the named value (100 means +10%), except research.slots, which adds whole slots.",
-  "effectsNote": "Effect keys: land.<infantry|motorised|armour|all>.<attack|defence>; land.piercing (how well every formation's anti-tank weapons pierce armour); land.orgRecovery; land.reinforce; supply.capacity; air.<fighter|close_support|bomber|all>.<airAttack|support>; navy.<ship class|all>.attack; navy.raid; navy.escort; industry.construction; industry.arsenalOutput; industry.lineCap; industry.lineGain; industry.resource.<coal|steel|oil>; research.speed; research.slots; cost.<equipment> (makes each item take more work: better kit costs more).",
+  "effectsNote": "Effect keys: land.<infantry|motorised|armour|all>.<attack|defence>; land.piercing (how well every formation's anti-tank weapons pierce armour); land.orgRecovery; land.reinforce; supply.capacity; air.<fighter|close_support|bomber|all>.<airAttack|support>; navy.<ship class|all>.attack; navy.raid; navy.escort; navy.detection (finding hidden submarines in sea battles, src/sim/missions.ts); industry.construction; industry.arsenalOutput; industry.lineCap; industry.lineGain; industry.resource.<coal|steel|oil>; research.speed; research.slots; cost.<equipment> (makes each item take more work: better kit costs more).",
   "slots": {
     "note": "Research slots grow with the size of a country's industry (Workshops and Arsenals together). Most small countries have 2, the industrial powers of 1936 have 4, the United States 5. Agendas will add more later.",
     "base": 2,
@@ -73,7 +73,7 @@
     { "id": "carrier_4", "branch": "naval", "year": 1945, "days": 190, "requires": ["carrier_3"], "effects": { "navy.carrier.attack": 200 } },
     { "id": "carrier_jets", "branch": "naval", "year": 1948, "days": 180, "requires": ["carrier_4", "jet_fighter"], "effects": { "navy.carrier.attack": 150 } },
     { "id": "submarine_5", "branch": "naval", "year": 1946, "days": 170, "requires": ["submarine_4"], "effects": { "navy.submarine.attack": 150, "navy.raid": 250 } },
-    { "id": "anti_submarine_weapons", "branch": "naval", "year": 1945, "days": 150, "requires": ["sonar", "destroyer_3"], "effects": { "navy.escort": 250 } },
+    { "id": "anti_submarine_weapons", "branch": "naval", "year": 1945, "days": 150, "requires": ["sonar", "destroyer_3"], "effects": { "navy.escort": 250, "navy.detection": 200 } },
 
     { "id": "fighter_1", "branch": "air", "year": 1934, "days": 80, "requires": [], "model": { "family": "fighter", "generation": 1 }, "effects": {} },
     { "id": "fighter_2", "branch": "air", "year": 1936, "days": 120, "requires": ["fighter_1"], "model": { "family": "fighter", "generation": 2 }, "effects": { "air.fighter.airAttack": 200, "cost.fighter": 150 } },
@@ -123,8 +123,8 @@
     { "id": "electrical_engineering", "branch": "electronics", "year": 1936, "days": 100, "requires": [], "effects": { "research.speed": 30 } },
     { "id": "field_radio", "branch": "electronics", "year": 1937, "days": 110, "requires": ["electrical_engineering"], "effects": { "land.all.attack": 30, "land.all.defence": 30, "land.orgRecovery": 100 } },
     { "id": "radar_1", "branch": "electronics", "year": 1938, "days": 130, "requires": ["electrical_engineering"], "effects": { "air.fighter.airAttack": 100 } },
-    { "id": "radar_2", "branch": "electronics", "year": 1940, "days": 150, "requires": ["radar_1"], "effects": { "air.fighter.airAttack": 100, "navy.all.attack": 50 } },
-    { "id": "sonar", "branch": "electronics", "year": 1938, "days": 120, "requires": ["electrical_engineering"], "effects": { "navy.escort": 250 } },
+    { "id": "radar_2", "branch": "electronics", "year": 1940, "days": 150, "requires": ["radar_1"], "effects": { "air.fighter.airAttack": 100, "navy.all.attack": 50, "navy.detection": 100 } },
+    { "id": "sonar", "branch": "electronics", "year": 1938, "days": 120, "requires": ["electrical_engineering"], "effects": { "navy.escort": 250, "navy.detection": 200 } },
     { "id": "calculating_machines", "branch": "electronics", "year": 1938, "days": 130, "requires": ["electrical_engineering"], "effects": { "research.speed": 50 } },
     { "id": "computing_machines", "branch": "electronics", "year": 1941, "days": 160, "requires": ["calculating_machines"], "effects": { "research.slots": 1 } },
     { "id": "cipher_machines", "branch": "electronics", "year": 1937, "days": 110, "requires": ["electrical_engineering"], "effects": { "navy.escort": 50 } },

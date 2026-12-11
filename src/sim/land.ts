@@ -5,6 +5,7 @@ import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import { carrierAirMilli, type NavyRules } from './navy';
+import { admiralBonus, mineRaidMilli, type AdmiralRecord } from './missions';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
@@ -235,6 +236,8 @@ export interface LandData {
   peace?: PeaceRules;
   /** Generals on record for each country, for its armies in turn. */
   commanders?: Record<CountryId, Commander[]>;
+  /** Admirals on record by country, in the order their navies give them fleets (data/history/admirals_1936.csv). */
+  admirals?: Record<CountryId, AdmiralRecord[]>;
   /** Historical events and decisions (data/rules/events.json). Without them none fire. */
   events?: EventsData;
   /** Politics rules, so events can call allies to arms. Without them event wars call nobody. */
@@ -813,9 +816,21 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
       if (role === 'screen') screens += fleet.ships[kind]!;
     }
     const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
-    const raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid'));
+    // Raiding and escort missions do more of their work; the admiral adds his part.
+    const m = navy.missions;
+    const raidMission = m && fleet.mission === 'raid' ? m.raidMilli : MILLI, escortMission = m && fleet.mission === 'escort' ? m.escortMilli : MILLI;
+    let raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid') + admiralBonus(navy, fleet, 'raid'));
+    raiding = Math.floor((raiding * raidMission) / MILLI);
     raid.set(r, (raid.get(r) ?? 0) + raiding);
-    raid.set(e, (raid.get(e) ?? 0) + withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort')));
+    const escort = withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort') + admiralBonus(navy, fleet, 'escort'));
+    raid.set(e, (raid.get(e) ?? 0) + Math.floor((escort * escortMission) / MILLI));
+  }
+  // Mines sink convoys on routes through the zones they lie in, as raiders do.
+  for (const key of Object.keys(state.mines).sort()) {
+    const bar = key.indexOf('|');
+    const sea = Number(key.slice(0, bar)), country = key.slice(bar + 1);
+    const add = mineRaidMilli(navy, state, sea, country);
+    if (add > 0) raid.set(`r|${country}|${sea}`, (raid.get(`r|${country}|${sea}`) ?? 0) + add);
   }
   return raid;
 }

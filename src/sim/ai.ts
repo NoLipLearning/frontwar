@@ -4,7 +4,8 @@ import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitId, type UnitState } from './land';
-import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
+import { baseHolder, findSeaPath, fleetAttack, fleetSize, type FleetState } from './navy';
+import { enemyMines, freeAdmirals, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
@@ -1080,10 +1081,17 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
       commands.push({ type: 'fleet.rebase', country, fleet: fleet.id, base: fleet.base });
     }
   };
+  commands.push(...planAdmirals(state, land, country, mine));
   if (enemies.length === 0) {
-    for (const fleet of mine) if (fleet.sea !== 0 && fleet.dockAt === 0) goHome(fleet);
+    for (const fleet of mine) {
+      if (fleet.sea !== 0 && fleet.dockAt === 0) goHome(fleet);
+      else if (fleet.sea === 0 && (fleet.mission ?? 'none') !== 'none') commands.push({ type: 'fleet.mission', country, fleet: fleet.id, mission: 'none', area: [] });
+    }
     return commands;
   }
+  const missionOrders = planFleetMissions(state, land, country, mine, enemies, strategy);
+  commands.push(...missionOrders);
+  const ordered = new Set(missionOrders.map((c) => ('fleet' in c ? c.fleet : '')));
   const runOdds = strategy?.habits?.fleetRunOddsMilli ?? 2 * MILLI;
   // Attack strength at sea by zone, mine and the enemy's.
   const friendly = new Map<number, number>(), hostile = new Map<number, number>();
@@ -1094,6 +1102,8 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
   }
   for (const fleet of mine) {
+    // Fleets on a mission are moved by the mission rule (src/sim/missions.ts).
+    if ((fleet.mission ?? 'none') !== 'none' || ordered.has(fleet.id)) continue;
     const attack = fleetAttack(rules, fleet, state);
     if (attack === 0 || land.seaOf[fleet.base] === 0) continue;
     // Too small to fight on its own (fewer than three warships by default): it stays in port.
@@ -1133,6 +1143,113 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     if (path && path.length > 0) commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path });
   }
   return commands;
+}
+
+/**
+ * Admirals: fleets without one get the next on record who is free, strongest fleet first.
+ */
+function planAdmirals(state: GameState, land: LandData, country: CountryId, mine: FleetState[]): Command[] {
+  const rules = land.navy;
+  if (!rules?.admirals) return [];
+  const free = freeAdmirals(state, land, country);
+  if (free.length === 0) return [];
+  const leaderless = mine.filter((f) => !f.admiral && fleetSize(f) > 0)
+    .map((f) => ({ f, attack: fleetAttack(rules, f, state) }))
+    .filter((x) => x.attack > 0)
+    .sort((a, b) => b.attack - a.attack || (a.f.id < b.f.id ? -1 : 1));
+  const out: Command[] = [];
+  for (let i = 0; i < leaderless.length && i < free.length; i++) out.push({ type: 'fleet.admiral', country, fleet: leaderless[i]!.f.id, name: free[i]!.name });
+  return out;
+}
+
+/** Zones of the sea, nearest first, out to `depth` from `from`; ties by ID. */
+function zonesNear(land: LandData, from: number, depth: number): number[] {
+  const seen = new Set<number>([from]);
+  const out = [from];
+  let frontier = [from];
+  for (let d = 0; d < depth; d++) {
+    const next: number[] = [];
+    for (const at of frontier) for (const n of [...(land.seaNeighbours[at] ?? [])].sort((a, b) => a - b)) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      next.push(n);
+      out.push(n);
+    }
+    frontier = next;
+  }
+  return out;
+}
+
+/**
+ * Missions at war (src/sim/missions.ts):
+ * - Submarines sailing with the battle fleet are split off into their own fleet in port.
+ * - A fleet of submarines alone raids the zones near home that lie closest to the enemy's bases.
+ * - A fleet too small for battle escorts convoys in its home waters, or sweeps them when the
+ *   enemy has laid mines there.
+ */
+function planFleetMissions(state: GameState, land: LandData, country: CountryId, mine: FleetState[], enemies: CountryId[], strategy?: Strategy): Command[] {
+  const rules = land.navy;
+  const m = rules?.missions;
+  if (!rules || !m || enemies.length === 0) return [];
+  const out: Command[] = [];
+  const minWar = strategy?.minFleetWarships ?? MIN_FLEET_WARSHIPS;
+  // How far each zone is from the enemy's naval bases, by sea.
+  let enemyDist: Map<number, number> | undefined;
+  const distances = () => {
+    if (enemyDist) return enemyDist;
+    enemyDist = new Map();
+    let frontier: number[] = [];
+    for (const p of Object.keys(state.navalBases).map(Number).sort((a, b) => a - b)) {
+      const holder = baseHolder(state, land.state, p);
+      const zone = land.seaOf[p] ?? 0;
+      if (!holder || !enemies.includes(holder) || zone === 0 || enemyDist.has(zone)) continue;
+      enemyDist.set(zone, 0);
+      frontier.push(zone);
+    }
+    for (let d = 1; frontier.length > 0 && d < 40; d++) {
+      const next: number[] = [];
+      for (const at of frontier) for (const n of land.seaNeighbours[at] ?? []) if (!enemyDist.has(n)) { enemyDist.set(n, d); next.push(n); }
+      frontier = next;
+    }
+    return enemyDist;
+  };
+  let owned = mine.length;
+  for (const fleet of mine) {
+    const home = land.seaOf[fleet.base] ?? 0;
+    if (home === 0 || fleetSize(fleet) === 0) continue;
+    let subs = 0, warships = 0, screens = 0, sweepers = 0;
+    for (const kind in fleet.ships) {
+      const n = fleet.ships[kind]!, c = rules.classes[kind];
+      if (c?.role === 'submarine') subs += n;
+      else if ((c?.attack ?? 0) > 0) warships += n;
+      if (c?.role === 'screen') screens += n;
+      if ((rules.mines?.sweepDaily[kind] ?? 0) > 0) sweepers += n;
+    }
+    const idleInPort = fleet.sea === 0 && fleet.path.length === 0 && fleet.dockAt === 0;
+    if (subs >= 2 && warships >= minWar && idleInPort && owned < rules.maxFleetsPerCountry) {
+      out.push({ type: 'fleet.split', country, fleet: fleet.id, ships: { submarine: subs } });
+      owned++;
+      continue;
+    }
+    const want = (mission: NavalMission, area: number[]) => {
+      if (fleet.mission === mission && fleet.area && fleet.area.length === area.length && fleet.area.every((z, i) => z === area[i])) return;
+      out.push({ type: 'fleet.mission', country, fleet: fleet.id, mission, area });
+    };
+    if (subs >= 2 && warships === 0) {
+      const dist = distances();
+      const near = zonesNear(land, home, 4).filter((z) => dist.has(z));
+      near.sort((a, b) => dist.get(a)! - dist.get(b)! || a - b);
+      const area = near.slice(0, m.maxAreaZones).sort((a, b) => a - b);
+      if (area.length > 0) want('raid', area);
+      continue;
+    }
+    if (warships > 0 && warships < minWar && screens > 0) {
+      const area = zonesNear(land, home, 1).slice(0, Math.min(4, m.maxAreaZones)).sort((a, b) => a - b);
+      const mined = sweepers > 0 && rules.mines ? area.some((z) => enemyMines(state, z, country) >= 100) : false;
+      want(mined ? 'sweep' : 'escort', area);
+    }
+  }
+  return out;
 }
 
 /**

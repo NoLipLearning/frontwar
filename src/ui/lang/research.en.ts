@@ -269,6 +269,7 @@ export const researchText: Record<string, string> = {
   'effect.navy.who.all': 'all ships',
   'effect.navy.raid': 'Convoy raiding',
   'effect.navy.escort': 'Convoy escort',
+  'effect.navy.detection': 'Submarine detection',
   'effect.industry.construction': 'Construction speed',
   'effect.industry.arsenalOutput': 'Arsenal output',
   'effect.industry.lineCap': 'Highest production efficiency',

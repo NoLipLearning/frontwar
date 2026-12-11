@@ -1,3 +1,4 @@
+import { NAVAL_MISSIONS } from './missions';
 import { checkConflicts } from './wars';
 import { MAX_COOLDOWNS } from './strategy';
 import type { EconomyRules } from './economy';
@@ -125,11 +126,18 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[w.owner]) alarm('unknown-country', `wing ${id} belongs to ${w.owner}, which does not exist`);
     if (!state.states[w.base]) alarm('off-the-map', `wing ${id} is based in ${w.base}, which does not exist`);
   }
+  for (const key in state.mines ?? {}) {
+    const n = state.mines[key]!;
+    if (!Number.isInteger(n) || n <= 0 || n > 100_000) alarm('mines', `mines ${key} at ${n}`);
+  }
   for (const id in state.fleets) {
     const f = state.fleets[id]!;
     if (!state.countries[f.owner]) alarm('unknown-country', `fleet ${id} belongs to ${f.owner}, which does not exist`);
     for (const kind in f.ships) if (f.ships[kind]! < 0) alarm('negative-ships', `fleet ${id} has ${f.ships[kind]} ${kind}`);
     if (f.planesLost !== undefined && f.planesLost <= 0) alarm('carrier-planes', `fleet ${id} has ${f.planesLost} carrier aircraft missing`);
+    if (f.mission !== undefined && !NAVAL_MISSIONS.includes(f.mission)) alarm('fleet-mission', `fleet ${id} has an unknown mission ${f.mission}`);
+    if (f.area && (f.area.length === 0 || f.area.length > 12)) alarm('fleet-mission', `fleet ${id} has a mission area of ${f.area.length} zones`);
+    if (f.admiral && (f.admiral.skill < 1 || f.admiral.skill > 5 || (f.admiral.traits?.length ?? 0) > 5)) alarm('admiral', `fleet ${id} has admiral ${f.admiral.name} with skill ${f.admiral.skill}`);
   }
   for (const id in state.armies) {
     const a = state.armies[id]!;

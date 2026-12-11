@@ -1,0 +1,38 @@
+country_id,name,post_1936,skill,source_id,note
+DEU,Erich Raeder,Commander-in-Chief of the Navy,3,WIKI_BIO,navy commander-in-chief 1939-43; battleship and surface fleet builder; resigned 1943
+DEU,Günther Lütjens,Chief of the Navy Personnel Office,4,WIKI_BIO,fleet commander 1940-41; Operation Rheinübung; killed in Bismarck 1941
+DEU,Otto Schniewind,Chief of Staff of the Naval High Command (not confirmed),3,WIKI_BIO,fleet commander 1941-44; Arctic convoy actions
+DEU,Wilhelm Marschall,Head of the operations division at the Naval High Command,3,WIKI_BIO,fleet commander 1939-40 and Naval Group West; Norway 1940
+DEU,Karl Dönitz,Führer der U-Boote (commander of the U-boat arm),4,WIKI_BIO,U-boat commander 1939-43; navy commander-in-chief from 1943
+GBR,Dudley Pound,Commander-in-Chief Mediterranean Fleet,3,WIKI_BIO,First Sea Lord 1939-43; criticised for PQ 17 and Norway 1940
+GBR,Charles Forbes,Second-in-command Mediterranean Fleet (1st Battle Squadron),3,WIKI_BIO,Home Fleet commander 1939-40; Norway campaign; C-in-C Plymouth 1941-43
+GBR,Andrew Cunningham,Vice-admiral from July 1936 (post not confirmed),5,WIKI_BIO,Mediterranean Fleet 1939-42 and 1943; Taranto and Matapan; First Sea Lord 1943-46
+GBR,John Tovey,Commander of the Chatham Naval Barracks,4,WIKI_BIO,Home Fleet 1940-42; sank Bismarck; C-in-C Nore 1943-46
+GBR,James Somerville,Flag Officer Destroyers Mediterranean Fleet,4,WIKI_BIO,Force H 1940-42; Eastern Fleet 1942-44
+GBR,Bruce Fraser,Captain of the carrier HMS Glorious,4,WIKI_BIO,Home Fleet 1943-44; sank Scharnhorst; British Pacific Fleet 1944-45
+USA,Chester Nimitz,Assistant Chief of the Bureau of Navigation,5,WIKI_BIO,Pacific Fleet commander 1941-45
+USA,Ernest King,Commander Aircraft Base Force (after Chief of the Bureau of Aeronautics),4,WIKI_BIO,Commander-in-Chief US Fleet and Chief of Naval Operations 1941-45
+USA,Raymond Spruance,Instructor at the Naval War College,5,WIKI_BIO,Midway 1942; Fifth Fleet 1943-45
+USA,William Halsey,Captain of the carrier USS Saratoga,3,WIKI_BIO,carrier task forces 1942; Third Fleet 1944-45
+USA,William Leahy,Commander Battle Force,3,WIKI_BIO,Chief of Naval Operations 1937-39; chief of staff to the President 1942-49
+USA,Harold Stark,Chief of the Bureau of Ordnance,2,WIKI_BIO,Chief of Naval Operations 1939-42; then commanded US naval forces in Europe
+JPN,Isoroku Yamamoto,Head of Naval Aviation Department; Vice-Minister of the Navy from December 1936,5,WIKI_BIO,Combined Fleet 1939-43; planned Pearl Harbor and Midway; killed 1943
+JPN,Chūichi Nagumo,Commander 8th Cruiser Division,3,WIKI_BIO,led carrier strike force at Pearl Harbor and the Indian Ocean raid; lost at Midway 1942
+JPN,Jisaburō Ozawa,Naval War College instructor and staff posts; rear admiral from December 1936,4,WIKI_BIO,Southern Expeditionary Fleet 1941; Mobile Fleet 1944; last Combined Fleet commander 1945
+JPN,Nobutake Kondō,Post not confirmed (Chief of Staff Combined Fleet in 1935),3,WIKI_BIO,2nd Fleet 1941-43 and Philippines and Java conquest; China Area Fleet 1943-45
+JPN,Osami Nagano,Navy Minister,2,WIKI_BIO,Chief of the Naval General Staff 1941-44; backed war with the US
+JPN,Shigetarō Shimada,Vice Chief of the Naval General Staff (not confirmed),2,WIKI_BIO,Navy Minister 1941-44; Chief of the Naval General Staff 1944
+ITA,Domenico Cavagnari,Undersecretary for the Navy and Chief of Naval Staff,2,WIKI_BIO,chief of naval staff to 1940; cautious fleet-in-being policy
+ITA,Inigo Campioni,Commander 5th Naval Division,3,WIKI_BIO,commanded the main battle fleet 1939-40; Spartivento; Aegean governor 1941-43
+ITA,Angelo Iachino,Rear admiral from 1936 (post not confirmed),3,WIKI_BIO,battle fleet commander 1940-43; Matapan loss 1941
+ITA,Carlo Bergamini,Naval division commander (post not confirmed),4,WIKI_BIO,fleet commander March 1943; killed in Roma September 1943
+FRA,François Darlan,Commander Atlantic Squadron then Chief of the Naval Staff from end 1936,3,WIKI_BIO,navy chief 1939-40; Vichy leader; killed 1942
+FRA,Jean de Laborde,Commander Atlantic Squadron (late 1936),3,WIKI_BIO,Force de Raid and Naval Forces West 1939-40; Vichy fleet; ordered Toulon scuttling 1942
+FRA,Marcel-Bruno Gensoul,Senior naval officer (post not confirmed),3,WIKI_BIO,commanded Force de Raid in 1940; Mers-el-Kébir
+FRA,Émile Muselier,Senior naval officer (post not confirmed),3,WIKI_BIO,commanded Free French Naval Forces from 1940; Saint-Pierre and Miquelon 1941
+SUN,Nikolai Kuznetsov,Cruiser Chervona Ukraina commander then Soviet naval advisor in Spain,4,WIKI_BIO,People's Commissar of the Navy 1939-46; rose after the 1937-38 purges
+SUN,Vladimir Tributs,Baltic Fleet ship officer (post not confirmed),3,WIKI_BIO,Baltic Fleet commander 1939-47; Tallinn evacuation and Leningrad defence
+SUN,Filipp Oktyabrsky,Senior naval officer (post not confirmed),3,WIKI_BIO,Black Sea Fleet commander 1939-43; Odessa and Sevastopol defence
+NLD,Conrad Helfrich,Senior naval officer (post not confirmed),3,WIKI_BIO,commander of forces in the Dutch East Indies 1939; ABDA naval forces 1942
+NLD,Karel Doorman,Captain on the staff (cruiser Sumatra then Java 1937),3,WIKI_BIO,East Indies Squadron 1940; killed in the Java Sea 1942
+ESP,Francisco Moreno Fernández,Naval officer; chief of the Nationalist fleet from July 1936,3,WIKI_BIO,Nationalist fleet chief 1936-39; Cape Spartel; Mediterranean blockade
