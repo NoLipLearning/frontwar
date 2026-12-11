@@ -569,7 +569,7 @@
         "light_tank",
         "motor_transport"
       ],
-      "mobileNote": "The computer trains a mobile design (mobileDesigns, in that order, up to mobilePerMonth a month) as soon as its store holds mobileKeyShareMilli (half) of that design's key equipment: the first kind of mobileKeyEquipment the design uses (its tanks, or lorries for motorised). The rest of its equipment arrives while it trains, and the infantry it trains leaves that much in store for it.",
+      "mobileNote": "The computer trains a mobile design (mobileDesigns, in that order, up to mobilePerMonth a month) as soon as its store holds mobileKeyShareMilli (all, at 1000; half at 500 trained too few infantry and cost history) of that design's key equipment: the first kind of mobileKeyEquipment the design uses (its tanks, or lorries for motorised). The rest of its equipment arrives while it trains, and the infantry it trains leaves that much in store for it.",
       "mobileKeyShareMilli": 1000
     },
     "mobileNote": "The computer raises armoured and then motorised formations ahead of infantry whenever its store holds every piece of equipment one needs (after what formations already in training are waiting for), up to two of each a month and within the same limits on the size of its army. A country whose strategy file builds tanks and lorries so gets the mobile formations they are for."
