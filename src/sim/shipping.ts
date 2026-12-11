@@ -74,12 +74,65 @@ function holders(state: GameState, land: LandData): string[] {
   return held;
 }
 
+/** Whether a country is in any war. */
+function inAnyWar(state: GameState, country: CountryId): boolean {
+  for (const w of state.wars) if (w.split('|').includes(country)) return true;
+  return false;
+}
+
+const componentCache = new WeakMap<string[], Map<string, Set<number>>>();
+
+/** Which land components each country holds ground in, shared by every lookup on one holders array. */
+function componentsOf(land: LandData, held: string[]): Map<string, Set<number>> {
+  let reach = componentCache.get(held);
+  if (reach) return reach;
+  const comp = components(land, held);
+  reach = new Map();
+  for (let p = 1; p < held.length; p++) {
+    const h = held[p]!;
+    if (h === '') continue;
+    let set = reach.get(h);
+    if (!set) reach.set(h, (set = new Set()));
+    set.add(comp[p]!);
+  }
+  componentCache.set(held, reach);
+  return reach;
+}
+
+/** Connected components of held provinces (0 for unheld), shared by every lookup on one holders array. */
+function components(land: LandData, held: string[]): Int32Array {
+  const n = held.length;
+  const comp = new Int32Array(n);
+  let next = 0;
+  const stack: number[] = [];
+  for (let p = 1; p < n; p++) {
+    if (comp[p] || held[p] === '') continue;
+    comp[p] = ++next;
+    stack.push(p);
+    while (stack.length > 0) {
+      const at = stack.pop()!;
+      for (const nb of land.neighbours[at] ?? []) if (!comp[nb] && held[nb] !== '') { comp[nb] = next; stack.push(nb); }
+    }
+  }
+  return comp;
+}
+
 /**
  * Whether goods can go overland from one country's ground to another's: province by province,
  * through ground held by either, or by any country at war with neither of them.
  */
 export function overland(state: GameState, land: LandData, from: CountryId, to: CountryId, held: string[] = holders(state, land)): boolean {
   if (from === to) return true;
+  // Passable ground is a subset of held ground, so no shared land component means no way.
+  const reach = componentsOf(land, held);
+  const mine = reach.get(from);
+  const theirs = reach.get(to);
+  if (!mine || !theirs) return false;
+  let shared = false;
+  for (const c of mine) if (theirs.has(c)) { shared = true; break; }
+  if (!shared) return false;
+  // Neither at war with anyone: every held province is passable, so sharing a component is the answer.
+  if (!inAnyWar(state, from) && !inAnyWar(state, to)) return true;
   const n = held.length;
   const seen = new Uint8Array(n);
   const queue: number[] = [];
