@@ -48,6 +48,17 @@ interface Props {
 }
 
 /** Tonnes shown as thousand tonnes. */
+/** A raw material's name. */
+const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
+
+/** What a line uses of its own raw materials a day, and how short it runs, for its tooltip. */
+function lineMaterialsWhy(equipment: string, arsenals: number, materialMilli: number | undefined): string {
+  const per = RULES.equipment[equipment]?.materialsMilli;
+  if (!per) return '';
+  const list = Object.keys(per).sort().map((r) => t('production.materialUse', { tonnes: ((per[r]! * arsenals) / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }), name: resourceName(r).toLowerCase() })).join(', ');
+  return ` ${t('production.materials', { list })}${materialMilli !== undefined ? ` ${t('production.materialShortWhy', { n: Math.round(materialMilli / 10) })}` : ''}`;
+}
+
 const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 
@@ -134,8 +145,10 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
             </thead>
             <tbody>
               {resourceLedger(state, RULES, player).map((r) => (
-                <tr key={r.resource} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily) })}>
-                  <td><ArtIcon id={r.resource} />{`resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource}</td>
+                <tr key={r.resource} title={RULES.resources[r.resource]!.needPerFactoryDailyTonnes > 0
+                  ? t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
+                  : t('resources.linesOnlyWhy', { need: kt(r.linesDaily) })}>
+                  <td><ArtIcon id={r.resource} />{resourceName(r.resource)}</td>
                   <td className="num">{kt(r.outputDaily)}</td>
                   <td className="num">{kt(r.needDaily)}</td>
                   <td className={`num ${r.balanceDaily < 0 ? 'bad' : 'good'}`}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</td>
@@ -207,7 +220,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                 cost: number(line.costMilli),
                 cap: RULES.lineEfficiencyCapMilli / 10,
                 start: RULES.lineEfficiencyStartMilli / 10,
-              })}>
+              }) + lineMaterialsWhy(line.equipment, line.arsenals, line.materialMilli)}>
                 <div className="queue-head">
                   <span><EquipmentPicture id={line.equipment} small />{equipmentName(line.equipment)}</span>
                   <span className="muted">{t('production.perDay', { n: (line.itemsDailyMilli / MILLI).toFixed(2) })}</span>
@@ -217,6 +230,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                   <span className="muted">{t('production.efficiency', { n: Math.round(line.efficiencyMilli / 10) })}</span>
                   <span className="muted" data-testid={`stock-${line.equipment}`}>{t('production.stock', { n: line.stock.toLocaleString(locale()) })}</span>
                 </div>
+                {line.materialMilli !== undefined && <div className="bad small" data-testid={`short-${line.equipment}`}>{t('production.materialShort', { n: Math.round(line.materialMilli / 10) })}</div>}
                 <div className="queue-actions">
                   <span className="muted">{line.arsenals} {t('production.arsenals')}</span>
                   <button disabled={line.arsenals === 0} aria-label={t('production.fewer')} title={t('production.fewer')}

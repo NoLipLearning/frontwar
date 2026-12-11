@@ -141,16 +141,46 @@ for (const row of readCsv('industry_1936.csv')) {
 // Yearly raw material output in thousand tonnes. Lignite counts at two ninths of hard coal,
 // the usual heat-value conversion. Countries with no steel figure yet have none.
 const LIGNITE_AS_COAL = 2 / 9;
-const resourceOutput = new Map();
-for (const row of readCsv('resources_1936.csv')) {
-  if (row.region !== '') continue;
-  const out = {
-    coal: Math.round(Number(row.coal_kt || 0) + Number(row.lignite_kt || 0) * LIGNITE_AS_COAL),
-    oil: Math.round(Number(row.crude_oil_kt || 0)),
-    steel: Math.round(Number(row.steel_kt || 0)),
-  };
-  resourceOutput.set(row.country_id, out);
+// Aluminium is counted as the metal in the bauxite a state mines: about four tonnes of bauxite
+// make two of alumina and one of aluminium (Encyclopaedia Britannica, "aluminum processing: ores").
+const BAUXITE_PER_ALUMINIUM = 4;
+// Colonies the source lists under their own names but the map draws inside a modern country.
+const COLONY_ON_MAP = { XML: 'MYS', XBN: 'MYS', XIC: 'VNM' };
+const mapCountry = (id) => COLONY_ON_MAP[id] ?? id;
+/** Whole thousands (or whole tonnes for tungsten), never rounding a real output down to nothing. */
+const whole = (x) => (x > 0 ? Math.max(1, Math.round(x)) : 0);
+// Raw figures by country on the map, in the source's units. A country row's blank column takes the
+// sum of its region rows (Malaya's tungsten is listed only by Federated and Unfederated States).
+const RAW_COLUMNS = { coal: 'coal_kt', lignite: 'lignite_kt', oil: 'crude_oil_kt', steel: 'steel_kt', bauxite: 'bauxite_kt', chromite: 'chromite_kt', tungsten: 'tungsten_ore_t', rubber: 'natural_rubber_kt' };
+const rawByCountry = new Map();
+{
+  const whole = new Map(), regions = new Map();
+  for (const row of readCsv('resources_1936.csv')) {
+    const into = row.region === '' ? whole : regions;
+    const id = row.country_id;
+    const sums = into.get(id) ?? {};
+    for (const [kind, col] of Object.entries(RAW_COLUMNS)) sums[kind] = (sums[kind] ?? 0) + Number(row[col] || 0);
+    into.set(id, sums);
+  }
+  for (const id of [...new Set([...whole.keys(), ...regions.keys()])].sort()) {
+    const own = whole.get(id) ?? {}, parts = regions.get(id) ?? {};
+    const target = rawByCountry.get(mapCountry(id)) ?? {};
+    for (const kind of Object.keys(RAW_COLUMNS)) target[kind] = (target[kind] ?? 0) + (own[kind] || parts[kind] || 0);
+    rawByCountry.set(mapCountry(id), target);
+  }
 }
+/** Game raw materials from raw figures: coal with lignite at its heat value, aluminium from bauxite. */
+const gameResources = (raw) => ({
+  coal: Math.round((raw.coal ?? 0) + (raw.lignite ?? 0) * LIGNITE_AS_COAL),
+  oil: Math.round(raw.oil ?? 0),
+  steel: Math.round(raw.steel ?? 0),
+  aluminium: whole((raw.bauxite ?? 0) / BAUXITE_PER_ALUMINIUM),
+  chromium: whole(raw.chromite ?? 0),
+  rubber: whole(raw.rubber ?? 0),
+  tungsten: whole(raw.tungsten ?? 0),
+});
+const resourceOutput = new Map();
+for (const [id, raw] of rawByCountry) resourceOutput.set(id, gameResources(raw));
 
 const tier = (usd) => (usd >= 5500 ? 4 : usd >= 3000 ? 3 : usd >= 1500 ? 2 : 1);
 
@@ -607,6 +637,17 @@ for (const s of states) s.slots = Math.max(s.slots, s.workshops + s.arsenals + (
 // Fuel: each country starts with three months of its own crude oil output in store, and never
 // less than 50,000 tonnes (an estimate: 1936 military fuel reserves are not compiled yet).
 for (const c of countries) c.resourceStock = { oil: Math.max(50000, Math.round(((resourceOutput.get(c.id)?.oil ?? 0) * 1000) / 4)) };
+// Aluminium, chromium, rubber and tungsten in store: three months of the country's own output, and
+// half a year of what its Arsenals would use on a usual mix of lines (TYPICAL_DAILY tonnes each a day),
+// standing for the stocks bought ahead of need (an estimate: 1936 stock figures are not compiled).
+const TYPICAL_DAILY = { aluminium: 3, chromium: 3, rubber: 3, tungsten: 0.3 };
+const TONNES_PER_UNIT = { aluminium: 1000, chromium: 1000, rubber: 1000, tungsten: 1 };
+for (const c of countries) {
+  for (const r of Object.keys(TYPICAL_DAILY)) {
+    const stock = Math.round(((resourceOutput.get(c.id)?.[r] ?? 0) * TONNES_PER_UNIT[r]) / 4 + c.arsenals * TYPICAL_DAILY[r] * 180);
+    if (stock > 0) c.resourceStock[r] = stock;
+  }
+}
 
 // Equipment in store: a quarter of what the country's formations hold, standing for the reserve
 // stocks armies kept after the Great War (an estimate until 1936 depot figures are compiled).
@@ -738,27 +779,30 @@ for (const country of countries) {
   if (rows.length > 0) censusStates += covered.length;
 }
 
-// Raw materials where they are mined. A country's coal, lignite and oil found in resource_sites_1936.csv
-// is put in the state of each site; what the sites leave over is spread by industry, as before.
+// Raw materials where they are mined. A country's raw materials found in resource_sites_1936.csv
+// are put in the state of each site (a share of the country's total, or an amount); what the sites
+// leave over is spread by industry, as before. Bauxite sites place aluminium, chromite chromium.
+const SITE_KINDS = { coal: 'coal', lignite: 'lignite', oil: 'oil', bauxite: 'bauxite', chromite: 'chromite', tungsten: 'tungsten', rubber: 'rubber' };
 const siteRows = new Map();
 for (const row of readCsv('resource_sites_1936.csv')) {
+  if (!SITE_KINDS[row.resource]) { console.warn(`  Resource site of unknown kind left out: ${row.site}`); continue; }
   if (!siteRows.has(row.country_id)) siteRows.set(row.country_id, []);
   siteRows.get(row.country_id).push(row);
 }
-const rawOutput = new Map();
-for (const row of readCsv('resources_1936.csv')) {
-  if (row.region === '') rawOutput.set(row.country_id, { coal: Number(row.coal_kt || 0), lignite: Number(row.lignite_kt || 0), oil: Number(row.crude_oil_kt || 0) });
-}
 for (const [countryId, sites] of [...siteRows].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
   const mine = states.filter((s) => s.owner === countryId);
-  const raw = rawOutput.get(countryId);
+  const raw = rawByCountry.get(countryId);
   if (mine.length === 0 || !raw) continue;
   const industry = mine.map((s) => s.workshops + s.arsenals + 1);
-  const placed = { coal: mine.map(() => 0), lignite: mine.map(() => 0), oil: mine.map(() => 0) };
-  for (const kind of ['coal', 'lignite', 'oil']) {
-    let left = raw[kind];
+  const kinds = [...new Set(sites.map((r) => r.resource))].sort();
+  // Coal and lignite are placed together, as coal is one game resource.
+  if (kinds.includes('coal') || kinds.includes('lignite')) for (const k of ['coal', 'lignite']) if (!kinds.includes(k)) kinds.push(k);
+  const placed = {};
+  for (const kind of kinds) {
+    placed[kind] = mine.map(() => 0);
+    let left = raw[kind] ?? 0;
     for (const row of sites.filter((r) => r.resource === kind)) {
-      const amount = row.share_pct ? (raw[kind] * Number(row.share_pct)) / 100 : Number(row.amount_kt);
+      const amount = row.share_pct ? ((raw[kind] ?? 0) * Number(row.share_pct)) / 100 : Number(row.amount_kt);
       const at = nearest(world.provinces.filter((p) => ownerOfState.get(p.state) === countryId), row.lon, row.lat);
       if (!at) { console.warn(`  Resource site left out: ${row.site}`); continue; }
       const take = Math.min(left, amount);
@@ -768,12 +812,32 @@ for (const [countryId, sites] of [...siteRows].sort((a, b) => (a[0] < b[0] ? -1 
     const rest = apportion(Math.max(0, Math.round(left)), mine.map((s) => s.id), industry);
     rest.forEach((n, i) => { placed[kind][i] += n; });
   }
+  const game = new Set(kinds.map((k) => ({ lignite: 'coal', bauxite: 'aluminium', chromite: 'chromium' })[k] ?? k));
   mine.forEach((s, i) => {
-    const coal = Math.round(placed.coal[i] + placed.lignite[i] * LIGNITE_AS_COAL);
-    const oil = Math.round(placed.oil[i]);
-    if (coal > 0) s.resources.coal = coal; else delete s.resources.coal;
-    if (oil > 0) s.resources.oil = oil; else delete s.resources.oil;
+    const here = gameResources(Object.fromEntries(kinds.map((k) => [k, placed[k][i]])));
+    for (const r of game) { if (here[r] > 0) s.resources[r] = here[r]; else delete s.resources[r]; }
   });
+}
+// The new raw materials in every state, for the save upgrade that brings them to games begun
+// before they existed (src/sim/materials-1936.ts, read by the step to save version 22).
+{
+  const NEW = ['aluminium', 'chromium', 'rubber', 'tungsten'];
+  const ground = {};
+  for (const s of states) {
+    const here = Object.fromEntries(NEW.filter((r) => s.resources[r] > 0).map((r) => [r, s.resources[r]]));
+    if (Object.keys(here).length > 0) ground[s.id] = here;
+  }
+  const stocks = {};
+  for (const c of countries) {
+    const here = Object.fromEntries(NEW.filter((r) => c.resourceStock[r] > 0).map((r) => [r, c.resourceStock[r]]));
+    if (Object.keys(here).length > 0) stocks[c.id] = here;
+  }
+  writeFileSync(join(ROOT, 'src', 'sim', 'materials-1936.ts'), `// Generated by tools/build-scenario.mjs from data/history. Do not edit by hand.
+// Aluminium, chromium, rubber and tungsten in each state and in each country's store at the 1936
+// start, for the upgrade of saves made before these raw materials were in the game (save version 22).
+export const MATERIALS_1936: Record<string, Record<string, number>> = ${JSON.stringify(ground)};
+export const MATERIAL_STOCKS_1936: Record<string, Record<string, number>> = ${JSON.stringify(stocks)};
+`);
 }
 console.log(`People: ${censusStates} states from census regions; the rest estimated.`);
 
@@ -786,7 +850,7 @@ const out = {
     usd1990To2011: USD_1990_TO_2011,
     stateSplit: 'Within a country, by built-up land (modern extent) with 5% by land area. An estimate.',
     peopleSplit: 'Each country\'s 1936 total shared out by regional census returns (population_regions.csv); otherwise by built-up land (80%) and land area (20%), an estimate.',
-    resourceSites: 'Coal, lignite and oil placed at their mining districts where resource_sites_1936.csv has them; the rest spread by industry.',
+    resourceSites: 'Raw materials placed at their mining districts where resource_sites_1936.csv has them; the rest spread by industry. Aluminium is the metal in mined bauxite (a quarter of its weight); tungsten is in tonnes of ore a year.',
   },
   countries,
   states,

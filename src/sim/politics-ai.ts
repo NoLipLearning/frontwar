@@ -238,6 +238,19 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
         out.push({ type: 'diplomacy.lendLease', country, target: friend, equipment, amount });
         if (++kinds >= lend.maxKinds) break;
       }
+      // Raw materials the friend is short of beside it: aluminium, rubber, chromium, tungsten above all.
+      if (lend.rawShareMilli && lend.rawOverMilli) {
+        let rawKinds = 0;
+        const theirs = state.countries[friend]!.resourceStock;
+        for (const resource of Object.keys(c.resourceStock).sort()) {
+          const mine = c.resourceStock[resource] ?? 0;
+          if (mine * MILLI <= (theirs[resource] ?? 0) * lend.rawOverMilli) continue;
+          const amount = Math.floor((mine * lend.rawShareMilli) / MILLI);
+          if (amount <= 0) continue;
+          out.push({ type: 'diplomacy.lendLease', country, target: friend, equipment: resource, amount });
+          if (++rawKinds >= lend.maxKinds) break;
+        }
+      }
     }
   }
 

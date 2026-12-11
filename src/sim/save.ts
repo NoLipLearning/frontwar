@@ -1,6 +1,7 @@
 import { canonicalJson } from './hash';
 import { STATE_VERSION, type GameState } from './state';
 import { conflictsFromPairs } from './wars';
+import { MATERIALS_1936, MATERIAL_STOCKS_1936 } from './materials-1936';
 
 const SAVE_FORMAT = 'frontwar-save';
 
@@ -180,6 +181,23 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
       const s = old.states[id];
       const used = s.workshops + s.arsenals + (s.shipyards ?? 0) + (queued[id] ?? 0);
       if (used > s.slots) s.slots = used;
+    }
+    return old;
+  },
+  // 21 -> 22: Aluminium, chromium, rubber and tungsten. Every state gets the deposits it had in the
+  // 1936 start, and every country the 1936 store of them, so lines that now need them keep working.
+  21: (old) => {
+    for (const id of Object.keys(MATERIALS_1936).sort()) {
+      const s = old.states?.[id];
+      if (!s) continue;
+      s.resources ??= {};
+      for (const r of Object.keys(MATERIALS_1936[id]!).sort()) if (s.resources[r] === undefined) s.resources[r] = MATERIALS_1936[id]![r];
+    }
+    for (const id of Object.keys(MATERIAL_STOCKS_1936).sort()) {
+      const c = old.countries?.[id];
+      if (!c) continue;
+      c.resourceStock ??= {};
+      for (const r of Object.keys(MATERIAL_STOCKS_1936[id]!).sort()) if (c.resourceStock[r] === undefined) c.resourceStock[r] = MATERIAL_STOCKS_1936[id]![r];
     }
     return old;
   },

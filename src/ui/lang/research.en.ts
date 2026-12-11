@@ -282,7 +282,7 @@ export function rt(key: string, values: Record<string, string | number> = {}): s
   return fill(localise(key, researchText[key] ?? key), values);
 }
 
-const RESOURCE: Record<string, string> = { coal: 'Coal', steel: 'Steel', oil: 'Oil' };
+const RESOURCE: Record<string, string> = { coal: 'Coal', steel: 'Steel', oil: 'Oil', aluminium: 'Aluminium', chromium: 'Chromium', rubber: 'Rubber', tungsten: 'Tungsten' };
 
 /** One effect as a line of text, and whether it is good for the player. */
 export function effectText(key: string, value: number, equipmentName: (id: string) => string): { text: string; good: boolean } {
