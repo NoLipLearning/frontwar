@@ -1140,12 +1140,6 @@
               "amount": 60
             },
             {
-              "type": "raise",
-              "formation": "infantry",
-              "count": 3,
-              "country": "ESP_R"
-            },
-            {
               "type": "manpower",
               "amount": -40000
             },
