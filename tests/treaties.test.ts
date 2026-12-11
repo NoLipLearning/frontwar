@@ -21,6 +21,10 @@ describe('non-aggression treaties', () => {
     s.politics.DEU!.warGoals.push({ target: 'POL', untilDay: 9999 });
     const refused = session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
     expect(refused.ok).toBe(false);
+    // A treaty cannot be torn up in its first year.
+    expect(session.issue({ type: 'treaty.break', country: 'DEU', target: 'POL' }).ok).toBe(false);
+    session.advance(24 * 366);
+    s.countries.DEU!.mandateMilli = 500_000;
     const stability = s.politics.DEU!.stabilityBaseMilli;
     const alarm = s.diplomacy.alarmMilli;
     expect(session.issue({ type: 'treaty.break', country: 'DEU', target: 'POL' })).toEqual({ ok: true });

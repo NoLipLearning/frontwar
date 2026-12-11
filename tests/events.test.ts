@@ -125,7 +125,7 @@ describe('decisions', () => {
     const level = capitalState.infrastructure;
     expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'public_works' })).toEqual({ ok: true });
     expect(capitalState.infrastructure).toBe(Math.min(5, level + 1));
-    expect(fra.mandateMilli).toBe(125_000);
+    expect(fra.mandateMilli).toBe(155_000);
     expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'public_works' }).ok).toBe(false);
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
     const before = Object.values(session.state.units).filter((u) => u.owner === 'FRA').length;
