@@ -526,6 +526,7 @@ export function resourceTotals(state: GameState, resources: ReadonlyArray<Resour
   const factories: Record<CountryId, number> = {};
   const output = new Map<CountryId, number[]>();
   const count = resources.length;
+  const index = new Map(resources.map((r, i) => [r, i]));
   for (const id in state.states) {
     const s = state.states[id]!;
     // An occupied state works for the occupier, at the share its occupation yields.
@@ -536,6 +537,19 @@ export function resourceTotals(state: GameState, resources: ReadonlyArray<Resour
     const ground = s.resources;
     const refineries = refined ? s.refineries ?? 0 : 0;
     let mine: number[] | undefined;
+    if (!refineries) {
+      // Most states have one or two deposits: visit only those.
+      for (const key in ground) {
+        const r = index.get(key);
+        if (r === undefined) continue;
+        let amount = ground[key]!;
+        if (occ) amount = Math.floor((amount * occ.yieldMilli) / MILLI);
+        if (!amount) continue;
+        if (!mine && !(mine = output.get(user))) output.set(user, (mine = resources.map(() => 0)));
+        mine[r]! += amount;
+      }
+      continue;
+    }
     for (let r = 0; r < count; r++) {
       // What the ground yields, and what the state's refineries make.
       let amount = ground[resources[r]!] ?? 0;
@@ -593,7 +607,7 @@ export function dailyResources(state: GameState, rules: EconomyRules, day: numbe
     const stockpile = country.resourceStock;
     for (let r = 0; r < resources.length; r++) {
       const resource = resources[r]!;
-      const yearly = output ? withBonus(output[r]!, techBonus(state, countryId, bonusKeys[r]!)) : 0;
+      const yearly = output && output[r] ? withBonus(output[r]!, techBonus(state, countryId, bonusKeys[r]!)) : 0;
       const have = stockpile[resource] ?? 0;
       // Nothing coming in and nothing in store: nothing can change today.
       if (yearly === 0 && have === 0) continue;
