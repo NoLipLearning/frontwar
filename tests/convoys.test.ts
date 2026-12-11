@@ -24,6 +24,8 @@ const scenario = read('public/scenario/1936.json');
 // Calm seas throughout, so the raiding figures below do not depend on the weather (tests/navy-depth.test.ts covers that).
 const navyRules = { ...(read('data/rules/navy.json') as NavyRules), weather: undefined };
 const land = buildLandData(world, landRules, read('data/rules/terrain.json') as TerrainRules, navyRules);
+// Winter wear on foreign ground is covered in tests/landwar.test.ts; here only hunger counts.
+delete land.rules.supply.weatherAttrition;
 const stateNamed = (name: string) => world.states.find((s) => s.name === name)!;
 const eastPrussia = stateNamed('East Prussia');
 const capitalOf = (id: string) => scenario.countries.find((c: { id: string }) => c.id === id).capital as number;

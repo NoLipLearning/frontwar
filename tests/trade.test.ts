@@ -24,6 +24,8 @@ const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
 const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules, read('data/rules/navy.json') as NavyRules, read('data/rules/air.json') as AirRules);
+// Night thins out air support; switched off so these numbers hold at any hour (tests/landwar.test.ts covers it).
+delete land.rules.combat.night;
 const start = () => createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units: scenario.units, navalBases: scenario.navalBases, fleets: scenario.fleets, ports: scenario.ports });
 
 describe('trade', () => {

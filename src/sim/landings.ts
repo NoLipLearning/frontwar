@@ -44,6 +44,8 @@ export interface LandingRules {
   airSuperiorityMilli?: number;
   /** Strength lost when a drop is called off for want of air superiority, in thousandths. */
   airRepulsedStrengthLossMilli?: number;
+  /** An army's sea-landing plan (army.invade): coastal provinces beside the target it spreads over, and days the last formation to reach port waits. Absent: no army plans. */
+  armyPlan?: { spreadProvinces: number; minPrepDays: number };
   /** How the computer lands from the sea. Without it, it never does. */
   ai?: {
     /** Landings it prepares at once. */

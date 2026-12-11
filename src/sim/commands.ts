@@ -15,6 +15,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, 
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
+import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
 import { applyResistanceCommand, isResistanceCommand, validateResistanceCommand, type ResistanceCommand } from './resistance';
@@ -114,6 +115,12 @@ export type Command =
   | { type: 'army.execute'; country: CountryId; army: ArmyId; on: boolean }
   /** How much an army risks: how many attackers it wants per defender before going in. */
   | { type: 'army.aggression'; country: CountryId; army: ArmyId; aggression: Aggression }
+  /** Give an army a fallback line behind its front, where worn formations rest (an empty list takes it away). */
+  | { type: 'army.fallback'; country: CountryId; army: ArmyId; provinces: ProvinceId[] }
+  /** Plan a landing from the sea for a whole army on an enemy coast (target 0 calls it off). */
+  | { type: 'army.invade'; country: CountryId; army: ArmyId; target: ProvinceId }
+  /** Spend experience on a doctrine being researched, to speed it up. */
+  | { type: 'experience.doctrine'; country: CountryId; tech: string }
   /** Answer an event put to this country with one of its options. */
   | { type: 'event.answer'; country: CountryId; event: string; option: number }
   /** Take a decision, paying its Mandate. */
@@ -479,6 +486,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'army.arrow':
     case 'army.clearPlan':
     case 'army.execute':
+    case 'army.fallback':
+    case 'army.invade':
     case 'army.aggression': {
       const ops = land?.rules.operations;
       if (!ops || !land) return { ok: false, reason: 'The map is not loaded' };
@@ -512,6 +521,25 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
           return { ok: true };
         case 'army.aggression':
           return AGGRESSIONS.includes(command.aggression) ? { ok: true } : { ok: false, reason: 'Unknown setting' };
+        case 'army.fallback':
+          if (!ops.fallback) return { ok: false, reason: 'Fallback lines are not in this game' };
+          if (!Array.isArray(command.provinces) || command.provinces.length > ops.maxLineProvinces) return { ok: false, reason: `A line can hold at most ${ops.maxLineProvinces} provinces` };
+          if (new Set(command.provinces).size !== command.provinces.length) return { ok: false, reason: 'A province is listed twice' };
+          for (const p of command.provinces) {
+            if (!Number.isInteger(p) || !land.neighbours[p] || p <= 0) return { ok: false, reason: 'No such province' };
+            if (state.states[land.state[p]!]?.owner !== command.country && state.control[p] !== command.country) return { ok: false, reason: 'A fallback line must be drawn on ground your country holds' };
+          }
+          return { ok: true };
+        case 'army.invade': {
+          if (!land.rules.landings?.armyPlan) return { ok: false, reason: 'Landings are not in this game' };
+          if (command.target === 0) return army.invasion ? { ok: true } : { ok: false, reason: 'No landing plan to call off' };
+          if (!Number.isInteger(command.target) || command.target < 0 || !land.neighbours[command.target]) return { ok: false, reason: 'No such province' };
+          if (!land.seaOf[command.target]) return { ok: false, reason: 'The target must be on the coast' };
+          const holder = state.control[command.target] ?? state.states[land.state[command.target]!]?.owner;
+          if (!holder || holder === command.country || !atWar(state, command.country, holder)) return { ok: false, reason: 'The target must be held by a country you are at war with' };
+          if (army.units.length === 0) return { ok: false, reason: 'The army has no formations' };
+          return { ok: true };
+        }
         default:
           return { ok: true };
       }
@@ -546,6 +574,10 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'unit.land': {
       if (command.by !== 'sea' && command.by !== 'air') return { ok: false, reason: 'Unknown kind of landing' };
       const why = checkLanding(state, land, command.country, command.unit, command.target, command.by);
+      return why ? { ok: false, reason: why } : { ok: true };
+    }
+    case 'experience.doctrine': {
+      const why = checkDoctrineBoost(state, land?.rules.experiencePools, rules.research, command.country, command.tech);
       return why ? { ok: false, reason: why } : { ok: true };
     }
     case 'unit.cancelLanding':
@@ -842,6 +874,27 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'army.aggression':
       state.armies[command.army]!.aggression = command.aggression;
+      break;
+    case 'army.fallback': {
+      const army = state.armies[command.army]!;
+      if (command.provinces.length === 0) delete army.fallback;
+      else army.fallback = [...command.provinces];
+      break;
+    }
+    case 'army.invade': {
+      const army = state.armies[command.army]!;
+      if (army.invasion && state.landings) {
+        // A new plan, or none: the old plan's landings being prepared are called off.
+        const mine = new Set(army.units);
+        state.landings = state.landings.filter((l) => !mine.has(l.unit));
+        if (state.landings.length === 0) delete state.landings;
+      }
+      if (command.target === 0) delete army.invasion;
+      else army.invasion = { target: command.target, since: state.hour };
+      break;
+    }
+    case 'experience.doctrine':
+      boostDoctrine(state, land!.rules.experiencePools!, rules.research!, command.country, command.tech);
       break;
     case 'event.answer':
       answerPending(state, land!, state.events!.pending.find((p) => p.event === command.event && p.country === command.country)!, command.option, rules);

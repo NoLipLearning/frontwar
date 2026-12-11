@@ -34,6 +34,8 @@ function world(): WorldMap {
 
 function setup(wings: { owner: string; type: string; planes: number; base: string }[], units: { owner: string; formation: string; province: number }[] = [], air: AirRules = AIR) {
   const land = buildLandData(world(), landJson as unknown as LandRules, terrainJson as unknown as TerrainRules, undefined, air);
+  // Night thins out air support; these tests fight at midnight, so it is switched off (tests/landwar.test.ts covers it).
+  delete land.rules.combat.night;
   const region = (id: string, owner: string) => ({ id, owner, workshops: 1, infrastructure: 5, slots: 5 });
   const state = createInitialState({
     seed: 1,

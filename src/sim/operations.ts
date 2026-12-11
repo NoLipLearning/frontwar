@@ -3,6 +3,8 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
+import { checkLanding, orderLanding } from './landings';
+import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
 
 /**
@@ -118,6 +120,10 @@ export interface ArmyState {
   /** An order from the high command being carried out, and the day it ends. */
   order?: string;
   orderUntilDay?: number;
+  /** Fallback line: provinces behind the front where worn formations rest and dig in (`fallback` rules). Absent = none. */
+  fallback?: ProvinceId[];
+  /** A sea-landing plan: the coastal province to land on and the hour the plan was drawn. Absent = none. */
+  invasion?: { target: ProvinceId; since: number };
 }
 
 export interface OperationRules {
@@ -158,6 +164,8 @@ export interface OperationRules {
   traits?: Record<string, TraitRule>;
   /** Command power, field marshals and army orders (wartime.ts). Absent: no high command. */
   command?: CommandRules;
+  /** Fallback lines: a formation below `wornBelowMilli` organisation leaves the front for the line and returns above `returnAboveMilli`. Absent: no fallback lines. */
+  fallback?: { wornBelowMilli: number; returnAboveMilli: number };
 }
 
 export const armyId = (n: number) => `A${String(n).padStart(7, '0')}`;
@@ -531,6 +539,7 @@ export function runOperations(state: GameState, land: LandData): void {
   const foreignByOwner = new Map<CountryId, Map<ProvinceId, number>>();
   for (const id of ids) {
     const army = state.armies[id]!;
+    if (army.invasion && runInvasion(state, land, army, held)) continue;
     if (army.plan === 'none' || army.units.length === 0) continue;
     let contacts = contactsByCountry.get(army.owner);
     if (!contacts) { contacts = contactsOf(land, held, army.owner); contactsByCountry.set(army.owner, contacts); }
@@ -543,7 +552,9 @@ export function runOperations(state: GameState, land: LandData): void {
     if (!foreign) foreignByOwner.set(army.owner, (foreign = foreignUnitsAt(state, army.owner)));
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held), foreign);
     if (picture.front.length === 0) continue;
-    const units = army.units.map((u) => state.units[u]!);
+    let units = army.units.map((u) => state.units[u]!);
+    // Worn formations leave the front to rest on the fallback line, and come back once rested.
+    if (army.fallback && rules.fallback) units = sendToFallback(state, land, army, units, held, rules.fallback);
     // Attacks first, from formations already in place, so their places count as kept.
     const attacking = new Set<UnitId>();
     const offensive = army.plan === 'front' && army.executing && army.target > 0 && targetHops;
@@ -646,6 +657,95 @@ export function runOperations(state: GameState, land: LandData): void {
       left = still;
     }
   }
+}
+
+/**
+ * Fallback line: formations of the army that are worn out (and not fighting this hour) march to
+ * the nearest province of the line and rest there until their organisation is back. Returns the
+ * formations left for the front.
+ */
+function sendToFallback(state: GameState, land: LandData, army: ArmyState, units: UnitState[], held: CountryId[], rule: { wornBelowMilli: number; returnAboveMilli: number }): UnitState[] {
+  const line = army.fallback!.filter((p) => held[p] === army.owner);
+  if (line.length === 0) return units;
+  const onLine = new Set(line);
+  const room = new Map<ProvinceId, number>(line.map((p) => [p, units.length]));
+  const front: UnitState[] = [];
+  for (const u of units) {
+    const resting = u.path.length === 0 && u.lastCombatHour < state.hour &&
+      (u.organisationMilli < rule.wornBelowMilli || (onLine.has(u.province) && u.organisationMilli < rule.returnAboveMilli));
+    // On its way back to the line: leave it be.
+    const goingBack = u.path.length > 0 && onLine.has(u.path[u.path.length - 1]!) && u.organisationMilli < rule.returnAboveMilli;
+    if (!resting && !goingBack) { front.push(u); continue; }
+    if (resting && !onLine.has(u.province)) {
+      const to = nearestOpening(land, held, army.owner, u.province, room);
+      if (to !== 0) march(state, land, u, to);
+    }
+  }
+  return front;
+}
+
+/**
+ * An army's sea-landing plan, carried out each round of orders: its formations make for the
+ * nearest port, each prepares a landing there, and all go ashore together on the target and the
+ * coast beside it. When they are ashore the army fights on with a front against the target's holder.
+ * Returns true while the plan is running, so the army takes no other orders.
+ */
+function runInvasion(state: GameState, land: LandData, army: ArmyState, held: CountryId[]): boolean {
+  const invasion = army.invasion!;
+  const rules = land.rules.landings, plan = rules?.armyPlan;
+  const mine = new Set(army.units);
+  const pending = (state.landings ?? []).filter((l) => mine.has(l.unit));
+  const holder = held[invasion.target] ?? '';
+  if (!rules || !plan || holder === '' || holder === army.owner || !atWar(state, army.owner, holder)) {
+    // Taken already, or peace was made: the plan is over and any landings still being prepared are called off.
+    if (state.landings && pending.length > 0) {
+      state.landings = state.landings.filter((l) => !mine.has(l.unit));
+      if (state.landings.length === 0) delete state.landings;
+    }
+    delete army.invasion;
+    // Taken by this army: it takes the fight inland against the country whose coast it landed on.
+    const owner = state.states[land.state[invasion.target]!]?.owner ?? '';
+    if (holder === army.owner && army.plan === 'none' && owner !== '' && atWar(state, army.owner, owner)) {
+      Object.assign(army, { plan: 'front', enemy: owner, sector: [], line: [], target: 0, executing: false });
+    }
+    return false;
+  }
+  // The target and the enemy coast beside it on the same sea, to spread the landing over.
+  const sea = land.seaOf[invasion.target]!;
+  const beside = land.neighbours[invasion.target]!.filter((n) => land.seaOf[n] === sea && held[n] !== '' && held[n] !== army.owner && atWar(state, army.owner, held[n]!)).sort((a, b) => a - b);
+  const targets = [invasion.target, ...beside.slice(0, plan.spreadProvinces)];
+  const waitFor = invasion.since + rules.seaPrepDays * HOURS_PER_DAY;
+  let goHour = Math.max(waitFor, ...pending.map((l) => l.readyHour));
+  const busy = new Set(pending.map((l) => l.unit));
+  const ports = new Map<ProvinceId, number>();
+  for (const p of state.ports) if (held[p] === army.owner) ports.set(p, army.units.length);
+  let k = pending.length;
+  for (const id of army.units) {
+    const u = state.units[id];
+    // Ashore already, or waiting in port for the ships.
+    if (!u || busy.has(id) || held[u.province] !== army.owner) continue;
+    if (u.path.length > 0) continue;
+    if (ports.has(u.province)) {
+      const target = targets[k % targets.length]!;
+      if (checkLanding(state, land, army.owner, id, target, 'sea') !== null) continue;
+      orderLanding(state, land, id, target, 'sea');
+      goHour = Math.max(goHour, state.hour + plan.minPrepDays * HOURS_PER_DAY);
+      k++;
+    } else {
+      const to = nearestOpening(land, held, army.owner, u.province, ports);
+      if (to !== 0) march(state, land, u, to);
+    }
+  }
+  // They sail together: every landing of the plan goes in at the latest hour any of them is ready.
+  for (const l of state.landings ?? []) if (mine.has(l.unit)) l.readyHour = goHour;
+  const ashore = army.units.some((u) => state.units[u] && held[state.units[u]!.province] !== army.owner);
+  if (k === 0 && ashore && state.hour >= waitFor) {
+    // The landing is made: the army takes the fight inland.
+    delete army.invasion;
+    if (army.plan === 'none') Object.assign(army, { plan: 'front', enemy: holder, sector: [], line: [], target: 0, executing: false });
+    return false;
+  }
+  return true;
 }
 
 /** Adds to a front's sector the enemy states it now touches next to states already in it, within the cap. */

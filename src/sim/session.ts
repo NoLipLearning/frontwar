@@ -1,3 +1,4 @@
+import { planDoctrineBoosts } from './experience';
 import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -322,6 +323,12 @@ export class GameSession {
           if (commands.length === 0) this.researchIdle.set(country, picture);
           if (commands.length === 0 && r.active.length === 0 && slots > 0) this.researchOver.set(country, r.done.length);
           for (const command of commands) this.record(command, this.aiSeq++);
+        }
+      }
+      // Once a week the computer spends the experience it has gathered on its doctrines.
+      if (research && this.land?.rules.experiencePools && this.aiCountries.length > 0 && hour % (7 * HOURS_PER_DAY) === 0) {
+        for (const country of [...this.aiCountries].sort()) {
+          for (const command of planDoctrineBoosts(this.state, this.land.rules.experiencePools, research, country)) this.record(command, this.aiSeq++);
         }
       }
       // The computer answers events put to it: history unless things have plainly turned out otherwise (relations-ai.ts).
