@@ -190,3 +190,54 @@ html[data-skin]:not([data-skin='plain']) {
   .headline { border-image: none; border-width: 1px 1px 1px 6px; background: #12161b; padding: 9px 14px; }
   .headline:hover:not(:disabled) { border-image: none; background: #1a2027; }
 }
+
+/* Government: the leader first, then the country's vital figures, then laws and advisors. */
+.leader-card { display: flex; gap: 12px; align-items: stretch; padding: 8px; background: linear-gradient(135deg, #1d242c, #0e1114); border: 1px solid var(--line); border-radius: 4px; }
+.leader-card > .portrait { width: 7rem; height: 8.75rem; flex: none; box-shadow: 0 0 0 2px #8c7136; }
+.leader-card > .portrait.blank { line-height: 8.75rem; font-size: 1.4rem; }
+.leader-facts { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.leader-name { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.15; }
+.leader-second { font-size: 0.86rem; }
+.leader-party { font-size: 0.86rem; color: var(--muted); }
+.figure .bar { width: 100%; height: 5px; margin: 2px 0; }
+.figure strong .good, .figure strong .bad { font-size: 0.95rem; font-weight: 600; }
+.figure strong .good { color: var(--good); } .figure strong .bad { color: var(--bad); }
+.chips.conditions .chip { padding: 3px 9px; border-color: #8c7136; }
+.dock-screen .law-group { display: grid; grid-template-columns: 7rem 1fr; gap: 6px; align-items: start; padding: 6px 0; border-top: 1px solid var(--line); }
+.dock-screen .law-group h3 { margin: 4px 0 0; }
+.figures.two { grid-template-columns: 1fr 1fr; }
+
+/* Recruit: a card per formation design with its picture and a Train button, then what is in training. */
+.line-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.design-card { align-items: flex-start; }
+.design-card .equipment-picture { width: 6rem; height: 4rem; }
+.design-card .chips .chip { font-size: 0.82rem; padding: 1px 6px; cursor: help; }
+.design-card .build { margin: 2px 0 0; display: flex; gap: 4px; }
+.design-card .build button { flex: 0 1 auto; padding: 3px 10px; }
+.training-card .equipment-picture.small { width: 3.6rem; height: 2.4rem; flex: none; margin: 0; }
+.training-card .bar { height: 6px; margin: 0; }
+.training-card .bar.equip > div { background: #6f8fa8; }
+.training-card .bar.equip.short > div { background: var(--bad); }
+.line-buttons { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.line-buttons button { padding: 3px 8px; font-size: 0.82rem; }
+
+/* Trade: a card per raw material with its balance and a Buy button. */
+.resource-card .art-icon.big { width: 2.6rem; height: 2.6rem; flex: none; margin: 0; }
+.resource-card.short { border-color: var(--accent); }
+.resource-card.out { border-color: var(--bad); }
+.resource-card .line-head strong:last-child { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.shortage { padding: 6px 9px; border: 1px solid var(--bad); border-radius: 4px; background: #2a1512; font-weight: 600; }
+
+/* Air: a tile per kind of aircraft with its picture; airfields fold away. */
+.palette.planes { grid-template-columns: repeat(3, 1fr); margin-bottom: 8px; }
+.figure.plane { align-items: center; text-align: center; }
+.figure.plane .equipment-picture { width: 100%; height: 3.4rem; margin: 0; }
+.fold > summary { cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { display: inline-flex; gap: 6px; align-items: baseline; }
+.fold > summary h2::after { content: '▸'; color: var(--muted); }
+.fold[open] > summary h2::after { content: '▾'; }
+.queue-head .equipment-picture.small { width: 3.2rem; height: 2.1rem; flex: none; margin: 0 6px 0 0; }
+.queue-head:has(.equipment-picture) strong { flex: 1; }
+button.with-picture { display: inline-flex; align-items: center; gap: 6px; }
+button.with-picture .equipment-picture.small { width: 3rem; height: 2rem; margin: 0; }

@@ -2,6 +2,7 @@ import { locale } from './lang/language';
 import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
+import { EquipmentPicture } from './Art';
 
 interface Props {
   state: GameState;
@@ -39,14 +40,17 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const countryName = (id: string) => state.countries[id]?.name ?? id;
   return (
     <div data-testid="air">
+      <div className="palette planes">
+        {Object.keys(AIR_RULES.planes).map((id) => (
+          <div key={id} className="figure plane" title={t(`plane.${id}.why` as TextKey, { range: AIR_RULES.planes[id]!.rangeKm })}>
+            <EquipmentPicture id={id} />
+            <strong data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString(locale())}</strong>
+            <small>{t(`plane.${id}.many` as TextKey)}</small>
+          </div>
+        ))}
+      </div>
       <table className="ledger">
         <tbody>
-          {Object.keys(AIR_RULES.planes).map((id) => (
-            <tr key={id} title={t(`plane.${id}.why` as TextKey, { range: AIR_RULES.planes[id]!.rangeKm })}>
-              <th>{t(`plane.${id}.many` as TextKey)}</th>
-              <td data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString(locale())}</td>
-            </tr>
-          ))}
           <tr title={t('air.inStoreWhy', { percent: AIR_RULES.reinforceDailyMilli / 10, wing: AIR_RULES.wingSize, days: AIR_RULES.deployDays ?? 0 })}>
             <th>{t('air.inStore')}</th>
             <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString(locale())}</td>
@@ -91,7 +95,8 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
           {t('air.battle', { place: stateName(b.state), lost: b.sides.find((s) => s.country === player)?.losses ?? 0, downed: b.sides.filter((s) => s.country !== player).reduce((n, s) => n + s.losses, 0) })}
         </p>
       ))}
-      <h2>{t('air.airfields')}</h2>
+      <details className="fold">
+      <summary><h2>{t('air.airfields')} <small className="muted">{fields.length}</small></h2></summary>
       <ul className="queue">
         {fields.map((id) => (
           <li key={id} className="queue-head" title={t('air.airfieldWhy', { per: AIR_RULES.planesPerAirfieldLevel })}>
@@ -103,6 +108,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
           </li>
         ))}
       </ul>
+      </details>
       <h2>{t('air.wings')}</h2>
       {land && Object.keys(AIR_RULES.planes).sort().map((plane) => {
         const base = sortedIds(state.airfields).find((id) => checkWingForm(state, land, player, plane, id) === '');
@@ -110,7 +116,8 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
         const type = t(`plane.${plane}` as TextKey);
         return (
           <div className="build" key={plane}>
-            <button title={t('air.formWingWhy', { wing: AIR_RULES.wingSize, type, base: stateName(base), days: AIR_RULES.deployDays ?? 0 })} onClick={() => issue({ type: 'wing.form', country: player, plane, base })} data-testid={`wing-form-${plane}`}>
+            <button className="with-picture" title={t('air.formWingWhy', { wing: AIR_RULES.wingSize, type, base: stateName(base), days: AIR_RULES.deployDays ?? 0 })} onClick={() => issue({ type: 'wing.form', country: player, plane, base })} data-testid={`wing-form-${plane}`}>
+              <EquipmentPicture id={plane} small />
               {t('air.formWing', { type })}
             </button>
           </div>
@@ -134,9 +141,11 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
         {wings.map((wing) => (
           <li key={wing.id} data-testid="wing">
             <div className="queue-head">
+              <EquipmentPicture id={wing.type} small />
               <strong>{t('air.wingName', { type: t(`plane.${wing.type}` as TextKey), n: Number(wing.id.slice(1)) })}</strong>
               <span className={wing.planes < wing.size ? 'bad' : 'muted'}>{t('air.strength', { planes: wing.planes, size: wing.size })}</span>
             </div>
+            <div className="bar"><div style={{ width: `${wing.size > 0 ? Math.min(100, (wing.planes * 100) / wing.size) : 0}%` }} /></div>
             <p data-testid="wing-status">{wingStatus(wing, stateName, deployDaysLeft(state, wing))}</p>
             <div className="build">
               {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
