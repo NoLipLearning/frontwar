@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import { recruitableFrom, landWorth, yearlyGrowth, type RegionState } from '../sim';
-import { t } from './lang/en';
+import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { RULES } from './useGame';
 
 const per1000 = (perTenK: number) => (perTenK / 10).toFixed(1);
@@ -29,7 +29,7 @@ export function StatePeople({ region }: { region: RegionState }) {
       {raw.length > 0 && (
         <>
           <dt>{t('people.resources')}</dt>
-          <dd data-testid="state-resources" title={t('people.resourcesWhy')}>{raw.map((r) => t('people.resource', { name: r, n: region.resources[r]!.toLocaleString(locale()) })).join(', ')}</dd>
+          <dd data-testid="state-resources" title={t('people.resourcesWhy')}>{raw.map((r) => t((RULES.resources[r]?.tonnesPerUnit ?? 1000) === 1 ? 'people.resourceTonnes' : 'people.resource', { name: `resource.${r}` in EN_KEYS ? t(`resource.${r}` as TextKey) : r, n: region.resources[r]!.toLocaleString(locale()) })).join(', ')}</dd>
         </>
       )}
       <dt>{t('people.worth')}</dt>

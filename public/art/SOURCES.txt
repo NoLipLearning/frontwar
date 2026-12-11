@@ -4,3 +4,4 @@ events      ChatGPT
 equipment   ChatGPT
 icons       ChatGPT, with a pale halo and dark outline added by Claude (tools: comparison/icons-outline-test.png)
 textures    Claude
+icons (aluminium, chromium, rubber, tungsten)  Claude, drawn in code (tools/art/material_icons.py) with the same halo and outline

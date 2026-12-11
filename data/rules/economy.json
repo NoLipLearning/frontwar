@@ -60,7 +60,8 @@
       "usesSlot": false,
       "maxLevel": 3,
       "yieldsYearly": {
-        "oil": 400
+        "oil": 400,
+        "rubber": 10
       }
     },
     "airfield": {
@@ -97,33 +98,69 @@
       "costMilli": 400
     },
     "support_kit": {
-      "costMilli": 3000
+      "costMilli": 3000,
+      "materialsMilli": {
+        "tungsten": 100
+      }
     },
     "artillery": {
-      "costMilli": 3200
+      "costMilli": 3200,
+      "materialsMilli": {
+        "tungsten": 200
+      }
     },
     "motor_transport": {
-      "costMilli": 2400
+      "costMilli": 2400,
+      "materialsMilli": {
+        "rubber": 12000
+      }
     },
     "light_tank": {
-      "costMilli": 9000
+      "costMilli": 9000,
+      "materialsMilli": {
+        "chromium": 20000,
+        "rubber": 4000,
+        "tungsten": 500
+      }
     },
     "medium_tank": {
       "costMilli": 12000,
-      "requires": "medium_tank_1"
+      "requires": "medium_tank_1",
+      "materialsMilli": {
+        "chromium": 30000,
+        "rubber": 5000,
+        "tungsten": 800
+      }
     },
     "heavy_tank": {
       "costMilli": 20000,
-      "requires": "heavy_tank_1"
+      "requires": "heavy_tank_1",
+      "materialsMilli": {
+        "chromium": 45000,
+        "rubber": 6000,
+        "tungsten": 1200
+      }
     },
     "fighter": {
-      "costMilli": 20000
+      "costMilli": 20000,
+      "materialsMilli": {
+        "aluminium": 12000,
+        "rubber": 3000
+      }
     },
     "close_support": {
-      "costMilli": 20000
+      "costMilli": 20000,
+      "materialsMilli": {
+        "aluminium": 12000,
+        "rubber": 3000
+      }
     },
     "bomber": {
-      "costMilli": 34000
+      "costMilli": 34000,
+      "materialsMilli": {
+        "aluminium": 14000,
+        "rubber": 4000
+      }
     },
     "naval_bomber": {
       "costMilli": 28000,
@@ -139,29 +176,49 @@
     },
     "guided_missile": {
       "costMilli": 30000,
-      "requires": "guided_missiles"
+      "requires": "guided_missiles",
+      "materialsMilli": {
+        "aluminium": 10000
+      }
     }
   },
   "resources": {
+    "aluminium": {
+      "needPerFactoryDailyTonnes": 0
+    },
+    "chromium": {
+      "needPerFactoryDailyTonnes": 0
+    },
     "coal": {
       "needPerFactoryDailyTonnes": 6000
+    },
+    "oil": {
+      "needPerFactoryDailyTonnes": 0
+    },
+    "rubber": {
+      "needPerFactoryDailyTonnes": 0
     },
     "steel": {
       "needPerFactoryDailyTonnes": 600
     },
-    "oil": {
-      "needPerFactoryDailyTonnes": 0
+    "tungsten": {
+      "needPerFactoryDailyTonnes": 0,
+      "tonnesPerUnit": 1
     }
   },
-  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships.",
+  "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships. Aluminium, chromium, rubber and tungsten are used only by the production lines and shipyards that need them (equipment materialsMilli, and trade.ships materialsMilli for warships), not by every factory. A state's aluminium is the metal in the bauxite it mines (a quarter of the ore's weight: about four tonnes of bauxite make one of aluminium), its chromium is chromite ore, and its tungsten is tonnes (not thousand tonnes) of tungsten ore concentrate a year (tonnesPerUnit 1).",
   "trade": {
-    "note": "Trade: one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store runs below a day's need, Arsenals work at the share in store, never under shortageFloorMilli (a quarter: a factory short of steel and oil makes little, though stocks, scrap and substitutes keep some work going). Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
+    "note": "Trade: up to maxDealsPerCountry deals (more of a material from a seller already selling it adds to that deal); one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store of coal or steel runs below a day's need, Arsenals work at the share in store; a production line short of its own materials (aluminium, chromium, rubber, tungsten) works at the share of them in store, and each yard working on a warship likewise uses that ship's materialsMilli of chromium a day for armour plate (most for battleships), never under shortageFloorMilli (a quarter: a factory short of steel and oil makes little, though stocks, scrap and substitutes keep some work going). Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
     "tonnesPerWorkshop": {
+      "aluminium": 150,
+      "chromium": 3000,
       "coal": 20000,
+      "oil": 3000,
+      "rubber": 170,
       "steel": 2000,
-      "oil": 3000
+      "tungsten": 40
     },
-    "maxDealsPerCountry": 8,
+    "maxDealsPerCountry": 16,
     "shortageFloorMilli": 250,
     "shipyardOutputDailyMilli": 2500,
     "maxParallelShips": 3,
@@ -181,22 +238,40 @@
         "costMilli": 120000
       },
       "destroyer": {
-        "costMilli": 1500000
+        "costMilli": 1500000,
+        "materialsMilli": {
+          "chromium": 500
+        }
       },
       "submarine": {
-        "costMilli": 1200000
+        "costMilli": 1200000,
+        "materialsMilli": {
+          "chromium": 500
+        }
       },
       "light_cruiser": {
-        "costMilli": 5000000
+        "costMilli": 5000000,
+        "materialsMilli": {
+          "chromium": 1500
+        }
       },
       "heavy_cruiser": {
-        "costMilli": 8000000
+        "costMilli": 8000000,
+        "materialsMilli": {
+          "chromium": 2500
+        }
       },
       "battleship": {
-        "costMilli": 18000000
+        "costMilli": 18000000,
+        "materialsMilli": {
+          "chromium": 4000
+        }
       },
       "carrier": {
-        "costMilli": 16000000
+        "costMilli": 16000000,
+        "materialsMilli": {
+          "chromium": 3000
+        }
       }
     },
     "shipping": {
@@ -204,8 +279,10 @@
       "per1000KmMilli": 250,
       "refreshDays": 7
     },
-    "shippingNote": "Trade by sea (src/sim/shipping.ts). Goods go overland when the buyer's and seller's ground joins up through countries at war with neither; otherwise by sea between their nearest ports, in the buyer's convoys: 2 convoys for each Workshop the deal costs, a quarter more for every 1,000 km of sea. Armies overseas take convoys first; with too few left each deal carries less. Enemy warships on the route sink convoys as on supply routes, and the goods on board are lost. The way is looked at again every refreshDays. FrontWar's own values: oil from the United States to Japan, about 9,000 km, ties up about 7 convoys a Workshop."
+    "shippingNote": "Trade by sea (src/sim/shipping.ts). Goods go overland when the buyer's and seller's ground joins up through countries at war with neither; otherwise by sea between their nearest ports, in the buyer's convoys: 2 convoys for each Workshop the deal costs, a quarter more for every 1,000 km of sea. Armies overseas take convoys first; with too few left each deal carries less. Enemy warships on the route sink convoys as on supply routes, and the goods on board are lost. The way is looked at again every refreshDays. FrontWar's own values: oil from the United States to Japan, about 9,000 km, ties up about 7 convoys a Workshop.",
+    "tonnesPerWorkshopNote": "What one Workshop buys a day follows the rough 1936 value of each material against steel (about 2,000 tonnes): aluminium metal and crude rubber were worth some thirteen times steel a tonne, tungsten ore some fifty times, chromite ore about the same as steel. FrontWar's own rounding."
   },
   "aiArsenalsFromDay": 731,
-  "buildingsNote": "Coastal forts (states with a coast) leave troops landing from the sea more disorganised, per level. Radar makes the owner's aircraft hit harder in air battles over the state, per level (data/rules/air.json). Each refinery level makes yieldsYearly thousand tonnes of oil a year from coal, as the synthetic fuel plants of the 1930s did."
+  "buildingsNote": "Coastal forts (states with a coast) leave troops landing from the sea more disorganised, per level. Radar makes the owner's aircraft hit harder in air battles over the state, per level (data/rules/air.json). Each refinery level makes yieldsYearly thousand tonnes of oil and of synthetic rubber a year from coal, as the hydrogenation and Buna plants of the 1930s did (Germany's first Buna works at Schkopau made some 20,000 tonnes in 1939).",
+  "equipmentNote": "materialsMilli: raw materials each Arsenal on a line of that equipment uses a day, in thousandths of a tonne (kilograms): aircraft need aluminium and rubber, lorries rubber, tanks chromium (armour plate), rubber and tungsten (hard tool steel and armour-piercing shot), guns and anti-tank weapons tungsten. Every material is shared evenly over the lines that use it; a line short of one works at the share of it in store, never below the trade shortage floor. Set so that the 1936 arsenals of a great power use about what it really used for arms and the importers (Germany, Italy, Japan) must buy: Germany's 25 Arsenals on a typical mix use some 70 t of aluminium, 55 t of rubber, 3 t of tungsten ore and 60 t of chromite a day, against its own bauxite worth some 40 t of aluminium and no rubber, tungsten or chromite. FrontWar's own values."
 }

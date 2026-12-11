@@ -6,6 +6,16 @@ import { RULES } from './useGame';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
+/** A raw material's name. */
+const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
+
+/** What a line uses of its own raw materials a day, and how short it runs, for its tooltip. */
+export function lineMaterialsWhy(equipment: string, arsenals: number, materialMilli: number | undefined): string {
+  const per = RULES.equipment[equipment]?.materialsMilli;
+  if (!per) return '';
+  const list = Object.keys(per).sort().map((r) => t('production.materialUse', { tonnes: ((per[r]! * arsenals) / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }), name: resourceName(r).toLowerCase() })).join(', ');
+  return ` ${t('production.materials', { list })}${materialMilli !== undefined ? ` ${t('production.materialShortWhy', { n: Math.round(materialMilli / 10) })}` : ''}`;
+}
 
 /**
  * Production: the Arsenals at the top, then one card per line with the picture of what it makes,
@@ -44,7 +54,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
               cost: number(line.costMilli),
               cap: cap / 10,
               start: RULES.lineEfficiencyStartMilli / 10,
-            })}>
+            }) + lineMaterialsWhy(line.equipment, line.arsenals, line.materialMilli)}>
               <EquipmentPicture id={line.equipment} />
               <div className="line-body">
                 <div className="queue-head">
@@ -83,6 +93,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                     ? <span className={e.shortfall > 0 ? 'bad' : 'muted'} title={t('equipment.note')}>{t('production.lack', { n: whole(e.missing) })}</span>
                     : <span className="good">{t('production.enough')}</span>}
                 </div>
+                {line.materialMilli !== undefined && <div className="bad small" data-testid={`short-${line.equipment}`}>{t('production.materialShort', { n: Math.round(line.materialMilli / 10) })}</div>}
               </div>
             </li>
           );

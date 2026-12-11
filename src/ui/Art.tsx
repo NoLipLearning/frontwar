@@ -8,7 +8,7 @@ const ART = `${import.meta.env.BASE_URL}art/`;
 export const ICONS: Record<string, string> = {
   workshop: 'workshop', arsenal: 'arsenal', shipyard: 'shipyard', infrastructure: 'roads', fort: 'fort',
   coastalFort: 'fort', antiAir: 'anti-air', radar: 'research', airfield: 'airfield', port: 'port', navalBase: 'port', refinery: 'oil',
-  coal: 'coal', oil: 'oil', steel: 'steel', manpower: 'manpower', mandate: 'mandate', research: 'research',
+  coal: 'coal', oil: 'oil', steel: 'steel', aluminium: 'aluminium', chromium: 'chromium', rubber: 'rubber', tungsten: 'tungsten', manpower: 'manpower', mandate: 'mandate', research: 'research',
 };
 
 /** Pictures by equipment ID or ship kind. */
