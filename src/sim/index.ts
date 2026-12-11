@@ -39,7 +39,10 @@ export * from './battlelog';
 export * from './treaties';
 export * from './effects';
 export * from './strategy';
+export * from './experience';
 
 export { setProfiler, type Profiler } from './profile';
 export { setLedger, LEDGER_KEYS, type Ledger } from './ledger';
 export * from './wars';
+export * from './options';
+export * from './replay';

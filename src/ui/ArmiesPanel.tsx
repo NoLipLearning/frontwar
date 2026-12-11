@@ -4,7 +4,7 @@ import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 import { Portrait } from './Portrait';
 
-export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing';
+export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing' | 'fallback';
 
 export const armyName = (army: ArmyState) => t('ops.armyName', { n: ordinal(army.number) });
 export const generalName = (army: ArmyState) => (army.general.name ? army.general.name : t('ops.generalUnnamed', { army: armyName(army) }));
@@ -212,6 +212,32 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
             )}
           </div>
 
+          {ops.fallback && (
+            <>
+              <h2>{t('ops.fallbackTitle')}</h2>
+              <div className="build">
+                {draw === 'fallback' ? (
+                  <>
+                    <button className="active" onClick={onFinishDraw} data-testid="fallback-done">{t('ops.lineDone', { n: draft.length })}</button>
+                    <button onClick={() => onDraw('none')}>{t('ops.cancel')}</button>
+                  </>
+                ) : (
+                  <button title={t('ops.fallbackWhy', { worn: pct(ops.fallback.wornBelowMilli), back: pct(ops.fallback.returnAboveMilli) })} onClick={() => onDraw('fallback')} data-testid="fallback-draw">{t('ops.fallbackDraw')}</button>
+                )}
+                {(army.fallback?.length ?? 0) > 0 && draw !== 'fallback' && (
+                  <button onClick={() => run({ type: 'army.fallback', country: player, army: army.id, provinces: [] }, t('ops.fallbackCleared'))}>{t('ops.fallbackClear')}</button>
+                )}
+              </div>
+              {(army.fallback?.length ?? 0) > 0 && <p className="hint" data-testid="army-fallback">{t('ops.fallbackHas', { n: army.fallback!.length })}</p>}
+            </>
+          )}
+          {army.invasion && (
+            <div className="build">
+              <p className="hint" data-testid="army-invasion">{t('ops.invasion', { place: placeName(army.invasion.target) })}</p>
+              <button onClick={() => run({ type: 'army.invade', country: player, army: army.id, target: 0 }, t('ops.invasionCancelled'))}>{t('ops.invasionCancel')}</button>
+            </div>
+          )}
+
           <h2>{t('ops.offensiveTitle')}</h2>
           <div className="build">
             {draw === 'arrow' ? (
@@ -256,6 +282,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
 }
 
 export function planLabel(state: GameState, army: ArmyState): string {
+  if (army.invasion) return t('ops.planInvasion');
   if (army.plan === 'line') return t('ops.planLine', { n: army.line.length });
   if (army.plan === 'front') {
     const facing = army.enemy ? state.countries[army.enemy]?.name ?? army.enemy : t('ops.allEnemies');

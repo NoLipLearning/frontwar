@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { dateFromHour, formatDate, sortedIds, type GameState } from '../sim';
+import { dateFromHour, formatDate, sortedIds, type Command, type CommandResult, type GameState } from '../sim';
+import { LobbyRules } from './GameRules';
+import { st } from './lang/setup.en';
 import type { NetClient } from '../net/client';
 import { t } from './lang/en';
 import { defaultServerUrl } from './useGame';
@@ -16,10 +18,12 @@ interface Props {
   connect: (url: string, name: string, room?: string, password?: string) => void;
   disconnect: () => void;
   startGame: () => void;
+  /** Gives an order to the game on this machine (the host's choice of rules before the game starts). */
+  issue: (command: Command) => CommandResult;
 }
 
 /** Hosting, joining, the lobby with its country choice, and the players and chat during a game. */
-export function MultiplayerPanel({ head, net, state, connect, disconnect, startGame }: Props) {
+export function MultiplayerPanel({ head, net, state, connect, disconnect, startGame, issue }: Props) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState('');
   const [server, setServer] = useState(() => localStorage.getItem(SERVER_KEY) ?? defaultServerUrl());
@@ -141,6 +145,7 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
       {!net.started && net.status === 'lobby' &&
         (net.isHost ? (
           <>
+            <LobbyRules state={state} country={net.country || countries[0]?.id || ''} issue={issue} host />
             <p className="muted">{t('mp.hostStartHint', { date: formatDate(dateFromHour(state.hour)) })}</p>
             <button className="primary" onClick={startGame} data-testid="mp-start">{t('mp.start')}</button>
           </>
@@ -149,6 +154,15 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
         ))}
 
       {net.started && <p className="muted">{t(net.isHost ? 'mp.speedHost' : 'mp.speedGuest')}</p>}
+      {net.started && net.speed === 0 && net.pause && (
+        <div className="pause-vote" role="status" data-testid="pause-vote" title={st('pause.why')}>
+          <strong>{net.pause.by > 0 ? st('pause.by', { name: net.playerName(net.pause.by) }) : st('pause.nobody')}</strong>{' '}
+          <span>{st('pause.votes', { n: net.pause.votes.length, needed: net.pause.needed })}</span>
+          {net.pause.votes.includes(net.you)
+            ? <span className="muted"> {st('pause.voted')}</span>
+            : <button data-testid="pause-vote-yes" onClick={() => net.setSpeed(Math.max(1, net.speed || 3))}>{st('pause.vote')}</button>}
+        </div>
+      )}
 
       {net.started && (
         <div className="mp-chat">

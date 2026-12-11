@@ -1,4 +1,6 @@
 import { locale } from './lang/language';
+import { useState } from 'react';
+import { st } from './lang/setup.en';
 import {
   LAW_GROUPS,
   agendaOf,
@@ -108,6 +110,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const conditions = agendaOf(state, player).conditions;
   return (
     <div data-testid="politics">
+      <RenameCountry name={country.name} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
       <div className="leader-card">
         <Portrait name={p.headOfGovernment || p.headOfState} />
         <div className="leader-facts">
@@ -215,5 +218,32 @@ export function PoliticsPanel({ state, player, issue }: Props) {
         })}
       </ul>
     </div>
+  );
+}
+
+/** The country's name with a button to give it another (the `country.rename` order). */
+function RenameCountry({ name, onRename }: { name: string; onRename: (name: string) => CommandResult }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
+  if (draft === null) {
+    return (
+      <div className="rename-row">
+        <strong className="rename-name" data-testid="country-name">{name}</strong>
+        <button className="link" title={st('rename.why')} data-testid="rename-open" onClick={() => { setDraft(name); setProblem(''); }}>{st('rename.button')}</button>
+      </div>
+    );
+  }
+  const send = () => {
+    const result = onRename(draft.trim());
+    if (result.ok) setDraft(null);
+    else setProblem(result.reason);
+  };
+  return (
+    <form className="rename-row" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <input autoFocus value={draft} maxLength={60} aria-label={st('rename.label')} data-testid="rename-input" onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setDraft(null); }} />
+      <button className="primary" type="submit" disabled={draft.trim() === '' || draft.trim() === name} data-testid="rename-save">{st('rename.save')}</button>
+      <button type="button" onClick={() => setDraft(null)}>{st('rename.cancel')}</button>
+      {problem && <span className="bad">{problem}</span>}
+    </form>
   );
 }

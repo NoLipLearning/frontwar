@@ -7,6 +7,7 @@
 import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } from './economy';
 import type { EventsState } from './events';
 import type { StrategicPlan } from './strategy';
+import type { GameOptions } from './options';
 import type { TradeDeal } from './trade';
 import type { LendLeaseShipment } from './shipping';
 import type { Landing } from './landings';
@@ -29,6 +30,7 @@ import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup,
 import type { AgendaState } from './agenda';
 import type { CivilWarRecord } from './civilwar';
 import type { ArmyId, ArmyState } from './operations';
+import type { ExperiencePools } from './experience';
 import type { Conflict } from './wars';
 
 /** Fixed-point scale: 1000 means 1.000 */
@@ -56,8 +58,8 @@ export interface CountryState {
   trades?: TradeDeal[];
   /** Lend-lease streams this country is sending. Absent when none. */
   lendLease?: LendLeaseShipment[];
-  /** Ships ordered from the country's shipyards, front first. Absent when none. */
-  shipQueue?: { kind: string; progressMilli: number }[];
+  /** Ships on order, front first. A refit (kind 'refit') names its fleet and carries the work it takes, fixed when ordered. */
+  shipQueue?: { kind: string; progressMilli: number; fleet?: string; costMilli?: number }[];
   /** How well the yards build each kind of ship they have built, in thousandths (TradeRules.yardEfficiency). Absent kind: not built yet. */
   yardEfficiency?: Record<string, number>;
   /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */
@@ -96,6 +98,8 @@ export interface CountryState {
   occupationLaw?: string;
   /** Men standing guard over occupied land, taken from manpower. Absent = none. */
   garrison?: number;
+  /** Army, navy and air experience, in thousandths of a point (experience.ts). Absent = the starting amounts. */
+  experience?: ExperiencePools;
 }
 
 /** A state on the map: who holds it and what has been built there. */
@@ -222,6 +226,8 @@ export interface GameState {
   handicaps?: Record<CountryId, { level: string; modifiers: Partial<Record<string, number>> }>;
   /** The hour the game began, when it did not begin on 1 January 1936. */
   startHour?: number;
+  /** Game rules chosen at set-up that differ from the standard (see options.ts). Absent in a standard game. */
+  options?: GameOptions;
   /** Countries' own Formation designs keyed by ID. Capped per country by the land rules. */
   templates: Record<TemplateId, TemplateState>;
   /** The number given to the last design created. IDs are never reused. */

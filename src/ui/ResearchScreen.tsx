@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { MILLI, allyResearchMilli, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
+import { MILLI, POOLS, allyResearchMilli, checkDoctrineBoost, doctrinePool, poolMilli, type ExperiencePoolRules, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
 import { branchPicture, pictureFile, techPicture, type TechPicture } from './techPictures';
 
@@ -7,6 +7,8 @@ interface Props {
   state: GameState;
   player: string;
   rules: ResearchRules;
+  /** Army, navy and air experience, spent here to hurry doctrines. */
+  pools?: ExperiencePoolRules;
   issue: (command: Command) => CommandResult;
   /** The screen's banner (ScreenHead): name, key and close button. */
   head: ReactNode;
@@ -14,7 +16,7 @@ interface Props {
   flash: (text: string) => void;
 }
 
-const MODEL_FAMILIES = ['infantry_kit', 'support_kit', 'artillery', 'motor_transport', 'light_tank', 'medium_tank', 'heavy_tank', 'fighter', 'close_support', 'bomber', 'naval_bomber', 'transport'];
+const MODEL_FAMILIES = ['infantry_kit', 'support_kit', 'artillery', 'motor_transport', 'light_tank', 'medium_tank', 'heavy_tank', 'fighter', 'heavy_fighter', 'jet_fighter', 'close_support', 'bomber', 'naval_bomber', 'transport'];
 
 /**
  * Lays a branch out as columns, one per line of development: a technology carries on in the
@@ -70,7 +72,7 @@ interface Tip { tech: TechRule; style: CSSProperties }
  * laid out with years across and one line of development per row. Hovering a technology shows
  * everything about it: every bonus and drawback, what it needs, what it leads to and how long it takes.
  */
-export function ResearchScreen({ state, player, rules, issue, head, equipmentName, flash }: Props) {
+export function ResearchScreen({ state, player, rules, pools, issue, head, equipmentName, flash }: Props) {
   const [branch, setBranch] = useState(rules.branches[0]!);
   const [tip, setTip] = useState<Tip | null>(null);
   const country = state.countries[player];
@@ -242,6 +244,11 @@ export function ResearchScreen({ state, player, rules, issue, head, equipmentNam
             {rt('research.slots')}: {research.active.length} / {slots.total}
           </span>
           <span className="muted" title={rt('research.speedWhy', { bonus: (speed - ally) / 10, ally: ally / 10, per: (rules.ally?.perMemberMilli ?? 0) / 10, max: (rules.ally?.maxMilli ?? 0) / 10 })}>{rt('research.speed', { pct: 100 + speed / 10 })}</span>
+          {pools && (
+            <span className="muted" data-testid="research-experience" title={rt('research.xpWhy', { cost: pools.doctrine.cost, share: pools.doctrine.shareMilli / 10, max: pools.max })}>
+              {POOLS.map((pool) => rt(`research.xp.${pool}`, { n: Math.floor(poolMilli(state, pools, player, pool) / MILLI) })).join(' · ')}
+            </span>
+          )}
         </div>
         <div className="research-slots">
           {Array.from({ length: slots.total }, (_, i) => {
@@ -256,6 +263,15 @@ export function ResearchScreen({ state, player, rules, issue, head, equipmentNam
                 <div className="slot-body">
                   <div className="queue-head">
                     <strong>{name(tech.id)}</strong>
+                    {pools && doctrinePool(pools, rules, tech.id) && (() => {
+                      const why = checkDoctrineBoost(state, pools, rules, player, tech.id);
+                      return (
+                        <button disabled={why !== null} data-testid="research-xp-boost" title={why ?? rt('research.boostWhy', { cost: pools.doctrine.cost, pool: rt(`research.xpPool.${doctrinePool(pools, rules, tech.id)}`), share: pools.doctrine.shareMilli / 10 })}
+                          onClick={() => { const r = issue({ type: 'experience.doctrine', country: player, tech: tech.id }); if (!r.ok) flash(r.reason); }}>
+                          {rt('research.boost', { cost: pools.doctrine.cost })}
+                        </button>
+                      );
+                    })()}
                     <button onClick={() => issue({ type: 'research.stop', country: player, tech: tech.id })} title={rt('research.stopWhy')}>{rt('research.stop')}</button>
                   </div>
                   <div className="bar"><div style={{ width: `${pct}%` }} /></div>

@@ -16,6 +16,9 @@ const FAMILY: Record<string, (generation: number) => string> = {
   medium_tank: () => 'medium-tank',
   heavy_tank: () => 'heavy-tank',
   fighter: () => 'fighter',
+  // TODO: heavy_fighter and jet_fighter need their own pictures; they borrow the fighter's until then.
+  heavy_fighter: () => 'fighter',
+  jet_fighter: () => 'fighter',
   close_support: () => 'close-support',
   bomber: () => 'bomber',
   // TODO: these two need their own pictures; they borrow the bomber's until then.
@@ -28,6 +31,7 @@ const BY_ID: Array<[string, TechPicture]> = [
   ['destroyer', eq('destroyer')], ['cruiser', eq('cruiser')], ['battleship', eq('battleship')], ['carrier', eq('carrier')],
   ['submarine', eq('submarine')], ['improved_torpedoes', eq('submarine')], ['fire_control', eq('battleship')], ['anti_submarine', eq('destroyer')],
   ['helicopters', eq('close-support')],
+  ['winter_equipment', eq('infantry-kit-2')], ['night_fighting', eq('infantry-kit-2')], ['armoured_cars', eq('truck')], ['mobile_anti_air', icon('anti-air')],
   ['tank_destroyers', eq('medium-tank')], ['self_propelled_guns', eq('artillery')],
   ['anti_tank', eq('artillery')], ['heavy_anti_tank', eq('artillery')], ['high_velocity', eq('artillery')], ['rocket_artillery', eq('artillery')],
   ['shaped_charge', eq('infantry-kit-3')], ['field_', eq('infantry-kit-2')],

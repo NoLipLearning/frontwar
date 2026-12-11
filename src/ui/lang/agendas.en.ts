@@ -40,7 +40,7 @@ export const agendaEn: Record<string, string> = {
   'agenda.available': 'Only when: {list}',
   'agenda.bypass': 'Skipped with no reward if: {list}',
   'agenda.rewards': 'On completion',
-  'agenda.placeholder': 'For now this happens at once. When diplomacy arrives, the other side will be able to answer.',
+  'agenda.placeholder': 'This happens at once: the other side gets no say.',
   'agenda.or': ' or ',
 
   // Checks
@@ -96,6 +96,8 @@ export const agendaEn: Record<string, string> = {
   'equipment.motor_transport': 'motor vehicles',
   'equipment.light_tank': 'light tanks',
   'equipment.fighter': 'fighters',
+  'equipment.heavy_fighter': 'heavy fighters',
+  'equipment.jet_fighter': 'jet fighters',
   'equipment.close_support': 'close support aircraft',
   'equipment.bomber': 'bombers',
   'equipment.naval_bomber': 'naval bombers',

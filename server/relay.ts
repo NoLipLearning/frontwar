@@ -37,6 +37,10 @@ interface Room {
   speed: number;
   /** Speed to resume at after a pause. */
   lastSpeed: number;
+  /** Who paused the game (0: nobody in particular, as at the start or once that player has left). */
+  pausedBy: number;
+  /** Players who have asked to play on since the pause. */
+  resumeVotes: Set<number>;
   /** Players may simulate until the start of this hour. */
   until: number;
   carry: number;
@@ -132,6 +136,29 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
   const lobby = (room: Room) => {
     const players = [...room.players.values()].map(({ id, name, country, socket }) => ({ id, name, country, connected: socket !== null }));
     broadcast(room, { type: 'lobby', host: room.host, players, started: room.started, speed: room.speed });
+  };
+  /** Votes needed to play on after a pause: more than half of the players at the table. */
+  const votesNeeded = (room: Room) => Math.floor(active(room).length / 2) + 1;
+  const pauseNews = (room: Room) => {
+    if (room.started && room.speed === 0) broadcast(room, { type: 'pause', by: room.pausedBy, votes: [...room.resumeVotes].sort((a, b) => a - b), needed: votesNeeded(room) });
+  };
+  /**
+   * Plays on after a pause when whoever called it asks, or when more than half of the players at
+   * the table do. A pause nobody at the table called (the start of the game, or the caller has
+   * left) is the host's to lift.
+   */
+  const tryResume = (room: Room, by: number): boolean => {
+    if (!room.started || room.speed > 0) return false;
+    const here = new Set(active(room).map((p) => p.id));
+    for (const id of [...room.resumeVotes]) if (!here.has(id)) room.resumeVotes.delete(id);
+    const lifted = here.has(room.pausedBy) ? room.resumeVotes.has(room.pausedBy) : room.resumeVotes.has(room.host);
+    if (room.resumeVotes.size < votesNeeded(room) && !lifted) return false;
+    room.speed = room.lastSpeed;
+    room.pausedBy = 0;
+    room.resumeVotes.clear();
+    room.carry = 0;
+    broadcast(room, { type: 'speed', speed: room.speed, by });
+    return true;
   };
   const humans = (room: Room) => [...new Set(active(room).map((p) => p.country).filter((c) => c !== ''))].sort();
   /** Tells everyone who the computer plays from the current hour. */
@@ -248,7 +275,7 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
         if (room.rules && rules !== room.rules) return refuse('Your game has different rules from the host\'s (another version or a mod). Everyone needs the same game, or it would fall out of step.');
       } else {
         const code = roomCode(rooms);
-        room = { code, players: new Map(), host: 0, started: false, speed: 0, lastSpeed: 3, until: 0, carry: 0, seq: 0, syncing: null, held: [], checks: new Map(), game, rules, password, waiting: [] };
+        room = { code, players: new Map(), host: 0, started: false, speed: 0, lastSpeed: 3, pausedBy: 0, resumeVotes: new Set(), until: 0, carry: 0, seq: 0, syncing: null, held: [], checks: new Map(), game, rules, password, waiting: [] };
         rooms.set(code, room);
       }
       // Someone coming back takes their old place and country: by their secret, or else by name.
@@ -319,17 +346,29 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
         const speed = Math.trunc(message.speed);
         if (speed < 0 || speed >= SPEED_HOURS_PER_SECOND.length) return;
         if (speed === 0) {
-          if (room.speed > 0) room.lastSpeed = room.speed;
+          if (room.speed === 0) return;
+          room.lastSpeed = room.speed;
           room.speed = 0;
-        } else if (player.id === room.host) {
+          room.pausedBy = player.id;
+          room.resumeVotes.clear();
+          room.carry = 0;
+          broadcast(room, { type: 'speed', speed: 0, by: player.id });
+          pauseNews(room);
+          return;
+        }
+        if (room.speed > 0) {
+          // Running: only the host picks the speed.
+          if (player.id !== room.host) return;
           room.speed = speed;
           room.lastSpeed = speed;
-        } else {
-          // Anyone may resume; only the host picks the speed.
-          room.speed = room.lastSpeed;
+          room.carry = 0;
+          broadcast(room, { type: 'speed', speed: room.speed, by: player.id });
+          return;
         }
-        room.carry = 0;
-        broadcast(room, { type: 'speed', speed: room.speed, by: player.id });
+        // Paused: this is a vote to play on. The host's vote also names the speed.
+        if (player.id === room.host) room.lastSpeed = speed;
+        room.resumeVotes.add(player.id);
+        if (!tryResume(room, player.id)) pauseNews(room);
         return;
       }
       case 'command': {
@@ -357,6 +396,7 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
           send(target, { type: 'begin', snapshot: message.snapshot });
           send(target, { type: 'go', until: room.until });
           send(target, { type: 'speed', speed: room.speed, by: room.host });
+          if (room.speed === 0) send(target, { type: 'pause', by: room.pausedBy, votes: [...room.resumeVotes].sort((a, b) => a - b), needed: votesNeeded(room) });
         }
         if (room.syncing.size > 0) {
           send(player, { type: 'snapshotWanted', to: [...room.syncing] });
@@ -410,6 +450,8 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
       }
       const wasHost = room.host === player.id;
       chooseHost(room);
+      // One fewer at the table can settle a vote to play on.
+      if (room.started && room.speed === 0 && room.resumeVotes.size > 0 && !tryResume(room, room.host)) pauseNews(room);
       // A player who leaves hands their country to the computer until they come back.
       // During a snapshot this waits until the snapshot is delivered, so nobody misses it.
       if (!room.syncing) control(room);

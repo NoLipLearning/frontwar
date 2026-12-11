@@ -6,11 +6,37 @@
   "maxAirfieldLevel": 10,
   "reinforceDailyMilli": 20,
   "deployDays": 7,
+  "rebase": {
+    "baseHours": 24,
+    "kmPerDay": 1500
+  },
+  "rebaseNote": "Moving a wing to another airfield (command wing.rebase) takes baseHours (24: servicing, ground crews and stores) plus the flight, 24 hours for every 1,500 km between the two states' centres (kmPerDay), rounded up. Until it has landed the wing can fly no mission and only rests, like a wing still deploying. Across a country of 1,000 km it is two days; from Britain to Egypt about four. FrontWar's own values.",
   "planes": {
     "fighter": {
       "airAttack": 10,
       "support": 0,
       "rangeKm": 600,
+      "missions": [
+        "superiority",
+        "interception"
+      ]
+    },
+    "heavy_fighter": {
+      "airAttack": 7,
+      "support": 3,
+      "rangeKm": 1200,
+      "naval": 2,
+      "missions": [
+        "superiority",
+        "interception",
+        "support",
+        "navalStrike"
+      ]
+    },
+    "jet_fighter": {
+      "airAttack": 22,
+      "support": 1,
+      "rangeKm": 500,
       "missions": [
         "superiority",
         "interception"
@@ -64,12 +90,13 @@
   "missionsNote": "Superiority: fight for the sky over a state. Interception (fighters): rise only against enemy raiders (bombing, port and naval strikes) over a state, with interceptAttackMilli more air attack; they take no part over land battles. Support: help the army below. Bombing: put industry and shipyards out of work. Port strike: hit enemy ships lying at a naval base in the target state. Naval strike: hit enemy fleets at sea in the waters off the target state's coast. naval is strike points per plane against ships (data/rules/navy.json airStrike turns them into damage). Air supply (transports): carry supplies to your own formations in a state. airLiftMilli is thousandths of a standard formation's need per plane: a full wing of 100 flies 4,000 (supplies for four formations), counted on top of what roads and ports carry and never more than the formations lack. The enemy's share of the air attack over the state cuts it down like ground support, so transports need escorts or a quiet sky. Land-based naval bombers (torpedo and anti-ship aircraft) fly only against ships: their naval strike points are more than twice a bomber's (14 against 4 per plane) and they give little support to the army.",
   "raids": {
     "interceptAttackMilli": 500,
+    "radarInterceptPerLevelMilli": 100,
     "antiAirPlanesPerLevel": 1,
     "antiAirLossPer10000": 15,
     "antiAirCutPerLevelMilli": 60,
     "maxAntiAirCutMilli": 450
   },
-  "raidsNote": "Against raids (bombing, port and naval strikes). Interceptors hit raiders half as hard again. Each level of anti-air in a state gives every raiding aircraft over it 15 chances in 10,000 a day of being shot down (antiAirLossPer10000: level 5 guns bring down about three quarters of one percent of the raiders a day) and spoils 6% of the bombing, up to 45% at level 8 and above. Escorts are your own fighters flying superiority over the same state: they win back the share of the sky that defending fighters take, which is what lets bombs through. FrontWar's own values.",
+  "raidsNote": "Against raids (bombing, port and naval strikes). Interceptors hit raiders half as hard again, and each level of radar in the state they defend gives them a further 10% (radarInterceptPerLevelMilli 100: warning of the raid lets them rise in time and meet it, the Chain Home effect of 1940; level 5 radar makes interceptors twice as hard hitting against raiders as fighters on patrol). Each level of anti-air in a state gives every raiding aircraft over it 15 chances in 10,000 a day of being shot down (antiAirLossPer10000: level 5 guns bring down about three quarters of one percent of the raiders a day) and spoils 6% of the bombing, up to 45% at level 8 and above. Escorts are your own fighters flying superiority over the same state: they win back the share of the sky that defending fighters take, which is what lets bombs through. FrontWar's own values.",
   "bombing": {
     "damageMilliPer1000Points": 10,
     "maxDamageMilli": 600,
@@ -131,6 +158,7 @@
     "supportMilliPer1000Points": 100,
     "maxSupportMilli": 250
   },
+  "planeNote": "Heavy fighters (twin-engined long-range fighters such as the Bf 110, Potez 63, Beaufighter, P-38 and Ki-45) hit weaker than single-engined fighters (7 against 10) but fly twice as far (1,200 km), give the army some support (3), can intercept raiders and can strike ships a little (2 points a plane). Jet fighters (from 1945) are a type of their own: more than twice a piston fighter's air attack (22) but a short range (500 km) for their thirsty engines; they fly only for superiority and interception. FrontWar's own values.",
   "rangeNote": "Range is measured from the middle of the wing's home state to the middle of the target state. Fighters of 1936 could fight about 300 km from their field and back; 600 km here allows for the size of states.",
   "combatNote": "Each day, wings of countries at war over the same state fight. A side loses 1 aircraft for every 1,000 points of enemy air attack (aircraft times the type's air attack), at least 1 and never more than 2% of its aircraft in that battle in a day (maxDailyLossMilli): only so many aircraft meet the enemy in a day, so an outnumbered air force is worn down over months and not wiped out in a week. Two equal fighter forces each lose about 1% a day, which is what the hardest air campaigns of the period cost (the summer of 1940 over England cost the attacker about 0.7% of his force a day). Every aircraft lost costs its country 2 men from manpower (pilot and crew). Accidents: every aircraft out on a mission (not resting) has a 3 in 10,000 chance a day of being lost to engine failure, a bad landing or weather, at war or at peace: a wing of 100 flying all year loses about 11. Each level of anti-air in a state gives every enemy aircraft flying over it in support of land battles or for air superiority 10 chances in 10,000 a day of being shot down (antiAirLossPer10000: level 5 guns bring down half a percent of them a day; the flat antiAirPlanesPerLevel is only used when that is absent) (anti-air also cuts the support those wings give, see land.json combat.antiAirPerLevelMilli). A new wing, formed from a full wingSize of aircraft in store at one of the country's airfields (command wing.form), takes deployDays (7) to deploy before it can fly a mission. Ground support adds 10% to a side's strength in land battles in that state for every 1,000 support points, up to 25%, cut down by the enemy's share of air attack over the state.",
   "atomic": {
