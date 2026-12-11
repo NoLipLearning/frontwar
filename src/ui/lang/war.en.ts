@@ -67,7 +67,7 @@ export const warText: Record<string, string> = {
   'landing.plan': 'Plan a landing',
   'landing.planWhy': 'Then click an enemy province on the coast. Every formation of this army standing in a port you hold prepares to land there. Each needs {convoys} free convoys and {days} days.',
   'landing.hint': 'Click an enemy province on the coast for the landing. Esc cancels.',
-  'landing.planned': '{n} formations are preparing to land',
+  'landing.planned': 'Landing plan made: {n} formations gather in port and will land together',
   'landing.none': 'No formation could be sent: {why}',
   'occupation.title': 'Occupied land',
   'occupation.none': 'You occupy no foreign land.',

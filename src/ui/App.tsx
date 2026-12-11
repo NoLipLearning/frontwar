@@ -399,7 +399,7 @@ export function App() {
   const army = game.state.armies[armyId]?.owner === player ? game.state.armies[armyId] : undefined;
   const startDraw = (next: DrawMode) => {
     setDraw(next);
-    setDraft(next === 'sector' && army ? [...army.sector] : next === 'line' && army ? [...army.line] : []);
+    setDraft(next === 'sector' && army ? [...army.sector] : next === 'line' && army ? [...army.line] : next === 'fallback' && army ? [...(army.fallback ?? [])] : []);
   };
   const finishDraw = () => {
     if (army && draw === 'sector') {
@@ -408,6 +408,9 @@ export function App() {
     } else if (army && draw === 'line') {
       const r = game.issue({ type: 'army.line', country: player, army: army.id, provinces: draft as number[] });
       flash(r.ok ? t('ops.frontSet') : r.reason);
+    } else if (army && draw === 'fallback') {
+      const r = game.issue({ type: 'army.fallback', country: player, army: army.id, provinces: draft as number[] });
+      flash(r.ok ? t('ops.fallbackSet') : r.reason);
     }
     setDraw('none');
   };
@@ -415,17 +418,12 @@ export function App() {
   const pick = (id: number) => {
     if (draw !== 'none' && army && game.land && id > 0) {
       if (draw === 'sector') toggle(game.land.state[id]!);
-      else if (draw === 'line') toggle(id);
+      else if (draw === 'line' || draw === 'fallback') toggle(id);
       else if (draw === 'landing') {
-        // Every formation of the army that can sail prepares to land at the province clicked.
-        let sent = 0, why = '';
-        for (const u of army.units) {
-          const r = game.issue({ type: 'unit.land', country: player, unit: u, target: id, by: 'sea' });
-          if (r.ok) sent++;
-          else why ||= r.reason;
-        }
-        sound.play(sent > 0 ? 'order' : 'error');
-        flash(sent > 0 ? wt('landing.planned', { n: sent }) : wt('landing.none', { why }));
+        // The army's landing plan: its formations gather in the nearest port and sail together for the coast clicked.
+        const r = game.issue({ type: 'army.invade', country: player, army: army.id, target: id });
+        sound.play(r.ok ? 'order' : 'error');
+        flash(r.ok ? wt('landing.planned', { n: army.units.length }) : wt('landing.none', { why: r.reason }));
         setDraw('none');
       } else {
         const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
@@ -462,6 +460,8 @@ export function App() {
       const from = !hops ? [] : picture.spearhead.length > 0 ? picture.spearhead : [...picture.front].sort((x, y) => far(x) - far(y) || x - y).slice(0, 3);
       mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId, executing: a.executing });
     }
+    if (draw === 'fallback') marks = draft as number[];
+    else if (army?.fallback && draw === 'none') marks = [...army.fallback];
     if (draw === 'sector') marks = (draft as string[]).map((s) => land.provincesOfState[s]?.[0] ?? 0).filter((p) => p > 0);
   }
   // Landings being prepared, as arrows from where the troops wait to where they will land.
@@ -1028,13 +1028,14 @@ export function App() {
           state={game.state}
           player={player}
           rules={RESEARCH_RULES}
+          pools={game.land?.rules.experiencePools}
           issue={game.issue}
           onClose={() => setResearchOpen(false)}
           equipmentName={(id) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id)}
           flash={flash}
         />
       )}
-      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : 'ops.drawArrowHint')}</div>}
+      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : draw === 'fallback' ? 'ops.drawFallbackHint' : 'ops.drawArrowHint')}</div>}
       {ledgerOpen && (
         <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} onClose={() => setLedgerOpen(false)}
           onPick={(id) => { setLedgerOpen(false); showPlace(game.state.countries[id]?.capital ?? 0); }} />
