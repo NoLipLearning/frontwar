@@ -308,7 +308,10 @@ export function createInitialState(options: NewGameOptions): GameState {
 
 /** IDs of a record in stable, sorted order. Use this for every loop over game objects. */
 export function sortedIds<T>(record: Record<string, T>): string[] {
-  return Object.keys(record).sort();
+  const keys = Object.keys(record);
+  // Records usually keep their keys in order already (IDs are given out counting up): check before sorting.
+  for (let i = 1; i < keys.length; i++) if (keys[i - 1]! > keys[i]!) return keys.sort();
+  return keys;
 }
 
 /** Whether a state is held in full by an enemy of its owner (and not merely unsettled land its owner took at a peace). */

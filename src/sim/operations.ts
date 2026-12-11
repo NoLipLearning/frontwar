@@ -325,6 +325,22 @@ export function contactsOf(land: LandData, held: CountryId[], country: CountryId
   return out;
 }
 
+/** `contactsOf` for several countries in one pass over the map, in the same order. */
+function contactsOfMany(land: LandData, held: CountryId[], countries: ReadonlySet<CountryId>): Map<CountryId, Contact[]> {
+  const out = new Map<CountryId, Contact[]>();
+  for (const c of countries) out.set(c, []);
+  for (let p = 1; p < held.length; p++) {
+    const country = held[p]!;
+    const list = out.get(country);
+    if (!list) continue;
+    for (const n of land.neighbours[p]!) {
+      const h = held[n]!;
+      if (h !== '' && h !== country) list.push({ own: p, foe: n, enemy: h });
+    }
+  }
+  return out;
+}
+
 /** The part of a country's contacts that makes up an army's front. */
 export function frontContacts(state: GameState, land: LandData, army: ArmyState, contacts: readonly Contact[]): Contact[] {
   const sector = army.sector.length > 0 ? new Set(army.sector) : null;
@@ -410,7 +426,7 @@ export function reachOf(state: GameState, land: LandData, army: ArmyState, held:
 }
 
 /** `reach`, when given, leaves out parts of the line the army cannot get to. */
-export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: Map<ProvinceId, number>): OperationPicture {
+export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: ProvinceCounts): OperationPicture {
   const rules = land.rules.operations;
   const picture: OperationPicture = { army: army.id, front: [], contacts: [], spearhead: [], wanted: [] };
   if (army.plan === 'front') {
@@ -458,6 +474,9 @@ export function operationPicture(state: GameState, land: LandData, army: ArmySta
   return picture;
 }
 
+/** Counts by province: a `Map` or anything that answers `get` the same way. */
+export interface ProvinceCounts { get(province: ProvinceId): number | undefined }
+
 /** Formations of every other country, by the province they stand in. */
 export function foreignUnitsAt(state: GameState, country: CountryId): Map<ProvinceId, number> {
   const count = new Map<ProvinceId, number>();
@@ -473,7 +492,7 @@ export function foreignUnitsAt(state: GameState, country: CountryId): Map<Provin
  * province, less the country's own. Gives the same counts, without looping over every formation
  * once per country.
  */
-function foreignCounter(state: GameState): (country: CountryId) => Map<ProvinceId, number> {
+function foreignCounter(state: GameState): (country: CountryId) => ProvinceCounts {
   const all = new Map<ProvinceId, number>();
   const own = new Map<CountryId, Map<ProvinceId, number>>();
   for (const id in state.units) {
@@ -485,12 +504,7 @@ function foreignCounter(state: GameState): (country: CountryId) => Map<ProvinceI
   }
   return (country) => {
     const mine = own.get(country);
-    const count = new Map<ProvinceId, number>();
-    for (const [p, n] of all) {
-      const rest = n - (mine?.get(p) ?? 0);
-      if (rest > 0) count.set(p, rest);
-    }
-    return count;
+    return { get: (p) => { const n = all.get(p); return n === undefined ? undefined : n - (mine?.get(p) ?? 0); } };
   };
 }
 
@@ -552,13 +566,22 @@ export function runOperations(state: GameState, land: LandData): void {
   }
   // Worked out once for the round: formations do not change province or army while orders are given.
   let armies: Map<UnitId, ArmyState> | undefined;
-  const foreignByOwner = new Map<CountryId, Map<ProvinceId, number>>();
-  let foreignOf: ((country: CountryId) => Map<ProvinceId, number>) | undefined;
+  const foreignByOwner = new Map<CountryId, ProvinceCounts>();
+  let foreignOf: ((country: CountryId) => ProvinceCounts) | undefined;
   for (const id of ids) {
     const army = state.armies[id]!;
     if (army.plan === 'none' || army.units.length === 0) continue;
     let contacts = contactsByCountry.get(army.owner);
-    if (!contacts) { contacts = contactsOf(land, held, army.owner); contactsByCountry.set(army.owner, contacts); }
+    if (!contacts) {
+      // Every planning country's contacts at once, in one pass over the map.
+      const owners = new Set<CountryId>();
+      for (const other of ids) {
+        const a = state.armies[other]!;
+        if (a.plan !== 'none' && a.units.length > 0 && !contactsByCountry.has(a.owner)) owners.add(a.owner);
+      }
+      for (const [c, list] of contactsOfMany(land, held, owners)) contactsByCountry.set(c, list);
+      contacts = contactsByCountry.get(army.owner)!;
+    }
     // The objective taken: the offensive is over and the army holds where it stands.
     if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
     // The sector follows the army into enemy states it takes.

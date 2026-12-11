@@ -562,8 +562,12 @@ interface SupplyIndex {
   lostProvinces: Map<CountryId, Map<number, number>>;
   /** Who holds each province, by province number ('' for none), as `controllerOf` gives it. */
   held: CountryId[];
-  /** Every formation in ID order, worked out when first wanted. */
-  unitIds(): string[];
+  /** One country's formations in ID order, worked out when first wanted. */
+  unitIdsOf(country: CountryId): readonly string[];
+  /** For each province, a number shared by every province joined to it through ground of the same holder: the stretches of ground each country holds. */
+  stretches(): Int32Array;
+  /** The ports one country holds, in province order. */
+  portsHeldBy(country: CountryId): readonly ProvinceId[];
 }
 
 function supplyIndex(state: GameState, land: LandData): SupplyIndex {
@@ -590,8 +594,36 @@ function supplyIndex(state: GameState, land: LandData): SupplyIndex {
     if (!lost) lostProvinces.set(owner, (lost = new Map()));
     lost.set(i, (lost.get(i) ?? 0) + 1);
   }
-  let ids: string[] | undefined;
-  return { ownedStates, heldStates, lostProvinces, held: holdersOf(state, land), unitIds: () => (ids ??= Object.keys(state.units).sort()) };
+  let byOwner: Map<CountryId, string[]> | undefined;
+  let comp: Int32Array | undefined;
+  const held = holdersOf(state, land);
+  const unitIdsOf = (country: CountryId): readonly string[] => {
+    if (!byOwner) {
+      byOwner = new Map();
+      for (const id of sortedIds(state.units)) {
+        const owner = state.units[id]!.owner;
+        const list = byOwner.get(owner);
+        if (list) list.push(id);
+        else byOwner.set(owner, [id]);
+      }
+    }
+    return byOwner.get(country) ?? [];
+  };
+  const stretches = (): Int32Array => (comp ??= stretchesOf(land, held));
+  let ports: Map<CountryId, ProvinceId[]> | undefined;
+  const portsHeldBy = (country: CountryId): readonly ProvinceId[] => {
+    if (!ports) {
+      ports = new Map();
+      for (const p of state.ports) {
+        const who = held[p] ?? '';
+        const list = ports.get(who);
+        if (list) list.push(p);
+        else ports.set(who, [p]);
+      }
+    }
+    return ports.get(country) ?? [];
+  };
+  return { ownedStates, heldStates, lostProvinces, held, unitIdsOf, stretches, portsHeldBy };
 }
 
 /** Each province's state as a number into a list of the map's state IDs: fixed facts about the map, kept per map. */
@@ -630,6 +662,43 @@ export function holdersOf(state: GameState, land: LandData): CountryId[] {
     if (p >= 1 && p < n) out[p] = state.control[p]!;
   }
   return out;
+}
+
+/**
+ * The last answer of `stretchesOf` for each map, with the holders it was worked out from. A memo,
+ * not game state: it is only used when every province has the same holder as before, so the answer
+ * is the one the search would give again, on every machine.
+ */
+const stretchMemo = new WeakMap<LandData, { held: CountryId[]; comp: Int32Array }>();
+
+/**
+ * For each province, a number shared by every province joined to it through ground of the same
+ * holder. Ground changes hands a few times a day at most, so the last answer is usually still good.
+ * Callers must not change the array.
+ */
+function stretchesOf(land: LandData, held: readonly CountryId[]): Int32Array {
+  const last = stretchMemo.get(land);
+  if (last && last.held.length === held.length) {
+    let same = true;
+    for (let p = 0; p < held.length; p++) if (last.held[p] !== held[p]) { same = false; break; }
+    if (same) return last.comp;
+  }
+  const n = land.neighbours.length;
+  const comp = new Int32Array(n);
+  let next = 0;
+  const queue: ProvinceId[] = [];
+  for (let p = 1; p < n; p++) {
+    if (comp[p] !== 0) continue;
+    const id = ++next, who = held[p]!;
+    comp[p] = id;
+    queue.push(p);
+    while (queue.length > 0) {
+      const at = queue.pop()!;
+      for (const q of land.neighbours[at]!) if (comp[q] === 0 && q !== 0 && held[q] === who) { comp[q] = id; queue.push(q); }
+    }
+  }
+  stretchMemo.set(land, { held: [...held], comp });
+  return comp;
 }
 
 /** Marks with `mark` every open state that can be reached overland from `from`. */
@@ -743,17 +812,22 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
   // A general with a head for logistics feeds his army on less.
   const cuts = logisticsCuts(state, land.rules.operations);
   let portsOf: Map<string, ProvinceId[]> | undefined;
+  // Lines by country and state, so finding a formation's line needs no key built.
+  const linesOf = new Map<CountryId, Map<string, SupplyLine>>();
   for (const id in state.units) {
     const unit = state.units[id]!;
     // Each country's supply is worked out apart from the others', so a caller may ask for a few only.
     if (only && !only.has(unit.owner)) continue;
     const stateId = land.state[unit.province]!;
-    const key = supplyKey(unit.owner, stateId);
-    let line = table.get(key);
+    let mine = linesOf.get(unit.owner);
+    if (!mine) linesOf.set(unit.owner, (mine = new Map()));
+    let line = mine.get(stateId);
     if (!line) {
+      const key = supplyKey(unit.owner, stateId);
       const region = state.states[stateId];
       line = { state: stateId, country: unit.owner, infrastructure: region?.infrastructure ?? 0, foreign: region?.owner !== unit.owner, capacityMilli: supplyCapacityMilli(state, land, unit.owner, stateId, (portsOf ??= portsByState(state, land))), demandMilli: 0, formations: 0, supplyMilli: MILLI, link: 'land', linkMilli: MILLI, route: [], homePort: 0, farPort: 0, convoys: 0 };
       table.set(key, line);
+      mine.set(stateId, line);
       const list = byCountry.get(unit.owner);
       if (list) list.push(line);
       else byCountry.set(unit.owner, [line]);
@@ -813,49 +887,47 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
   if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return;
   const capital = state.countries[country]?.capital ?? 0;
   if (capital === 0 || held[capital] !== country) return;
-  const count = land.neighbours.length;
-  const reached = new Uint8Array(count);
-  const queue: ProvinceId[] = [capital];
-  reached[capital] = 1;
+  // Ground joined to the capital through provinces the country holds: whole stretches of its
+  // ground (worked out once for every country), those holding the capital or a way in by sea.
+  const comp = index.stretches();
+  const joined = new Set<number>([comp[capital]!]);
   if ((state.countries[country]?.convoys ?? 0) > 0 && land.navy) {
-    for (const p of state.ports) if (!reached[p] && held[p] === country) { reached[p] = 1; queue.push(p); }
+    for (const p of index.portsHeldBy(country)) joined.add(comp[p]!);
     // Where supplies are landed over the beach, every stretch of coast the country holds in that state is a way in.
     for (const line of lines) {
       if (line.link !== 'sea' || line.farPort !== 0) continue;
-      for (const p of land.provincesOfState[line.state] ?? []) if (!reached[p] && land.seaOf[p]! > 0 && held[p] === country) { reached[p] = 1; queue.push(p); }
+      for (const p of land.provincesOfState[line.state] ?? []) if (land.seaOf[p]! > 0 && held[p] === country) joined.add(comp[p]!);
     }
   }
-  while (queue.length > 0) {
-    const at = queue.pop()!;
-    for (const n of land.neighbours[at]!) {
-      if (!reached[n] && held[n] === country) { reached[n] = 1; queue.push(n); }
-    }
-  }
+  const isJoined = (p: ProvinceId) => held[p] === country && joined.has(comp[p]!);
   const linked = new Set(lines.filter((l) => l.link !== 'none').map((l) => l.state));
   // A pocket needs an enemy: ground cut off from the capital by water alone (an island of the
   // country's own with no port, say) is fed by small craft like the rest of its state.
   // 2 = this stretch of ground touches nothing an enemy holds, 3 = it does, 4 = it does but has a coast to land supplies on.
   const bySea = (state.countries[country]?.convoys ?? 0) > 0 && !!land.navy;
+  // Stretches cut off from the capital, marked as they are found.
+  const marks = new Map<ProvinceId, number>();
   const cutOff = (from: ProvinceId): number => {
-    if (reached[from]! >= 2) return reached[from]!;
+    const known = marks.get(from);
+    if (known !== undefined) return known;
     const patch: ProvinceId[] = [from];
-    reached[from] = 2;
+    marks.set(from, 2);
     let touched = false, coast = false;
     for (let i = 0; i < patch.length; i++) {
       if (land.seaOf[patch[i]!]! > 0) coast = true;
       for (const n of land.neighbours[patch[i]!]!) {
         const holder = held[n]!;
-        if (holder === country) { if (!reached[n]) { reached[n] = 2; patch.push(n); } }
+        if (holder === country) { if (!marks.has(n) && !joined.has(comp[n]!)) { marks.set(n, 2); patch.push(n); } }
         else if (holder !== undefined && holder !== '' && atWar(state, country, holder)) touched = true;
       }
     }
     const mark = !touched ? 2 : coast && bySea ? 4 : 3;
-    if (mark !== 2) for (const p of patch) reached[p] = mark;
+    if (mark !== 2) for (const p of patch) marks.set(p, mark);
     return mark;
   };
-  for (const id of index.unitIds()) {
+  for (const id of index.unitIdsOf(country)) {
     const unit = state.units[id]!;
-    if (unit.owner !== country || reached[unit.province] === 1 || !linked.has(land.state[unit.province]!)) continue;
+    if (unit.owner !== country || isJoined(unit.province) || !linked.has(land.state[unit.province]!)) continue;
     const mark = cutOff(unit.province);
     if (mark === 2) continue;
     const stateId = land.state[unit.province]!;
@@ -1020,7 +1092,7 @@ export interface Battle {
 /** Formations standing in each province that holds any. Built only when a war is on. */
 function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
   const map = new Map<ProvinceId, UnitState[]>();
-  for (const id of Object.keys(state.units).sort()) {
+  for (const id of sortedIds(state.units)) {
     const unit = state.units[id]!;
     const list = map.get(unit.province);
     if (list) list.push(unit);
