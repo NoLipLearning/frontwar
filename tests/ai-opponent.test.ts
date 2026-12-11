@@ -10,6 +10,11 @@ import {
   findPath,
   newFleet,
   planFleetOrders,
+  planEconomyOrders,
+  planLandingOrders,
+  arsenalTotals,
+  formationRule,
+  productionTargets,
   musterPoint,
   planGuardOrders,
   planRearOrders,
@@ -198,6 +203,79 @@ describe('the computer clears raiders behind its lines', () => {
       // Never into the enemy: to German ground next to it, or the capital.
       expect(to).not.toBe(near);
       expect(to === berlin || land.neighbours[to]!.includes(near)).toBe(true);
+    }
+  });
+});
+
+describe('the computer keeps blockers out of its armies', () => {
+  it('takes formations sent to block the way to the capital out of their army, and leaves them out while the enemy is near', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'diplomacy.declareWar', country: 'LUX', target: 'DEU' });
+    // Every German formation goes into an army first.
+    for (const c of planOperations(state, land, 'DEU')) session.issue(c);
+    const inArmy = () => new Set(Object.values(state.armies).filter((a) => a.owner === 'DEU').flatMap((a) => a.units));
+    expect(inArmy().size).toBeGreaterThan(0);
+    const german = Object.values(state.units).find((u) => u.owner === 'DEU')!;
+    const near = land.neighbours[berlin]!.find((p) => state.states[land.state[p]!]!.owner === 'DEU' && land.neighbours[p]!.some((n) => n !== berlin && state.states[land.state[n]!]!.owner === 'DEU' && !land.neighbours[berlin]!.includes(n)))!;
+    const raidAt = land.neighbours[near]!.find((n) => n !== berlin && state.states[land.state[n]!]!.owner === 'DEU' && !land.neighbours[berlin]!.includes(n))!;
+    for (let i = 0; i < 3; i++) state.units[`RAID${i}`] = { ...german, id: `RAID${i}`, owner: 'LUX', province: raidAt, path: [] };
+    state.control[raidAt] = 'LUX';
+    const orders = planRearOrders(state, land, 'DEU');
+    const sent = orders.filter((o) => o.type === 'unit.move').map((o) => (o as { unit: string }).unit);
+    const released = orders.filter((o) => o.type === 'army.release').flatMap((o) => (o as { units: string[] }).units);
+    expect(released.length).toBeGreaterThan(0);
+    for (const id of released) expect(inArmy().has(id)).toBe(true);
+    for (const o of orders) session.issue(o);
+    for (const id of [...sent, ...released]) expect(inArmy().has(id)).toBe(false);
+    // The next day's army plan does not take them back while the enemy stands there.
+    const next = planOperations(state, land, 'DEU', aiRound(state, land));
+    const taken = next.filter((c) => c.type === 'army.assign' || c.type === 'army.create').flatMap((c) => (c as { units: string[] }).units);
+    for (const id of [...sent, ...released]) expect(taken).not.toContain(id);
+  });
+});
+
+describe('the computer\'s industry', () => {
+  it('moves Arsenals to the equipment its divisions lack when the strategy\'s share gives it too few', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
+    const japan = state.countries.JPN!;
+    const total = arsenalTotals(state).JPN!;
+    const plan = { strategy: STRATEGIES.JPN ?? strategy, posture: 'war' as const };
+    const allowed = (id: string) => !!rules.equipment[id] && !rules.equipment[id]!.requires;
+    const targets = productionTargets(plan.strategy, plan.posture, total, allowed);
+    japan.production = Object.keys(targets).sort().filter((k) => targets[k]! > 0).map((equipment) => ({ ...japan.production[0]!, equipment, arsenals: targets[equipment]! }));
+    const needs = formationRule(state, land, 'infantry')!.equipment;
+    japan.stockpile = { ...japan.stockpile, infantry_kit: 20 * needs.infantry_kit!, artillery: 20 * needs.artillery!, support_kit: 0 };
+    // Its lines match the share, and yet it would never train a division: support equipment is the bottleneck.
+    const orders = planEconomyOrders(state, 'JPN', undefined, rules, needs, plan);
+    const support = japan.production.findIndex((l) => l.equipment === 'support_kit');
+    const raised = orders.some((o) => (o.type === 'production.setArsenals' && o.index === support && o.arsenals > japan.production[support]!.arsenals) || (o.type === 'production.addLine' && o.equipment === 'support_kit'));
+    expect(raised).toBe(true);
+    // With the stores in balance, it keeps the strategy's share.
+    japan.stockpile = { ...japan.stockpile, infantry_kit: 2 * needs.infantry_kit!, artillery: 2 * needs.artillery!, support_kit: 2 * needs.support_kit! };
+    expect(planEconomyOrders(state, 'JPN', undefined, rules, needs, plan)).toEqual([]);
+  });
+});
+
+describe('the computer lands from the sea', () => {
+  it('lands on empty enemy coast beside ports the enemy guards', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units, ports: scenario.ports, fleets: scenario.fleets, navalBases: scenario.navalBases });
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'diplomacy.declareWar', country: 'JPN', target: 'CHN' });
+    // A Japanese division waits in a home port with no way to China overland.
+    const home = state.ports.find((p) => land.state[p] === 'JPN-001')!;
+    const waiting = Object.values(state.units).find((u) => u.owner === 'JPN' && land.state[u.province] === 'JPN-001')!;
+    waiting.province = home;
+    // China stands a formation in every port it has.
+    const chinese = Object.values(state.units).find((u) => u.owner === 'CHN')!;
+    for (const p of state.ports) if (state.states[land.state[p]!]?.owner === 'CHN') state.units[`G${p}`] = { ...chinese, id: `G${p}`, province: p, path: [] };
+    const orders = planLandingOrders(state, land, 'JPN', undefined, strategy);
+    const landings = orders.filter((o) => o.type === 'unit.land') as Array<{ target: number }>;
+    expect(landings.length).toBeGreaterThan(0);
+    for (const l of landings) {
+      expect(state.ports.includes(l.target)).toBe(false);
+      expect(state.states[land.state[l.target]!]!.owner).toBe('CHN');
+      expect(land.seaOf[l.target]).not.toBe(0);
     }
   });
 });
