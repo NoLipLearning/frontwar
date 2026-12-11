@@ -7,6 +7,7 @@ import {
   createInitialState,
   currentBattles,
   fingerprint,
+  openWar,
   planEconomyOrders,
   supplyDemandMilli,
   supplyKey,
@@ -104,9 +105,21 @@ describe('supply', () => {
 
   it('wears down formations left with under half their supply', () => {
     const province = provinceOf('DEU', 'plains');
-    const { session, units } = setup(many(60, 'DEU', province));
+    const { session, state, units } = setup(many(60, 'DEU', province));
+    // At peace an army crowded together is short of supply but does not waste away.
+    session.advance(24 * 5);
+    expect(units[0]!.strengthMilli).toBe(MILLI);
+    openWar(state, 'DEU', 'JPN');
     session.advance(24 * 5);
     expect(units[0]!.strengthMilli).toBe(MILLI - 5 * supply.attritionDailyMilli);
+  });
+
+  it('never wears a formation down below the floor from hunger alone', () => {
+    const { session, state, units } = setup(many(60, 'DEU', provinceOf('DEU', 'plains')));
+    openWar(state, 'DEU', 'JPN');
+    for (const u of units) u.strengthMilli = supply.attritionFloorMilli! + 15;
+    session.advance(24 * 5);
+    expect(units[0]!.strengthMilli).toBe(supply.attritionFloorMilli);
   });
 });
 

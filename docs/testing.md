@@ -76,7 +76,9 @@ What the columns mean:
 
 **Sense checks** are not balance targets. Each says which way a rule must push: a river never
 helps the attacker, veterans never fight worse than recruits. Add one with `"harderThan"`,
-`"easierThan"` or `"expect": { "winner": ... }` in the battles file.
+`"easierThan"`, `"expect": { "winner": ... }` or `"expect": { "contested": true }` (either side
+must win between 15% and 85% of the fights: a near-even battle should be decided by the dice)
+in the battles file.
 
 ## Metrics: `npm run metrics`
 

@@ -86,6 +86,10 @@
   "borderWatchMilli": 800,
   "threatShareMilli": 400,
   "antiTankShareMilli": 250,
-  "rushOddsMilli": 6000
+  "rushOddsMilli": 6000,
+    "restWingBelowMilli": 400,
+    "flyWingAboveMilli": 700,
+    "fleetRunOddsMilli": 1200,
+    "homeDefenceEvery": 3
  }
 }

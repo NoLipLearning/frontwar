@@ -56,6 +56,8 @@ export interface NavyRules {
     targetOrder: ShipClassId[];
     /** Luck: each day a side's hits are moved up or down by a random share up to this, in thousandths. Absent: none. */
     luckMilli?: number;
+    /** Share of the enemy's hits that land on a side whose fleets in the zone are all making for port, in thousandths. Absent: all of them. */
+    breakOffMilli?: number;
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
@@ -72,6 +74,8 @@ export interface NavyRules {
     maxSpoilMilli: number;
     /** Anti-air points of each level of a state's anti-air guns, defending its ports. */
     antiAirPerStateLevel: number;
+    /** Anti-air points of each level of the naval base the struck ships lie at. Absent: none. */
+    antiAirPerBaseLevel?: number;
     /** Which ships aircraft go for first in port; at sea the screens still stand in front. */
     inPortTargetOrder: ShipClassId[];
   };
@@ -443,6 +447,8 @@ export function dailySeaBattles(state: GameState, land: LandData): void {
     }
     for (const side of battle.sides) {
       let hits = incoming.get(side.country) ?? 0;
+      // A side breaking off (every fleet making for port) is only caught by part of the enemy's fire.
+      if (rules.battle.breakOffMilli !== undefined && side.fleets.every((id) => state.fleets[id]!.dockAt !== 0)) hits = Math.floor((hits * rules.battle.breakOffMilli) / MILLI);
       for (const id of side.fleets) {
         if (hits <= 0) break;
         const fleet = state.fleets[id]!;

@@ -148,6 +148,12 @@ export interface GameState {
    * games saved before it existed, where the computer has no luck.
    */
   aiSeed?: number;
+  /**
+   * The fortunes of battle, by the province fought over: the hour they are drawn again, and the
+   * attackers' and defenders' fortune in thousandths (land.json combat.fortune). Only battles
+   * being fought have an entry, so it never outgrows the map. Absent when nobody is fighting.
+   */
+  fortunes?: Record<number, [number, number, number]>;
   /** Countries keyed by ID. Always iterate in sorted ID order (rule 7). */
   countries: Record<CountryId, CountryState>;
   /** States of the map keyed by ID. */

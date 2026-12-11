@@ -177,6 +177,29 @@ describe('the computer at sea', () => {
   });
 });
 
+describe('the computer keeps a beaten fleet in being', () => {
+  it('stays in port while a stronger enemy holds its home waters, and runs for port when outgunned at sea', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [], navalBases: scenario.navalBases, ports: scenario.ports });
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'FRA' });
+    const base = Object.keys(state.navalBases).map(Number).sort((a, b) => a - b).find((b) => state.states[land.state[b]!]!.owner === 'GBR' && land.seaOf[b] !== 0)!;
+    const home = land.seaOf[base]!;
+    const habits = { ...strategy, habits: { ...strategy.habits!, fleetRunOddsMilli: 1200 } };
+    state.fleets['F-home'] = newFleet('F-home', 'GBR', base, { destroyer: 10 });
+    const sails = () => planFleetOrders(state, land, 'GBR', habits).some((c) => c.type === 'fleet.sail' && c.fleet === 'F-home');
+    expect(sails()).toBe(true);
+    // A French fleet twice as strong lies off the base: the British stay in.
+    const other = Object.keys(state.navalBases).map(Number).sort((a, b) => a - b).find((b) => state.states[land.state[b]!]!.owner === 'FRA' && land.seaOf[b] !== 0)!;
+    state.fleets['F-foe'] = { ...newFleet('F-foe', 'FRA', other, { destroyer: 20 }), sea: home };
+    expect(sails()).toBe(false);
+    // Caught at sea by it, they make for port.
+    state.fleets['F-home']!.sea = home;
+    expect(planFleetOrders(state, land, 'GBR', habits).some((c) => c.type === 'fleet.rebase' && c.fleet === 'F-home')).toBe(true);
+    // A side that is breaking off takes only part of the enemy's fire.
+    expect(land.navy!.battle.breakOffMilli).toBeLessThan(1000);
+  });
+});
+
 describe('the computer guards its capital', () => {
   it('sends a formation to stand in the capital first, at peace or war', () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units, navalBases: scenario.navalBases, ports: scenario.ports });

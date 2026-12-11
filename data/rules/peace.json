@@ -129,6 +129,9 @@
     "maxShareMilli": 550,
     "stabilityAfterMilli": 500,
     "winnerPopularityMilli": 400,
+    "surrenderAtMilli": 500,
+    "surrenderAfterDays": 800,
+    "surrenderNote": "Once a civil war has run for surrenderAfterDays (800 days, a little over two years), a side gives up when half the worth of the ground it held is in the other side's hands (surrenderAtMilli), sooner than a country fighting a foreign enemy would: with the war plainly lost its soldiers go home, as the Spanish Republic collapsed in March 1939 with Madrid still unconquered. Without this a beaten side with its whole army crowded into its capital could hold out for ever.",
     "historical": [
       {
         "country": "ESP",

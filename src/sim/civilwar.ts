@@ -26,6 +26,10 @@ export interface CivilWarRules {
   stabilityAfterMilli: number;
   /** Popularity the winning ideology gains when the rebels win. */
   winnerPopularityMilli: number;
+  /** A side in a civil war gives up when this share of the worth of its ground is in the other's hands, if that is sooner than the ordinary surrender line. Absent: the ordinary line. */
+  surrenderAtMilli?: number;
+  /** ...but only once the civil war has run this many days. Absent: from the start. */
+  surrenderAfterDays?: number;
   /** Civil wars that begin on a set day, if the country is still at peace and not yet ruled by that ideology. */
   historical?: { country: CountryId; date: string; ideology: Ideology; shareMilli: number; armyShareMilli?: number }[];
 }

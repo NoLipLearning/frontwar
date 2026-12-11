@@ -4,8 +4,8 @@
   "outOfFuelMilli": 500,
   "carrierAir": { "supportPoints": 400, "airAttack": 300, "planesPerCarrier": 40, "naval": 240, "equipment": "fighter", "refillDailyMilli": 100 },
   "carrierAirNote": "Each carrier holds planesPerCarrier aircraft (about 40). At sea they fly over the states that touch its sea zone: supportPoints of ground support for its country's side in land battles there and airAttack against enemy aircraft, counted like wings flying over the state (data/rules/air.json). In a sea battle they strike the enemy's ships with naval points (see airStrike), against the enemy carriers' fighters and spoilt by the enemy ships' anti-air. Aircraft lost are made good in port from the country's store of equipment, refillDailyMilli of a full group a day. A carrier group with half its aircraft does half as much.",
-  "airStrike": { "hitMilli": 60, "inPortMilli": 2000, "planesLostPer1000AntiAir": 100, "spoilPerAntiAirMilli": 5, "maxSpoilMilli": 600, "antiAirPerStateLevel": 10, "inPortTargetOrder": ["battleship", "carrier", "heavy_cruiser", "light_cruiser", "destroyer", "submarine"] },
-  "airStrikeNote": "Aircraft against ships: port strikes, naval strikes and carrier strikes in sea battles. hitMilli of the strike points that get through (the strikers' share of the sky) land as damage on the ships, twice as much on ships caught in port, where the big ships are hit first. Each point of anti-air (antiAir per ship; in port also antiAirPerStateLevel for each level of the state's guns) spoils 0.5% of a strike, up to 60%, and every 1,000 points shoot down 100 aircraft a day. FrontWar's own values: three wings of close-support aircraft unopposed sink about two battleships a day in port, as at Taranto (1940) and Pearl Harbor (1941).",
+  "airStrike": { "hitMilli": 20, "inPortMilli": 1000, "planesLostPer1000AntiAir": 30, "spoilPerAntiAirMilli": 5, "maxSpoilMilli": 600, "antiAirPerStateLevel": 10, "antiAirPerBaseLevel": 30, "inPortTargetOrder": ["battleship", "carrier", "heavy_cruiser", "light_cruiser", "destroyer", "submarine"] },
+  "airStrikeNote": "Aircraft against ships: port strikes, naval strikes and carrier strikes in sea battles. hitMilli (2%) of the strike points that get through (the strikers' share of the sky) land as damage on the ships; in port the big ships are hit first. Each point of anti-air (antiAir per ship; in port also antiAirPerStateLevel for each level of the state's guns and antiAirPerBaseLevel, 30, for each level of the naval base the ships lie at) spoils 0.5% of a strike, up to 60%, and every 1,000 points shoot down 30 aircraft a day. FrontWar's own values. Damage that has not yet sunk a ship is mended in port (repairNote), so raids must outpace the dockyard: a big fleet at a dockyard (level 3) shrugs off three wings of close-support aircraft, as the heavy ships at Brest rode out a year of raids, while six wings or more sink a battleship every few days, and at a bare anchorage (level 1) three wings are enough, as at Taranto (1940).",
   "repairPerLevelMilli": 100,
   "repairNote": "Repair in port: a fleet lying at a base its country holds gets back 10% of its damage a day for each level of the base (a dockyard, level 3, mends 30% a day). Damage is what a fleet has taken that has not yet sunk a ship. Ships already sunk are gone for good. Fleets at sea do not mend.",
   "maxSeaPathLength": 80,
@@ -18,7 +18,9 @@
     "submarine":     { "role": "submarine", "speedKmPerDay": 400, "attack": 3,  "hull": 8, "fuelDailyTonnes": 1, "antiAir": 0 }
   },
   "battle": {
-    "dailyHitsMilli": 150,
+    "dailyHitsMilli": 50,
+    "breakOffMilli": 400,
+    "breakOffNote": "Each day a side deals damage worth 5% of its ships' attack (dailyHitsMilli): a fleet that meets one twice its strength loses about a tenth of its hulls in a day, as in the big gun actions of the period, and has time to get away. A side whose fleets in the zone are all making for port (ordered to a naval base) is breaking off: only breakOffMilli (40%) of the enemy's hits reach it. FrontWar's own values.",
     "luckMilli": 200,
     "luckNote": "Each day of a sea battle, each side's hits are moved up or down at random by up to luckMilli (20%): fog, smoke and the fall of shot. The battle panel shows the hits before luck.",
     "targetOrder": ["destroyer", "light_cruiser", "heavy_cruiser", "battleship", "carrier", "submarine"]

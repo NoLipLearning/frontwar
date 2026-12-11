@@ -20,8 +20,8 @@
   "unitTypes": {
     "infantry": {},
     "mountain_infantry": {
-      "mountain": { "attackMilli": 250, "defenceMilli": 150, "movementCostMilli": -400 },
-      "hills":    { "attackMilli": 100, "defenceMilli": 50,  "movementCostMilli": -150 }
+      "mountain": { "attackMilli": 400, "defenceMilli": 200, "movementCostMilli": -400 },
+      "hills":    { "attackMilli": 150, "defenceMilli": 100, "movementCostMilli": -150 }
     },
     "cavalry": {
       "plains":   { "movementCostMilli": -100 },

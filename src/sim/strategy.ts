@@ -79,6 +79,21 @@ export interface Habits {
   rushOddsMilli: number;
   /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */
   antiTankShareMilli: number;
+  /**
+   * Air: a wing worn down below restWingBelowMilli of its full size is rested, and flies again
+   * once replacements bring it to flyWingAboveMilli (or at once, above the lower mark, when
+   * there are no aircraft in store to wait for). Absent: wings fly to the last aircraft.
+   */
+  restWingBelowMilli?: number;
+  flyWingAboveMilli?: number;
+  /**
+   * Fleets: a fleet runs for port from enemies in its waters with more than this many
+   * thousandths of the strength its side has there, and stays in port while its home waters
+   * are held by that much (a fleet in being). Absent: 2000.
+   */
+  fleetRunOddsMilli?: number;
+  /** Home defence: one fighter wing in this many flies interception over its country's raided industry and ports before any front. Absent: fronts first. */
+  homeDefenceEvery?: number;
 }
 
 /**

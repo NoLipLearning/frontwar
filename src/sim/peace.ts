@@ -393,6 +393,8 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
     const held = enemyHeld[id] ?? 0;
     if (held > 0) line.lostMilli += Math.floor((worth * MILLI * held) / (land.provincesOfState[id]?.length || 1));
   }
+  const civil = rules.civilWar?.surrenderAtMilli;
+  const civilSides: Surrender[] = [];
   for (const line of table.values()) {
     const capital = state.countries[line.country]?.capital ?? 0;
     const holder = capital > 0 ? state.control[capital] : undefined;
@@ -400,6 +402,8 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
     line.pressureMilli = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth) + (line.capitalLost ? rules.surrender.capitalLostMilli : 0) + (collaboratorOf(state, line.country) ? (rules.occupation.collaboration?.surrenderMilli ?? 0) : 0);
     const support = land.politicsRules && state.politics[line.country] ? warSupportOf(state, land.politicsRules, line.country).totalMilli : undefined;
     line.limitMilli = surrenderLine(rules, support);
+    // A side in a civil war breaks sooner (below, once the war has run long enough).
+    if (civil !== undefined && state.civilWars?.some((w) => w.parent === line.country || w.rebel === line.country)) civilSides.push(line);
     if (support !== undefined) line.warSupportMilli = support;
   }
   const today = Math.floor(state.hour / HOURS_PER_DAY);
@@ -408,6 +412,10 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
       const line = table.get(c);
       if (line) line.warDays = Math.max(line.warDays, today - (conflict.joined[c] ?? conflict.sinceDay));
     }
+  }
+  // With the war long and plainly lost, a side in a civil war gives up at a lower line: its soldiers go home.
+  if (civil !== undefined) for (const line of civilSides) {
+    if (line.warDays >= (rules.civilWar?.surrenderAfterDays ?? 0)) line.limitMilli = Math.min(line.limitMilli, civil);
   }
   return table;
 }

@@ -6,6 +6,7 @@ import {
   buildLandData,
   createInitialState,
   fingerprint,
+  openWar,
   supplyKey,
   supplyTable,
   type EconomyRules,
@@ -73,6 +74,9 @@ describe('the link to the capital', () => {
     const here = line(state, far.id);
     expect(here.link).toBe('none');
     expect(here.supplyMilli).toBe(landRules.supply.cutOffMilli);
+    // It wastes away, since its country is at war (at peace short supply costs no strength).
+    openWar(state, 'DEU', 'JPN');
+    expect(line(state, far.id).supplyMilli).toBe(landRules.supply.cutOffMilli);
     session.advance(24 * 3);
     expect(Object.values(state.units)[0]!.strengthMilli).toBe(MILLI - 3 * landRules.supply.attritionDailyMilli);
   });

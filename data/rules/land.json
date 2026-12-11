@@ -311,12 +311,14 @@
     "maxQueue": 40,
     "maxPerOrder": 10,
     "minDeployMilli": 100,
-    "aiNote": "The computer's recruiting, looked at once a month. At peace it arms only once Alarm reaches the level for its kind of government, keeps at most three divisions for every two factories and leaves half its recruitable men uncalled. At war it trains as fast as men and equipment allow and sends out a trained division that has half its equipment.",
+    "aiNote": "The computer's recruiting, looked at once a month. At peace it arms only once Alarm reaches the level for its kind of government, keeps at most three divisions for every two factories and leaves half its recruitable men uncalled (a quarter once its posture is prepare, when it also trains six divisions at a time and not three: a country that sees war coming mobilises, as Germany stood at some hundred divisions in September 1939). At war it trains as fast as men and equipment allow and sends out a trained division that has half its equipment.",
     "ai": {
       "queueAtWar": 8,
       "queueAtPeace": 3,
+      "queueAtPrepare": 6,
       "peaceFormationsPerFactoryMilli": 1500,
       "peaceManpowerReserveMilli": 500,
+      "peaceReserveByPostureMilli": { "prepare": 250 },
       "peaceMinAlarmMilli": {
         "fascist": 0,
         "communist": 0,
@@ -324,8 +326,11 @@
         "democratic": 500,
         "default": 300
       },
-      "deployEarlyMilli": 500
-    }
+      "deployEarlyMilli": 500,
+      "mobileDesigns": ["armour", "motorised"],
+      "mobilePerMonth": 2
+    },
+    "mobileNote": "The computer raises armoured and then motorised formations ahead of infantry whenever its store holds every piece of equipment one needs (after what formations already in training are waiting for), up to two of each a month and within the same limits on the size of its army. A country whose strategy file builds tanks and lorries so gets the mobile formations they are for."
   },
   "manpower": {
     "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
@@ -333,7 +338,7 @@
     "growthYearlyMilli": 20
   },
   "combat": {
-    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
+    "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. Strength (men and equipment) goes with it: a formation loses strengthLossShareMilli (10%) of the organisation it loses, so the side that is losing the battle also takes the heavier casualties, about ten times the winner's at three to one. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour: a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
     "experienceNote": "Battle experience runs from 0 to 1000. A formation gains gainHourlyMilli each hour it fights and adds up to maxBonusMilli to its attack and defence when full. Replacements thin it out in proportion to the strength they restore.",
     "experience": {
       "gainHourlyMilli": 2,
@@ -345,8 +350,10 @@
     "orgRecoveryDailyMilli": 240,
     "minModifierMilli": 100,
     "armourCutMilli": 700,
-    "luckNote": "The fortunes of war: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
+    "luckNote": "Hourly luck: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
     "luckMilli": 300,
+    "fortune": { "hours": 24, "milli": 300 },
+    "fortuneNote": "The fortunes of battle: when a battle begins and every 24 hours after, each side draws a fortune between -30% and +30% that holds for the day: a side in fortune loses that much less organisation, one out of fortune that much more. The hourly luck averages out within a day; this does not, so an even battle can go either way while a lopsided one still goes to the stronger side. The battle panel shows each side's fortune.",
     "fortDefencePerLevelMilli": 150,
     "antiAirPerLevelMilli": 120,
     "digInNote": "A formation that stands still digs in: dailyMilli of defence more each day up to maxMilli (2% a day, 10% at most), and it starts again when it moves or is thrown back. Only defenders gain from it.",
@@ -374,10 +381,14 @@
   "supply": {
     "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
     "baseCapacity": 3,
-    "capacityPerInfrastructure": 3,
+    "capacityPerInfrastructure": 5,
+    "portCapacity": 3,
+    "portNote": "A state with a commercial port feeds portCapacity (3) more formations of the country that holds the port: ships unload straight onto the quays. FrontWar's own value, so that armies fighting along a coast (Shanghai, Tripoli, Normandy once a port is taken) are not held to what poor roads inland can carry. A pocket needs an enemy: formations on ground cut off from the capital only by water, such as a home island with no port, are fed like the rest of their state, and a beachhead is fed over every stretch of coast the country holds there.",
     "foreignGroundMilli": 600,
     "lowSupplyMilli": 500,
     "attritionDailyMilli": 10,
+    "attritionFloorMilli": 300,
+    "attritionNote": "Under lowSupplyMilli (50%) supply a formation of a country at war loses 1% strength a day (at peace an army crowded onto one border waits in its camps and is fed, however slowly), but never falls below attritionFloorMilli (30%) from hunger alone: the core that is left lives off the country. capacityPerInfrastructure is 5, so a well-roaded state (level 4) feeds 23 formations and an army can mass on one border as the armies of 1939 did, while a state with poor roads (level 1) feeds 8.",
     "minCombatMilli": 500,
     "minDefenceMilli": 750,
     "minDefenceNote": "With no supply at all a formation attacks at minCombatMilli (half) of its strength but defends at minDefenceMilli (three quarters): troops dug in with what they carry hold on longer than they can push.",
