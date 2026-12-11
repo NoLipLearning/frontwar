@@ -39,9 +39,29 @@
         "portStrike"
       ],
       "naval": 4
+    },
+    "naval_bomber": {
+      "airAttack": 2,
+      "support": 1,
+      "rangeKm": 1500,
+      "naval": 14,
+      "missions": [
+        "navalStrike",
+        "portStrike",
+        "support"
+      ]
+    },
+    "transport": {
+      "airAttack": 0,
+      "support": 0,
+      "rangeKm": 1500,
+      "airLiftMilli": 40,
+      "missions": [
+        "airSupply"
+      ]
     }
   },
-  "missionsNote": "Superiority: fight for the sky over a state. Interception (fighters): rise only against enemy raiders (bombing, port and naval strikes) over a state, with interceptAttackMilli more air attack; they take no part over land battles. Support: help the army below. Bombing: put industry and shipyards out of work. Port strike: hit enemy ships lying at a naval base in the target state. Naval strike: hit enemy fleets at sea in the waters off the target state's coast. naval is strike points per plane against ships (data/rules/navy.json airStrike turns them into damage).",
+  "missionsNote": "Superiority: fight for the sky over a state. Interception (fighters): rise only against enemy raiders (bombing, port and naval strikes) over a state, with interceptAttackMilli more air attack; they take no part over land battles. Support: help the army below. Bombing: put industry and shipyards out of work. Port strike: hit enemy ships lying at a naval base in the target state. Naval strike: hit enemy fleets at sea in the waters off the target state's coast. naval is strike points per plane against ships (data/rules/navy.json airStrike turns them into damage). Air supply (transports): carry supplies to your own formations in a state. airLiftMilli is thousandths of a standard formation's need per plane: a full wing of 100 flies 4,000 (supplies for four formations), counted on top of what roads and ports carry and never more than the formations lack. The enemy's share of the air attack over the state cuts it down like ground support, so transports need escorts or a quiet sky. Land-based naval bombers (torpedo and anti-ship aircraft) fly only against ships: their naval strike points are more than twice a bomber's (14 against 4 per plane) and they give little support to the army.",
   "raids": {
     "interceptAttackMilli": 500,
     "antiAirPlanesPerLevel": 1,
@@ -56,6 +76,42 @@
     "repairDailyMilli": 4
   },
   "bombingNote": "Bombers on a bombing mission over a state whose industry works for a country they are at war with put part of its Workshops and Arsenals out of work. A full wing of 100 bombers flies 1,000 bombing points; every 1,000 points that get through add 1% damage a day. What gets through is the bombers' side's share of the air attack over the state, so fighters defending cut it and escorts restore it. Damage is repaired at 0.4% a day and never passes 60%. FrontWar's own values: three unopposed wings halve a state's industry in about a month, and it recovers in about four months once the raids stop. Bomb damage also slows the state's shipyards and cuts the supply its roads carry by half as much.",
+  "experience": {
+    "gainPerDayMilli": 4,
+    "maxMilli": 1000,
+    "levels": [
+      {
+        "fromMilli": 0,
+        "bonusMilli": 0
+      },
+      {
+        "fromMilli": 200,
+        "bonusMilli": 40
+      },
+      {
+        "fromMilli": 450,
+        "bonusMilli": 80
+      },
+      {
+        "fromMilli": 700,
+        "bonusMilli": 120
+      },
+      {
+        "fromMilli": 900,
+        "bonusMilli": 160
+      }
+    ],
+    "replacementCostMilli": 500,
+    "aces": {
+      "chancePer10000": 30,
+      "attackMilli": 50,
+      "maxPerWing": 3,
+      "maxPerCountry": 12,
+      "atRiskBelowMilli": 600,
+      "lossPer1000": 40
+    }
+  },
+  "experienceNote": "Experience: a wing that flies a mission while its country is at war gains 0.4% a day (a wing reaches regular after 50 days, seasoned after 112, veteran after 175 and elite after 225), up to 100%. Levels in order: green, regular, seasoned, veteran, elite; they add 0%, 4%, 8%, 12% and 16% to the wing's air attack and ground support. New aircraft bring green crews: when a wing takes replacements, its experience falls by half the replacements' share of the wing (replacementCostMilli 500), so a wing that is kept up by a steady trickle of replacements stays seasoned rather than elite. Aces: each day a wing that fought an air battle has 0.3% chance of producing an ace, who adds 5% to its air attack (up to 3 aces a wing, 12 for a country). While a wing is below 60% of its strength each ace has a 4% chance a day of being lost. FrontWar's own values: a good air force should end a long war with a few dozen aces and a hard core of veteran wings, not a sky full of heroes.",
   "missiles": {
     "equipment": "guided_missile",
     "rangeKm": 400,

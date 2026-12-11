@@ -15,7 +15,8 @@
    "support_kit": 8,
    "light_tank": 10,
    "fighter": 7,
-   "close_support": 3
+   "close_support": 3,
+   "transport": 2
   }
  },
  "ships": {
