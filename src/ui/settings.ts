@@ -21,6 +21,12 @@ export interface Settings {
   calm: boolean;
   /** Interface language (`LANGUAGES` in lang/language.ts). */
   language: string;
+  /** Size of the whole interface around the map, in percent: panels, buttons, pictures and writing together. */
+  uiScale: number;
+  /** Colour-blind colours: blue for good and orange for bad in place of green and red, on panels and the supply map. */
+  colourBlind: boolean;
+  /** What each kind of news does when it happens (`NEWS_GROUPS`): a headline when it matters, the message log only, or nothing. */
+  news: Record<NewsGroup, NewsMode>;
   /** Interface skin: 'plain' is the flat look, the others dress the screens in picture frames (`SKINS`). */
   skin: string;
 }
@@ -34,17 +40,25 @@ export const ALL_SKINS: string[] = ['plain', 'claude', 'chatgpt'];
 export const SKIN_FRAMES = ['ui-bar-fill', 'ui-bar-track', 'ui-button-danger-hover', 'ui-button-danger-normal', 'ui-button-disabled', 'ui-button-hover', 'ui-button-normal', 'ui-button-pressed', 'ui-button-primary-hover', 'ui-button-primary-normal', 'ui-button-primary-pressed', 'ui-check-off', 'ui-check-on', 'ui-close-hover', 'ui-close-normal', 'ui-divider', 'ui-field', 'ui-heading-mark', 'ui-iconbutton-active', 'ui-iconbutton-hover', 'ui-iconbutton-normal', 'ui-inset', 'ui-logo', 'ui-map-corner', 'ui-menu-button-hover', 'ui-menu-button-normal', 'ui-nation-plate', 'ui-panel-header', 'ui-panel', 'ui-pip-active', 'ui-pip-off', 'ui-pip-on', 'ui-scroll-thumb', 'ui-scroll-track', 'ui-select-arrow', 'ui-tab-active', 'ui-tab-hover', 'ui-tab-normal', 'ui-tooltip', 'ui-topbar', 'ui-window'];
 
 export const TEXT_SIZES = [85, 100, 115, 130, 150, 175, 200];
+export const UI_SCALES = [80, 90, 100, 110, 125, 150];
+
+/** The kinds of news the message log sorts what happens into. The names are also text keys (`news.group.<id>` in setup.en.ts). */
+export const NEWS_GROUPS = ['wars', 'peace', 'treaties', 'threats', 'other'] as const;
+export type NewsGroup = (typeof NEWS_GROUPS)[number];
+export const NEWS_MODES = ['headline', 'log', 'off'] as const;
+export type NewsMode = (typeof NEWS_MODES)[number];
+const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'headline', treaties: 'headline', threats: 'headline', other: 'headline' };
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, language: 'en', skin: 'claude' };
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, language: 'en', skin: 'claude', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS };
 const KEY = 'frontwar.settings';
 
 function read(): Settings {
   try {
     const saved = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') as Partial<Settings>;
-    return { ...DEFAULTS, ...saved, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
+    return { ...DEFAULTS, ...saved, uiScale: UI_SCALES.includes(saved.uiScale ?? 0) ? saved.uiScale! : 100, news: { ...DEFAULT_NEWS, ...(saved.news ?? {}) }, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
   } catch {
     return DEFAULTS;
   }
@@ -97,6 +111,9 @@ export function applyLook(s: Settings): void {
   root.style.fontSize = `${s.textSize}%`;
   root.classList.toggle('contrast', s.highContrast);
   root.classList.toggle('calm', s.calm);
+  root.classList.toggle('colour-blind', s.colourBlind);
+  // The interface is scaled as a whole and the map scaled back, so the map keeps its sharpness and its own zoom.
+  root.style.setProperty('--ui-scale', String(s.uiScale / 100));
   const skin = effectiveSkin(s);
   root.dataset.skin = skin;
   const folder = skinFolder(skin);

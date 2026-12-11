@@ -279,3 +279,48 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .d
 .fleet-card .build { display: flex; gap: 4px; margin: 2px 0 0; }
 .fleet-card .build select { min-width: 0; flex: 1; }
 [data-testid="shipyards"] .palette { margin-bottom: 8px; }
+
+/* --- Game set-up, flags, replay, pause vote, news settings (docs/ui-style.md, "Setting up a game") --- */
+.flag-art { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.flag .flag-art.flag-colour { width: 100%; min-height: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.button-flag { display: inline-block; width: 1.8rem; height: 1.2rem; margin-right: 6px; vertical-align: -0.2rem; }
+.start-panel.start-wide { width: min(1000px, 100%); max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: thin; }
+.start-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
+@media (max-width: 820px) { .start-columns { grid-template-columns: minmax(0, 1fr); } }
+.start-column .play-as select { max-width: 60%; }
+.country-card { background: #0e1114; border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
+.country-card-head { display: flex; align-items: center; gap: 12px; }
+.country-card-flag { flex: none; width: 6rem; height: 4rem; }
+.country-card-name { display: block; font-family: var(--font-display); font-size: 1.35rem; margin-bottom: 4px; }
+.country-about { margin: 10px 0; line-height: 1.45; }
+.country-leader { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.country-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 0; }
+.country-facts > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line-soft); padding: 2px 0; }
+.country-facts dt { color: var(--muted); }
+.country-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.country-facts.rules-list { grid-template-columns: 1fr; margin: 10px 0; }
+.chip.level-gentle { border-color: var(--good); }
+.chip.level-hard, .chip.level-veryHard { border-color: var(--bad); }
+.lobby-rules { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
+.lobby-rules h3 { margin: 0 0 4px; font-size: 0.95rem; }
+.replay-bar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 10px; padding: 8px 12px; width: min(760px, calc(100% - 32px)); border: 1px solid var(--accent); }
+.replay-bar input[type='range'] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.replay-date { min-width: 8.5rem; text-align: center; font-family: var(--font-display); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.replay-speed { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 0.85rem; }
+.rename-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; flex-wrap: wrap; }
+.rename-name { font-family: var(--font-display); font-size: 1.2rem; }
+.rename-row input { flex: 1; min-width: 8rem; }
+.pause-vote { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 4px; background: #2a2412; }
+.pause-vote button { margin-left: 8px; }
+button.pause-chip { border: 1px solid var(--accent); background: #2a2412; padding: 3px 10px; border-radius: 4px; }
+.news-settings { padding: 4px 8px 8px; border-bottom: 1px solid var(--line); }
+.news-settings summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+.overlay.dropping > .panel { outline: 2px dashed var(--accent); outline-offset: -6px; }
+
+/* Colour-blind colours: blue for good and orange for bad wherever panels use the two. */
+html.colour-blind { --good: #7db7ff; --bad: #f0a23c; --danger: #b06a10; }
+html.colour-blind.contrast { --good: #a9d0ff; --bad: #ffc56e; }
+
+/* Interface size: the whole interface is scaled and the map scaled back, so the map stays sharp and keeps its own zoom. */
+.app { zoom: var(--ui-scale, 1); height: calc(100vh / var(--ui-scale, 1)); }
+.map { zoom: calc(1 / var(--ui-scale, 1)); }

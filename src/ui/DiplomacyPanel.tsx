@@ -1,6 +1,7 @@
 import { et, hasEventText } from './lang/events.en';
 import { locale } from './lang/language';
 import { useEffect, useMemo, useState } from 'react';
+import { Flag } from './Flag';
 import {
   MILLI,
   alliesToCall,
@@ -37,7 +38,7 @@ interface Props {
   /** The country that owns the province picked on the map, or ''. */
   target: string;
   /** A country's map colour, for its flag. */
-  colourOf: (id: string) => string | undefined;
+  colourOf: (id: string) => readonly [number, number, number] | undefined;
 }
 
 const num = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
@@ -125,7 +126,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
       {op && (
         <div className="diplomacy-target">
           <div className="country-head">
-            <span className="country-flag" style={{ background: colourOf(other) }} aria-hidden="true" />
+            <Flag id={other} colour={colourOf(other)} className="country-flag" />
             {op.headOfGovernment && <Portrait name={op.headOfGovernment} small />}
             <div>
               <h3 data-testid="diplomacy-target">{name(other)}</h3>
@@ -211,7 +212,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf }: Props
           return (
             <li key={c.id}>
               <button className={c.id === other ? 'active' : ''} aria-pressed={c.id === other} onClick={() => setPicked(c.id)} title={t('diplomacy.rowWhy', { name: name(c.id), ideology: p ? ideologyName(p.ideology) : '', n: c.size })}>
-                <span className="country-flag" style={{ background: colourOf(c.id) }} aria-hidden="true" />
+                <Flag id={c.id} colour={colourOf(c.id)} className="country-flag" />
                 <span className="country-name">{name(c.id)}</span>
                 {c.rel.slice(0, 2).map((k) => <span key={k} className={`chip ${BAD.includes(k) ? 'bad' : 'good'}`}>{t(`${k}.short` as TextKey)}</span>)}
                 {p && <span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} />}

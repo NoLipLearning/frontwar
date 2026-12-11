@@ -70,6 +70,8 @@ export class NetClient {
   players: PlayerInfo[] = [];
   started = false;
   speed = 0;
+  /** While paused: who called the pause (0 for nobody at the table), who has voted to play on, and the votes it takes. */
+  pause: { by: number; votes: number[]; needed: number } | null = null;
   /** Players may simulate until the start of this hour. */
   until = 0;
   session: GameSession | null = null;
@@ -239,6 +241,7 @@ export class NetClient {
         this.players = message.players;
         this.started = message.started;
         this.speed = message.speed;
+        if (message.speed > 0) this.pause = null;
         break;
       case 'begin':
         this.session = this.hooks.makeSession(message.snapshot);
@@ -262,6 +265,10 @@ export class NetClient {
         break;
       case 'speed':
         this.speed = message.speed;
+        if (message.speed > 0) this.pause = null;
+        break;
+      case 'pause':
+        this.pause = { by: message.by, votes: message.votes, needed: message.needed };
         break;
       case 'snapshotWanted':
         if (this.session) this.send({ type: 'snapshot', to: message.to, snapshot: this.session.snapshot() });

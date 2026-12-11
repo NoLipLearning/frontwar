@@ -1,6 +1,7 @@
 import type { LoadedWorld } from './loadWorld';
 
 import { TERRAINS, type Terrain } from '../../sim';
+import { settings } from '../settings';
 
 export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces' | 'resources' | 'infrastructure' | 'air' | 'naval' | 'occupation' | 'factions' | 'intel';
 /** Map modes coloured state by state from a list supplied by the interface. */
@@ -573,7 +574,12 @@ export function peopleColour(people: number): [number, number, number] {
 }
 
 const SUPPLY_NONE: [number, number, number] = [70, 78, 88];
-export const SUPPLY_COLOURS = { full: [78, 150, 86], short: [205, 165, 62], starving: [190, 72, 60] } as const satisfies Record<string, [number, number, number]>;
+type SupplyPalette = Record<'full' | 'short' | 'starving', [number, number, number]>;
+const SUPPLY_STANDARD: SupplyPalette = { full: [78, 150, 86], short: [205, 165, 62], starving: [190, 72, 60] };
+/** For the colour-blind setting: blue, pale yellow and dark orange, which stay apart without red against green. */
+const SUPPLY_SAFE: SupplyPalette = { full: [70, 130, 200], short: [225, 205, 120], starving: [200, 95, 20] };
+/** The supply map's colours as the settings ask for them. */
+export const supplyColours = (): SupplyPalette => (settings.get().colourBlind ? SUPPLY_SAFE : SUPPLY_STANDARD);
 
 /**
  * Supply map colours. Where the country has formations: green when fully fed, amber when
@@ -585,7 +591,8 @@ export function supplyColour(supplyMilli: number | undefined, lowMilli: number, 
     const k = Math.min(1, capacity / 30);
     return [Math.round(58 + 70 * k), Math.round(66 + 78 * k), Math.round(78 + 88 * k)];
   }
-  return supplyMilli >= 1000 ? SUPPLY_COLOURS.full : supplyMilli >= lowMilli ? SUPPLY_COLOURS.short : SUPPLY_COLOURS.starving;
+  const colours = supplyColours();
+  return supplyMilli >= 1000 ? colours.full : supplyMilli >= lowMilli ? colours.short : colours.starving;
 }
 
 /** Mutes raw colours towards a printed-map look. */

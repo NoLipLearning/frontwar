@@ -248,7 +248,7 @@ export const en = {
   'effects.riversValue': '{rivers} river, {great} great river',
   'effects.riversWhy': 'Attacking across a river costs the attacker {river}%, a great river {great}%. Engineers reduce this and tanks suffer more.',
   'effects.unitsWhy': 'Some units differ here: {list}.',
-  'effects.notYet': 'These take effect when armies arrive in milestone 3.',
+  'effects.notYet': 'What this ground does to the formations that march and fight on it.',
   'unit.infantry': 'Infantry',
   'unit.mountain_infantry': 'Mountain infantry',
   'unit.cavalry': 'Cavalry',

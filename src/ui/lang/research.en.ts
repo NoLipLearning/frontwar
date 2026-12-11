@@ -258,7 +258,7 @@ export const researchText: Record<string, string> = {
   'tech.ground_support_3': 'Air-land battle',
   'tech.strategic_air_3': 'Strategic bombing offensive',
   'techNote.rocketry': 'Opens rocket artillery and guided missiles.',
-  'techNote.guided_missiles': 'No effect yet: missiles as a weapon come in a later update.',
+  'techNote.guided_missiles': 'Lets your Arsenals build guided missiles, fired from your own ground at enemy industry in range. Nothing stops a missile in flight.',
   'techNote.atomic_research': 'Opens the atomic bomb.',
   'techNote.atomic_bomb': 'Lets your Arsenals build atomic bombs, which bomber wings can drop on enemy states (Air tab).',
 

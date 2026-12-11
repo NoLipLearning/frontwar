@@ -40,7 +40,7 @@ export const agendaEn: Record<string, string> = {
   'agenda.available': 'Only when: {list}',
   'agenda.bypass': 'Skipped with no reward if: {list}',
   'agenda.rewards': 'On completion',
-  'agenda.placeholder': 'For now this happens at once. When diplomacy arrives, the other side will be able to answer.',
+  'agenda.placeholder': 'This happens at once: the other side gets no say.',
   'agenda.or': ' or ',
 
   // Checks

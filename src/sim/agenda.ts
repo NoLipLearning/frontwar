@@ -16,6 +16,7 @@ import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from '
 import { applyWorldEffect, type EffectContext, type WorldEffect } from './effects';
 import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
 import { leaveAllWars } from './wars';
+import { aiLuck } from './strategy';
 
 // ---------------------------------------------------------------------------------------------
 // Data: the trees as loaded from data/agendas
@@ -122,7 +123,16 @@ export interface AgendaBook {
   trees: Record<string, AgendaTree>;
   conditions: Record<string, Modifiers>;
   /** `maxLevels`: the most of each levelled building a state can hold, from the economy rules. Absent means 5. */
-  rules: { maxQueue: number; maxConditions: number; maxLevels?: Partial<Record<Building, number>> };
+  rules: {
+    maxQueue: number;
+    maxConditions: number;
+    maxLevels?: Partial<Record<Building, number>>;
+    /**
+     * The game rule "free Agendas": the computer's weight for a goal is raised to at least `floor`
+     * (a weight of 0 stays never) and multiplied by 1 to 1 + luckMilli/1000, by its luck.
+     */
+    free?: { floor: number; luckMilli: number };
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -565,7 +575,8 @@ export function annexCountry(state: GameState, country: CountryId, target: Count
 /**
  * The goal the computer queues next for a country, or '' for none. It plans one goal ahead,
  * so a new goal starts the day the last one ends. It takes the open goal with the highest
- * weight whose conditions hold today; ties go to the goal listed first.
+ * weight whose conditions hold today; ties go to the goal listed first. With the game rule
+ * "free Agendas" its luck (fixed for a month and a game seed) reweighs the open goals.
  */
 export function planAgendaPick(state: GameState, book: AgendaBook | undefined, country: CountryId): string {
   if (!book) return '';
@@ -576,13 +587,15 @@ export function planAgendaPick(state: GameState, book: AgendaBook | undefined, c
   const ahead = new Set([...agenda.done, agenda.current]);
   let best = '';
   let bestWeight = 0;
+  const free = state.options?.agendas === 'free' ? book.rules.free : undefined;
   for (const goal of tree.goals) {
-    if (goal.ai <= bestWeight || ahead.has(goal.id)) continue;
+    const weight = free && goal.ai > 0 ? Math.floor((Math.max(goal.ai, free.floor) * (MILLI + aiLuck(state, country, `goal:${goal.id}`, free.luckMilli + 1))) / MILLI) : goal.ai;
+    if (weight <= bestWeight || ahead.has(goal.id)) continue;
     if (!(goal.requires ?? []).every((group) => group.some((g) => ahead.has(g)))) continue;
     if ((goal.exclusive ?? []).some((g) => ahead.has(g))) continue;
     if (!allHold(state, country, goal.available) && !bypassed(state, country, goal)) continue;
     best = goal.id;
-    bestWeight = goal.ai;
+    bestWeight = weight;
   }
   return best;
 }

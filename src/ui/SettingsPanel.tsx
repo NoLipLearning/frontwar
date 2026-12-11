@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { wt } from './lang/war.en';
 import { LANGUAGES } from './lang/language';
 import { MODS_IN_USE } from '../game/setup';
-import { DEFAULT_KEYS, KEY_ACTIONS, SKINS, TEXT_SIZES, keyLabel, settings, useSettings, type KeyAction } from './settings';
+import { st } from './lang/setup.en';
+import { DEFAULT_KEYS, KEY_ACTIONS, NEWS_GROUPS, NEWS_MODES, SKINS, TEXT_SIZES, UI_SCALES, type NewsMode, keyLabel, settings, useSettings, type KeyAction } from './settings';
 
 /** Keys, autosave and pausing on events. Kept in this browser, not in the save. */
 export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods: () => void }) {
@@ -57,6 +58,16 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
           </select>
         </label>
         <label className="tick">
+          <span>{st('settings.uiScale')}</span>
+          <select value={s.uiScale} title={st('settings.uiScaleWhy')} data-testid="ui-scale" onChange={(e) => settings.update({ uiScale: Number(e.target.value) })}>
+            {UI_SCALES.map((n) => <option key={n} value={n}>{n}%</option>)}
+          </select>
+        </label>
+        <label className="tick" title={st('settings.colourBlindWhy')}>
+          <input type="checkbox" checked={s.colourBlind} data-testid="colour-blind" onChange={(e) => settings.update({ colourBlind: e.target.checked })} />
+          <span>{st('settings.colourBlind')}</span>
+        </label>
+        <label className="tick">
           <input type="checkbox" checked={s.highContrast} data-testid="high-contrast" onChange={(e) => settings.update({ highContrast: e.target.checked })} />
           <span>{wt('settings.highContrast')}</span>
         </label>
@@ -76,6 +87,16 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
             {Object.values(LANGUAGES).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>
+        <h2 title={st('news.why')}>{st('settings.news')}</h2>
+        <p className="hint">{st('news.why')}</p>
+        {NEWS_GROUPS.map((group) => (
+          <label key={group} className="tick">
+            <span>{st(`news.group.${group}`)}</span>
+            <select value={s.news[group]} data-testid={`settings-news-${group}`} onChange={(e) => settings.update({ news: { ...s.news, [group]: e.target.value as NewsMode } })}>
+              {NEWS_MODES.map((mode) => <option key={mode} value={mode}>{st(`news.mode.${mode}`)}</option>)}
+            </select>
+          </label>
+        ))}
         <p className="hint">{wt('settings.sound')}</p>
         <button data-testid="mods-open" title={wt('settings.modsWhy', { n: MODS_IN_USE.length })} onClick={onMods}>{wt('settings.mods')}{MODS_IN_USE.length > 0 ? ` (${MODS_IN_USE.length})` : ''}</button>
         <div className="build"><button className="primary" data-testid="settings-close" onClick={onClose}>{wt('settings.close')}</button></div>
