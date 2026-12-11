@@ -70,13 +70,17 @@ const offensiveReady = () => {
 const executes = (commands: Command[], army: string) => commands.some((c) => c.type === 'army.execute' && c.army === army && c.on);
 
 describe('the computer opponent attacks', () => {
-  it('only once planning is two-thirds full', () => {
+  it('only once planning is two-thirds full, unless it far outmatches what faces it', () => {
     const { state, army } = offensiveReady();
     const max = planningMaxMilli(ops, army);
     army.planningMilli = Math.floor((max * 2) / 3) - 20;
-    expect(executes(planOperations(state, land, 'DEU', undefined, strategy), army.id)).toBe(false);
-    army.planningMilli = max;
+    // Nobody stands in its way: it rushes without waiting for its plan.
     expect(executes(planOperations(state, land, 'DEU', undefined, strategy), army.id)).toBe(true);
+    // Without the rush, it waits for the plan.
+    const careful: Strategy = { ...strategy, habits: { ...strategy.habits!, rushOddsMilli: 0 } };
+    expect(executes(planOperations(state, land, 'DEU', undefined, careful), army.id)).toBe(false);
+    army.planningMilli = max;
+    expect(executes(planOperations(state, land, 'DEU', undefined, careful), army.id)).toBe(true);
   });
 
   it('only defends when below a tenth of its recruitable men, and halts an attack under way', () => {

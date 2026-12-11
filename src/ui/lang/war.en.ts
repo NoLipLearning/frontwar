@@ -203,6 +203,8 @@ export const warText: Record<string, string> = {
   'difficulty.hard': 'Hard',
   'difficulty.very_hard': 'Very hard',
   'difficulty.why': 'Changes your own country only: {text}.',
+  'start.computer': 'Computer',
+  'computer.why': 'Computer: every great power it plays gets {text}.',
   'difficulty.none': 'no bonus and no handicap',
   'difficulty.part.productionOutputMilli': 'Arsenal output {n}%',
   'difficulty.part.constructionSpeedMilli': 'building speed {n}%',

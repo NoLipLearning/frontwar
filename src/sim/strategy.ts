@@ -40,6 +40,65 @@ export interface Strategy {
   offensive: OffensiveStyle;
   /** Fewest warships (any ship that fights) a fleet must have to put to sea in wartime. */
   minFleetWarships: number;
+  /** Smaller habits of the computer's play. Absent in a hand-made strategy: none of them apply. */
+  habits?: Habits;
+}
+
+/** Smaller habits of the computer's play, in thousandths unless said otherwise. */
+export interface Habits {
+  /**
+   * Luck in close choices: how far the computer's own sense of good enough odds wanders from
+   * month to month (up or down by this share), and how much a technology's place in the queue
+   * may shift (in thousandths of a year). Different seeds then give different games.
+   */
+  luckMilli: number;
+  researchLuckMilli: number;
+  /**
+   * Research by posture: branches in the order the country puts them first, and how much a
+   * step down that list is worth against a technology's year (thousandths of a year).
+   */
+  researchBranches: Record<Posture, string[]>;
+  researchStepMilli: number;
+  /**
+   * Counter-intelligence: raised one level a month towards the strongest bureau among its
+   * enemies, the countries with a war goal on it and its rival, while it has this much Mandate.
+   */
+  counterIntelMinMandateMilli: number;
+  /**
+   * Border watch: at peace, the formations it keeps facing a neighbour that holds a war goal on
+   * it (or is justifying one), against that neighbour's formations. Most of the army, as a rule.
+   */
+  borderWatchMilli: number;
+  /**
+   * Threat: at peace, the army it wants is at least this share of the formations of the
+   * countries that threaten it (a war goal or one being justified on it, and its rival when they
+   * share a border), whatever the size of its industry, within its manpower.
+   */
+  threatShareMilli: number;
+  /** An army that brings this many times (thousandths) the odds it needs attacks without waiting for its plan; 0 never. */
+  rushOddsMilli: number;
+  /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */
+  antiTankShareMilli: number;
+}
+
+/**
+ * The computer's luck: a whole number from 0 up to `bound`, fixed for a country, a key and a
+ * month, and different from one game seed to the next. Worked out from the game's seed, so it
+ * never draws from the simulation's generator and every machine gets the same answer.
+ */
+export function aiLuck(state: GameState, country: CountryId, key: string, bound: number): number {
+  if (state.aiSeed === undefined || bound <= 1) return 0;
+  const month = Math.floor(state.hour / (HOURS_PER_DAY * 30));
+  const text = `${country}|${key}|${month}`;
+  let h = (state.aiSeed ^ 0x811c9dc5) >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d) >>> 0;
+  h ^= h >>> 12;
+  return (h >>> 0) % bound;
 }
 
 /** When the computer's armies attack, in thousandths. */
@@ -101,7 +160,9 @@ export function coolingDown(state: GameState, country: CountryId, target: string
 /** The country's strategy: its own file over the default. */
 export function strategyOf(book: StrategyBook, country: CountryId): Strategy {
   const own = book.countries[country];
-  return own ? { ...book.default, ...own, offensive: { ...offensiveOf(book.default), ...(own.offensive ?? {}) } } : book.default;
+  if (!own) return book.default;
+  const habits = book.default.habits || own.habits ? ({ ...book.default.habits, ...own.habits } as Habits) : undefined;
+  return { ...book.default, ...own, offensive: { ...offensiveOf(book.default), ...(own.offensive ?? {}) }, habits };
 }
 
 /** Used when a strategy has no `offensive` (a test's hand-made strategy). Matches default.json. */

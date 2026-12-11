@@ -1,4 +1,4 @@
-import { aiRound, type AiRound, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOccupationOrders, planVolunteerOrders } from './resistance';
@@ -225,6 +225,9 @@ export class GameSession {
           begin('computer: planPoliticsOrders');
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
           end('computer: planPoliticsOrders');
+          begin('computer: planCounterIntelOrders');
+          if (this.land?.intel) for (const command of planCounterIntelOrders(this.state, this.land, country, strategy?.habits)) this.record(command, this.aiSeq++);
+          end('computer: planCounterIntelOrders');
           if (this.land) {
             begin('computer: planOccupationOrders');
             for (const command of planOccupationOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -243,7 +246,7 @@ export class GameSession {
           if (this.land && this.state.wars.length > 0) for (const command of planPeaceOrders(this.state, this.land, country, (computer ??= new Set(this.aiCountries)), (groundHeld ??= warsWithGroundHeld(this.state, this.land)))) this.record(command, this.aiSeq++);
           end('computer: planPeaceOrders');
           begin('computer: planTrainingOrders');
-          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0 })) this.record(command, this.aiSeq++);
+          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0, habits: strategy?.habits })) this.record(command, this.aiSeq++);
           end('computer: planTrainingOrders');
           begin('computer: planConstructionOrders');
           for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf, land: this.land, plan })) this.record(command, this.aiSeq++);
@@ -273,6 +276,26 @@ export class GameSession {
           }
         }
       }
+      // Once a week a country at peace that someone holds a war goal on (or is justifying one on)
+      // puts armies on that border.
+      if (this.land && this.rules.strategy && this.aiCountries.length > 0 && hour % (HOURS_PER_DAY * 7) === 0) {
+        const threatened = new Set<string>();
+        for (const id of sortedIds(this.state.politics)) {
+          const p = this.state.politics[id]!;
+          for (const g of p.warGoals) threatened.add(g.target);
+          for (const j of p.justifying) threatened.add(j.target);
+        }
+        if (threatened.size > 0) {
+          let watchRound: AiRound | undefined;
+          begin('computer: planBorderWatchOrders');
+          for (const country of [...this.aiCountries].sort()) {
+            if (!threatened.has(country) || !this.state.countries[country]) continue;
+            watchRound ??= aiRound(this.state, this.land);
+            for (const command of planBorderWatchOrders(this.state, this.land, country, watchRound, strategyOf(this.rules.strategy, country))) this.record(command, this.aiSeq++);
+          }
+          end('computer: planBorderWatchOrders');
+        }
+      }
       // Each day the computer fills any research slot left empty.
       const research = this.rules.research;
       if (research && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0) {
@@ -287,7 +310,7 @@ export class GameSession {
           const picture = `${r.done.length}|${r.active.length}|${slots}`;
           if (this.researchIdle.get(country) === picture) continue;
           begin('computer: planResearchOrders');
-          const commands = planResearchOrders(this.state, research, country, totals);
+          const commands = planResearchOrders(this.state, research, country, totals, this.rules.strategy ? strategyOf(this.rules.strategy, country).habits : undefined);
           end('computer: planResearchOrders');
           if (commands.length === 0) this.researchIdle.set(country, picture);
           if (commands.length === 0 && r.active.length === 0 && slots > 0) this.researchOver.set(country, r.done.length);

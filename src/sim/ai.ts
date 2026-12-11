@@ -1,4 +1,4 @@
-import { arsenalSites, coolingDown, mixOrders, offensiveOf, productionTargets, shortOfMen, type Posture, type Strategy } from './strategy';
+import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, productionTargets, shortOfMen, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
@@ -13,6 +13,7 @@ import type { ProvinceId } from './world';
 import { equippedMilli, formationRule } from './formations';
 import { convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
+import { intelCostMilli } from './intel';
 
 /**
  * The computer's handling of armies. It only ever produces commands, the same ones a
@@ -220,6 +221,12 @@ const REAR_SEARCH_DEPTH = 12;
 const REAR_MAX_RAIDERS = 3;
 /** Enemy ground or formations this many provinces from the capital, or nearer, are met whatever their numbers. */
 const CAPITAL_ALERT_HOPS = 3;
+/**
+ * At most this share of a country's formations block the road to its capital. Without a cap a
+ * capital near the front (the Spanish rebels' Burgos) kept nearly the whole army standing in its
+ * way, with nothing left to attack.
+ */
+const CAPITAL_BLOCK_SHARE_MILLI = 500;
 
 /**
  * Daily at war: enemies behind the lines. Ground in the country's own states that a few enemy
@@ -238,6 +245,8 @@ export interface RearThreats {
   need: Map<ProvinceId, number>;
   /** All of them: a formation outside an army bound for or standing at one is on duty there. */
   posts: Set<ProvinceId>;
+  /** Enemy-held provinces of every small patch on its own soil (raids, near the capital or not): no theatre of war of their own. */
+  raided: Set<ProvinceId>;
 }
 
 /** Whether a formation outside an army is on duty behind the lines (see `planRearOrders`). */
@@ -255,7 +264,7 @@ function rearThreats(state: GameState, land: LandData, country: CountryId, round
 }
 
 function rearThreatsNow(state: GameState, land: LandData, country: CountryId, round: AiRound): RearThreats {
-  const none: RearThreats = { blocks: [], targets: [], need: new Map(), posts: new Set() };
+  const none: RearThreats = { blocks: [], targets: [], need: new Map(), posts: new Set(), raided: new Set() };
   const foes = enemiesOf(round, country);
   if (foes.size === 0) return none;
   const held = round.held;
@@ -282,6 +291,7 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
     }
   }
   const alerts: ProvinceId[] = [];
+  const raided = new Set<ProvinceId>();
   for (const id of statesOwned) {
     for (const start of land.provincesOfState[id] ?? []) {
       if (seenPatch.has(start) || !isTarget(start)) continue;
@@ -296,11 +306,12 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
           patch.push(n);
         }
       }
+      if (raiders <= REAR_MAX_RAIDERS) for (const p of patch) raided.add(p);
       if (patch.some((p) => nearCapital.has(p))) alerts.push(...patch);
       else if (raiders <= REAR_MAX_RAIDERS) targets.push(...patch);
     }
   }
-  if (targets.length === 0 && alerts.length === 0) return none;
+  if (targets.length === 0 && alerts.length === 0) return { ...none, raided };
   // An enemy near the capital is not attacked (defending is far stronger): the country's own
   // provinces between it and the capital are held, a formation for each enemy formation next door
   // (at least one), and the capital itself, nearest the capital first.
@@ -316,10 +327,19 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
       blocks.push(p);
       need.set(p, Math.max(1, foesNext));
     }
+    let budget = Math.max(1, Math.floor((ownUnits(state, round, country).length * CAPITAL_BLOCK_SHARE_MILLI) / MILLI));
+    let kept = 0;
+    for (; kept < blocks.length && budget > 0; kept++) {
+      const p = blocks[kept]!;
+      const n = Math.min(need.get(p)!, budget);
+      need.set(p, n);
+      budget -= n;
+    }
+    for (const p of blocks.splice(kept)) need.delete(p);
   }
   targets.sort((a, b) => a - b);
   for (const p of targets) need.set(p, Math.max(1, 2 * foesAt(p)));
-  return { blocks, targets, need, posts: new Set([...blocks, ...targets]) };
+  return { blocks, targets, need, posts: new Set([...blocks, ...targets]), raided };
 }
 
 export function planRearOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
@@ -541,6 +561,12 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
       break;
     }
   }
+  // Not where an enemy holds ground already: a site there is likely lost before it is done.
+  if (atWarNow && round.land) {
+    const land = round.land;
+    const safe = (id: string) => (land.provincesOfState[id] ?? []).every((p) => controllerOf(state, land, p) === country);
+    for (let i = mine.length - 1; i >= 0; i--) if (!safe(mine[i]!)) mine.splice(i, 1);
+  }
   const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
   // With a strategy file, the posture in force sets how many of the new sites are Arsenals.
   let arsenalsLeft = round.plan ? arsenalSites(state, country, round.plan.strategy, round.plan.posture, wanted) : 0;
@@ -565,7 +591,24 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
     commands.push({ type: 'construction.add', country, state: id, building: 'infrastructure' });
     wanted--;
   }
-  return commands;
+  // Never an order the rules would turn down: each is checked against the queue as it will
+  // stand with the orders before it, so no two ask for the same slot, level or place in the queue.
+  return withoutRefused(state, rules, commands, round.land);
+}
+
+/** The construction orders the rules accept, each checked as if those before it were already queued. */
+function withoutRefused(state: GameState, rules: EconomyRules, commands: Command[], land?: LandData): Command[] {
+  const queue = state.countries[commands[0]?.country ?? '']?.construction;
+  if (!queue || commands.length === 0) return commands;
+  const before = queue.length;
+  const kept: Command[] = [];
+  for (const command of commands) {
+    if (command.type !== 'construction.add' || !validateCommand(state, command, rules, land).ok) continue;
+    kept.push(command);
+    queue.push({ state: command.state, building: command.building, progressMilli: 0 });
+  }
+  queue.length = before;
+  return kept;
 }
 
 /**
@@ -648,6 +691,9 @@ export function musterPoint(state: GameState, land: LandData, country: CountryId
   return behind || border || own.capital;
 }
 
+/** Fast formations an army that only holds gives back to the main effort in a day. */
+const FAST_SWAPS_A_DAY = 3;
+
 /** Formations the computer keeps in training at once while at war. */
 const TRAINING_AT_WAR = 2;
 
@@ -656,7 +702,7 @@ const TRAINING_AT_WAR = 2;
  * divisions in training at its capital while it has the men. At peace it trains nothing, so
  * a quiet world does not fill up with formations on the way to 2100.
  */
-export function planTrainingOrders(state: GameState, land: LandData, country: CountryId, round: { factories?: number; army?: number } = {}): Command[] {
+export function planTrainingOrders(state: GameState, land: LandData, country: CountryId, round: { factories?: number; army?: number; habits?: Habits } = {}): Command[] {
   const own = state.countries[country];
   if (!own || own.capital === 0) return [];
   const ai = land.rules.training.ai;
@@ -688,16 +734,64 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
   }
   if (war) count = Math.min(count, Math.floor(own.manpower / rule.men) - 1);
   else {
-    // At peace: only once the world is uneasy enough for its kind of government, never more
-    // divisions than its industry can keep, and never the men it would need in a war.
+    // At peace: only once the world is uneasy enough for its kind of government (or someone
+    // threatens it), never more divisions than its industry can keep or the threat calls for,
+    // and never the men it would need in a war.
     const ideology = state.politics?.[country]?.ideology ?? 'default';
-    if ((state.diplomacy?.alarmMilli ?? 0) < (ai.peaceMinAlarmMilli[ideology] ?? ai.peaceMinAlarmMilli.default ?? 0)) return [];
+    const threat = round.habits ? threatAtPeace(state, country, round.habits) : 0;
+    if (threat === 0 && (state.diplomacy?.alarmMilli ?? 0) < (ai.peaceMinAlarmMilli[ideology] ?? ai.peaceMinAlarmMilli.default ?? 0)) return [];
     const army = round.army ?? Object.keys(state.units).filter((id) => state.units[id]!.owner === country).length;
-    count = Math.min(count, Math.floor(((round.factories ?? 0) * ai.peaceFormationsPerFactoryMilli) / MILLI) - army - own.training.length);
+    count = Math.min(count, Math.max(Math.floor(((round.factories ?? 0) * ai.peaceFormationsPerFactoryMilli) / MILLI), threat) - army - own.training.length);
     count = Math.min(count, Math.floor((own.recruitable * (MILLI - ai.peaceManpowerReserveMilli)) / (MILLI * rule.men)) - army - own.training.length, Math.floor(own.manpower / rule.men) - 1);
   }
   if (count < 1) return [];
-  return [{ type: 'training.add', country, template: 'infantry', province: musterPoint(state, land, country), count }];
+  const where = musterPoint(state, land, country);
+  // Some of the new infantry carries anti-tank guns, once the country has them and someone who
+  // threatens it has armour.
+  const anti = round.habits ? antiTankCount(state, land, country, count, round.habits) : 0;
+  const orders: Command[] = [];
+  if (anti > 0) orders.push({ type: 'training.add', country, template: 'infantry_at', province: where, count: anti });
+  if (count - anti > 0) orders.push({ type: 'training.add', country, template: 'infantry', province: where, count: count - anti });
+  return orders;
+}
+
+/**
+ * At peace, the army a country's threats call for: `threatShareMilli` of the formations of
+ * those holding or justifying a war goal on it, and half that share of its rival's. 0 when
+ * nobody threatens it.
+ */
+export function threatAtPeace(state: GameState, country: CountryId, habits: Habits): number {
+  const counts = new Map<CountryId, number>();
+  for (const id in state.units) {
+    const owner = state.units[id]!.owner;
+    counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  const rival = state.strategy?.[country]?.rival ?? '';
+  let threat = 0;
+  for (const id of threatsTo(state, country)) {
+    const p = state.politics[id];
+    const goal = p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country);
+    const share = goal ? habits.threatShareMilli : id === rival ? Math.floor(habits.threatShareMilli / 2) : 0;
+    threat += Math.floor(((counts.get(id) ?? 0) * share) / MILLI);
+  }
+  return threat;
+}
+
+/** How many of `count` new infantry formations to train with anti-tank guns. */
+function antiTankCount(state: GameState, land: LandData, country: CountryId, count: number, habits: Habits): number {
+  if (habits.antiTankShareMilli <= 0 || !land.rules.standardFormations['infantry_at']) return 0;
+  if (!state.countries[country]!.research.done.includes('anti_tank_guns')) return 0;
+  const foes = new Set(threatsTo(state, country));
+  if (foes.size === 0) return 0;
+  let armour = false;
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (foes.has(u.owner) && formationRule(state, land, u.formation)?.unitType === 'armour') { armour = true; break; }
+  }
+  if (!armour) return 0;
+  // Rounded to the nearest whole formation, the rest by luck: one in four of a single new division.
+  const share = count * habits.antiTankShareMilli;
+  return Math.floor(share / MILLI) + (aiLuck(state, country, 'antiTank', MILLI) < share % MILLI ? 1 : 0);
 }
 
 /** True for a port in one of the country's own states that it still holds. */
@@ -1148,11 +1242,46 @@ export function planIntelOrders(state: GameState, country: CountryId): Command[]
 }
 
 /**
+ * Countries that threaten this one: its enemies at war, those holding a war goal on it or
+ * justifying one, and the rival in its strategic plan. Sorted by ID.
+ */
+export function threatsTo(state: GameState, country: CountryId): CountryId[] {
+  const out = new Set<CountryId>();
+  for (const id of sortedIds(state.countries)) {
+    if (id === country) continue;
+    const p = state.politics[id];
+    if (atWar(state, country, id) || p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country)) out.add(id);
+  }
+  const rival = state.strategy?.[country]?.rival ?? '';
+  if (rival !== '' && state.countries[rival]) out.add(rival);
+  return [...out].sort();
+}
+
+/**
+ * The computer's counter-intelligence, once a month: raised a level towards the strongest
+ * bureau among the countries that threaten it, while it has Mandate to spare. It never cuts its
+ * own bureau to pay for it; a country that runs out of Mandate loses levels by the rules.
+ */
+export function planCounterIntelOrders(state: GameState, land: LandData, country: CountryId, habits?: Habits): Command[] {
+  const me = state.countries[country];
+  const rules = land.intel;
+  if (!me || !rules || !habits) return [];
+  let strongest = 0;
+  for (const id of threatsTo(state, country)) strongest = Math.max(strongest, state.countries[id]?.intelBureau ?? 0);
+  const wanted = Math.min(rules.maxLevel, strongest);
+  if (me.intelCounter >= wanted) return [];
+  // A month of the higher bill must leave the reserve untouched.
+  const bill = 30 * intelCostMilli(rules, me.intelBureau, me.intelCounter + 1);
+  if (me.mandateMilli < habits.counterIntelMinMandateMilli + bill) return [];
+  return [{ type: 'intel.budget', country, bureau: me.intelBureau, counter: me.intelCounter + 1 }];
+}
+
+/**
  * Research for a country the computer plays: fill every free slot with the earliest technology
  * it can start, branches in the order the rules give, keeping to the doctrine paths set for the
  * country (the first path in the rules when none is set).
  */
-export function planResearchOrders(state: GameState, rules: ResearchRules, country: CountryId, totals?: Record<CountryId, number>): Command[] {
+export function planResearchOrders(state: GameState, rules: ResearchRules, country: CountryId, totals?: Record<CountryId, number>, habits?: Habits): Command[] {
   const research = state.countries[country]?.research;
   if (!research) return [];
   const free = researchSlots(state, rules, country, totals).total - research.active.length;
@@ -1163,7 +1292,16 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
   // Technologies the rules ask this country to put first, in their order, then the rest.
   const first = rules.ai.priority?.[country] ?? [];
   const rank = (id: string) => (first.includes(id) ? first.indexOf(id) : first.length);
-  const options = availableTechs(state, rules, country);
+  let options = availableTechs(state, rules, country);
+  if (habits) {
+    // The posture decides which branches come first (building up in peace, weapons and doctrine
+    // in war), worth `researchStepMilli` of a year a step; a little luck moves a technology up
+    // or down the queue, so no two games research in quite the same order.
+    const order = habits.researchBranches[postureOf(state, country)] ?? [];
+    const step = (branch: string) => (order.includes(branch) ? order.indexOf(branch) : order.length);
+    const key = new Map(options.map((t) => [t.id, t.year * MILLI + step(t.branch) * habits.researchStepMilli + aiLuck(state, country, `tech:${t.id}`, habits.researchLuckMilli)]));
+    options = [...options].sort((a, b) => key.get(a.id)! - key.get(b.id)! || (a.id < b.id ? -1 : 1));
+  }
   if (first.length > 0) options.sort((a, b) => rank(a.id) - rank(b.id));
   for (const tech of options) {
     if (commands.length >= free) break;
@@ -1209,29 +1347,47 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     for (const army of armies) if (army.units.length > size) commands.push({ type: 'army.release', country, units: army.units.slice(size) });
   }
   const loose = ownUnits(state, round, country).filter((u) => !inArmy.has(u.id) && !guards.has(u.id) && !onRearDuty(state, land, u, round));
-  if (loose.length > 0) {
+  // Formations outside an army join one: fast ones the armies of the main effort first (once it
+  // is known), then the rest west to east; whatever is left forms new armies.
+  const assignLoose = (first: readonly ArmyState[]) => {
+    if (loose.length === 0) return;
     loose.sort((a, b) => lonOf(a.province) - lonOf(b.province) || (a.id < b.id ? -1 : 1));
+    const added = new Map<string, UnitId[]>();
+    const roomOf = (army: ArmyState) => size - army.units.length - (added.get(army.id)?.length ?? 0);
+    const left: UnitState[] = [];
+    for (const u of loose) {
+      const home = isFast(state, land, u.id) ? first.find((a) => roomOf(a) > 0) : undefined;
+      if (home) added.set(home.id, [...(added.get(home.id) ?? []), u.id]);
+      else left.push(u);
+    }
     let at = 0;
     for (const army of armies) {
-      const room = size - army.units.length;
-      if (room <= 0 || at >= loose.length) continue;
-      const units = loose.slice(at, at + room).map((u) => u.id);
+      const room = roomOf(army);
+      if (room <= 0 || at >= left.length) continue;
+      const units = left.slice(at, at + room).map((u) => u.id);
       at += units.length;
-      commands.push({ type: 'army.assign', country, army: army.id, units });
+      added.set(army.id, [...(added.get(army.id) ?? []), ...units]);
     }
-    for (let n = armies.length; at < loose.length && n < ops.maxArmiesPerCountry; n++) {
-      const units = loose.slice(at, at + size).map((u) => u.id);
+    for (const army of armies) {
+      const units = added.get(army.id);
+      if (units) commands.push({ type: 'army.assign', country, army: army.id, units });
+    }
+    for (let n = armies.length; at < left.length && n < ops.maxArmiesPerCountry; n++) {
+      const units = left.slice(at, at + size).map((u) => u.id);
       at += units.length;
       commands.push({ type: 'army.create', country, units });
     }
-  }
-  if (armies.length === 0) return commands;
+  };
+  if (armies.length === 0) { assignLoose([]); return commands; }
   const held = round.held;
   const contacts: Contact[] = [];
+  // A raid behind the lines (a few enemy formations landed or broken through) is for the rear
+  // guard, not a theatre of its own: otherwise a small landing pulls a whole army off its front.
+  const raided = rearThreats(state, land, country, round).raided;
   for (const p of round.provincesOf.get(country) ?? []) {
-    for (const n of land.neighbours[p]!) if (enemySet.has(held[n]!)) contacts.push({ own: p, foe: n, enemy: held[n]! });
+    for (const n of land.neighbours[p]!) if (enemySet.has(held[n]!) && !raided.has(n)) contacts.push({ own: p, foe: n, enemy: held[n]! });
   }
-  if (contacts.length === 0) return commands;
+  if (contacts.length === 0) { assignLoose([]); return commands; }
   // The border with each enemy: our states along it, west to east (or north to south when it runs that way).
   const byEnemy = new Map<CountryId, Contact[]>();
   for (const c of contacts) {
@@ -1337,6 +1493,29 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     free.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
     pick.armies.push(free.shift()!);
   }
+  assignLoose(list.length > 1 ? main.armies : []);
+  // Armour goes to the main effort. An army that only holds gives its fast formations back,
+  // and an army of the main effort gives back as many infantry to make room for them; next day
+  // the loose formations join armies again, the fast ones those of the main effort first.
+  if (list.length > 1 && main.armies.length > 0) {
+    let room = 0;
+    for (const a of main.armies) room += Math.max(0, size - a.units.length);
+    const slow = main.armies.flatMap((a) => a.units.filter((u) => !isFast(state, land, u)).map((u) => ({ army: a, u })));
+    for (const t of list) {
+      if (t === main) continue;
+      for (const army of t.armies) {
+        const fast = army.units.filter((u) => isFast(state, land, u)).slice(0, FAST_SWAPS_A_DAY);
+        if (fast.length === 0) continue;
+        const swap: { army: ArmyState; u: UnitId }[] = [];
+        while (swap.length + room < fast.length && slow.length > 0) swap.push(slow.pop()!);
+        const n = Math.min(fast.length, room + swap.length);
+        if (n === 0) continue;
+        room = Math.max(0, room - n + swap.length);
+        commands.push({ type: 'army.release', country, units: fast.slice(0, n) });
+        if (swap.length > 0) commands.push({ type: 'army.release', country, units: swap.map((s) => s.u) });
+      }
+    }
+  }
   for (const t of list) {
     const mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
     if (mine.length === 0) continue;
@@ -1381,6 +1560,84 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   return commands;
 }
 
+/**
+ * The computer's border watch, once a week for a country at peace: against a neighbour that holds
+ * a war goal on it or is justifying one, it puts armies on that border (a front facing the
+ * neighbour, with no offensive), enough to stand against `borderWatchMilli` of the neighbour's
+ * formations. Port guards and the capital's guard stay where they are. When war comes, the
+ * armies are already in place and the wartime planner takes them over.
+ */
+export function planBorderWatchOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy): Command[] {
+  const habits = strategy?.habits;
+  const ops = land.rules.operations;
+  if (!habits || !ops || habits.borderWatchMilli <= 0) return [];
+  const round = roundFor(state, land, given);
+  if (enemiesOf(round, country).size > 0) return [];
+  const held = round.held;
+  const touching = new Set<CountryId>();
+  for (const p of round.provincesOf.get(country) ?? []) for (const n of land.neighbours[p]!) if (held[n] !== country && held[n] !== '') touching.add(held[n]!);
+  const threats = [...touching].filter((id) => {
+    const p = state.politics[id];
+    return p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country);
+  });
+  if (threats.length === 0) return [];
+  // The most numerous threat first.
+  const strength = (id: CountryId) => round.unitsOf.get(id)?.length ?? 0;
+  threats.sort((a, b) => strength(b) - strength(a) || (a < b ? -1 : 1));
+  const size = Math.max(1, Math.min(ops.maxUnitsPerArmy, offensiveOf(strategy).armyUnits));
+  const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country);
+  const commands: Command[] = [];
+  const want = new Map(threats.map((t) => [t, Math.ceil((strength(t) * habits.borderWatchMilli) / MILLI)]));
+  const facing = new Map<CountryId, ArmyState[]>(threats.map((t) => [t, []]));
+  const free: ArmyState[] = [];
+  for (const army of armies) {
+    const list = army.plan === 'front' ? facing.get(army.enemy) : undefined;
+    if (list) list.push(army);
+    else free.push(army);
+  }
+  // Armies facing nobody who threatens it turn to face a threat still short of men.
+  for (const t of threats) {
+    let have = facing.get(t)!.reduce((n, a) => n + a.units.length, 0);
+    while (have < want.get(t)! && free.length > 0) {
+      const army = free.shift()!;
+      commands.push({ type: 'army.front', country, army: army.id, enemy: t, sector: [] });
+      facing.get(t)!.push(army);
+      have += army.units.length;
+    }
+  }
+  // Formations outside any army join those armies, then form new ones (their front comes next week).
+  const inArmy = ownArmyOf(state, country);
+  const guards = new Set(portGuards(state, land, country, inArmy, round).values());
+  const landing = new Set((state.landings ?? []).map((l) => l.unit));
+  const loose = ownUnits(state, round, country).filter((u) => !inArmy.has(u.id) && !guards.has(u.id) && !landing.has(u.id) && u.path.length === 0);
+  let at = 0, count = armies.length;
+  for (const t of threats) {
+    let have = facing.get(t)!.reduce((n, a) => n + a.units.length, 0);
+    for (const army of facing.get(t)!) {
+      const room = Math.min(size - army.units.length, want.get(t)! - have);
+      if (room <= 0 || at >= loose.length) continue;
+      const units = loose.slice(at, at + room).map((u) => u.id);
+      at += units.length;
+      have += units.length;
+      commands.push({ type: 'army.assign', country, army: army.id, units });
+    }
+    for (; have < want.get(t)! && at < loose.length && count < ops.maxArmiesPerCountry; count++) {
+      const units = loose.slice(at, at + Math.min(size, want.get(t)! - have)).map((u) => u.id);
+      at += units.length;
+      have += units.length;
+      commands.push({ type: 'army.create', country, units });
+    }
+  }
+  return commands;
+}
+
+/** Armour and motorised formations: the ones that break through and drive deep. */
+function isFast(state: GameState, land: LandData, id: UnitId): boolean {
+  const unit = state.units[id];
+  const type = unit ? formationRule(state, land, unit.formation)?.unitType : undefined;
+  return type === 'armour' || type === 'motorised';
+}
+
 function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false): void {
   const held = round.held;
   const ops = land.rules.operations!;
@@ -1406,7 +1663,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
       }
     }
     if (target === 0 || target === army.target) return;
-    const fast = army.units.filter((u) => state.units[u]?.formation !== 'infantry').length;
+    const fast = army.units.filter((u) => isFast(state, land, u)).length;
     commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= 3 ? 'spearhead' : 'broad' });
     return;
   }
@@ -1424,8 +1681,9 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   }
   // Too few men left to replace losses, or a front that only holds: hold the line.
   if (short || holding || organisation < 700) return;
-  // Wait for the plan to be built far enough (two-thirds by default).
-  if (army.planningMilli * MILLI < planningMaxMilli(ops, army) * style.planningMilli) return;
+  // Wait for the plan to be built far enough (two-thirds by default), unless the odds are so
+  // good that waiting only gives the enemy time (a rush, checked below).
+  const planned = army.planningMilli * MILLI >= planningMaxMilli(ops, army) * style.planningMilli;
   // Then go if this army brings enough strength against what faces it, on the ground it would
   // fight over (terrain, general, plan and experience count, as the battle would count them).
   const armies = ownArmyOf(state, country);
@@ -1454,7 +1712,17 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     const sky = airSupport(land.air, round.wings.get(land.state[army.target] ?? ''), [country], [...foes], state).shareMilli;
     if (sky < style.skyMilli) odds = style.oddsUnderEnemySkyMilli;
   }
-  if (attack * MILLI >= defence * odds) commands.push({ type: 'army.execute', country, army: army.id, on: true });
+  // Luck: each army's sense of good enough odds wanders a little from month to month, so a close
+  // call goes one way in one game and the other way in the next.
+  const luck = strategy?.habits?.luckMilli ?? 0;
+  if (luck > 0) odds = Math.floor((odds * (MILLI - luck + aiLuck(state, country, `odds:${army.id}`, 2 * luck + 1))) / MILLI);
+  // Balanced or rush, as the odds stand: an army that far outmatches what faces it goes without
+  // waiting for its plan. (Being more careful when outnumbered overall was tried and dropped:
+  // the posture counts formations worldwide, so Japan, facing China's many formations, stopped
+  // taking Beijing.)
+  const rushOdds = strategy?.habits?.rushOddsMilli ?? 0;
+  const rush = rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds;
+  if ((planned || rush) && attack * MILLI >= defence * odds) commands.push({ type: 'army.execute', country, army: army.id, on: true });
 }
 
 /**

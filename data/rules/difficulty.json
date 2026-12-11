@@ -22,5 +22,31 @@
       "defenceMilli": -200,
       "dailyMandateMilli": -500
     }
+  },
+  "computerNote": "The computer's strength, chosen beside the player's own difficulty: modifiers added to the Conditions of every great power the computer plays (computerCountries), whichever side it is on. 'normal' changes nothing.",
+  "computerCountries": [
+    "DEU",
+    "GBR",
+    "FRA",
+    "SUN",
+    "USA",
+    "ITA",
+    "JPN"
+  ],
+  "computer": {
+    "normal": {},
+    "hard": {
+      "productionOutputMilli": 150,
+      "constructionSpeedMilli": 150,
+      "attackMilli": 100,
+      "defenceMilli": 100
+    },
+    "very_hard": {
+      "productionOutputMilli": 300,
+      "constructionSpeedMilli": 300,
+      "attackMilli": 200,
+      "defenceMilli": 200,
+      "dailyMandateMilli": 500
+    }
   }
 }

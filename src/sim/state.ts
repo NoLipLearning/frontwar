@@ -142,6 +142,12 @@ export interface GameState {
   hour: number;
   /** State of the simulation's own random generator. */
   rngState: number;
+  /**
+   * The game's seed, kept apart from `rngState`: the computer's luck in close choices is worked
+   * out from it (see `aiLuckMilli` in strategy.ts) without drawing from the generator. Absent in
+   * games saved before it existed, where the computer has no luck.
+   */
+  aiSeed?: number;
   /** Countries keyed by ID. Always iterate in sorted ID order (rule 7). */
   countries: Record<CountryId, CountryState>;
   /** States of the map keyed by ID. */
@@ -254,7 +260,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (s.radar) states[s.id]!.radar = s.radar;
     if (s.refineries) states[s.id]!.refineries = s.refineries;
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], conflicts: [], nextConflictId: 0, wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, aiSeed: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], conflicts: [], nextConflictId: 0, wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;
