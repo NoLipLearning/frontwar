@@ -321,6 +321,13 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!rule || !rule.missions.includes(command.mission)) return { ok: false, reason: 'This kind of aircraft cannot fly that mission' };
       if (land.stateIndex[command.target] === undefined) return { ok: false, reason: 'No such state' };
       if (!withinKm(land, wing.base, command.target, rule.rangeKm)) return { ok: false, reason: 'That is out of range of the wing\'s airfield' };
+      if (command.mission === 'interception') {
+        const region = state.states[command.target];
+        const holder = state.occupation[command.target]?.occupier ?? region?.owner ?? '';
+        if (holder !== command.country && atWar(state, command.country, holder)) return { ok: false, reason: 'Interceptors defend your own or friendly ground' };
+      }
+      if (command.mission === 'portStrike' && !Object.keys(state.navalBases).some((p) => land.state[Number(p)] === command.target)) return { ok: false, reason: 'There is no naval base in that state' };
+      if (command.mission === 'navalStrike' && !(land.stateSeas[command.target]?.length)) return { ok: false, reason: 'That state has no coast' };
       return { ok: true };
     }
     case 'wing.rebase': {

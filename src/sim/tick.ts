@@ -10,7 +10,7 @@ import { dailyPeace } from './peace';
 import { dailyCivilWars } from './civilwar';
 import { dailyTraining } from './formations';
 import { homelandOf, isNewYear, yearlyPopulation, type PopulationRules } from './population';
-import { dailyRepair, dailySeaBattles, hourlySailing } from './navy';
+import { dailyCarrierAir, dailyRepair, dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics, recruitableMilli } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
 import { dailyOperations, runOperations } from './operations';
@@ -88,6 +88,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       begin('sea battles');
       dailySeaBattles(state, land);
       dailyRepair(state, land);
+      dailyCarrierAir(state, land);
       end('sea battles');
       begin('air');
       dailyAir(state, land);

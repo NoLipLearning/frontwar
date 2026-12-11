@@ -140,7 +140,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
             <p data-testid="wing-status">{wingStatus(wing, stateName, deployDaysLeft(state, wing))}</p>
             <div className="build">
               {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
-                <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={target === '' ? t('air.pickState') : inRange(wing) ? '' : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
+                <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={target === '' ? t('air.pickState') : inRange(wing) ? t(`air.missionWhy.${mission}` as TextKey) : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
                   {t(`air.mission.${mission}` as TextKey)}
                 </button>
               ))}

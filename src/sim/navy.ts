@@ -23,6 +23,22 @@ export interface ShipClassRule {
   hull: number;
   /** Oil one ship burns for each day at sea, in tonnes. In port it burns none. */
   fuelDailyTonnes?: number;
+  /** Anti-aircraft guns: shoots down attacking aircraft and spoils their aim (src/sim/air.ts strikes, carrier strikes). */
+  antiAir?: number;
+}
+
+/** The aircraft carriers take to sea: a whole air group per carrier, no plane designer. */
+export interface CarrierAirRules {
+  /** Ground support points and air attack one full carrier's aircraft give over a coastal state. */
+  supportPoints: number;
+  airAttack: number;
+  /** Aircraft aboard one carrier at full strength. */
+  planesPerCarrier?: number;
+  /** Strike points one full carrier's aircraft give in a sea battle. Absent = carriers fight with their guns only. */
+  naval?: number;
+  /** The equipment lost aircraft are made good from, and how much of a full air group comes back each day in port, in thousandths. */
+  equipment?: string;
+  refillDailyMilli?: number;
 }
 
 export interface NavyRules {
@@ -39,8 +55,22 @@ export interface NavyRules {
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
-  /** Aircraft of carriers lying off a coast join land battles in the states on that coast. Per carrier. */
-  carrierAir?: { supportPoints: number; airAttack: number };
+  /** Aircraft of carriers lying off a coast join land battles in the states on that coast, and strike in sea battles. */
+  carrierAir?: CarrierAirRules;
+  /** Air strikes on ships: share of strike points that land as damage, more on ships caught in port, and aircraft lost to anti-air. */
+  airStrike?: {
+    hitMilli: number;
+    inPortMilli: number;
+    /** Aircraft shot down for every 1,000 points of anti-air (ships' guns, and the state's anti-air level in port). */
+    planesLostPer1000AntiAir: number;
+    /** Each point of anti-air spoils this many thousandths of the strike, up to maxSpoilMilli. */
+    spoilPerAntiAirMilli: number;
+    maxSpoilMilli: number;
+    /** Anti-air points of each level of a state's anti-air guns, defending its ports. */
+    antiAirPerStateLevel: number;
+    /** Which ships aircraft go for first in port; at sea the screens still stand in front. */
+    inPortTargetOrder: ShipClassId[];
+  };
   /** Repair in port: a fleet lying at a base its country holds gets back this share of its damage a day for each level of the base, in thousandths. Absent: no repair. */
   repairPerLevelMilli?: number;
   /** With its country's oil gone, a fleet at sea fights and sails at this share, in thousandths. */
@@ -65,6 +95,8 @@ export interface FleetState {
   dockAt: ProvinceId;
   /** Damage taken that has not yet sunk a ship. */
   damage: number;
+  /** Carrier aircraft missing from the fleet's air groups. Absent = every carrier's air group is full. */
+  planesLost?: number;
 }
 
 export interface StartingFleet {
@@ -147,6 +179,68 @@ export function fleetAttack(rules: NavyRules, fleet: FleetState, state?: GameSta
   return attack;
 }
 
+/** Aircraft a fleet's carriers hold at full strength. */
+export function carrierCapacity(rules: NavyRules, fleet: FleetState): number {
+  return (fleet.ships.carrier ?? 0) * (rules.carrierAir?.planesPerCarrier ?? 0);
+}
+
+/** Aircraft aboard a fleet's carriers now. */
+export function carrierPlanes(rules: NavyRules, fleet: FleetState): number {
+  return Math.max(0, carrierCapacity(rules, fleet) - (fleet.planesLost ?? 0));
+}
+
+/**
+ * A fleet's carriers as full air groups, in thousandths: 2 carriers with half their aircraft are 1,000.
+ * Without planes per carrier in the rules, every carrier counts as full.
+ */
+export function carrierAirMilli(rules: NavyRules, fleet: FleetState): number {
+  const carriers = fleet.ships.carrier ?? 0;
+  const cap = carrierCapacity(rules, fleet);
+  if (carriers <= 0) return 0;
+  if (cap <= 0) return carriers * MILLI;
+  return Math.floor((carrierPlanes(rules, fleet) * carriers * MILLI) / cap);
+}
+
+/** Anti-air points of a fleet's ships. */
+export function fleetAntiAir(rules: NavyRules, fleet: FleetState): number {
+  let aa = 0;
+  for (const kind in fleet.ships) aa += fleet.ships[kind]! * (rules.classes[kind]?.antiAir ?? 0);
+  return aa;
+}
+
+/** Takes carrier aircraft off a fleet, never more than it has aboard. */
+export function loseCarrierPlanes(rules: NavyRules, fleet: FleetState, planes: number): number {
+  const lost = Math.min(planes, carrierPlanes(rules, fleet));
+  if (lost > 0) fleet.planesLost = (fleet.planesLost ?? 0) + lost;
+  return lost;
+}
+
+/**
+ * Once a day: carriers in port take on aircraft from their country's store to make up losses,
+ * and a fleet that lost carriers no longer counts their missing aircraft.
+ */
+export function dailyCarrierAir(state: GameState, land: LandData): void {
+  const rules = land.navy;
+  const air = rules?.carrierAir;
+  if (!rules || !air) return;
+  for (const id of sortedIds(state.fleets)) {
+    const fleet = state.fleets[id]!;
+    if (fleet.planesLost === undefined) continue;
+    const cap = carrierCapacity(rules, fleet);
+    if (fleet.planesLost > cap) fleet.planesLost = cap;
+    if (fleet.sea === 0 && air.equipment && fleet.planesLost > 0) {
+      const stock = state.countries[fleet.owner]?.stockpile;
+      const have = stock?.[air.equipment] ?? 0;
+      const add = Math.min(have, fleet.planesLost, Math.max(1, Math.floor((cap * (air.refillDailyMilli ?? 0)) / MILLI)));
+      if (stock && add > 0) {
+        stock[air.equipment] = have - add;
+        fleet.planesLost -= add;
+      }
+    }
+    if (fleet.planesLost <= 0) delete fleet.planesLost;
+  }
+}
+
 /** Hours, in thousandths, to sail from one sea zone to a neighbouring one. Null when they do not touch. */
 export function sailHoursMilli(land: LandData, fleet: FleetState, from: SeaId, to: SeaId): number | null {
   const i = land.seaNeighbours[from]?.indexOf(to) ?? -1;
@@ -226,6 +320,13 @@ export interface SeaBattleSide {
   hits: number;
   /** The countries present that it is at war with. */
   enemies: CountryId[];
+  /** Carrier air groups present, in thousandths of a full one, and their air attack. */
+  carrierMilli?: number;
+  carrierAirAttack?: number;
+  /** Anti-air of the side's ships. */
+  antiAir?: number;
+  /** Of `hits`, the part flown by carrier aircraft. */
+  airHits?: number;
 }
 
 export interface SeaBattle {
@@ -248,6 +349,10 @@ export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[]
     side.fleets.push(id);
     side.ships += fleetSize(fleet);
     side.attack += fleetAttack(rules, fleet, state);
+    const decks = carrierAirMilli(rules, fleet);
+    if (decks > 0) side.carrierMilli = (side.carrierMilli ?? 0) + decks;
+    const aa = fleetAntiAir(rules, fleet);
+    if (aa > 0) side.antiAir = (side.antiAir ?? 0) + aa;
   }
   const battles: SeaBattle[] = [];
   for (const sea of [...bySea.keys()].sort((a, b) => a - b)) {
@@ -261,15 +366,32 @@ export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[]
       side.hits = Math.floor((side.attack * rules.battle.dailyHitsMilli) / MILLI);
       if (side.enemies.length > 0) sides.push(side);
     }
+    // Carrier strikes: the aircraft fly at the enemy's ships, their share of the sky against the
+    // enemy's carrier fighters, spoilt by the enemy's anti-air guns.
+    const air = rules.carrierAir, strike = rules.airStrike;
+    if (air?.naval && strike) for (const side of sides) {
+      if (!side.carrierMilli) continue;
+      side.carrierAirAttack = Math.floor((side.carrierMilli * air.airAttack) / MILLI);
+      let theirAir = 0, theirAa = 0;
+      for (const other of sides) if (side.enemies.includes(other.country)) {
+        theirAir += Math.floor(((other.carrierMilli ?? 0) * air.airAttack) / MILLI);
+        theirAa += other.antiAir ?? 0;
+      }
+      const share = theirAir === 0 ? MILLI : Math.floor((side.carrierAirAttack * MILLI) / (side.carrierAirAttack + theirAir));
+      const spoil = Math.min(strike.maxSpoilMilli, theirAa * strike.spoilPerAntiAirMilli);
+      const points = Math.floor((Math.floor((side.carrierMilli * air.naval) / MILLI) * share) / MILLI);
+      side.airHits = Math.floor((Math.floor((points * strike.hitMilli) / MILLI) * (MILLI - spoil)) / MILLI);
+      side.hits += side.airHits;
+    }
     if (sides.length >= 2) battles.push({ sea, sides });
   }
   return battles;
 }
 
-/** Deals damage to a fleet, sinking ships in the rules' target order. Returns the damage left over once the fleet is gone. */
-function damageFleet(rules: NavyRules, fleet: FleetState, hits: number): number {
+/** Deals damage to a fleet, sinking ships in the rules' target order (or `order`). Returns the damage left over once the fleet is gone. */
+export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, order: ReadonlyArray<ShipClassId> = rules.battle.targetOrder): number {
   fleet.damage += hits;
-  for (const kind of rules.battle.targetOrder) {
+  for (const kind of order) {
     const hull = rules.classes[kind]?.hull ?? 0;
     while (hull > 0 && (fleet.ships[kind] ?? 0) > 0 && fleet.damage >= hull) {
       fleet.damage -= hull;
@@ -292,7 +414,20 @@ function damageFleet(rules: NavyRules, fleet: FleetState, hits: number): number 
 export function dailySeaBattles(state: GameState, land: LandData): void {
   const rules = land.navy;
   if (!rules) return;
+  const strike = rules.airStrike;
+  const perAttack = land.air?.combat.planesLostPer1000Attack ?? 0;
   for (const battle of currentSeaBattles(state, land)) {
+    // Carrier aircraft lost to the enemy's guns and carrier fighters, before any ship goes down.
+    if (strike) for (const side of battle.sides) {
+      if (!side.carrierMilli) continue;
+      let aa = 0, fighters = 0;
+      for (const other of battle.sides) if (side.enemies.includes(other.country)) { aa += other.antiAir ?? 0; fighters += other.carrierAirAttack ?? 0; }
+      let lost = Math.floor((aa * strike.planesLostPer1000AntiAir) / 1000) + Math.floor((fighters * perAttack) / 1000);
+      for (const id of side.fleets) {
+        if (lost <= 0) break;
+        lost -= loseCarrierPlanes(rules, state.fleets[id]!, lost);
+      }
+    }
     const incoming = new Map<CountryId, number>();
     for (const side of battle.sides) {
       const share = Math.floor(side.hits / side.enemies.length);
