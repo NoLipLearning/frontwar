@@ -12,7 +12,7 @@ import { availableTechs, chosenPath, researchSlots, type ResearchRules, type Tec
 import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
-import { convoysInLandings, hasNavalSuperiority } from './landings';
+import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 import { intelCostMilli } from './intel';
 
@@ -1089,6 +1089,58 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
     // Should it fail, it is not tried again at once: the wait runs from the day it goes in.
     commands.push({ type: 'ai.cooldown', country, target: land.state[target]!, days: rules.seaPrepDays + offensiveOf(strategy).cooldownDays });
     sent.set(target, (sent.get(target) ?? 0) + 1);
+    free--;
+  }
+  return commands;
+}
+
+/** Paratroopers the computer drops at once, at most. */
+const MAX_DROPS_AT_ONCE = 2;
+
+/**
+ * The computer's paratroopers, weekly in wartime: one standing ready in a state of its own with an
+ * airfield is dropped on an empty enemy province just behind the enemy's line, the one touching the
+ * most enemy-held provinces with enemy formations in them (to cut them off), lowest ID on a tie. It
+ * is taken out of its army first, or the army's plan would march it away while it waits to jump.
+ */
+export function planDropOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
+  const rules = land.rules.landings, ai = rules?.ai;
+  if (!rules || !ai || rules.paratroopers.length === 0) return [];
+  const round = roundFor(state, land, given);
+  const foes = enemiesOf(round, country);
+  if (foes.size === 0) return [];
+  const preparing = (state.landings ?? []).filter((l) => state.units[l.unit]?.owner === country && l.by === 'air');
+  let free = MAX_DROPS_AT_ONCE - preparing.length;
+  if (free <= 0) return [];
+  const busy = new Set((state.landings ?? []).map((l) => l.unit));
+  const chosen = new Set(preparing.map((l) => l.target));
+  const held = round.held;
+  const foesAt = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).some((id) => foes.has(state.units[id]?.owner ?? ''));
+  // Enemy provinces touching ours: the enemy's line. Behind it, the empty enemy provinces next to it.
+  const line = new Set<ProvinceId>();
+  for (const p of round.provincesOf.get(country) ?? []) for (const n of land.neighbours[p]!) if (foes.has(held[n]!)) line.add(n);
+  const behind: { p: ProvinceId; score: number }[] = [];
+  const seen = new Set<ProvinceId>();
+  for (const p of [...line].sort((a, b) => a - b)) for (const n of land.neighbours[p]!) {
+    if (seen.has(n) || line.has(n) || !foes.has(held[n]!) || foesAt(n)) continue;
+    seen.add(n);
+    let score = 0;
+    for (const m of land.neighbours[n]!) if (line.has(m) && foesAt(m)) score++;
+    if (score > 0) behind.push({ p: n, score });
+  }
+  if (behind.length === 0) return [];
+  behind.sort((a, b) => b.score - a.score || a.p - b.p);
+  const inArmy = ownArmyOf(state, country);
+  const commands: Command[] = [];
+  for (const u of ownUnits(state, round, country)) {
+    if (free <= 0) break;
+    if (!rules.paratroopers.includes(u.formation) || busy.has(u.id) || u.path.length > 0) continue;
+    if (u.organisationMilli < READY_ORGANISATION_MILLI || u.strengthMilli < ai.minStrengthMilli) continue;
+    const target = behind.find((b) => !chosen.has(b.p) && checkLanding(state, land, country, u.id, b.p, 'air') === null);
+    if (!target) continue;
+    if (inArmy.has(u.id)) commands.push({ type: 'army.release', country, units: [u.id] });
+    commands.push({ type: 'unit.land', country, unit: u.id, target: target.p, by: 'air' });
+    chosen.add(target.p);
     free--;
   }
   return commands;

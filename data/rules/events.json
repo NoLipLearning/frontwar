@@ -4329,6 +4329,8 @@
       "id": "raise_paratroopers",
       "costMilli": 45000,
       "cooldownDays": 90,
+      "atWarOnly": true,
+      "ai": 1,
       "effects": [
         {
           "type": "raise",
