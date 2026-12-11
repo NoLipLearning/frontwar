@@ -172,7 +172,8 @@ export function deriveFormation(rules: { battalions: Record<string, PartRule>; s
   add(rules.battalions, c.battalions, true);
   add(rules.support, c.support, false);
   if (battalions > 0) {
-    out.hardnessMilli = Math.floor(hardness / battalions);
+    // Support companies count in the average: they are soft, so a tank division with many of them is less armoured.
+    out.hardnessMilli = Math.floor(hardness / parts);
     out.piercingMilli = Math.floor((4 * bestPiercing + 6 * Math.floor(piercing / battalions)) / 10);
   }
   if (fuel > 0) out.fuelDailyTonnes = fuel;

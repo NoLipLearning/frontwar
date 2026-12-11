@@ -128,7 +128,7 @@
         "light_tank": 50,
         "infantry_kit": 20
       },
-      "hardnessMilli": 1000,
+      "hardnessMilli": 800,
       "piercingMilli": 600,
       "fuelDailyTonnes": 12
     },
@@ -182,7 +182,7 @@
         "medium_tank": 50,
         "infantry_kit": 20
       },
-      "hardnessMilli": 1000,
+      "hardnessMilli": 900,
       "piercingMilli": 800,
       "fuelDailyTonnes": 14
     },
@@ -201,7 +201,7 @@
         "heavy_tank": 40,
         "infantry_kit": 20
       },
-      "hardnessMilli": 1000,
+      "hardnessMilli": 950,
       "piercingMilli": 1000,
       "fuelDailyTonnes": 18
     },
@@ -851,6 +851,6 @@
     },
     "exileShareMilli": 250
   },
-  "attackTypesNote": "Soft and hard attack. A battalion's attack is its soft attack, the fire it brings against men; hardAttack is the fire it brings against armour. In battle each formation's strength is weighed against how armoured the other side is (its average hardness): against a side of hardness h it fights at (1 - h) + h x hardAttack / attack of its strength, never more than its full strength. So infantry with no anti-tank guns fights an armoured division at about two thirds of its strength, while anti-tank guns, tank destroyers and medium and heavy tanks keep theirs. On top of that, armour the enemy cannot pierce still cuts losses (combat.armourCutMilli).",
+  "attackTypesNote": "Soft and hard attack. A battalion's attack is its soft attack, the fire it brings against men; hardAttack is the fire it brings against armour. In battle each formation's strength is weighed against how armoured the other side is (its average hardness): against a side of hardness h it fights at (1 - h) + h x hardAttack / attack of its strength, never more than its full strength. So infantry with no anti-tank guns fights an armoured division at about four fifths of its strength (light, medium and heavy tanks are 80, 90 and 95% armoured, as in the hardnessMilli of each battalion; a formation's hardness is the average over its battalions and support companies, so soft companies lower it), while anti-tank guns, tank destroyers and medium and heavy tanks keep theirs. On top of that, armour the enemy cannot pierce still cuts losses (combat.armourCutMilli).",
   "supportEffectsNote": "What support companies do beyond their numbers, in thousandths, summed into the formation: antiAir cuts the air support the enemy gets against the formation's side (averaged over the side, 200 = a fifth) and softens being outflown; orgRecovery adds that share to the organisation it regains out of battle; digIn adds that share to how fast it digs in; capture adds that share of a beaten enemy's lost equipment to what the side takes; attritionCut cuts the strength it loses to short supply and harsh ground; casualtyCut cuts the strength (men and equipment) it loses in battle, though not its organisation."
 }

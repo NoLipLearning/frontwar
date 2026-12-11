@@ -110,12 +110,12 @@ describe('soft and hard attack', () => {
     const infantry = rule('infantry'), withGuns = rule('infantry_at');
     expect(hardAttackMilli(infantry, 0)).toBe(MILLI);
     const armour = rule('armour').hardnessMilli!;
-    expect(armour).toBeGreaterThan(300);
+    expect(armour).toBeGreaterThan(250);
     const bare = hardAttackMilli(infantry, armour), guns = hardAttackMilli(withGuns, armour);
-    expect(bare).toBeLessThan(800);
+    expect(bare).toBeLessThan(850);
     expect(guns).toBeGreaterThan(bare);
     // Medium tanks hurt armour far more than light ones.
-    expect(hardAttackMilli(rule('medium_armour'), armour)).toBeGreaterThan(hardAttackMilli(rule('armour'), armour) + 100);
+    expect(hardAttackMilli(rule('medium_armour'), MILLI)).toBeGreaterThan(hardAttackMilli(rule('armour'), MILLI) + 100);
     // Never more than all of it.
     expect(hardAttackMilli(rule('heavy_armour'), MILLI)).toBeLessThanOrEqual(MILLI);
   });
