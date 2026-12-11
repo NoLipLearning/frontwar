@@ -1127,6 +1127,12 @@ function unitsByProvinceSorted(state: GameState, only?: ReadonlySet<ProvinceId>)
   return map;
 }
 
+/**
+ * Formations by province in the places marching formations step into next, handed on from the
+ * hour's battles to its marching so it is built once. Kept up to date as formations fall back.
+ */
+export interface StandingKeep { standing?: Map<ProvinceId, UnitState[]> }
+
 /** The provinces marching formations step into next: the only places their way can be barred this hour. */
 function nextSteps(state: GameState): Set<ProvinceId> {
   const out = new Set<ProvinceId>();
@@ -1229,7 +1235,7 @@ function carriersBySea(state: GameState, navy: NavyRules): Map<number, Record<Co
 }
 
 /** Every battle being fought this hour, in province order. */
-export function currentBattles(state: GameState, land: LandData): Battle[] {
+export function currentBattles(state: GameState, land: LandData, keep?: StandingKeep): Battle[] {
   if (state.wars.length === 0 || state.marching.length === 0) return [];
   let standing: Map<ProvinceId, UnitState[]> | undefined;
   const attacks = new Map<ProvinceId, UnitState[]>();
@@ -1239,7 +1245,10 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     if (!unit || next === undefined || unit.organisationMilli <= 0) continue;
     const holder = controllerOf(state, land, next);
     if (holder === undefined || !stepCost(land, formationRule(state, land, unit.formation), unit.province, next)) continue;
-    standing ??= unitsByProvince(state, nextSteps(state));
+    if (!standing) {
+      standing = unitsByProvince(state, nextSteps(state));
+      if (keep) keep.standing = standing;
+    }
     if (!standing.get(next)?.some((d) => atWar(state, unit.owner, d.owner))) continue;
     const list = attacks.get(next);
     if (list) list.push(unit);
@@ -1472,8 +1481,8 @@ function payCaptures(state: GameState, into: Captures): void {
 }
 
 /** One hour of fighting. Losses are worked out for every battle first and then applied, so the order of battles never matters. */
-export function hourlyCombat(state: GameState, land: LandData): void {
-  const battles = currentBattles(state, land);
+export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKeep): void {
+  const battles = currentBattles(state, land, keep);
   if (battles.length === 0) {
     if (state.fortunes) delete state.fortunes;
     return;
@@ -1564,6 +1573,12 @@ export function hourlyCombat(state: GameState, land: LandData): void {
         payCaptures(state, left);
         removeUnit(state, id);
       } else {
+        const standing = keep?.standing;
+        if (standing) {
+          const here = standing.get(refuge);
+          if (here) here.push(unit);
+          else standing.set(refuge, [unit]);
+        }
         unit.province = refuge;
         delete unit.dugInMilli;
         unit.path = [];
@@ -1684,10 +1699,11 @@ export function weatherOf(state: GameState, land: LandData, province: ProvinceId
 }
 
 /** One hour of marching for every formation that has orders. Run after the hour's fighting. */
-export function hourlyMovement(state: GameState, land: LandData): void {
+export function hourlyMovement(state: GameState, land: LandData, keep?: StandingKeep): void {
   if (state.marching.length === 0) return;
   let arrived: UnitId[] | undefined;
-  let standing: Map<ProvinceId, UnitState[]> | undefined;
+  // The hour's battles may have found who stands where already (formations that left or fell since are checked below).
+  let standing: Map<ProvinceId, UnitState[]> | undefined = keep?.standing;
   const weather = land.terrainRules.weather;
   let month: number | undefined;
   for (const id of [...state.marching]) {
