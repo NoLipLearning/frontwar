@@ -18,6 +18,7 @@ import {
   currentStrikes,
   fingerprint,
   openWar,
+  planAirOrders,
   supplyCapacityMilli,
   validateCommand,
   wingsByTarget,
@@ -97,6 +98,13 @@ describe('strategic bombing against the defence', () => {
     const bombers = Object.values(guns.state.wings).find((w) => w.type === 'bomber')!;
     // Refilled from the store only when there is one; here there is none.
     expect(bombers.planes).toBe(300 - 5 * AIR.raids!.antiAirPlanesPerLevel);
+  });
+
+  it('the computer sends its fighters to intercept raids on its industry', () => {
+    const { state, land } = raid('superiority');
+    const fighter = Object.values(state.wings).find((w) => w.owner === 'BBB')!;
+    fighter.mission = 'rest'; fighter.target = '';
+    expect(planAirOrders(state, land, 'BBB')).toContainEqual({ type: 'wing.mission', country: 'BBB', wing: fighter.id, mission: 'interception', target: 'B-1' });
   });
 
   it('only friendly ground can be defended by interceptors', () => {
