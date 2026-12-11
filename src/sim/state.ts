@@ -20,7 +20,7 @@ import { emptyResearch, type CountryResearch } from './research';
 import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 20;
+export const STATE_VERSION = 21;
 
 /** The year a new game names its winner, unless the players choose another. Play can go on after it. */
 export const DEFAULT_END_YEAR = 2100;

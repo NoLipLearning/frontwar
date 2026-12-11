@@ -213,6 +213,8 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
       project.progressMilli += ledger.projects[i]!.dailyMilli;
       if (project.progressMilli < rules.buildings[project.building].costMilli) {
         unfinished.push(project);
+      } else if (rules.buildings[project.building].maxLevel > 0 && buildingLevel(target, project.building) >= rules.buildings[project.building].maxLevel) {
+        // Already raised to the top while this site was being worked on (by an Agenda goal): nothing more to add.
       } else if (project.building === 'workshop') {
         target.workshops += 1;
       } else if (project.building === 'arsenal') {

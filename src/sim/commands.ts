@@ -763,7 +763,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       const key = command.building === 'workshop' ? 'workshops' : 'arsenals';
       const added = Math.max(-target[key], command.amount);
       target[key] += added;
-      if (target.workshops + target.arsenals > target.slots) target.slots = target.workshops + target.arsenals;
+      if (target.workshops + target.arsenals + (target.shipyards ?? 0) > target.slots) target.slots = target.workshops + target.arsenals + (target.shipyards ?? 0);
       break;
     }
     case 'cheat.spawn':
