@@ -32,6 +32,18 @@
     "stability": { "pivotMilli": 500, "atZero": { "outputMilli": -300 }, "atFull": { "outputMilli": 100 } },
     "warSupport": { "pivotMilli": 500, "atZero": { "orgRecoveryMilli": -300, "commandMilli": -300 }, "atFull": { "orgRecoveryMilli": 100, "commandMilli": 200 } }
   },
+  "pactsAimedAtNote": "Pacts made against particular countries bind only when one of them attacks. Polish-Romanian alliance (1921): against the Soviet Union; Romania stayed neutral in September 1939. Little Entente (1921): against Hungary (and a Habsburg return). Balkan Pact (1934): guarded the Balkan frontiers against Bulgaria.",
+  "pactsAimedAt": {
+    "POL|ROU": ["SUN"],
+    "CSK|ROU": ["HUN"],
+    "CSK|YUG": ["HUN"],
+    "ROU|YUG": ["HUN", "BGR"],
+    "GRC|ROU": ["BGR"],
+    "GRC|TUR": ["BGR"],
+    "GRC|YUG": ["BGR"],
+    "ROU|TUR": ["BGR"],
+    "TUR|YUG": ["BGR"]
+  },
   "lawChangeCostMilli": 150000,
   "laws": {
     "conscription": [
@@ -105,13 +117,13 @@
       {
         "id": "open_trade",
         "constructionMilli": 100,
-        "exportMilli": 500,
+        "exportMilli": 800,
         "stabilityMilli": 0
       },
       {
         "id": "export_drive",
         "constructionMilli": 50,
-        "exportMilli": 400,
+        "exportMilli": 500,
         "stabilityMilli": 0
       },
       {

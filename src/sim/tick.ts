@@ -22,6 +22,7 @@ import { dailyWartime } from './wartime';
 import { dailyRelations } from './relations';
 import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
+import { dailyTradeRelations } from './traderelations';
 import { dailyShipping } from './shipping';
 import { MILLI, sortedIds, type GameState } from './state';
 import { begin, end } from './profile';
@@ -199,6 +200,7 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
   if (rules.research) dailyResearch(state, rules.research, ids);
   end('research');
   begin('trade');
+  if (rules.trade?.relations) dailyTradeRelations(state, rules, ids);
   // With a map and shipping rules, goods travel in the shipping round after army supply instead.
   if (!shipsByConvoy(rules, land)) dailyTrade(state, ids);
   end('trade');

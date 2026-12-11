@@ -1140,12 +1140,6 @@
               "amount": 60
             },
             {
-              "type": "raise",
-              "formation": "infantry",
-              "count": 3,
-              "country": "ESP_R"
-            },
-            {
               "type": "manpower",
               "amount": -40000
             },
@@ -4329,6 +4323,8 @@
       "id": "raise_paratroopers",
       "costMilli": 45000,
       "cooldownDays": 90,
+      "atWarOnly": true,
+      "ai": 1,
       "effects": [
         {
           "type": "raise",

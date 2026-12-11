@@ -161,6 +161,13 @@ export function warSupportEffect(state: GameState, rules: PoliticsRules | undefi
 /** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
 export interface PoliticsRules {
   ideologies: Ideology[];
+  /**
+   * Pacts made against particular countries, by pair "A|B" (A before B): such a pact binds its
+   * members only when one of the named countries attacks. The Polish-Romanian alliance of 1921 was
+   * aimed at the Soviet Union, and Romania stayed out when Germany invaded Poland. Absent = every
+   * pact binds against anyone.
+   */
+  pactsAimedAt?: Record<string, CountryId[]>;
   mandate: { baseDailyMilli: number; capMilli: number; stabilityPivotMilli: number; lowStabilityLossMilli: number; highStabilityGainMilli: number };
   stability: { atWarMilli: number; defendingMilli: number; subjectDefaultMilli: number };
   warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number; /** Added for both sides of a civil war. */ civilWarMilli?: number };
@@ -309,6 +316,8 @@ export interface DiplomacyState {
   treaties?: Record<string, number>;
   /** The day each treaty in `treaties` was signed, for the first year in which it cannot be broken. Absent when none. */
   treatySigned?: Record<string, number>;
+  /** Embargoes as "BY>TARGET", sorted: BY sells TARGET nothing and licenses it nothing (src/sim/traderelations.ts). Absent when none. */
+  embargoes?: string[];
   /** Treaties offered and not yet answered. Absent when none; capped by the treaty rules. */
   treatyOffers?: TreatyOffer[];
   /** Remembered opinion, by "FROM>TO" (what FROM thinks of TO), in thousandths of a point; fades daily (src/sim/relations.ts). Absent when none. */
@@ -317,8 +326,6 @@ export interface DiplomacyState {
   improving?: string[];
   /** Risings backed abroad, as "BACKER>TARGET", sorted. Absent when none. */
   risings?: string[];
-  /** Refusals to trade, as "BY>TARGET", sorted (kept by the trade rules). Absent when none. */
-  embargoes?: string[];
   /** White peace offered and not yet answered (src/sim/relations.ts). Absent when none. */
   peaceOffers?: PeaceOffer[];
   /** Autonomy of subjects, 0 to 1000, where it has moved from the start (src/sim/relations.ts). Absent when none. */
@@ -683,7 +690,7 @@ export interface WarEntry { country: CountryId; side: WarSide; why: WarReason }
  * faction members of a side's leader, and of any faction leader who joins. A member that attacks
  * on its own calls only its faction leader. A limited war brings in nobody.
  */
-export function planWarEntries(state: GameState, attacker: CountryId, target: CountryId, limited = false): { joins: WarEntry[]; calls: WarEntry[] } {
+export function planWarEntries(state: GameState, attacker: CountryId, target: CountryId, limited = false, aimedAt?: Record<string, CountryId[]>): { joins: WarEntry[]; calls: WarEntry[] } {
   const side = new Map<CountryId, WarSide>([[attacker, 'attackers'], [target, 'defenders']]);
   const joins: WarEntry[] = [];
   const calls: WarEntry[] = [];
@@ -717,7 +724,11 @@ export function planWarEntries(state: GameState, attacker: CountryId, target: Co
     // asked instead and weighs a second enemy, as Britain and France did when the Soviet Union
     // invaded Poland in September 1939.
     const busy = new Set(countriesAtWar(state));
-    for (const p of pactPartners(state, target)) if (busy.has(p)) call(p, 'defenders'); else join(p, 'defenders', 'pact');
+    for (const p of pactPartners(state, target)) {
+      const against = aimedAt?.[pairKey(p, target)];
+      if (against && !against.includes(attacker)) continue;
+      if (busy.has(p)) call(p, 'defenders'); else join(p, 'defenders', 'pact');
+    }
     for (const g of guarantorsOf(state, target)) if (busy.has(g)) call(g, 'defenders'); else join(g, 'defenders', 'guarantee');
     // The target's faction is called to defend it; an attacker's faction only by its leader.
     const theirs = factionOf(state, target);
@@ -734,8 +745,8 @@ export function planWarEntries(state: GameState, attacker: CountryId, target: Co
 }
 
 /** Who fights on each side at once if `attacker` declares war on `target`, and who will be asked to join. */
-export function warSides(state: GameState, attacker: CountryId, target: CountryId): { attackers: CountryId[]; defenders: CountryId[]; called: { attackers: CountryId[]; defenders: CountryId[] } } {
-  const plan = planWarEntries(state, attacker, target);
+export function warSides(state: GameState, attacker: CountryId, target: CountryId, rules?: PoliticsRules): { attackers: CountryId[]; defenders: CountryId[]; called: { attackers: CountryId[]; defenders: CountryId[] } } {
+  const plan = planWarEntries(state, attacker, target, false, rules?.pactsAimedAt);
   const pick = (list: WarEntry[], s: WarSide) => list.filter((e) => e.side === s).map((e) => e.country);
   return {
     attackers: [attacker, ...pick(plan.joins, 'attackers')].sort(),
@@ -777,7 +788,7 @@ export function underTruce(state: GameState, a: CountryId, b: CountryId): boolea
  */
 export function startWar(state: GameState, rules: PoliticsRules | undefined, attacker: CountryId, target: CountryId, opts: { limited?: boolean; why?: WarReason } = {}): number {
   const limited = !!opts.limited || !state.diplomacy;
-  const plan = planWarEntries(state, attacker, target, limited);
+  const plan = planWarEntries(state, attacker, target, limited, rules?.pactsAimedAt);
   const id = openWar(state, attacker, target, opts.why ?? 'leader', limited);
   for (const e of plan.joins) joinWar(state, id, e.country, e.side, e.why, false);
   syncWars(state);

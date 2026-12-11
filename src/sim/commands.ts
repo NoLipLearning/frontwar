@@ -14,6 +14,7 @@ import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
+import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, liftEmbargo } from './traderelations';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
 import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
@@ -128,6 +129,10 @@ export type Command =
   /** Buy a raw material every day from another country, paying in Workshops. */
   | { type: 'trade.buy'; country: CountryId; resource: string; seller: CountryId; tonnesDaily: number }
   | { type: 'trade.cancel'; country: CountryId; index: number }
+  /** Sell the target nothing and license it nothing (`on: true`), or lift that embargo. */
+  | { type: 'trade.embargo'; country: CountryId; target: CountryId; on: boolean }
+  /** Make an equipment under licence from a country that has researched it; `cancel` gives a licence up. */
+  | { type: 'production.licence'; country: CountryId; from: CountryId; equipment: EquipmentId; cancel?: boolean }
   /** Order a ship (or 'convoy') from the country's shipyards. */
   | { type: 'shipyard.queue'; country: CountryId; kind: string }
   | { type: 'shipyard.cancel'; country: CountryId; index: number }
@@ -242,9 +247,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       return { ok: true };
     case 'production.addLine':
       if (!rules.equipment[command.equipment]) return { ok: false, reason: 'Unknown equipment' };
-      if (rules.equipment[command.equipment]!.requires && !country.research.done.includes(rules.equipment[command.equipment]!.requires!)) {
-        return { ok: false, reason: 'Research it first' };
-      }
+      if (!canProduce(state, rules, command.country, command.equipment)) return { ok: false, reason: 'Research it first, or make it under licence' };
       if (country.production.length >= rules.maxProductionLines) return { ok: false, reason: 'No room for another production line' };
       return { ok: true };
     case 'production.setArsenals': {
@@ -264,7 +267,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!rules.lineSwitch) return { ok: false, reason: 'Lines cannot be switched' };
       const rule = rules.equipment[command.equipment];
       if (!rule) return { ok: false, reason: 'Unknown equipment' };
-      if (rule.requires && !country.research.done.includes(rule.requires)) return { ok: false, reason: 'Research it first' };
+      if (!canProduce(state, rules, command.country, command.equipment)) return { ok: false, reason: 'Research it first, or make it under licence' };
       if (line.equipment === command.equipment) return { ok: false, reason: 'The line already makes that' };
       return { ok: true };
     }
@@ -560,6 +563,19 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (why) return { ok: false, reason: why };
       if (land && rules.trade?.shipping && planWay(state, land, command.seller, command.country).link === 'none') return { ok: false, reason: 'There is no way to ship it to you: no open way overland and no ports on both sides' };
       return { ok: true };
+    }
+    case 'trade.embargo': {
+      if (!rules.trade?.relations) return { ok: false, reason: 'Embargoes are not in these rules' };
+      if (command.target === command.country || !state.countries[command.target]) return { ok: false, reason: 'Unknown country' };
+      const has = hasEmbargo(state, command.country, command.target);
+      if (command.on && has) return { ok: false, reason: 'You already have an embargo on them' };
+      if (!command.on && !has) return { ok: false, reason: 'You have no embargo on them' };
+      return { ok: true };
+    }
+    case 'production.licence': {
+      if (command.cancel) return licenceFor(state, command.country, command.equipment)?.from === command.from ? { ok: true } : { ok: false, reason: 'No such licence' };
+      const why = checkLicence(state, rules, command.country, command.from, command.equipment);
+      return why ? { ok: false, reason: why } : { ok: true };
     }
     case 'trade.cancel':
       return Number.isInteger(command.index) && country.trades?.[command.index] ? { ok: true } : { ok: false, reason: 'No such deal' };
@@ -917,6 +933,19 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       } else (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
       break;
     }
+    case 'trade.embargo':
+      if (command.on) addEmbargo(state, command.country, command.target);
+      else liftEmbargo(state, command.country, command.target);
+      break;
+    case 'production.licence':
+      if (command.cancel) {
+        country.licences = (country.licences ?? []).filter((l) => !(l.equipment === command.equipment && l.from === command.from));
+        if (country.licences.length === 0) delete country.licences;
+      } else {
+        (country.licences ??= []).push({ equipment: command.equipment, from: command.from });
+        country.licences.sort((a, b) => (a.equipment < b.equipment ? -1 : a.equipment > b.equipment ? 1 : 0));
+      }
+      break;
     case 'trade.cancel':
       country.trades!.splice(command.index, 1);
       if (country.trades!.length === 0) delete country.trades;

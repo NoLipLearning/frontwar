@@ -71,6 +71,13 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (c.lendLease && (c.lendLease.length === 0 || (stream && c.lendLease.length > stream.maxShipments))) alarm('too-many-shipments', `${id} has ${c.lendLease.length} lend-lease shipments`);
     for (const s of c.lendLease ?? []) if (s.left <= 0 || s.daily <= 0 || s.delivered < 0 || s.lost < 0 || !state.countries[s.to]) alarm('bad-shipment', `${id} sends ${s.left} ${s.equipment} to ${s.to}`);
     for (const d of c.trades ?? []) if ((d.convoys ?? 0) < 0 || (d.arrivedMilli ?? 0) < 0 || (d.arrivedMilli ?? 0) > MILLI) alarm('bad-deal', `${id} buys ${d.resource} from ${d.seller}: ${d.convoys} convoys, ${d.arrivedMilli} arrived`);
+    const licenceCap = rules.trade?.relations?.licence.maxPerCountry ?? 0;
+    if (c.licences && (c.licences.length === 0 || c.licences.length > licenceCap)) alarm('unbounded', `${id} holds ${c.licences.length} licences`);
+    for (let i = 0; i < (c.licences?.length ?? 0); i++) {
+      const l = c.licences![i]!;
+      if (!state.countries[l.from] || l.from === id) alarm('unknown-country', `${id} makes ${l.equipment} under licence from ${l.from}`);
+      if (i > 0 && c.licences![i - 1]!.equipment >= l.equipment) alarm('unsorted', `${id}'s licences are not sorted by equipment`);
+    }
     if (c.overlord && !state.countries[c.overlord]) alarm('unknown-country', `${id}'s overlord ${c.overlord} does not exist`);
     if (c.overlord === id) alarm('own-overlord', `${id} is its own overlord`);
   }
@@ -207,6 +214,13 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const [a, b] = key.split('|');
     if (!a || !b || a >= b) alarm('bad-war', `treaty key ${key} is not a sorted pair`);
     if (!Number.isInteger(until)) alarm('fraction', `treaty ${key} ends on day ${until}`);
+  }
+  const embargoes = state.diplomacy.embargoes;
+  if (embargoes && embargoes.length === 0) alarm('unbounded', 'an empty embargo list is kept');
+  for (let i = 0; i < (embargoes?.length ?? 0); i++) {
+    const [by, target] = embargoes![i]!.split('>');
+    if (!by || !target || by === target || !state.countries[by] || !state.countries[target]) alarm('unknown-country', `embargo ${embargoes![i]} names a country that is gone`);
+    if (i > 0 && embargoes![i - 1]! >= embargoes![i]!) alarm('unsorted', 'the embargo list is not sorted');
   }
   // Diplomacy in depth (relations.ts): bounded lists, sensible numbers, countries that exist.
   const d = state.diplomacy;

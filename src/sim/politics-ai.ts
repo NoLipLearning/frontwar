@@ -325,7 +325,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     if (hasWarGoal(state, country, target)) {
       // The computer weighs its side against the target and the target's own faction. It gambles that
       // pacts and guarantees will not all be honoured with full force, as the aggressors of the 1930s did.
-      const sides = warSides(state, country, target);
+      const sides = warSides(state, country, target, rules);
       const ours = sides.attackers.reduce((n, x) => n + armyOf(x), 0);
       const core = new Set([target, ...(factionOf(state, target)?.members ?? [])]);
       const theirs = sides.defenders.filter((x) => core.has(x) || overlordOf(state, x) === target).reduce((n, x) => n + armyOf(x), 0);

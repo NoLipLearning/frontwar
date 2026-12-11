@@ -96,10 +96,12 @@ describe('production lines need their own raw materials', () => {
     expect(line.linesDaily).toBe(120);
     expect(line.needDaily).toBe(120);
     // Hungary has bauxite to spare until its own lines use it.
-    const spare = spareTable(state, rules).HUN!.aluminium!;
+    // (Without trade laws, so the export share does not cap what is for sale.)
+    const free = { ...rules, politics: undefined };
+    const spare = spareTable(state, free).HUN!.aluminium!;
     expect(spare).toBeGreaterThan(150);
     state.countries.HUN!.production = [{ equipment: 'bomber', arsenals: 10, efficiencyMilli: 500, progressMilli: 0 }];
-    expect(spareTable(state, rules).HUN!.aluminium).toBe(spare - 140);
+    expect(spareTable(state, free).HUN!.aluminium).toBe(spare - 140);
   });
 
   it('warships need chromium for armour: a battleship short of it is built slower', () => {

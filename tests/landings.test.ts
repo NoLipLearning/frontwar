@@ -9,6 +9,7 @@ import {
   controllerOf,
   createInitialState,
   newFleet,
+  planDropOrders,
   planGuardOrders,
   planLandingOrders,
   portGuards,
@@ -277,3 +278,47 @@ describe('the computer and the sea', () => {
     expect(controllerOf(state, land, unit.province)).toBe('GBR');
   });
 });
+
+describe('the computer drops paratroopers', () => {
+  it('drops them from an airfield on an empty enemy province behind a held one', () => {
+    // A German province on the Polish border, the Polish province over it, and an empty Polish province behind that.
+    let ours = 0, line = 0, behind = 0;
+    for (const p of world.provinces) {
+      if (ownerOf(p.id) !== 'DEU') continue;
+      for (const n of land.neighbours[p.id]!) {
+        if (ownerOf(n) !== 'POL') continue;
+        const back = land.neighbours[n]!.find((m) => ownerOf(m) === 'POL' && !land.neighbours[m]!.some((k) => ownerOf(k) === 'DEU'));
+        if (back) { ours = p.id; line = n; behind = back; break; }
+      }
+      if (ours) break;
+    }
+    expect(ours).toBeGreaterThan(0);
+    const state = createInitialState({
+      seed: 3,
+      countries: scenario.countries,
+      states: scenario.states.map((s: { forts?: number }) => ({ ...s, forts: 0 })),
+      units: [{ owner: 'DEU', formation: 'paratroopers', province: ours }, { owner: 'POL', formation: 'infantry', province: line }],
+      navalBases: scenario.navalBases,
+      ports: scenario.ports,
+    });
+    const session = new GameSession(state, rules, land);
+    expect(planDropOrders(state, land, 'DEU')).toEqual([]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    // No airfield where they stand: no jump.
+    delete state.airfields[land.state[ours]!];
+    expect(planDropOrders(state, land, 'DEU')).toEqual([]);
+    state.airfields[land.state[ours]!] = 1;
+    const orders = planDropOrders(state, land, 'DEU');
+    expect(orders).toHaveLength(1);
+    const order = orders[0]!;
+    expect(order.type === 'unit.land' && order.by === 'air').toBe(true);
+    if (order.type !== 'unit.land') return;
+    // Behind the Polish line, next to the defended province, and empty.
+    expect(land.neighbours[order.target]!.includes(line)).toBe(true);
+    expect(land.neighbours[order.target]!.some((k) => ownerOf(k) === 'DEU')).toBe(false);
+    expect(session.issue(order).ok).toBe(true);
+    // Already preparing: nothing more for that formation.
+    expect(planDropOrders(state, land, 'DEU')).toEqual([]);
+  });
+});
+
