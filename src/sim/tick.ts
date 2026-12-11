@@ -123,7 +123,9 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyFuel(state, land);
       end('fuel');
       // Land may have changed hands since production ran: no line keeps Arsenals its country lost.
+      begin('production');
       trimProductionLines(state);
+      end('production');
     }
   }
 }
