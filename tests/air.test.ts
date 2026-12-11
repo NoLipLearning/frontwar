@@ -6,7 +6,7 @@ import economyJson from '../data/rules/economy.json';
 import landJson from '../data/rules/land.json';
 import terrainJson from '../data/rules/terrain.json';
 import {
-  GameSession, STATE_VERSION, afterBombing, airSupport, arsenalTotals, currentBombing, workshopTotals, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, planMissileOrders, missileSite, saveGame, withinKm, wingsByTarget,
+  GameSession, STATE_VERSION, MILLI, acesOf, presence, supplyTable, wingSkill, afterBombing, airSupport, arsenalTotals, currentBombing, workshopTotals, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, planMissileOrders, missileSite, saveGame, withinKm, wingsByTarget,
   type AirRules, type EconomyRules, type LandRules, type TerrainRules, type WorldMap,
 } from '../src/sim';
 import type { Habits } from '../src/sim/strategy';
@@ -530,5 +530,138 @@ describe('accidents', () => {
     expect(lost).toBeLessThan(25);
     expect(state.wings[resting]!.planes).toBe(100);
     expect(state.countries.AAA!.manpower).toBe(Math.max(0, manpower - lost * (AIR.combat.manpowerPerPlaneLost ?? 0)));
+  });
+});
+
+describe('naval bombers', () => {
+  it('fly only against ships and strike harder than close support or bombers', () => {
+    const { session, state } = setup([{ owner: 'AAA', type: 'naval_bomber', planes: 100, base: 'A-1' }, { owner: 'AAA', type: 'close_support', planes: 100, base: 'A-1' }, { owner: 'AAA', type: 'bomber', planes: 100, base: 'A-1' }]);
+    const [nb, cs] = Object.keys(state.wings).sort() as [string, string, string];
+    expect(session.issue({ type: 'wing.mission', country: 'AAA', wing: nb, mission: 'bombing', target: 'B-1' }).ok).toBe(false);
+    expect(session.issue({ type: 'wing.mission', country: 'AAA', wing: nb, mission: 'superiority', target: 'B-1' }).ok).toBe(false);
+    expect(session.issue({ type: 'wing.mission', country: 'AAA', wing: nb, mission: 'support', target: 'B-1' }).ok).toBe(true);
+    const planes = AIR.planes;
+    expect(planes.naval_bomber!.missions).toEqual(expect.arrayContaining(['navalStrike', 'portStrike']));
+    expect(planes.naval_bomber!.naval!).toBeGreaterThan(planes.close_support!.naval! * 2);
+    expect(planes.naval_bomber!.naval!).toBeGreaterThan(planes.bomber!.naval! * 3);
+    expect(planes.naval_bomber!.support).toBeLessThan(planes.close_support!.support);
+    expect(planes.naval_bomber!.rangeKm).toBe(planes.bomber!.rangeKm);
+    void cs;
+  });
+});
+
+describe('air supply', () => {
+  const crowd = () => {
+    const made = setup(
+      [{ owner: 'AAA', type: 'transport', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }],
+      Array.from({ length: 40 }, () => ({ owner: 'AAA', formation: 'infantry', province: 2 })),
+    );
+    made.state.states['B-1']!.infrastructure = 0;
+    const supplyIn = () => supplyTable(made.state, made.land).get(`AAA|B-1`)!;
+    return { ...made, supplyIn };
+  };
+
+  it('raises the supply of formations in the state, never above full, and is cut by enemy fighters', () => {
+    const { session, state, supplyIn } = crowd();
+    const [transport, fighter] = Object.keys(state.wings).sort() as [string, string];
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    const before = supplyIn().supplyMilli;
+    expect(before).toBeLessThan(MILLI);
+    expect(session.issue({ type: 'wing.mission', country: 'AAA', wing: transport, mission: 'airSupply', target: 'B-1' }).ok).toBe(true);
+    const after = supplyIn();
+    expect(after.airMilli).toBeGreaterThan(0);
+    expect(after.supplyMilli).toBeGreaterThan(before);
+    expect(after.airMilli!).toBeLessThanOrEqual(after.demandMilli);
+    // A bigger wing cannot lift supply past full.
+    state.wings[transport]!.planes = 100000;
+    expect(supplyIn().supplyMilli).toBe(MILLI);
+    expect(supplyIn().airMilli!).toBeLessThanOrEqual(supplyIn().demandMilli);
+    state.wings[transport]!.planes = 100;
+    // Enemy fighters over the state cut it down.
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: fighter, mission: 'superiority', target: 'B-1' });
+    expect(supplyIn().supplyMilli).toBe(before);
+  });
+
+  it('refuses a state with none of your formations', () => {
+    const { session, state } = crowd();
+    const [transport] = Object.keys(state.wings).sort() as [string];
+    expect(session.issue({ type: 'wing.mission', country: 'AAA', wing: transport, mission: 'airSupply', target: 'A-1' }).ok).toBe(false);
+  });
+
+  it('takes losses over a state where the enemy holds the sky', () => {
+    const { session, state, land } = crowd();
+    const [transport, fighter] = Object.keys(state.wings).sort() as [string, string];
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: transport, mission: 'airSupply', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: fighter, mission: 'superiority', target: 'B-1' });
+    dailyAir(state, land);
+    expect(state.wings[transport]!.planes).toBeLessThan(100);
+  });
+});
+
+describe('wing experience and aces', () => {
+  const war = () => {
+    const made = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }]);
+    const [a, b] = Object.keys(made.state.wings).sort() as [string, string];
+    made.session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    made.session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    made.session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    return { ...made, a, b };
+  };
+  const xp = AIR.experience!;
+
+  it('grows with days of flying at war, is bounded, and gives a bonus by level', () => {
+    const { state, land, a } = war();
+    const wing = state.wings[a]!;
+    expect(wingSkill(AIR, wing).attackMilli).toBe(0);
+    const attackAt = () => presence(AIR, [wing], ['AAA'], state).airAttack;
+    const green = attackAt();
+    for (let i = 0; i < 60; i++) { wing.planes = wing.size; dailyAir(state, land); }
+    expect(wing.experienceMilli).toBe(60 * xp.gainPerDayMilli);
+    expect(wingSkill(AIR, wing).level).toBeGreaterThan(0);
+    expect(attackAt()).toBeGreaterThan(green);
+    for (let i = 0; i < 400; i++) { wing.planes = wing.size; dailyAir(state, land); }
+    expect(wing.experienceMilli).toBe(xp.maxMilli);
+    expect(wingSkill(AIR, wing).level).toBe(xp.levels.length - 1);
+  });
+
+  it('is not gained at rest or at peace', () => {
+    const { session, state, land, a } = war();
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'rest', target: '' });
+    dailyAir(state, land);
+    expect(state.wings[a]!.experienceMilli).toBeUndefined();
+  });
+
+  it('falls when replacement aircraft arrive', () => {
+    const { state, land, a } = war();
+    const wing = state.wings[a]!;
+    wing.experienceMilli = 800;
+    wing.planes = 50;
+    state.countries.AAA!.stockpile.fighter = 50;
+    dailyAir(state, land);
+    expect(wing.experienceMilli).toBeLessThan(800 + xp.gainPerDayMilli);
+  });
+
+  it('produces aces by the seed, never beyond the caps, and loses them when the wing is hurt', () => {
+    const run = (seed: number) => {
+      const { state, land, a, b } = war();
+      state.rngState = seed;
+      const lines = { ...land.air!, experience: { ...xp, aces: { ...xp.aces, chancePer10000: 3000 } } };
+      const l2 = { ...land, air: lines } as typeof land;
+      for (let i = 0; i < 300; i++) { for (const w of [a, b]) state.wings[w]!.planes = state.wings[w]!.size; dailyAir(state, l2); }
+      return { state, a, b };
+    };
+    const one = run(5), two = run(5);
+    expect(one.state.wings[one.a]!.aces).toBe(two.state.wings[two.a]!.aces);
+    expect(one.state.wings[one.a]!.aces).toBe(xp.aces.maxPerWing);
+    expect(acesOf(one.state, 'AAA')).toBeLessThanOrEqual(xp.aces.maxPerCountry);
+    // A wing below the at-risk mark loses aces.
+    const wing = one.state.wings[one.a]!;
+    wing.planes = 10;
+    wing.aces = 3;
+    const lines = { ...xp, aces: { ...xp.aces, lossPer1000: 1000, chancePer10000: 0 } };
+    const land = buildLandData(world(), landJson as unknown as LandRules, terrainJson as unknown as TerrainRules, undefined, { ...AIR, experience: lines });
+    dailyAir(one.state, land);
+    expect(one.state.wings[one.a]!.aces).toBeUndefined();
   });
 });

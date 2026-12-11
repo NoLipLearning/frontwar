@@ -19,7 +19,8 @@
    "medium_tank": 6,
    "heavy_tank": 1,
    "fighter": 7,
-   "close_support": 3
+   "close_support": 3,
+   "transport": 2
   }
  },
  "ships": {

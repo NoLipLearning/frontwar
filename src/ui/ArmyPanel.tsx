@@ -107,7 +107,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                   infrastructure: supply.infrastructure,
                   port: supplyPortCapacity(state, land, unit.owner, supply.state) > 0 ? t('army.supplyPort', { n: land.rules.supply.portCapacity ?? 0 }) : '',
                   foreign: supply.foreign ? t('army.supplyForeign', { share: land.rules.supply.foreignGroundMilli / 10 }) : '',
-                  link:
+                  link: (
                     supply.beachhead
                       ? t('army.supplyLink.beachhead', { share: Math.floor(supply.linkMilli / 10) })
                       : supply.link === 'sea'
@@ -116,7 +116,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                         ? t('army.supplyLink.pocket', { share: Math.floor(supply.linkMilli / 10) })
                       : supply.link === 'none'
                         ? t('army.supplyLink.none', { share: Math.floor(supply.linkMilli / 10) })
-                        : t('army.supplyLink.land'),
+                        : t('army.supplyLink.land')) + (supply.airMilli ? t('army.supplyAir', { n: tenths(supply.airMilli) }) : ''),
                   formations: supply.formations,
                   demand: tenths(supply.demandMilli),
                   percent: Math.floor(supply.supplyMilli / 10),

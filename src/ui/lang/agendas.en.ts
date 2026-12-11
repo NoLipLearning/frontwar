@@ -92,6 +92,8 @@ export const agendaEn: Record<string, string> = {
   'equipment.fighter': 'fighters',
   'equipment.close_support': 'close support aircraft',
   'equipment.bomber': 'bombers',
+  'equipment.naval_bomber': 'naval bombers',
+  'equipment.transport': 'transport aircraft',
 
   // Modifiers
   'modifier.constructionSpeedMilli': '{sign}{n}% construction speed',

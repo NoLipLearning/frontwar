@@ -51,8 +51,8 @@ function setup(wings: { owner: string; type: string; planes: number; base: strin
 const wingsOf = (state: GameState, owner: string, type: string) => Object.keys(state.wings).sort().filter((id) => state.wings[id]!.owner === owner && state.wings[id]!.type === type);
 
 describe('research to 1950', () => {
-  it('runs from 1934 to 1950 and no further, with 157 technologies', () => {
-    expect(RESEARCH.techs.length).toBe(157);
+  it('runs from 1934 to 1950 and no further, with 164 technologies', () => {
+    expect(RESEARCH.techs.length).toBe(164);
     expect(Math.max(...RESEARCH.techs.map((t) => t.year))).toBe(1950 - 1);
     expect(RESEARCH.techs.filter((t) => t.year >= 1944 && ['atomic_bomb', 'jet_fighter_2', 'jet_bomber', 'light_tank_7', 'transistors'].includes(t.id)).length).toBe(5);
   });

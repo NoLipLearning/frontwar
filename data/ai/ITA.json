@@ -17,7 +17,8 @@
    "light_tank": 4,
    "medium_tank": 3,
    "fighter": 12,
-   "bomber": 8
+   "bomber": 8,
+   "naval_bomber": 3
   }
  },
  "ships": {

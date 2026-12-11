@@ -96,6 +96,7 @@ export interface Scenario {
   intel?: NewGameOptions['intel'];
   politics?: PoliticsSetup;
   commanders?: LandData['commanders'];
+  admirals?: LandData['admirals'];
 }
 
 /** A new game from the scenario (an empty world while it has not loaded yet). */
@@ -121,6 +122,7 @@ export function newGameState(scenario: Scenario | null, seed = 1936): GameState 
 export function buildLand(world: WorldMap, scenario: Scenario | null): LandData {
   const land = buildLandData(world, LAND_RULES, TERRAIN_RULES, NAVY_RULES, AIR_RULES, { intel: INTEL_RULES, peace: PEACE_RULES });
   land.commanders = scenario?.commanders;
+  land.admirals = scenario?.admirals;
   land.events = EVENTS;
   land.politicsRules = POLITICS_RULES;
   return land;

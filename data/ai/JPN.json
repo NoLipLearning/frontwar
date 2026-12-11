@@ -19,7 +19,9 @@
    "medium_tank": 2,
    "fighter": 9,
    "bomber": 4,
-   "close_support": 4
+   "close_support": 4,
+   "naval_bomber": 4,
+   "transport": 2
   }
  },
  "ships": {

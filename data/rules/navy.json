@@ -25,5 +25,32 @@
     "luckNote": "Each day of a sea battle, each side's hits are moved up or down at random by up to luckMilli (20%): fog, smoke and the fall of shot. The battle panel shows the hits before luck.",
     "targetOrder": ["destroyer", "light_cruiser", "heavy_cruiser", "battleship", "carrier", "submarine"]
   },
-  "baseLevels": { "dockyard": 3, "naval_base": 2, "fleet_anchorage": 1 }
+  "baseLevels": { "dockyard": 3, "naval_base": 2, "fleet_anchorage": 1 },
+  "missions": { "maxAreaZones": 6, "raidMilli": 1500, "escortMilli": 1500, "strikeOddsMilli": 1500, "breakOffOddsMilli": 2000, "restDays": 10, "patrolSpotZones": 1, "submarineHiddenMilli": 600, "escortDetectionMilli": 250, "patrolDetectionMilli": 150 },
+  "missionsNote": "Naval missions over an area of up to maxAreaZones (6) sea zones, carried out once a day as a game rule (src/sim/missions.ts). Patrol sails from zone to zone through the area and sees enemy fleets in its zone and patrolSpotZones (1) zone further inside the area. Strike force waits in port and sails at a spotted enemy in its area whose attack is at most strikeOddsMilli (1.5 times) its own; with nothing to fight it goes home. Raid goes to the zone of the area where most enemy convoys pass and sinks raidMilli (1.5 times) as many; escort goes where most of its own convoys pass and fends off escortMilli (1.5 times) as much. A fleet on any mission whose zone holds enemies with breakOffOddsMilli (2 times) its side's attack breaks off for its base and rests restDays (10). Submarines alone in a sea battle are hidden: only 40% of the enemy's fire finds them (submarineHiddenMilli 600), less the enemy's detection: research navy.detection, escortDetectionMilli (250) for an escort fleet in the zone, patrolDetectionMilli (150) for a patrol, and the admiral's spotting. FrontWar's own values, after the 2019 mission system of the genre: the convoy war of 1939-45 was won by escorts that found submarines, not by battleships.",
+  "mines": {
+    "maxPerZone": 1000,
+    "layDaily": { "destroyer": 5, "light_cruiser": 4, "submarine": 2 },
+    "sweepDaily": { "destroyer": 6, "light_cruiser": 3 },
+    "damagePer1000": 6,
+    "convoyPer1000": 200,
+    "decayDailyMilli": 3
+  },
+  "minesNote": "Mines: a fleet on a mine-laying mission, stopped in a zone of its area, lays layDaily mines a day for each ship of those classes, up to maxPerZone (1,000) of its own in the zone. Each day every fleet at sea in a zone with mines of a country it is at war with takes damagePer1000 (6) damage for each 1,000 of them (at least 1): a full field sinks a destroyer every two days or so. Mines sink convoys on routes through the zone like a raider: convoyPer1000 (0.2 of a convoy a day for a full field, a little more than one submarine). Sweepers clear sweepDaily mines a day for each destroyer or light cruiser. decayDailyMilli (0.3%) of mines drift away each day. FrontWar's own values; about 1,100 ships were lost to mines in the Second World War, most of them merchantmen.",
+  "admirals": {
+    "skillAttackMilli": 50,
+    "skillDefenceMilli": 30,
+    "skillConvoyMilli": 50,
+    "skillDays": [40, 120, 300, 600],
+    "maxTraits": 3,
+    "traits": {
+      "gunnery_master": { "earn": "battle", "days": 15, "attackMilli": 100 },
+      "damage_control": { "earn": "battle", "days": 30, "defenceMilli": 100 },
+      "wolf_pack": { "earn": "raid", "days": 60, "raidMilli": 200 },
+      "convoy_shepherd": { "earn": "escort", "days": 60, "escortMilli": 200, "spotMilli": 100 },
+      "mine_warfare": { "earn": "mines", "days": 40, "minesMilli": 300 },
+      "keen_lookout": { "earn": "patrol", "days": 60, "spotZones": 1, "spotMilli": 100 }
+    }
+  },
+  "admiralsNote": "Admirals (data/history/admirals_1936.csv; skill 1 to 5 is our estimate of each one's wartime record). Each level of skill above 1 adds skillAttackMilli (5%) to the fleet's attack, takes skillDefenceMilli (3%) off the damage it suffers and adds skillConvoyMilli (5%) to its raiding and escort. Skill grows with days at war at sea: skill 2 after 40, 3 after 120, 4 after 300, 5 after 600. Traits come from one kind of work, at most maxTraits (3): gunnery master (15 days of sea battle, +10% attack), damage control (30 days of battle, 10% less damage), wolf pack (60 days raiding, +20% raiding), convoy shepherd (60 days on escort, +20% escort and better at finding submarines), mine warfare (40 days laying or sweeping, +30% mines), keen lookout (60 days on patrol or as a strike force: a patrol sees one zone further). A fleet without an admiral gets none of this. FrontWar's own values and trait names."
 }

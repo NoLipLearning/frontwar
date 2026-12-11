@@ -183,11 +183,16 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
-  // 21 -> 22: tanks split into light, medium and heavy, each with its own research line. A
+  // 21 -> 22: naval missions and mines. Nobody has laid any mines yet; fleets have no mission or admiral.
+  21: (old) => {
+    old.mines ??= {};
+    return old;
+  },
+  // 22 -> 23: tanks split into light, medium and heavy, each with its own research line. A
   // country in an old save that already fielded mediums or heavies in 1936 (France, Britain and the
   // Soviet Union), or had gone two light tank generations past 1936, is given the first
   // medium tank; the Soviet Union and anyone past the fifth light tank the first heavy one too.
-  21: (old) => {
+  22: (old) => {
     const mediums = ['FRA', 'GBR', 'SUN'];
     for (const id of Object.keys(old.countries ?? {}).sort()) {
       const done: string[] | undefined = old.countries[id].research?.done;

@@ -102,6 +102,14 @@
     "bomber": {
       "costMilli": 34000
     },
+    "naval_bomber": {
+      "costMilli": 28000,
+      "requires": "naval_bomber_1"
+    },
+    "transport": {
+      "costMilli": 14000,
+      "requires": "transport_1"
+    },
     "atomic_bomb": {
       "costMilli": 1500000,
       "requires": "atomic_bomb"

@@ -22,7 +22,9 @@
    "heavy_tank": 1,
    "fighter": 10,
    "close_support": 6,
-   "bomber": 2
+   "bomber": 2,
+   "naval_bomber": 2,
+   "transport": 2
   }
  },
  "ships": {

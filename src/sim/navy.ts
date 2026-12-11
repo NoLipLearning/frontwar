@@ -10,6 +10,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { randomInt } from './rng';
 import { techBonus, withBonus } from './research';
 import type { ProvinceId, SeaId } from './world';
+import { admiralBonus, damageWithDefence, submarineHiddenMilli, type Admiral, type AdmiralRules, type MineRules, type MissionRules, type NavalMission } from './missions';
 
 export type ShipClassId = string;
 export type FleetId = string;
@@ -83,6 +84,12 @@ export interface NavyRules {
   repairPerLevelMilli?: number;
   /** With its country's oil gone, a fleet at sea fights and sails at this share, in thousandths. */
   outOfFuelMilli?: number;
+  /** Naval missions (src/sim/missions.ts). Absent: fleets only sail where they are sent. */
+  missions?: MissionRules;
+  /** Mines. Absent: nobody lays any. */
+  mines?: MineRules;
+  /** Admirals' skill and traits. Absent: admirals add nothing. */
+  admirals?: AdmiralRules;
 }
 
 /** A fleet: ships by class, in port at a naval base or out in a sea zone. */
@@ -105,6 +112,13 @@ export interface FleetState {
   damage: number;
   /** Carrier aircraft missing from the fleet's air groups. Absent = every carrier's air group is full. */
   planesLost?: number;
+  /** The fleet's mission and the sea zones it covers (src/sim/missions.ts). Absent = no mission. */
+  mission?: NavalMission;
+  area?: SeaId[];
+  /** After breaking off from a stronger enemy: the day the mission is taken up again. */
+  restUntilDay?: number;
+  /** The admiral leading the fleet. Absent = an unnamed officer who adds nothing. */
+  admiral?: Admiral;
 }
 
 export interface StartingFleet {
@@ -184,6 +198,7 @@ export function fleetAttack(rules: NavyRules, fleet: FleetState, state?: GameSta
     attack += withBonus(fleet.ships[kind]! * (rules.classes[kind]?.attack ?? 0), bonus);
   }
   if (state && fleetDry(rules, fleet, state)) attack = Math.floor((attack * rules.outOfFuelMilli!) / MILLI);
+  if (state && fleet.admiral) attack = withBonus(attack, admiralBonus(rules, fleet, 'attack'));
   return attack;
 }
 
@@ -420,9 +435,10 @@ export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, o
  * start of the day, shared equally among its enemies present, and lands on their fleets in
  * ID order. A fleet with no ships left is struck off.
  */
-export function dailySeaBattles(state: GameState, land: LandData): void {
+export function dailySeaBattles(state: GameState, land: LandData): Set<FleetId> {
   const rules = land.navy;
-  if (!rules) return;
+  const fought = new Set<FleetId>();
+  if (!rules) return fought;
   const strike = rules.airStrike;
   const perAttack = land.air?.combat.planesLostPer1000Attack ?? 0;
   for (const battle of currentSeaBattles(state, land)) {
@@ -446,17 +462,22 @@ export function dailySeaBattles(state: GameState, land: LandData): void {
       for (const enemy of side.enemies) incoming.set(enemy, (incoming.get(enemy) ?? 0) + share);
     }
     for (const side of battle.sides) {
+      for (const id of side.fleets) fought.add(id);
       let hits = incoming.get(side.country) ?? 0;
+      // Submarines alone are hard to find: only part of the fire reaches them.
+      const hidden = submarineHiddenMilli(state, land, battle.sea, side.fleets.map((id) => state.fleets[id]!), side.enemies);
+      if (hidden > 0) hits = Math.floor((hits * (MILLI - hidden)) / MILLI);
       // A side breaking off (every fleet making for port) is only caught by part of the enemy's fire.
       if (rules.battle.breakOffMilli !== undefined && side.fleets.every((id) => state.fleets[id]!.dockAt !== 0)) hits = Math.floor((hits * rules.battle.breakOffMilli) / MILLI);
       for (const id of side.fleets) {
         if (hits <= 0) break;
         const fleet = state.fleets[id]!;
-        hits = damageFleet(rules, fleet, hits);
+        hits = damageWithDefence(rules, fleet, hits);
         if (fleetSize(fleet) === 0) delete state.fleets[id];
       }
     }
   }
+  return fought;
 }
 
 /** Share of its damage a fleet gets back in a day at a base of this level, in thousandths. */

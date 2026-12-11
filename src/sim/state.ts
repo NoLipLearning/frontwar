@@ -21,7 +21,7 @@ import { emptyResearch, type CountryResearch } from './research';
 import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 22;
+export const STATE_VERSION = 23;
 
 /** The year a new game names its winner, unless the players choose another. Play can go on after it. */
 export const DEFAULT_END_YEAR = 2100;
@@ -178,6 +178,8 @@ export interface GameState {
   nextFleetId: number;
   /** Naval bases: province to level. A base belongs to whoever holds its province. */
   navalBases: Record<number, number>;
+  /** Mines by sea zone and the country that laid them, keyed "zone|country". Capped per key by the navy rules; empty keys are dropped. */
+  mines: Record<string, number>;
   /** Provinces with a port, naval or commercial, in number order. Supplies cross the sea between ports. */
   ports: ProvinceId[];
   /** Airfields: state to level. An airfield belongs to whoever owns the state. */
@@ -266,7 +268,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     if (s.radar) states[s.id]!.radar = s.radar;
     if (s.refineries) states[s.id]!.refineries = s.refineries;
   }
-  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, aiSeed: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], conflicts: [], nextConflictId: 0, wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
+  const state: GameState = { version: STATE_VERSION, hour: 0, rngState: options.seed >>> 0, aiSeed: options.seed >>> 0, countries, states, units: {}, nextUnitId: 0, marching: [], conflicts: [], nextConflictId: 0, wars: [], control: {}, fleets: {}, nextFleetId: 0, navalBases: {}, mines: {}, ports: [], airfields: {}, wings: {}, nextWingId: 0, templates: {}, nextTemplateId: 0, atomicStrikes: [], occupation: {}, conferences: [], peaceLog: [], endHour: hourOfYear(options.endYear ?? DEFAULT_END_YEAR), outcome: null, politics: {}, diplomacy: emptyDiplomacy(), agendas: {}, armies: {}, nextArmyId: 0 };
   for (const u of options.units ?? []) {
     if (!countries[u.owner]) throw new Error(`A formation belongs to unknown country ${u.owner}`);
     state.nextUnitId += 1;

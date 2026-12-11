@@ -3,8 +3,9 @@ import { randomInt } from './rng';
 import { MILLI, type CountryId, type GameState } from './state';
 import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
-import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
+import { airLifts, airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
 import { carrierAirMilli, type NavyRules } from './navy';
+import { admiralBonus, mineRaidMilli, type AdmiralRecord } from './missions';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
@@ -241,6 +242,8 @@ export interface LandData {
   peace?: PeaceRules;
   /** Generals on record for each country, for its armies in turn. */
   commanders?: Record<CountryId, Commander[]>;
+  /** Admirals on record by country, in the order their navies give them fleets (data/history/admirals_1936.csv). */
+  admirals?: Record<CountryId, AdmiralRecord[]>;
   /** Historical events and decisions (data/rules/events.json). Without them none fire. */
   events?: EventsData;
   /** Politics rules, so events can call allies to arms. Without them event wars call nobody. */
@@ -488,6 +491,8 @@ export interface SupplyLine {
   pocket?: boolean;
   /** True for formations cut off by the enemy on a stretch of coast with no port: fed over the beach at the no-port rate. */
   beachhead?: boolean;
+  /** Supply flown in by transport aircraft, in thousandths of a standard formation's need: added to what the link carries. Absent: none. */
+  airMilli?: number;
 }
 
 export const supplyKey = (country: CountryId, stateId: string) => `${country}|${stateId}`;
@@ -704,11 +709,34 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     linkToCapital(state, land, country, lines, index);
   }
   for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table, index!.unitIds);
+  if (table.size > 0) applyAirLift(state, land, table);
   for (const line of table.values()) {
-    const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI);
+    const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI) + (line.airMilli ?? 0);
     line.supplyMilli = line.demandMilli <= reaches ? MILLI : Math.floor((reaches * MILLI) / line.demandMilli);
   }
   return table;
+}
+
+/**
+ * Transport aircraft on an air supply mission add to the supply of their own country's formations in
+ * the state. The lift goes first to the formations that are worst off, those in pockets and on beaches
+ * (in key order), then to the rest of the state, and never more than their unmet need.
+ */
+function applyAirLift(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
+  const lifts = airLifts(state, land.air);
+  if (lifts.size === 0) return;
+  for (const lift of lifts.values()) {
+    let pool = lift.milli;
+    const keys = [...table.keys()].filter((k) => table.get(k)!.country === lift.country && table.get(k)!.state === lift.state).sort();
+    // The state's own line is `country|state`; the cut-off ones start `country|#`, so they sort first.
+    for (const key of keys) {
+      if (pool <= 0) break;
+      const line = table.get(key)!;
+      const need = line.demandMilli - Math.floor((line.capacityMilli * line.linkMilli) / MILLI);
+      const give = Math.min(pool, Math.max(0, need));
+      if (give > 0) { line.airMilli = give; pool -= give; }
+    }
+  }
 }
 
 /** The key for formations trapped in a pocket: kept apart from the rest of their state. */
@@ -819,9 +847,21 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
       if (role === 'screen') screens += fleet.ships[kind]!;
     }
     const r = `r|${fleet.owner}|${fleet.sea}`, e = `e|${fleet.owner}|${fleet.sea}`;
-    const raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid'));
+    // Raiding and escort missions do more of their work; the admiral adds his part.
+    const m = navy.missions;
+    const raidMission = m && fleet.mission === 'raid' ? m.raidMilli : MILLI, escortMission = m && fleet.mission === 'escort' ? m.escortMilli : MILLI;
+    let raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid') + admiralBonus(navy, fleet, 'raid'));
+    raiding = Math.floor((raiding * raidMission) / MILLI);
     raid.set(r, (raid.get(r) ?? 0) + raiding);
-    raid.set(e, (raid.get(e) ?? 0) + withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort')));
+    const escort = withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort') + admiralBonus(navy, fleet, 'escort'));
+    raid.set(e, (raid.get(e) ?? 0) + Math.floor((escort * escortMission) / MILLI));
+  }
+  // Mines sink convoys on routes through the zones they lie in, as raiders do.
+  for (const key of Object.keys(state.mines).sort()) {
+    const bar = key.indexOf('|');
+    const sea = Number(key.slice(0, bar)), country = key.slice(bar + 1);
+    const add = mineRaidMilli(navy, state, sea, country);
+    if (add > 0) raid.set(`r|${country}|${sea}`, (raid.get(`r|${country}|${sea}`) ?? 0) + add);
   }
   return raid;
 }
