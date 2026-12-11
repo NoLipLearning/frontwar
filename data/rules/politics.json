@@ -27,6 +27,11 @@
     "civilWarMilli": 300,
     "civilWarNote": "Both sides of a civil war fight for their own country and their lives: their war support rises by civilWarMilli instead of the attacking or defending change, so neither gives up easily (Spain fought on for nearly three years)."
   },
+  "effects": {
+    "note": "What stability and war support do beyond Mandate. At pivotMilli nothing changes; below it each effect slides in a straight line to its atZero value at 0%, above it to its atFull value at 100%. Stability: outputMilli is the change to Arsenal and shipyard output (a restless country works badly: at 0% stability a third less, at 100% a tenth more). War support: orgRecoveryMilli is how fast formations get their organisation back, commandMilli the command power gained each day (a people that wants the war fights it harder). War support also sets where a country surrenders (peace.json) and which conscription laws it may pass.",
+    "stability": { "pivotMilli": 500, "atZero": { "outputMilli": -300 }, "atFull": { "outputMilli": 100 } },
+    "warSupport": { "pivotMilli": 500, "atZero": { "orgRecoveryMilli": -300, "commandMilli": -300 }, "atFull": { "orgRecoveryMilli": 100, "commandMilli": 200 } }
+  },
   "lawChangeCostMilli": 150000,
   "laws": {
     "conscription": [

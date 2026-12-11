@@ -47,7 +47,19 @@ export interface ResearchProject {
   tech: string;
   /** Work done, in thousandths of a slot-day. */
   progressMilli: number;
+  /** A research bonus from an Agenda goal taken by this project (see `CountryResearch.boosts`). */
+  boost?: { branch: string; milli: number };
 }
+
+/** A research bonus waiting to be used: the next `uses` technologies started in `branch` go `milli` faster. */
+export interface ResearchBoost {
+  branch: string;
+  milli: number;
+  uses: number;
+}
+
+/** At most this many different research bonuses wait at once; the weakest go first. */
+export const MAX_RESEARCH_BOOSTS = 12;
 
 export interface CountryResearch {
   /** What the slots are working on, one entry per busy slot. */
@@ -60,6 +72,40 @@ export interface CountryResearch {
   bonus: Record<string, number>;
   /** Technologies finished lately whose effects are still building up (see `phaseInDays`). Absent when none; a few at most. */
   phase?: PhasingTech[];
+  /** Research bonuses from Agenda goals, waiting for a technology of their branch. Absent when none. */
+  boosts?: ResearchBoost[];
+  /** Research slots from Agenda goals, on top of those from industry and research. Absent when none. */
+  extraSlots?: number;
+}
+
+/** Adds research bonuses to a country's waiting list, merging with one of the same branch and size. */
+export function addResearchBoost(research: CountryResearch, branch: string, milli: number, uses: number): void {
+  if (uses <= 0 || milli === 0) return;
+  const boosts = (research.boosts ??= []);
+  const same = boosts.find((b) => b.branch === branch && b.milli === milli);
+  if (same) same.uses += uses;
+  else boosts.push({ branch, milli, uses });
+  boosts.sort((a, b) => b.milli - a.milli || (a.branch < b.branch ? -1 : a.branch > b.branch ? 1 : 0));
+  if (boosts.length > MAX_RESEARCH_BOOSTS) boosts.length = MAX_RESEARCH_BOOSTS;
+}
+
+/** Takes the biggest waiting bonus for a branch, or none. */
+function takeBoost(research: CountryResearch, branch: string): { branch: string; milli: number } | undefined {
+  const boosts = research.boosts;
+  if (!boosts) return undefined;
+  const i = boosts.findIndex((b) => b.branch === branch);
+  if (i < 0) return undefined;
+  const found = boosts[i]!;
+  found.uses -= 1;
+  if (found.uses <= 0) boosts.splice(i, 1);
+  if (boosts.length === 0) delete research.boosts;
+  return { branch: found.branch, milli: found.milli };
+}
+
+/** A project leaves its slot unfinished: its work is kept and its bonus goes back on the list. */
+function shelve(research: CountryResearch, project: ResearchProject): void {
+  if (project.progressMilli > 0) research.partial[project.tech] = project.progressMilli;
+  if (project.boost) addResearchBoost(research, project.boost.branch, project.boost.milli, 1);
 }
 
 /** The effects of one recently finished technology, which count for more each hour until `until`. */
@@ -141,6 +187,8 @@ export interface SlotBreakdown {
   /** Factories needed for the next slot, or 0 when industry gives no more. */
   nextAt: number;
   fromResearch: number;
+  /** Slots granted by Agenda goals, counted on top of the limit. */
+  fromAgenda: number;
   total: number;
 }
 
@@ -153,8 +201,9 @@ export function researchSlots(state: GameState, rules: ResearchRules, country: C
     else if (nextAt === 0) nextAt = step.factories;
   }
   const fromResearch = techBonus(state, country, 'research.slots');
-  const total = Math.max(1, Math.min(rules.slots.max, industry + fromResearch));
-  return { base: rules.slots.base, fromIndustry: industry - rules.slots.base, factories, nextAt, fromResearch, total };
+  const fromAgenda = state.countries[country]?.research.extraSlots ?? 0;
+  const total = Math.max(1, Math.min(rules.slots.max, industry + fromResearch)) + fromAgenda;
+  return { base: rules.slots.base, fromIndustry: industry - rules.slots.base, factories, nextAt, fromResearch, fromAgenda, total };
 }
 
 export type TechStatus = 'done' | 'active' | 'available' | 'locked' | 'closed';
@@ -202,24 +251,26 @@ export interface ResearchPace {
   speedMilli: number;
   /** Research speed from the other members of the country's faction, in thousandths. */
   allyMilli: number;
+  /** Research speed from an Agenda goal's bonus on this project, in thousandths. */
+  boostMilli: number;
   /** Work done per day, in thousandths of a slot-day. */
   dailyMilli: number;
   costMilli: number;
 }
 
-export function researchPace(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, hour = state.hour, allyMilli = allyResearchMilli(state, rules, country)): ResearchPace {
+export function researchPace(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, hour = state.hour, allyMilli = allyResearchMilli(state, rules, country), boostMilli = 0): ResearchPace {
   const days = Math.floor((hourOfYearStart(tech.year) - hour) / HOURS_PER_DAY);
   const aheadMilli = days > 0 ? Math.min(rules.aheadMaxMilli, Math.floor((days * rules.aheadPerYearMilli) / DAYS_PER_YEAR)) : 0;
   const behindMilli = days < 0 ? Math.min(rules.behindMaxMilli, Math.floor((-days * rules.behindPerYearMilli) / DAYS_PER_YEAR)) : 0;
   const speedMilli = techBonus(state, country, 'research.speed');
   const timeMilli = Math.max(1, MILLI + aheadMilli - behindMilli);
-  const dailyMilli = Math.max(1, Math.floor((MILLI * (MILLI + speedMilli + allyMilli)) / timeMilli));
-  return { aheadMilli, behindMilli, speedMilli, allyMilli, dailyMilli, costMilli: tech.days * MILLI };
+  const dailyMilli = Math.max(1, Math.floor((MILLI * (MILLI + speedMilli + allyMilli + boostMilli)) / timeMilli));
+  return { aheadMilli, behindMilli, speedMilli, allyMilli, boostMilli, dailyMilli, costMilli: tech.days * MILLI };
 }
 
 /** Whole days left on a project at today's pace. */
-export function daysToFinish(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, progressMilli: number): number {
-  const pace = researchPace(state, rules, country, tech);
+export function daysToFinish(state: GameState, rules: ResearchRules, country: CountryId, tech: TechRule, progressMilli: number, boostMilli = 0): number {
+  const pace = researchPace(state, rules, country, tech, state.hour, undefined, boostMilli);
   return Math.ceil(Math.max(0, pace.costMilli - progressMilli) / pace.dailyMilli);
 }
 
@@ -281,8 +332,12 @@ export function startResearch(state: GameState, rules: ResearchRules, country: C
   const project: ResearchProject = { tech, progressMilli: research.partial[tech] ?? 0 };
   delete research.partial[tech];
   const old = research.active[slot];
+  // The project it replaces gives its bonus back first, so a tech of the same branch can take it.
+  if (old) shelve(research, old);
+  const branch = techIndex(rules).get(tech)?.branch;
+  const boost = branch ? takeBoost(research, branch) : undefined;
+  if (boost) project.boost = boost;
   if (old) {
-    if (old.progressMilli > 0) research.partial[old.tech] = old.progressMilli;
     research.active[slot] = project;
   } else {
     research.active.push(project);
@@ -295,7 +350,7 @@ export function stopResearch(state: GameState, country: CountryId, tech: string)
   const i = research.active.findIndex((p) => p.tech === tech);
   if (i < 0) return;
   const [old] = research.active.splice(i, 1);
-  if (old!.progressMilli > 0) research.partial[old!.tech] = old!.progressMilli;
+  shelve(research, old!);
 }
 
 /** One day of research for every country. */
@@ -312,17 +367,14 @@ export function dailyResearch(state: GameState, rules: ResearchRules, ids: strin
     totals ??= factoryTotals(state);
     // A country that has lost industry loses slots: the last projects wait, keeping their work.
     const slots = researchSlots(state, rules, id, totals).total;
-    while (research.active.length > slots) {
-      const old = research.active.pop()!;
-      if (old.progressMilli > 0) research.partial[old.tech] = old.progressMilli;
-    }
+    while (research.active.length > slots) shelve(research, research.active.pop()!);
     const index = techIndex(rules);
     const finished: string[] = [];
     const ally = allyResearchMilli(state, rules, id);
     for (const project of research.active) {
       const tech = index.get(project.tech);
       if (!tech) continue;
-      const pace = researchPace(state, rules, id, tech, state.hour, ally);
+      const pace = researchPace(state, rules, id, tech, state.hour, ally, project.boost?.milli ?? 0);
       project.progressMilli += pace.dailyMilli;
       if (project.progressMilli >= pace.costMilli) finished.push(project.tech);
     }

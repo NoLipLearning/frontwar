@@ -7,6 +7,8 @@ import { baseHolder, fleetFuel, fleetId, newFleet } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
 import { planWay, type ShippingRules, type ShippingWay } from './shipping';
+import { stabilityEffect } from './politics';
+import { withBonus } from './research';
 
 /**
  * The war economy: buying raw materials from other countries, building ships, and fuel.
@@ -252,10 +254,13 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
     const building = queue.map((_, i) => i).filter((i) => !done.has(i) && queue[i]!.progressMilli < cost(queue[i]!.kind));
     const slots = yardSlots(trade, yards[id] ?? 0, building.length);
     const learning = trade.yardEfficiency;
+    const stability = stabilityEffect(state, rules.politics, id, 'outputMilli');
     const worked = new Set<string>();
     slots.forEach((n, k) => {
       const i = building[k]!, item = queue[i]!;
       let work = shipWorkDaily(trade, n, country.industryMilli ?? MILLI);
+      // Unrest slows the yards as it slows the Arsenals; a settled country works them harder.
+      if (stability) work = withBonus(work, stability);
       // Warships need their own materials; short of them the yards work at the share in store, front ship first.
       const materials = yardMaterialShare(state, trade, id, item.kind, n);
       if (materials < MILLI) work = Math.floor((work * materials) / MILLI);

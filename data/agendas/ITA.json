@@ -170,6 +170,10 @@
      "states": [
       "ITA-006"
      ]
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 40
@@ -551,6 +555,12 @@
      "type": "equipment",
      "equipment": "motor_transport",
      "amount": 300
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 26
@@ -569,6 +579,12 @@
       "ITA-002",
       "ITA-004"
      ]
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30
@@ -615,6 +631,12 @@
      "type": "equipment",
      "equipment": "bomber",
      "amount": 80
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 27
@@ -662,6 +684,12 @@
      "type": "condition",
      "condition": "ita_supreme_command",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25
