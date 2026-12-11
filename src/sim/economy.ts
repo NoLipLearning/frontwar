@@ -390,19 +390,24 @@ export interface ResourceTotals {
 export function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>, refined?: Record<ResourceId, number>): ResourceTotals {
   const factories: Record<CountryId, number> = {};
   const output = new Map<CountryId, number[]>();
+  const count = resources.length;
   for (const id in state.states) {
     const s = state.states[id]!;
     // An occupied state works for the occupier, at the share its occupation yields.
     const occ = state.occupation[id];
     const user = occ ? occ.occupier : s.owner;
-    const share = (n: number) => (occ ? Math.floor((n * occ.yieldMilli) / MILLI) : n);
-    factories[user] = (factories[user] ?? 0) + share(s.workshops + s.arsenals);
-    for (let r = 0; r < resources.length; r++) {
+    const plants = s.workshops + s.arsenals;
+    factories[user] = (factories[user] ?? 0) + (occ ? Math.floor((plants * occ.yieldMilli) / MILLI) : plants);
+    const ground = s.resources;
+    const refineries = refined ? s.refineries ?? 0 : 0;
+    let mine: number[] | undefined;
+    for (let r = 0; r < count; r++) {
       // What the ground yields, and what the state's refineries make.
-      const amount = share((s.resources[resources[r]!] ?? 0) + (s.refineries && refined ? s.refineries * (refined[resources[r]!] ?? 0) : 0));
+      let amount = ground[resources[r]!] ?? 0;
+      if (refineries) amount += refineries * (refined![resources[r]!] ?? 0);
+      if (occ) amount = Math.floor((amount * occ.yieldMilli) / MILLI);
       if (!amount) continue;
-      let mine = output.get(user);
-      if (!mine) output.set(user, (mine = resources.map(() => 0)));
+      if (!mine && !(mine = output.get(user))) output.set(user, (mine = resources.map(() => 0)));
       mine[r]! += amount;
     }
   }
@@ -441,6 +446,7 @@ export function dailyResources(state: GameState, rules: EconomyRules, day: numbe
   const resources = Object.keys(rules.resources).sort();
   const needs = resources.map((resource) => rules.resources[resource]!.needPerFactoryDailyTonnes);
   const totals = resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly);
+  const bonusKeys = resources.map((resource) => `industry.resource.${resource}`);
   for (const countryId of ids) {
     const country = state.countries[countryId]!;
     const factories = totals.factories[countryId] ?? 0;
@@ -449,7 +455,7 @@ export function dailyResources(state: GameState, rules: EconomyRules, day: numbe
     const stockpile = country.resourceStock;
     for (let r = 0; r < resources.length; r++) {
       const resource = resources[r]!;
-      const yearly = output ? withBonus(output[r]!, techBonus(state, countryId, `industry.resource.${resource}`)) : 0;
+      const yearly = output ? withBonus(output[r]!, techBonus(state, countryId, bonusKeys[r]!)) : 0;
       const have = stockpile[resource] ?? 0;
       // Nothing coming in and nothing in store: nothing can change today.
       if (yearly === 0 && have === 0) continue;
