@@ -538,9 +538,9 @@
     "maxQueue": 40,
     "maxPerOrder": 10,
     "minDeployMilli": 100,
-    "aiNote": "The computer's recruiting, looked at once a month. At peace it arms only once Alarm reaches the level for its kind of government, keeps at most three divisions for every two factories and leaves half its recruitable men uncalled (a quarter once its posture is prepare, when it also trains six divisions at a time and not three: a country that sees war coming mobilises, as Germany stood at some hundred divisions in September 1939). At war it trains as fast as men and equipment allow and sends out a trained division that has half its equipment.",
+    "aiNote": "The computer's recruiting, looked at once a month. At peace it arms only once Alarm reaches the level for its kind of government, keeps at most three divisions for every two factories and leaves half its recruitable men uncalled (a quarter once its posture is prepare, when it also trains six divisions at a time and not three: a country that sees war coming mobilises, as Germany stood at some hundred divisions in September 1939). At war it trains as fast as men and equipment allow (up to sixteen divisions at a time; with eight Germany, whose infantry trains for months, raised only two or three a month) and sends out a trained division that has half its equipment.",
     "ai": {
-      "queueAtWar": 8,
+      "queueAtWar": 16,
       "queueAtPeace": 3,
       "queueAtPrepare": 6,
       "peaceFormationsPerFactoryMilli": 1500,
