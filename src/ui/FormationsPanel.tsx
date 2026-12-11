@@ -89,8 +89,8 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           <strong data-testid="manpower">{country.manpower.toLocaleString(locale())}</strong>
           <small>{t('recruit.manpower')}</small>
         </div>
-        <div className="figure"><strong>{inField}</strong><small>{t('recruit.inField')}</small></div>
-        <div className="figure"><strong>{country.training.length}</strong><small>{t('recruit.inTraining')}</small></div>
+        <div className="figure" title={t('recruit.inFieldWhy')}><strong>{inField}</strong><small>{t('recruit.inField')}</small></div>
+        <div className="figure" title={t('recruit.inTrainingWhy')}><strong>{country.training.length}</strong><small>{t('recruit.inTraining')}</small></div>
       </div>
 
       <h2>{t('recruit.title')}</h2>

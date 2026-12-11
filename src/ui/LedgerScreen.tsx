@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { STAT_KEYS, estimate, isAlive, measureCountries, sortedIds, type GameState, type IntelField, type IntelReport, type IntelRules, type LandData, type StatKey } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { showEstimate } from './IntelPanel';
@@ -24,7 +24,8 @@ interface Props {
   intel: IntelRules;
   intelOn: (country: string) => IntelReport | undefined;
   onPick: (country: string) => void;
-  onClose: () => void;
+  /** The screen's banner (ScreenHead). */
+  head: ReactNode;
 }
 
 /**
@@ -32,7 +33,7 @@ interface Props {
  * player's intelligence like everywhere else, so a country little is known about shows ranges or
  * question marks, and the tooltip says how well it is known.
  */
-export function LedgerScreen({ state, land, player, intel, intelOn, onPick, onClose }: Props) {
+export function LedgerScreen({ state, land, player, intel, intelOn, onPick, head }: Props) {
   const [sortBy, setSortBy] = useState<string>('workshops');
   const [filter, setFilter] = useState('');
   const measured = measureCountries(state, land);
@@ -59,9 +60,8 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, onCl
       return b.cells[i]!.sortValue - a.cells[i]!.sortValue || (a.id < b.id ? -1 : 1);
     });
   return (
-    <div className="overlay" role="dialog" aria-label={t('ledger.title')} data-testid="ledger">
-      <section className="panel wide-panel">
-        <h1>{t('ledger.title')}</h1>
+      <section className="panel ledger-screen" aria-label={t('ledger.title')} data-testid="ledger">
+        {head}
         <p className="hint">{t('ledger.why')}</p>
         <input value={filter} placeholder={t('ledger.filter')} aria-label={t('ledger.filter')} onChange={(e) => setFilter(e.target.value)} />
         <div className="scroll">
@@ -86,8 +86,6 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, onCl
             </tbody>
           </table>
         </div>
-        <div className="build"><button onClick={onClose}>{t('ledger.close')}</button></div>
       </section>
-    </div>
   );
 }

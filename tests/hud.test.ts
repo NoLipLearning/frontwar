@@ -38,4 +38,15 @@ describe('the game screen', () => {
       expect(existsSync(file), file).toBe(true);
     }
   });
+
+  it('gives every figure tile a hover that explains it', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const bare: string[] = [];
+    for (const file of readdirSync('src/ui').filter((f) => f.endsWith('.tsx'))) {
+      readFileSync(`src/ui/${file}`, 'utf8').split('\n').forEach((line, i) => {
+        if (/className=(\{`|")figure[ "$`]/.test(line) && !line.includes('title=')) bare.push(`${file}:${i + 1}`);
+      });
+    }
+    expect(bare).toEqual([]);
+  });
 });
