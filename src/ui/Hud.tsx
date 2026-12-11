@@ -138,9 +138,9 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
 }
 
 /** Alerts that mean harm now; the others are reminders. */
-const URGENT = new Set(['event', 'conference', 'supply', 'invaded', 'manpower', 'oil', 'rising', 'garrison']);
+const URGENT = new Set(['event', 'conference', 'supply', 'invaded', 'manpower', 'oil', 'rising', 'garrison', 'offers', 'battles']);
 /** The picture on an alert, from the game's own icons. */
-const ALERT_ICON: Record<string, string> = { research: 'research', workshops: 'workshop', arsenals: 'arsenal', manpower: 'manpower', oil: 'oil', agenda: 'mandate', garrison: 'fort', supply: 'infrastructure', loose: 'manpower', warGoal: 'mandate' };
+const ALERT_ICON: Record<string, string> = { research: 'research', workshops: 'workshop', arsenals: 'arsenal', manpower: 'manpower', oil: 'oil', agenda: 'mandate', garrison: 'fort', supply: 'infrastructure', loose: 'manpower', warGoal: 'mandate', idleArsenals: 'arsenal', equipment: 'steel', battles: 'fort', offers: 'mandate' };
 
 /** One small square per thing that needs the player, in the middle of the top bar. A click goes to where it is fixed. */
 export function AlertRow({ alerts, onAlert }: { alerts: Alert[]; onAlert: (id: string) => void }) {

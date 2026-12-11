@@ -21,6 +21,7 @@ import { StatePeople } from './StatePeople';
 import { sound } from './audio/sound';
 import { ResearchScreen } from './ResearchScreen';
 import { HoverCards } from './HoverCard';
+import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
@@ -189,7 +190,7 @@ export function App() {
     else if (id === 'agenda') setAgendaOpen(true);
     else if (id === 'event') setDecisionsOpen(true);
     else if (id === 'supply') setMode('supply');
-    else setScreen(({ conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
+    else setScreen(({ conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   const flash = (text: string) => {
@@ -374,6 +375,16 @@ export function App() {
   }
   const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
   const battles = game.land ? currentBattles(game.state, game.land) : [];
+  // How each battle goes for the player: their side's share of the organisation left on the field.
+  const battleOdds = battles.map((b) => {
+    const left = (ids: string[]) => ids.reduce((n, id) => n + (game.state.units[id]?.organisationMilli ?? 0), 0);
+    const mineAttack = b.attackers.engaged.some((id) => game.state.units[id]?.owner === player);
+    const mineDefend = b.defenders.engaged.some((id) => game.state.units[id]?.owner === player);
+    if (!mineAttack && !mineDefend) return -1;
+    const a = left([...b.attackers.engaged, ...b.attackers.reserve]), d = left([...b.defenders.engaged, ...b.defenders.reserve]);
+    const share = a + d > 0 ? Math.round(((mineAttack ? a : d) * 100) / (a + d)) : 50;
+    return Math.max(0, Math.min(99, share));
+  });
   const battle = battles.find((b) => unit && (b.attackers.engaged.includes(unit.id) || b.attackers.reserve.includes(unit.id) || b.province === unit.province))
     ?? battles.find((b) => b.province === selected);
   // A rumble of guns when a new battle starts somewhere the player is fighting.
@@ -667,7 +678,7 @@ export function App() {
       )}
       <main className="content">
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas zoom={zoom} focus={focus} plans={mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={mapUnits} route={route} onOrder={march} battles={battles.map((b) => b.province)} battleOdds={battleOdds} control={game.state.control} bases={mapBases} fleets={[...atSea.values()]} seaRoute={seaRoute} seaBattles={seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
 
         {agendaOpen && game.ready && game.state.countries[player] && RULES.agendas && (
           <AgendaPanel state={game.state} book={RULES.agendas} player={player} issue={game.issue} stateName={stateName} onClose={() => setAgendaOpen(false)} onNotice={flash} />
@@ -919,6 +930,7 @@ export function App() {
         )}
 
         <div className="map-dock">
+          <Messages state={game.state} player={player} ready={game.ready} />
         {mode === 'terrain' && (
           <div className="legend panel">
             {TERRAINS.map((terrain) => (
