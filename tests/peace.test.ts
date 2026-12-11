@@ -10,6 +10,7 @@ import {
   loadGame,
   planPeaceOrders,
   saveGame,
+  startWar,
   standings,
   surrenderLine,
   surrenderTable,
@@ -82,6 +83,29 @@ describe('surrender', () => {
     expect(state.conferences[0]!.seats.map((s) => s.country)).toEqual(['DEU']);
     // The land is still Austria's until the peace.
     expect(statesOf(state, 'AUT').length).toBe(2);
+  });
+
+  it('a border war ends at the table: the defender cedes what is held and keeps its capital', () => {
+    const { state, session } = setup([]);
+    startWar(state, undefined, 'SUN', 'FIN', { limited: true });
+    const capital = land.state[state.countries.FIN!.capital]!;
+    // Take Finland's states one by one, never the capital's, until it is halfway to giving up.
+    const others = statesOf(state, 'FIN').filter((id) => id !== capital).sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops || (a < b ? -1 : 1));
+    const taken: string[] = [];
+    for (const id of others) {
+      if (surrenderTable(state, land, peace).get('FIN')!.pressureMilli * 1000 >= surrenderTable(state, land, peace).get('FIN')!.limitMilli * peace.borderWar!.settleAtLineShareMilli) break;
+      overrun(state, 'FIN', 'SUN', [id]);
+      taken.push(id);
+    }
+    // Not in the first month.
+    session.advance(day);
+    expect(state.wars).toEqual(['FIN|SUN']);
+    session.advance(peace.borderWar!.minDays * day);
+    expect(state.wars).toEqual([]);
+    expect(state.conferences).toHaveLength(0);
+    for (const id of taken) expect(state.states[id]!.owner).toBe('SUN');
+    expect(state.states[capital]!.owner).toBe('FIN');
+    expect(state.diplomacy.events.some((e) => e.kind === 'borderPeace' && e.a === 'SUN' && e.b === 'FIN')).toBe(true);
   });
 
   it('the surrender line moves with war support', () => {
