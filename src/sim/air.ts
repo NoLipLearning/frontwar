@@ -670,11 +670,11 @@ function dailyAntiAir(state: GameState, rules: AirRules, byTarget: Map<StateId, 
  * - Wings of countries at war over the same state fight, and each side's losses are spread over its wings by size.
  * - Wings below full strength take replacement aircraft from their country's stockpile.
  */
-export function dailyAir(state: GameState, land: LandData): void {
+export function dailyAir(state: GameState, land: LandData): Set<WingId> {
   const rules = land.air;
-  if (!rules) return;
+  if (!rules) return new Set();
   const ids = sortedIds(state.wings);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return new Set();
   for (const id of ids) {
     const wing = state.wings[id]!;
     if (state.states[wing.base]?.owner === wing.owner && !enemyHeld(state, wing.base)) continue;
@@ -778,6 +778,7 @@ export function dailyAir(state: GameState, land: LandData): void {
     wing.planes += add;
     stock[wing.type] = have - add;
   }
+  return fought;
 }
 
 /**

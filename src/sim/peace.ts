@@ -20,6 +20,7 @@
  * All rules here run once a day, after the armies. Numbers live in data/rules/peace.json.
  */
 
+import { formationRule } from './formations';
 import { dateFromHour } from './calendar';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
@@ -759,7 +760,8 @@ export function dailyOccupation(state: GameState, land: LandData, rules: PeaceRu
   for (const id in state.units) {
     const unit = state.units[id]!;
     const key = `${land.state[unit.province] ?? ''}|${unit.owner}`;
-    troops.set(key, (troops.get(key) ?? 0) + 1);
+    // Military police count for more in holding the people down.
+    troops.set(key, (troops.get(key) ?? 0) + 1 + Math.floor((formationRule(state, land, unit.formation)?.effects?.suppression ?? 0) / MILLI));
     standing.add(`${unit.province}|${unit.owner}`);
   }
   const maxDamage = land.air?.bombing?.maxDamageMilli ?? 0;

@@ -4,6 +4,7 @@ import { applyCommand, compareScheduled, type ScheduledCommand } from './command
 import { dailyConstruction, dailyProduction, dailyResources, trimProductionLines, type EconomyRules } from './economy';
 import { dailyArmiesWith, dailyConvoys, hourlyCombat, hourlyMovement, supplyTable, type LandData } from './land';
 import { dailyAir } from './air';
+import { dailyExperiencePools, dailyWarExperience } from './experience';
 import { dailyIntel } from './intel';
 import { dailyResearch } from './research';
 import { dailyPeace } from './peace';
@@ -99,8 +100,12 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyNavalMissions(state, land, supply);
       end('naval missions');
       begin('air');
-      dailyAir(state, land);
+      const flown = dailyAir(state, land);
       end('air');
+      begin('experience');
+      dailyExperiencePools(state, land.rules.experiencePools);
+      dailyWarExperience(state, land.rules.experiencePools, fought, flown);
+      end('experience');
       begin('civil wars');
       dailyCivilWars(state, land);
       end('civil wars');

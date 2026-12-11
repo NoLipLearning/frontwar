@@ -30,6 +30,7 @@ import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup,
 import type { AgendaState } from './agenda';
 import type { CivilWarRecord } from './civilwar';
 import type { ArmyId, ArmyState } from './operations';
+import type { ExperiencePools } from './experience';
 import type { Conflict } from './wars';
 
 /** Fixed-point scale: 1000 means 1.000 */
@@ -97,6 +98,8 @@ export interface CountryState {
   occupationLaw?: string;
   /** Men standing guard over occupied land, taken from manpower. Absent = none. */
   garrison?: number;
+  /** Army, navy and air experience, in thousandths of a point (experience.ts). Absent = the starting amounts. */
+  experience?: ExperiencePools;
 }
 
 /** A state on the map: who holds it and what has been built there. */
