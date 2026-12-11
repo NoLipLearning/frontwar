@@ -5,6 +5,7 @@
   "planesPerAirfieldLevel": 200,
   "maxAirfieldLevel": 10,
   "reinforceDailyMilli": 20,
+  "deployDays": 7,
   "planes": {
     "fighter": {
       "airAttack": 10,
@@ -49,12 +50,14 @@
   "combat": {
     "radarNote": "Each level of radar in a state adds radarAttackPerLevelMilli thousandths to the air attack of the state owner's aircraft in air battles over it.",
     "radarAttackPerLevelMilli": 100,
-    "planesLostPer1000Attack": 2,
+    "planesLostPer1000Attack": 5,
+    "manpowerPerPlaneLost": 2,
+    "antiAirPlanesPerLevel": 1,
     "supportMilliPer1000Points": 100,
     "maxSupportMilli": 250
   },
   "rangeNote": "Range is measured from the middle of the wing's home state to the middle of the target state. Fighters of 1936 could fight about 300 km from their field and back; 600 km here allows for the size of states.",
-  "combatNote": "Each day, wings of countries at war over the same state fight. A side loses 2 aircraft for every 1,000 points of enemy air attack (aircraft times the type's air attack), at least 1. Ground support adds 10% to a side's strength in land battles in that state for every 1,000 support points, up to 25%, cut down by the enemy's share of air attack over the state.",
+  "combatNote": "Each day, wings of countries at war over the same state fight. A side loses 5 aircraft for every 1,000 points of enemy air attack (aircraft times the type's air attack), at least 1. Every aircraft lost costs its country 2 men from manpower (pilot and crew). Each level of anti-air in a state shoots down 1 aircraft a day from every enemy wing flying over it in support of land battles or for air superiority (anti-air also cuts the support those wings give, see land.json combat.antiAirPerLevelMilli). A new wing, formed from a full wingSize of aircraft in store at one of the country's airfields (command wing.form), takes deployDays (7) to deploy before it can fly a mission. Ground support adds 10% to a side's strength in land battles in that state for every 1,000 support points, up to 25%, cut down by the enemy's share of air attack over the state.",
   "atomic": {
     "equipment": "atomic_bomb",
     "carriers": [

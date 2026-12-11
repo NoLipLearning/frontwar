@@ -102,6 +102,9 @@ export interface CombatRules {
   fortDefencePerLevelMilli?: number;
   /** Air support for the owner's enemies cut per anti-aircraft level over the state, in thousandths. */
   antiAirPerLevelMilli?: number;
+  /** A side holding less than this share of the air attack over a battle fights weaker, by up to `lowAirPowerLossMilli` at none. In thousandths. */
+  lowAirShareBelowMilli?: number;
+  lowAirPowerLossMilli?: number;
 }
 
 /** Balance numbers for armies, loaded from data/rules/land.json. */
@@ -782,6 +785,8 @@ export interface BattleSide {
   armourMilli: number;
   /** How much the state's anti-aircraft guns cut this side's air support, in thousandths. */
   antiAirMilli: number;
+  /** How much this side's strength is cut because the enemy holds the sky over the battle, in thousandths. */
+  lowAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
   lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; supplyMilli: number; planMilli: number; power: number }[];
 }
@@ -808,7 +813,7 @@ function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
 }
 
 function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number }, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lines: [] };
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lowAirMilli: 0, lines: [] };
   let hard = 0, pierce = 0;
   let used = 0;
   for (const unit of units) {
@@ -957,6 +962,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         }
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
+        // A side with hardly any of the sky is bombed and strafed as it fights.
+        const low = combat.lowAirShareBelowMilli ?? 0, most = combat.lowAirPowerLossMilli ?? 0;
+        if (low > 0 && most > 0) for (const side of [attack, defence]) {
+          if (side.air.shareMilli >= low) continue;
+          side.lowAirMilli = Math.floor((most * (low - side.air.shareMilli)) / low);
+          side.power = Math.floor((side.power * (MILLI - side.lowAirMilli)) / MILLI);
+        }
       }
     }
     // Armour the other side cannot pierce cuts this side's losses.
