@@ -167,6 +167,22 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     old.nextConflictId = old.conflicts.length;
     return old;
   },
+  // 20 -> 21: Shipyards take building slots like factories. A state that already holds (or is
+  // building) more than its room is given the room it needs, so nothing is lost.
+  20: (old) => {
+    const queued: Record<string, number> = {};
+    for (const c of Object.keys(old.countries ?? {}).sort()) {
+      for (const p of old.countries[c].construction ?? []) {
+        if (p.building === 'workshop' || p.building === 'arsenal' || p.building === 'shipyard') queued[p.state] = (queued[p.state] ?? 0) + 1;
+      }
+    }
+    for (const id of Object.keys(old.states ?? {}).sort()) {
+      const s = old.states[id];
+      const used = s.workshops + s.arsenals + (s.shipyards ?? 0) + (queued[id] ?? 0);
+      if (used > s.slots) s.slots = used;
+    }
+    return old;
+  },
 };
 
 export function saveGame(state: GameState, stamp?: SaveStamp): string {

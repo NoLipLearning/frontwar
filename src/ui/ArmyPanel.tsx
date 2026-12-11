@@ -210,8 +210,8 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
         <div className="unit battle" data-testid="battle">
           <h2>{t('battle.title', { place: placeName(battle.province) })}</h2>
           <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}{battle.flankProvinces > 0 && ` ${t('battle.flank', { n: battle.flankProvinces + 1, width: battle.attackWidth, bonus: Math.floor(((battle.attackWidth - battle.width) * 100) / Math.max(1, battle.width)), base: battle.width })}`}</p>
-          <Side label={t('battle.attacking')} side={battle.attackers} state={state} />
-          <Side label={t('battle.defending')} side={battle.defenders} state={state} />
+          <Side label={t('battle.attacking')} side={battle.attackers} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
+          <Side label={t('battle.defending')} side={battle.defenders} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
           {battle.defenders.engaged.length === 0 && <p className="hint">{t('battle.swept')}</p>}
         </div>
       )}
@@ -222,11 +222,11 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
 const percent = (milli: number) => `${milli > 0 ? '+' : milli < 0 ? '−' : ''}${Math.abs(milli) / 10}%`;
 
 /** One side of a battle. Hover for how each formation's strength was reached. */
-function Side({ label, side, state }: { label: string; side: BattleSide; state: GameState }) {
+function Side({ label, side, state, cap }: { label: string; side: BattleSide; state: GameState; cap: number }) {
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', power: line.power });
+      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', cap: line.capMilli ? t('battle.cap', { cap: percent(cap), cut: percent(line.capMilli) }) : '', power: line.power });
     })
     .join('\n');
   return (

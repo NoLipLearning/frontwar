@@ -7,8 +7,11 @@ import {
   canEnter,
   createInitialState,
   garrisonNeeds,
+  resistanceTarget,
   loadGame,
   modifierOf,
+  openWar,
+  syncWars,
   saveGame,
   checkInvariants,
   type AirRules,
@@ -121,8 +124,11 @@ describe('governments in exile', () => {
     const { state, session } = setup(['DEU', 'POL', 'GBR']);
     const id = String(++state.diplomacy.nextFactionId);
     state.diplomacy.factions[id] = { id, name: 'Allies', leader: 'GBR', members: ['GBR', 'POL'] };
-    state.wars.push('DEU|POL', 'DEU|GBR');
-    state.wars.sort();
+    openWar(state, 'DEU', 'POL');
+    openWar(state, 'DEU', 'GBR');
+    syncWars(state);
+    // Nobody gives up in the first week of a war.
+    session.advance(day * (peace.surrender.minWarDays ?? 0));
     const polish = unitsOf(state, 'POL').length;
     for (const s of statesOf(state, 'POL')) for (const p of land.provincesOfState[s]!) state.control[p] = 'DEU';
     session.advance(day);
@@ -159,14 +165,9 @@ describe('occupation laws and garrisons', () => {
     session.advance(day);
     expect(garrisonNeeds(state, peace, 'DEU').total).toBeGreaterThan(civil * 2);
     expect(state.occupation[target]!.yieldMilli).toBeGreaterThan(yieldCivil);
-    // With no men to post, resistance grows faster.
-    const guarded = state.occupation[target]!.resistanceMilli;
-    session.advance(day);
-    const step = state.occupation[target]!.resistanceMilli - guarded;
-    state.countries.DEU!.manpower = 0;
-    state.countries.DEU!.garrison = 0;
-    session.advance(day);
-    expect(state.occupation[target]!.resistanceMilli - guarded - step).toBeGreaterThan(step);
+    // With no men to post, resistance heads for a higher level.
+    const guarded = resistanceTarget(state, peace, target, state.occupation[target]!, 0, 1000).targetMilli;
+    expect(resistanceTarget(state, peace, target, state.occupation[target]!, 0, 0).targetMilli).toBe(Math.min(1000, guarded + peace.occupation.target.unguardedMilli));
     // The land is given back: the men return to the pool.
     for (const p of land.provincesOfState[target]!) delete state.control[p];
     state.countries.DEU!.garrison = 500;

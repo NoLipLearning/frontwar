@@ -16,6 +16,7 @@ import { checkDeal, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
+import { applyResistanceCommand, isResistanceCommand, validateResistanceCommand, type ResistanceCommand } from './resistance';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
 /**
@@ -119,6 +120,8 @@ export type Command =
   | StrategyCommand
   /** Choose how occupied land is ruled (peace rules, `occupation.laws`). */
   | { type: 'occupation.setLaw'; country: CountryId; law: string }
+  /** Collaboration governments: see resistance.ts. */
+  | ResistanceCommand
   /*
    * Cheats, for setting up a situation to test. They go through the queue like any command,
    * so replays still work. `GameSession.allowCheats` refuses them (it is off in multiplayer).
@@ -161,6 +164,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
   if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
   if (isStrategyCommand(command)) return validateStrategyCommand(state, command);
+  if (isResistanceCommand(command)) return validateResistanceCommand(state, command, land);
   if (command.type === 'occupation.setLaw') {
     if (!land?.peace?.occupation.laws?.[command.law]) return { ok: false, reason: 'Unknown occupation law' };
     if (occupationLawOf(land.peace, country) === command.law) return { ok: false, reason: 'That law is already in force' };
@@ -317,6 +321,13 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!rule || !rule.missions.includes(command.mission)) return { ok: false, reason: 'This kind of aircraft cannot fly that mission' };
       if (land.stateIndex[command.target] === undefined) return { ok: false, reason: 'No such state' };
       if (!withinKm(land, wing.base, command.target, rule.rangeKm)) return { ok: false, reason: 'That is out of range of the wing\'s airfield' };
+      if (command.mission === 'interception') {
+        const region = state.states[command.target];
+        const holder = state.occupation[command.target]?.occupier ?? region?.owner ?? '';
+        if (holder !== command.country && atWar(state, command.country, holder)) return { ok: false, reason: 'Interceptors defend your own or friendly ground' };
+      }
+      if (command.mission === 'portStrike' && !Object.keys(state.navalBases).some((p) => land.state[Number(p)] === command.target)) return { ok: false, reason: 'There is no naval base in that state' };
+      if (command.mission === 'navalStrike' && !(land.stateSeas[command.target]?.length)) return { ok: false, reason: 'That state has no coast' };
       return { ok: true };
     }
     case 'wing.rebase': {
@@ -545,6 +556,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isStrategyCommand(command)) {
     applyStrategyCommand(state, command);
+    return { ok: true };
+  }
+  if (isResistanceCommand(command)) {
+    applyResistanceCommand(state, command, land!);
     return { ok: true };
   }
   if (command.type === 'occupation.setLaw') {
@@ -797,7 +812,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       const key = command.building === 'workshop' ? 'workshops' : 'arsenals';
       const added = Math.max(-target[key], command.amount);
       target[key] += added;
-      if (target.workshops + target.arsenals > target.slots) target.slots = target.workshops + target.arsenals;
+      if (target.workshops + target.arsenals + (target.shipyards ?? 0) > target.slots) target.slots = target.workshops + target.arsenals + (target.shipyards ?? 0);
       break;
     }
     case 'cheat.spawn':

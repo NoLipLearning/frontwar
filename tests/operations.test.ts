@@ -9,6 +9,7 @@ import {
   currentBattles,
   holders,
   loadGame,
+  portGuards,
   saveGame,
   type EconomyRules,
   type GameState,
@@ -175,9 +176,10 @@ describe('the computer and Operations', () => {
     expect(germanArmies.length).toBeGreaterThan(0);
     expect(armies.filter((a) => a.owner === 'POL').length).toBeGreaterThan(0);
     expect(germanArmies.some((a) => a.plan === 'front' && a.enemy === 'POL')).toBe(true);
-    // Every German formation is in an army.
+    // Every German formation is in an army, but for the guards on the capital and the ports.
     const inArmy = new Set(germanArmies.flatMap((a) => a.units));
-    expect(Object.values(session.state.units).filter((u) => u.owner === 'DEU' && !inArmy.has(u.id))).toEqual([]);
+    const guards = new Set(portGuards(session.state, land, 'DEU').values());
+    expect(Object.values(session.state.units).filter((u) => u.owner === 'DEU' && !inArmy.has(u.id) && !guards.has(u.id))).toEqual([]);
     // Offensives come and go as targets fall, so look for one over the months of war.
     let offensive = false;
     for (let day = 0; day < 115; day += 5) {

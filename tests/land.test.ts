@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   GameSession,
   buildLandData,
+  cappedBonusMilli,
+  supplyCombatMilli,
   createInitialState,
   findPath,
   hoursToArrive,
@@ -161,5 +163,23 @@ describe('marching', () => {
     const state = loadGame(JSON.stringify(old));
     expect(state.units).toEqual({});
     expect(state.marching).toEqual([]);
+  });
+});
+
+describe('battle limits', () => {
+  it('bonuses on top of a formation never add more than the cap', () => {
+    const combat = land.rules.combat;
+    const most = 1000 + combat.maxBonusMilli!;
+    expect(cappedBonusMilli(combat, 1200)).toEqual({ milli: 1200, cutMilli: 0 });
+    expect(cappedBonusMilli(combat, most + 250)).toEqual({ milli: most, cutMilli: 250 });
+    // Penalties are never capped.
+    expect(cappedBonusMilli(combat, 400)).toEqual({ milli: 400, cutMilli: 0 });
+  });
+
+  it('with no supply a formation defends better than it attacks', () => {
+    expect(supplyCombatMilli(land, 0)).toBe(land.rules.supply.minCombatMilli);
+    expect(supplyCombatMilli(land, 0, true)).toBe(land.rules.supply.minDefenceMilli);
+    expect(supplyCombatMilli(land, 1000)).toBe(1000);
+    expect(supplyCombatMilli(land, 1000, true)).toBe(1000);
   });
 });

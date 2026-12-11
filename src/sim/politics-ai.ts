@@ -4,6 +4,7 @@ import { workshopTotals } from './economy';
 import {
   LAW_GROUPS,
   advisorRule,
+  alliesToCall,
   areAllied,
   atWarAtAll,
   canDeclareWar,
@@ -165,6 +166,12 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   const alarm = state.diplomacy.alarmMilli;
   const war = atWarAtAll(state, country);
   const reserve = ai.mandateReserveMilli;
+
+  // 0. Wars it leads: call the faction again, so a member that said no can still come in once
+  // its moment comes (Italy turned Germany down in September 1939 and joined in June 1940).
+  for (const conflict of state.conflicts) {
+    if (!conflict.limited && alliesToCall(state, conflict.id, country).length > 0) out.push({ type: 'diplomacy.callAllies', country, war: conflict.id });
+  }
 
   // 1. Laws: move up the scale as danger grows; at most one change a month.
   if (mandate >= rules.lawChangeCostMilli + reserve) {

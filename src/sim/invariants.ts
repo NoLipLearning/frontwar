@@ -1,4 +1,5 @@
 import { checkConflicts } from './wars';
+import { MAX_COOLDOWNS } from './strategy';
 import type { EconomyRules } from './economy';
 import { formationRule } from './formations';
 import type { LandData } from './land';
@@ -71,17 +72,30 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const s = state.states[id]!;
     if (!state.countries[s.owner]) alarm('unknown-country', `state ${id} belongs to ${s.owner}, which does not exist`);
     if (s.workshops < 0 || s.arsenals < 0 || s.infrastructure < 0 || s.slots < 0) alarm('negative-building', `state ${id}: ${s.workshops} Workshops, ${s.arsenals} Arsenals, roads ${s.infrastructure}, ${s.slots} slots`);
+    if (s.unrestMilli !== undefined && (!Number.isInteger(s.unrestMilli) || s.unrestMilli <= 0 || s.unrestMilli > MILLI)) alarm('unrest', `state ${id} has unrest ${s.unrestMilli}`);
     if (s.bombedMilli !== undefined && (!Number.isInteger(s.bombedMilli) || s.bombedMilli <= 0 || s.bombedMilli > MILLI)) alarm('bomb-damage', `state ${id} has bomb damage ${s.bombedMilli}`);
     if (!state.countries[s.owner]) alarm('off-the-map', `state ${id} belongs to ${s.owner}, which is not a country`);
-    if (s.workshops + s.arsenals > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals} factories in ${s.slots} slots`);
+    if (s.workshops + s.arsenals + (s.shipyards ?? 0) > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals + (s.shipyards ?? 0)} factories and Shipyards in ${s.slots} slots`);
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
     arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
+    if (s.unrestMilli !== undefined && (!Number.isInteger(s.unrestMilli) || s.unrestMilli <= 0 || s.unrestMilli > MILLI)) alarm('occupation', `state ${id} remembers unrest of ${s.unrestMilli}`);
+    const occ = state.occupation[id];
+    if (occ) {
+      for (const value of [occ.resistanceMilli, occ.complianceMilli, occ.yieldMilli]) if (!Number.isInteger(value) || value < 0 || value > MILLI) alarm('occupation', `state ${id} has an occupation figure of ${value}`);
+      if (!state.countries[occ.occupier]) alarm('unknown-country', `state ${id} is occupied by ${occ.occupier}, which does not exist`);
+      if (occ.annexed && occ.occupier !== s.owner) alarm('occupation', `state ${id} is marked unsettled under ${occ.occupier} but belongs to ${s.owner}`);
+    }
     const occupier = state.occupation[id]?.occupier;
     if (occupier && occupier !== s.owner) arsenalsOwned[occupier] = (arsenalsOwned[occupier] ?? 0) + s.arsenals;
   }
   for (const id in arsenalsUsed) {
     if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but has ${arsenalsOwned[id] ?? 0}`);
+  }
+
+  for (const country in state.diplomacy.collaboration ?? {}) {
+    const by = state.diplomacy.collaboration![country]!;
+    if (!state.countries[country] || !state.countries[by] || by === country) alarm('occupation', `collaboration government in ${country} by ${by}`);
   }
 
   const unitsOf: Record<string, number> = {};
@@ -111,6 +125,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const f = state.fleets[id]!;
     if (!state.countries[f.owner]) alarm('unknown-country', `fleet ${id} belongs to ${f.owner}, which does not exist`);
     for (const kind in f.ships) if (f.ships[kind]! < 0) alarm('negative-ships', `fleet ${id} has ${f.ships[kind]} ${kind}`);
+    if (f.planesLost !== undefined && f.planesLost <= 0) alarm('carrier-planes', `fleet ${id} has ${f.planesLost} carrier aircraft missing`);
   }
   for (const id in state.armies) {
     const a = state.armies[id]!;
@@ -153,6 +168,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   if (state.conferences.length > 50) alarm('unbounded', `${state.conferences.length} peace conferences are open at once`);
   if (state.diplomacy.offers.length > 500) alarm('unbounded', `${state.diplomacy.offers.length} diplomatic offers are waiting`);
   for (const id of Object.keys(state.strategy ?? {})) if (!state.countries[id]) alarm('unbounded', `the computer keeps a plan for ${id}, which is gone`);
+  for (const id of Object.keys(state.strategy ?? {})) if (Object.keys(state.strategy![id]!.cooldowns ?? {}).length > MAX_COOLDOWNS) alarm('unbounded', `the computer remembers more than ${MAX_COOLDOWNS} targets to wait on for ${id}`);
   if ((state.diplomacy.treatyOffers?.length ?? 0) > 500) alarm('unbounded', `${state.diplomacy.treatyOffers!.length} treaty offers are waiting`);
   for (const [key, until] of Object.entries(state.diplomacy.treaties ?? {})) {
     const [a, b] = key.split('|');

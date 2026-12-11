@@ -1,6 +1,6 @@
 import { nextShip, strategyOf } from './strategy';
 import { HOURS_PER_DAY } from './calendar';
-import { resourceLedger, resourceTotals, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
+import { afterBombing, resourceLedger, resourceTotals, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
 import { warKey, type LandData } from './land';
 import { baseHolder, fleetFuel, fleetId, newFleet } from './navy';
@@ -191,7 +191,8 @@ export function dailyShipyards(state: GameState, rules: EconomyRules, land?: Lan
     if (!country.shipQueue?.length) continue;
     if (!yards) {
       yards = {};
-      for (const s in state.states) { const r = state.states[s]!; if (r.shipyards) yards[r.owner] = (yards[r.owner] ?? 0) + r.shipyards; }
+      // Bombed shipyards work as bombed factories do (src/sim/air.ts).
+      for (const s in state.states) { const r = state.states[s]!; if (r.shipyards) yards[r.owner] = (yards[r.owner] ?? 0) + afterBombing(r.shipyards, r.bombedMilli); }
     }
     let work = Math.floor(((yards[id] ?? 0) * trade.shipyardOutputDailyMilli * (country.industryMilli ?? MILLI)) / MILLI);
     while (work > 0 && country.shipQueue.length > 0) {

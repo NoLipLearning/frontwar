@@ -1,4 +1,4 @@
-import { fleetDry, fleetFuel, fleetSize, hoursToPort, type FleetState, type GameState, type LandData, type SeaBattle } from '../sim';
+import { carrierCapacity, carrierPlanes, fleetAntiAir, fleetDry, fleetFuel, fleetSize, hoursToPort, type FleetState, type GameState, type LandData, type SeaBattle } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES } from './useGame';
@@ -74,6 +74,16 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
               {t('fleet.fuelDaily', { n: fleetFuel(NAVY_RULES, fleet) })}
               {mine && fleetDry(NAVY_RULES, fleet, state) ? ` ${t('fleet.fuelOut')}` : ''}
             </dd>
+            {carrierCapacity(NAVY_RULES, fleet) > 0 && (
+              <>
+                <dt>{t('fleet.carrierAir')}</dt>
+                <dd data-testid="fleet-carrier-air" className={carrierPlanes(NAVY_RULES, fleet) < carrierCapacity(NAVY_RULES, fleet) ? 'bad' : ''} title={t('fleet.carrierAirWhy', { per: NAVY_RULES.carrierAir?.planesPerCarrier ?? 0, refill: (NAVY_RULES.carrierAir?.refillDailyMilli ?? 0) / 10 })}>
+                  {t('fleet.carrierAirValue', { n: carrierPlanes(NAVY_RULES, fleet), max: carrierCapacity(NAVY_RULES, fleet) })}
+                </dd>
+              </>
+            )}
+            <dt>{t('fleet.antiAir')}</dt>
+            <dd title={t('fleet.antiAirWhy')}>{fleetAntiAir(NAVY_RULES, fleet)}</dd>
             <dt>{t('fleet.home')}</dt>
             <dd>{baseName(fleet.base)}</dd>
           </dl>

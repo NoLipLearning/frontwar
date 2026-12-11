@@ -213,9 +213,11 @@ describe('the computer and the sea', () => {
     const port = britishPort(probe.state);
     const { state, unit } = britain(port);
     const orders = planLandingOrders(state, land, 'GBR');
-    expect(orders).toHaveLength(1);
+    expect(orders).toHaveLength(2);
     const order = orders[0] as { type: string; unit: string; target: number; by: string };
     expect(order).toMatchObject({ type: 'unit.land', unit: unit.id, by: 'sea' });
+    // With it, a wait on that coast, so a landing beaten back there is not tried again at once.
+    expect(orders[1]).toEqual({ type: 'ai.cooldown', country: 'GBR', target: land.state[order.target], days: land.rules.landings!.seaPrepDays + 30 });
     expect(state.ports).toContain(order.target);
     expect(state.countries[ownerOf(order.target)]!.overlord || ownerOf(order.target)).toBe('FRA');
     // With defenders in that port it picks another; with a stronger enemy fleet offshore it stays away from that sea.
