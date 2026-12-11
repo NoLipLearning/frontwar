@@ -155,7 +155,7 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
     }
     case 'treaty': {
       const a = me(effect.a), b = me(effect.b);
-      if (ownsLand(state, a) && ownsLand(state, b) && !underTreaty(state, a, b)) signTreaty(state, a, b, effect.days ?? ctx.rules?.politics?.treaty?.days ?? 3650);
+      if (ownsLand(state, a) && ownsLand(state, b) && !underTreaty(state, a, b)) signTreaty(state, a, b, effect.days ?? ctx.rules?.politics?.treaty?.days ?? 1825);
       break;
     }
     case 'breakTreaty':

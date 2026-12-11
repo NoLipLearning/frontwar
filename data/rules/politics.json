@@ -45,6 +45,7 @@
         "id": "extended",
         "recruitableMilli": 100,
         "stabilityMilli": -50,
+        "outputMilli": -100,
         "needs": {
           "warSupportMilli": 500,
           "democracyAlarmMilli": 500
@@ -54,6 +55,7 @@
         "id": "total_levy",
         "recruitableMilli": 200,
         "stabilityMilli": -100,
+        "outputMilli": -250,
         "needs": {
           "atWar": true,
           "warSupportMilli": 800
@@ -63,12 +65,12 @@
     "economy": [
       {
         "id": "civilian",
-        "civilianNeedsMilli": 350,
+        "civilianNeedsMilli": 400,
         "stabilityMilli": 50
       },
       {
         "id": "partial_mobilisation",
-        "civilianNeedsMilli": 300,
+        "civilianNeedsMilli": 340,
         "stabilityMilli": 0
       },
       {
@@ -212,6 +214,7 @@
     "offerDays": 30,
     "maxOffers": 200,
     "maxNameLength": 40,
+    "rejoinWaitDays": 90,
     "minAlarmToCreateMilli": {
       "democratic": 250,
       "authoritarian": 150,
@@ -235,13 +238,14 @@
     }
   },
   "treaty": {
-    "note": "Non-aggression treaties (src/sim/treaties.ts). Ten years, as the treaties of the 1930s usually ran; breaking one costs the breaker at home and alarms the world.",
-    "days": 3650,
+    "note": "Non-aggression treaties (src/sim/treaties.ts). Five years, and none can be broken in its first year; breaking one later costs the breaker at home and alarms the world.",
+    "days": 1825,
     "offerDays": 30,
     "maxOffers": 40,
     "offerCostMilli": 25000,
     "breakMandateMilli": 50000,
     "breakStabilityMilli": -50,
-    "breakAlarmMilli": 50
+    "breakAlarmMilli": 50,
+    "minBreakDays": 365
   }
 }
