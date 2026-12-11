@@ -190,6 +190,11 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
                       <span className="muted">{t('trade.cost', { n: dealWorkshops(RULES.trade!, d) })}</span>
                       <button aria-label={t('trade.cancel')} title={t('trade.cancel')} onClick={() => issue({ type: 'trade.cancel', country: player, index: i })}>✕</button>
                     </div>
+                    {d.link && (
+                      <div className={d.link === 'none' || (d.link === 'sea' && (d.arrivedMilli ?? MILLI) < MILLI) ? 'bad' : 'muted'} title={t('trade.wayWhy')} data-testid="trade-way">
+                        {d.link === 'land' ? t('trade.way.land') : d.link === 'none' ? t('trade.way.none') : t('trade.way.sea', { convoys: d.convoys ?? 0, arrived: Math.floor((d.arrivedMilli ?? MILLI) / 10) })}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>

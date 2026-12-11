@@ -3,6 +3,7 @@ import { workshopTotals } from './economy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type WarReason, type WarSide } from './wars';
 import { underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
+import type { LendLeaseStreamRules } from './shipping';
 
 /**
  * Politics and diplomacy: governments, Mandate, laws, advisors, Alarm (world tension),
@@ -129,6 +130,8 @@ export interface PoliticsRules {
     shipmentShareMilli: number;
     /** The computer at peace arms a country of its own ideology that was attacked. */
     ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number };
+    /** Shipments leave the sender's store over days and travel by convoy (src/sim/shipping.ts). Absent = they arrive at once. */
+    stream?: LendLeaseStreamRules;
   };
   ai?: DiplomacyAiRules;
   /** Non-aggression treaties (src/sim/treaties.ts). Without this block nobody can sign one. */
@@ -750,7 +753,7 @@ export type PoliticsCommand =
   | { type: 'diplomacy.leaveFaction'; country: CountryId };
 
 export function isPoliticsCommand(command: { type: string }): command is PoliticsCommand {
-  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace' && command.type !== 'diplomacy.lendLease');
+  return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace' && command.type !== 'diplomacy.lendLease' && command.type !== 'diplomacy.stopLendLease');
 }
 
 type Result = { ok: true } | { ok: false; reason: string };
