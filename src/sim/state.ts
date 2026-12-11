@@ -8,6 +8,7 @@ import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } fro
 import type { EventsState } from './events';
 import type { StrategicPlan } from './strategy';
 import type { TradeDeal } from './trade';
+import type { Licence } from './traderelations';
 import type { LendLeaseShipment } from './shipping';
 import type { Landing } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
@@ -54,6 +55,8 @@ export interface CountryState {
   convoys: number;
   /** Raw materials bought from other countries, paid for in Workshops. Absent when none. */
   trades?: TradeDeal[];
+  /** Equipment made under licence from another country (src/sim/traderelations.ts). Absent when none; capped by the rules. */
+  licences?: Licence[];
   /** Lend-lease streams this country is sending. Absent when none. */
   lendLease?: LendLeaseShipment[];
   /** Ships ordered from the country's shipyards, front first. Absent when none. */

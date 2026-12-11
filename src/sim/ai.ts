@@ -2,6 +2,7 @@ import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, p
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
+import { canProduce } from './traderelations';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, supplyTable, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, fleetSize, type FleetState } from './navy';
@@ -478,7 +479,7 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
   const commands: Command[] = [];
   if (plan && rules) {
     // With a strategy file, the lines follow its share for the posture in force (src/sim/strategy.ts).
-    const allowed = (id: string) => { const rule = rules.equipment[id]; return !!rule && (!rule.requires || own.research.done.includes(rule.requires)); };
+    const allowed = (id: string) => canProduce(state, rules, country, id);
     const targets = productionTargets(plan.strategy, plan.posture, total, allowed);
     if (needs) leanToScarce(targets, own.stockpile, needs, total);
     return mixOrders(state, country, targets, total, rules.maxProductionLines, !!rules.lineSwitch);

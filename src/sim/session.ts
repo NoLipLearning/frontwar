@@ -5,7 +5,8 @@ import { planOccupationOrders, planVolunteerOrders } from './resistance';
 import { planOfferAnswers, planPoliticsOrders, planTreatyAnswers } from './politics-ai';
 import { arsenalTotals, workshopTotals } from './economy';
 import { formationRule } from './formations';
-import { HOURS_PER_DAY } from './calendar';
+import { HOURS_PER_DAY, dateFromHour } from './calendar';
+import { planTradeRelationsOrders } from './traderelations';
 import { applyCommand, compareScheduled, isCheat, validateCommand, type Command, type CommandResult, type ScheduledCommand } from './commands';
 import type { EconomyRules } from './economy';
 import { fingerprint } from './hash';
@@ -198,7 +199,7 @@ export class GameSession {
           if (list) list.push(id); else build.statesOf.set(owner, [id]);
         }
         const divisionNeeds = this.land ? formationRule(this.state, this.land, 'infantry')?.equipment : undefined;
-        let computer: Set<string> | undefined, groundHeld: Set<string> | undefined;
+        let computer: Set<string> | undefined, groundHeld: Set<string> | undefined, today: string | undefined;
         const armies: Record<string, number> = {};
         for (const id in this.state.units) {
           const owner = this.state.units[id]!.owner;
@@ -245,6 +246,11 @@ export class GameSession {
             build.traded = undefined;
           }
           end('computer: planTradeOrders');
+          if (this.rules.trade?.relations) {
+            begin('computer: planTradeRelationsOrders');
+            for (const command of planTradeRelationsOrders(this.state, this.rules, country, (today ??= isoDay(hour)))) this.record(command, this.aiSeq++);
+            end('computer: planTradeRelationsOrders');
+          }
           begin('computer: planPeaceOrders');
           if (this.land && this.state.wars.length > 0) for (const command of planPeaceOrders(this.state, this.land, country, (computer ??= new Set(this.aiCountries)), (groundHeld ??= warsWithGroundHeld(this.state, this.land)))) this.record(command, this.aiSeq++);
           end('computer: planPeaceOrders');
@@ -459,4 +465,10 @@ export class GameSession {
   fingerprint(): string {
     return fingerprint(this.state);
   }
+}
+
+/** A game hour as an ISO calendar day (YYYY-MM-DD), for comparing with dates in the rule files. */
+function isoDay(hour: number): string {
+  const d = dateFromHour(hour);
+  return `${d.year}-${d.month < 10 ? '0' : ''}${d.month}-${d.day < 10 ? '0' : ''}${d.day}`;
 }

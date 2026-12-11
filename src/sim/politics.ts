@@ -303,6 +303,8 @@ export interface DiplomacyState {
   treaties?: Record<string, number>;
   /** The day each treaty in `treaties` was signed, for the first year in which it cannot be broken. Absent when none. */
   treatySigned?: Record<string, number>;
+  /** Embargoes as "BY>TARGET", sorted: BY sells TARGET nothing and licenses it nothing (src/sim/traderelations.ts). Absent when none. */
+  embargoes?: string[];
   /** Treaties offered and not yet answered. Absent when none; capped by the treaty rules. */
   treatyOffers?: TreatyOffer[];
   events: PoliticalEvent[];

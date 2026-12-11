@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import type { ReactNode } from 'react';
-import { MILLI, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, equipmentLedger, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { ArtIcon, EquipmentPicture } from './Art';
@@ -9,6 +9,7 @@ import { PeacePanel } from './PeacePanel';
 import { DiplomacyPanel } from './DiplomacyPanel';
 import { PoliticsPanel } from './PoliticsPanel';
 import { ProductionScreen } from './ProductionScreen';
+import { opinionWhy } from './tradeOpinion';
 import { ConstructionScreen } from './ConstructionScreen';
 import { FormationsPanel } from './FormationsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
@@ -156,7 +157,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                   </div>
                   {per !== undefined && (
                     <button data-testid={`buy-${r.resource}`} disabled={best.seller === '' || amount <= 0}
-                      title={best.seller ? t('trade.buyWhy', { seller: state.countries[best.seller]!.name, kt: kt(amount) }) : t('trade.noSeller')}
+                      title={best.seller ? `${t('trade.buyWhy', { seller: state.countries[best.seller]!.name, kt: kt(amount) })}${RULES.trade?.relations ? `\n${opinionWhy(state, best.seller, player)}` : ''}` : t('trade.noSeller')}
                       onClick={() => issue({ type: 'trade.buy', country: player, resource: r.resource, seller: best.seller, tonnesDaily: amount })}>
                       {t('trade.buyShort')}
                     </button>
@@ -169,6 +170,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
           {RULES.trade && (
             <>
               <h2>{t('trade.title')}</h2>
+              {RULES.politics && <p className="hint" title={t('trade.exportWhy')} data-testid="export-share">{t('trade.exportShare', { n: Math.floor(exportShareMilli(state, RULES, player) / 10) })}</p>}
               {(state.countries[player]?.trades ?? []).length === 0 && <p className="hint">{t('trade.none')}</p>}
               <ol className="queue">
                 {(state.countries[player]?.trades ?? []).map((d, i) => (
@@ -186,6 +188,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                   </li>
                 ))}
               </ol>
+              <EmbargoSection state={state} player={player} issue={issue} />
             </>
           )}
         </>
@@ -249,5 +252,34 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
         ))}
       </ol>
     </div>
+  );
+}
+
+/** Embargoes: who the player refuses to sell to, who refuses to sell to the player, and a way to add one. */
+function EmbargoSection({ state, player, issue }: { state: GameState; player: string; issue: (command: Command) => CommandResult }) {
+  if (!RULES.trade?.relations) return null;
+  const list = state.diplomacy.embargoes ?? [];
+  const mine = list.filter((k) => k.startsWith(`${player}>`)).map((k) => k.slice(player.length + 1));
+  const onMe = list.filter((k) => k.endsWith(`>${player}`)).map((k) => k.slice(0, k.length - player.length - 1));
+  const name = (id: string) => state.countries[id]?.name ?? id;
+  return (
+    <>
+      <h2 title={t('trade.embargoWhy')}>{t('trade.embargoes')}</h2>
+      {mine.length === 0 && onMe.length === 0 && <p className="hint">{t('trade.embargoNone')}</p>}
+      <ol className="queue" data-testid="embargoes">
+        {mine.map((id) => (
+          <li key={id}><div className="queue-head">
+            <span>{t('trade.embargoOn', { name: name(id) })}</span>
+            <button title={t('trade.embargoLift')} aria-label={t('trade.embargoLift')} onClick={() => issue({ type: 'trade.embargo', country: player, target: id, on: false })}>✕</button>
+          </div></li>
+        ))}
+        {onMe.map((id) => <li key={`on-${id}`}><div className="queue-head bad"><span>{t('trade.embargoBy', { name: name(id) })}</span></div></li>)}
+      </ol>
+      <select value="" aria-label={t('trade.embargoAdd')} title={t('trade.embargoWhy')} data-testid="embargo-add"
+        onChange={(ev) => { if (ev.target.value) issue({ type: 'trade.embargo', country: player, target: ev.target.value, on: true }); }}>
+        <option value="">{t('trade.embargoAdd')}</option>
+        {sortedIds(state.countries).filter((id) => id !== player && !mine.includes(id)).map((id) => <option key={id} value={id}>{name(id)}</option>)}
+      </select>
+    </>
   );
 }

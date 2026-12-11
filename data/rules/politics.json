@@ -105,13 +105,13 @@
       {
         "id": "open_trade",
         "constructionMilli": 100,
-        "exportMilli": 500,
+        "exportMilli": 800,
         "stabilityMilli": 0
       },
       {
         "id": "export_drive",
         "constructionMilli": 50,
-        "exportMilli": 400,
+        "exportMilli": 500,
         "stabilityMilli": 0
       },
       {

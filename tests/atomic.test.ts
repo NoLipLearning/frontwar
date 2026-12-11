@@ -75,7 +75,7 @@ describe('research to 1950', () => {
 describe('building atomic bombs', () => {
   it('is refused until the atomic bomb is researched', () => {
     const { session, state } = setup([]);
-    expect(session.issue({ type: 'production.addLine', country: 'AAA', equipment: 'atomic_bomb' })).toEqual({ ok: false, reason: 'Research it first' });
+    expect(session.issue({ type: 'production.addLine', country: 'AAA', equipment: 'atomic_bomb' })).toEqual({ ok: false, reason: 'Research it first, or make it under licence' });
     state.countries.AAA!.research.done.push('atomic_bomb');
     expect(session.issue({ type: 'production.addLine', country: 'AAA', equipment: 'atomic_bomb' }).ok).toBe(true);
   });
