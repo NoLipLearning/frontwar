@@ -213,6 +213,7 @@ function sendTo(state: GameState, id: string, province: number): void {
   const unit = state.units[id]!;
   setMarching(state, id, false);
   unit.province = province;
+  delete unit.dugInMilli;
   unit.path = [];
   unit.progressMilli = 0;
 }

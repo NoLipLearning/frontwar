@@ -9,7 +9,9 @@
     "tundra":   { "movementCostMilli": 1300, "attackMilli": -100, "defenceMilli": 0,   "combatWidth": 90,  "supplyMilli": 650,  "attritionMilli": 50 },
     "marsh":    { "movementCostMilli": 1700, "attackMilli": -300, "defenceMilli": 100, "combatWidth": 70,  "supplyMilli": 600,  "attritionMilli": 60 },
     "ice":      { "movementCostMilli": 2200, "attackMilli": -400, "defenceMilli": 0,   "combatWidth": 50,  "supplyMilli": 350,  "attritionMilli": 120 },
-    "urban":    { "movementCostMilli": 1200, "attackMilli": -300, "defenceMilli": 200, "combatWidth": 75,  "supplyMilli": 1150, "attritionMilli": 0 }
+    "urban":    { "movementCostMilli": 1200, "attackMilli": -300, "defenceMilli": 200, "combatWidth": 75,  "supplyMilli": 1150, "attritionMilli": 0 },
+    "forest":   { "movementCostMilli": 1400, "attackMilli": -150, "defenceMilli": 100, "combatWidth": 85,  "supplyMilli": 850,  "attritionMilli": 10 },
+    "jungle":   { "movementCostMilli": 1600, "attackMilli": -300, "defenceMilli": 150, "combatWidth": 70,  "supplyMilli": 650,  "attritionMilli": 50 }
   },
   "rivers": {
     "river":      { "attackMilli": -250, "movementCostMilli": 1250 },
@@ -26,11 +28,15 @@
       "desert":   { "movementCostMilli": -100 },
       "mountain": { "attackMilli": -150 },
       "marsh":    { "attackMilli": -150 },
-      "urban":    { "attackMilli": -200 }
+      "urban":    { "attackMilli": -200 },
+      "forest":   { "attackMilli": -100 },
+      "jungle":   { "attackMilli": -200 }
     },
     "motorised": {
       "mountain": { "movementCostMilli": 400 },
       "marsh":    { "movementCostMilli": 500, "attackMilli": -100 },
+      "forest":   { "movementCostMilli": 300 },
+      "jungle":   { "movementCostMilli": 600, "attackMilli": -100 },
       "desert":   { "attritionMilli": 30 }
     },
     "armour": {
@@ -40,6 +46,8 @@
       "mountain": { "attackMilli": -300, "movementCostMilli": 500 },
       "marsh":    { "attackMilli": -350, "movementCostMilli": 600 },
       "urban":    { "attackMilli": -300 },
+      "forest":   { "attackMilli": -100, "movementCostMilli": 300 },
+      "jungle":   { "attackMilli": -300, "movementCostMilli": 500 },
       "river":    { "attackMilli": -150 },
       "greatRiver": { "attackMilli": -200 }
     },
@@ -62,7 +70,7 @@
       { "fromDegrees": 62, "mud": [5, 9], "snow": [10, 11, 12, 1, 2, 3, 4] }
     ],
     "effects": {
-      "mud": { "movementCostMilli": 600, "attackMilli": -150 },
+      "mud": { "movementCostMilli": 600, "attackMilli": -300 },
       "snow": { "movementCostMilli": 300, "attackMilli": -200 }
     }
   }

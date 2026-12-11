@@ -208,7 +208,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
       {battle && (
         <div className="unit battle" data-testid="battle">
           <h2>{t('battle.title', { place: placeName(battle.province) })}</h2>
-          <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}</p>
+          <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}{battle.flankProvinces > 0 && ` ${t('battle.flank', { n: battle.flankProvinces + 1, width: battle.attackWidth, bonus: Math.floor(((battle.attackWidth - battle.width) * 100) / Math.max(1, battle.width)), base: battle.width })}`}</p>
           <Side label={t('battle.attacking')} side={battle.attackers} state={state} />
           <Side label={t('battle.defending')} side={battle.defenders} state={state} />
           {battle.defenders.engaged.length === 0 && <p className="hint">{t('battle.swept')}</p>}
@@ -225,7 +225,7 @@ function Side({ label, side, state }: { label: string; side: BattleSide; state: 
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', power: line.power });
+      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', power: line.power });
     })
     .join('\n');
   return (

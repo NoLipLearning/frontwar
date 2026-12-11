@@ -16,6 +16,8 @@ export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
   marsh: [92, 128, 116],
   ice: [226, 232, 236],
   urban: [176, 120, 110],
+  forest: [88, 128, 84],
+  jungle: [60, 118, 76],
 };
 
 /**
@@ -31,6 +33,8 @@ const GROUND: Record<Terrain, { colour: [number, number, number]; rugged: number
   marsh: { colour: [104, 128, 106], rugged: 6 },
   ice: { colour: [232, 236, 240], rugged: 70 },
   urban: { colour: [168, 150, 136], rugged: 10 },
+  forest: { colour: [104, 136, 92], rugged: 30 },
+  jungle: { colour: [78, 124, 84], rugged: 40 },
 };
 
 /** How much the map mode's colour covers the ground: countries let the land show through. */

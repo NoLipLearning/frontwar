@@ -7,7 +7,7 @@ import type { StateId } from './state';
 export type ProvinceId = number;
 
 /** Kinds of ground. Combat and movement rules will read these from data. */
-export const TERRAINS = ['plains', 'hills', 'mountain', 'desert', 'tundra', 'marsh', 'ice', 'urban'] as const;
+export const TERRAINS = ['plains', 'hills', 'mountain', 'desert', 'tundra', 'marsh', 'ice', 'urban', 'forest', 'jungle'] as const;
 export type Terrain = (typeof TERRAINS)[number];
 
 export interface WorldCountry {

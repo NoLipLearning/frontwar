@@ -25,6 +25,8 @@ const scenario = read('public/scenario/1936.json');
 const landRules = read('data/rules/land.json') as LandRules;
 const terrainRules = read('data/rules/terrain.json') as TerrainRules;
 const land = buildLandData(world, landRules, terrainRules);
+// These tests were written for open ground on the French-German border; woods (tests/cover.test.ts) are covered elsewhere.
+land.terrain = land.terrain.map((t) => (t === 'forest' || t === 'jungle' ? 'plains' : t));
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 const supply = landRules.supply;
 

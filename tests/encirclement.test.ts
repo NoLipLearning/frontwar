@@ -19,6 +19,8 @@ const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
 const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules);
+// These tests were written for open ground on the French-German border; woods (tests/cover.test.ts) are covered elsewhere.
+land.terrain = land.terrain.map((t) => (t === 'forest' || t === 'jungle' ? 'plains' : t));
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 const setup = (units: { owner: string; formation: string; province: number }[]) => {
   const state = createInitialState({ seed: 9, countries: scenario.countries, states: scenario.states, units });
