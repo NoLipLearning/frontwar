@@ -4,8 +4,8 @@ import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, supplyTable, type LandData, type UnitId, type UnitState } from './land';
-import { baseHolder, findSeaPath, fleetAttack, fleetSize, type FleetState } from './navy';
-import { enemyMines, freeAdmirals, type NavalMission } from './missions';
+import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState } from './navy';
+import { enemyMines, freeAdmirals, landingZones, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
@@ -1108,6 +1108,8 @@ export function planPeaceOrders(state: GameState, land: LandData, country: Count
 
 /** Fewest warships a fleet needs to put to sea in wartime, when the strategy does not say. */
 const MIN_FLEET_WARSHIPS = 3;
+/** The computer leaves room in its ship queue (10 places) for ships before it orders a refit. */
+const MAX_AI_SHIP_QUEUE = 8;
 
 /** How many sea zones away a fleet at sea looks for an enemy fleet to attack. */
 const FLEET_SEARCH_ZONES = 4;
@@ -1136,11 +1138,45 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
       if (fleet.sea !== 0 && fleet.dockAt === 0) goHome(fleet);
       else if (fleet.sea === 0 && (fleet.mission ?? 'none') !== 'none') commands.push({ type: 'fleet.mission', country, fleet: fleet.id, mission: 'none', area: [] });
     }
+    // In peace, one fleet at a time goes to the yards once its ships fall behind the country's research.
+    const refit = rules.refit;
+    if (refit && !(state.countries[country]?.shipQueue ?? []).some((q) => q.kind === 'refit') && (state.countries[country]?.shipQueue?.length ?? 0) < MAX_AI_SHIP_QUEUE) {
+      let pick: FleetState | undefined, most = 0;
+      for (const fleet of mine) {
+        const gap = fitGap(state, fleet);
+        if (gap >= refit.aiGapMilli && gap > most && checkRefit(state, land, fleet) === '') { most = gap; pick = fleet; }
+      }
+      if (pick) commands.push({ type: 'fleet.refit', country, fleet: pick.id });
+    }
     return commands;
+  }
+  // Fleets in the yards wait for their refit.
+  const ready = mine.filter((f) => !f.refitting);
+  if (ready.length < mine.length) { mine.length = 0; mine.push(...ready); }
+  // Landings on the way: the strongest main fleet in port covers them; with none due it goes back to hunting.
+  const beaches = [...landingZones(state, land, country)].sort((a, b) => a - b);
+  const covers = new Set<string>();
+  if (rules.missions) {
+    const covering = mine.filter((f) => f.mission === 'invasion');
+    if (beaches.length === 0) for (const f of covering) commands.push({ type: 'fleet.mission', country, fleet: f.id, mission: 'none', area: [] });
+    else if (covering.length === 0) {
+      let pick: FleetState | undefined, best = 0;
+      for (const f of mine) {
+        if ((f.mission ?? 'none') !== 'none' || f.sea !== 0 || f.path.length > 0) continue;
+        let warships = 0;
+        for (const kind in f.ships) if ((rules.classes[kind]?.attack ?? 0) > 0 && rules.classes[kind]?.role !== 'submarine') warships += f.ships[kind]!;
+        const attack = fleetAttack(rules, f, state);
+        if (warships >= (strategy?.minFleetWarships ?? MIN_FLEET_WARSHIPS) && attack > best) { best = attack; pick = f; }
+      }
+      const from = pick ? fleetSea(land, pick) : 0;
+      const area = beaches.filter((z) => from !== 0 && findSeaPath(land, from, z) !== null).slice(0, rules.missions.maxAreaZones);
+      if (pick && area.length > 0) { commands.push({ type: 'fleet.mission', country, fleet: pick.id, mission: 'invasion', area }); covers.add(pick.id); }
+    }
   }
   const missionOrders = planFleetMissions(state, land, country, mine, enemies, strategy);
   commands.push(...missionOrders);
   const ordered = new Set(missionOrders.map((c) => ('fleet' in c ? c.fleet : '')));
+  for (const id of covers) ordered.add(id);
   const runOdds = strategy?.habits?.fleetRunOddsMilli ?? 2 * MILLI;
   // Attack strength at sea by zone, mine and the enemy's.
   const friendly = new Map<number, number>(), hostile = new Map<number, number>();
