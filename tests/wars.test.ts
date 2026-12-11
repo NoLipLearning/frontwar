@@ -64,6 +64,16 @@ describe('wars are records with two sides', () => {
     expect(state.conflicts).toHaveLength(2);
   });
 
+  it('a pact aimed at one country binds only against it, as Romania stayed out in 1939', () => {
+    const aimed: PoliticsRules = { ...politics, pactsAimedAt: { 'NLD|POL': ['SUN'] } };
+    const state = small({ pacts: [['POL', 'NLD']] });
+    startWar(state, aimed, 'DEU', 'POL');
+    expect(state.wars).toEqual(['DEU|POL']);
+    const other = small({ pacts: [['POL', 'NLD']] });
+    startWar(other, aimed, 'SUN', 'POL');
+    expect(other.wars).toEqual(['NLD|SUN', 'POL|SUN']);
+  });
+
   it('war with one member of a faction is not war with all of it', () => {
     const state = small({ factions: [axis] });
     // Italy attacks on its own: only its leader is called, and nobody is pulled in.
