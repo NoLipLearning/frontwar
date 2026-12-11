@@ -1,4 +1,4 @@
-import { carrierCapacity, carrierPlanes, fleetAntiAir, fleetDry, fleetFuel, fleetSize, hoursToPort, type FleetState, type GameState, type LandData, type SeaBattle } from '../sim';
+import { NAVAL_MISSIONS, canMine, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES } from './useGame';
@@ -30,17 +30,100 @@ interface Props {
   onSail: (sea: number) => void;
   onHalt: () => void;
   battle: SeaBattle | undefined;
+  /** Gives the selected fleet an order (mission, admiral, split, merge). */
+  onOrder: (command: Command) => void;
+}
+
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
+
+/** The admiral leading the fleet, and the means to appoint another. */
+function AdmiralRow({ state, land, fleet, mine, onOrder }: { state: GameState; land: LandData; fleet: FleetState; mine: boolean; onOrder: (c: Command) => void }) {
+  const a = NAVY_RULES.admirals;
+  const admiral = fleet.admiral;
+  const free = mine ? freeAdmirals(state, land, fleet.owner) : [];
+  const why = a ? t('admiral.why', { attack: a.skillAttackMilli / 10, defence: a.skillDefenceMilli / 10, convoy: a.skillConvoyMilli / 10, days: a.skillDays.join(', ') }) : '';
+  return (
+    <>
+      <dt>{t('admiral.title')}</dt>
+      <dd data-testid="fleet-admiral" title={why}>
+        {admiral ? `${admiral.name} ${stars(admiral.skill)}` : t('admiral.none')}
+        {admiral?.traits?.length ? <span className="muted"> {admiral.traits.map((id) => t(`admiral.trait.${id}` as TextKey)).join(', ')}</span> : null}
+      </dd>
+      {mine && (free.length > 0 || admiral) && (
+        <>
+          <dt />
+          <dd>
+            <select value="" onChange={(e) => e.target.value && onOrder({ type: 'fleet.admiral', country: fleet.owner, fleet: fleet.id, name: e.target.value === '-' ? '' : e.target.value })} data-testid="fleet-appoint">
+              <option value="">{t('admiral.appoint')}</option>
+              {free.map((r) => <option key={r.name} value={r.name}>{`${r.name} ${stars(r.skill)}`}</option>)}
+              {admiral && <option value="-">{t('admiral.relieve')}</option>}
+            </select>
+          </dd>
+        </>
+      )}
+    </>
+  );
+}
+
+/** The fleet's mission and area, and buttons to change them. */
+function MissionRow({ land, fleet, sea, mine, seaName, onOrder }: { land: LandData; fleet: FleetState; sea: number; mine: boolean; seaName: (id: number) => string; onOrder: (c: Command) => void }) {
+  const m = NAVY_RULES.missions;
+  if (!m) return null;
+  const mission = fleet.mission ?? 'none';
+  const here = fleet.sea || land.seaOf[fleet.base] || 0;
+  const area = fleet.area ?? [];
+  const order = (next: NavalMission, zones: number[]) => onOrder({ type: 'fleet.mission', country: fleet.owner, fleet: fleet.id, mission: next, area: next === 'none' ? [] : zones });
+  const startArea = area.length > 0 ? area : [sea > 0 ? sea : here].filter((z) => z > 0);
+  const mines = NAVY_RULES.mines;
+  const usable = (k: NavalMission) => k === 'none' || ((k !== 'mines' || (mines && canMine(mines, fleet, 'lay'))) && (k !== 'sweep' || (mines && canMine(mines, fleet, 'sweep'))));
+  return (
+    <>
+      <dt>{t('mission.title')}</dt>
+      <dd data-testid="fleet-mission" title={t(`mission.${mission}.why` as TextKey)}>
+        {t(`mission.${mission}` as TextKey)}
+        {area.length > 0 && <span className="muted"> {t('mission.area', { zones: area.map(seaName).join(', ') })}</span>}
+      </dd>
+      {mine && (
+        <>
+          <dt />
+          <dd className="build mission-buttons">
+            {NAVAL_MISSIONS.filter(usable).map((k) => (
+              <button key={k} className={k === mission ? 'active' : ''} disabled={k !== 'none' && startArea.length === 0} title={t(`mission.${k}.why` as TextKey)} onClick={() => order(k, startArea)} data-testid={`mission-${k}`}>
+                {t(`mission.${k}` as TextKey)}
+              </button>
+            ))}
+          </dd>
+          {mission !== 'none' && (
+            <>
+              <dt />
+              <dd className="build">
+                <button disabled={sea <= 0 || area.includes(sea) || area.length >= m.maxAreaZones} onClick={() => order(mission, [...area, sea])} data-testid="mission-add-zone">{t('mission.addZone')}</button>
+                <button disabled={sea <= 0 || !area.includes(sea) || area.length <= 1} onClick={() => order(mission, area.filter((z) => z !== sea))}>{t('mission.removeZone')}</button>
+              </dd>
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
 }
 
 /** The picked sea zone with the fleets in it, and the details and orders of the selected fleet. */
-export function NavyPanel({ state, land, player, sea, here, fleet, seaName, baseName, onPick, onSail, onHalt, battle }: Props) {
+export function NavyPanel({ state, land, player, sea, here, fleet, seaName, baseName, onPick, onSail, onHalt, battle, onOrder }: Props) {
   const mine = fleet?.owner === player;
+  const partners = fleet && mine ? Object.keys(state.fleets).sort().map((id) => state.fleets[id]!).filter((f) => f.id !== fleet.id && f.owner === player && samePlace(f, fleet)) : [];
+  const subs = fleet?.ships.submarine ?? 0;
   return (
     <section className="panel army" data-testid="navy-panel">
       {sea > 0 && (
         <>
           <h1 data-testid="sea-name">{seaName(sea)}</h1>
           <p className="sub">{t('sea.zone')}</p>
+          {NAVY_RULES.mines && (minesOf(state, sea, player) > 0 || enemyMines(state, sea, player) > 0) && (
+            <p className={enemyMines(state, sea, player) > 0 ? 'bad' : 'muted'} title={t('sea.minesWhy', { per: NAVY_RULES.mines.damagePer1000, max: NAVY_RULES.mines.maxPerZone })} data-testid="sea-mines">
+              {t('sea.mines', { own: minesOf(state, sea, player), enemy: enemyMines(state, sea, player) })}
+            </p>
+          )}
           <h2>{t('sea.fleetsHere')}</h2>
           {here.length === 0 ? (
             <p className="muted">{t('sea.noneHere')}</p>
@@ -86,7 +169,25 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
             <dd title={t('fleet.antiAirWhy')}>{fleetAntiAir(NAVY_RULES, fleet)}</dd>
             <dt>{t('fleet.home')}</dt>
             <dd>{baseName(fleet.base)}</dd>
+            <AdmiralRow state={state} land={land} fleet={fleet} mine={mine} onOrder={onOrder} />
+            <MissionRow land={land} fleet={fleet} sea={sea} mine={mine} seaName={seaName} onOrder={onOrder} />
           </dl>
+          {mine && (
+            <div className="build">
+              <button disabled={subs === 0 || subs === fleetSize(fleet)} title={t('fleet.splitSubsWhy')} onClick={() => onOrder({ type: 'fleet.split', country: player, fleet: fleet.id, ships: { submarine: subs } })} data-testid="fleet-split-subs">{t('fleet.splitSubs')}</button>
+              <button disabled={fleetSize(fleet) < 2} title={t('fleet.splitHalfWhy')} onClick={() => {
+                const ships: Record<string, number> = {};
+                for (const k of Object.keys(fleet.ships).sort()) ships[k] = Math.floor(fleet.ships[k]! / 2);
+                if (Object.values(ships).every((n) => n === 0)) ships[Object.keys(fleet.ships).sort()[0]!] = 1;
+                onOrder({ type: 'fleet.split', country: player, fleet: fleet.id, ships });
+              }} data-testid="fleet-split-half">{t('fleet.splitHalf')}</button>
+              {partners.map((p) => (
+                <button key={p.id} title={t('fleet.mergeWhy')} onClick={() => onOrder({ type: 'fleet.merge', country: player, fleet: fleet.id, into: p.id })} data-testid="fleet-merge">
+                  {t('fleet.mergeInto', { n: Number(p.id.slice(1)) })}
+                </button>
+              ))}
+            </div>
+          )}
           {mine ? (
             <>
               <div className="build">

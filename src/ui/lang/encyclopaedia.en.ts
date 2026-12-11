@@ -97,8 +97,23 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   navy: {
     title: 'Fleets',
-    body: 'Fleets are counts of ships by class. They sail between sea zones, fight sea battles where enemies meet, guard convoy routes and raid the enemy\'s. Damaged ships repair in port.',
-    see: ['convoys', 'landings'],
+    body: 'Fleets are counts of ships by class. They sail between sea zones, fight sea battles where enemies meet, guard convoy routes and raid the enemy\'s. Damaged ships repair in port. Split a fleet to send its submarines raiding on their own, and join fleets that lie in the same place.',
+    see: ['naval-missions', 'admirals', 'mines', 'convoys', 'landings'],
+  },
+  'naval-missions': {
+    title: 'Naval missions',
+    body: 'Give a fleet a mission over up to six sea zones and it carries it out by itself each day. A patrol sails through its area and spots enemy fleets. A strike force waits in port and sails out at enemies spotted in its area that it can beat. Raiders go where enemy convoys pass and sink more of them; escorts go where yours pass and fend off more raiders. Mine-layers sow mines and sweepers clear them. A fleet on a mission that meets an enemy twice its strength runs for port and rests ten days.\n\nSubmarines alone are hard to find in battle; sonar, radar, escorts and patrols find them.',
+    see: ['navy', 'admirals', 'mines', 'convoys'],
+  },
+  admirals: {
+    title: 'Admirals',
+    body: 'Real admirals of 1936 can be appointed to lead fleets. Each star of skill above the first adds attack, takes off damage and helps raiding and escort. Admirals gain skill with days at war at sea and earn traits from the work their fleets do: battle, raiding, escort, mines or patrol.',
+    see: ['navy', 'naval-missions'],
+  },
+  mines: {
+    title: 'Mines',
+    body: 'Destroyers, light cruisers and submarines on a mine-laying mission sow mines in a sea zone, up to a thousand per country. Enemy ships at sea there are damaged every day and enemy convoys on routes through it are sunk. Destroyers and light cruisers sweep them. Mines slowly drift away.',
+    see: ['naval-missions', 'convoys'],
   },
   convoys: {
     title: 'Convoys',
