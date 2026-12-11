@@ -1,6 +1,11 @@
 {
-  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. peaceSlowdown: countries that build slower until they are at war (the United States before 1941). aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
   "civilianNeedsMilli": 300,
+  "peaceSlowdown": {
+    "USA": {
+      "constructionMilli": -350
+    }
+  },
   "workshopOutputDailyMilli": 4000,
   "maxWorkshopsPerProject": 12,
   "maxQueueLength": 30,
