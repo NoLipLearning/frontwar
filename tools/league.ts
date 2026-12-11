@@ -10,6 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
+import { defaultJobs, runJobs } from './lib/parallel';
 import { GameSession, HOURS_PER_DAY, atWar, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
@@ -91,9 +92,9 @@ export function milestoneHolds(state: GameState, test: MilestoneTest, ctx?: Mile
   }
 }
 
-interface CountryLine { survived: boolean; statesBefore: number; statesAfter: number; factoriesBefore: number; factoriesAfter: number; formations: number; posture: string }
+export interface CountryLine { survived: boolean; statesBefore: number; statesAfter: number; factoriesBefore: number; factoriesAfter: number; formations: number; posture: string }
 
-interface LeagueGame {
+export interface LeagueGame {
   seed: number;
   /** Milestone ID to the day (days since 1 January 1936) it first held, or null. */
   firstSeen: Record<string, number | null>;
@@ -116,10 +117,18 @@ function tally(state: GameState): Record<string, { states: number; factories: nu
   return out;
 }
 
-function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<typeof buildLand>, seed: number, years: number): LeagueGame {
+/** Lets another tool watch a league game as it is played: at the start, after every game month, and at the end. */
+export interface GameObserver {
+  begin?(session: GameSession): void;
+  month?(session: GameSession): void;
+  end?(session: GameSession): void;
+}
+
+export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<typeof buildLand>, seed: number, years: number, observer?: GameObserver, from?: GameSession): LeagueGame {
   const began = performance.now();
-  const session = new GameSession(newGameState(scenario, seed), RULES, land);
+  const session = from ?? new GameSession(newGameState(scenario, seed), RULES, land);
   session.aiCountries = sortedIds(session.state.countries);
+  observer?.begin?.(session);
   const state = session.state;
   const before = tally(state);
   const firstSeen: Record<string, number | null> = {};
@@ -150,7 +159,9 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
     for (const a of checkInvariants(state, RULES, land)) if (alarms.size < 20) alarms.add(`${a.code}: ${a.detail.replace(/-?\d[\d.,]*/g, '#')}`);
     const d = dateFromHour(state.hour);
     if (d.month === 1 && d.day <= 30) console.log(`  seed ${seed}: ${d.year}, ${state.wars.length} wars`);
+    observer?.month?.(session);
   }
+  observer?.end?.(session);
   const after = tally(state);
   const countries: Record<string, CountryLine> = {};
   const units: Record<string, number> = {};
@@ -261,8 +272,16 @@ export async function main(args: string[]): Promise<number> {
   const land = buildLand(read('public/map/world.json') as WorldMap, scenario);
   const names: Record<string, string> = {};
   for (const c of scenario.countries) names[c.id] = c.name;
-  const results: LeagueGame[] = [];
-  for (let g = 0; g < games; g++) results.push(playLeagueGame(book, scenario, land, seed + g, years));
+  // Several games are played at once, one per processor (--jobs 1 plays them one after another).
+  const jobs = Math.min(games, value('jobs', defaultJobs()));
+  let results: LeagueGame[] = [];
+  if (jobs > 1) {
+    console.log(`Playing ${games} games, ${jobs} at a time...`);
+    const played = await runJobs<{ league: LeagueGame }>(Array.from({ length: games }, (_, g) => ({ kind: 'game', label: `seed ${seed + g}`, params: { seed: seed + g, years } })), jobs);
+    results = played.map((p) => p.league);
+  } else {
+    for (let g = 0; g < games; g++) results.push(playLeagueGame(book, scenario, land, seed + g, years));
+  }
   const { text, score } = leagueReport(book, results, years, names);
   mkdirSync(resolve(ROOT, out), { recursive: true });
   const path = join(out, `league-seed${seed}-${games}x${years}y.md`);

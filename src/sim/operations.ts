@@ -684,6 +684,9 @@ export function dailyOperations(state: GameState, land: LandData): void {
     let still = 0;
     for (const u of army.units) if ((state.units[u]?.path.length ?? 1) === 0) still++;
     if (still * 2 < army.units.length) continue;
-    army.planningMilli = Math.min(planningMaxMilli(rules, army), army.planningMilli + planningDailyMilli(rules, army));
+    let gain = planningDailyMilli(rules, army);
+    const order = army.order ? rules.command?.orders[army.order] : undefined;
+    if (order?.planningSpeedMilli) gain += Math.floor((gain * order.planningSpeedMilli) / MILLI);
+    army.planningMilli = Math.min(planningMaxMilli(rules, army), army.planningMilli + gain);
   }
 }

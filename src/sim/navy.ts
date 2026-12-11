@@ -3,9 +3,11 @@
  * zones they sail through and fight in, and each country's merchant convoys.
  */
 
+import { tally } from './ledger';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { randomInt } from './rng';
 import { techBonus, withBonus } from './research';
 import type { ProvinceId, SeaId } from './world';
 
@@ -52,6 +54,8 @@ export interface NavyRules {
     dailyHitsMilli: number;
     /** Which ships are hit first. Screens stand in front of the capital ships. */
     targetOrder: ShipClassId[];
+    /** Luck: each day a side's hits are moved up or down by a random share up to this, in thousandths. Absent: none. */
+    luckMilli?: number;
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
@@ -396,6 +400,7 @@ export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, o
     while (hull > 0 && (fleet.ships[kind] ?? 0) > 0 && fleet.damage >= hull) {
       fleet.damage -= hull;
       fleet.ships[kind]! -= 1;
+      tally(`ships.sunk.${kind}`, fleet.owner, 1);
       if (fleet.ships[kind] === 0) delete fleet.ships[kind];
     }
     // Ships behind the first class still afloat are not reached.
@@ -429,8 +434,11 @@ export function dailySeaBattles(state: GameState, land: LandData): void {
       }
     }
     const incoming = new Map<CountryId, number>();
+    const luck = rules.battle.luckMilli ?? 0;
     for (const side of battle.sides) {
-      const share = Math.floor(side.hits / side.enemies.length);
+      // Fog, smoke and the fall of shot: a good or bad day's gunnery, drawn for each side in country order.
+      const hits = luck > 0 ? Math.floor((side.hits * (MILLI - luck + randomInt(state, 2 * luck + 1))) / MILLI) : side.hits;
+      const share = Math.floor(hits / side.enemies.length);
       for (const enemy of side.enemies) incoming.set(enemy, (incoming.get(enemy) ?? 0) + share);
     }
     for (const side of battle.sides) {

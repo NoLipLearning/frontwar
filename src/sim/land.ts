@@ -1,3 +1,4 @@
+import { tally } from './ledger';
 import { randomInt } from './rng';
 import { MILLI, type CountryId, type GameState } from './state';
 import type { PoliticsRules } from './politics';
@@ -425,6 +426,7 @@ export function addUnit(state: GameState, owner: CountryId, formation: Formation
   const id = `U${String(state.nextUnitId).padStart(7, '0')}`;
   const unit: UnitState = { id, owner, formation, province, strengthMilli: MILLI, organisationMilli: MILLI, lastCombatHour: -1, path: [], progressMilli: 0 };
   state.units[id] = unit;
+  tally('formations.raised', owner, 1);
   return unit;
 }
 
@@ -796,6 +798,7 @@ export function sinkConvoys(state: GameState, country: CountryId, lossMilli: num
     owner.convoyLossMilli -= MILLI;
     owner.convoys -= 1;
     owner.convoysSunk += 1;
+    tally('convoys.sunk', country, 1);
   }
   if (owner.convoys === 0) owner.convoyLossMilli = 0;
 }
@@ -1085,6 +1088,7 @@ export function removeUnit(state: GameState, id: UnitId): void {
     const army = state.armies[a]!;
     if (army.units.includes(id)) army.units = army.units.filter((u) => u !== id);
   }
+  if (state.units[id]) tally('formations.lost', state.units[id]!.owner, 1);
   delete state.units[id];
 }
 
@@ -1100,7 +1104,10 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
   const orgLossMilli = orgLossFor(state, land, unit, sideLossMilli);
   unit.organisationMilli = Math.max(0, unit.organisationMilli - orgLossMilli);
   // At least a thousandth an hour: nobody fights for free.
+  const strengthBefore = unit.strengthMilli;
   unit.strengthMilli = Math.max(1, unit.strengthMilli - Math.max(1, Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli) / MILLI)));
+  tally('battle.strength', unit.owner, strengthBefore - unit.strengthMilli);
+  tally('battle.hours', unit.owner, 1);
   unit.lastCombatHour = state.hour;
   const experience = land.rules.combat.experience;
   if (experience) unit.experienceMilli = Math.min(MILLI, (unit.experienceMilli ?? 0) + experience.gainHourlyMilli);
@@ -1186,6 +1193,7 @@ export function takeControl(state: GameState, land: LandData, unit: UnitState): 
   const region = state.states[stateId]!;
   if (region.owner === unit.owner) delete state.control[province];
   else state.control[province] = unit.owner;
+  tally('provinces.taken', unit.owner, 1);
 }
 
 /**
@@ -1241,8 +1249,10 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     for (const kind of Object.keys(needs).sort()) {
       const used = Math.ceil((needs[kind]! * gain) / MILLI);
       stock[kind] = Math.max(0, (stock[kind] ?? 0) - used);
+      tally(`replaced.${kind}`, unit.owner, used);
     }
     country.manpower = Math.max(0, country.manpower - Math.ceil((rule.men * gain) / MILLI));
+    tally('replaced.men', unit.owner, Math.ceil((rule.men * gain) / MILLI));
     // Replacements are green: they thin out the formation's experience.
     if (unit.experienceMilli) unit.experienceMilli = Math.floor((unit.experienceMilli * unit.strengthMilli) / (unit.strengthMilli + gain));
     unit.strengthMilli += gain;

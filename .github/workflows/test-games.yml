@@ -5,16 +5,16 @@ on:
   workflow_dispatch:
     inputs:
       tool:
-        description: "soak = several games with a report, stress = one game to 2100, determinism = same game twice"
+        description: "balance = the full balance report, balance-quick = a few minutes of it, battle = the battle lab, metrics = month-by-month figures, league = history score, soak = several games with a report, stress = one game to 2100, determinism = same game twice"
         type: choice
-        options: [soak, stress, determinism]
-        default: soak
+        options: [balance, balance-quick, battle, metrics, league, soak, stress, determinism]
+        default: balance-quick
       games:
-        description: "How many games (soak only)"
+        description: "How many games (not for battle, stress, determinism)"
         default: "3"
       years:
         description: "Years per game (stress: 164 reaches 2100)"
-        default: "15"
+        default: "6"
       seed:
         description: "Seed of the first game"
         default: "1"
@@ -36,7 +36,15 @@ jobs:
           GAMES: ${{ inputs.games }}
           YEARS: ${{ inputs.years }}
           SEED: ${{ inputs.seed }}
-        run: node tools/run-ts.mjs tools/observe.ts "$TOOL" --games "$GAMES" --years "$YEARS" --seed "$SEED"
+        run: |
+          case "$TOOL" in
+            balance) node tools/run-ts.mjs tools/balance.ts --games "$GAMES" --years "$YEARS" --seed "$SEED" ;;
+            balance-quick) node tools/run-ts.mjs tools/balance.ts --quick ;;
+            battle) node tools/run-ts.mjs tools/battle.ts --seed "$SEED" && node tools/run-ts.mjs tools/battle.ts --matrix ;;
+            metrics) node tools/run-ts.mjs tools/metrics.ts --games "$GAMES" --years "$YEARS" --seed "$SEED" ;;
+            league) node tools/run-ts.mjs tools/league.ts --games "$GAMES" --years "$YEARS" --seed "$SEED" ;;
+            *) node tools/run-ts.mjs tools/observe.ts "$TOOL" --games "$GAMES" --years "$YEARS" --seed "$SEED" ;;
+          esac
       - name: Show the report
         if: always()
         run: cat reports/*.md >> "$GITHUB_STEP_SUMMARY"

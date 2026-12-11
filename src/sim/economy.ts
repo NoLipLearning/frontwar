@@ -1,3 +1,4 @@
+import { tally } from './ledger';
 import type { StrategyBook } from './strategy';
 import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
@@ -40,7 +41,7 @@ export interface EconomyRules {
    * Countries whose building runs slower until they are at war: change to construction speed in
    * thousandths (negative). The United States of the 1930s had the means and no will to arm.
    */
-  peaceSlowdown?: Record<CountryId, { constructionMilli: number }>;
+  peaceSlowdown?: Record<CountryId, { constructionMilli: number; /** Why, for the tooltip: a text key ending (absent = no will to arm). */ reason?: string }>;
   /** Extra construction speed per infrastructure level in the state, in thousandths. */
   infrastructureSpeedBonusMilli: number;
   /** `yieldsYearly`: raw materials each level makes, in thousand tonnes a year (refineries make oil). */
@@ -135,6 +136,8 @@ export interface EconomyLedger {
   conditionSpeedMilli: number;
   /** Construction speed lost to a peacetime slowdown (see EconomyRules.peaceSlowdown), in thousandths; 0 or less. */
   peaceSlowMilli: number;
+  /** Why the country builds slowly at peace (EconomyRules.peaceSlowdown reason), when it does. */
+  peaceSlowReason?: string;
   workshops: number;
   civilianNeeds: number;
   /** Workshops earned by selling raw materials (positive) or paid out for buying them (negative). */
@@ -182,7 +185,7 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
       daysLeft: dailyMilli > 0 ? Math.ceil(remaining / dailyMilli) : -1,
     });
   }
-  return { needsMilli, conditionSpeedMilli, peaceSlowMilli, workshops, civilianNeeds, traded, available, assigned: available - left, idle: left, projects };
+  return { needsMilli, conditionSpeedMilli, peaceSlowMilli, ...(peaceSlowMilli < 0 && rules.peaceSlowdown?.[countryId]?.reason ? { peaceSlowReason: rules.peaceSlowdown[countryId]!.reason } : {}), workshops, civilianNeeds, traded, available, assigned: available - left, idle: left, projects };
 }
 
 /** How many of a building are already queued for a state by its owner. */
@@ -374,6 +377,7 @@ export function dailyProduction(state: GameState, rules: EconomyRules, ids: stri
       if (made > 0) {
         line.progressMilli -= made * cost;
         country.stockpile[line.equipment] = (country.stockpile[line.equipment] ?? 0) + made;
+        tally(`made.${line.equipment}`, countryId, made);
       }
       const gap = cap - line.efficiencyMilli;
       if (gap > 0) line.efficiencyMilli += Math.max(1, Math.floor((gap * gainMilli) / MILLI));

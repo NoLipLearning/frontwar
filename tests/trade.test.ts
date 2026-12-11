@@ -10,6 +10,7 @@ import {
   shipWorkDaily,
   shipyardCount,
   yardSlots,
+  yardEfficiency,
   type AirRules,
   type EconomyRules,
   type LandRules,
@@ -69,6 +70,8 @@ describe('shipyards', () => {
     expect(shipyardCount(session.state, 'GBR')).toBeGreaterThan(shipyardCount(session.state, 'DEU'));
     expect(shipyardCount(session.state, 'POL')).toBe(0);
     expect(session.issue({ type: 'shipyard.queue', country: 'POL', kind: 'destroyer' }).ok).toBe(false);
+    // Practised yards: the learning curve has a test of its own below.
+    session.state.countries.DEU!.yardEfficiency = { convoy: 500, destroyer: 500 };
     const convoys = session.state.countries.DEU!.convoys;
     const destroyers = Object.values(session.state.fleets).filter((f) => f.owner === 'DEU').reduce((s, f) => s + (f.ships.destroyer ?? 0), 0);
     session.issue({ type: 'shipyard.queue', country: 'DEU', kind: 'convoy' });
@@ -96,6 +99,7 @@ describe('shipyards build several ships at once', () => {
     const session = new GameSession(start(), rules, land);
     const count = () => Object.values(session.state.fleets).filter((f) => f.owner === 'GBR').reduce((s, f) => s + (f.ships.destroyer ?? 0), 0);
     const before = count();
+    session.state.countries.GBR!.yardEfficiency = { destroyer: 500 };
     session.issue({ type: 'shipyard.queue', country: 'GBR', kind: 'destroyer' });
     session.issue({ type: 'shipyard.queue', country: 'GBR', kind: 'destroyer' });
     const queue = session.state.countries.GBR!.shipQueue!;
@@ -105,6 +109,26 @@ describe('shipyards build several ships at once', () => {
     expect(queue[1]!.progressMilli).toBeGreaterThan(0);
     session.advance(24 * 320);
     expect(count()).toBe(before + 2);
+  });
+
+  it('new yards learn a kind of ship: a fifth of full speed at first, full speed within a year', () => {
+    const learning = trade.yardEfficiency!;
+    const session = new GameSession(start(), rules, land);
+    const gbr = session.state.countries.GBR!;
+    expect(yardEfficiency(session.state, trade, 'GBR', 'heavy_cruiser')).toBe(learning.startMilli);
+    session.issue({ type: 'shipyard.queue', country: 'GBR', kind: 'heavy_cruiser' });
+    session.advance(24);
+    const firstDay = gbr.shipQueue![0]!.progressMilli;
+    const full = shipWorkDaily(trade, Math.min(trade.maxYardsPerShip!, shipyardCount(session.state, 'GBR')), gbr.industryMilli ?? 1000);
+    expect(firstDay).toBe(Math.floor((full * learning.startMilli) / learning.capMilli));
+    session.advance(24 * 100);
+    const after100 = gbr.yardEfficiency!.heavy_cruiser!;
+    expect(after100).toBeGreaterThan(250);
+    expect(after100).toBeLessThan(learning.capMilli);
+    session.advance(24 * 265);
+    expect(gbr.yardEfficiency!.heavy_cruiser!).toBe(learning.capMilli);
+    // Another kind starts again from the bottom.
+    expect(yardEfficiency(session.state, trade, 'GBR', 'battleship')).toBe(learning.startMilli);
   });
 });
 

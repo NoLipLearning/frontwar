@@ -38,7 +38,7 @@ export function HighCommand({ state, land, player, army, issue, flash, onPlanLan
             Object.keys(cmd.orders).sort().map((id) => {
               const o = cmd.orders[id]!;
               return (
-                <button key={id} data-testid={`order-${id}`} disabled={have < o.costMilli} title={wt(`order.${id}.why`, { n: (o.attackMilli ?? o.defenceMilli ?? 0) / 10, days: o.days })} onClick={() => run({ type: 'army.order', country: player, army: army.id, order: id })}>
+                <button key={id} data-testid={`order-${id}`} disabled={have < o.costMilli} title={wt(`order.${id}.why`, { n: (o.attackMilli ?? o.defenceMilli ?? o.planningSpeedMilli ?? 0) / 10, days: o.days })} onClick={() => run({ type: 'army.order', country: player, army: army.id, order: id })}>
                   {wt('command.order', { name: wt(`order.${id}`), cost: pts(o.costMilli) })}
                 </button>
               );

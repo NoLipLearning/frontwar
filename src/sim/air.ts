@@ -1,3 +1,4 @@
+import { tally } from './ledger';
 import type { LandData } from './land';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus } from './research';
@@ -39,6 +40,8 @@ export interface AirRules {
   deployDays?: number;
   combat: {
     planesLostPer1000Attack: number;
+    /** Accidents: each aircraft out on a mission is lost on a given day with this chance, in ten-thousandths. Absent: none. */
+    accidentsPer10000?: number;
     /** Men a country loses for every aircraft it loses, from its manpower: the pilot and crew. Absent: none. */
     manpowerPerPlaneLost?: number;
     /** Aircraft a state's anti-air shoots down each day for each level, from every enemy wing flying over it in support of land battles or for air superiority. Absent: none. */
@@ -453,6 +456,7 @@ function dailyStrikes(state: GameState, land: LandData, byTarget: Map<StateId, W
       const down = Math.min(wing.planes, lost);
       wing.planes -= down;
       lost -= down;
+      tally('planes.lost', wing.owner, down);
     }
   }
 }
@@ -512,6 +516,7 @@ export function dailyAir(state: GameState, land: LandData): void {
     n = Math.min(wing.planes, n);
     wing.planes -= n;
     lost[wing.owner] = (lost[wing.owner] ?? 0) + n;
+    tally('planes.lost', wing.owner, n);
     return n;
   };
   for (const battle of currentAirBattles(state, rules)) {
@@ -560,6 +565,15 @@ export function dailyAir(state: GameState, land: LandData): void {
         lose(wing, level * rules.raids.antiAirPlanesPerLevel);
       }
     }
+  }
+  // Accidents: engine failures, bad landings and weather take a few aircraft out on missions, at war or not.
+  const accidents = rules.combat.accidentsPer10000 ?? 0;
+  if (accidents > 0) for (const id of ids) {
+    const wing = state.wings[id];
+    if (!wing || wing.mission === 'rest' || wing.planes <= 0) continue;
+    const odds = wing.planes * accidents;
+    const n = Math.floor(odds / 10000) + (randomInt(state, 10000) < odds % 10000 ? 1 : 0);
+    if (n > 0) lose(wing, n);
   }
   // Every aircraft lost is a crew lost too.
   const crew = rules.combat.manpowerPerPlaneLost ?? 0;

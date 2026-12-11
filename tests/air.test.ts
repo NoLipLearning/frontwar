@@ -10,7 +10,9 @@ import {
   type AirRules, type EconomyRules, type LandRules, type TerrainRules, type WorldMap,
 } from '../src/sim';
 
-const AIR = airJson as unknown as AirRules;
+// Accidents are left out of the exact sums below; they have a test of their own.
+const AIR_WITH_ACCIDENTS = airJson as unknown as AirRules;
+const AIR = { ...AIR_WITH_ACCIDENTS, combat: { ...AIR_WITH_ACCIDENTS.combat, accidentsPer10000: 0 } } as AirRules;
 const RULES = economyJson as unknown as EconomyRules;
 
 /** Three states in a row, each one province: A (west), B (middle), C (far east, 2,000 km off). */
@@ -29,8 +31,8 @@ function world(): WorldMap {
   } as unknown as WorldMap;
 }
 
-function setup(wings: { owner: string; type: string; planes: number; base: string }[], units: { owner: string; formation: string; province: number }[] = []) {
-  const land = buildLandData(world(), landJson as unknown as LandRules, terrainJson as unknown as TerrainRules, undefined, AIR);
+function setup(wings: { owner: string; type: string; planes: number; base: string }[], units: { owner: string; formation: string; province: number }[] = [], air: AirRules = AIR) {
+  const land = buildLandData(world(), landJson as unknown as LandRules, terrainJson as unknown as TerrainRules, undefined, air);
   const region = (id: string, owner: string) => ({ id, owner, workshops: 1, infrastructure: 5, slots: 5 });
   const state = createInitialState({
     seed: 1,
@@ -459,5 +461,29 @@ describe('the 1936 air forces', () => {
     }
     for (const [base, n] of load) expect(n).toBeLessThanOrEqual((level.get(base) ?? 0) * AIR.planesPerAirfieldLevel);
     expect(scenario.airfields.find((a) => a.names.includes('Biggin Hill'))?.state.startsWith('GBR')).toBe(true);
+  });
+});
+
+describe('accidents', () => {
+  it('take a few aircraft out on missions, at peace too, and none from wings at rest', () => {
+    const { state } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }], [], AIR_WITH_ACCIDENTS);
+    const { land } = setup([], [], AIR_WITH_ACCIDENTS);
+    const [flying, resting] = Object.keys(state.wings).sort() as [string, string];
+    state.wings[flying]!.mission = 'superiority';
+    state.wings[flying]!.target = 'A-1';
+    const manpower = state.countries.AAA!.manpower;
+    let lost = 0;
+    for (let d = 0; d < 365; d++) {
+      const before = state.wings[flying]!.planes;
+      dailyAir(state, land);
+      lost += before - state.wings[flying]!.planes;
+      state.wings[flying]!.planes = 100;
+      state.wings[resting]!.planes = Math.min(state.wings[resting]!.planes, 100);
+    }
+    // 3 in 10,000 a day for 100 aircraft: about 11 a year.
+    expect(lost).toBeGreaterThan(3);
+    expect(lost).toBeLessThan(25);
+    expect(state.wings[resting]!.planes).toBe(100);
+    expect(state.countries.AAA!.manpower).toBe(Math.max(0, manpower - lost * (AIR.combat.manpowerPerPlaneLost ?? 0)));
   });
 });

@@ -67,6 +67,10 @@ every computer's game. If one differs, it is replaced with the host's game autom
 ## Checks
 
 ```
-npm test          # game rule tests
-npm run build     # type-check and build
+npm test                      # game rule tests
+npm run build                 # type-check and build
+npm run balance -- --quick    # what the game does when the computer plays it, and what changed (under a minute)
+npm run battle                # the battle lab: who wins which battle, and why
 ```
+
+Every test and balance tool is explained in [docs/testing.md](docs/testing.md).

@@ -27,6 +27,8 @@ export interface ArmyOrderRule {
   days: number;
   attackMilli?: number;
   defenceMilli?: number;
+  /** Extra planning built a day while the order runs, as a share of the usual daily gain (1000 = twice as fast). */
+  planningSpeedMilli?: number;
 }
 
 export interface CommandRules {
