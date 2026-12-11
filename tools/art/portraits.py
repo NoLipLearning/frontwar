@@ -50,15 +50,37 @@ def find_face(gray):
     if len(faces) == 0:
         prof = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, 'haarcascade_profileface.xml'))
         faces = prof.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40))
+    h, w = gray.shape[:2]
+    # A real portrait's face is big and in the upper part; small hits are buttons, medals or noise.
+    faces = [f for f in faces if f[2] >= 0.14 * min(w, h) and f[1] + f[3] / 2 < 0.7 * h]
+    eyes = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, 'haarcascade_eye_tree_eyeglasses.xml'))
+
+    def has_eyes(f):
+        x, y, fw, fh = (int(v) for v in f)
+        return len(eyes.detectMultiScale(gray[y:y + fh // 2 + fh // 8, x:x + fw], 1.1, 4)) > 0
+
+    sure = [f for f in faces if has_eyes(f)]
+    faces = sure or faces
     if len(faces) == 0:
         return None
     return max(faces, key=lambda f: (f[2] * f[3], -f[0], -f[1]))
 
 
-def crop_box(img):
+# Faces the finder misses (busy wallpaper, turned heads, glasses): x, y, width, height as
+# shares of the photo, measured by eye.
+FACE_BY_HAND = {
+    'kurt-schuschnigg': (0.44, 0.10, 0.27, 0.27),
+}
+
+
+def crop_box(img, who=''):
     """A 4:5 box with the face about a third from the top, the head filling ~45% of the width."""
     w, h = img.size
-    face = find_face(np.array(img.convert('L')))
+    if who in FACE_BY_HAND:
+        a, b, c, d = FACE_BY_HAND[who]
+        face = (a * w, b * h, c * w, d * h)
+    else:
+        face = find_face(np.array(img.convert('L')))
     if face is not None:
         fx, fy, fw, fh = (int(v) for v in face)
         bw = min(w, int(fw / 0.45))
@@ -119,9 +141,9 @@ def main():
             print('missing photo:', r['person'], f)
             continue
         img = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
-        box, found = crop_box(img)
-        photo = tone(img.crop(box).resize((360, 450), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 2)))
         s = slug(r['person'])
+        box, found = crop_box(img, s)
+        photo = tone(img.crop(box).resize((360, 450), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 2)))
         frame(photo).save(os.path.join(OUT, s + '.png'), optimize=True)
         photo.resize((SW, SH), Image.LANCZOS).save(os.path.join(OUT, 'small', s + '.png'), optimize=True)
         index[r['person']] = {
@@ -140,7 +162,9 @@ def main():
         sheet = Image.new('RGB', (cols * (W + 8) + 8, rws * (H + 8) + 8), (0x1D, 0x21, 0x26))
         for i, s in enumerate(made):
             im = Image.open(os.path.join(OUT, s + '.png'))
-            sheet.paste(im, (8 + (i % cols) * (W + 8), 8 + (i // cols) * (H + 8)), im)
+            x, y = 8 + (i % cols) * (W + 8), 8 + (i // cols) * (H + 8)
+            sheet.paste(im, (x, y), im)
+            ImageDraw.Draw(sheet).text((x + 12, y + H - 24), s[:28], fill=(255, 230, 120))  # checking sheet only
         os.makedirs(os.path.dirname(os.path.abspath(args.sheet)), exist_ok=True)
         sheet.save(args.sheet, optimize=True)
 
