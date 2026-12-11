@@ -51,12 +51,28 @@ export interface StrategicPlan {
   rival: CountryId;
   /** Day the posture was taken up. */
   since: number;
+  /**
+   * Targets the computer leaves alone for a while after an attack on them broke down or a landing
+   * went in: state ID to the last day of the wait. Absent when there are none; at most `MAX_COOLDOWNS`.
+   */
+  cooldowns?: Record<string, number>;
 }
 
-export type StrategyCommand = { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId };
+/** The most targets a country's computer remembers waiting on. */
+export const MAX_COOLDOWNS = 32;
+
+export type StrategyCommand =
+  | { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId }
+  | { type: 'ai.cooldown'; country: CountryId; target: string; days: number };
 
 export function isStrategyCommand(command: Command): command is StrategyCommand {
-  return command.type === 'ai.plan';
+  return command.type === 'ai.plan' || command.type === 'ai.cooldown';
+}
+
+/** Whether the computer is still waiting before it tries this state again. */
+export function coolingDown(state: GameState, country: CountryId, target: string): boolean {
+  const until = state.strategy?.[country]?.cooldowns?.[target];
+  return until !== undefined && until >= Math.floor(state.hour / HOURS_PER_DAY);
 }
 
 /** The country's strategy: its own file over the default. */
@@ -75,6 +91,12 @@ export function postureOf(state: GameState, country: CountryId): Posture {
 }
 
 export function validateStrategyCommand(state: GameState, command: StrategyCommand): { ok: true } | { ok: false; reason: string } {
+  if (!state.countries[command.country]) return { ok: false, reason: 'Unknown country' };
+  if (command.type === 'ai.cooldown') {
+    if (!state.states[command.target]) return { ok: false, reason: 'Unknown state' };
+    if (!Number.isInteger(command.days) || command.days < 1 || command.days > 365) return { ok: false, reason: 'A wait is 1 to 365 days' };
+    return { ok: true };
+  }
   if (!POSTURES.includes(command.posture)) return { ok: false, reason: 'Unknown posture' };
   if (command.rival !== '' && (!state.countries[command.rival] || command.rival === command.country)) return { ok: false, reason: 'Unknown rival' };
   return { ok: true };
@@ -84,7 +106,17 @@ export function applyStrategyCommand(state: GameState, command: StrategyCommand)
   const plans = (state.strategy ??= {});
   const before = plans[command.country];
   const day = Math.floor(state.hour / HOURS_PER_DAY);
-  plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day };
+  if (command.type === 'ai.cooldown') {
+    const plan = (plans[command.country] ??= { posture: 'build', rival: '', since: day });
+    const waits: Record<string, number> = { ...(plan.cooldowns ?? {}), [command.target]: day + command.days };
+    // Waits that are over are forgotten, and only the longest-running are kept past the cap.
+    const kept = Object.keys(waits).filter((id) => waits[id]! >= day).sort((a, b) => waits[b]! - waits[a]! || (a < b ? -1 : 1)).slice(0, MAX_COOLDOWNS);
+    if (kept.length === 0) delete plan.cooldowns;
+    else plan.cooldowns = Object.fromEntries(kept.sort().map((id) => [id, waits[id]!]));
+    return;
+  }
+  const keep = before?.cooldowns ? { cooldowns: before.cooldowns } : {};
+  plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day, ...keep };
   // Plans of countries that are gone are dropped, so the table never outgrows the living countries.
   for (const id of Object.keys(plans)) if (!state.countries[id]) delete plans[id];
 }

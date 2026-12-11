@@ -1,4 +1,4 @@
-import { planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOfferAnswers, planPoliticsOrders, planTreatyAnswers } from './politics-ai';
@@ -311,20 +311,24 @@ export class GameSession {
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         // Only countries at war have orders to give: most of the world is at peace most of the time.
         const fighting = countriesAtWar(this.state);
+        // Worked out once for the whole round (see AiRound); made again only if an order changes what it holds.
+        begin('computer: round');
+        let round = aiRound(this.state, this.land);
+        end('computer: round');
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');
-          for (const command of planArmyOrders(this.state, this.land, country, this.rules.population)) this.record(command, this.aiSeq++);
+          for (const command of planArmyOrders(this.state, this.land, country, this.rules.population, round)) this.record(command, this.aiSeq++);
           end('computer: planArmyOrders');
           if (hour % (HOURS_PER_DAY * 7) === 0) {
             begin('computer: planGuardOrders');
-            for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planGuardOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
             end('computer: planGuardOrders');
             begin('computer: planLandingOrders');
-            for (const command of planLandingOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planLandingOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
             end('computer: planLandingOrders');
             begin('computer: planMissileOrders');
             for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -343,7 +347,10 @@ export class GameSession {
           if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);
           end('computer: planIntelOrders');
           begin('computer: planAtomicOrders');
-          for (const command of planAtomicOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planAtomicOrders(this.state, this.land, country)) {
+            this.record(command, this.aiSeq++);
+            round = aiRound(this.state, this.land);
+          }
           end('computer: planAtomicOrders');
         }
       }
