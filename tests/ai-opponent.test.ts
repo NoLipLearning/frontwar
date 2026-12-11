@@ -20,6 +20,7 @@ import {
   planRearOrders,
   planOperations,
   planningMaxMilli,
+  runOperations,
   shortOfMen,
   strategyOf,
   type AirRules,
@@ -119,6 +120,25 @@ describe('the computer opponent attacks', () => {
     army.planningMilli = planningMaxMilli(ops, army);
     const round = aiRound(state, land);
     expect(planOperations(state, land, 'DEU', round, strategy)).toEqual(planOperations(state, land, 'DEU', undefined, strategy));
+  });
+});
+
+describe('an offensive spreads out', () => {
+  it('sends no more formations at one province than fight there at full strength', () => {
+    const { state, army } = offensiveReady();
+    // Every formation of the army crowds into one border province facing a single Polish one.
+    const border = Object.keys(land.state).map(Number).sort((a, b) => a - b).find((p) => state.states[land.state[p]!]?.owner === 'DEU' && land.neighbours[p]!.filter((n) => state.states[land.state[n]!]?.owner === 'POL').length === 1)!;
+    for (const id of army.units) Object.assign(state.units[id]!, { province: border, path: [], progressMilli: 0, organisationMilli: 1000 });
+    state.marching = state.marching.filter((id) => !army.units.includes(id));
+    army.executing = true;
+    runOperations(state, land);
+    const at = new Map<number, number>();
+    for (const id of army.units) {
+      const goal = state.units[id]!.path.at(-1);
+      if (goal !== undefined && state.states[land.state[goal]!]?.owner === 'POL') at.set(goal, (at.get(goal) ?? 0) + 1);
+    }
+    expect(at.size).toBeGreaterThan(0);
+    for (const n of at.values()) expect(n).toBeLessThanOrEqual(land.rules.combat.stacking!.freeFormations);
   });
 });
 

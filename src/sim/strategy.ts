@@ -57,6 +57,8 @@ export interface OffensiveStyle {
   cooldownDays: number;
   /** Below this share of its recruitable men left to call up, it only defends. */
   minManpowerMilli: number;
+  /** Formations in one of its armies (at most the rules' cap): smaller armies share out between fronts more finely. */
+  armyUnits: number;
 }
 
 /** The default strategy and each country's own (only what differs from the default). */
@@ -103,7 +105,7 @@ export function strategyOf(book: StrategyBook, country: CountryId): Strategy {
 }
 
 /** Used when a strategy has no `offensive` (a test's hand-made strategy). Matches default.json. */
-export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMilli: 350, oddsUnderEnemySkyMilli: 500, skyMilli: 300, holdMilli: 600, cooldownDays: 30, minManpowerMilli: 100 };
+export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMilli: 350, oddsUnderEnemySkyMilli: 500, skyMilli: 300, holdMilli: 600, cooldownDays: 30, minManpowerMilli: 100, armyUnits: 24 };
 
 export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => strategy?.offensive ?? STANDARD_OFFENSIVE;
 

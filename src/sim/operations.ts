@@ -523,6 +523,8 @@ export function runOperations(state: GameState, land: LandData): void {
       armies ??= armyOfUnits(state);
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
+      // No more go at one province than fight there at full strength: the rest crowd in for nothing.
+      const crowd = land.rules.combat.stacking?.freeFormations ?? Number.MAX_SAFE_INTEGER;
       for (const u of units) {
         if (u.path.length > 0 || u.organisationMilli < rules.readyOrganisationMilli) continue;
         if (from && !from.has(u.province)) continue;
@@ -532,6 +534,7 @@ export function runOperations(state: GameState, land: LandData): void {
         for (const c of contactsAt.get(u.province) ?? []) {
           if (far(targetHops, c.foe) > far(targetHops, u.province) || !canEnter(state, land, u.owner, c.foe)) continue;
           const load = (plans.get(c.foe)?.length ?? 0) + (committed.get(c.foe) ?? 0);
+          if (load >= crowd) continue;
           const key = army.style === 'spearhead'
             ? [far(targetHops, c.foe), defendersAt(c.foe).length, c.foe]
             : [defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];

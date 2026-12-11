@@ -1,5 +1,5 @@
 {
- "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready.",
+ "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350.",
  "production": {
   "peace": {
    "infantry_kit": 40,
@@ -52,5 +52,8 @@
    "from": "1936-01-01"
   }
  ],
- "decisionsPerMonth": 2
+ "decisionsPerMonth": 2,
+ "offensive": {
+  "holdMilli": 350
+ }
 }

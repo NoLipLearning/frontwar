@@ -1201,19 +1201,26 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const inArmy = ownArmyOf(state, country);
   const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
   const guards = new Set(portGuards(state, land, country, inArmy, round).values());
+  const style = offensiveOf(strategy);
+  // Armies of a handy size, so that formations can be shared between theatres finely enough:
+  // one too big gives back its last formations to form a new army (while there is room for one).
+  const size = Math.max(1, Math.min(ops.maxUnitsPerArmy, style.armyUnits));
+  if (armies.length < ops.maxArmiesPerCountry) {
+    for (const army of armies) if (army.units.length > size) commands.push({ type: 'army.release', country, units: army.units.slice(size) });
+  }
   const loose = ownUnits(state, round, country).filter((u) => !inArmy.has(u.id) && !guards.has(u.id) && !onRearDuty(state, land, u, round));
   if (loose.length > 0) {
     loose.sort((a, b) => lonOf(a.province) - lonOf(b.province) || (a.id < b.id ? -1 : 1));
     let at = 0;
     for (const army of armies) {
-      const room = ops.maxUnitsPerArmy - army.units.length;
+      const room = size - army.units.length;
       if (room <= 0 || at >= loose.length) continue;
       const units = loose.slice(at, at + room).map((u) => u.id);
       at += units.length;
       commands.push({ type: 'army.assign', country, army: army.id, units });
     }
     for (let n = armies.length; at < loose.length && n < ops.maxArmiesPerCountry; n++) {
-      const units = loose.slice(at, at + ops.maxUnitsPerArmy).map((u) => u.id);
+      const units = loose.slice(at, at + size).map((u) => u.id);
       at += units.length;
       commands.push({ type: 'army.create', country, units });
     }
@@ -1272,7 +1279,6 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // the main effort gets the rest. The main effort is the weakest enemy worth the name (at least a
   // tenth of this country's own strength): beat one enemy at a time and hold the others. Ties go to
   // the enemy fought longest, then to the longest border.
-  const style = offensiveOf(strategy);
   let spare = armies.length;
   for (const t of list) if (spare > 0) { t.share = 1; spare--; }
   const since = state.diplomacy?.warSince ?? {};
@@ -1284,7 +1290,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   if (worthy.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
   for (const t of list) {
     if (t === main) continue;
-    const hold = Math.ceil((t.strength * style.holdMilli) / (MILLI * ops.maxUnitsPerArmy));
+    const hold = Math.ceil((t.strength * style.holdMilli) / (MILLI * size));
     while (spare > 0 && t.share < hold) { t.share++; spare--; }
   }
   main.share += spare;
@@ -1340,22 +1346,42 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
     const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));
     states.sort((a, b) => (spanLon >= spanLat ? lon(a) - lon(b) : lat(b) - lat(a)) || (a < b ? -1 : 1));
+    // Several armies split the border into sectors of about the same length in provinces facing
+    // the enemy (not in states: one state can face the enemy with a single province, another with ten).
+    const facing = new Map<string, Set<ProvinceId>>();
+    for (const c of t.contacts) {
+      const s = land.state[c.own]!;
+      let set = facing.get(s);
+      if (!set) facing.set(s, (set = new Set()));
+      set.add(c.own);
+    }
+    const length = states.reduce((n, s) => n + facing.get(s)!.size, 0);
+    const cuts: number[] = [0];
+    for (let k = 1, run = 0, at = 0; k < mine.length; k++) {
+      // The cut falls after the state that takes the running length past this army's share, leaving at least one state for each army still to come.
+      while (at < states.length - (mine.length - k) && (run + facing.get(states[at]!)!.size) * mine.length <= k * length) run += facing.get(states[at++]!)!.size;
+      if (at === cuts[k - 1] && at < states.length - (mine.length - k)) run += facing.get(states[at++]!)!.size;
+      cuts.push(at);
+    }
+    cuts.push(states.length);
     mine.forEach((army, i) => {
       // One army takes the whole border; several split it into sectors of roughly equal length.
-      let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(Math.floor((i * states.length) / mine.length), Math.floor(((i + 1) * states.length) / mine.length));
+      let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[i]!, cuts[i + 1]!);
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         return;
       }
-      planOffensive(state, land, army, t.enemies, round, commands, strategy);
+      // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
+      const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < t.strength;
+      planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
     });
   }
   return commands;
 }
 
-function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy): void {
+function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false): void {
   const held = round.held;
   const ops = land.rules.operations!;
   const style = offensiveOf(strategy);
@@ -1393,11 +1419,11 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (organisation < 300) {
       commands.push({ type: 'army.execute', country, army: army.id, on: false });
       if (land.state[army.target]) commands.push({ type: 'ai.cooldown', country, target: land.state[army.target]!, days: style.cooldownDays });
-    } else if (short) commands.push({ type: 'army.execute', country, army: army.id, on: false });
+    } else if (short || holding) commands.push({ type: 'army.execute', country, army: army.id, on: false });
     return;
   }
-  // Too few men left to replace losses: hold the line.
-  if (short || organisation < 700) return;
+  // Too few men left to replace losses, or a front that only holds: hold the line.
+  if (short || holding || organisation < 700) return;
   // Wait for the plan to be built far enough (two-thirds by default).
   if (army.planningMilli * MILLI < planningMaxMilli(ops, army) * style.planningMilli) return;
   // Then go if this army brings enough strength against what faces it, on the ground it would
