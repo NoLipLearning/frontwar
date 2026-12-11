@@ -31,13 +31,14 @@
  "attitudes": {},
  "treaties": [],
  "decisionsPerMonth": 1,
- "offensiveNote": "How armies attack, in thousandths. planningMilli: share of the full planning bonus built before an attack (two-thirds). oddsMilli: attack strength brought against the defence strength facing it (infantry attacks at 4 and defends at 10, so equal infantry on open ground is 400), on the ground fought over, before it goes (oddsUnderEnemySkyMilli when the enemy holds more than skyMilli of the sky over the front). cooldownDays: a target is left alone this long after an attack on it breaks down or a landing goes in. minManpowerMilli: below this share of recruitable men left, it only defends. minFleetWarships: a fleet with fewer fighting ships stays in port in wartime. holdMilli: strength kept facing each enemy that is not the main effort, against that enemy's; the main effort (the weakest enemy with at least a tenth of the country's strength) gets the rest. armyUnits: formations per army (at most the rules' cap). 24 tested best in the league: armies of 12 shared out between fronts more finely, but each was too weak to break through, and Poland held out.",
+ "offensiveNote": "How armies attack, in thousandths. planningMilli: share of the full planning bonus built before an attack (two-thirds). oddsMilli: attack strength brought against the defence strength facing it (infantry attacks at 4 and defends at 10, so equal infantry on open ground is 400), on the ground fought over, before it goes (oddsUnderEnemySkyMilli when the enemy holds more than skyMilli of the sky over the front). cooldownDays: a target is left alone this long after an attack on it breaks down or a landing goes in. minManpowerMilli: below this share of recruitable men left, it only defends. minFleetWarships: a fleet with fewer fighting ships stays in port in wartime. holdMilli: strength kept facing each enemy that is not the main effort, against that enemy's; the main effort (the weakest enemy with at least a tenth of the country's strength) gets the rest. mainWantMilli: formations the main effort wants against the enemy's there; while it has fewer, theatres that only hold send it their formations beyond holdMilli, a few a day (without this, Germany held France and Britain with 60 formations while 6 fought Poland's last 16). armyUnits: formations per army (at most the rules' cap). 24 tested best in the league: armies of 12 shared out between fronts more finely, but each was too weak to break through, and Poland held out.",
  "offensive": {
   "planningMilli": 667,
   "oddsMilli": 350,
   "oddsUnderEnemySkyMilli": 500,
   "skyMilli": 300,
   "holdMilli": 600,
+  "mainWantMilli": 2000,
   "cooldownDays": 30,
   "minManpowerMilli": 100,
   "armyUnits": 24

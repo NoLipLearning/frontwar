@@ -60,7 +60,10 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
       <td>
         <span className="stepper">
           <button disabled={value <= 0} onClick={() => set(value - 1)} data-testid={`${testid}-down`}>−</button>
-          <span data-testid={testid}>{t('intel.level', { n: value, max: rules.maxLevel })}</span>
+          <span className="pips" data-testid={testid} aria-label={t('intel.level', { n: value, max: rules.maxLevel })}>
+            {Array.from({ length: rules.maxLevel }, (_, i) => <i key={i} className={`pip${i < value ? '' : ' off'}`} />)}
+            <span className="pips-n">{value}</span>
+          </span>
           <button disabled={value >= rules.maxLevel} onClick={() => set(value + 1)} data-testid={`${testid}-up`}>+</button>
         </span>
       </td>
@@ -85,6 +88,7 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
         {working ? (
           <li title={t('intel.workingWhy', { need: rules.decryption.workNeededMilli / MILLI, bureau: me.intelBureau, pace: (decryptionPaceMilli(rules, me.intelBureau, working.intelCounter) / MILLI).toFixed(2), counter: working.intelCounter })} data-testid="intel-working">
             {t('intel.working', { name: working.name, done: Math.floor((me.decryptMilli * 100) / rules.decryption.workNeededMilli), days: decryptionDays(state, rules, player, working.id) })}
+            <div className="bar"><div style={{ width: `${Math.min(100, (me.decryptMilli * 100) / rules.decryption.workNeededMilli)}%` }} /></div>
           </li>
         ) : (
           <li className="muted">{t('intel.idle')}</li>
@@ -93,6 +97,7 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
           <li key={id} className="good" title={t('intel.readingWhy')} data-testid="intel-reading">{t('intel.reading', { name: name(id), days: me.codesBroken[id]! })}</li>
         ))}
       </ul>
+      {target !== '' && <Target state={state} player={player} target={target} context={context} issue={issue} />}
       <h2 title={t('intel.watchWhy')}>{t('intel.watch')}</h2>
       <table className="resources intel-table" data-testid="intel-watch">
         <thead>
@@ -108,14 +113,14 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
               <tr key={id} className={id === target ? 'picked' : ''} onClick={() => setPicked(id)} data-testid="intel-row">
                 <td className={atWar(state, player, id) ? 'bad' : ''}>{name(id)}</td>
                 {INTEL_FIELDS.map((f) => (
-                  <td key={f} className={`num ${levelClass(report.levels[f])}`} title={levelWhy(report, f, name(id))}>{report.levels[f]}</td>
+                  <td key={f} className={`num ${levelClass(report.levels[f])}`} title={levelWhy(report, f, name(id))}><span className="meter"><i style={{ width: `${report.levels[f]}%` }} /><b>{report.levels[f]}</b></span></td>
                 ))}
               </tr>
             );
           })}
         </tbody>
       </table>
-      {target === '' ? <p className="hint">{t('intel.pick')}</p> : <Target state={state} player={player} target={target} context={context} issue={issue} />}
+      {target === '' && <p className="hint">{t('intel.pick')}</p>}
       <p className="hint">{t('intel.note')}</p>
     </div>
   );

@@ -1,6 +1,7 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
 import { MILLI, checkComposition, deriveFormation, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
+import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 
 interface Props {
@@ -40,7 +41,6 @@ function causes(land: LandData, c: Composition, field: 'men' | 'width' | 'attack
 /** Recruiting and the Formation designer. */
 export function FormationsPanel({ state, player, issue, land, selectedProvince, placeName }: Props) {
   const [editing, setEditing] = useState<{ id: string; name: string; c: Composition } | null>(null);
-  const [trainDesign, setTrainDesign] = useState('infantry');
   const [count, setCount] = useState(1);
   const [notice, setNotice] = useState('');
   const country = state.countries[player];
@@ -54,7 +54,6 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
   // Where new formations take the field.
   const pickedIsMine = selectedProvince > 0 && state.states[land.state[selectedProvince] ?? '']?.owner === player && (state.control[selectedProvince] ?? player) === player;
   const where = pickedIsMine ? selectedProvince : country.capital;
-  const trainRule = formationRule(state, land, trainDesign);
 
   // The designer's numbers, worked out as the player edits.
   const problem = editing ? checkComposition(land, editing.name, editing.c) : null;
@@ -77,62 +76,103 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
     if (result.ok) setEditing(null);
   };
 
+  const inField = Object.values(state.units).filter((u) => u.owner === player).length;
+  /** The picture that stands for a design: its heaviest equipment. */
+  const pictureOf = (rule: { equipment: Record<string, number> }) => ['heavy_tank', 'medium_tank', 'light_tank', 'motor_transport', 'infantry_kit', 'artillery'].find((k) => (rule.equipment[k] ?? 0) > 0) ?? 'infantry_kit';
   return (
     <div data-testid="formations">
-      <table className="ledger">
-        <tbody>
-          <tr title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: rules.manpower.recruitableShareMilli / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
-            <th>{t('recruit.manpower')}</th>
-            <td data-testid="manpower">{country.manpower.toLocaleString(locale())}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="figures">
+        <div className="figure" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: rules.manpower.recruitableShareMilli / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
+          <ArtIcon id="manpower" big />
+          <strong data-testid="manpower">{country.manpower.toLocaleString(locale())}</strong>
+          <small>{t('recruit.manpower')}</small>
+        </div>
+        <div className="figure"><strong>{inField}</strong><small>{t('recruit.inField')}</small></div>
+        <div className="figure"><strong>{country.training.length}</strong><small>{t('recruit.inTraining')}</small></div>
+      </div>
 
       <h2>{t('recruit.title')}</h2>
-      <div className="build">
-        <select value={trainDesign} onChange={(e) => setTrainDesign(e.target.value)} data-testid="train-design">
-          {designs.map((id) => <option key={id} value={id}>{designName(state, id)}</option>)}
-        </select>
-        <select value={count} onChange={(e) => setCount(Number(e.target.value))} data-testid="train-count">
-          {Array.from({ length: rules.training.maxPerOrder }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t('recruit.times', { n })}</option>)}
-        </select>
-        <button
-          disabled={where === 0}
-          title={trainRule ? t('recruit.trainWhy', { men: (trainRule.men * count).toLocaleString(locale()), days: trainRule.trainingDays }) : ''}
-          onClick={() => report(issue({ type: 'training.add', country: player, template: trainDesign, province: where, count }))}
-          data-testid="train"
-        >
-          {t('recruit.train')}
-        </button>
-      </div>
       <p className="hint">{where === 0 ? t('recruit.noPlace') : t('recruit.where', { place: placeName(where) })}</p>
+      <ul className="lines" data-testid="designs">
+        {designs.map((id) => {
+          const rule = formationRule(state, land, id)!;
+          const use = designUse(state, id);
+          const mine = Object.values(state.units).filter((u) => u.owner === player && u.formation === id).length;
+          return (
+            <li key={id} className="line-card design-card" data-testid="design">
+              <EquipmentPicture id={pictureOf(rule)} />
+              <div className="line-body">
+                <div className="line-head">
+                  <strong>{designName(state, id)}</strong>
+                  <small className="muted">{state.templates[id] ? t('design.own') : t('design.standard')}</small>
+                </div>
+                <div className="chips" title={t('design.summary', { width: rule.width, men: rule.men.toLocaleString(locale()), attack: rule.attack, defence: rule.defence, speed: rule.speedKmPerDay })}>
+                  <span className="chip">⚔ {rule.attack}</span>
+                  <span className="chip">⛨ {rule.defence}</span>
+                  <span className="chip">↔ {rule.width}</span>
+                  <span className="chip">{rule.men.toLocaleString(locale())}</span>
+                </div>
+                <small className="muted">{t('design.inUse', { field: mine, training: use.training })}</small>
+                <div className="build">
+                  <button className="primary" disabled={where === 0}
+                    title={t('recruit.trainWhy', { men: (rule.men * count).toLocaleString(locale()), days: rule.trainingDays })}
+                    onClick={() => report(issue({ type: 'training.add', country: player, template: id, province: where, count }))} data-testid={`train-${id}`}>
+                    {t('recruit.train')} {t('recruit.times', { n: count })}
+                  </button>
+                  <button onClick={() => open(id)} data-testid="design-open">{state.templates[id] ? t('design.edit') : t('design.copy')}</button>
+                  {state.templates[id] && (
+                    <button disabled={use.field + use.training > 0} title={t('design.deleteWhy')} onClick={() => report(issue({ type: 'template.delete', country: player, template: id }))}>✕</button>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="build">
+        <label className="play-as">
+          {t('recruit.atOnce')}
+          <select value={count} onChange={(e) => setCount(Number(e.target.value))} data-testid="train-count">
+            {Array.from({ length: rules.training.maxPerOrder }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t('recruit.times', { n })}</option>)}
+          </select>
+        </label>
+        <button onClick={() => setEditing({ id: '', name: t('design.newName'), c: { battalions: { infantry: 6 }, support: {} } })} data-testid="design-new">{t('design.new')}</button>
+      </div>
       {notice && <p className="bad" data-testid="formations-notice">{notice}</p>}
+
+      <h2>{t('recruit.queue')}</h2>
       {country.training.length === 0 ? (
         <p className="muted">{t('recruit.none')}</p>
       ) : (
-        <ul className="queue" data-testid="training-queue">
+        <ul className="lines" data-testid="training-queue">
           {country.training.map((order, index) => {
             const rule = formationRule(state, land, order.template);
             const equipped = rule ? equippedMilli(rule, order) : 0;
             const missing = rule ? Object.keys(rule.equipment).filter((k) => (order.equipment[k] ?? 0) < rule.equipment[k]!) : [];
+            const trained = rule && rule.trainingDays > 0 ? Math.max(0, Math.min(100, Math.round(((rule.trainingDays - order.daysLeft) * 100) / rule.trainingDays))) : 100;
             return (
-              <li key={index} data-testid="training-order">
-                <div className="queue-head">
-                  <strong>{designName(state, order.template)}</strong>
-                  <span className="muted">{order.daysLeft > 0 ? t('recruit.daysLeft', { d: order.daysLeft }) : t('recruit.trained')}</span>
+              <li key={index} className="line-card training-card" data-testid="training-order">
+                {rule && <EquipmentPicture id={pictureOf(rule)} small />}
+                <div className="line-body">
+                  <div className="line-head">
+                    <strong>{designName(state, order.template)}</strong>
+                    <span className="muted">{order.daysLeft > 0 ? t('recruit.daysLeft', { d: order.daysLeft }) : t('recruit.trained')}</span>
+                  </div>
+                  <div className="bar" title={t('recruit.trainedShare', { percent: trained })}><div style={{ width: `${trained}%` }} /></div>
+                  <div className={`bar equip${equipped < MILLI ? ' short' : ''}`}
+                    title={rule ? Object.keys(rule.equipment).sort().map((k) => t('recruit.equipmentLine', { kind: equipmentName(k), have: (order.equipment[k] ?? 0).toLocaleString(locale()), need: rule.equipment[k]!.toLocaleString(locale()) })).join('\n') : ''}>
+                    <div style={{ width: `${Math.min(100, equipped / 10)}%` }} />
+                  </div>
+                  <small className={equipped < MILLI ? 'bad' : 'muted'}>
+                    {t('recruit.equipped', { percent: Math.floor(equipped / 10) })}
+                    {missing.length > 0 && ` ${t('recruit.short', { kinds: missing.map(equipmentName).join(', ') })}`}
+                  </small>
                 </div>
-                <p
-                  className={equipped < MILLI ? 'bad' : 'muted'}
-                  title={rule ? Object.keys(rule.equipment).sort().map((k) => t('recruit.equipmentLine', { kind: equipmentName(k), have: (order.equipment[k] ?? 0).toLocaleString(locale()), need: rule.equipment[k]!.toLocaleString(locale()) })).join('\n') : ''}
-                >
-                  {t('recruit.equipped', { percent: Math.floor(equipped / 10) })}
-                  {missing.length > 0 && ` ${t('recruit.short', { kinds: missing.map(equipmentName).join(', ') })}`}
-                </p>
-                <div className="build">
+                <div className="line-buttons">
                   <button disabled={order.daysLeft > 0 || equipped < rules.training.minDeployMilli} title={t('recruit.deployWhy', { min: rules.training.minDeployMilli / 10 })} onClick={() => report(issue({ type: 'training.deploy', country: player, index }))} data-testid="deploy">
                     {t('recruit.deploy')}
                   </button>
-                  <button onClick={() => report(issue({ type: 'training.cancel', country: player, index }))}>{t('recruit.cancel')}</button>
+                  <button title={t('recruit.cancel')} onClick={() => report(issue({ type: 'training.cancel', country: player, index }))}>✕</button>
                 </div>
               </li>
             );
@@ -140,7 +180,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
         </ul>
       )}
 
-      <h2>{t('design.title')}</h2>
+      {editing && <h2>{t('design.title')}</h2>}
       {editing && preview && (
         <div className="designer" data-testid="designer">
           <h2>{editing.id ? t('design.editing', { name: designName(state, editing.id) }) : t('design.creating')}</h2>
@@ -213,33 +253,6 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           </div>
         </div>
       )}
-      <ul className="queue" data-testid="designs">
-        {designs.map((id) => {
-          const rule = formationRule(state, land, id)!;
-          const use = designUse(state, id);
-          const mine = Object.values(state.units).filter((u) => u.owner === player && u.formation === id).length;
-          return (
-            <li key={id} data-testid="design">
-              <div className="queue-head">
-                <strong>{designName(state, id)}</strong>
-                <span className="muted">{state.templates[id] ? t('design.own') : t('design.standard')}</span>
-              </div>
-              <p className="muted">{t('design.summary', { width: rule.width, men: rule.men.toLocaleString(locale()), attack: rule.attack, defence: rule.defence, speed: rule.speedKmPerDay })}</p>
-              <p className="muted">{t('design.inUse', { field: mine, training: use.training })}</p>
-              <div className="build">
-                <button onClick={() => open(id)} data-testid="design-open">{state.templates[id] ? t('design.edit') : t('design.copy')}</button>
-                {state.templates[id] && (
-                  <button disabled={use.field + use.training > 0} title={t('design.deleteWhy')} onClick={() => report(issue({ type: 'template.delete', country: player, template: id }))}>{t('design.delete')}</button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="build">
-        <button onClick={() => setEditing({ id: '', name: t('design.newName'), c: { battalions: { infantry: 6 }, support: {} } })} data-testid="design-new">{t('design.new')}</button>
-      </div>
-
       <p className="hint">{t('design.note')}</p>
     </div>
   );

@@ -1,0 +1,7 @@
+{
+ "note": "Spain: in the civil war (from July 1936) the Republic fought mostly on the defensive, holding Madrid and launching a few costly offensives (Brunete 1937, Teruel 1937-38, the Ebro 1938), while the rebels, with the Army of Africa and German and Italian help, held the initiative; the war lasted until April 1939 (H. Thomas, The Spanish Civil War; A. Beevor, The Battle for Spain). So the Republic's armies wait for a full plan and clearly better odds before they attack. The rebels (ESP_R) use the default file.",
+ "offensive": {
+  "planningMilli": 1000,
+  "oddsMilli": 1200
+ }
+}

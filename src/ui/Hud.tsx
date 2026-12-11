@@ -71,12 +71,18 @@ export function ScreenButtons({ open, onPress, count }: { open: (b: ScreenButton
 
 /** The top of a screen on the left: its name, a close button and, where its button holds more than one screen, tabs. */
 export function ScreenHead({ screen, onScreen }: { screen: Screen; onScreen: (screen: Screen) => void }) {
+  const keys = useSettings().keys;
   const button = buttonOf(screen);
   const tabs = button && button.screens.length > 1 ? button.screens : [];
   return (
-    <>
+    <div className="screen-top">
       <div className="screen-head">
-        <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
+        {button && <span className="screen-head-icon" aria-hidden="true"><SkinIcon name={button.icon} /></span>}
+        <div className="screen-head-title">
+          <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
+          {button && <small>{wt(`hud.screen.${button.id}.why`)}</small>}
+        </div>
+        {button && <kbd className="hud-key" aria-hidden="true">{keyLabel(keys[button.key])}</kbd>}
         <CloseButton onClose={() => onScreen('')} />
       </div>
       {tabs.length > 0 && (
@@ -86,7 +92,7 @@ export function ScreenHead({ screen, onScreen }: { screen: Screen; onScreen: (sc
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
