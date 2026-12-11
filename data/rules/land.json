@@ -320,7 +320,10 @@
     "luckNote": "The fortunes of war: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
     "luckMilli": 300,
     "fortDefencePerLevelMilli": 150,
-    "antiAirPerLevelMilli": 120
+    "antiAirPerLevelMilli": 120,
+    "lowAirShareBelowMilli": 300,
+    "lowAirPowerLossMilli": 150,
+    "lowAirNote": "A side that holds under 30% of the air attack over a battle (and so is being bombed and strafed by the other) fights up to 15% weaker: no loss at 30%, the full 15% at none."
   },
   "supply": {
     "note": "The 2018 to 2020 way: a state feeds formations according to its infrastructure. Each formation needs 1, more on ground where supply gets through badly (terrain.json supplyMilli). Capacity is baseCapacity plus capacityPerInfrastructure for each infrastructure level, and is cut on foreign ground. A state must also be linked to the capital: overland through ground the country holds, or by sea between ports, which takes convoys. With no port, supplies are landed over the beach at a reduced rate. A state with no link gets the cut-off share only. Fuel: formations with fuelDailyTonnes burn that much oil a day on the march or in battle, and each air wing on a mission burns wingFuelDailyTonnes. With the country's oil gone, they fight at outOfFuelMilli and air support halves.",
@@ -422,9 +425,12 @@
     }
   },
   "landings": {
-    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays; enemy warships that outgun yours in the sea zone off the target beat them back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
-    "seaPrepDays": 7,
+    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays (a month, as the great landings took). When they go in, your ships off the target must hold naval superiority: if the enemy has any warships there, yours must be at least navalSuperiorityMilli (1.5 times) of theirs, or the landing is beaten back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays, and need airSuperiorityMilli (half) of the air attack over the target both when ordered and when they jump; with no enemy aircraft flying there the sky is theirs. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
+    "seaPrepDays": 30,
     "airPrepDays": 3,
+    "navalSuperiorityMilli": 1500,
+    "airSuperiorityMilli": 500,
+    "airRepulsedStrengthLossMilli": 200,
     "convoysPerLanding": 10,
     "dropRangeKm": 400,
     "paratroopers": [

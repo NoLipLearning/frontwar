@@ -1,5 +1,5 @@
 import { arsenalSites, mixOrders, productionTargets, type Posture, type Strategy } from './strategy';
-import { checkAtomicStrike, checkMissileLaunch, withinKm, type Mission } from './air';
+import { checkAtomicStrike, checkMissileLaunch, checkWingForm, withinKm, type Mission } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
@@ -11,7 +11,7 @@ import { availableTechs, chosenPath, researchSlots, type ResearchRules } from '.
 import { armyOfUnits, contactsOf, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule } from './formations';
-import { convoysInLandings, seaPower } from './landings';
+import { convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 
 /**
@@ -515,7 +515,7 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   const clear = new Map<number, boolean>();
   const seaClear = (sea: number) => {
     let ok = clear.get(sea);
-    if (ok === undefined) clear.set(sea, (ok = seaPower(state, land, sea, (o) => atWar(state, country, o)) <= seaPower(state, land, sea, (o) => o === country)));
+    if (ok === undefined) clear.set(sea, (ok = hasNavalSuperiority(state, land, country, sea)));
     return ok;
   };
   const commands: Command[] = [];
@@ -652,8 +652,18 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
   const rules = land.air;
   if (!rules) return [];
   const mine = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country);
-  if (mine.length === 0) return [];
   const commands: Command[] = [];
+  // Aircraft piling up in store make a new wing: at the first airfield with room, one wing a day.
+  const stock = state.countries[country]?.stockpile;
+  if (stock && mine.length < rules.maxWingsPerCountry) {
+    forming: for (const plane of Object.keys(rules.planes).sort()) {
+      if ((stock[plane] ?? 0) < rules.wingSize) continue;
+      for (const base of sortedIds(state.airfields)) {
+        if (checkWingForm(state, land, country, plane, base) === '') { commands.push({ type: 'wing.form', country, plane, base }); break forming; }
+      }
+    }
+  }
+  if (mine.length === 0) return commands;
   const enemies = sortedIds(state.countries).filter((other) => atWar(state, country, other));
   if (enemies.length === 0) {
     for (const wing of mine) if (wing.mission !== 'rest') commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });

@@ -1,7 +1,7 @@
 import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, launchMissiles, withinKm, type Mission, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import { conferenceFor, occupationLawOf, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
@@ -55,6 +55,8 @@ export type Command =
   | { type: 'wing.mission'; country: CountryId; wing: WingId; mission: Mission; target: StateId }
   /** Move an air wing to another airfield its country holds with room for it. A placeholder: it arrives at once. */
   | { type: 'wing.rebase'; country: CountryId; wing: WingId; base: StateId }
+  /** Form a new wing from aircraft in store at one of the country's airfields. It takes days to deploy before it can fly. */
+  | { type: 'wing.form'; country: CountryId; plane: PlaneId; base: StateId }
   /** Set the levels of the intelligence bureau and of counter-intelligence, each 0 to 5. */
   | { type: 'intel.budget'; country: CountryId; bureau: number; counter: number }
   /** Concentrate the bureau on one other country, or on none (''). */
@@ -310,6 +312,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!wing || wing.owner !== command.country) return { ok: false, reason: 'No such air wing' };
       if (!land?.air) return { ok: false, reason: 'The map is not loaded' };
       if (command.mission === 'rest') return command.target === '' ? { ok: true } : { ok: false, reason: 'A resting wing has no target' };
+      if (deployDaysLeft(state, wing) > 0) return { ok: false, reason: `The wing is still deploying: ready in ${deployDaysLeft(state, wing)} days` };
       const rule = land.air.planes[wing.type];
       if (!rule || !rule.missions.includes(command.mission)) return { ok: false, reason: 'This kind of aircraft cannot fly that mission' };
       if (land.stateIndex[command.target] === undefined) return { ok: false, reason: 'No such state' };
@@ -331,6 +334,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (state.airfields[command.base] === undefined || state.states[command.base]?.owner !== command.country) return { ok: false, reason: 'Your country holds no airfield there' };
       if (airfieldLoad(state, command.base) + wing.size > airfieldCapacity(state, land.air, command.base)) return { ok: false, reason: 'That airfield is full' };
       return { ok: true };
+    }
+    case 'wing.form': {
+      if (!land?.air) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkWingForm(state, land, command.country, command.plane, command.base);
+      return why === '' ? { ok: true } : { ok: false, reason: why };
     }
     case 'intel.budget': {
       if (!land?.intel) return { ok: false, reason: 'The map is not loaded' };
@@ -653,6 +661,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       wing.target = '';
       break;
     }
+    case 'wing.form':
+      formWing(state, land!, command.country, command.plane, command.base);
+      break;
     case 'intel.budget': {
       const country = state.countries[command.country]!;
       country.intelBureau = command.bureau;
