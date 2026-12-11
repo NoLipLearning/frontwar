@@ -215,9 +215,6 @@
   "jpn_first_strike": {
    "attackMilli": 100
   },
-  "chn_space_for_time": {
-   "surrenderLineMilli": 150
-  },
   "chn_central_authority": {
    "dailyMandateMilli": 250
   },

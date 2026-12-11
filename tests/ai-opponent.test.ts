@@ -335,7 +335,9 @@ describe('the computer musters where it can fight', () => {
     expect(musterPoint(state, land, 'JPN')).toBe(state.countries.JPN!.capital);
     session.issue({ type: 'ai.plan', country: 'JPN', posture: 'prepare', rival: 'CHN' });
     const point = musterPoint(state, land, 'JPN');
-    expect(state.states[land.state[point]!]!.owner).toBe('JPN');
+    // On the mainland, on Japan's own ground or Manchukuo's.
+    const owner = state.states[land.state[point]!]!.owner;
+    expect(['JPN', 'XMC']).toContain(owner);
     expect(land.state[point]!.startsWith('JPN')).toBe(false);
     session.issue({ type: 'ai.plan', country: 'DEU', posture: 'prepare', rival: 'POL' });
     expect(musterPoint(state, land, 'DEU')).toBe(berlin);

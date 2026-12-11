@@ -253,7 +253,7 @@ function sailTo(land: LandData, fleet: FleetState, to: SeaId): boolean {
 }
 
 /** Sends a fleet home to its base, if its country still holds it. */
-function goHome(state: GameState, land: LandData, fleet: FleetState): void {
+export function goHome(state: GameState, land: LandData, fleet: FleetState): void {
   if (fleet.sea === 0 || fleet.dockAt !== 0) return;
   if (state.navalBases[fleet.base] === undefined || baseHolder(state, land.state, fleet.base) !== fleet.owner) return;
   const path = findSeaPath(land, fleet.sea, land.seaOf[fleet.base] ?? 0);

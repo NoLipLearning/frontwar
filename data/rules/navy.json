@@ -18,11 +18,13 @@
     "submarine":     { "role": "submarine", "speedKmPerDay": 400, "attack": 3,  "hull": 8, "fuelDailyTonnes": 1, "antiAir": 0 }
   },
   "battle": {
-    "dailyHitsMilli": 35,
+    "dailyHitsMilli": 30,
     "breakOffMilli": 400,
-    "breakOffNote": "Each day of battle a side deals damage worth 3.5% of its ships' attack (dailyHitsMilli): a fleet that meets one twice its strength loses about a fourteenth of its hulls in a day, as in the big gun actions of the period, and has time to get away. A side whose fleets in the zone are all making for port (ordered to a naval base) is breaking off: only breakOffMilli (40%) of the enemy's hits reach it. FrontWar's own values.",
+    "breakOffNote": "Each day of battle a side deals damage worth 3% of its ships' attack (dailyHitsMilli): a fleet that meets one twice its strength loses about a sixteenth of its hulls in a day, as in the big gun actions of the period, and has time to get away. A side whose fleets in the zone are all making for port (ordered to a naval base) is breaking off: only breakOffMilli (40%) of the enemy's hits reach it. FrontWar's own values.",
     "contact": { "dailyMilli": 400, "huntingMilli": 750, "breakingOffMilli": 250 },
     "contactNote": "The sea is wide and the period's ships found each other by sight, aircraft and luck: enemy fleets in the same zone fight only on a day they make contact, 40% of days (dailyMilli), or 75% when a fleet there is on patrol or out as a strike force (huntingMilli), and at most 25% when one side is running for port (breakingOffMilli). So a fleet that slips out has a fair chance to get home, as the German heavy ships did on their sorties of 1939-41, while one that stays in the enemy's waters is found before long. FrontWar's own values.",
+    "retreatOddsMilli": 1500,
+    "retreatNote": "After each day of battle, a side facing more than 1.5 times its own attack (retreatOddsMilli) turns for its base, and a fleet on a mission rests there as when it breaks off. Admirals of the period broke off once the odds were plain (Calabria 1940, the Java Sea 1942): fleets were lost in the chase and in running battles, rarely by staying to fight a much stronger enemy. FrontWar's own values.",
     "luckMilli": 200,
     "luckNote": "Each day of a sea battle, each side's hits are moved up or down at random by up to luckMilli (20%): fog, smoke and the fall of shot. The battle panel shows the hits before luck.",
     "targetOrder": ["destroyer", "light_cruiser", "heavy_cruiser", "battleship", "carrier", "submarine"]

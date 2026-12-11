@@ -34,32 +34,6 @@
       "historical": 0
     },
     {
-      "id": "xian_incident",
-      "country": "CHN",
-      "date": "1936-12-12",
-      "exists": [
-        "XCC"
-      ],
-      "options": [
-        {
-          "id": "united_front",
-          "effects": []
-        },
-        {
-          "id": "fight_on",
-          "effects": [
-            {
-              "type": "war",
-              "a": "@",
-              "b": "XCC",
-              "limited": true
-            }
-          ]
-        }
-      ],
-      "historical": 0
-    },
-    {
       "id": "china_incident",
       "country": "CHN",
       "date": "1937-07-07",
@@ -1027,6 +1001,64 @@
       "historical": 0
     },
     {
+      "id": "army_of_africa",
+      "country": "ESP_R",
+      "date": "1936-07-20",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "airlift",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "esp_army_of_africa",
+              "days": 0
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "militia_columns",
+      "country": "ESP",
+      "date": "1936-07-20",
+      "exists": [
+        "ESP_R"
+      ],
+      "atWar": [
+        [
+          "ESP",
+          "ESP_R"
+        ]
+      ],
+      "options": [
+        {
+          "id": "arm_the_people",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "esp_militia_columns",
+              "days": 300
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "spain_aid_deu",
       "country": "DEU",
       "date": "1936-07-25",
@@ -1101,6 +1133,12 @@
               "to": "ESP_R",
               "equipment": "artillery",
               "amount": 60
+            },
+            {
+              "type": "raise",
+              "formation": "infantry",
+              "count": 3,
+              "country": "ESP_R"
             },
             {
               "type": "manpower",
@@ -1641,6 +1679,12 @@
             {
               "type": "stability",
               "milli": -100
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "XCC",
+              "limited": true
             }
           ]
         }
@@ -4990,6 +5034,17 @@
     },
     "dominion_volunteers": {
       "attackMilli": 25
+    },
+    "chn_space_for_time": {
+      "surrenderLineMilli": 150
+    },
+    "esp_army_of_africa": {
+      "attackMilli": 150,
+      "defenceMilli": 50
+    },
+    "esp_militia_columns": {
+      "attackMilli": -150,
+      "defenceMilli": -50
     }
   }
 }

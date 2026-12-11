@@ -10,7 +10,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { randomInt } from './rng';
 import { techBonus, withBonus } from './research';
 import type { ProvinceId, SeaId } from './world';
-import { admiralBonus, damageWithDefence, submarineHiddenMilli, type Admiral, type AdmiralRules, type MineRules, type MissionRules, type NavalMission } from './missions';
+import { admiralBonus, damageWithDefence, goHome, submarineHiddenMilli, type Admiral, type AdmiralRules, type MineRules, type MissionRules, type NavalMission } from './missions';
 
 export type ShipClassId = string;
 export type FleetId = string;
@@ -65,6 +65,8 @@ export interface NavyRules {
      * breakingOffMilli when one side is all making for port. Absent: always.
      */
     contact?: { dailyMilli: number; huntingMilli: number; breakingOffMilli?: number };
+    /** After a day of battle, a side whose enemies there have more than this many times its attack (thousandths) turns for home. Absent: fleets fight on until ordered away. */
+    retreatOddsMilli?: number;
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
@@ -492,6 +494,19 @@ export function dailySeaBattles(state: GameState, land: LandData): Set<FleetId> 
         const fleet = state.fleets[id]!;
         hits = damageWithDefence(rules, fleet, hits);
         if (fleetSize(fleet) === 0) delete state.fleets[id];
+      }
+    }
+    // A side that has had the worst of a day against a much stronger enemy turns for home, as fleets did once the odds were plain.
+    const retreat = rules.battle.retreatOddsMilli;
+    if (retreat !== undefined) for (const side of battle.sides) {
+      let enemy = 0;
+      for (const other of battle.sides) if (side.enemies.includes(other.country)) enemy += other.attack;
+      if (enemy * MILLI <= side.attack * retreat) continue;
+      for (const id of side.fleets) {
+        const fleet = state.fleets[id];
+        if (!fleet || fleet.sea === 0 || fleet.dockAt !== 0) continue;
+        goHome(state, land, fleet);
+        if ((fleet.mission ?? 'none') !== 'none' && rules.missions) fleet.restUntilDay = Math.floor(state.hour / HOURS_PER_DAY) + rules.missions.restDays;
       }
     }
   }
