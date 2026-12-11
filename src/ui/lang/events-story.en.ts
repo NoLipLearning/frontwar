@@ -5,6 +5,7 @@
  */
 export const eventStory: Record<string, string> = {
   "condition.jpn_young_officers": "The young officers",
+  "condition.chn_space_for_time": "Space for time",
   "condition.fra_forty_hours": "The forty-hour week",
   "condition.deu_four_year_plan": "Four-year plan",
   "condition.deu_spanish_lessons": "Lessons from Spain",

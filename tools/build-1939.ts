@@ -22,8 +22,8 @@ import { GameSession, HOURS_PER_DAY, checkInvariants, hourOfDate, saveGame, sort
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
-/** Wars history had between 1936 and 31 August 1939 (China, Ethiopia, Albania), by the two main countries. Subjects and rebels of either side are allowed too. */
-const HISTORICAL_WARS: [string, string][] = [['CHN', 'JPN'], ['ETH', 'ITA'], ['ALB', 'ITA']];
+/** Wars history had between 1936 and 31 August 1939 (China, Ethiopia, Albania, the Chinese communists), by the two main countries. Subjects and rebels of either side are allowed too. */
+const HISTORICAL_WARS: [string, string][] = [['CHN', 'JPN'], ['ETH', 'ITA'], ['ALB', 'ITA'], ['CHN', 'XCC'], ['JPN', 'XCC']];
 
 export async function main(args: string[]): Promise<number> {
   const at = args.indexOf('--seed');

@@ -27,7 +27,9 @@ export type MilestoneTest =
   /** The country or its subjects hold at least half the provinces of a state, owned or occupied. */
   | { type: 'controls'; country: string; state: string }
   /** The two were at war and no longer are. */
-  | { type: 'warOver'; a: string; b: string };
+  | { type: 'warOver'; a: string; b: string }
+  /** The country is ruled by one of these ideologies. */
+  | { type: 'ideology'; country: string; ideologies: string[] };
 
 export interface Milestone {
   id: string;
@@ -89,6 +91,7 @@ export function milestoneHolds(state: GameState, test: MilestoneTest, ctx?: Mile
     case 'treaty': return underTreaty(state, test.a, test.b);
     case 'exists': return owns(state, test.country);
     case 'gone': return !owns(state, test.country);
+    case 'ideology': return test.ideologies.includes(state.politics[test.country]?.ideology ?? '');
   }
 }
 

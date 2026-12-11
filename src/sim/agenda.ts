@@ -33,6 +33,8 @@ export const MODIFIERS = [
   /** Strength of the country's formations when attacking and defending. */
   'attackMilli',
   'defenceMilli',
+  /** Moves the country's surrender line: 100 means it gives up only once 10 points more of its worth is lost. */
+  'surrenderLineMilli',
 ] as const;
 export type Modifier = (typeof MODIFIERS)[number];
 /** The most (or least) the Conditions of one country may add up to for one modifier that is a share: 50%. */

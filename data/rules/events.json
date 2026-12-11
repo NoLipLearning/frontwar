@@ -1,5 +1,5 @@
 {
-  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost 25 to 75 Mandate (in thousandths) and can be taken again after 90 to 365 days (cooldownDays; 0 means once). Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940).",
+  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost 25 to 75 Mandate (in thousandths) and can be taken again after 90 to 365 days (cooldownDays; 0 means once). Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940). 'peace' ends the fighting between two countries (a separate peace, or the end of the war when both lead their sides). 'joinWarsOf' puts a country into another's wars on its side (the Communists joining China against Japan in 1937).",
   "answerDays": 30,
   "events": [
     {
@@ -34,6 +34,32 @@
       "historical": 0
     },
     {
+      "id": "xian_incident",
+      "country": "CHN",
+      "date": "1936-12-12",
+      "exists": [
+        "XCC"
+      ],
+      "options": [
+        {
+          "id": "united_front",
+          "effects": []
+        },
+        {
+          "id": "fight_on",
+          "effects": [
+            {
+              "type": "war",
+              "a": "@",
+              "b": "XCC",
+              "limited": true
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "china_incident",
       "country": "CHN",
       "date": "1937-07-07",
@@ -57,6 +83,16 @@
               "type": "war",
               "attacker": "JPN",
               "target": "@"
+            },
+            {
+              "type": "condition",
+              "condition": "chn_space_for_time",
+              "days": 0
+            },
+            {
+              "type": "joinWarsOf",
+              "country": "XCC",
+              "of": "@"
             }
           ]
         },

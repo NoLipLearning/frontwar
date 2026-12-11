@@ -1163,9 +1163,12 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
       continue;
     }
     if (fleet.sea === 0) {
-      // A fleet in being: it stays in port while the enemy holds its home waters in strength.
+      // A fleet in being: it stays in port while the enemy holds its home waters in strength, or
+      // could be there by tomorrow from the next zones (a fleet that puts out under the enemy's guns is lost).
       const home = land.seaOf[fleet.base]!;
-      if ((hostile.get(home) ?? 0) * MILLI > ((friendly.get(home) ?? 0) + attack) * runOdds) continue;
+      let near = hostile.get(home) ?? 0;
+      for (const n of land.seaNeighbours[home] ?? []) near += hostile.get(n) ?? 0;
+      if (near * MILLI > ((friendly.get(home) ?? 0) + attack) * runOdds) continue;
       commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path: [] });
       continue;
     }
@@ -1183,7 +1186,12 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
           seen.add(n);
           next.push(n);
           const there = hostile.get(n) ?? 0;
-          if (target === 0 && there > 0 && there < attack + (friendly.get(n) ?? 0)) target = n;
+          if (target === 0 && there > 0 && there < attack + (friendly.get(n) ?? 0)) {
+            // Not a small enemy with a stronger one a zone away: that is how fleets were drawn under the guns.
+            let near = there;
+            for (const m of land.seaNeighbours[n] ?? []) near += hostile.get(m) ?? 0;
+            if (near * MILLI <= (attack + (friendly.get(n) ?? 0)) * runOdds) target = n;
+          }
         }
       }
       frontier = next;

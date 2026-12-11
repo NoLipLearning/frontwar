@@ -59,6 +59,12 @@ export interface NavyRules {
     luckMilli?: number;
     /** Share of the enemy's hits that land on a side whose fleets in the zone are all making for port, in thousandths. Absent: all of them. */
     breakOffMilli?: number;
+    /**
+     * Contact: hostile fleets in one zone only fight on a day they find each other, with this chance
+     * in thousandths; huntingMilli when a fleet in the zone is on patrol or a strike-force mission; at most
+     * breakingOffMilli when one side is all making for port. Absent: always.
+     */
+    contact?: { dailyMilli: number; huntingMilli: number; breakingOffMilli?: number };
   };
   /** Level of a naval base by its kind in the historical list. */
   baseLevels: Record<string, number>;
@@ -411,8 +417,11 @@ export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[]
   return battles;
 }
 
+/** What sank a ship, for the ledger only (`ships.sunkBy.`). */
+export type SinkCause = 'battle' | 'air' | 'port' | 'mines';
+
 /** Deals damage to a fleet, sinking ships in the rules' target order (or `order`). Returns the damage left over once the fleet is gone. */
-export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, order: ReadonlyArray<ShipClassId> = rules.battle.targetOrder): number {
+export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, order: ReadonlyArray<ShipClassId> = rules.battle.targetOrder, cause: SinkCause = 'battle'): number {
   fleet.damage += hits;
   for (const kind of order) {
     const hull = rules.classes[kind]?.hull ?? 0;
@@ -420,6 +429,7 @@ export function damageFleet(rules: NavyRules, fleet: FleetState, hits: number, o
       fleet.damage -= hull;
       fleet.ships[kind]! -= 1;
       tally(`ships.sunk.${kind}`, fleet.owner, 1);
+      tally(`ships.sunkBy.${cause}`, fleet.owner, 1);
       if (fleet.ships[kind] === 0) delete fleet.ships[kind];
     }
     // Ships behind the first class still afloat are not reached.
@@ -441,7 +451,15 @@ export function dailySeaBattles(state: GameState, land: LandData): Set<FleetId> 
   if (!rules) return fought;
   const strike = rules.airStrike;
   const perAttack = land.air?.combat.planesLostPer1000Attack ?? 0;
+  const contact = rules.battle.contact;
   for (const battle of currentSeaBattles(state, land)) {
+    // The sea is wide: fleets in one zone fight only on a day they find each other. Fleets out looking find them more often.
+    if (contact) {
+      const hunting = battle.sides.some((side) => side.fleets.some((id) => { const m = state.fleets[id]!.mission; return m === 'patrol' || m === 'strike'; }));
+      let chance = hunting ? contact.huntingMilli : contact.dailyMilli;
+      if (contact.breakingOffMilli !== undefined && battle.sides.some((side) => side.fleets.every((id) => state.fleets[id]!.dockAt !== 0))) chance = Math.min(chance, contact.breakingOffMilli);
+      if (randomInt(state, MILLI) >= chance) continue;
+    }
     // Carrier aircraft lost to the enemy's guns and carrier fighters, before any ship goes down.
     if (strike) for (const side of battle.sides) {
       if (!side.carrierMilli) continue;
