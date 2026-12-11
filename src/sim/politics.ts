@@ -98,6 +98,8 @@ export interface DiplomacyAiRules {
     factionMemberBonusMilli: number;
     /** Added when the country leans to the caller (`leanings`). */
     leaningBonusMilli: number;
+    /** Added when the country guarantees the caller. Absent: nothing. */
+    guarantorBonusMilli?: number;
     /** Strength of the side it would join against the other, in thousandths, below which it stays out. */
     minSideRatioMilli: number;
     /** An attacking side already this many times stronger (army count, thousandths) gets no help. */
