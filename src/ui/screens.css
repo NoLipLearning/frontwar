@@ -256,3 +256,17 @@ button.with-picture .equipment-picture.small { width: 3rem; height: 2rem; margin
 /* War room: sections read as bars, like the other screens. */
 .dock-screen .war-room h3 { margin: 16px 0 6px; padding: 4px 8px; font-size: 0.82rem; color: var(--accent); background: #0e1114; border-left: 3px solid var(--accent); }
 .dock-screen .war-room .alerts li { padding: 4px 10px; background: #1b2129; }
+
+/* Armies: a card per army with its general, then the picked army's general and orders. */
+.dock-screen button.army-row { width: 100%; text-align: left; align-items: center; font: inherit; }
+.dock-screen button.army-row.active { border-color: var(--accent); background: #262d36; }
+.dock-screen button.army-row.fighting { border-left: 4px solid var(--bad); }
+.army-row .portrait.small { width: 3rem; height: 3.75rem; margin: 0; flex: none; }
+.army-row .bar { display: block; height: 5px; margin: 0; }
+.army-row .bar > span { display: block; height: 100%; background: var(--good); }
+.stars { color: var(--accent); letter-spacing: 1px; }
+html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row { border: 1px solid var(--line); border-image: none; background: #1b2129; padding: 8px; }
+html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active { border-color: var(--accent); background: #262d36; }
+html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .dock-screen button.army-row.active { color: var(--text); }
+.dock-screen button.army-row.active strong { color: var(--accent); }
+[data-testid="army-details"] .figure strong { font-size: 1.05rem; white-space: normal; }

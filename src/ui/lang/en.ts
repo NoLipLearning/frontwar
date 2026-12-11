@@ -580,6 +580,7 @@ export const en = {
   'outcome.fallen': '{name} has fallen. Pick another country to play on.',
   'province.occupation': 'Occupation',
   'tab.armies': 'Armies',
+  'ops.orgWhy': 'Organisation of its formations: {n}% on average',
   'ops.intro': 'An army is up to {max} formations under one general. Give it a plan and it carries it out on its own: it spreads along its line, and when you start an offensive it attacks towards the target.',
   'ops.raiseHere': 'New army from formations here ({n})',
   'ops.raiseHereWhy': 'Raise an army from your formations in the selected province.',
