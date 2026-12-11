@@ -36,6 +36,7 @@ export const LEDGER_KEYS: Record<string, string> = {
   'replaced.men': 'Men taken from the manpower pool to rebuild formations',
   'battle.strength': 'Formation strength lost in land battles, in thousandths of a formation',
   'battle.hours': 'Hours formations spent fighting',
+  'attrition.weather': 'Formation strength lost to winter, mud and breakdowns on campaign, in thousandths of a formation',
   'formations.raised': 'Formations put on the map',
   'formations.lost': 'Formations taken off the map (destroyed, disbanded or merged)',
   'provinces.taken': 'Provinces a formation took hold of',

@@ -16,7 +16,7 @@ import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
 import type { LandingRules } from './landings';
 import type { WartimeRules } from './wartime';
-import { gainExperience, type ExperienceRules } from './experience';
+import { gainExperience, type ExperiencePoolRules } from './experience';
 import { deriveFormation, formationRule, type Composition, type DesignRules, type FormationEffect, type ManpowerRules, type PartRule, type TrainingRules } from './formations';
 
 export type FormationId = string;
@@ -219,7 +219,7 @@ export interface LandRules {
   /** Landings from the sea and by parachute. Without them there are none. */
   landings?: LandingRules;
   /** Army, navy and air experience (experience.ts). Without it there is none and designs are free. */
-  experiencePools?: ExperienceRules;
+  experiencePools?: ExperiencePoolRules;
 }
 
 /** One formation on the map. */

@@ -703,6 +703,11 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
       if (state.landings.length === 0) delete state.landings;
     }
     delete army.invasion;
+    // Taken by this army: it takes the fight inland against the country whose coast it landed on.
+    const owner = state.states[land.state[invasion.target]!]?.owner ?? '';
+    if (holder === army.owner && army.plan === 'none' && owner !== '' && atWar(state, army.owner, owner)) {
+      Object.assign(army, { plan: 'front', enemy: owner, sector: [], line: [], target: 0, executing: false });
+    }
     return false;
   }
   // The target and the enemy coast beside it on the same sea, to spread the landing over.

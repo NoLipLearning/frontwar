@@ -31,6 +31,8 @@ const scenario = read('public/scenario/1936.json');
 const land = buildLandData(world, read('data/rules/land.json') as LandRules, { ...read('data/rules/terrain.json'), weather: undefined } as TerrainRules);
 // These tests were written for open ground on the French-German border; woods (tests/cover.test.ts) are covered elsewhere.
 land.terrain = land.terrain.map((t) => (t === 'forest' || t === 'jungle' ? 'plains' : t));
+// The game starts at midnight: night fighting is switched off so these numbers hold at any hour (tests/landwar.test.ts covers it).
+delete land.rules.combat.night;
 // Seasons are switched off here so marches and battles take the same time in every month; tests/terrain.test.ts covers them.
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 
