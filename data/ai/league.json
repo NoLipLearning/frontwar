@@ -1,5 +1,5 @@
 {
- "note": "The test league's yardsticks: what happened in history, to see whether the computer plays the 1930s and early 1940s in a believable way. 'by' is the last day it counts; a milestone with 'never' is one that must NOT happen before that day. Checked once a game month. FrontWar's own list. Run with npm run league.",
+ "note": "The test league's yardsticks: what happened in history, to see whether the computer plays the 1930s and early 1940s in a believable way. 'by' is the last day it counts; a milestone with 'never' is one that must NOT happen before that day. Checked once a game month. FrontWar's own list. Run with npm run league. A milestone with 'from' must not come before that day either: too fast is as wrong as too slow. Tests capitalLost, controls and warOver judge how the fighting goes, not only who declared war on whom.",
  "majors": [
   "DEU",
   "ITA",
@@ -33,6 +33,17 @@
    }
   },
   {
+   "id": "beijing",
+   "text": "Japan takes Beijing and Tianjin (July 1937)",
+   "from": "1937-07-01",
+   "by": "1938-07-01",
+   "test": {
+    "type": "controls",
+    "country": "JPN",
+    "state": "CHN-017"
+   }
+  },
+  {
    "id": "anschluss",
    "text": "Germany takes Austria",
    "by": "1939-01-01",
@@ -40,6 +51,27 @@
     "type": "ownedBy",
     "state": "AUT-001",
     "country": "DEU"
+   }
+  },
+  {
+   "id": "nanking",
+   "text": "Nanking falls (13 December 1937)",
+   "from": "1937-10-01",
+   "by": "1939-01-01",
+   "test": {
+    "type": "capitalLost",
+    "country": "CHN"
+   }
+  },
+  {
+   "id": "no_early_world_war",
+   "text": "No war between Germany and France before 1939",
+   "by": "1939-01-01",
+   "never": true,
+   "test": {
+    "type": "atWar",
+    "a": "DEU",
+    "b": "FRA"
    }
   },
   {
@@ -73,6 +105,27 @@
    }
   },
   {
+   "id": "spain_ends",
+   "text": "The Spanish Civil War ends (it ended 1 April 1939)",
+   "from": "1938-06-01",
+   "by": "1940-01-01",
+   "test": {
+    "type": "warOver",
+    "a": "ESP",
+    "b": "ESP_R"
+   }
+  },
+  {
+   "id": "warsaw",
+   "text": "Warsaw falls (28 September 1939)",
+   "from": "1939-09-01",
+   "by": "1940-01-01",
+   "test": {
+    "type": "capitalLost",
+    "country": "POL"
+   }
+  },
+  {
    "id": "britain_in",
    "text": "Britain at war with Germany",
    "by": "1940-06-01",
@@ -103,9 +156,31 @@
    }
   },
   {
-   "id": "barbarossa",
-   "text": "Germany attacks the Soviet Union",
-   "by": "1942-01-01",
+   "id": "helsinki_holds",
+   "text": "Helsinki falls (Finland held it)",
+   "by": "1941-01-01",
+   "never": true,
+   "test": {
+    "type": "capitalLost",
+    "country": "FIN"
+   }
+  },
+  {
+   "id": "italy_in",
+   "text": "Italy goes to war with Britain (10 June 1940)",
+   "from": "1940-04-01",
+   "by": "1941-01-01",
+   "test": {
+    "type": "atWar",
+    "a": "ITA",
+    "b": "GBR"
+   }
+  },
+  {
+   "id": "no_early_east",
+   "text": "No German-Soviet war before 1941",
+   "by": "1941-01-01",
+   "never": true,
    "test": {
     "type": "atWar",
     "a": "DEU",
@@ -113,24 +188,13 @@
    }
   },
   {
-   "id": "pacific_war",
-   "text": "Japan and the United States at war",
-   "by": "1942-06-01",
+   "id": "paris",
+   "text": "Paris falls (14 June 1940)",
+   "from": "1940-04-01",
+   "by": "1941-04-01",
    "test": {
-    "type": "atWar",
-    "a": "JPN",
-    "b": "USA"
-   }
-  },
-  {
-   "id": "no_early_world_war",
-   "text": "No war between Germany and France before 1939",
-   "by": "1939-01-01",
-   "never": true,
-   "test": {
-    "type": "atWar",
-    "a": "DEU",
-    "b": "FRA"
+    "type": "capitalLost",
+    "country": "FRA"
    }
   },
   {
@@ -145,14 +209,64 @@
    }
   },
   {
-   "id": "no_early_east",
-   "text": "No German-Soviet war before 1941",
-   "by": "1941-01-01",
-   "never": true,
+   "id": "barbarossa",
+   "text": "Germany attacks the Soviet Union",
+   "by": "1942-01-01",
    "test": {
     "type": "atWar",
     "a": "DEU",
     "b": "SUN"
+   }
+  },
+  {
+   "id": "moscow_holds",
+   "text": "Moscow falls (it held in 1941)",
+   "by": "1942-06-01",
+   "never": true,
+   "test": {
+    "type": "capitalLost",
+    "country": "SUN"
+   }
+  },
+  {
+   "id": "pacific_war",
+   "text": "Japan and the United States at war",
+   "by": "1942-06-01",
+   "test": {
+    "type": "atWar",
+    "a": "JPN",
+    "b": "USA"
+   }
+  },
+  {
+   "id": "kyiv",
+   "text": "Germany takes Kyiv (19 September 1941)",
+   "from": "1941-07-01",
+   "by": "1942-07-01",
+   "test": {
+    "type": "controls",
+    "country": "DEU",
+    "state": "SUN-091"
+   }
+  },
+  {
+   "id": "berlin_holds",
+   "text": "Berlin falls (it held until 1945)",
+   "by": "1943-01-01",
+   "never": true,
+   "test": {
+    "type": "capitalLost",
+    "country": "DEU"
+   }
+  },
+  {
+   "id": "london_holds",
+   "text": "London falls (it never did)",
+   "by": "1946-01-01",
+   "never": true,
+   "test": {
+    "type": "capitalLost",
+    "country": "GBR"
    }
   }
  ]
