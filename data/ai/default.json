@@ -1,5 +1,7 @@
 {
  "note": "The computer's standing wishes for every country without a file of its own. FrontWar's own values. Shares are weights. Postures: build (peace), prepare (war is coming), war, defend (losing a war). See src/sim/strategy.ts.",
+ "productionFallbackNote": "A kind of equipment the country cannot build yet (no research) gives its share to the kind named here, so a strategy can ask for medium tanks and build light ones until it has them.",
+ "productionFallback": { "heavy_tank": "medium_tank", "medium_tank": "light_tank" },
  "production": {
   "peace": {
    "infantry_kit": 60,

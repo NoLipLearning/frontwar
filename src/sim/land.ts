@@ -16,7 +16,7 @@ import type { ProvinceId, Terrain, WorldMap } from './world';
 import type { EventsData } from './events';
 import type { LandingRules } from './landings';
 import type { WartimeRules } from './wartime';
-import { deriveFormation, formationRule, type Composition, type DesignRules, type ManpowerRules, type PartRule, type TrainingRules } from './formations';
+import { deriveFormation, formationRule, type Composition, type DesignRules, type FormationEffect, type ManpowerRules, type PartRule, type TrainingRules } from './formations';
 
 export type FormationId = string;
 export type UnitId = string;
@@ -29,8 +29,10 @@ export interface FormationRule {
   speedKmPerDay: number;
   /** Men at full strength. */
   men: number;
-  /** Strength when attacking and when defending. */
+  /** Strength when attacking and when defending. The attack is soft attack: fire against men. */
   attack: number;
+  /** Hard attack: fire against armour. Against an armoured enemy a formation keeps only the share of its strength its hard attack can bring (see `hardAttackMilli`). Absent = 0. */
+  hardAttack?: number;
   defence: number;
   /** How much of the front it takes up. */
   width: number;
@@ -48,6 +50,8 @@ export interface FormationRule {
   supplyMilli: number;
   /** Days a new one spends in training. */
   trainingDays: number;
+  /** What its support companies do beyond their numbers, in thousandths (see `FormationEffect` in formations.ts). */
+  effects?: Partial<Record<FormationEffect, number>>;
 }
 
 export interface ConvoyRules {
@@ -118,6 +122,8 @@ export interface CombatRules {
   armourCutMilli?: number;
   /** Defence added per fort level for the state owner's formations defending there, in thousandths. */
   fortDefencePerLevelMilli?: number;
+  /** Equipment capture: the share of the equipment a side loses in battle that the leading country of the other side takes, in thousandths. Absent: none. */
+  capture?: { shareMilli: number };
   /** Air support for the owner's enemies cut per anti-aircraft level over the state, in thousandths. */
   antiAirPerLevelMilli?: number;
   /** Digging in: a formation that stands still defends better, `dailyMilli` more each day up to `maxMilli`, and starts again when it moves. */
@@ -930,10 +936,12 @@ export interface BattleSide {
   armourMilli: number;
   /** How much the state's anti-aircraft guns cut this side's air support, in thousandths. */
   antiAirMilli: number;
+  /** This side's own anti-aircraft companies, averaged over its engaged formations: they cut the enemy's air support and soften being outflown, in thousandths. */
+  fieldAntiAirMilli: number;
   /** How much this side's strength is cut because the enemy holds the sky over the battle, in thousandths. */
   lowAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; digMilli: number; stackMilli: number; supplyMilli: number; planMilli: number; capMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; digMilli: number; stackMilli: number; supplyMilli: number; planMilli: number; capMilli: number; hardMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -973,9 +981,9 @@ export function stackingMilli(combat: CombatRules, formations: number): number {
 }
 
 function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => GroundStrength, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean, defending = false): BattleSide {
-  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, fortuneMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, lowAirMilli: 0, lines: [] };
+  const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, fortuneMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, fieldAntiAirMilli: 0, lowAirMilli: 0, lines: [] };
   const stackMilli = stackingMilli(land.rules.combat, units.length);
-  let hard = 0, pierce = 0;
+  let hard = 0, pierce = 0, guns = 0;
   let used = 0;
   // Each formation's strength is worked out first: the strongest take the front, and when the front is full the rest wait in reserve and step in, strongest first, as the front's formations break.
   const rated = units.map((unit) => {
@@ -1000,17 +1008,42 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     if (unit.organisationMilli <= 0 || (side.engaged.length > 0 && used + w > width)) { side.reserve.push(unit.id); continue; }
     used += w;
     hard += rule?.hardnessMilli ?? 0;
+    guns += rule?.effects?.antiAir ?? 0;
     // Anti-tank research sharpens the formation's piercing.
     pierce += withBonus(rule?.piercingMilli ?? 0, techBonus(state, unit.owner, 'land.piercing'));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base: r.base, terrainMilli: r.terrainMilli, riverMilli: r.riverMilli, conditionMilli: r.conditionMilli, fortMilli: r.fortMilli, digMilli: r.digMilli, stackMilli, supplyMilli: r.supplyMilli, planMilli: r.planMilli, capMilli: r.capMilli, power: r.power });
+    side.lines.push({ unit: unit.id, base: r.base, terrainMilli: r.terrainMilli, riverMilli: r.riverMilli, conditionMilli: r.conditionMilli, fortMilli: r.fortMilli, digMilli: r.digMilli, stackMilli, supplyMilli: r.supplyMilli, planMilli: r.planMilli, capMilli: r.capMilli, hardMilli: 0, power: r.power });
     side.power += r.power;
   }
   if (side.engaged.length > 0) {
     side.hardnessMilli = Math.floor(hard / side.engaged.length);
     side.piercingMilli = Math.floor(pierce / side.engaged.length);
+    side.fieldAntiAirMilli = Math.min(MILLI, Math.floor(guns / side.engaged.length));
   }
   return side;
+}
+
+/**
+ * Soft and hard attack: the share of its strength, in thousandths, a formation keeps against a
+ * side of the given hardness. Against men (hardness 0) all of it; against armour only what its
+ * hard attack can bring, (1 - h) + h x hardAttack / attack, never more than all of it.
+ */
+export function hardAttackMilli(rule: FormationRule | undefined, enemyHardnessMilli: number): number {
+  if (!rule || enemyHardnessMilli <= 0 || rule.attack <= 0) return MILLI;
+  const h = Math.min(MILLI, enemyHardnessMilli);
+  return Math.max(0, Math.min(MILLI, MILLI - h + Math.floor((h * (rule.hardAttack ?? 0)) / rule.attack)));
+}
+
+/** Weighs each engaged formation of a side against the other side's armour, and totals the side again. */
+function fireAgainstArmour(state: GameState, land: LandData, side: BattleSide, enemyHardnessMilli: number): void {
+  if (enemyHardnessMilli <= 0 || side.lines.length === 0) return;
+  side.power = 0;
+  for (const line of side.lines) {
+    const keep = hardAttackMilli(formationRule(state, land, state.units[line.unit]!.formation), enemyHardnessMilli);
+    line.hardMilli = keep - MILLI;
+    line.power = Math.max(1, Math.floor((line.power * keep) / MILLI));
+    side.power += line.power;
+  }
 }
 
 /** Carrier air groups at sea by sea zone and country, in thousandths of a full one. Built once for a round of battles. */
@@ -1109,6 +1142,10 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       digMilli: u.dugInMilli ?? 0,
     }), planOf(false, terrain), dry, true);
     if (attack.engaged.length === 0) continue;
+    // Soft and hard attack: each side's fire is weighed against how armoured the other is.
+    const attackHard = attack.hardnessMilli, defenceHard = defence.hardnessMilli;
+    fireAgainstArmour(state, land, attack, defenceHard);
+    fireAgainstArmour(state, land, defence, attackHard);
     if (land.air && (Object.keys(state.wings).length > 0 || land.navy?.carrierAir)) {
       flying ??= wingsByTarget(state);
       const overhead = flying.get(land.state[province]!);
@@ -1138,13 +1175,17 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
           side.antiAirMilli = guns;
           side.air.milli = Math.floor((side.air.milli * (MILLI - guns)) / MILLI);
         }
+        // Each side's own anti-aircraft companies cut what the other side's aircraft add.
+        for (const [side, foe] of [[attack, defence], [defence, attack]] as const) {
+          if (foe.fieldAntiAirMilli > 0 && side.air.milli > 0) side.air.milli = Math.floor((side.air.milli * (MILLI - foe.fieldAntiAirMilli)) / MILLI);
+        }
         attack.power = Math.floor((attack.power * (MILLI + attack.air.milli)) / MILLI);
         defence.power = Math.floor((defence.power * (MILLI + defence.air.milli)) / MILLI);
         // A side with hardly any of the sky is bombed and strafed as it fights.
         const low = combat.lowAirShareBelowMilli ?? 0, most = combat.lowAirPowerLossMilli ?? 0;
         if (low > 0 && most > 0) for (const side of [attack, defence]) {
           if (side.air.shareMilli >= low) continue;
-          side.lowAirMilli = Math.floor((most * (low - side.air.shareMilli)) / low);
+          side.lowAirMilli = Math.floor((Math.floor((most * (low - side.air.shareMilli)) / low) * (MILLI - side.fieldAntiAirMilli)) / MILLI);
           side.power = Math.floor((side.power * (MILLI - side.lowAirMilli)) / MILLI);
         }
       }
@@ -1203,14 +1244,16 @@ export function orgLossFor(state: GameState, land: LandData, unit: UnitState, or
 }
 
 /** Takes organisation and some strength off a formation. */
-function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: number): void {
+function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: number): number {
   const orgLossMilli = orgLossFor(state, land, unit, sideLossMilli);
   unit.organisationMilli = Math.max(0, unit.organisationMilli - orgLossMilli);
   const strengthBefore = unit.strengthMilli;
   // Strength goes with organisation: the side that is losing the battle bleeds faster. The share
   // is usually under a thousandth an hour, so the odd part is paid out evenly over the hours
   // (so many thousandths in every thousand hours) rather than rounded away.
-  const owed = orgLossMilli * land.rules.combat.strengthLossShareMilli, odd = owed % MILLI;
+  // A field hospital saves some of the men (and their kit) who would have been lost.
+  const saved = Math.min(900, formationRule(state, land, unit.formation)?.effects?.casualtyCut ?? 0);
+  const owed = Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli * (MILLI - saved)) / MILLI), odd = owed % MILLI;
   const strengthLoss = Math.floor(owed / MILLI) + Math.floor(((state.hour + 1) * odd) / MILLI) - Math.floor((state.hour * odd) / MILLI);
   unit.strengthMilli = Math.max(1, unit.strengthMilli - strengthLoss);
   tally('battle.strength', unit.owner, strengthBefore - unit.strengthMilli);
@@ -1218,6 +1261,46 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
   unit.lastCombatHour = state.hour;
   const experience = land.rules.combat.experience;
   if (experience) unit.experienceMilli = Math.min(MILLI, (unit.experienceMilli ?? 0) + experience.gainHourlyMilli);
+  return strengthBefore - unit.strengthMilli;
+}
+
+/** The share of a beaten enemy's lost equipment a side takes: the rule's share plus its maintenance companies, averaged over its engaged formations. In thousandths. */
+function captureShareMilli(state: GameState, land: LandData, side: BattleSide): number {
+  const base = land.rules.combat.capture?.shareMilli ?? 0;
+  if (base <= 0 || side.engaged.length === 0) return 0;
+  let extra = 0;
+  for (const id of side.engaged) extra += formationRule(state, land, state.units[id]!.formation)?.effects?.capture ?? 0;
+  return Math.min(MILLI, base + Math.floor(extra / side.engaged.length));
+}
+
+/** Equipment taken, in thousandths of an item, by country and kind; paid out whole by `payCaptures`. */
+type Captures = Record<CountryId, Record<string, number>>;
+
+/** Adds what a formation losing `lostMilli` of its strength leaves to a capturer. */
+function noteCapture(state: GameState, land: LandData, into: Captures, capturer: CountryId | undefined, unit: UnitState, lostMilli: number, shareMilli: number): void {
+  if (!capturer || lostMilli <= 0 || shareMilli <= 0) return;
+  const rule = formationRule(state, land, unit.formation);
+  if (!rule) return;
+  const mine = (into[capturer] ??= {});
+  for (const kind of Object.keys(rule.equipment).sort()) {
+    const n = Math.floor((rule.equipment[kind]! * lostMilli * shareMilli) / MILLI);
+    if (n > 0) mine[kind] = (mine[kind] ?? 0) + n;
+  }
+}
+
+/** Puts captured equipment in the capturers' stores. A part of an item is paid out evenly over the hours, like strength loss. */
+function payCaptures(state: GameState, into: Captures): void {
+  for (const country of Object.keys(into).sort()) {
+    const own = state.countries[country];
+    if (!own) continue;
+    for (const kind of Object.keys(into[country]!).sort()) {
+      const milli = into[country]![kind]!, odd = milli % MILLI;
+      const n = Math.floor(milli / MILLI) + Math.floor(((state.hour + 1) * odd) / MILLI) - Math.floor((state.hour * odd) / MILLI);
+      if (n <= 0) continue;
+      own.stockpile[kind] = (own.stockpile[kind] ?? 0) + n;
+      tally(`captured.${kind}`, country, n);
+    }
+  }
 }
 
 /** One hour of fighting. Losses are worked out for every battle first and then applied, so the order of battles never matters. */
@@ -1246,11 +1329,22 @@ export function hourlyCombat(state: GameState, land: LandData): void {
     }
     state.fortunes = kept;
   } else if (state.fortunes) delete state.fortunes;
+  const captures: Captures = {};
+  const leader = (side: BattleSide) => (side.engaged.length > 0 ? state.units[side.engaged[0]!]?.owner : undefined);
   for (const battle of battles) {
     const attackLoss = roll(battle.attackers.orgLossMilli), defenceLoss = roll(battle.defenders.orgLossMilli);
-    for (const id of battle.attackers.engaged) hit(state, land, state.units[id]!, attackLoss);
-    for (const id of battle.defenders.engaged) hit(state, land, state.units[id]!, defenceLoss);
+    // Equipment the beaten lose can be taken by the side they fight.
+    const toDefenders = captureShareMilli(state, land, battle.defenders), toAttackers = captureShareMilli(state, land, battle.attackers);
+    for (const id of battle.attackers.engaged) {
+      const unit = state.units[id]!;
+      noteCapture(state, land, captures, leader(battle.defenders), unit, hit(state, land, unit, attackLoss), toDefenders);
+    }
+    for (const id of battle.defenders.engaged) {
+      const unit = state.units[id]!;
+      noteCapture(state, land, captures, leader(battle.attackers), unit, hit(state, land, unit, defenceLoss), toAttackers);
+    }
   }
+  payCaptures(state, captures);
   // Generals learn from the hour's fighting.
   const ops = land.rules.operations;
   if (ops && (ops.skillHours || ops.traits) && Object.keys(state.armies).length > 0) {
@@ -1294,8 +1388,14 @@ export function hourlyCombat(state: GameState, land: LandData): void {
         if (battle.attackers.engaged.some((a) => state.units[a]?.province === next)) continue;
         if (refuge === 0 || next < refuge) refuge = next;
       }
-      if (refuge === 0) removeUnit(state, id);
-      else {
+      if (refuge === 0) {
+        // A formation that surrenders leaves its equipment behind.
+        const left: Captures = {};
+        noteCapture(state, land, left, leader(battle.attackers), unit, unit.strengthMilli, captureShareMilli(state, land, battle.attackers));
+        for (const c in left) for (const kind in left[c]) left[c]![kind] = Math.floor(left[c]![kind]! / MILLI) * MILLI;
+        payCaptures(state, left);
+        removeUnit(state, id);
+      } else {
         unit.province = refuge;
         delete unit.dugInMilli;
         unit.path = [];
@@ -1348,17 +1448,19 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const rested = unit.lastCombatHour <= state.hour - 24;
     // A formation that stands still digs in; one on the march starts again.
     const dig = combat.digIn;
+    // Signals companies dig in and recover faster; maintenance companies keep more of a formation going when supply runs short.
+    const companies = formationRule(state, land, unit.formation)?.effects;
     if (dig) {
       if (unit.path.length > 0) delete unit.dugInMilli;
-      else if ((unit.dugInMilli ?? 0) < dig.maxMilli) unit.dugInMilli = Math.min(dig.maxMilli, (unit.dugInMilli ?? 0) + dig.dailyMilli);
+      else if ((unit.dugInMilli ?? 0) < dig.maxMilli) unit.dugInMilli = Math.min(dig.maxMilli, (unit.dugInMilli ?? 0) + withBonus(dig.dailyMilli, companies?.digIn ?? 0));
     }
     if (rested && unit.organisationMilli < MILLI) {
-      const recovery = withBonus(combat.orgRecoveryDailyMilli, techBonus(state, unit.owner, 'land.orgRecovery'));
+      const recovery = withBonus(combat.orgRecoveryDailyMilli, techBonus(state, unit.owner, 'land.orgRecovery') + (companies?.orgRecovery ?? 0));
       unit.organisationMilli = Math.min(MILLI, unit.organisationMilli + Math.floor((recovery * supply) / MILLI));
     }
     // Short supply wastes a formation away, but only in a country at war: at peace an army
     // crowded onto one border waits in its camps and is fed, however slowly.
-    if (supply < rules.lowSupplyMilli && (fighting ??= countriesAtWar(state)).has(unit.owner)) unit.strengthMilli = Math.max(Math.min(unit.strengthMilli, rules.attritionFloorMilli ?? 1), 1, unit.strengthMilli - rules.attritionDailyMilli);
+    if (supply < rules.lowSupplyMilli && (fighting ??= countriesAtWar(state)).has(unit.owner)) unit.strengthMilli = Math.max(Math.min(unit.strengthMilli, rules.attritionFloorMilli ?? 1), 1, unit.strengthMilli - withBonus(rules.attritionDailyMilli, -Math.min(900, companies?.attritionCut ?? 0)));
     else if (rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
   }
   if (!rebuilding) return;

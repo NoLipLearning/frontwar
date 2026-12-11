@@ -341,6 +341,8 @@ describe('saves', () => {
     expect(loaded.states['AUT-001']!.core).toBe('AUT');
     // Manpower in an old save is a guess from the size of the army; everything else must match.
     for (const id of Object.keys(loaded.countries)) Object.assign(loaded.countries[id]!, { manpower: state.countries[id]!.manpower, recruitable: state.countries[id]!.recruitable });
+    // Countries that fielded medium tanks in 1936 are given the first medium tank by the version 22 step.
+    for (const id of Object.keys(loaded.countries)) loaded.countries[id]!.research.done = state.countries[id]!.research.done;
     // An old save has no census either: its states come back empty. Nor does it know whose a state
     // rightly is where that is not its owner (Manchuria in 1936): it takes the owner.
     for (const id of Object.keys(loaded.states)) Object.assign(loaded.states[id]!, { core: state.states[id]!.core, population: state.states[id]!.population, births: state.states[id]!.births, deaths: state.states[id]!.deaths });

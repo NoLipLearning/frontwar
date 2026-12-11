@@ -85,6 +85,14 @@
     "light_tank": {
       "costMilli": 9000
     },
+    "medium_tank": {
+      "costMilli": 14000,
+      "requires": "medium_tank_1"
+    },
+    "heavy_tank": {
+      "costMilli": 24000,
+      "requires": "heavy_tank_1"
+    },
     "fighter": {
       "costMilli": 20000
     },

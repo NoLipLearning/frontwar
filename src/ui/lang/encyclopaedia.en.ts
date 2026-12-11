@@ -78,7 +78,12 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   combat: {
     title: 'Battles',
     body: 'A battle starts when a formation moves into a province held by an enemy. Each side fights with as many formations as the ground has width for; the rest wait in reserve. Terrain, rivers, weather, forts, supply, planning, air support and broken codes all change the outcome.\n\nA side loses organisation every hour. Defenders with none left fall back; attackers with none left stop.',
-    see: ['terrain', 'weather', 'supply', 'air'],
+    see: ['terrain', 'weather', 'supply', 'air', 'armour'],
+  },
+  armour: {
+    title: 'Tanks, soft and hard attack',
+    body: 'Every battalion has a soft attack, its fire against men, and a hard attack, its fire against armour. How armoured a formation is (its hardness) decides which one counts: against infantry soft attack does the work, against tanks only hard attack bites. Infantry with no anti-tank guns fights an armoured division with about a fifth less strength, and armour it cannot pierce also cuts the tanks\' losses.\n\nLight tanks are fast and cheap but have little hard attack. Medium tanks hit men and armour alike. Heavy tanks are slow and costly but the hardest of all. Tank destroyers are all hard attack; self-propelled guns are artillery that keeps up with the tanks. Medium and heavy tanks, tank destroyers and self-propelled guns each need their research first.\n\nA city is hard to take with infantry alone: the streets are narrow and favour the defender. Tanks suffer less there than foot soldiers, so a city falls to a strong attack with armour, best from two sides at once.\n\nSupport companies add more: anti-air guns cut the enemy\'s air support, signals dig in and recover faster, maintenance takes more of a beaten enemy\'s equipment, and a field hospital saves men. Whichever side wins a fight takes a share of the equipment the loser leaves behind.',
+    see: ['formations', 'combat', 'research'],
   },
   terrain: {
     title: 'Terrain and rivers',
