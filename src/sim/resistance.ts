@@ -1,6 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
 import type { Command } from './commands';
-import { atWar, unitCount, type LandData } from './land';
+import { atWar, type LandData } from './land';
 import { armyOfUnits } from './operations';
 import {
   MAX_SABOTAGES,
@@ -261,9 +261,9 @@ export function planVolunteerOrders(state: GameState, land: LandData, politics: 
     for (const id in state.units) if (state.units[id]!.volunteerOf === country) hosts.add(state.units[id]!.owner);
     return [...hosts].sort().map((target) => ({ type: 'volunteers.recall' as const, country, target }));
   }
-  const { abroad, limit } = volunteerLimits(state, land, country);
+  const { abroad, limit, own } = volunteerLimits(state, land, country);
   const room = limit - abroad;
-  if (room <= 0 || unitCount(state, country) < ai.minFormations) return [];
+  if (room <= 0 || own < ai.minFormations) return [];
   let best: CountryId = '', bestScore = ai.minScoreMilli - 1;
   const sides = new Set<CountryId>();
   for (const war of state.wars) for (const side of war.split('|')) sides.add(side);

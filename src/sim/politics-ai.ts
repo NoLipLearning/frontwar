@@ -45,7 +45,7 @@ function leansTo(ai: DiplomacyAiRules, country: CountryId, other: CountryId): bo
 
 /** Someone is preparing war on the country, or already has a war goal on it. */
 export function isThreatened(state: GameState, country: CountryId): boolean {
-  for (const id of sortedIds(state.politics)) {
+  for (const id in state.politics) {
     if (id === country) continue;
     if (hasWarGoal(state, id, country) || isJustifying(state, id, country)) return true;
   }
@@ -158,7 +158,7 @@ export function planOfferAnswers(state: GameState, rules: PoliticsRules, country
 }
 
 /** The computer's monthly look at its government and the world. */
-export function planPoliticsOrders(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
+export function planPoliticsOrders(state: GameState, rules: PoliticsRules, country: CountryId, workshopsNow?: () => Record<CountryId, number>): Command[] {
   const ai = rules.ai;
   const p = state.politics[country];
   const c = state.countries[country];
@@ -214,8 +214,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   }
 
   if (overlordOf(state, country)) return out;
-  const workshops = workshopTotals(state);
-  const mySize = workshops[country] ?? 0;
+  // Worked out only if something below needs it (nothing here changes the state).
+  let totals: Record<CountryId, number> | undefined;
+  const works = () => (totals ??= workshopsNow ? workshopsNow() : workshopTotals(state));
 
   // Arms for a country of the same ideology that was attacked, while this one is still at peace.
   const lend = rules.lendLease?.ai;
@@ -228,7 +229,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       const victim = starter === a ? b : a;
       if (victim === country || state.politics[victim]?.ideology !== p.ideology || state.politics[starter]?.ideology === p.ideology) continue;
       if (!state.countries[victim] || state.countries[victim]!.overlord !== '') continue;
-      if (friend === '' || (workshops[victim] ?? 0) > (workshops[friend] ?? 0) || ((workshops[victim] ?? 0) === (workshops[friend] ?? 0) && victim < friend)) friend = victim;
+      if (friend === '' || (works()[victim] ?? 0) > (works()[friend] ?? 0) || ((works()[victim] ?? 0) === (works()[friend] ?? 0) && victim < friend)) friend = victim;
     }
     if (friend !== '') {
       let kinds = 0;
@@ -252,7 +253,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     }
     const notBefore = ai.factionNotBefore[country];
     const leaderOfMine = (ai.leanings[country] ?? []).some((l) => factionOf(state, l)?.leader === l);
-    if (!asked && !leaderOfMine && !isolated(state, ai, country) && mySize >= ai.factionMinWorkshops && alarm >= ai.factionMinAlarmMilli && (!notBefore || day >= dayFromText(notBefore))) {
+    if (!asked && !leaderOfMine && !isolated(state, ai, country) && (works()[country] ?? 0) >= ai.factionMinWorkshops && alarm >= ai.factionMinAlarmMilli && (!notBefore || day >= dayFromText(notBefore))) {
       const name = (ai.factionNames[country] ?? ai.factionNames.default ?? 'Alliance of {leader}').replace('{leader}', c.name);
       const cmd: PoliticsCommand = { type: 'diplomacy.createFaction', country, name };
       if (mandate >= rules.faction.createCostMilli + reserve && valid(state, rules, cmd)) {
@@ -263,7 +264,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   }
 
   // 4. Guarantees: a large democracy shields countries that someone else is preparing to attack.
-  if (p.ideology === 'democratic' && !isolated(state, ai, country) && mySize >= ai.guaranteeMinWorkshops && alarm >= ai.guaranteeMinAlarmMilli) {
+  if (p.ideology === 'democratic' && !isolated(state, ai, country) && (works()[country] ?? 0) >= ai.guaranteeMinWorkshops && alarm >= ai.guaranteeMinAlarmMilli) {
     let given = 0;
     for (const aggressor of sortedIds(state.politics)) {
       const ap = state.politics[aggressor]!;
@@ -287,7 +288,8 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   }
 
   // 5. Ambitions: prepare a war goal, then use it when strong enough.
-  const armies = armySizes(state);
+  let sizes: Record<CountryId, number> | undefined;
+  const armyOf = (id: CountryId) => (sizes ??= armySizes(state))[id] ?? 0;
   for (const amb of ai.ambitions) {
     if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
     if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
@@ -302,9 +304,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       // The computer weighs its side against the target and the target's own faction. It gambles that
       // pacts and guarantees will not all be honoured with full force, as the aggressors of the 1930s did.
       const sides = warSides(state, country, target);
-      const ours = sides.attackers.reduce((n, x) => n + (armies[x] ?? 0), 0);
+      const ours = sides.attackers.reduce((n, x) => n + armyOf(x), 0);
       const core = new Set([target, ...(factionOf(state, target)?.members ?? [])]);
-      const theirs = sides.defenders.filter((x) => core.has(x) || overlordOf(state, x) === target).reduce((n, x) => n + (armies[x] ?? 0), 0);
+      const theirs = sides.defenders.filter((x) => core.has(x) || overlordOf(state, x) === target).reduce((n, x) => n + armyOf(x), 0);
       const ratio = amb.minRatioMilli ?? ai.strengthRatioMilli;
       // A treaty in the way is broken in public first; war follows at the next look.
       if (ours * 1000 >= theirs * ratio && underTreaty(state, country, target) && rules.treaty) {

@@ -55,6 +55,25 @@ export interface AiRound {
   wings?: Map<string, WingState[]>;
 }
 
+/** The IDs of a record's entries that pass `keep`, in ID order: sorts only the ones kept. */
+function idsWhere<T>(record: Record<string, T>, keep: (value: T, id: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const id in record) if (keep(record[id]!, id)) out.push(id);
+  return out.sort();
+}
+
+/** The countries at war with `country` (that still exist), in ID order, read off the list of wars. */
+function warEnemies(state: GameState, country: CountryId): CountryId[] {
+  const out: CountryId[] = [];
+  for (const key of state.wars) {
+    const bar = key.indexOf('|');
+    const a = key.slice(0, bar), b = key.slice(bar + 1);
+    const other = a === country ? b : b === country ? a : undefined;
+    if (other !== undefined && other !== country && state.countries[other]) out.push(other);
+  }
+  return out.sort();
+}
+
 const NO_ENEMIES: ReadonlySet<CountryId> = new Set();
 
 export function aiRound(state: GameState, land: LandData): AiRound {
@@ -269,13 +288,24 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
   const foes = enemiesOf(round, country);
   if (foes.size === 0) return none;
   const held = round.held;
-  const foesAt = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).filter((id) => foes.has(state.units[id]?.owner ?? '')).length;
+  const foesAt = (p: ProvinceId) => {
+    const here = round.unitsAt.get(p);
+    if (here === undefined) return 0;
+    let n = 0;
+    for (let i = 0; i < here.length; i++) if (foes.has(state.units[here[i]!]?.owner ?? '')) n++;
+    return n;
+  };
   // Enemy ground or enemy formations inside its own states, in patches of touching provinces. A
   // patch with only a few enemy formations in it is a raid (or ground left empty) to clear; a larger
   // one is an invasion, which the armies' fronts deal with.
-  const isTarget = (p: ProvinceId) => foes.has(held[p]!) || foesAt(p) > 0;
+  const isTarget = (p: ProvinceId) => {
+    const h = held[p]!;
+    // Most of its own ground is its own: no need to look the holder up among the enemies.
+    return (h !== country && foes.has(h)) || foesAt(p) > 0;
+  };
   const statesOwned: string[] = [];
-  for (const id of sortedIds(state.states)) if (state.states[id]!.owner === country) statesOwned.push(id);
+  for (const id in state.states) if (state.states[id]!.owner === country) statesOwned.push(id);
+  statesOwned.sort();
   const home = new Set(statesOwned);
   const seenPatch = new Set<ProvinceId>();
   const targets: ProvinceId[] = [];
@@ -295,7 +325,7 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
   const raided = new Set<ProvinceId>();
   for (const id of statesOwned) {
     for (const start of land.provincesOfState[id] ?? []) {
-      if (seenPatch.has(start) || !isTarget(start)) continue;
+      if (!isTarget(start) || seenPatch.has(start)) continue;
       const patch: ProvinceId[] = [start];
       seenPatch.add(start);
       let raiders = 0;
@@ -620,13 +650,13 @@ function withoutRefused(state: GameState, rules: EconomyRules, commands: Command
 export function planAtomicOrders(state: GameState, land: LandData, country: CountryId): Command[] {
   const atomic = land.air?.atomic;
   if (!atomic || (state.countries[country]?.stockpile[atomic.equipment] ?? 0) < 1) return [];
-  const enemies = sortedIds(state.countries).filter((other) => other !== country && atWar(state, country, other));
+  const enemies = warEnemies(state, country);
   if (enemies.length === 0) return [];
   const targets = sortedIds(state.states)
     .map((id) => state.states[id]!)
     .filter((s) => enemies.includes(s.owner) && s.workshops + s.arsenals > 0)
     .sort((a, b) => b.workshops + 2 * b.arsenals - (a.workshops + 2 * a.arsenals) || (a.id < b.id ? -1 : 1));
-  const carriers = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country && atomic.carriers.includes(w.type) && w.planes >= atomic.minPlanes);
+  const carriers = idsWhere(state.wings, (w) => w.owner === country && atomic.carriers.includes(w.type) && w.planes >= atomic.minPlanes).map((id) => state.wings[id]!);
   for (const target of targets) {
     for (const wing of carriers) {
       if (checkAtomicStrike(state, land, country, wing.id, target.id) === '') return [{ type: 'wing.atomicStrike', country, wing: wing.id, target: target.id }];
@@ -663,7 +693,7 @@ export function planMissileOrders(state: GameState, land: LandData, country: Cou
 export function musterPoint(state: GameState, land: LandData, country: CountryId): ProvinceId {
   const own = state.countries[country];
   if (!own || own.capital === 0) return 0;
-  const enemies = sortedIds(state.countries).filter((c) => atWar(state, country, c));
+  const enemies = warEnemies(state, country);
   const rival = state.strategy?.[country]?.rival ?? '';
   const foe = rival !== '' && (enemies.length === 0 || enemies.includes(rival)) ? rival : enemies[0];
   if (!foe || !state.countries[foe]) return own.capital;
@@ -707,25 +737,42 @@ const TRAINING_AT_WAR = 2;
  * a quiet world does not fill up with formations on the way to 2100.
  */
 export function planTrainingOrders(state: GameState, land: LandData, country: CountryId, round: TrainingRound = {}): Command[] {
-  return [...planDesignOrders(state, land, country, round.designs), ...trainingOrders(state, land, country, round)];
+  // The country's own designs are looked up by name several times: list them once.
+  const named = round.designs && round.designs.length > 0 ? ownDesignIndex(state, country) : undefined;
+  return [...planDesignOrders(state, land, country, round.designs, named), ...trainingOrders(state, land, country, round, named)];
 }
 
 interface TrainingRound { factories?: number; army?: number; habits?: Habits; designs?: AiDesign[] }
 
-/** The country's own design of that name, if it has one. */
-function ownDesignNamed(state: GameState, country: CountryId, name: string): string | undefined {
-  for (const id of sortedIds(state.templates)) {
+/** The country's own designs by name: the first in ID order where two share a name. */
+function ownDesignIndex(state: GameState, country: CountryId): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const id in state.templates) {
     const t = state.templates[id]!;
-    if (t.owner === country && t.name === name) return id;
+    if (t.owner !== country) continue;
+    const known = index.get(t.name);
+    if (known === undefined || id < known) index.set(t.name, id);
   }
-  return undefined;
+  return index;
+}
+
+/** The country's own design of that name, if it has one. */
+function ownDesignNamed(state: GameState, country: CountryId, name: string, named?: ReadonlyMap<string, string>): string | undefined {
+  if (named) return named.get(name);
+  // The first in ID order: no need to sort them all to find it.
+  let first: string | undefined;
+  for (const id in state.templates) {
+    const t = state.templates[id]!;
+    if (t.owner === country && t.name === name && (first === undefined || id < first)) first = id;
+  }
+  return first;
 }
 
 /** The designs of its strategy file the computer can now draw up and has not yet: drawn up once, then trained from the next month. */
-export function planDesignOrders(state: GameState, land: LandData, country: CountryId, designs: AiDesign[] | undefined): Command[] {
+export function planDesignOrders(state: GameState, land: LandData, country: CountryId, designs: AiDesign[] | undefined, named?: ReadonlyMap<string, string>): Command[] {
   const orders: Command[] = [];
   for (const d of designs ?? []) {
-    if (ownDesignNamed(state, country, d.name) !== undefined || lackingTechnology(state, land, country, d)) continue;
+    if (ownDesignNamed(state, country, d.name, named) !== undefined || lackingTechnology(state, land, country, d)) continue;
     const done = state.countries[country]?.research.done ?? [];
     if ((d.needs ?? []).some((tech) => !done.includes(tech))) continue;
     orders.push({ type: 'template.create', country, name: d.name, battalions: { ...d.battalions }, support: { ...d.support } });
@@ -734,21 +781,21 @@ export function planDesignOrders(state: GameState, land: LandData, country: Coun
 }
 
 /** The design the computer trains in place of a standard one: its own, once drawn up and trainable; else the standard one. */
-export function designFor(state: GameState, land: LandData, country: CountryId, standard: string, designs: AiDesign[] | undefined): string {
+export function designFor(state: GameState, land: LandData, country: CountryId, standard: string, designs: AiDesign[] | undefined, named?: ReadonlyMap<string, string>): string {
   for (const d of designs ?? []) {
     if (d.replaces !== standard) continue;
-    const id = ownDesignNamed(state, country, d.name);
+    const id = ownDesignNamed(state, country, d.name, named);
     if (id !== undefined && !missingTechnology(state, land, country, id)) return id;
   }
   return standard;
 }
 
-function trainingOrders(state: GameState, land: LandData, country: CountryId, round: TrainingRound): Command[] {
+function trainingOrders(state: GameState, land: LandData, country: CountryId, round: TrainingRound, named?: ReadonlyMap<string, string>): Command[] {
   const own = state.countries[country];
   if (!own || own.capital === 0) return [];
   const ai = land.rules.training.ai;
   const war = state.wars.some((w) => w.split('|').includes(country));
-  const infantry = designFor(state, land, country, 'infantry', round.designs);
+  const infantry = designFor(state, land, country, 'infantry', round.designs, named);
   const rule = formationRule(state, land, infantry);
   if (!rule) return [];
   if (!ai) {
@@ -794,7 +841,7 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
   const spoken: Record<string, number> = { ...waiting };
   let mobileRoom = Math.min(slots, room);
   for (const standard of ai.mobileDesigns ?? []) {
-    const id = designFor(state, land, country, standard, round.designs);
+    const id = designFor(state, land, country, standard, round.designs, named);
     const design = formationRule(state, land, id);
     if (!design || mobileRoom < 1 || missingTechnology(state, land, country, id)) continue;
     let n = Math.min(mobileRoom, ai.mobilePerMonth ?? 1, Math.floor(men / Math.max(1, design.men)));
@@ -828,7 +875,7 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
   const marineShare = (count - anti) * (round.habits?.marineShareMilli ?? 0);
   const marines = land.rules.standardFormations['marines'] ? Math.floor(marineShare / MILLI) + (aiLuck(state, country, 'marines', MILLI) < marineShare % MILLI ? 1 : 0) : 0;
   const orders: Command[] = mobile;
-  if (anti > 0) orders.push({ type: 'training.add', country, template: designFor(state, land, country, 'infantry_at', round.designs), province: where, count: anti });
+  if (anti > 0) orders.push({ type: 'training.add', country, template: designFor(state, land, country, 'infantry_at', round.designs, named), province: where, count: anti });
   if (marines > 0) orders.push({ type: 'training.add', country, template: 'marines', province: where, count: marines });
   if (count - anti - marines > 0) orders.push({ type: 'training.add', country, template: infantry, province: where, count: count - anti - marines });
   return orders;
@@ -840,18 +887,23 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
  * nobody threatens it.
  */
 export function threatAtPeace(state: GameState, country: CountryId, habits: Habits): number {
+  const threats = threatsTo(state, country);
+  if (threats.length === 0) return 0;
+  // Only the formations of those who threaten it are counted.
   const counts = new Map<CountryId, number>();
+  for (const id of threats) counts.set(id, 0);
   for (const id in state.units) {
     const owner = state.units[id]!.owner;
-    counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    const n = counts.get(owner);
+    if (n !== undefined) counts.set(owner, n + 1);
   }
   const rival = state.strategy?.[country]?.rival ?? '';
   let threat = 0;
-  for (const id of threatsTo(state, country)) {
+  for (const id of threats) {
     const p = state.politics[id];
     const goal = p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country);
     const share = goal ? habits.threatShareMilli : id === rival ? Math.floor(habits.threatShareMilli / 2) : 0;
-    threat += Math.floor(((counts.get(id) ?? 0) * share) / MILLI);
+    threat += Math.floor((counts.get(id)! * share) / MILLI);
   }
   return threat;
 }
@@ -891,7 +943,7 @@ function guardedPortsNow(state: GameState, land: LandData, country: CountryId, f
   const ai = land.rules.landings?.ai;
   if (!ai) return [];
   // Sea zones an enemy fleet is in or next to: a port on one of them could see a landing.
-  const foes = round ? enemiesOf(round, country) : new Set(sortedIds(state.countries).filter((c) => atWar(state, country, c)));
+  const foes = round ? enemiesOf(round, country) : new Set(warEnemies(state, country));
   const danger = new Set<number>();
   if (foes.size > 0) {
     for (const id of sortedIds(state.fleets)) {
@@ -1122,9 +1174,9 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
   const rules = land.navy;
   if (!rules) return [];
   const commands: Command[] = [];
-  const mine = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === country);
+  const mine = idsWhere(state.fleets, (f) => f.owner === country).map((id) => state.fleets[id]!);
   if (mine.length === 0) return [];
-  const enemies = sortedIds(state.countries).filter((other) => other !== country && atWar(state, country, other));
+  const enemies = warEnemies(state, country);
   const goHome = (fleet: FleetState) => {
     if (fleet.dockAt !== fleet.base && state.navalBases[fleet.base] !== undefined && baseHolder(state, land.state, fleet.base) === country) {
       commands.push({ type: 'fleet.rebase', country, fleet: fleet.id, base: fleet.base });
@@ -1144,7 +1196,7 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
   const runOdds = strategy?.habits?.fleetRunOddsMilli ?? 2 * MILLI;
   // Attack strength at sea by zone, mine and the enemy's.
   const friendly = new Map<number, number>(), hostile = new Map<number, number>();
-  for (const id of sortedIds(state.fleets)) {
+  for (const id in state.fleets) {
     const f = state.fleets[id]!;
     if (f.sea === 0) continue;
     if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
@@ -1311,7 +1363,9 @@ function planFleetMissions(state: GameState, land: LandData, country: CountryId,
 export function planAirOrders(state: GameState, land: LandData, country: CountryId, habits?: Habits): Command[] {
   const rules = land.air;
   if (!rules) return [];
-  const mine = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country);
+  const mineIds: string[] = [];
+  for (const id in state.wings) if (state.wings[id]!.owner === country) mineIds.push(id);
+  const mine = mineIds.sort().map((id) => state.wings[id]!);
   const commands: Command[] = [];
   // Aircraft piling up in store make a new wing: at the first airfield with room, one wing a day.
   const stock = state.countries[country]?.stockpile;
@@ -1324,7 +1378,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     }
   }
   if (mine.length === 0) return commands;
-  const enemies = sortedIds(state.countries).filter((other) => atWar(state, country, other));
+  const enemies = warEnemies(state, country);
   if (enemies.length === 0) {
     for (const wing of mine) if (wing.mission !== 'rest') commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
     return commands;
@@ -1365,7 +1419,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     if (ships) return ships;
     ships = { portStrike: [], navalStrike: [] };
     const port = new Map<string, number>(), sea = new Map<number, number>();
-    for (const id of sortedIds(state.fleets)) {
+    for (const id in state.fleets) {
       const f = state.fleets[id]!;
       if (!enemies.includes(f.owner)) continue;
       const size = (f.ships.battleship ?? 0) * 4 + (f.ships.carrier ?? 0) * 4 + (f.ships.heavy_cruiser ?? 0) * 2 + (f.ships.light_cruiser ?? 0) + (f.ships.destroyer ?? 0);
@@ -1387,7 +1441,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
   const underRaid = () => {
     if (raided) return raided;
     const hit = new Set<string>();
-    for (const id of sortedIds(state.wings)) {
+    for (const id in state.wings) {
       const w = state.wings[id]!;
       if (enemies.includes(w.owner) && (w.mission === 'bombing' || w.mission === 'portStrike') && (state.states[w.target]?.owner === country)) hit.add(w.target);
     }
@@ -1475,7 +1529,8 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
 export function planIntelOrders(state: GameState, country: CountryId): Command[] {
   const me = state.countries[country];
   if (!me) return [];
-  const enemy = sortedIds(state.countries).find((id) => atWar(state, country, id));
+  // The first enemy in ID order.
+  const enemy = warEnemies(state, country)[0];
   if (!enemy) return [];
   const orders: Command[] = [];
   if (me.intelFocus !== enemy) orders.push({ type: 'intel.focus', country, target: enemy });
@@ -1489,7 +1544,7 @@ export function planIntelOrders(state: GameState, country: CountryId): Command[]
  */
 export function threatsTo(state: GameState, country: CountryId): CountryId[] {
   const out = new Set<CountryId>();
-  for (const id of sortedIds(state.countries)) {
+  for (const id in state.countries) {
     if (id === country) continue;
     const p = state.politics[id];
     if (atWar(state, country, id) || p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country)) out.add(id);
@@ -1577,7 +1632,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const enemies = [...enemySet].filter((e) => state.countries[e]).sort();
   if (enemies.length === 0) return [];
   const commands: Command[] = [];
-  const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country);
+  const armies = idsWhere(state.armies, (a) => a.owner === country).map((id) => state.armies[id]!);
   const inArmy = ownArmyOf(state, country);
   const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
   const guards = new Set(portGuards(state, land, country, inArmy, round).values());
@@ -1884,7 +1939,7 @@ export function planBorderWatchOrders(state: GameState, land: LandData, country:
   const strength = (id: CountryId) => round.unitsOf.get(id)?.length ?? 0;
   threats.sort((a, b) => strength(b) - strength(a) || (a < b ? -1 : 1));
   const size = Math.max(1, Math.min(ops.maxUnitsPerArmy, offensiveOf(strategy).armyUnits));
-  const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country);
+  const armies = idsWhere(state.armies, (a) => a.owner === country).map((id) => state.armies[id]!);
   const commands: Command[] = [];
   const want = new Map(threats.map((t) => [t, Math.ceil((strength(t) * habits.borderWatchMilli) / MILLI)]));
   const facing = new Map<CountryId, ArmyState[]>(threats.map((t) => [t, []]));
@@ -2032,7 +2087,7 @@ export function planCommandOrders(state: GameState, land: LandData, country: Cou
   const cmd = land.rules.operations?.command;
   const have = state.countries[country]?.commandMilli ?? 0;
   if (!cmd || have < Math.min(cmd.promoteCostMilli, ...Object.values(cmd.orders).map((o) => o.costMilli))) return [];
-  const mine = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === country && a.units.length > 0);
+  const mine = idsWhere(state.armies, (a) => a.owner === country && a.units.length > 0).map((id) => state.armies[id]!);
   if (mine.length === 0) return [];
   if (have >= cmd.promoteCostMilli) {
     const plain = mine.filter((a) => !a.general.fieldMarshal).sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))[0];
