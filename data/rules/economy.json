@@ -227,6 +227,27 @@
       "tungsten": 40
     },
     "maxDealsPerCountry": 16,
+    "relations": {
+      "note": "Trade opinion is how willing a seller is to sell to a buyer: the parts below add up (government likeness counts at ideologyShareMilli of the politics affinity). Below minToSellMilli a seller turns down raw material deals, below minToLicenseMilli licences. An embargo stops every deal and licence between the two. A licence lets a country make equipment it has not researched, from a country that has, at costMilli more work per item; it ends with war or an embargo between them, or when the country researches the equipment itself.",
+      "opinion": {
+        "factionMilli": 500,
+        "alliedMilli": 300,
+        "guaranteeMilli": 200,
+        "ideologyShareMilli": 500,
+        "rivalMilli": -400,
+        "enemyOfFriendMilli": -1000,
+        "embargoMilli": -1000,
+        "minToSellMilli": -300,
+        "minToLicenseMilli": 0
+      },
+      "licence": {
+        "costMilli": 250,
+        "maxPerCountry": 5
+      },
+      "historical": [
+        { "country": "USA", "target": "JPN", "from": "1941-07-26", "note": "The United States froze Japanese assets and stopped oil sales on 26 July 1941 (Executive Order 8832)." }
+      ]
+    },
     "shortageFloorMilli": 250,
     "shipyardOutputDailyMilli": 2500,
     "maxParallelShips": 3,

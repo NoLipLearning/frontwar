@@ -1,8 +1,9 @@
-import { MILLI, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
 import { RULES } from './useGame';
+import { opinionWhy } from './tradeOpinion';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
@@ -78,7 +79,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                     data-testid={`switch-line-${i}`}
                     onChange={(ev) => { if (ev.target.value) issue({ type: 'production.switchLine', country: player, index: i, equipment: ev.target.value }); }}>
                     <option value="">{t('production.switch')}</option>
-                    {Object.keys(RULES.equipment).filter((id) => id !== line.equipment && (!RULES.equipment[id]!.requires || done.includes(RULES.equipment[id]!.requires!))).map((id) => (
+                    {Object.keys(RULES.equipment).filter((id) => id !== line.equipment && canProduce(state, RULES, player, id)).map((id) => (
                       <option key={id} value={id}>{t('production.switchTo', { name: equipmentName(id), n: Math.round(switchedEfficiency(RULES, { equipment: line.equipment, arsenals: line.arsenals, efficiencyMilli: line.efficiencyMilli, progressMilli: 0 }, id).efficiencyMilli / 10) })}</option>
                     ))}
                   </select>
@@ -102,20 +103,54 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
       <h2>{t('production.new')}</h2>
       <div className="palette" data-testid="add-line">
         {Object.keys(RULES.equipment).map((id) => {
-          const needs = RULES.equipment[id]!.requires;
-          const locked = !!needs && !done.includes(needs);
+          const locked = !canProduce(state, RULES, player, id);
+          const licence = licenceFor(state, player, id);
           const e = equipment.get(id);
-          const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
+          const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: state.countries[licence.from]?.name ?? licence.from, n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
           return (
             <button key={id} disabled={locked} title={label} data-testid={`add-line-${id}`} className={e && e.shortfall > 0 ? 'short' : ''}
               onClick={() => issue({ type: 'production.addLine', country: player, equipment: id })}>
               <EquipmentPicture id={id} />
               <span>{equipmentName(id)}</span>
               {e && e.shortfall > 0 && <small className="bad">{t('production.lack', { n: whole(e.missing) })}</small>}
+              {licence && <small className="muted">{t('production.licensed')}</small>}
             </button>
           );
         })}
       </div>
+      {RULES.trade?.relations && <LicenceSection state={state} player={player} issue={issue} equipmentName={equipmentName} done={done} />}
+    </>
+  );
+}
+
+/** Licences: those held, with a button to give one up, and a way to ask for one for equipment not yet researched. */
+function LicenceSection({ state, player, issue, equipmentName, done }: { state: GameState; player: string; issue: (command: Command) => CommandResult; equipmentName: (id: string) => string; done: string[] }) {
+  const held = state.countries[player]?.licences ?? [];
+  const relations = RULES.trade!.relations!;
+  const locked = Object.keys(RULES.equipment).filter((id) => { const needs = RULES.equipment[id]!.requires; return !!needs && !done.includes(needs) && !licenceFor(state, player, id); });
+  const name = (id: string) => state.countries[id]?.name ?? id;
+  return (
+    <>
+      <h2 title={t('licence.why', { n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>
+      <ol className="queue" data-testid="licences">
+        {held.map((l) => (
+          <li key={l.equipment}><div className="queue-head">
+            <span>{t('licence.held', { name: equipmentName(l.equipment), from: name(l.from) })}</span>
+            <button title={t('licence.cancel')} aria-label={t('licence.cancel')} onClick={() => issue({ type: 'production.licence', country: player, from: l.from, equipment: l.equipment, cancel: true })}>✕</button>
+          </div></li>
+        ))}
+      </ol>
+      {locked.map((id) => {
+        const offers = sortedIds(state.countries).filter((from) => from !== player && checkLicence(state, RULES, player, from, id) === '');
+        if (offers.length === 0) return null;
+        return (
+          <select key={id} value="" aria-label={t('licence.ask', { name: equipmentName(id) })} data-testid={`licence-${id}`}
+            onChange={(ev) => { if (ev.target.value) issue({ type: 'production.licence', country: player, from: ev.target.value, equipment: id }); }}>
+            <option value="">{t('licence.ask', { name: equipmentName(id) })}</option>
+            {offers.map((from) => <option key={from} value={from} title={opinionWhy(state, from, player)}>{name(from)}</option>)}
+          </select>
+        );
+      })}
     </>
   );
 }

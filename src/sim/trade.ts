@@ -9,6 +9,7 @@ import { formationRule } from './formations';
 import { planWay, type ShippingRules, type ShippingWay } from './shipping';
 import { stabilityEffect } from './politics';
 import { techBonus, withBonus } from './research';
+import { exportShareMilli, hasEmbargo, refusesToSell, tradeOpinion, type TradeRelationsRules } from './traderelations';
 
 /**
  * The war economy: buying raw materials from other countries, building ships, and fuel.
@@ -50,6 +51,8 @@ export interface TradeRules {
   ships: Record<string, { costMilli: number; /** Raw materials each yard working on it uses a day, in thousandths of a tonne (armour plate needs chromium). */ materialsMilli?: Record<ResourceId, number> }>;
   /** Trade travels by convoy where there is no way overland (src/sim/shipping.ts). Absent = goods arrive at once. */
   shipping?: ShippingRules;
+  /** Trade opinion, licences and embargoes (src/sim/traderelations.ts). Absent: anyone sells to anyone, no licences. */
+  relations?: TradeRelationsRules;
 }
 
 /** A purchase. The way it travels (`link`, `route`, `convoys`) is planned by the daily shipping round. */
@@ -98,9 +101,12 @@ export function spareTable(state: GameState, rules: EconomyRules): Record<Countr
     const mine: Record<ResourceId, number> = {};
     // What its own production lines and shipyards use is not for sale either.
     const lines = state.countries[id]!.production.length > 0 || state.countries[id]!.shipQueue ? materialNeeds(state, rules, id, yards[id] ?? 0) : {};
+    // The trade law caps what share of its output a country lets others buy.
+    const exportMilli = exportShareMilli(state, rules, id);
     resources.forEach((r, i) => {
       const daily = Math.floor(((output[id]?.[r] ?? 0) * units[i]!) / 365);
-      mine[r] = daily - (factories[id] ?? 0) * (rules.resources[r]?.needPerFactoryDailyTonnes ?? 0) - (lines[r] ?? 0);
+      const left = daily - (factories[id] ?? 0) * (rules.resources[r]?.needPerFactoryDailyTonnes ?? 0) - (lines[r] ?? 0);
+      mine[r] = Math.min(left, Math.floor((daily * exportMilli) / MILLI));
     });
     spare[id] = mine;
   }
@@ -124,19 +130,33 @@ export function checkDeal(state: GameState, rules: EconomyRules, buyer: CountryI
   if (!Number.isInteger(deal.tonnesDaily) || deal.tonnesDaily <= 0) return 'Amount must be a positive whole number';
   if (deal.seller === buyer || !state.countries[deal.seller]) return 'Unknown seller';
   if (state.wars.includes(warKey(buyer, deal.seller))) return 'You are at war with them';
+  const refusal = refusesToSell(state, rules, deal.seller, buyer);
+  if (refusal) return refusal;
   const deals = state.countries[buyer]!.trades ?? [];
   if (deals.length >= trade.maxDealsPerCountry && !deals.some((d) => d.resource === deal.resource && d.seller === deal.seller)) return 'Too many trade deals';
   if (spareDaily(state, rules, deal.seller, deal.resource) < deal.tonnesDaily) return 'They do not have that much to spare';
   return null;
 }
 
-/** The country with the most of a resource to spare that will sell to `buyer`, or '' for none. */
+/**
+ * The seller of a resource `buyer` would go to, or '' for none: of those that will sell to it, the one
+ * with most to spare, counted up or down by its trade opinion of the buyer (a friend with a little
+ * less beats a stranger with a little more).
+ */
 export function bestSeller(state: GameState, rules: EconomyRules, buyer: CountryId, resource: ResourceId, table = spareTable(state, rules), ids: readonly string[] = sortedIds(state.countries), reachable?: (seller: CountryId) => boolean): { seller: CountryId; spare: number } {
-  let best = { seller: '', spare: 0 };
+  let best = { seller: '', spare: 0 }, bestScore = 0;
+  const min = rules.trade?.relations?.opinion.minToSellMilli;
   for (const id of ids) {
     if (id === buyer || state.wars.includes(warKey(buyer, id))) continue;
     const spare = table[id]?.[resource] ?? 0;
-    if (spare > best.spare && (!reachable || reachable(id))) best = { seller: id, spare };
+    if (spare <= 0 || hasEmbargo(state, id, buyer)) continue;
+    let score = spare;
+    if (min !== undefined) {
+      const opinion = tradeOpinion(state, rules, id, buyer).totalMilli;
+      if (opinion < min) continue;
+      score = Math.floor((spare * Math.max(1, MILLI + opinion)) / MILLI);
+    }
+    if (score > bestScore && (!reachable || reachable(id))) { best = { seller: id, spare }; bestScore = score; }
   }
   return best;
 }
@@ -146,7 +166,8 @@ export function dailyTrade(state: GameState, ids: string[] = sortedIds(state.cou
   for (const id of ids) {
     const buyer = state.countries[id]!;
     if (!buyer.trades?.length) continue;
-    buyer.trades = buyer.trades.filter((d) => state.countries[d.seller] && !state.wars.includes(warKey(id, d.seller)));
+    // War ends a deal, and so does an embargo by the seller.
+    buyer.trades = buyer.trades.filter((d) => state.countries[d.seller] && !state.wars.includes(warKey(id, d.seller)) && !hasEmbargo(state, d.seller, id));
     for (const deal of buyer.trades) {
       const store = state.countries[deal.seller]!.resourceStock;
       const sent = Math.min(deal.tonnesDaily, store[deal.resource] ?? 0);

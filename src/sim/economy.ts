@@ -7,6 +7,7 @@ import { modifierOf, type AgendaBook } from './agenda';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
 import { tradeWorkshops, yardSlots, type TradeRules } from './trade';
 import type { PopulationRules } from './population';
+import { canProduce, licenceCostMilli } from './traderelations';
 
 /** Workshops or Arsenals of a state still at work after bombing, to the nearest whole one. */
 export function afterBombing(count: number, bombedMilli: number | undefined): number {
@@ -389,7 +390,8 @@ function lineDailyMilli(state: GameState, rules: EconomyRules, country: CountryI
 /** Work one item takes a country, in thousandths. Newer generations from research cost more. */
 export function equipmentCostMilli(state: GameState, rules: EconomyRules, country: CountryId, equipment: EquipmentId): number {
   const base = rules.equipment[equipment]?.costMilli ?? 0;
-  return withBonus(base, techBonus(state, country, `cost.${equipment}`));
+  // Made under licence, without the research behind it, it takes more work.
+  return withBonus(base, techBonus(state, country, `cost.${equipment}`) + licenceCostMilli(state, rules, country, equipment));
 }
 
 /** The highest efficiency a country's lines can reach, with research. */
@@ -478,6 +480,8 @@ export function dailyProduction(state: GameState, rules: EconomyRules, ids: stri
     if (rules.trade) lineMaterials(state, rules, countryId);
     for (const line of country.production) {
       if (line.arsenals === 0) continue;
+      // A line whose licence has ended stands idle until it is switched or the research is done.
+      if (rules.equipment[line.equipment]?.requires && !canProduce(state, rules, countryId, line.equipment)) continue;
       const cost = equipmentCostMilli(state, rules, countryId, line.equipment);
       if (cost <= 0) continue;
       // Short of raw materials, the Arsenals turn out less: short of coal and steel the whole

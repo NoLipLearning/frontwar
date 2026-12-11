@@ -309,6 +309,8 @@ export interface DiplomacyState {
   treaties?: Record<string, number>;
   /** The day each treaty in `treaties` was signed, for the first year in which it cannot be broken. Absent when none. */
   treatySigned?: Record<string, number>;
+  /** Embargoes as "BY>TARGET", sorted: BY sells TARGET nothing and licenses it nothing (src/sim/traderelations.ts). Absent when none. */
+  embargoes?: string[];
   /** Treaties offered and not yet answered. Absent when none; capped by the treaty rules. */
   treatyOffers?: TreatyOffer[];
   /** Remembered opinion, by "FROM>TO" (what FROM thinks of TO), in thousandths of a point; fades daily (src/sim/relations.ts). Absent when none. */
@@ -317,8 +319,6 @@ export interface DiplomacyState {
   improving?: string[];
   /** Risings backed abroad, as "BACKER>TARGET", sorted. Absent when none. */
   risings?: string[];
-  /** Refusals to trade, as "BY>TARGET", sorted (kept by the trade rules). Absent when none. */
-  embargoes?: string[];
   /** White peace offered and not yet answered (src/sim/relations.ts). Absent when none. */
   peaceOffers?: PeaceOffer[];
   /** Autonomy of subjects, 0 to 1000, where it has moved from the start (src/sim/relations.ts). Absent when none. */

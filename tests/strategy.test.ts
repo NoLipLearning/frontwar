@@ -70,7 +70,7 @@ describe('the monthly strategic plan', () => {
     expect(state.strategy?.['DEU']?.posture).toBeDefined();
     expect(state.strategy?.['GBR']).toBeDefined();
     const lines = state.countries['DEU']!.production.map((l) => l.equipment);
-    expect(lines).toContain('light_tank');
+    expect(lines.some((e) => e === 'light_tank' || e === 'medium_tank')).toBe(true);
     expect(lines).toContain('fighter');
     expect(state.countries['DEU']!.construction.some((p) => p.building === 'arsenal')).toBe(true);
     // The treaties of 1932 and 1934, sought again by Poland, Germany and the Soviet Union.

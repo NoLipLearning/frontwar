@@ -24,6 +24,7 @@ import {
 } from './politics';
 import { factoryTotals } from './research';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { hasEmbargo } from './traderelations';
 import { underTreaty } from './treaties';
 import { conflictsOf, sideOf } from './wars';
 
@@ -195,10 +196,6 @@ export function isImproving(state: GameState, from: CountryId, to: CountryId): b
 
 export function isBackingRising(state: GameState, backer: CountryId, target: CountryId): boolean {
   return state.diplomacy.risings?.includes(pairKey(backer, target)) ?? false;
-}
-
-export function hasEmbargo(state: GameState, by: CountryId, on: CountryId): boolean {
-  return state.diplomacy.embargoes?.includes(pairKey(by, on)) ?? false;
 }
 
 /** Does `holder` hold, in a war, home ground of `country`'s? */
