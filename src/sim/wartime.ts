@@ -106,7 +106,7 @@ export function armyCapacity(land: LandData, army: { general: { fieldMarshal?: b
 export function volunteerLimits(state: GameState, land: LandData, country: CountryId): { abroad: number; limit: number } {
   const rules = land.rules.wartime?.volunteers;
   let abroad = 0;
-  for (const id in state.units) if (state.units[id]!.volunteerOf === country) abroad++;
+  for (const id in state.units) if (state.units[id]!.volunteerOf === country && !state.units[id]!.expedition) abroad++;
   if (!rules) return { abroad, limit: 0 };
   // A small army cannot spare men: below the minimum nothing may be sent.
   if (rules.minFormations && unitCount(state, country) + abroad < rules.minFormations) return { abroad, limit: 0 };
@@ -236,6 +236,7 @@ function comeHome(state: GameState, land: LandData, id: string, home: CountryId)
   if (state.landings) state.landings = state.landings.filter((l) => l.unit !== id);
   unit.owner = home;
   delete unit.volunteerOf;
+  delete unit.expedition;
   delete unit.exileOf;
   sendTo(state, id, state.countries[home]!.capital);
   void land;

@@ -199,6 +199,8 @@ export interface UnitState {
   dugInMilli?: number;
   /** The country that sent this formation to fight for its owner. It goes home when the owner's wars end. */
   volunteerOf?: CountryId;
+  /** With `volunteerOf`: lent by an ally at war as an expeditionary force (src/sim/relations.ts), not a volunteer. */
+  expedition?: true;
   /** The fallen country whose soldiers these are, fighting on under their host. They go home when it is freed. */
   exileOf?: CountryId;
 }
