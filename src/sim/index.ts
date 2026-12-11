@@ -38,4 +38,5 @@ export * from './effects';
 export * from './strategy';
 
 export { setProfiler, type Profiler } from './profile';
+export { setLedger, LEDGER_KEYS, type Ledger } from './ledger';
 export * from './wars';
