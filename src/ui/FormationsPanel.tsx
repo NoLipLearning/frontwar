@@ -24,14 +24,14 @@ const partName = (id: string) => known(`part.${id}`, id);
 const equipmentName = (id: string) => known(`equipment.${id}`, id);
 
 /** One line per part kind with a count, for the tooltip that explains a sum. */
-function causes(land: LandData, c: Composition, field: 'men' | 'width' | 'attack' | 'defence', total: number): string {
+function causes(land: LandData, c: Composition, field: 'men' | 'width' | 'attack' | 'hardAttack' | 'defence', total: number): string {
   const lines: string[] = [];
   for (const [table, counts] of [[land.rules.battalions, c.battalions], [land.rules.support, c.support]] as const) {
     for (const id of Object.keys(counts).sort()) {
       const n = counts[id]!;
       const part = table[id];
       if (!part || n <= 0) continue;
-      lines.push(t('design.causeLine', { n, part: partName(id), each: String(part[field]) }));
+      lines.push(t('design.causeLine', { n, part: partName(id), each: String(part[field] ?? 0) }));
     }
   }
   return lines.join('\n') + '\n' + t('design.causeTotal', { total });
@@ -155,7 +155,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 const part = rules.battalions[id]!;
                 const n = editing.c.battalions[id] ?? 0;
                 return (
-                  <tr key={id} title={t('design.partWhy', { men: part.men, width: part.width, attack: part.attack, defence: part.defence, org: part.organisation, speed: part.speedKmPerDay, days: part.trainingDays, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
+                  <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.partWhy', { men: part.men, width: part.width, attack: part.attack, hard: part.hardAttack ?? 0, defence: part.defence, hardness: Math.floor((part.hardnessMilli ?? 0) / 10), piercing: Math.floor((part.piercingMilli ?? 0) / 10), org: part.organisation, speed: part.speedKmPerDay, days: part.trainingDays, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
                     <th>{partName(id)}</th>
                     <td>
                       <button onClick={() => setCount_('battalions', id, n - 1)} disabled={n === 0} data-testid={`less-${id}`}>−</button>
@@ -174,7 +174,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 const part = rules.support[id]!;
                 const on = (editing.c.support[id] ?? 0) > 0;
                 return (
-                  <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.supportPartWhy', { men: part.men, attack: part.attack, defence: part.defence, org: part.organisation, supply: part.supplyMilli / 10, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
+                  <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.supportPartWhy', { men: part.men, attack: part.attack, hard: part.hardAttack ?? 0, defence: part.defence, org: part.organisation, supply: part.supplyMilli / 10, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
                     <th>{partName(id)}</th>
                     <td>
                       <input type="checkbox" checked={on} disabled={!on && supportTotal >= rules.designs.maxSupport} onChange={(e) => setCount_('support', id, e.target.checked ? 1 : 0)} data-testid={`support-${id}`} />
@@ -190,6 +190,11 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
               <tr title={causes(land, editing.c, 'width', preview.width) + '\n' + t('design.widthWhy')}><th>{t('design.width')}</th><td data-testid="stat-width">{preview.width}</td></tr>
               <tr title={causes(land, editing.c, 'men', preview.men)}><th>{t('design.men')}</th><td>{preview.men.toLocaleString(locale())}</td></tr>
               <tr title={causes(land, editing.c, 'attack', preview.attack)}><th>{t('design.attack')}</th><td data-testid="stat-attack">{preview.attack}</td></tr>
+              <tr title={causes(land, editing.c, 'hardAttack', preview.hardAttack ?? 0) + '\n' + t('design.hardAttackWhy')}><th>{t('design.hardAttack')}</th><td data-testid="stat-hard-attack">{preview.hardAttack ?? 0}</td></tr>
+              <tr title={t('design.armourWhy', { cut: Math.floor((rules.combat.armourCutMilli ?? 0) / 10) })}><th>{t('design.armour')}</th><td>{t('army.armourValue', { hard: Math.floor((preview.hardnessMilli ?? 0) / 10), pierce: Math.floor((preview.piercingMilli ?? 0) / 10) })}</td></tr>
+              {preview.effects && Object.keys(preview.effects).length > 0 && (
+                <tr title={t('design.companiesWhy')}><th>{t('design.companies')}</th><td>{Object.keys(preview.effects).sort().map((k) => t(`effect.${k}` as TextKey, { n: Math.floor((preview.effects![k as keyof typeof preview.effects] ?? 0) / 10) })).join(', ')}</td></tr>
+              )}
               <tr title={causes(land, editing.c, 'defence', preview.defence)}><th>{t('design.defence')}</th><td>{preview.defence}</td></tr>
               <tr title={t('design.orgWhy', { ref: rules.designs.referenceOrganisation })}><th>{t('design.organisation')}</th><td>{preview.organisation}</td></tr>
               <tr title={t('design.speedWhy')}><th>{t('design.speed')}</th><td>{t('army.speedValue', { km: preview.speedKmPerDay })}</td></tr>
@@ -224,7 +229,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 <strong>{designName(state, id)}</strong>
                 <span className="muted">{state.templates[id] ? t('design.own') : t('design.standard')}</span>
               </div>
-              <p className="muted">{t('design.summary', { width: rule.width, men: rule.men.toLocaleString(locale()), attack: rule.attack, defence: rule.defence, speed: rule.speedKmPerDay })}</p>
+              <p className="muted">{t('design.summary', { width: rule.width, men: rule.men.toLocaleString(locale()), attack: rule.attack, hard: rule.hardAttack ?? 0, defence: rule.defence, speed: rule.speedKmPerDay })}</p>
               <p className="muted">{t('design.inUse', { field: mine, training: use.training })}</p>
               <div className="build">
                 <button onClick={() => open(id)} data-testid="design-open">{state.templates[id] ? t('design.edit') : t('design.copy')}</button>

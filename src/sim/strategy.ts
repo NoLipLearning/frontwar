@@ -23,6 +23,8 @@ export const POSTURES: readonly Posture[] = ['build', 'prepare', 'war', 'defend'
 export interface Strategy {
   /** How the Arsenals are shared out between kinds of equipment, in peace (build, prepare) and in war (war, defend). */
   production: { peace: Record<string, number>; war: Record<string, number> };
+  /** A kind it cannot build yet hands its share to this kind (heavy to medium to light tanks). Absent: the share is spread over the rest. */
+  productionFallback?: Record<string, string>;
   /** Weights of ship kinds the shipyards build once there are `minConvoys` merchant convoys. */
   ships: Record<string, number>;
   minConvoys: number;
@@ -300,7 +302,14 @@ export function planStrategyOrders(state: GameState, book: StrategyBook, country
  * weight, the rest of the rounding to the heaviest weights first (ties by ID).
  */
 export function productionTargets(strategy: Strategy, posture: Posture, total: number, allowed: (equipment: string) => boolean): Record<string, number> {
-  const mix = posture === 'war' || posture === 'defend' ? strategy.production.war : strategy.production.peace;
+  const wished = posture === 'war' || posture === 'defend' ? strategy.production.war : strategy.production.peace;
+  // A kind not yet allowed passes its share down its fallback chain to the first kind that is.
+  const mix: Record<string, number> = {};
+  for (const k of Object.keys(wished).sort()) {
+    let kind = k;
+    for (let hops = 0; !allowed(kind) && strategy.productionFallback?.[kind] && hops < 8; hops++) kind = strategy.productionFallback[kind]!;
+    mix[kind] = (mix[kind] ?? 0) + wished[k]!;
+  }
   const kinds = Object.keys(mix).filter((k) => mix[k]! > 0 && allowed(k)).sort();
   const weight = kinds.reduce((n, k) => n + mix[k]!, 0);
   const out: Record<string, number> = {};

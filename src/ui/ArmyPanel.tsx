@@ -144,6 +144,14 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
             </div>
             <dt>{t('army.width')}</dt>
             <dd>{rule.width}</dd>
+            <div style={{ display: 'contents', cursor: 'help' }} title={t('army.attackWhy')}>
+              <dt>{t('army.attack')}</dt>
+              <dd data-testid="unit-attack">{t('army.attackValue', { soft: rule.attack, hard: rule.hardAttack ?? 0 })}</dd>
+              <dt>{t('army.defence')}</dt>
+              <dd>{rule.defence}</dd>
+              <dt>{t('army.armour')}</dt>
+              <dd>{t('army.armourValue', { hard: Math.floor((rule.hardnessMilli ?? 0) / 10), pierce: Math.floor((rule.piercingMilli ?? 0) / 10) })}</dd>
+            </div>
             <dt>{t('army.speed')}</dt>
             <dd>{t('army.speedValue', { km: rule.speedKmPerDay })}</dd>
             <dt>{t('army.orders')}</dt>
@@ -214,8 +222,8 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
         <div className="unit battle" data-testid="battle">
           <h2>{t('battle.title', { place: placeName(battle.province) })}</h2>
           <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}{battle.flankProvinces > 0 && ` ${t('battle.flank', { n: battle.flankProvinces + 1, width: battle.attackWidth, bonus: Math.floor(((battle.attackWidth - battle.width) * 100) / Math.max(1, battle.width)), base: battle.width })}`}</p>
-          <Side label={t('battle.attacking')} side={battle.attackers} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
-          <Side label={t('battle.defending')} side={battle.defenders} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
+          <Side label={t('battle.attacking')} side={battle.attackers} foe={battle.defenders} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
+          <Side label={t('battle.defending')} side={battle.defenders} foe={battle.attackers} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
           {battle.defenders.engaged.length === 0 && <p className="hint">{t('battle.swept')}</p>}
         </div>
       )}
@@ -226,11 +234,12 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
 const percent = (milli: number) => `${milli > 0 ? '+' : milli < 0 ? '−' : ''}${Math.abs(milli) / 10}%`;
 
 /** One side of a battle. Hover for how each formation's strength was reached. */
-function Side({ label, side, state, cap }: { label: string; side: BattleSide; state: GameState; cap: number }) {
+function Side({ label, side, foe, state, cap }: { label: string; side: BattleSide; foe: BattleSide; state: GameState; cap: number }) {
+  const vsArmour = side.lines.length > 0 ? Math.floor(side.lines.reduce((n, l) => n + l.hardMilli, 0) / side.lines.length) : 0;
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', cap: line.capMilli ? t('battle.cap', { cap: percent(cap), cut: percent(line.capMilli) }) : '', power: line.power });
+      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '', supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', cap: line.capMilli ? t('battle.cap', { cap: percent(cap), cut: percent(line.capMilli) }) : '', hard: line.hardMilli ? t('battle.hard', { cut: percent(line.hardMilli) }) : '', power: line.power });
     })
     .join('\n');
   return (
@@ -241,6 +250,8 @@ function Side({ label, side, state, cap }: { label: string; side: BattleSide; st
       {side.air.points > 0 && <span className="muted" data-testid="battle-air" title={t('battle.airWhy', { points: side.air.points, share: Math.floor(side.air.shareMilli / 10) })}>{t('battle.air', { n: side.air.milli / 10 })}</span>}
       {side.antiAirMilli > 0 && <span className="muted">{t('battle.antiAir', { n: Math.floor(side.antiAirMilli / 10) })}</span>}
       {side.lowAirMilli > 0 && <span className="bad" data-testid="battle-low-air" title={t('battle.lowAirWhy', { share: Math.floor(side.air.shareMilli / 10), low: Math.floor((LAND_RULES.combat.lowAirShareBelowMilli ?? 0) / 10), most: Math.floor((LAND_RULES.combat.lowAirPowerLossMilli ?? 0) / 10) })}>{t('battle.lowAir', { n: Math.floor(side.lowAirMilli / 10) })}</span>}
+      {vsArmour < 0 && <span className="bad" data-testid="battle-vs-armour" title={t('battle.vsArmourWhy', { hard: Math.floor(foe.hardnessMilli / 10) })}>{t('battle.vsArmour', { n: Math.round(vsArmour / 10) })}</span>}
+      {side.fieldAntiAirMilli > 0 && <span className="muted">{t('battle.fieldAntiAir', { n: Math.floor(side.fieldAntiAirMilli / 10) })}</span>}
       {side.armourMilli > 0 && <span className="muted" data-testid="battle-armour" title={t('battle.armourWhy', { hard: Math.floor(side.hardnessMilli / 10), pierce: Math.floor(side.piercingMilli / 10) })}>{t('battle.armour', { n: Math.floor(side.armourMilli / 10) })}</span>}
       {side.fortuneMilli !== 0 && <span className={side.fortuneMilli > 0 ? 'good' : 'bad'} data-testid="battle-fortune" title={t('battle.fortuneWhy', { hours: LAND_RULES.combat.fortune?.hours ?? 0, most: Math.floor((LAND_RULES.combat.fortune?.milli ?? 0) / 10) })}>{t(side.fortuneMilli > 0 ? 'battle.fortuneGood' : 'battle.fortuneBad', { n: Math.round(Math.abs(side.fortuneMilli) / 10) })}</span>}
       {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}

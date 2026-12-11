@@ -6,7 +6,8 @@
    "artillery": 15,
    "support_kit": 8,
    "motor_transport": 7,
-   "light_tank": 12,
+   "light_tank": 4,
+   "medium_tank": 8,
    "fighter": 10,
    "close_support": 6,
    "bomber": 2
@@ -16,7 +17,9 @@
    "artillery": 15,
    "support_kit": 8,
    "motor_transport": 8,
-   "light_tank": 13,
+   "light_tank": 3,
+   "medium_tank": 9,
+   "heavy_tank": 1,
    "fighter": 10,
    "close_support": 6,
    "bomber": 2

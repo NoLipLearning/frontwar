@@ -3,6 +3,7 @@ import { atWar, controllerOf, setMarching, takeControl, type LandData, type Unit
 import { presence, withinKm, wingsByTarget } from './air';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import type { ProvinceId } from './world';
+import { formationRule } from './formations';
 
 /**
  * Landings from the sea and drops by parachute, kept simple.
@@ -30,6 +31,8 @@ export interface LandingRules {
   arriveOrgMilli: number;
   /** Organisation paratroopers arrive with, in thousandths. Absent: the same as `arriveOrgMilli`. */
   dropArriveOrgMilli?: number;
+  /** Organisation marines (formations whose kind is `marine`) come ashore with, in thousandths. Absent: as everyone else. */
+  marineArriveOrgMilli?: number;
   orgLossPerFortMilli: number;
   /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
   repulsedStrengthLossMilli: number;
@@ -177,7 +180,9 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     unit.province = landing.target;
     delete unit.dugInMilli;
     // Paratroopers come down in better order than men landing through the surf and the forts.
-    const arriving = landing.by === 'air' ? rules.dropArriveOrgMilli ?? rules.arriveOrgMilli : rules.arriveOrgMilli;
+    // Marines are trained for it and come ashore in far better order.
+    const marine = rules.marineArriveOrgMilli !== undefined && formationRule(state, land, unit.formation)?.unitType === 'marine';
+    const arriving = landing.by === 'air' ? rules.dropArriveOrgMilli ?? rules.arriveOrgMilli : marine ? rules.marineArriveOrgMilli! : rules.arriveOrgMilli;
     unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, arriving - forts * rules.orgLossPerFortMilli));
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.

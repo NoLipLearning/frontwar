@@ -42,4 +42,5 @@ export const LEDGER_KEYS: Record<string, string> = {
   'planes.lost': 'Aircraft lost',
   'ships.sunk.': 'Warships sunk, by class',
   'convoys.sunk': 'Convoys sunk',
+  'captured.': 'Equipment taken from beaten enemy formations, by kind',
 };

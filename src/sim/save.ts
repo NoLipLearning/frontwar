@@ -183,6 +183,21 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
+  // 21 -> 22: tanks split into light, medium and heavy, each with its own research line. A
+  // country in an old save that already fielded mediums or heavies in 1936 (France, Britain and the
+  // Soviet Union), or had gone two light tank generations past 1936, is given the first
+  // medium tank; the Soviet Union and anyone past the fifth light tank the first heavy one too.
+  21: (old) => {
+    const mediums = ['FRA', 'GBR', 'SUN'];
+    for (const id of Object.keys(old.countries ?? {}).sort()) {
+      const done: string[] | undefined = old.countries[id].research?.done;
+      if (!done) continue;
+      if ((mediums.includes(id) || done.includes('light_tank_3')) && !done.includes('medium_tank_1')) done.push('medium_tank_1');
+      if ((id === 'SUN' || done.includes('light_tank_5')) && !done.includes('heavy_tank_1')) done.push('heavy_tank_1');
+      done.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    }
+    return old;
+  },
 };
 
 export function saveGame(state: GameState, stamp?: SaveStamp): string {

@@ -5,7 +5,8 @@
    "infantry_kit": 50,
    "artillery": 15,
    "support_kit": 8,
-   "light_tank": 7,
+   "light_tank": 4,
+   "medium_tank": 3,
    "fighter": 12,
    "bomber": 8
   },
@@ -13,7 +14,8 @@
    "infantry_kit": 50,
    "artillery": 15,
    "support_kit": 8,
-   "light_tank": 7,
+   "light_tank": 4,
+   "medium_tank": 3,
    "fighter": 12,
    "bomber": 8
   }
