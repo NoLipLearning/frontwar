@@ -190,3 +190,4 @@ html[data-skin]:not([data-skin='plain']) {
   .headline { border-image: none; border-width: 1px 1px 1px 6px; background: #12161b; padding: 9px 14px; }
   .headline:hover:not(:disabled) { border-image: none; background: #1a2027; }
 }
+.mission-buttons button { flex: 1 1 30%; }

@@ -838,6 +838,7 @@ export const en = {
   'mission.title': 'Mission',
   'mission.area': 'over {zones}',
   'mission.addZone': 'Add selected sea to area',
+  'mission.hint': 'A mission covers up to {max} sea zones: pick a sea zone on the map, then add it to the area. The fleet carries out its mission by itself each day; sending it somewhere by hand ends the mission.',
   'mission.removeZone': 'Remove selected sea',
   'mission.none': 'No mission',
   'mission.none.why': 'The fleet goes only where you send it. Right-click a sea zone to send it there.',
