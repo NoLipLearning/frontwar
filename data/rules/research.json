@@ -44,6 +44,17 @@
     { "id": "light_tank_2", "branch": "land", "year": 1936, "days": 120, "requires": ["light_tank_1"], "model": { "family": "light_tank", "generation": 2 }, "effects": { "land.armour.attack": 100, "land.armour.defence": 50, "cost.light_tank": 150 } },
     { "id": "light_tank_3", "branch": "land", "year": 1939, "days": 140, "requires": ["light_tank_2"], "model": { "family": "light_tank", "generation": 3 }, "effects": { "land.armour.attack": 200, "land.armour.defence": 150, "cost.light_tank": 300 } },
     { "id": "light_tank_4", "branch": "land", "year": 1942, "days": 150, "requires": ["light_tank_3"], "model": { "family": "light_tank", "generation": 4 }, "effects": { "land.armour.attack": 150, "land.armour.defence": 150, "cost.light_tank": 200 } },
+    { "id": "medium_tank_1", "branch": "land", "year": 1936, "days": 120, "requires": ["light_tank_1"], "model": { "family": "medium_tank", "generation": 1 }, "effects": {} },
+    { "id": "medium_tank_2", "branch": "land", "year": 1939, "days": 140, "requires": ["medium_tank_1"], "model": { "family": "medium_tank", "generation": 2 }, "effects": { "land.armour.attack": 50, "land.armour.defence": 50, "cost.medium_tank": 150 } },
+    { "id": "medium_tank_3", "branch": "land", "year": 1941, "days": 150, "requires": ["medium_tank_2"], "model": { "family": "medium_tank", "generation": 3 }, "effects": { "land.armour.attack": 100, "land.armour.defence": 50, "cost.medium_tank": 200 } },
+    { "id": "medium_tank_4", "branch": "land", "year": 1943, "days": 160, "requires": ["medium_tank_3"], "model": { "family": "medium_tank", "generation": 4 }, "effects": { "land.armour.attack": 100, "land.armour.defence": 100, "cost.medium_tank": 200 } },
+    { "id": "medium_tank_5", "branch": "land", "year": 1945, "days": 180, "requires": ["medium_tank_4"], "model": { "family": "medium_tank", "generation": 5 }, "effects": { "land.armour.attack": 100, "land.armour.defence": 100, "cost.medium_tank": 200 } },
+    { "id": "heavy_tank_1", "branch": "land", "year": 1936, "days": 130, "requires": ["medium_tank_1"], "model": { "family": "heavy_tank", "generation": 1 }, "effects": {} },
+    { "id": "heavy_tank_2", "branch": "land", "year": 1940, "days": 150, "requires": ["heavy_tank_1"], "model": { "family": "heavy_tank", "generation": 2 }, "effects": { "land.armour.defence": 100, "cost.heavy_tank": 200 } },
+    { "id": "heavy_tank_3", "branch": "land", "year": 1942, "days": 170, "requires": ["heavy_tank_2"], "model": { "family": "heavy_tank", "generation": 3 }, "effects": { "land.armour.attack": 50, "land.armour.defence": 100, "cost.heavy_tank": 250 } },
+    { "id": "heavy_tank_4", "branch": "land", "year": 1944, "days": 180, "requires": ["heavy_tank_3"], "model": { "family": "heavy_tank", "generation": 4 }, "effects": { "land.armour.attack": 50, "land.armour.defence": 100, "cost.heavy_tank": 200 } },
+    { "id": "tank_destroyers", "branch": "land", "year": 1940, "days": 120, "requires": ["medium_tank_1", "anti_tank_guns"], "effects": { "land.piercing": 50 } },
+    { "id": "self_propelled_guns", "branch": "land", "year": 1939, "days": 120, "requires": ["light_tank_2", "artillery_2"], "effects": { "land.armour.attack": 50 } },
     { "id": "light_tank_5", "branch": "land", "year": 1944, "days": 160, "requires": ["light_tank_4"], "model": { "family": "light_tank", "generation": 5 }, "effects": { "land.armour.attack": 150, "land.armour.defence": 200, "cost.light_tank": 300 } },
     { "id": "infantry_kit_5", "branch": "land", "year": 1947, "days": 170, "requires": ["infantry_kit_4"], "model": { "family": "infantry_kit", "generation": 5 }, "effects": { "land.infantry.attack": 100, "land.infantry.defence": 100, "land.motorised.attack": 50, "land.motorised.defence": 50, "cost.infantry_kit": 150 } },
     { "id": "support_kit_3", "branch": "land", "year": 1945, "days": 150, "requires": ["support_kit_2"], "model": { "family": "support_kit", "generation": 3 }, "effects": { "land.infantry.attack": 50, "land.infantry.defence": 80, "cost.support_kit": 150 } },
@@ -182,14 +193,14 @@
     { "id": "strategic_air_3", "branch": "doctrine", "year": 1945, "days": 190, "requires": ["strategic_air_2"], "path": { "group": "air_doctrine", "name": "strategic_air"  }, "effects": { "air.bomber.support": 200, "air.bomber.airAttack": 100 } }
   ],
   "start": {
-    "note": "What every country already knows on 1 January 1936, and what the leading powers had beyond that. Chosen by FrontWar from the service dates of the equipment each country fielded in 1935-1936 (for example Germany's first monoplane fighter flew in 1935, the Soviet BT-7 and French R35 tanks entered service in 1935-1936, Japan already had large modern destroyers and carriers). A judgement, to be refined with the historical data.",
+    "note": "What every country already knows on 1 January 1936, and what the leading powers had beyond that. Chosen by FrontWar from the service dates of the equipment each country fielded in 1935-1936 (for example Germany's first monoplane fighter flew in 1935, the Soviet BT-7 and French R35 tanks entered service in 1935-1936, Japan already had large modern destroyers and carriers; medium tanks in 1936: the Soviet T-28 and the T-35 heavy tank, the French D2 and B1, and the British Vickers Medium (Japan's Type 89 counts as a light tank here); Germany's first mediums came in 1937). A judgement, to be refined with the historical data.",
     "all": ["infantry_kit_1", "artillery_1", "motor_transport_1", "light_tank_1", "fighter_1", "close_support_1", "bomber_1"],
     "countries": {
       "DEU": ["support_kit_1", "light_tank_2", "fighter_2", "electrical_engineering"],
-      "FRA": ["support_kit_1", "light_tank_2"],
-      "GBR": ["support_kit_1", "electrical_engineering", "destroyer_2", "carrier_2"],
+      "FRA": ["support_kit_1", "light_tank_2", "medium_tank_1"],
+      "GBR": ["support_kit_1", "electrical_engineering", "destroyer_2", "carrier_2", "medium_tank_1"],
       "USA": ["support_kit_1", "construction_1", "assembly_lines_1", "electrical_engineering", "carrier_2"],
-      "SUN": ["light_tank_2", "fighter_2"],
+      "SUN": ["light_tank_2", "fighter_2", "medium_tank_1", "heavy_tank_1"],
       "ITA": ["support_kit_1"],
       "JPN": ["destroyer_2", "carrier_2"]
     }

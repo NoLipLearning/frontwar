@@ -9,7 +9,7 @@
     "tundra":   { "movementCostMilli": 1300, "attackMilli": -100, "defenceMilli": 0,   "combatWidth": 90,  "supplyMilli": 650,  "attritionMilli": 50 },
     "marsh":    { "movementCostMilli": 1700, "attackMilli": -300, "defenceMilli": 100, "combatWidth": 70,  "supplyMilli": 600,  "attritionMilli": 60 },
     "ice":      { "movementCostMilli": 2200, "attackMilli": -400, "defenceMilli": 0,   "combatWidth": 50,  "supplyMilli": 350,  "attritionMilli": 120 },
-    "urban":    { "movementCostMilli": 1200, "attackMilli": -300, "defenceMilli": 200, "combatWidth": 75,  "supplyMilli": 1150, "attritionMilli": 0 },
+    "urban":    { "movementCostMilli": 1200, "attackMilli": -150, "defenceMilli": 100, "combatWidth": 90,  "supplyMilli": 1150, "attritionMilli": 0 },
     "forest":   { "movementCostMilli": 1400, "attackMilli": -150, "defenceMilli": 100, "combatWidth": 85,  "supplyMilli": 850,  "attritionMilli": 10 },
     "jungle":   { "movementCostMilli": 1600, "attackMilli": -300, "defenceMilli": 150, "combatWidth": 70,  "supplyMilli": 650,  "attritionMilli": 50 }
   },
@@ -45,7 +45,7 @@
       "hills":    { "attackMilli": -100 },
       "mountain": { "attackMilli": -300, "movementCostMilli": 500 },
       "marsh":    { "attackMilli": -350, "movementCostMilli": 600 },
-      "urban":    { "attackMilli": -300 },
+      "urban":    { "attackMilli": -100 },
       "forest":   { "attackMilli": -100, "movementCostMilli": 300 },
       "jungle":   { "attackMilli": -300, "movementCostMilli": 500 },
       "river":    { "attackMilli": -150 },
@@ -56,6 +56,12 @@
       "greatRiver": { "attackMilli": 250 },
       "urban":      { "attackMilli": 100, "defenceMilli": 100 },
       "marsh":      { "movementCostMilli": -300 }
+    },
+    "marine": {
+      "river":      { "attackMilli": 200 },
+      "greatRiver": { "attackMilli": 300 },
+      "marsh":      { "attackMilli": 150, "movementCostMilli": -200 },
+      "jungle":     { "attackMilli": 100 }
     }
   },
   "weatherNote": "Seasons. Bands run from fromDegrees of latitude up to the next band, either side of the equator; months are those of the northern half of the world (the southern half has them six months later). Mud and snow slow marching into a province and weaken attacks on it. Roughly: monsoon rains in the tropics, clear in the dry subtropics, a muddy winter in mild climates, snow from December to February and mud either side of it further from the equator, and a long winter in the far north.",

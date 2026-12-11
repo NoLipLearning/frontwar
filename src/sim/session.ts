@@ -249,7 +249,7 @@ export class GameSession {
           if (this.land && this.state.wars.length > 0) for (const command of planPeaceOrders(this.state, this.land, country, (computer ??= new Set(this.aiCountries)), (groundHeld ??= warsWithGroundHeld(this.state, this.land)))) this.record(command, this.aiSeq++);
           end('computer: planPeaceOrders');
           begin('computer: planTrainingOrders');
-          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0, habits: strategy?.habits })) this.record(command, this.aiSeq++);
+          if (this.land) for (const command of planTrainingOrders(this.state, this.land, country, { factories: (workshops[country] ?? 0) + (arsenals[country] ?? 0), army: armies[country] ?? 0, habits: strategy?.habits, designs: strategy?.designs })) this.record(command, this.aiSeq++);
           end('computer: planTrainingOrders');
           begin('computer: planConstructionOrders');
           for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf, land: this.land, plan })) this.record(command, this.aiSeq++);

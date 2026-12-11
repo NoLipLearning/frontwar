@@ -1,4 +1,4 @@
-import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, productionTargets, shortOfMen, type Habits, type Posture, type Strategy } from './strategy';
+import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
@@ -11,7 +11,7 @@ import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules } from './research';
 import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
-import { equippedMilli, formationRule } from './formations';
+import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
 import { convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 import { intelCostMilli } from './intel';
@@ -706,16 +706,54 @@ const TRAINING_AT_WAR = 2;
  * divisions in training at its capital while it has the men. At peace it trains nothing, so
  * a quiet world does not fill up with formations on the way to 2100.
  */
-export function planTrainingOrders(state: GameState, land: LandData, country: CountryId, round: { factories?: number; army?: number; habits?: Habits } = {}): Command[] {
+export function planTrainingOrders(state: GameState, land: LandData, country: CountryId, round: TrainingRound = {}): Command[] {
+  return [...planDesignOrders(state, land, country, round.designs), ...trainingOrders(state, land, country, round)];
+}
+
+interface TrainingRound { factories?: number; army?: number; habits?: Habits; designs?: AiDesign[] }
+
+/** The country's own design of that name, if it has one. */
+function ownDesignNamed(state: GameState, country: CountryId, name: string): string | undefined {
+  for (const id of sortedIds(state.templates)) {
+    const t = state.templates[id]!;
+    if (t.owner === country && t.name === name) return id;
+  }
+  return undefined;
+}
+
+/** The designs of its strategy file the computer can now draw up and has not yet: drawn up once, then trained from the next month. */
+export function planDesignOrders(state: GameState, land: LandData, country: CountryId, designs: AiDesign[] | undefined): Command[] {
+  const orders: Command[] = [];
+  for (const d of designs ?? []) {
+    if (ownDesignNamed(state, country, d.name) !== undefined || lackingTechnology(state, land, country, d)) continue;
+    const done = state.countries[country]?.research.done ?? [];
+    if ((d.needs ?? []).some((tech) => !done.includes(tech))) continue;
+    orders.push({ type: 'template.create', country, name: d.name, battalions: { ...d.battalions }, support: { ...d.support } });
+  }
+  return orders;
+}
+
+/** The design the computer trains in place of a standard one: its own, once drawn up and trainable; else the standard one. */
+export function designFor(state: GameState, land: LandData, country: CountryId, standard: string, designs: AiDesign[] | undefined): string {
+  for (const d of designs ?? []) {
+    if (d.replaces !== standard) continue;
+    const id = ownDesignNamed(state, country, d.name);
+    if (id !== undefined && !missingTechnology(state, land, country, id)) return id;
+  }
+  return standard;
+}
+
+function trainingOrders(state: GameState, land: LandData, country: CountryId, round: TrainingRound): Command[] {
   const own = state.countries[country];
   if (!own || own.capital === 0) return [];
   const ai = land.rules.training.ai;
   const war = state.wars.some((w) => w.split('|').includes(country));
-  const rule = formationRule(state, land, 'infantry');
+  const infantry = designFor(state, land, country, 'infantry', round.designs);
+  const rule = formationRule(state, land, infantry);
   if (!rule) return [];
   if (!ai) {
     if (!war || own.training.length >= TRAINING_AT_WAR || own.manpower < rule.men * 2) return [];
-    return [{ type: 'training.add', country, template: 'infantry', province: musterPoint(state, land, country), count: 1 }];
+    return [{ type: 'training.add', country, template: infantry, province: musterPoint(state, land, country), count: 1 }];
   }
   // At war a trained division still short of equipment goes to the front as it is.
   if (war) {
@@ -757,9 +795,10 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
   const mobile: Command[] = [];
   const spoken: Record<string, number> = { ...waiting };
   let men = own.manpower - rule.men;
-  for (const id of ai.mobileDesigns ?? []) {
+  for (const standard of ai.mobileDesigns ?? []) {
+    const id = designFor(state, land, country, standard, round.designs);
     const design = formationRule(state, land, id);
-    if (!design || count < 1) continue;
+    if (!design || count < 1 || missingTechnology(state, land, country, id)) continue;
     let n = Math.min(count, ai.mobilePerMonth ?? 1, Math.floor(men / Math.max(1, design.men)));
     for (const kind in design.equipment) {
       const need = design.equipment[kind]!;
@@ -782,9 +821,13 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
   // Some of the new infantry carries anti-tank guns, once the country has them and someone who
   // threatens it has armour.
   const anti = round.habits ? antiTankCount(state, land, country, count, round.habits) : 0;
+  // Countries that plan landings train some of their new infantry as marines.
+  const marineShare = (count - anti) * (round.habits?.marineShareMilli ?? 0);
+  const marines = land.rules.standardFormations['marines'] ? Math.floor(marineShare / MILLI) + (aiLuck(state, country, 'marines', MILLI) < marineShare % MILLI ? 1 : 0) : 0;
   const orders: Command[] = mobile;
-  if (anti > 0) orders.push({ type: 'training.add', country, template: 'infantry_at', province: where, count: anti });
-  if (count - anti > 0) orders.push({ type: 'training.add', country, template: 'infantry', province: where, count: count - anti });
+  if (anti > 0) orders.push({ type: 'training.add', country, template: designFor(state, land, country, 'infantry_at', round.designs), province: where, count: anti });
+  if (marines > 0) orders.push({ type: 'training.add', country, template: 'marines', province: where, count: marines });
+  if (count - anti - marines > 0) orders.push({ type: 'training.add', country, template: infantry, province: where, count: count - anti - marines });
   return orders;
 }
 

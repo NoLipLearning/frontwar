@@ -5,7 +5,8 @@
    "infantry_kit": 55,
    "artillery": 15,
    "support_kit": 8,
-   "light_tank": 4,
+   "light_tank": 2,
+   "medium_tank": 2,
    "fighter": 10,
    "bomber": 4,
    "close_support": 4
@@ -14,7 +15,8 @@
    "infantry_kit": 56,
    "artillery": 15,
    "support_kit": 8,
-   "light_tank": 4,
+   "light_tank": 2,
+   "medium_tank": 2,
    "fighter": 9,
    "bomber": 4,
    "close_support": 4,
@@ -49,5 +51,8 @@
    "with": "SUN",
    "from": "1941-04-01"
   }
- ]
+ ],
+ "habits": {
+  "marineShareMilli": 150
+ }
 }

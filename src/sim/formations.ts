@@ -24,7 +24,10 @@ export interface PartRule {
   unitType: string;
   men: number;
   width: number;
+  /** Soft attack: its fire against men. */
   attack: number;
+  /** Hard attack: its fire against armour. Absent = 0. */
+  hardAttack?: number;
   defence: number;
   organisation: number;
   /** Kilometres a day on good ground. Support companies have 0: they keep up with anything. */
@@ -39,7 +42,19 @@ export interface PartRule {
   piercingMilli?: number;
   /** Tonnes of fuel it burns a day. Absent = 0. */
   fuelDailyTonnes?: number;
+  /** Technology a country needs before it can train a design that holds this part. Absent: none. */
+  requires?: string;
+  /** What a support company does beyond its numbers (see `FormationEffect`), in thousandths. */
+  effects?: Partial<Record<FormationEffect, number>>;
 }
+
+/**
+ * Lasting effects of support companies, summed into the formation, in thousandths:
+ * antiAir cuts the enemy's air support against its side, orgRecovery and digIn speed those up,
+ * capture adds to the equipment taken from a beaten enemy, attritionCut and casualtyCut cut the
+ * strength lost to short supply and in battle.
+ */
+export type FormationEffect = 'antiAir' | 'orgRecovery' | 'digIn' | 'capture' | 'attritionCut' | 'casualtyCut';
 
 /** What a design is made of: how many of each battalion and support company. */
 export interface Composition {
@@ -120,7 +135,7 @@ export const templateId = (n: number): TemplateId => `T${String(n).padStart(7, '
 export function deriveFormation(rules: { battalions: Record<string, PartRule>; support: Record<string, PartRule>; unitTypePriority: string[] }, c: Composition): FormationRule {
   const out: FormationRule = { unitType: '', speedKmPerDay: 0, men: 0, attack: 0, defence: 0, width: 0, equipment: {}, organisation: 0, supplyMilli: 0, trainingDays: 0 };
   let parts = 0, organisation = 0, speed = 0, typeRank = rules.unitTypePriority.length;
-  let battalions = 0, hardness = 0, piercing = 0, bestPiercing = 0, fuel = 0;
+  let battalions = 0, hardness = 0, piercing = 0, bestPiercing = 0, fuel = 0, hardAttack = 0;
   const add = (table: Record<string, PartRule>, counts: Record<string, number>, line: boolean) => {
     for (const id of Object.keys(counts).sort()) {
       const n = counts[id]!;
@@ -130,6 +145,12 @@ export function deriveFormation(rules: { battalions: Record<string, PartRule>; s
       out.men += part.men * n;
       out.width += part.width * n;
       out.attack += part.attack * n;
+      hardAttack += (part.hardAttack ?? 0) * n;
+      for (const key of Object.keys(part.effects ?? {}).sort()) {
+        const effects = (out.effects ??= {});
+        const k = key as FormationEffect;
+        effects[k] = (effects[k] ?? 0) + part.effects![k]! * n;
+      }
       out.defence += part.defence * n;
       out.supplyMilli += part.supplyMilli * n;
       organisation += part.organisation * n;
@@ -151,10 +172,12 @@ export function deriveFormation(rules: { battalions: Record<string, PartRule>; s
   add(rules.battalions, c.battalions, true);
   add(rules.support, c.support, false);
   if (battalions > 0) {
-    out.hardnessMilli = Math.floor(hardness / battalions);
+    // Support companies count in the average: they are soft, so a tank division with many of them is less armoured.
+    out.hardnessMilli = Math.floor(hardness / parts);
     out.piercingMilli = Math.floor((4 * bestPiercing + 6 * Math.floor(piercing / battalions)) / 10);
   }
   if (fuel > 0) out.fuelDailyTonnes = fuel;
+  if (hardAttack > 0) out.hardAttack = hardAttack;
   out.organisation = parts > 0 ? Math.floor(organisation / parts) : 0;
   out.speedKmPerDay = speed;
   out.unitType = rules.unitTypePriority[typeRank] ?? 'infantry';
@@ -182,6 +205,24 @@ export function formationRule(state: GameState, land: LandData, id: FormationId)
 export function canUseDesign(state: GameState, land: LandData, country: CountryId, id: FormationId): boolean {
   const template = state.templates[id];
   return template ? template.owner === country : land.rules.standardFormations[id] !== undefined;
+}
+
+/** The first technology a country still lacks for a part of a design (tank destroyers, self-propelled guns), or null. */
+export function missingTechnology(state: GameState, land: LandData, country: CountryId, id: FormationId): string | null {
+  const c: Composition | undefined = state.templates[id] ?? land.rules.standardFormations[id];
+  return c ? lackingTechnology(state, land, country, c) : null;
+}
+
+/** The first technology a country still lacks for a part of a composition, or null. */
+export function lackingTechnology(state: GameState, land: LandData, country: CountryId, c: Composition): string | null {
+  const done = state.countries[country]?.research.done ?? [];
+  for (const [table, counts] of [[land.rules.battalions, c.battalions], [land.rules.support, c.support]] as const) {
+    for (const part of Object.keys(counts).sort()) {
+      const needs = table[part]?.requires;
+      if (needs && (counts[part] ?? 0) > 0 && !done.includes(needs)) return needs;
+    }
+  }
+  return null;
 }
 
 /** What is wrong with a proposed design, or null if it is fine. */
@@ -394,6 +435,8 @@ export function validateFormationCommand(state: GameState, command: FormationCom
       if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
       if (!canUseDesign(state, land, command.country, command.template)) return { ok: false, reason: 'No such design' };
       if (unit.formation === command.template) return { ok: false, reason: 'It already uses that design' };
+      const lacking = missingTechnology(state, land, command.country, command.template);
+      if (lacking) return { ok: false, reason: `Needs the technology ${lacking}` };
       return { ok: true };
     }
     case 'training.add': {
@@ -406,6 +449,8 @@ export function validateFormationCommand(state: GameState, command: FormationCom
       if (!Number.isInteger(command.province) || controllerOf(state, land, command.province) !== command.country || state.states[land.state[command.province] ?? '']?.owner !== command.country) {
         return { ok: false, reason: 'Formations take the field on your own soil' };
       }
+      const lacking = missingTechnology(state, land, command.country, command.template);
+      if (lacking) return { ok: false, reason: `Needs the technology ${lacking}` };
       const men = (formationRule(state, land, command.template)?.men ?? 0) * command.count;
       if (country.manpower < men) return { ok: false, reason: 'Not enough manpower' };
       return { ok: true };

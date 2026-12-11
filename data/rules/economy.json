@@ -100,6 +100,24 @@
         "tungsten": 500
       }
     },
+    "medium_tank": {
+      "costMilli": 14000,
+      "requires": "medium_tank_1",
+      "materialsMilli": {
+        "chromium": 30000,
+        "rubber": 5000,
+        "tungsten": 800
+      }
+    },
+    "heavy_tank": {
+      "costMilli": 24000,
+      "requires": "heavy_tank_1",
+      "materialsMilli": {
+        "chromium": 45000,
+        "rubber": 6000,
+        "tungsten": 1200
+      }
+    },
     "fighter": {
       "costMilli": 20000,
       "materialsMilli": {

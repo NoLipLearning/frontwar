@@ -434,6 +434,99 @@
    }
   },
   {
+   "id": "city-assault",
+   "name": "Six infantry and six armoured formations storm a city held by six, from two sides",
+   "terrain": "urban",
+   "attackFrom": 2,
+   "expect": {
+    "winner": "attacker"
+   },
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 6,
+     "armour": 6
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 6
+    }
+   }
+  },
+  {
+   "id": "city-infantry-only",
+   "name": "Twelve infantry formations attack a city held by six",
+   "terrain": "urban",
+   "harderThan": "city-assault",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 12
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 6
+    }
+   }
+  },
+  {
+   "id": "armour-light-v-light",
+   "name": "One light armoured formation attacks another",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "armour": 1
+    }
+   }
+  },
+  {
+   "id": "armour-medium-v-light",
+   "name": "One medium armoured formation attacks a light one",
+   "terrain": "plains",
+   "easierThan": "armour-light-v-light",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "medium_armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "armour": 1
+    }
+   }
+  },
+  {
+   "id": "armour-light-v-heavy",
+   "name": "One light armoured formation attacks a heavy one",
+   "terrain": "plains",
+   "harderThan": "armour-light-v-light",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "armour": 1
+    }
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "heavy_armour": 1
+    }
+   }
+  },
+  {
    "id": "armour-1v1-river",
    "name": "One armoured formation attacks infantry across a river",
    "terrain": "plains",

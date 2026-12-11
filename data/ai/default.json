@@ -1,5 +1,13 @@
 {
  "note": "The computer's standing wishes for every country without a file of its own. FrontWar's own values. Shares are weights. Postures: build (peace), prepare (war is coming), war, defend (losing a war). See src/sim/strategy.ts.",
+ "productionFallbackNote": "A kind of equipment the country cannot build yet (no research) gives its share to the kind named here, so a strategy can ask for medium tanks and build light ones until it has them.",
+ "productionFallback": { "heavy_tank": "medium_tank", "medium_tank": "light_tank" },
+ "designsNote": "Designs the computer draws up for itself once it has researched everything they need (signals need field radio, field hospitals their research, tank destroyers theirs). Each is trained in place of the standard design it replaces. Names are what the player sees in the ledger.",
+ "designs": [
+  { "name": "Infantry Division", "replaces": "infantry", "battalions": { "infantry": 9, "artillery": 2 }, "support": { "engineers": 1, "recon": 1, "signals": 1, "field_hospital": 1 } },
+  { "name": "Infantry Division (anti-tank)", "replaces": "infantry_at", "battalions": { "infantry": 8, "artillery": 2, "anti_tank": 1 }, "support": { "engineers": 1, "recon": 1, "signals": 1, "field_hospital": 1 } },
+  { "name": "Armoured Division", "replaces": "medium_armour", "needs": ["medium_tank_1"], "battalions": { "medium_armour": 3, "tank_destroyer": 1, "motorised": 5, "motorised_artillery": 1 }, "support": { "engineers": 1, "recon": 1, "maintenance": 1, "anti_air": 1 } }
+ ],
  "production": {
   "peace": {
    "infantry_kit": 60,
@@ -44,7 +52,7 @@
   "armyUnits": 24
  },
  "minFleetWarships": 3,
- "habitsNote": "Smaller habits, in thousandths (see Habits in src/sim/strategy.ts). luckMilli: the odds an army wants before it attacks wander up or down by up to this share each month, and researchLuckMilli: a technology's place in the queue may move by up to this much of a year, so different seeds give different games. researchBranches: branches put first under each posture (industry and building in peace, weapons and doctrine in war); researchStepMilli: what one step down that list is worth against a technology's year. counterIntelMinMandateMilli: counter-intelligence is raised a level a month towards the strongest bureau among its enemies, those holding a war goal on it and its rival, while it has this much Mandate left. borderWatchMilli: at peace, formations kept facing a neighbour with a war goal on it, against that neighbour's. threatShareMilli: at peace the army it trains up to is at least this share of the formations of those who threaten it. antiTankShareMilli: share of new infantry trained with anti-tank guns once an enemy or rival has armour. rushOddsMilli: an army that brings this many times the odds it needs attacks at once, without waiting for its plan.",
+ "habitsNote": "Smaller habits, in thousandths (see Habits in src/sim/strategy.ts). luckMilli: the odds an army wants before it attacks wander up or down by up to this share each month, and researchLuckMilli: a technology's place in the queue may move by up to this much of a year, so different seeds give different games. researchBranches: branches put first under each posture (industry and building in peace, weapons and doctrine in war); researchStepMilli: what one step down that list is worth against a technology's year. counterIntelMinMandateMilli: counter-intelligence is raised a level a month towards the strongest bureau among its enemies, those holding a war goal on it and its rival, while it has this much Mandate left. borderWatchMilli: at peace, formations kept facing a neighbour with a war goal on it, against that neighbour's. threatShareMilli: at peace the army it trains up to is at least this share of the formations of those who threaten it. antiTankShareMilli: share of new infantry trained with anti-tank guns once an enemy or rival has armour. marineShareMilli: share of new infantry trained as marines (countries that plan landings set their own). rushOddsMilli: an army that brings this many times the odds it needs attacks at once, without waiting for its plan.",
  "habits": {
   "luckMilli": 120,
   "researchLuckMilli": 400,
@@ -87,6 +95,7 @@
   "borderWatchMilli": 800,
   "threatShareMilli": 400,
   "antiTankShareMilli": 250,
+  "marineShareMilli": 0,
   "rushOddsMilli": 6000,
     "restWingBelowMilli": 400,
     "flyWingAboveMilli": 700,

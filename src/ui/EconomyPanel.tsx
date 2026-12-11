@@ -12,6 +12,7 @@ import { ProductionScreen } from './ProductionScreen';
 import { ConstructionScreen } from './ConstructionScreen';
 import { FormationsPanel } from './FormationsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
+import { Portrait } from './Portrait';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
 
 export type EconomyTab = 'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace';
@@ -93,10 +94,11 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
       )}
       {tab === 'army' && <FormationsPanel state={state} player={player} issue={issue} land={land} selectedProvince={selectedProvince} placeName={placeName} />}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
+      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'navy' && RULES.trade && (
         <div data-testid="shipyards">
           <h2>{t('ships.title', { n: shipyardCount(state, player) })}</h2>
-          <div className="build">
+          <div className="palette">
             {Object.keys(RULES.trade.ships).map((kind) => (
               <button key={kind} disabled={shipyardCount(state, player) === 0} title={t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
                 onClick={() => issue({ type: 'shipyard.queue', country: player, kind })}>
@@ -105,25 +107,30 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
               </button>
             ))}
           </div>
-          <ol className="queue">
+          <ol className="lines">
             {(state.countries[player]?.shipQueue ?? []).map((item, i) => (
-              <li key={i}>
-                <div className="queue-head">
-                  <span>{`ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</span>
-                  {RULES.trade!.yardEfficiency && (
-                    <span className="num" title={t('ships.efficiencyWhy', { start: RULES.trade!.yardEfficiency.startMilli / 10, cap: RULES.trade!.yardEfficiency.capMilli / 10 })}>
-                      {t('ships.efficiency', { percent: Math.round((yardEfficiency(state, RULES.trade!, player, item.kind) * 100) / RULES.trade!.yardEfficiency.capMilli) })}
-                    </span>
-                  )}
+              <li key={i} className="line-card training-card">
+                <EquipmentPicture id={item.kind} small />
+                <div className="line-body">
+                  <div className="line-head">
+                    <strong>{`ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</strong>
+                    {RULES.trade!.yardEfficiency && (
+                      <span className="muted" title={t('ships.efficiencyWhy', { start: RULES.trade!.yardEfficiency.startMilli / 10, cap: RULES.trade!.yardEfficiency.capMilli / 10 })}>
+                        {t('ships.efficiency', { percent: Math.round((yardEfficiency(state, RULES.trade!, player, item.kind) * 100) / RULES.trade!.yardEfficiency.capMilli) })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
+                </div>
+                <div className="line-buttons">
                   <button aria-label={t('ships.cancel')} title={t('ships.cancel')} onClick={() => issue({ type: 'shipyard.cancel', country: player, index: i })}>✕</button>
                 </div>
-                <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
               </li>
             ))}
           </ol>
         </div>
       )}
-      {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
+      {tab === 'navy' && <p className="hint">{t('navy.note')}</p>}
       {tab === 'resources' && (
         <>
           {state.countries[player]?.industryMilli !== undefined && <p className="bad shortage">{t('trade.shortage', { n: Math.floor(state.countries[player]!.industryMilli! / 10) })}</p>}
@@ -199,56 +206,48 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
   const bases = land ? Object.keys(state.navalBases).map(Number).filter((p) => baseHolder(state, land.state, p) === player).sort((a, b) => a - b) : [];
   return (
     <div data-testid="navy">
-      <table className="ledger">
-        <tbody>
-          <tr title={t('navy.convoysWhy')}>
-            <th>{t('navy.convoys')}</th>
-            <td data-testid="convoys">{state.countries[player]!.convoys.toLocaleString(locale())}</td>
-          </tr>
-          <tr title={t('navy.convoysInUseWhy', { per: LAND_RULES.supply.convoysPerFormation, km: LAND_RULES.supply.convoysPer1000Km })}>
-            <th>{t('navy.convoysInUse')}</th>
-            <td data-testid="convoys-used" className={convoysInUse > state.countries[player]!.convoys ? 'bad' : ''}>{convoysInUse.toLocaleString(locale())}</td>
-          </tr>
-          <tr>
-            <th>{t('navy.convoysSunk')}</th>
-            <td data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</td>
-          </tr>
-          {CLASSES.map((id) => (
-            <tr key={id} title={t(`navy.role.${NAVY_RULES.classes[id]!.role}`)}>
-              <th>{className(id, 2)}</th>
-              <td>{totals[id] ?? 0}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
       <h2>{t('navy.fleets')}</h2>
+      <div className="palette planes">
+        {CLASSES.map((id) => (
+          <div key={id} className="figure plane" title={t(`navy.role.${NAVY_RULES.classes[id]!.role}`)}>
+            <EquipmentPicture id={id} />
+            <strong>{totals[id] ?? 0}</strong>
+            <small>{className(id, 2)}</small>
+          </div>
+        ))}
+      </div>
+      <div className="figures">
+        <div className="figure" title={t('navy.convoysWhy')}><strong data-testid="convoys">{state.countries[player]!.convoys.toLocaleString(locale())}</strong><small>{t('navy.convoys')}</small></div>
+        <div className={`figure${convoysInUse > state.countries[player]!.convoys ? ' bad' : ''}`} title={t('navy.convoysInUseWhy', { per: LAND_RULES.supply.convoysPerFormation, km: LAND_RULES.supply.convoysPer1000Km })}><strong data-testid="convoys-used">{convoysInUse.toLocaleString(locale())}</strong><small>{t('navy.convoysInUse')}</small></div>
+        <div className={`figure${state.countries[player]!.convoysSunk > 0 ? ' warn' : ''}`}><strong data-testid="convoys-sunk">{state.countries[player]!.convoysSunk.toLocaleString(locale())}</strong><small>{t('navy.convoysSunk')}</small></div>
+      </div>
       {fleets.length === 0 && <p className="muted">{t('navy.none')}</p>}
-      <ol className="queue">
+      <ol className="lines">
         {fleets.map((fleet) => (
-          <li key={fleet.id} data-testid="fleet">
-            <div className="queue-head">
-              <strong>{t('fleet.name', { n: Number(fleet.id.slice(1)) })}</strong>
-              <span className="muted">{t('navy.ships', { n: fleetSize(fleet) })}</span>
+          <li key={fleet.id} className={`line-card fleet-card${fleet.id === fleetId ? ' active' : ''}`} data-testid="fleet">
+            <Portrait name={fleet.admiral?.name ?? ''} small />
+            <div className="line-body">
+              <div className="line-head">
+                <strong>{t('fleet.name', { n: Number(fleet.id.slice(1)) })}</strong>
+                <span className="muted">{t('navy.ships', { n: fleetSize(fleet) })}</span>
+              </div>
+              <small>{fleet.admiral ? <>{fleet.admiral.name} <span className="stars">{'★'.repeat(fleet.admiral.skill)}</span></> : <span className="muted">{t('admiral.none')}</span>}</small>
+              <small data-testid="fleet-where">{fleetStatus(fleet, land, seaName, baseName)}{NAVY_RULES.missions && fleet.mission && fleet.mission !== 'none' ? ` · ${t(`mission.${fleet.mission}` as TextKey)}` : ''}</small>
+              <small className="muted">{shipList(fleet)}</small>
+              <div className="build">
+                <button className={fleet.id === fleetId ? 'active' : ''} onClick={() => onPickFleet(fleet.id)} data-testid="fleet-select">{fleet.id === fleetId ? t('fleet.deselect') : t('fleet.select')}</button>
+                {bases.length > 1 && (
+                  <select aria-label={t('navy.sendTo')} title={t('navy.sendTo')} value={fleet.dockAt || fleet.base} onChange={(e) => issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: Number(e.target.value) })} data-testid="fleet-base">
+                    {bases.map((p) => (
+                      <option key={p} value={p}>{baseName(p)}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
-            <p data-testid="fleet-where">{fleetStatus(fleet, land, seaName, baseName)}</p>
-            <p className="muted">{shipList(fleet)}</p>
-            <div className="build">
-              <button className={fleet.id === fleetId ? 'active' : ''} onClick={() => onPickFleet(fleet.id)} data-testid="fleet-select">{fleet.id === fleetId ? t('fleet.deselect') : t('fleet.select')}</button>
-            </div>
-            {bases.length > 1 && (
-              <label className="play-as">
-                {t('navy.sendTo')}
-                <select value={fleet.dockAt || fleet.base} onChange={(e) => issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: Number(e.target.value) })} data-testid="fleet-base">
-                  {bases.map((p) => (
-                    <option key={p} value={p}>{baseName(p)}</option>
-                  ))}
-                </select>
-              </label>
-            )}
           </li>
         ))}
       </ol>
-      <p className="hint">{t('navy.note')}</p>
     </div>
   );
 }
