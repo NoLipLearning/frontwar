@@ -47,5 +47,8 @@
   "FRA": 60,
   "USA": 50
  },
- "treaties": []
+ "treaties": [],
+ "habits": {
+  "marineShareMilli": 100
+ }
 }

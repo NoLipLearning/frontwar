@@ -45,5 +45,8 @@
   "DEU": -40,
   "GBR": 50
  },
- "treaties": []
+ "treaties": [],
+ "habits": {
+  "marineShareMilli": 150
+ }
 }

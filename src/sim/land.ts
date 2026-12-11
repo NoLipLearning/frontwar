@@ -1,6 +1,6 @@
 import { tally } from './ledger';
 import { randomInt } from './rng';
-import { MILLI, type CountryId, type GameState } from './state';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airLifts, airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
@@ -9,7 +9,7 @@ import { admiralBonus, mineRaidMilli, type AdmiralRecord } from './missions';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
-import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, type ArmyState, type FoughtKind, type Commander, type OperationRules } from './operations';
+import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, generalLearnsLogistics, logisticsCuts, type ArmyState, type FoughtKind, type Commander, type OperationRules } from './operations';
 import { weatherAt, type RiverSize, type TerrainRules, type UnitType, type Weather } from './terrain';
 import { dateFromHour } from './calendar';
 import type { ProvinceId, Terrain, WorldMap } from './world';
@@ -685,6 +685,8 @@ function linkToCapital(state: GameState, land: LandData, country: CountryId, lin
 export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet<CountryId>): Map<string, SupplyLine> {
   const table = new Map<string, SupplyLine>();
   const byCountry = new Map<CountryId, SupplyLine[]>();
+  // A general with a head for logistics feeds his army on less.
+  const cuts = logisticsCuts(state, land.rules.operations);
   for (const id in state.units) {
     const unit = state.units[id]!;
     // Each country's supply is worked out apart from the others', so a caller may ask for a few only.
@@ -700,7 +702,8 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
       if (list) list.push(line);
       else byCountry.set(unit.owner, [line]);
     }
-    line.demandMilli += supplyDemandMilli(land, unit, state);
+    const need = supplyDemandMilli(land, unit, state), cut = cuts.get(id) ?? 0;
+    line.demandMilli += cut > 0 ? Math.floor((need * (MILLI - Math.min(cut, 900))) / MILLI) : need;
     line.formations += 1;
   }
   const index = byCountry.size > 0 ? supplyIndex(state, land) : undefined;
@@ -1462,6 +1465,18 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     // crowded onto one border waits in its camps and is fed, however slowly.
     if (supply < rules.lowSupplyMilli && (fighting ??= countriesAtWar(state)).has(unit.owner)) unit.strengthMilli = Math.max(Math.min(unit.strengthMilli, rules.attritionFloorMilli ?? 1), 1, unit.strengthMilli - withBonus(rules.attritionDailyMilli, -Math.min(900, companies?.attritionCut ?? 0)));
     else if (rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
+  }
+  // Generals learn logistics from the days their formations go short.
+  if (land.rules.operations?.logisticsDays) {
+    for (const id of sortedIds(state.armies)) {
+      const army = state.armies[id]!;
+      let short = 0;
+      for (const u of army.units) {
+        const unit = state.units[u];
+        if (unit && supplyOf(table, land, unit) < MILLI) short++;
+      }
+      generalLearnsLogistics(army.general, short, land.rules.operations);
+    }
   }
   if (!rebuilding) return;
   // In ID order, so that when the stockpile runs short every machine gives it to the same formations.

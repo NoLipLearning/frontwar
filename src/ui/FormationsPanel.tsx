@@ -1,8 +1,9 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { MILLI, checkComposition, deriveFormation, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
+import { MILLI, checkComposition, deriveFormation, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
+import { rt } from './lang/research.en';
 
 interface Props {
   state: GameState;
@@ -58,6 +59,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
   // The designer's numbers, worked out as the player edits.
   const problem = editing ? checkComposition(land, editing.name, editing.c) : null;
   const preview = editing ? deriveFormation(rules, editing.c) : null;
+  const lacking = editing ? lackingTechnology(state, land, player, editing.c) : null;
   const setCount_ = (kind: 'battalions' | 'support', id: string, n: number) =>
     editing && setEditing({ ...editing, c: { ...editing.c, [kind]: { ...editing.c[kind], [id]: Math.max(0, n) } } });
   const battalionTotal = editing ? Object.values(editing.c.battalions).reduce((a, b) => a + b, 0) : 0;
@@ -252,6 +254,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           </table>
           {editing.id && designUse(state, editing.id).field > 0 && <p className="hint">{t('design.refitWarning', { org: rules.designs.relinkOrganisationMilli / 10 })}</p>}
           {problem && <p className="bad">{problem}</p>}
+          {!problem && lacking && <p className="hint" data-testid="design-lacking">{t('design.lacking', { tech: rt(`tech.${lacking}`) })}</p>}
           <div className="build">
             <button disabled={!!problem} onClick={() => save(false)} data-testid="design-save">{editing.id ? t('design.save') : t('design.create')}</button>
             {editing.id && <button disabled={!!problem} onClick={() => save(true)}>{t('design.saveAsNew')}</button>}
