@@ -133,6 +133,11 @@ html[data-skin]:not([data-skin='plain']) {
 .hover-card b.good { color: var(--good); }
 .hover-card b.bad { color: var(--bad); }
 .hover-cause { display: flex; justify-content: space-between; gap: 18px; }
+.hover-cause b { text-align: right; }
+.hover-card b.plain { color: var(--text); font-weight: 600; }
+.hover-card p.hover-head { font-family: Georgia, 'Times New Roman', serif; font-size: 1.05rem; font-weight: 600; color: var(--accent); }
+.hover-card p.hover-head:not(:first-child) { margin-top: 8px; border-top: 1px solid var(--accent); }
+.map-tip { min-width: 15rem; }
 html[data-skin]:not([data-skin='plain']) {
   .hover-card { border: 1px solid #b8964a; box-shadow: 0 0 0 1px #0a0d10, 0 0 0 2px #6d5626, var(--shadow); border-radius: 2px; }
 }
@@ -279,6 +284,9 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .d
 .fleet-card .build { display: flex; gap: 4px; margin: 2px 0 0; }
 .fleet-card .build select { min-width: 0; flex: 1; }
 [data-testid="shipyards"] .palette { margin-bottom: 8px; }
+
+/* Production: switch a line to other equipment. */
+.line-switch { width: 100%; margin: 2px 0 4px; font-size: 0.85em; }
 
 /* --- Game set-up, flags, replay, pause vote, news settings (docs/ui-style.md, "Setting up a game") --- */
 .flag-art { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }

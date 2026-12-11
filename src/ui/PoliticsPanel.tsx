@@ -10,6 +10,7 @@ import {
   mandateGainOf,
   recruitableMilli,
   recruitableThousands,
+  moraleEffect,
   stabilityOf,
   validateCommand,
   warSupportOf,
@@ -92,6 +93,8 @@ interface Props {
   issue: (command: Command) => CommandResult;
 }
 
+const signedPct = (milli: number) => `${milli > 0 ? '+' : ''}${Math.trunc(milli / 10)}%`;
+
 /** The player's government: who rules, support, Mandate, stability, laws and advisors. */
 export function PoliticsPanel({ state, player, issue }: Props) {
   const p = state.politics[player];
@@ -126,12 +129,12 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <strong data-testid="mandate">{num(country.mandateMilli)} <span className={gain.totalMilli >= 0 ? 'good' : 'bad'}>{gain.totalMilli >= 0 ? '+' : ''}{num(gain.totalMilli)}</span></strong>
           <small>{t('politics.mandate')}</small>
         </div>
-        <div className={`figure${stability.totalMilli < 400 ? ' bad' : ''}`} title={`${t('politics.stabilityWhy')}\n${explain(stability, 'percent')}`}>
+        <div className={`figure${stability.totalMilli < 400 ? ' bad' : ''}`} title={`${t('politics.stabilityWhy')}\n${explain(stability, 'percent')}${rules.effects?.stability ? `\n${t('politics.stabilityEffects', { output: signedPct(moraleEffect(rules.effects.stability, stability.totalMilli, 'outputMilli')) })}` : ''}`}>
           <strong data-testid="stability">{pct(stability.totalMilli)}%</strong>
           <div className="bar"><div style={{ width: `${stability.totalMilli / 10}%` }} /></div>
           <small>{t('politics.stability')}</small>
         </div>
-        <div className="figure" title={`${t('politics.warSupportWhy')}\n${explain(warSupport, 'percent')}`}>
+        <div className="figure" title={`${t('politics.warSupportWhy')}\n${explain(warSupport, 'percent')}${rules.effects?.warSupport ? `\n${t('politics.warSupportEffects', { recovery: signedPct(moraleEffect(rules.effects.warSupport, warSupport.totalMilli, 'orgRecoveryMilli')), command: signedPct(moraleEffect(rules.effects.warSupport, warSupport.totalMilli, 'commandMilli')) })}` : ''}`}>
           <strong data-testid="war-support">{pct(warSupport.totalMilli)}%</strong>
           <div className="bar"><div style={{ width: `${warSupport.totalMilli / 10}%` }} /></div>
           <small>{t('politics.warSupport')}</small>

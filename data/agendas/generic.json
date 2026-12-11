@@ -12,6 +12,10 @@
      "type": "build",
      "building": "workshop",
      "count": 1
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 40
@@ -114,6 +118,12 @@
      "type": "condition",
      "condition": "gen_production_drive",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25
@@ -133,6 +143,12 @@
      "type": "equipment",
      "equipment": "support_kit",
      "amount": 30
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 35
@@ -174,6 +190,12 @@
      "type": "condition",
      "condition": "gen_offensive_doctrine",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 10
@@ -196,6 +218,12 @@
      "type": "condition",
      "condition": "gen_defensive_doctrine",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 20
@@ -221,6 +249,12 @@
      "type": "equipment",
      "equipment": "motor_transport",
      "amount": 60
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 15
@@ -235,6 +269,12 @@
      "type": "equipment",
      "equipment": "fighter",
      "amount": 20
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 20

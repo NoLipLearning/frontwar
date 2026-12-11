@@ -19,6 +19,8 @@ export interface Settings {
   highContrast: boolean;
   /** No movement for its own sake: no animations or sliding. */
   calm: boolean;
+  /** Dragging on the map draws a box that picks formations (the middle button and the arrow keys then move the map). Off: dragging moves the map and Shift with a drag draws the box. */
+  dragSelects: boolean;
   /** Interface language (`LANGUAGES` in lang/language.ts). */
   language: string;
   /** Size of the whole interface around the map, in percent: panels, buttons, pictures and writing together. */
@@ -52,7 +54,7 @@ const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'he
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, language: 'en', skin: 'claude', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS };
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, dragSelects: false, language: 'en', skin: 'claude', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS };
 const KEY = 'frontwar.settings';
 
 function read(): Settings {

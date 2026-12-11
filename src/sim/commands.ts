@@ -1,4 +1,4 @@
-import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
+import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, navalBaseSite, queuedAt, siteLevel, switchedEfficiency, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, withinKm, type Mission, type PlaneId, type WingId } from './air';
@@ -35,6 +35,8 @@ export type Command =
   | { type: 'production.addLine'; country: CountryId; equipment: EquipmentId }
   | { type: 'production.setArsenals'; country: CountryId; index: number; arsenals: number }
   | { type: 'production.removeLine'; country: CountryId; index: number }
+  /** The line's Arsenals turn to other equipment, keeping part of their efficiency (EconomyRules.lineSwitch). */
+  | { type: 'production.switchLine'; country: CountryId; index: number; equipment: EquipmentId }
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
   | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
   | { type: 'unit.stop'; country: CountryId; unit: UnitId }
@@ -210,7 +212,9 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if ((command.building === 'shipyard' || command.building === 'coastalFort') && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
         return { ok: false, reason: command.building === 'shipyard' ? 'Shipyards need a coast' : 'Coastal forts need a coast' };
       }
-      if (rule.maxLevel > 0 && buildingLevel(target, command.building) + queuedCount(state, command.state, command.building) >= rule.maxLevel) {
+      if (command.building === 'navalBase' && (!land || navalBaseSite(state, land, command.state) < 0)) return { ok: false, reason: 'Naval bases need a coast' };
+      const province = command.building === 'navalBase' && land ? navalBaseSite(state, land, command.state) : undefined;
+      if (rule.maxLevel > 0 && siteLevel(state, command.state, command.building, province) + queuedAt(state, command.state, command.building, province) >= rule.maxLevel) {
         return { ok: false, reason: 'Already at the highest level' };
       }
       return { ok: true };
@@ -241,6 +245,16 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'production.removeLine':
       if (!Number.isInteger(command.index) || !country.production[command.index]) return { ok: false, reason: 'No such production line' };
       return { ok: true };
+    case 'production.switchLine': {
+      const line = country.production[command.index];
+      if (!Number.isInteger(command.index) || !line) return { ok: false, reason: 'No such production line' };
+      if (!rules.lineSwitch) return { ok: false, reason: 'Lines cannot be switched' };
+      const rule = rules.equipment[command.equipment];
+      if (!rule) return { ok: false, reason: 'Unknown equipment' };
+      if (rule.requires && !country.research.done.includes(rule.requires)) return { ok: false, reason: 'Research it first' };
+      if (line.equipment === command.equipment) return { ok: false, reason: 'The line already makes that' };
+      return { ok: true };
+    }
     case 'unit.move': {
       const unit = state.units[command.unit];
       if (!unit || unit.owner !== command.country) return { ok: false, reason: 'No such formation' };
@@ -603,7 +617,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.name = command.name;
       break;
     case 'construction.add':
-      country.construction.push({ state: command.state, building: command.building, progressMilli: 0 });
+      country.construction.push({ state: command.state, building: command.building, progressMilli: 0, ...(command.building === 'navalBase' && land ? { province: navalBaseSite(state, land, command.state) } : {}) });
       break;
     case 'construction.cancel':
       country.construction.splice(command.index, 1);
@@ -625,6 +639,14 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'production.removeLine':
       country.production.splice(command.index, 1);
       break;
+    case 'production.switchLine': {
+      const line = country.production[command.index]!;
+      // Work done on the old item is lost; the men and machines keep part of what they learned.
+      line.efficiencyMilli = switchedEfficiency(rules, line, command.equipment).efficiencyMilli;
+      line.equipment = command.equipment;
+      line.progressMilli = 0;
+      break;
+    }
     case 'unit.move': {
       const unit = state.units[command.unit]!;
       // A new first step starts from scratch; carrying on towards the same province keeps the ground covered.

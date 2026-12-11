@@ -71,6 +71,10 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
           <input type="checkbox" checked={s.highContrast} data-testid="high-contrast" onChange={(e) => settings.update({ highContrast: e.target.checked })} />
           <span>{wt('settings.highContrast')}</span>
         </label>
+        <label className="tick" title={wt('settings.dragSelectsWhy')}>
+          <input type="checkbox" data-testid="drag-selects" checked={s.dragSelects} onChange={(e) => settings.update({ dragSelects: e.target.checked })} />
+          <span>{wt('settings.dragSelects')}</span>
+        </label>
         <label className="tick" title={wt('settings.calmWhy')}>
           <input type="checkbox" checked={s.calm} data-testid="calm" onChange={(e) => settings.update({ calm: e.target.checked })} />
           <span>{wt('settings.calm')}</span>

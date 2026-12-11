@@ -1,4 +1,4 @@
-import { MILLI, equipmentLedger, lineEfficiencyCap, productionLedger, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
@@ -36,7 +36,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
         <div className="figure"><strong>{production.assigned}</strong><small>{t('production.assigned')}</small></div>
         <div className={`figure${production.idle > 0 ? ' warn' : ''}`} title={t('production.idleWhy')}><strong data-testid="idle-arsenals">{production.idle}</strong><small>{t('production.idle')}</small></div>
         {production.bonusMilli !== 0 && (
-          <div className={`figure ${production.bonusMilli > 0 ? 'good' : 'bad'}`} title={t('production.bonusWhy')}><strong>{production.bonusMilli > 0 ? '+' : ''}{production.bonusMilli / 10}%</strong><small>{t('production.output')}</small></div>
+          <div className={`figure ${production.bonusMilli > 0 ? 'good' : 'bad'}`} title={`${t('production.bonusWhy')}${production.stabilityMilli !== 0 ? `\n${t('production.stabilityWhy', { n: `${production.stabilityMilli > 0 ? '+' : ''}${production.stabilityMilli / 10}` })}` : ''}`}><strong>{production.bonusMilli > 0 ? '+' : ''}{production.bonusMilli / 10}%</strong><small>{t('production.output')}</small></div>
         )}
       </div>
       <h2>{t('production.lines')}</h2>
@@ -73,6 +73,16 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                   <button className="line-close" aria-label={t('production.remove')} title={t('production.remove')}
                     onClick={() => issue({ type: 'production.removeLine', country: player, index: i })}>✕</button>
                 </div>
+                {RULES.lineSwitch && (
+                  <select className="line-switch" value="" aria-label={t('production.switch')} title={t('production.switchWhy', { keep: RULES.lineSwitch.keepMilli / 10, family: RULES.lineSwitch.familyKeepMilli / 10 })}
+                    data-testid={`switch-line-${i}`}
+                    onChange={(ev) => { if (ev.target.value) issue({ type: 'production.switchLine', country: player, index: i, equipment: ev.target.value }); }}>
+                    <option value="">{t('production.switch')}</option>
+                    {Object.keys(RULES.equipment).filter((id) => id !== line.equipment && (!RULES.equipment[id]!.requires || done.includes(RULES.equipment[id]!.requires!))).map((id) => (
+                      <option key={id} value={id}>{t('production.switchTo', { name: equipmentName(id), n: Math.round(switchedEfficiency(RULES, { equipment: line.equipment, arsenals: line.arsenals, efficiencyMilli: line.efficiencyMilli, progressMilli: 0 }, id).efficiencyMilli / 10) })}</option>
+                    ))}
+                  </select>
+                )}
                 <div className="line-eff">
                   <div className="bar"><div style={{ width: `${Math.min(100, (line.efficiencyMilli * 100) / Math.max(1, cap))}%` }} /></div>
                   <small className="muted">{t('production.efficiency', { n: pct })}</small>

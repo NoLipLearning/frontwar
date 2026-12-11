@@ -57,6 +57,12 @@
      "type": "condition",
      "condition": "fra_rearmament",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 40
@@ -86,6 +92,12 @@
      "type": "build",
      "building": "arsenal",
      "count": 1
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 30
@@ -179,6 +191,10 @@
      "type": "equipment",
      "equipment": "infantry_kit",
      "amount": 3000
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 38
@@ -203,6 +219,12 @@
      "type": "condition",
      "condition": "fra_armoured_reserve",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25
