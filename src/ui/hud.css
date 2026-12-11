@@ -1,0 +1,228 @@
+/*
+ * The game screen around the map (docs/ui-style.md, "The game screen"): top bar with flag, resources,
+ * screen buttons, alerts and clock; screens docked on the left with the picked state beside them;
+ * the outliner on the right; generals along the bottom; map tools in the bottom right corner.
+ * Plain look first, then what a picture skin changes.
+ */
+.topbar { align-items: stretch; gap: 12px; padding: 6px 10px; flex-wrap: wrap; }
+.flag {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px;
+  width: 7.5rem; height: 4.8rem; align-self: flex-start; padding: 4px; background: #0e1114; border: 1px solid var(--accent); border-radius: 3px;
+}
+.flag-colour { flex: 1; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 -14px 18px rgba(0, 0, 0, 0.25); }
+.flag-name { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-left { flex: 0 1 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; }
+.hud-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+.hud-res {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; font-size: 1rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; background: #0e1114; border-color: var(--line); cursor: help; white-space: nowrap;
+}
+.hud-res small { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+.hud-res .art-icon { width: 1.4rem; height: 1.4rem; margin: 0; vertical-align: 0; }
+.hud-res.warn, .hud-res.warn small { color: var(--accent); }
+.hud-res.bad { color: var(--bad); }
+.hud-glyph { font-size: 1.05rem; color: var(--accent); line-height: 1; }
+.hud-screens { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; align-items: center; }
+.hud-screens button { position: relative; font-size: 0.85rem; padding: 5px 8px; }
+.hud-key { display: none; }
+.hud-middle { flex: 1 0 auto; display: flex; align-items: flex-end; justify-content: center; gap: 10px; min-width: 0; }
+.hud-alerts { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.hud-alert {
+  width: 2.4rem; height: 2.4rem; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  background: #4a3d18; border: 1px solid var(--accent); border-radius: 4px; font-weight: 800; font-size: 1.2rem; color: var(--accent);
+}
+.hud-alert.urgent { background: #5a241d; border-color: var(--bad); color: var(--bad); animation: pulse 1.6s ease-in-out infinite; }
+.hud-alert .art-icon { width: 1.6rem; height: 1.6rem; margin: 0; vertical-align: 0; }
+.hud-right { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 6px; margin-left: auto; }
+.hud-clock-row { display: flex; align-items: center; gap: 12px; }
+.hud-utilities { margin: 0; flex-wrap: wrap; justify-content: flex-end; }
+.hud-utilities button { font-size: 0.8rem; padding: 3px 8px; }
+.alarm { flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.85rem; }
+.game-menu { position: relative; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 19rem; max-height: 75vh; overflow-y: auto; z-index: 6; background: var(--panel); box-shadow: var(--shadow); }
+.menu-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.menu-list button { text-align: left; }
+.menu-pop .debug { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.research-overlay { padding-top: calc(var(--topbar-h, 96px) + 10px); }
+
+/* Left: the open screen, and beside it what is picked on the map. */
+.dock { position: absolute; left: 8px; top: 8px; bottom: 8px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 4; max-width: calc(100% - 16px); }
+.content { --dock-w: 27rem; --inspect-w: 21rem; }
+.dock-screen { width: var(--dock-w); max-width: 100%; max-height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.dock-screen > .panel { overflow-y: auto; scrollbar-width: thin; max-height: 100%; }
+.dock-inspect { width: var(--inspect-w); max-width: 100%; max-height: 100%; align-self: flex-end; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; pointer-events: none; }
+.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.screen-head h1 { font-size: 1.35rem; margin: 0; }
+.close-x { width: 1.9rem; height: 1.9rem; padding: 0; flex: none; line-height: 1; }
+.dock .tabs button { flex: 1 1 0; }
+.state-card .sub { margin: 2px 0 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 5px; background: #0e1114; border: 1px solid var(--line); border-radius: 3px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: help; }
+.chip .art-icon { margin: 0; vertical-align: 0; width: 1.3rem; height: 1.3rem; }
+.more { margin-top: 8px; }
+.state-card .build { gap: 4px; margin-top: 8px; }
+.state-card .build button { flex: 1 1 30%; font-size: 0.8rem; padding: 4px 4px; white-space: normal; line-height: 1.15; }
+.more summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+
+/* Right: the outliner. */
+.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - 15rem); font-size: 0.9rem; z-index: 3; }
+.outliner ul { padding-left: 0; }
+.outliner li { padding: 3px 6px; border-left: 3px solid var(--line); margin: 3px 0; background: rgba(14, 17, 20, 0.5); }
+.outliner-army { border-left-color: var(--accent) !important; }
+.outliner-army.fighting { border-left-color: var(--bad) !important; }
+.outliner .bar { margin-top: 3px; }
+
+/* Bottom: one card per army. */
+.army-bar { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 6px; max-width: 46%; overflow-x: auto; scrollbar-width: thin; z-index: 3; padding: 4px; }
+.army-card { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 5.4rem; flex: none; padding: 3px; background: var(--panel); border-color: var(--line); }
+.army-card .portrait { width: 100%; height: 5.6rem; }
+.army-card .portrait.blank { line-height: 5.6rem; font-size: 1.1rem; }
+.army-card-name { font-size: 0.8rem; font-weight: 600; text-align: center; white-space: nowrap; }
+.army-card .bar { display: block; height: 4px; margin: 0; }
+.army-card .bar span { display: block; height: 100%; background: var(--good); }
+.army-card.active { background: var(--panel); color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.army-card.fighting .army-card-name { color: var(--bad); }
+.army-plus { display: flex; align-items: center; justify-content: center; height: 5.6rem; font-size: 2rem; color: var(--accent); border: 1px dashed var(--line); }
+
+/* The generals move aside for whatever is open on the left. */
+.content:has(.dock-screen) .army-bar { left: calc(var(--dock-w) + 20px); transform: none; max-width: calc(100% - var(--dock-w) - 30rem); }
+.content:has(.dock-inspect > *) .army-bar { left: calc(var(--inspect-w) + 20px); transform: none; max-width: calc(100% - var(--inspect-w) - 30rem); }
+.content:has(.dock-screen):has(.dock-inspect > *) .army-bar { left: calc(var(--dock-w) + var(--inspect-w) + 28px); max-width: calc(100% - var(--dock-w) - var(--inspect-w) - 30rem); }
+.army-bar { min-width: 7rem; }
+
+/* Bottom right: legend, find, zoom and map modes. */
+.map-dock { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; z-index: 3; }
+.map-dock .legend { position: static; font-size: 0.9rem; }
+.map-tools { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.map-tools-row { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.map-tools .tool { width: 2.2rem; height: 2.2rem; padding: 0; font-size: 1.2rem; }
+.map-tools .search input { width: 9rem; }
+.map-tools .search-hits { top: auto; bottom: calc(100% + 4px); left: auto; right: 0; }
+.map-tools select { max-width: none; width: 100%; }
+.map-tools .modes { display: grid; grid-template-columns: repeat(8, auto); gap: 3px; }
+.notice { bottom: 9.5rem; z-index: 30; }
+.notice.draw-hint { bottom: 12.5rem; }
+.events { z-index: 6; }
+
+@media (max-width: 1100px) {
+  .dock { flex-direction: column; }
+  .dock-inspect { align-self: flex-start; }
+  .outliner { display: none; }
+  .army-bar { max-width: 90%; }
+}
+
+html[data-skin]:not([data-skin='plain']) {
+  .topbar { flex-wrap: nowrap; gap: 10px; padding: 2px 0 0; align-items: stretch; }
+  .flag { border: 2px solid #8c7136; border-image: none; border-radius: 0; background: #0e1114; padding: 3px; width: 8rem; height: 5.4rem; }
+  .flag:hover:not(:disabled) { border-color: var(--accent); border-image: none; background: #0e1114; }
+  .hud-res { border: 1px solid var(--line); border-image: none; border-radius: 3px; background: rgba(10, 13, 16, 0.75); padding: 4px 11px 4px 8px; font-size: 1.1rem; }
+  .hud-res:hover:not(:disabled) { border-image: none; border-color: var(--accent); background: rgba(10, 13, 16, 0.75); }
+  .hud-screens { gap: 5px; flex-wrap: nowrap; }
+  .topbar .hud-screens > button { width: 2.9rem; height: 2.9rem; }
+  .topbar .hud-screens > button .skin-icon { width: 2.05rem; height: 2.05rem; }
+  .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 2.9rem; min-width: 0; padding: 0; border-radius: 0; }
+  .hud-screens .skin-count { position: absolute; right: -4px; top: -4px; margin: 0; padding: 0 3px; background: var(--bg); border-radius: 3px; font-size: 0.65rem; }
+  .hud-key {
+    display: block; position: absolute; right: -3px; bottom: -4px; font: 700 0.65rem var(--font-ui); line-height: 1.2;
+    background: var(--bg); border: 1px solid #8c7136; color: #f0cf86; border-radius: 3px; padding: 0 3px;
+  }
+  .hud-alert { border: 1px solid var(--accent); border-image: none; border-radius: 4px; background: #4a3d18; padding: 0; width: 2.5rem; height: 2.5rem; }
+  .hud-alert.urgent { border-color: var(--bad); background: #5a241d; }
+  .hud-alert:hover:not(:disabled) { border-image: none; filter: brightness(1.25); }
+  .hud-alert.urgent:hover:not(:disabled) { background: #5a241d; border-color: var(--bad); }
+  .hud-alert:not(.urgent):hover:not(:disabled) { background: #4a3d18; border-color: var(--accent); }
+  .topbar .hud-utilities > button, .topbar .hud-utilities .sound-menu > button { width: 2.3rem; height: 2.3rem; }
+  .topbar .hud-utilities > button .skin-icon, .topbar .hud-utilities .sound-menu .skin-icon { width: 1.6rem; height: 1.6rem; }
+  .topbar .hud-utilities .game-menu > .menu-open {
+    width: auto; height: auto; padding: 1px 8px; font-size: 0.9rem; border: 9px solid transparent; background: none;
+    border-image: var(--skin-ui-button-normal) 12 fill / 9px stretch;
+  }
+  .clock-play { width: 3rem; height: 3rem; }
+  .clock-play .skin-icon { width: 2.1rem; height: 2.1rem; }
+  .clock-face { min-width: 9.6em; }
+  .clock-face .date { font-size: 1.15rem; }
+  .clock-sub { font-size: 0.75rem; }
+  .speed-pip { width: 14px; height: 32px; }
+  .speed-step { width: 1.9rem; height: 1.9rem; }
+  .alarm { font-size: 0.85rem; }
+  .alarm-bar { width: 64px; }
+  .menu-pop { border-width: 14px; border-image: var(--skin-ui-tooltip) 16 fill / 14px stretch; }
+  .close-x {
+    width: 1.9rem; height: 1.9rem; border: 0; border-image: none; padding: 0; font-size: 0; color: transparent;
+    background: var(--skin-ui-close-normal) center / 100% 100% no-repeat;
+  }
+  .close-x:hover:not(:disabled) { border-image: none; background: var(--skin-ui-close-hover) center / 100% 100% no-repeat; }
+  .chip { border-radius: 3px; }
+  .state-card .build button { border-width: 7px; border-image-width: 7px; padding: 0 1px; }
+  .outliner li { background: rgba(10, 13, 16, 0.55); }
+  .army-card { border: 2px solid #8c7136; border-image: none; background: #12161a; padding: 2px; border-radius: 0; }
+  .army-card:hover:not(:disabled) { border-image: none; border-color: var(--accent); background: #12161a; }
+  .army-card.active, .army-card.active:hover:not(:disabled) { border-image: none; background: #12161a; color: var(--text); border-color: #f0cf86; box-shadow: 0 0 0 2px var(--accent); }
+  .army-card .bar { border: 0; border-image: none; background: #333d48; height: 4px; }
+  .army-card .bar span { border: 0; border-image: none; background: var(--good); }
+  .map-tools { padding: 0 2px; }
+  .map-tools .tool, .map-tools .modes > button {
+    width: 2.4rem; height: 2.4rem; min-width: 0; padding: 0; border: 0; border-image: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--skin-ui-iconbutton-normal) center / 100% 100% no-repeat;
+  }
+  .map-tools .tool:hover:not(:disabled), .map-tools .modes > button:hover:not(:disabled) { background: var(--skin-ui-iconbutton-hover) center / 100% 100% no-repeat; border-image: none; }
+  .map-tools .modes > button.active { background: var(--skin-ui-iconbutton-active) center / 100% 100% no-repeat; }
+  .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 1.7rem; height: 1.7rem; }
+  .map-tools .search input { width: 7.5rem; }
+}
+
+/* Wide screens have the room: everything in the frame a size bigger. */
+@media (min-width: 1600px) {
+  .hud-res { font-size: 1.1rem; padding: 4px 12px 4px 8px; }
+  .hud-res .art-icon { width: 1.6rem; height: 1.6rem; }
+  .hud-alert { width: 2.8rem; height: 2.8rem; }
+  .hud-alert .art-icon { width: 1.9rem; height: 1.9rem; }
+  .content { --dock-w: 29rem; --inspect-w: 22rem; }
+  .outliner { width: 18.5rem; font-size: 0.95rem; }
+  .army-card { width: 6.2rem; }
+  .army-card .portrait, .army-plus { height: 6.5rem; }
+  .army-card .portrait.blank { line-height: 6.5rem; }
+  .army-card-name { font-size: 0.9rem; }
+  .map-tools .tool { width: 2.5rem; height: 2.5rem; }
+  html[data-skin]:not([data-skin='plain']) {
+    .flag { width: 9.4rem; height: 6.3rem; }
+    .flag-name { font-size: 1.05rem; }
+    .hud-res { font-size: 1.25rem; padding: 5px 13px 5px 9px; }
+    .hud-screens { gap: 7px; }
+    .topbar .hud-screens > button, .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 3.4rem; height: 3.4rem; }
+    .topbar .hud-screens > button .skin-icon { width: 2.4rem; height: 2.4rem; }
+    .hud-key { font-size: 0.75rem; }
+    .hud-screens .skin-count { font-size: 0.75rem; }
+    .hud-alert { width: 3rem; height: 3rem; }
+    .topbar .hud-utilities > button, .topbar .hud-utilities .sound-menu > button { width: 2.7rem; height: 2.7rem; }
+    .topbar .hud-utilities > button .skin-icon, .topbar .hud-utilities .sound-menu .skin-icon { width: 1.9rem; height: 1.9rem; }
+    .topbar .hud-utilities .game-menu > .menu-open { font-size: 1rem; }
+    .clock-play { width: 3.5rem; height: 3.5rem; }
+    .clock-play .skin-icon { width: 2.5rem; height: 2.5rem; }
+    .clock-face .date { font-size: 1.3rem; }
+    .clock-sub { font-size: 0.85rem; }
+    .speed-pip { width: 16px; height: 38px; }
+    .speed-step { width: 2.2rem; height: 2.2rem; }
+    .alarm { font-size: 0.95rem; }
+    .alarm-bar { width: 84px; }
+    .close-x { width: 2.2rem; height: 2.2rem; }
+    .map-tools .tool, .map-tools .modes > button { width: 2.8rem; height: 2.8rem; }
+    .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 2rem; height: 2rem; }
+    .map-tools .search input { width: 9rem; }
+  }
+}
+
+/* The plain look spells its buttons out, so its bar is a grid: resources, alerts and clock above; screens and utilities below. */
+html[data-skin='plain'] {
+  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; }
+  .flag { grid-row: 1 / span 2; grid-column: 1; }
+  .hud-left, .hud-right { display: contents; }
+  .hud-strip { grid-row: 1; grid-column: 2; }
+  .hud-middle { grid-row: 1; grid-column: 3; align-items: center; }
+  .hud-clock-row { grid-row: 1; grid-column: 4; justify-self: end; }
+  .hud-screens { grid-row: 2; grid-column: 2 / span 2; }
+  .hud-utilities { grid-row: 2; grid-column: 4; }
+  .hud-alert { width: 2.1rem; height: 2.1rem; }
+  .hud-alert .art-icon { width: 1.4rem; height: 1.4rem; }
+}

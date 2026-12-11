@@ -1,0 +1,195 @@
+/*
+ * Picture skins (Settings: Interface skin). Every rule here is scoped under html[data-skin] that is not
+ * "plain", so the plain look in style.css is untouched. The pictures are 9-slice PNG frames from
+ * public/art/ui/<pack>/ (sizes and slice margins: tools/art/ui-spec.json); applyLook in settings.ts
+ * sets one variable per picture (--skin-ui-panel, --skin-ui-button-normal and so on) for the chosen pack.
+ * Colours still come from the variables in style.css, so high contrast keeps working.
+ */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skin-icon { display: none; }
+.skin-count { margin-left: 0.3em; }
+
+html[data-skin]:not([data-skin='plain']) {
+  scrollbar-color: var(--line) transparent;
+  .skin-icon { display: block; width: 1.75rem; height: 1.75rem; object-fit: contain; pointer-events: none; }
+  .skin-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skin-count { font-size: 0.7rem; font-weight: 700; color: var(--accent); margin-left: 0.15rem; }
+
+  /* Windows and panels. */
+  .panel {
+    background: none; backdrop-filter: none; box-shadow: none; border-radius: 0;
+    border: 18px solid transparent; padding: 2px 4px;
+    border-image: var(--skin-ui-panel) 32 fill / 18px stretch;
+  }
+  .panel p { color: var(--text); opacity: 0.8; }
+  .start-panel, .wide-panel, .charts, .research.panel, .agenda.panel, .event-card, .conference, .outcome, .console {
+    border-width: 28px; padding: 0 4px;
+    border-image: var(--skin-ui-window) 48 fill / 28px stretch;
+  }
+  .event-card, .outcome, .console { border-width: 24px; border-image-width: 24px; }
+  .event-picture { width: calc(100% + 8px); margin: 0 -4px 10px; border-radius: 0; }
+  .sound-pop, .search-hits { border-width: 14px; border-image: var(--skin-ui-tooltip) 16 fill / 14px stretch; }
+  .agenda { background: none; }
+  .research-overlay, .agenda-overlay { background: rgba(10, 13, 17, 0.6); }
+
+  /* Top bar. */
+  .topbar {
+    gap: 6px; flex-wrap: nowrap; padding: 0 4px; min-height: 0; background: none; box-shadow: none;
+    border: 0 solid transparent; border-width: 8px 22px 12px; border-image: var(--skin-ui-topbar) 24 96 24 96 fill / 8px 22px 12px stretch;
+  }
+  .brand { font-size: 0.7rem; letter-spacing: 0.1em; white-space: nowrap; }
+  .nation {
+    padding: 3px 16px 3px 12px; border-left: 0; min-height: 2rem; white-space: nowrap;
+    background: var(--skin-ui-nation-plate) center / 100% 100% no-repeat;
+  }
+  .nation-name { font-size: 0.9rem; }
+  .actions { gap: 2px; flex-wrap: nowrap; }
+  .modes { gap: 2px; flex-wrap: nowrap; }
+  .search input { width: 64px; }
+  .alarm { gap: 4px; font-size: 0.75rem; }
+  .alarm-bar { width: 28px; }
+
+  /* The clock. */
+  .clock {
+    gap: 6px; padding: 0 8px 0 0; background: none; border: 0; box-shadow: none;
+  }
+  .clock-face {
+    min-width: 7.2em; padding: 0 2px; background: none;
+    border: 0 solid transparent; border-width: 6px 10px; border-image: var(--skin-ui-inset) 16 fill / 6px 10px stretch;
+  }
+  .clock-face .date { font-size: 0.95rem; }
+  .clock-sub { font-size: 0.65rem; gap: 6px; }
+  .speed { gap: 2px; }
+  .speed-pip { width: 12px; height: 28px; border: 0; border-radius: 0; background: var(--skin-ui-pip-off) center / 100% 100% no-repeat; }
+  .speed-pip.on { background-image: var(--skin-ui-pip-on); }
+  .speed-pip.active { background-image: var(--skin-ui-pip-active); }
+  .speed-pip:hover:not(:disabled) { filter: brightness(1.2); }
+
+  /* Buttons. */
+  button {
+    color: var(--text); background: none; border: 9px solid transparent; border-radius: 0; padding: 1px 6px;
+    border-image: var(--skin-ui-button-normal) 12 fill / 9px stretch;
+    transition: none;
+  }
+  button:hover:not(:disabled) { background: none; border-color: transparent; border-image-source: var(--skin-ui-button-hover); }
+  button:active:not(:disabled) { border-image-source: var(--skin-ui-button-pressed); }
+  button:disabled { opacity: 1; border-image-source: var(--skin-ui-button-disabled); color: var(--muted); }
+  button.active, button.primary, .mp button.primary, .start-panel button.primary {
+    color: var(--accent-ink); background: none; border-color: transparent; font-weight: 700;
+    border-image: var(--skin-ui-button-primary-normal) 12 fill / 9px stretch;
+  }
+  button.active:hover:not(:disabled), button.primary:hover:not(:disabled) { background: none; border-image-source: var(--skin-ui-button-primary-hover); }
+  button.active:active:not(:disabled), button.primary:active:not(:disabled) { border-image-source: var(--skin-ui-button-primary-pressed); }
+  button.danger { color: var(--text); border-color: transparent; border-image: var(--skin-ui-button-danger-normal) 12 fill / 9px stretch; }
+  button.danger:hover:not(:disabled) { background: none; border-image-source: var(--skin-ui-button-danger-hover); }
+  button.link, .outliner-head, .search-hits button, .agenda-card, .tech {
+    border-image: none; border: 0; background: none; padding: 0;
+  }
+  .search-hits button { padding: 3px 6px; }
+  .outliner-head { color: var(--accent); }
+  .tech, .agenda-card { border: 1px solid var(--line); background: #232a33; padding: 6px 8px; border-radius: 4px; }
+  .agenda-card { padding: 7px 9px; }
+  .tech-done { background: #24352a; border-color: #3f6b48; }
+  .tech-active { border-color: var(--accent); }
+  .tech-available { border-color: #55708c; }
+  .agenda-card.done { background: #24402e; border-color: #3f7a52; }
+  .agenda-card.current { border-color: var(--accent); }
+  .agenda-card.open { background: #26384c; border-color: #6d8fb3; }
+  .agenda-card.queued { border-color: #8a6d2f; border-style: dashed; }
+  button.link { text-decoration: underline dotted; }
+  button.link.active { color: var(--accent); }
+  .units button.active small, .units button.active .muted { color: var(--accent-ink); }
+  .build button { white-space: normal; }
+
+  /* Round icon buttons in the bars and on the map. */
+  .actions > button, .modes > button, .sound-menu > button, .clock-play, .speed-step, .map-zoom button {
+    width: 2rem; height: 2rem; min-width: 0; padding: 0; border: 0; border-image: none;
+    display: inline-flex; align-items: center; justify-content: center; position: relative; gap: 0;
+    background: var(--skin-ui-iconbutton-normal) center / 100% 100% no-repeat;
+  }
+  .actions > button:has(.skin-count), .actions > button:has(.badge) { width: auto; min-width: 2rem; padding: 0 0.4rem 0 0.1rem; border-radius: 1.2rem; }
+  .actions > button:hover:not(:disabled), .modes > button:hover:not(:disabled), .sound-menu > button:hover:not(:disabled), .clock-play:hover:not(:disabled), .speed-step:hover:not(:disabled), .map-zoom button:hover:not(:disabled) {
+    background: var(--skin-ui-iconbutton-hover) center / 100% 100% no-repeat; border-image: none;
+  }
+  .actions > button.active, .modes > button.active, .clock-play:active, .actions > button:active:not(:disabled), .modes > button:active:not(:disabled) {
+    background: var(--skin-ui-iconbutton-active) center / 100% 100% no-repeat; border-image: none; color: var(--accent-ink);
+  }
+  .actions > button:disabled, .modes > button:disabled { opacity: 0.45; }
+  .clock-play { width: 2.5rem; height: 2.5rem; }
+  .clock-play .skin-icon { width: 1.8rem; height: 1.8rem; }
+  .clock.paused .clock-play { animation: none; background-image: var(--skin-ui-iconbutton-active); }
+  .speed-step { width: 1.6rem; height: 1.6rem; }
+  .speed-step .skin-icon { width: 1.25rem; height: 1.25rem; }
+  .sound-menu > button.off .skin-icon { opacity: 0.5; }
+  .badge { position: absolute; top: -2px; right: -2px; margin: 0; }
+  .map-zoom button { width: 2.5rem; height: 2.5rem; }
+  .actions > button .skin-icon, .modes > button .skin-icon { width: 1.4rem; height: 1.4rem; }
+  .modes > select { min-width: 0; max-width: 5.2rem; text-overflow: ellipsis; }
+
+  /* Tabs. */
+  .tabs button {
+    border: 8px solid transparent; padding: 0 2px; border-image: var(--skin-ui-tab-normal) 10 fill / 8px stretch;
+  }
+  .tabs button:hover:not(:disabled) { border-image-source: var(--skin-ui-tab-hover); }
+  .tabs button.active { color: var(--text); font-weight: 700; border-image: var(--skin-ui-tab-active) 10 fill / 8px stretch; }
+
+  /* Progress bars. */
+  .bar, .agenda-now .bar {
+    height: 14px; background: none; border: 0; border-radius: 0; overflow: visible; position: relative;
+    border-image: var(--skin-ui-bar-track) 0 6 0 6 fill / 0 6px 0 6px stretch; border-style: solid; border-width: 0 6px; border-color: transparent;
+  }
+  .bar div, .agenda-now .bar span {
+    height: 100%; background: none; border-image: var(--skin-ui-bar-fill) 0 6 0 6 fill / 0 6px 0 6px stretch; border-style: solid; border-width: 0 6px; border-color: transparent;
+  }
+
+  /* Fields and selects. */
+  input:not([type='checkbox'], [type='range'], [type='file'], [hidden]), .mp input, .console input {
+    color: var(--text); background: none; border: 8px solid transparent; border-radius: 0; padding: 0 4px;
+    border-image: var(--skin-ui-field) 8 fill / 8px stretch;
+  }
+  select, .chart-add select {
+    appearance: none; -webkit-appearance: none; color: var(--text); border: 0; border-image: none; border-radius: 0; padding: 5px 26px 5px 9px; max-width: 15rem;
+    background: var(--skin-ui-select-arrow) right 8px center / 12px 12px no-repeat, var(--skin-ui-field) center / 100% 100% no-repeat;
+  }
+  select.active { color: var(--accent); }
+  option { background: var(--raised); color: var(--text); }
+  input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 1.2rem; height: 1.2rem; margin: 0; background: var(--skin-ui-check-off) center / contain no-repeat; vertical-align: middle; }
+  input[type='checkbox']:checked { background-image: var(--skin-ui-check-on); }
+
+  /* Headings. */
+  h2 { padding-left: 1.5rem; background: var(--skin-ui-heading-mark) left center / 1.1rem 1.1rem no-repeat; }
+  .army h2, .agenda-side h2, .research h2, .event-card h2, .sound-pop h2, .conference h2 { padding-left: 1.5rem; }
+
+  /* Scroll bars. */
+  ::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-track { background: none; border-image: var(--skin-ui-scroll-track) 8 0 8 0 fill / 8px 0 8px 0 stretch; border-style: solid; border-width: 8px 0; border-color: transparent; }
+  ::-webkit-scrollbar-thumb { background: none; border-image: var(--skin-ui-scroll-thumb) 8 0 8 0 fill / 8px 0 8px 0 stretch; border-style: solid; border-width: 8px 0; border-color: transparent; }
+  ::-webkit-scrollbar-corner { background: none; }
+
+  /* The map: ornaments in the four corners. */
+  .map-corner { position: absolute; width: 4.5rem; height: 4.5rem; z-index: 3; pointer-events: none; background: var(--skin-ui-map-corner) center / contain no-repeat; }
+  .map-corner.tl { top: 0; left: 0; }
+  .map-corner.tr { top: 0; right: 0; transform: scaleX(-1); }
+  .map-corner.bl { bottom: 0; left: 0; transform: scaleY(-1); }
+  .map-corner.br { bottom: 0; right: 0; transform: scale(-1, -1); }
+
+  /* Start screen. */
+  .start { flex-direction: column; justify-content: flex-start; gap: 0; }
+  .start-logo { width: min(400px, 80vw); height: auto; display: block; flex: none; margin-top: auto; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
+  .start-panel { margin-bottom: auto; }
+  .start .start-panel .build button {
+    min-height: 2.5rem; border: 16px solid transparent; padding: 0 4px; font-size: 0.95rem;
+    border-image: var(--skin-ui-menu-button-normal) 24 fill / 16px stretch;
+  }
+  .start .start-panel .build button:hover:not(:disabled) { border-image-source: var(--skin-ui-menu-button-hover); }
+  .start .start-panel .build button.primary, .start .start-panel .build button.active {
+    color: var(--accent-ink); border-width: 10px; border-image: var(--skin-ui-button-primary-normal) 12 fill / 10px stretch;
+  }
+  .start .start-panel .build button.primary:hover:not(:disabled), .start .start-panel .build button.active:hover:not(:disabled) { border-image-source: var(--skin-ui-button-primary-hover); }
+  .start .start-panel .build button:disabled { opacity: 0.5; border-image-source: var(--skin-ui-menu-button-normal); }
+  .start .start-panel .start-majors button { min-height: 2.1rem; }
+  .start .start-panel .build { margin-top: 8px; }
+}
+
+/* High contrast keeps the picture frames but draws text and lines in full strength. */
+html.contrast[data-skin]:not([data-skin='plain']) .panel { filter: contrast(1.15); }
