@@ -225,7 +225,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.countries) {
     const c = state.countries[id]!;
     if (c.recruitable < 0) alarm('negative-manpower', `${id} could call up ${c.recruitable} men in all`);
-    for (const line of c.production) if (line.arsenals < 0 || line.progressMilli < 0 || line.efficiencyMilli < 0) alarm('bad-line', `${id}'s line of ${line.equipment}: ${line.arsenals} Arsenals, progress ${line.progressMilli}, efficiency ${line.efficiencyMilli}`);
+    for (const line of c.production) if (line.arsenals < 0 || line.progressMilli < 0 || line.efficiencyMilli < 0 || (line.materialMilli !== undefined && (line.materialMilli < 0 || line.materialMilli >= MILLI))) alarm('bad-line', `${id}'s line of ${line.equipment}: ${line.arsenals} Arsenals, progress ${line.progressMilli}, efficiency ${line.efficiencyMilli}, materials ${line.materialMilli}`);
     for (const order of c.training) {
       if (order.daysLeft < 0) alarm('bad-training', `${id} has a formation with ${order.daysLeft} days of training left`);
       if (land && !formationRule(state, land, order.template)) alarm('unknown-design', `${id} trains a formation of design ${order.template}, which does not exist`);

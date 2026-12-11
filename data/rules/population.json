@@ -1,5 +1,5 @@
 {
-  "note": "Balance numbers for people. Births and deaths are per 10,000 people a year (115 = 11.5 per thousand). Each 1 January every state grows by its births less its deaths, then its rates close part of the gap to the long-run rates: the demographic transition, in which death rates fall first and birth rates a generation later. Long-run rates are near those of industrial countries after 1970. Manpower: 3% of a country's own people can be called up (FrontWar's figure for peacetime service laws, as in the formation rules); people who are not the owner's own serve at a tenth of that. Worth is in points and only guides the computer's choice of targets. These are FrontWar's own values; change them here, not in code.",
+  "note": "Balance numbers for people. Births and deaths are per 10,000 people a year (115 = 11.5 per thousand). Each 1 January every state grows by its births less its deaths, then its rates close part of the gap to the long-run rates: the demographic transition, in which death rates fall first and birth rates a generation later. Long-run rates are near those of industrial countries after 1970. Manpower: 3% of a country's own people can be called up (FrontWar's figure for peacetime service laws, as in the formation rules); people who are not the owner's own serve at a tenth of that. Worth is in points and only guides the computer's choice of targets. These are FrontWar's own values; change them here, not in code. Worth per unit of raw material: perKiloTonne is per thousand of a state's yearly units (thousand tonnes, or tonnes of tungsten ore): Hungary's bauxite is worth about as much as Romania's oil field to a conqueror.",
   "longRunBirths": 115,
   "longRunDeaths": 105,
   "birthTransitionYearlyMilli": 25,
@@ -10,6 +10,14 @@
     "perMillionPeople": 10,
     "perWorkshop": 10,
     "perArsenal": 12,
-    "perKiloTonne": { "coal": 1, "steel": 5, "oil": 10 }
+    "perKiloTonne": {
+      "coal": 1,
+      "steel": 5,
+      "oil": 10,
+      "aluminium": 100,
+      "chromium": 30,
+      "rubber": 50,
+      "tungsten": 3
+    }
   }
 }

@@ -9,6 +9,7 @@ export const warText: Record<string, string> = {
   'shipping.convoysWhy': 'Armies overseas take their convoys first. Trade bought by sea and arms you send by sea share what is left; with too few, each carries less. Raiders sink convoys and the cargo on board. Lost so far: {sunk}.',
   'shipping.none': 'No arms on their way abroad. Send them from the map: select a country at war and choose Send arms.',
   'shipping.shipment': '{equipment} to {name}: {left} still to leave ({daily} a day), {delivered} arrived, {lost} lost at sea',
+  'shipping.shipmentRaw': '{resource} to {name}: {left} tonnes still to leave ({daily} a day), {delivered} arrived, {lost} lost at sea',
   'shipping.way.land': 'overland',
   'shipping.way.sea': 'by sea, {convoys} convoys',
   'shipping.way.none': 'no way through',
