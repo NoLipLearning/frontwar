@@ -5,11 +5,11 @@ import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRul
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, supplyTable, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, fleetSize, type FleetState } from './navy';
-import { enemyMines, freeAdmirals, type NavalMission } from './missions';
+import { enemyMines, freeAdmirals, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
-import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
+import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
 import { convoysInLandings, hasNavalSuperiority } from './landings';
@@ -1147,7 +1147,12 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     }
     return commands;
   }
-  const missionOrders = planFleetMissions(state, land, country, mine, enemies, strategy);
+  // Fleets lying idle in the same port join up, the weaker into the stronger: a squadron too small
+  // to put to sea on its own adds its guns to a fleet that can.
+  const merged = mergeIdleFleets(state, land, country, mine);
+  commands.push(...merged);
+  const joining = new Set(merged.map((c) => (c.type === 'fleet.merge' ? c.fleet : '')));
+  const missionOrders = planFleetMissions(state, land, country, mine.filter((f) => !joining.has(f.id)), enemies, strategy);
   commands.push(...missionOrders);
   const ordered = new Set(missionOrders.map((c) => ('fleet' in c ? c.fleet : '')));
   const runOdds = strategy?.habits?.fleetRunOddsMilli ?? 2 * MILLI;
@@ -1177,7 +1182,7 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
   };
   for (const fleet of mine) {
     // Fleets on a mission are moved by the mission rule (src/sim/missions.ts).
-    if ((fleet.mission ?? 'none') !== 'none' || ordered.has(fleet.id)) continue;
+    if ((fleet.mission ?? 'none') !== 'none' || ordered.has(fleet.id) || joining.has(fleet.id)) continue;
     const attack = fleetAttack(rules, fleet, state);
     if (attack === 0 || land.seaOf[fleet.base] === 0) continue;
     // Too small to fight on its own (fewer than three warships by default): it stays in port.
@@ -1219,6 +1224,25 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     }
     const path = target ? findSeaPath(land, fleet.sea, target) : null;
     if (path && path.length > 0) commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path });
+  }
+  return commands;
+}
+
+/** At war, idle surface fleets in the same port join the strongest of them, one join a day per port. */
+function mergeIdleFleets(state: GameState, land: LandData, country: CountryId, mine: FleetState[]): Command[] {
+  const rules = land.navy!;
+  // Submarines keep their own fleets: they raid apart from the surface ships.
+  const idle = mine.filter((f) => f.sea === 0 && f.path.length === 0 && f.dockAt === 0 && (f.mission ?? 'none') === 'none' && !(f.ships.submarine ?? 0) && fleetAttack(rules, f, state) > 0);
+  const commands: Command[] = [];
+  const done = new Set<string>();
+  for (const fleet of idle) {
+    if (done.has(fleet.id)) continue;
+    const together = idle.filter((f) => !done.has(f.id) && samePlace(f, fleet));
+    if (together.length < 2) continue;
+    together.sort((a, b) => fleetAttack(rules, b, state) - fleetAttack(rules, a, state) || (a.id < b.id ? -1 : 1));
+    const into = together[0]!, weakest = together[together.length - 1]!;
+    commands.push({ type: 'fleet.merge', country, fleet: weakest.id, into: into.id });
+    for (const f of together) done.add(f.id);
   }
   return commands;
 }
@@ -2041,6 +2065,9 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     } else if (short || holding) commands.push({ type: 'army.execute', country, army: army.id, on: false });
     return;
   }
+  // A front that only holds is careful: its formations go in only at good odds.
+  const stance = (aggression: Aggression) => { if (army.aggression !== aggression) commands.push({ type: 'army.aggression', country, army: army.id, aggression }); };
+  if (short || holding) stance('careful');
   // Too few men left to replace losses, or a front that only holds: hold the line.
   if (short || holding || organisation < 700) return;
   // Wait for the plan to be built far enough (two-thirds by default), unless the odds are so
@@ -2084,6 +2111,10 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // taking Beijing.)
   const rushOdds = strategy?.habits?.rushOddsMilli ?? 0;
   const rush = rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds;
+  // An attacking army is balanced: its formations go in where they match what faces them. (Bold,
+  // going in everywhere whatever the odds, was tried for armies far stronger than their enemy and
+  // dropped: they bled on forts and rivers, Japan's army wasted away in China and Helsinki fell.)
+  stance('balanced');
   if ((planned || rush) && attack * MILLI >= defence * odds) commands.push({ type: 'army.execute', country, army: army.id, on: true });
 }
 
