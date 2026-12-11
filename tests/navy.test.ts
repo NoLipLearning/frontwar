@@ -54,7 +54,8 @@ describe('the 1936 navies', () => {
       for (const kind of Object.keys(totals)) expect(navyRules.classes[kind], kind).toBeDefined();
       expect(fleetCount(state, country)).toBeLessThanOrEqual(navyRules.maxFleetsPerCountry);
     }
-    expect(shipTotals(state, 'GBR').battleship).toBe(15);
+    expect(shipTotals(state, 'GBR').battleship).toBe(12);
+    expect(shipTotals(state, 'GBR').battlecruiser).toBe(3);
     expect(shipTotals(state, 'DEU').submarine).toBe(20);
   });
 

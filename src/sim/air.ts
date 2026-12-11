@@ -3,7 +3,7 @@ import type { LandData } from './land';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus } from './research';
 import { randomInt } from './rng';
-import { carrierAirMilli, damageFleet, fleetAntiAir, fleetSize, type FleetId } from './navy';
+import { carrierAirMilli, damageFleet, fleetAntiAir, fleetSize, seaWeatherMilli, weathered, type FleetId } from './navy';
 
 export type WingId = string;
 export type PlaneId = string;
@@ -595,6 +595,8 @@ export function currentStrikes(state: GameState, land: LandData, byTarget: Map<S
         let hits = Math.floor((Math.floor((points * shareMilli) / MILLI) * strike.hitMilli) / MILLI);
         hits = Math.floor((hits * (MILLI - spoilMilli)) / MILLI);
         if (kind === 'portStrike') hits = Math.floor((hits * strike.inPortMilli) / MILLI);
+        // Out at sea the weather over the struck ships counts: little flies in a gale.
+        else if (navy.weather) hits = weathered(hits, seaWeatherMilli(state, land, state.fleets[hit[0]!]!.sea, 'airMilli'));
         out.push({ state: target, kind, country, points, shareMilli, antiAir, spoilMilli, hits, fleets: hit });
       }
     }
