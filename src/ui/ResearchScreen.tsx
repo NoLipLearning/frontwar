@@ -14,7 +14,7 @@ interface Props {
   flash: (text: string) => void;
 }
 
-const MODEL_FAMILIES = ['infantry_kit', 'support_kit', 'artillery', 'motor_transport', 'light_tank', 'medium_tank', 'heavy_tank', 'fighter', 'close_support', 'bomber', 'naval_bomber', 'transport'];
+const MODEL_FAMILIES = ['infantry_kit', 'support_kit', 'artillery', 'motor_transport', 'light_tank', 'medium_tank', 'heavy_tank', 'fighter', 'heavy_fighter', 'jet_fighter', 'close_support', 'bomber', 'naval_bomber', 'transport'];
 
 /**
  * Lays a branch out as columns, one per line of development: a technology carries on in the

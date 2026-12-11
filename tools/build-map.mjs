@@ -37,6 +37,8 @@ const SCALE = W / (2 * Math.PI);
 const Y_TOP = miller(LAT_TOP);
 const projX = (lon) => ((lon + 180) / 360) * W;
 const projY = (lat) => (Y_TOP - miller(lat)) * SCALE;
+// Back from the map: the latitude of a row of pixels, in hundredths of a degree (sea zones' weather follows it).
+const latOfY = (y) => Math.round(((Math.atan(Math.exp((Y_TOP - y / SCALE) / 1.25)) - Math.PI / 4) / 0.4) * (18000 / Math.PI));
 
 // Target sizes in pixels. A density factor above 1 makes states and provinces larger.
 const PROVINCE_PX = 540;
@@ -502,7 +504,7 @@ async function main() {
   sea_kept.forEach((z, i) => { sea_newId[z.old] = i + 1; });
   const seaAt = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) seaAt[i] = sea_newId[zoneAt[i]];
-  const seas = sea_kept.map((z, i) => ({ id: i + 1, name: zoneNames[z.old - 1], x: Math.round(sea_sumX[z.old] / sea_size[z.old]), y: Math.round(sea_sumY[z.old] / sea_size[z.old]), area: sea_size[z.old], neighbours: [], km: [] }));
+  const seas = sea_kept.map((z, i) => ({ id: i + 1, name: zoneNames[z.old - 1], x: Math.round(sea_sumX[z.old] / sea_size[z.old]), y: Math.round(sea_sumY[z.old] / sea_size[z.old]), lat: latOfY(sea_sumY[z.old] / sea_size[z.old]), area: sea_size[z.old], neighbours: [], km: [] }));
   // A zone's marker must lie on its own water: if the middle falls on land or another zone, take the nearest cell that does.
   for (const sea of seas) {
     if (seaAt[sea.y * W + sea.x] === sea.id) continue;

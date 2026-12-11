@@ -1,7 +1,7 @@
-import { NAVAL_MISSIONS, canMine, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle } from '../sim';
+import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaWeather, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
-import { NAVY_RULES } from './useGame';
+import { NAVY_RULES, RULES } from './useGame';
 
 const CLASSES = Object.keys(NAVY_RULES.classes);
 export const shipList = (fleet: FleetState) =>
@@ -32,6 +32,39 @@ interface Props {
   battle: SeaBattle | undefined;
   /** Gives the selected fleet an order (mission, admiral, split, merge). */
   onOrder: (command: Command) => void;
+}
+
+/** Days a refit of a fleet would take with all the country's shipyards on it. */
+function refitDays(state: GameState, player: string, fleet: FleetState): number {
+  let yards = 0;
+  for (const id in state.states) if (state.states[id]!.owner === player) yards += state.states[id]!.shipyards ?? 0;
+  const cost = refitCost(NAVY_RULES, (kind) => RULES.trade?.ships[kind]?.costMilli ?? 0, fleet);
+  const daily = yards * (RULES.trade?.shipyardOutputDailyMilli ?? 0);
+  return daily > 0 ? Math.ceil(cost / daily) : 0;
+}
+
+/** The weather in a sea zone, with what it does. */
+function SeaWeatherLine({ state, land, sea }: { state: GameState; land: LandData; sea: number }) {
+  const weather = seaWeather(state, land, sea);
+  const w = NAVY_RULES.weather!;
+  const effect = weather === 'calm' ? undefined : w.effects[weather];
+  const why = effect
+    ? t(`sea.weatherWhy.${weather}` as TextKey, { gunnery: -effect.gunneryMilli / 10, air: -effect.airMilli / 10, raid: -effect.raidMilli / 10, days: w.periodDays })
+    : t('sea.weatherWhy.calm', { days: w.periodDays });
+  return <p className={weather === 'storm' ? 'bad' : 'muted'} title={why} data-testid="sea-weather">{t(`sea.weather.${weather}` as TextKey)}</p>;
+}
+
+/** How up to date the fleet's ships are with the country's research. */
+function RefitRow({ state, fleet }: { state: GameState; fleet: FleetState }) {
+  const gap = fitGap(state, fleet);
+  return (
+    <>
+      <dt>{t('fleet.refitTitle')}</dt>
+      <dd data-testid="fleet-fit" className={gap > 0 ? 'bad' : ''} title={t('fleet.fitWhy')}>
+        {fleet.refitting ? t('fleet.inYards') : gap > 0 ? t('fleet.fitBehind', { percent: Math.round(gap / 10) }) : t('fleet.fitCurrent')}
+      </dd>
+    </>
+  );
 }
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
@@ -125,6 +158,12 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
         <>
           <h1 data-testid="sea-name">{seaName(sea)}</h1>
           <p className="sub">{t('sea.zone')}</p>
+          {NAVY_RULES.weather && <SeaWeatherLine state={state} land={land} sea={sea} />}
+          {radarOver(state, land, player, sea) > 0 && (
+            <p className="muted" title={t('sea.radarWhy', { detection: (NAVY_RULES.missions?.radarDetectionPerLevelMilli ?? 0) / 10 })} data-testid="sea-radar">
+              {t('sea.radar', { level: radarOver(state, land, player, sea) })}
+            </p>
+          )}
           {NAVY_RULES.mines && (minesOf(state, sea, player) > 0 || enemyMines(state, sea, player) > 0) && (
             <p className={enemyMines(state, sea, player) > 0 ? 'bad' : 'muted'} title={t('sea.minesWhy', { per: NAVY_RULES.mines.damagePer1000, max: NAVY_RULES.mines.maxPerZone })} data-testid="sea-mines">
               {t('sea.mines', { own: minesOf(state, sea, player), enemy: enemyMines(state, sea, player) })}
@@ -175,10 +214,20 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
             <dd title={t('fleet.antiAirWhy')}>{fleetAntiAir(NAVY_RULES, fleet)}</dd>
             <dt>{t('fleet.home')}</dt>
             <dd>{baseName(fleet.base)}</dd>
+            {NAVY_RULES.refit && mine && <RefitRow state={state} fleet={fleet} />}
             <AdmiralRow fleet={fleet} />
             <MissionRow fleet={fleet} seaName={seaName} />
           </dl>
           {mine && <FleetOrders state={state} land={land} fleet={fleet} sea={sea} onOrder={onOrder} />}
+          {mine && NAVY_RULES.refit && !fleet.refitting && (
+            <div className="build">
+              <button disabled={checkRefit(state, land, fleet) !== ''} data-testid="fleet-refit"
+                title={checkRefit(state, land, fleet) || t('fleet.refitWhy', { share: NAVY_RULES.refit.costMilli / 10, days: refitDays(state, player, fleet), level: NAVY_RULES.refit.minBaseLevel })}
+                onClick={() => onOrder({ type: 'fleet.refit', country: player, fleet: fleet.id })}>
+                {t('fleet.refit')}
+              </button>
+            </div>
+          )}
           {mine && (
             <div className="build">
               <button disabled={subs === 0 || subs === fleetSize(fleet)} title={t('fleet.splitSubsWhy')} onClick={() => onOrder({ type: 'fleet.split', country: player, fleet: fleet.id, ships: { submarine: subs } })} data-testid="fleet-split-subs">{t('fleet.splitSubs')}</button>

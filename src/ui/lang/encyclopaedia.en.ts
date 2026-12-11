@@ -132,7 +132,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   air: {
     title: 'Air wings',
-    body: 'Air wings fly from an airfield over states within range: to win the sky, to support land battles, or to bomb industry. Fighters shoot down enemy aircraft; anti-aircraft guns and radar help the defender.\n\nNaval bombers strike ships at sea and in port, much harder than ordinary bombers. Transport aircraft fly an air supply mission: they carry supplies to your own formations in a state, which is how a pocket or a beachhead is kept alive. Wings gain experience from flying missions in wartime (green, regular, seasoned, veteran, elite) and may produce aces; new aircraft bring green crews and wear experience down.',
+    body: 'Air wings fly from an airfield over states within range: to win the sky, to support land battles, or to bomb industry. Fighters shoot down enemy aircraft; heavy fighters trade punch for range, and jet fighters (from 1945) hit hardest but fly short distances. Anti-aircraft guns help the defender, and radar both strengthens the aircraft of the owning country over it and gives its interceptors warning of raids. Moving a wing to another airfield takes days, and it can fly no mission until it lands.\n\nNaval bombers strike ships at sea and in port, much harder than ordinary bombers. Transport aircraft fly an air supply mission: they carry supplies to your own formations in a state, which is how a pocket or a beachhead is kept alive. Wings gain experience from flying missions in wartime (green, regular, seasoned, veteran, elite) and may produce aces; new aircraft bring green crews and wear experience down.',
     see: ['combat', 'industry'],
   },
   intelligence: {

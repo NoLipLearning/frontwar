@@ -4,7 +4,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { warSupportEffect, type PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airLifts, airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
-import { carrierAirMilli, type NavyRules } from './navy';
+import { carrierAirMilli, seaWeatherMilli, weathered, type NavyRules } from './navy';
 import { admiralBonus, mineRaidMilli, type AdmiralRecord } from './missions';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
@@ -231,6 +231,10 @@ export interface LandData {
   /** For each sea zone (by ID; entry 0 is unused): the zones it touches and the kilometres to each. */
   seaNeighbours: number[][];
   seaKm: number[][];
+  /** For each sea zone (by ID): its latitude in hundredths of a degree, for sea weather (navy.ts). */
+  seaLat: number[];
+  /** For each sea zone (by ID): the states whose coast touches it, in order (radar, src/sim/missions.ts). */
+  seaStates: string[][];
   /** Navy rules. Without them fleets cannot sail. */
   navy?: NavyRules;
   /** The middle of each state, by state number, in hundredths of a degree. */
@@ -262,10 +266,12 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
   const formations: Record<FormationId, FormationRule> = {};
   for (const id of Object.keys(rules.standardFormations ?? {}).sort()) formations[id] = deriveFormation(rules, rules.standardFormations[id]!);
   rules = { ...rules, formations };
-  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], stateSeas: {}, seaNeighbours: [[]], seaKm: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
+  const land: LandData = { rules, terrainRules, terrain: ['plains'], state: [''], neighbours: [[]], km: [[]], river: [[]], provincesOfState: {}, stateIndex: {}, stateIds: [], stateNeighbours: [], seaOf: [0], stateSeas: {}, seaNeighbours: [[]], seaKm: [[]], seaLat: [0], seaStates: [[]], navy, stateLon: [], stateLat: [], air, ...extra };
   for (const sea of world.seas ?? []) {
     land.seaNeighbours[sea.id] = sea.neighbours;
     land.seaKm[sea.id] = sea.km;
+    land.seaLat[sea.id] = sea.lat ?? 0;
+    land.seaStates[sea.id] = [];
   }
   for (const s of world.states) land.provincesOfState[s.id] = [...s.provinces].sort((a, b) => a - b);
   for (const p of world.provinces) {
@@ -281,6 +287,7 @@ export function buildLandData(world: WorldMap, rules: LandRules, terrainRules: T
     land.river[p.id] = p.neighbours.map((n) => p.rivers.find(([other]) => other === n)?.[1] ?? 0);
   }
   land.stateIds = Object.keys(land.provincesOfState).sort();
+  for (const id of land.stateIds) for (const sea of land.stateSeas[id] ?? []) (land.seaStates[sea] ??= []).push(id);
   land.stateIds.forEach((id, i) => { land.stateIndex[id] = i; });
   land.stateNeighbours = land.stateIds.map(() => []);
   land.stateLon = land.stateIds.map(() => 0);
@@ -857,6 +864,8 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
     const raidMission = m && fleet.mission === 'raid' ? m.raidMilli : MILLI, escortMission = m && fleet.mission === 'escort' ? m.escortMilli : MILLI;
     let raiding = withBonus(subs * land.rules.convoys.raidPerSubmarineMilli + others * land.rules.convoys.raidPerShipMilli, techBonus(state, fleet.owner, 'navy.raid') + admiralBonus(navy, fleet, 'raid'));
     raiding = Math.floor((raiding * raidMission) / MILLI);
+    // Raiders find little in heavy seas; convoys and their escorts ride it out alike.
+    if (navy.weather) raiding = weathered(raiding, seaWeatherMilli(state, land, fleet.sea, 'raidMilli'));
     raid.set(r, (raid.get(r) ?? 0) + raiding);
     const escort = withBonus(screens * land.rules.convoys.escortPerScreenMilli, techBonus(state, fleet.owner, 'navy.escort') + admiralBonus(navy, fleet, 'escort'));
     raid.set(e, (raid.get(e) ?? 0) + Math.floor((escort * escortMission) / MILLI));

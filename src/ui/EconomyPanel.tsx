@@ -113,14 +113,14 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                 <EquipmentPicture id={item.kind} small />
                 <div className="line-body">
                   <div className="line-head">
-                    <strong>{`ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</strong>
-                    {RULES.trade!.yardEfficiency && (
+                    <strong>{item.kind === 'refit' ? t('ships.refitOf', { n: Number((item.fleet ?? 'F0').slice(1)) }) : `ship.${item.kind}` in EN_KEYS ? t(`ship.${item.kind}` as TextKey) : item.kind}</strong>
+                    {RULES.trade!.yardEfficiency && item.kind !== 'refit' && (
                       <span className="muted" title={t('ships.efficiencyWhy', { start: RULES.trade!.yardEfficiency.startMilli / 10, cap: RULES.trade!.yardEfficiency.capMilli / 10 })}>
                         {t('ships.efficiency', { percent: Math.round((yardEfficiency(state, RULES.trade!, player, item.kind) * 100) / RULES.trade!.yardEfficiency.capMilli) })}
                       </span>
                     )}
                   </div>
-                  <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
+                  <div className="bar"><div style={{ width: `${(item.progressMilli * 100) / (item.costMilli ?? RULES.trade!.ships[item.kind]?.costMilli ?? 1)}%` }} /></div>
                 </div>
                 <div className="line-buttons">
                   <button aria-label={t('ships.cancel')} title={t('ships.cancel')} onClick={() => issue({ type: 'shipyard.cancel', country: player, index: i })}>✕</button>
