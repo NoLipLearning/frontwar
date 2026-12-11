@@ -250,7 +250,7 @@ export class GameSession {
             for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             end('computer: planGuardOrders');
             begin('computer: planFleetOrders');
-            for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planFleetOrders(this.state, this.land, country, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
             end('computer: planFleetOrders');
             begin('computer: planAirOrders');
             for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -314,11 +314,12 @@ export class GameSession {
         // Worked out once for the whole round (see AiRound); made again only if an order changes what it holds.
         begin('computer: round');
         let round = aiRound(this.state, this.land);
+        const book = this.rules.strategy;
         end('computer: round');
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');
           for (const command of planArmyOrders(this.state, this.land, country, this.rules.population, round)) this.record(command, this.aiSeq++);
@@ -328,7 +329,7 @@ export class GameSession {
             for (const command of planGuardOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
             end('computer: planGuardOrders');
             begin('computer: planLandingOrders');
-            for (const command of planLandingOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
+            for (const command of planLandingOrders(this.state, this.land, country, round, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
             end('computer: planLandingOrders');
             begin('computer: planMissileOrders');
             for (const command of planMissileOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
@@ -338,7 +339,7 @@ export class GameSession {
             end('computer: planCommandOrders');
           }
           begin('computer: planFleetOrders');
-          for (const command of planFleetOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planFleetOrders(this.state, this.land, country, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
           end('computer: planFleetOrders');
           begin('computer: planAirOrders');
           for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);

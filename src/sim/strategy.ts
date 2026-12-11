@@ -10,7 +10,7 @@ import { HOURS_PER_DAY, dayFromText } from './calendar';
 import type { Command } from './commands';
 import { atWar } from './land';
 import { factionOf, type PoliticsRules } from './politics';
-import { sortedIds, type CountryId, type GameState } from './state';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
 import type { LandData } from './land';
@@ -36,6 +36,25 @@ export interface Strategy {
   treaties: { with: CountryId; from: string }[];
   /** Decisions it takes in a month at most. */
   decisionsPerMonth: number;
+  /** How its armies go on the attack. */
+  offensive: OffensiveStyle;
+  /** Fewest warships (any ship that fights) a fleet must have to put to sea in wartime. */
+  minFleetWarships: number;
+}
+
+/** When the computer's armies attack, in thousandths. */
+export interface OffensiveStyle {
+  /** Share of the full planning bonus an army must have built before it attacks. */
+  planningMilli: number;
+  /** Strength it must bring against what faces it before it attacks. */
+  oddsMilli: number;
+  /** The same when the enemy holds most of the sky over the front (under `skyMilli` of it ours). */
+  oddsUnderEnemySkyMilli: number;
+  skyMilli: number;
+  /** Days it leaves a target alone after an attack on it broke down or a landing went in. */
+  cooldownDays: number;
+  /** Below this share of its recruitable men left to call up, it only defends. */
+  minManpowerMilli: number;
 }
 
 /** The default strategy and each country's own (only what differs from the default). */
@@ -78,7 +97,19 @@ export function coolingDown(state: GameState, country: CountryId, target: string
 /** The country's strategy: its own file over the default. */
 export function strategyOf(book: StrategyBook, country: CountryId): Strategy {
   const own = book.countries[country];
-  return own ? { ...book.default, ...own } : book.default;
+  return own ? { ...book.default, ...own, offensive: { ...offensiveOf(book.default), ...(own.offensive ?? {}) } } : book.default;
+}
+
+/** Used when a strategy has no `offensive` (a test's hand-made strategy). Matches default.json. */
+export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMilli: 1000, oddsUnderEnemySkyMilli: 1500, skyMilli: 300, cooldownDays: 30, minManpowerMilli: 100 };
+
+export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => strategy?.offensive ?? STANDARD_OFFENSIVE;
+
+/** True when a country has so few men left to call up that the computer only defends. */
+export function shortOfMen(state: GameState, country: CountryId, strategy: Strategy | undefined): boolean {
+  const own = state.countries[country];
+  if (!own || !strategy || own.recruitable <= 0) return false;
+  return own.manpower * MILLI < own.recruitable * offensiveOf(strategy).minManpowerMilli;
 }
 
 export function planOf(state: GameState, country: CountryId): StrategicPlan | undefined {
@@ -157,7 +188,7 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
     const theirs = enemies.reduce((n, id) => n + (strength[id] ?? 0), 0);
     let rival = enemies[0]!;
     for (const id of enemies) if ((strength[id] ?? 0) > (strength[rival] ?? 0)) rival = id;
-    return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI ? 'defend' : 'war', rival);
+    return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI || shortOfMen(state, country, strategy) ? 'defend' : 'war', rival);
   }
   // Someone holds a war goal on us.
   const threat = ids.find((id) => id !== country && (state.politics[id]?.warGoals ?? []).some((g) => g.target === country));

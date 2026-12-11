@@ -30,5 +30,15 @@
  "prepareAtAlarmMilli": 450,
  "attitudes": {},
  "treaties": [],
- "decisionsPerMonth": 1
+ "decisionsPerMonth": 1,
+ "offensiveNote": "How armies attack, in thousandths. planningMilli: share of the full planning bonus built before an attack (two-thirds). oddsMilli: strength brought against the strength facing it, on the ground fought over, before it goes (oddsUnderEnemySkyMilli when the enemy holds more than skyMilli of the sky over the front). cooldownDays: a target is left alone this long after an attack on it breaks down or a landing goes in. minManpowerMilli: below this share of recruitable men left, it only defends. minFleetWarships: a fleet with fewer fighting ships stays in port in wartime.",
+ "offensive": {
+  "planningMilli": 667,
+  "oddsMilli": 1000,
+  "oddsUnderEnemySkyMilli": 1500,
+  "skyMilli": 300,
+  "cooldownDays": 30,
+  "minManpowerMilli": 100
+ },
+ "minFleetWarships": 3
 }
