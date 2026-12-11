@@ -6,7 +6,6 @@ import { DEFAULT_KEYS, KEY_ACTIONS } from '../src/ui/settings';
 // The screen buttons of the top bar (src/ui/Hud.tsx), read as text so the test needs no browser.
 const hud = readFileSync('src/ui/Hud.tsx', 'utf8');
 const buttons = [...hud.matchAll(/\{ id: '(\w+)', screens: \[[^\]]*\], icon: '([\w-]+)', key: '(\w+)' \}/g)].map((m) => ({ id: m[1], icon: m[2], key: m[3] }));
-const standIns = Object.fromEntries([...readFileSync('src/ui/SkinIcon.tsx', 'utf8').matchAll(/'?([\w-]+)'?: '([\w-]+)'/g)].map((m) => [m[1], m[2]]));
 
 describe('the game screen', () => {
   it('has its thirteen screen buttons', () => {
@@ -35,7 +34,7 @@ describe('the game screen', () => {
 
   it('has a picture for every screen button in the picture skin', () => {
     for (const b of buttons) {
-      const file = `public/art/ui/claude/icon-${standIns[b.icon!] ?? b.icon}.png`;
+      const file = `public/art/ui/claude/icon-${b.icon}.png`;
       expect(existsSync(file), file).toBe(true);
     }
   });

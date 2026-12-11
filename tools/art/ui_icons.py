@@ -144,6 +144,33 @@ ICONS = {
     'icon-mode-provinces': f'''<path d="M8 8h48v48H8z" {I}/>
         <path d="M8 18l10 2 8-4 10 4 10-2 10 2M8 30l8-2 12 4 8-4 10 4 10-2M8 42l12 2 8-4 10 4 8-2 10 2M18 8l2 12-4 8 4 12-2 16M30 8l-4 8 2 16-4 8 2 16M42 8l2 12-2 12 4 10-4 14" fill="none" stroke="{INK}" stroke-width="1.5"/>
         <path d="M26 16l10 4 0 12-8 0-2-16z" fill="url(#b)" stroke="{INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 8h48v48H8z" {L}/>''',
+    'icon-screen-politics': f'''<path d="M8 22L32 8l24 14z" {B}/><path d="M10 22h44v5H10z" {B}/>
+        <path d="M14 27h6v20h-6zM26 27h6v20h-6zM38 27h6v20h-6zM48 27h4v20h-4z" {I}/><path d="M8 47h48v8H8z" {B}/><circle cx="32" cy="16" r="2.4" fill="{INK}"/>''',
+    'icon-screen-diplomacy': f'''<path d="M10 10h34l8 8v36H10z" {I}/><path d="M16 20h24M16 27h28M16 34h20" {LI}/>
+        <path d="M30 44l-3 12 5-3 5 3-3-12z" fill="#a3382e" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="43" r="6.5" {B}/>
+        <path d="M58 4L42 34l-2 6 5-4L60 8z" {B}/>''',
+    'icon-screen-trade': f'''<path d="M4 38h56l-8 14H12z" {B}/><path d="M14 26h12v12H14zM28 22h12v16H28z" {I}/><path d="M44 18h6v20h-6z" {ST}/>
+        <path d="M14 32h12M28 30h12" {LI}/><path d="M2 58c6-3 10-3 15 0s10 3 15 0 10-3 15 0 10 3 15 0" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linecap="round"/>''',
+    'icon-screen-construction': f'''<path d="M14 56V12h6v44z" {B}/><path d="M17 12L54 12" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/><path d="M17 12L54 12" fill="none" stroke="url(#bu)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M17 22l10-10M17 12l-10 8" {L} stroke-width="2"/><path d="M48 12v16" {L} stroke-width="2"/>
+        <path d="M32 28h30v7H32z" {ST}/><path d="M36 28v7M44 28v7M52 28v7" {LI}/><path d="M6 56h22v4H6z" {ST}/>''',
+    'icon-screen-production': f'''<path d="M28 6h8l1.5 6.5 5 2.2 5.7-3.6 5.7 5.7-3.6 5.7 2.2 5 6.5 1.5v8l-6.5 1.5-2.2 5 3.6 5.7-5.7 5.7-5.7-3.6-5 2.2L36 58h-8l-1.5-6.5-5-2.2-5.7 3.6-5.7-5.7 3.6-5.7-2.2-5L6 36v-8l6.5-1.5 2.2-5-3.6-5.7 5.7-5.7 5.7 3.6 5-2.2z" {ST}/>
+        <path d="M26 46V26c0-6 3-11 6-14 3 3 6 8 6 14v20z" {B}/><path d="M24 46h16v5H24z" {B}/><path d="M26 30h12" {LI}/>''',
+    'icon-screen-recruit': f'''<path d="M8 40c0-16 10-26 24-26s24 10 24 26z" {ST}/><path d="M4 40h56v6H4z" {ST}/><path d="M20 22c4-3 8-4 12-4" fill="none" stroke="#c9c1ac" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="46" cy="46" r="12" {B}/><path d="M46 39v14M39 46h14" fill="none" stroke="{INK}" stroke-width="3.6" stroke-linecap="round"/>''',
+    'icon-screen-command': f'''<path d="M6 16l16-6 20 6 16-6v38l-16 6-20-6-16 6z" {I}/><path d="M22 10v38M42 16v38" {LI}/>
+        <path d="M14 30l8 6 8-8 10 4" fill="none" stroke="#a3382e" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M10 54L54 12" fill="none" stroke="{INK}" stroke-width="10" stroke-linecap="round"/><path d="M10 54L54 12" fill="none" stroke="url(#bu)" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M18 46l4 4M44 20l4 4" {L} stroke-width="2"/>''',
+    'icon-screen-navy': f'''<path d="M2 38h60l-8 12H10z" {ST}/><path d="M14 30h28v8H14z" {ST}/><path d="M24 20h10v10H24z" {ST}/>
+        <path d="M42 33h16M8 33h8" fill="none" stroke="{INK}" stroke-width="5" stroke-linecap="round"/><path d="M42 33h16M8 33h8" fill="none" stroke="url(#bu)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M29 20V8" {L}/><path d="M2 56c6-3 10-3 15 0s10 3 15 0 10-3 15 0 10 3 15 0" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linecap="round"/>''',
+    'icon-screen-air': f'''<path d="M32 24C22 20 10 20 2 24l6 6c8-2 14-1 20 2zM32 24c10-4 22-4 30 0l-6 6c-8-2-14-1-20 2z" {B}/>
+        <path d="M6 32c6 0 12 1 18 3M58 32c-6 0-12 1-18 3" {LI}/><circle cx="32" cy="30" r="10" {ST}/><circle cx="32" cy="30" r="3" fill="{INK}"/>
+        <path d="M32 21v18M23 30h18" fill="none" stroke="#c9c1ac" stroke-width="2.4" stroke-linecap="round"/>''',
+    'icon-screen-intel': f'''<path d="M6 16h20l4 5h28v35H6z" {B}/><path d="M6 24h52v32H6z" {I}/>
+        <path d="M14 40c5-7 11-10 18-10s13 3 18 10c-5 7-11 10-18 10s-13-3-18-10z" fill="none" stroke="#a3382e" stroke-width="2.6"/><circle cx="32" cy="40" r="5" fill="#a3382e"/>''',
+    'icon-menu': f'''<path d="M10 14h44v8H10zM10 28h44v8H10zM10 42h44v8H10z" {B}/>''',
 }
 
 
