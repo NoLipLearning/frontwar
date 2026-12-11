@@ -145,3 +145,9 @@ as the button's name.
 - An alert (`src/ui/alerts.ts`) is for something the player can put right now; give it an icon in `ALERT_ICON` and a place to go in `onAlert` (`App.tsx`).
 - On the map, a battle the player is in is a round plate with their share of the organisation left on the field (green from 50, red below); other battles stay a red burst.
 
+## How a screen opens
+
+- A screen is a full-height panel flush with the left edge, under the top bar. `ScreenHead` (`Hud.tsx`) gives it a banner that stays put while the screen scrolls: the screen's icon, its name, one line on what it is for, its key and a close button, then its tabs.
+- Lead with pictures and figures, not tables: the leader's portrait on Government (`.leader-card`), `.figures` tiles for the vital numbers, one `.line-card` per thing with its picture (formation designs and training on Recruit, raw materials on Trade, air wings on Air). Long reference lists fold away in a `<details className="fold">`.
+- A card carries its own action (Train, Buy) so the player never has to pick from a drop-down first.
+

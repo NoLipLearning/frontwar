@@ -1,6 +1,7 @@
 import { locale } from './lang/language';
 import {
   LAW_GROUPS,
+  agendaOf,
   MILLI,
   dateFromHour,
   lawAllowed,
@@ -20,6 +21,8 @@ import {
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { POLITICS_RULES, RULES } from './useGame';
 import { Portrait } from './Portrait';
+import { ArtIcon } from './Art';
+import { at } from './lang/agendas.en';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
 export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
@@ -99,37 +102,43 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const overlord = p.overlord ? state.countries[p.overlord]?.name ?? p.overlord : '';
   const election = p.ideology === 'democratic' && p.nextElectionDay >= 0 ? dateFromHour(p.nextElectionDay * 24) : null;
   const check = (command: Command) => validateCommand(state, command, RULES);
+  const conditions = agendaOf(state, player).conditions;
   return (
     <div data-testid="politics">
-      <table className="ledger plain">
-        <tbody>
-          <tr title={say(`ideology.${p.ideology}.why`)}>
-            <th>{t('politics.government')}</th>
-            <td data-testid="ideology"><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} /> {ideologyName(p.ideology)}</td>
-          </tr>
-          <tr>
-            <th>{t('politics.headOfState')}</th>
-            <td>{p.headOfState && <Portrait name={p.headOfState} small />} {p.headOfState || '—'}</td>
-          </tr>
-          <tr>
-            <th>{t('politics.headOfGovernment')}</th>
-            <td data-testid="head-of-government">{p.headOfGovernment && <Portrait name={p.headOfGovernment} small />} {p.headOfGovernment || t('politics.newGovernment')}</td>
-          </tr>
-          {p.party && (
-            <tr>
-              <th>{t('politics.party')}</th>
-              <td>{p.party}</td>
-            </tr>
-          )}
-          {election && (
-            <tr>
-              <th>{t('politics.nextElection')}</th>
-              <td>{`${election.day}.${election.month}.${election.year}`}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <div className="leader-card">
+        <Portrait name={p.headOfGovernment || p.headOfState} />
+        <div className="leader-facts">
+          <strong className="leader-name" data-testid="head-of-government">{p.headOfGovernment || t('politics.newGovernment')}</strong>
+          <small className="muted">{t('politics.headOfGovernment')}</small>
+          {p.headOfState && p.headOfState !== p.headOfGovernment && <span className="leader-second"><Portrait name={p.headOfState} small /> {p.headOfState} <small className="muted">{t('politics.headOfState')}</small></span>}
+          <span className="chip" title={say(`ideology.${p.ideology}.why`)} data-testid="ideology"><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} /> {ideologyName(p.ideology)}</span>
+          {p.party && <span className="leader-party">{p.party}</span>}
+          {election && <small className="muted">{t('politics.nextElection')}: {`${election.day}.${election.month}.${election.year}`}</small>}
+        </div>
+      </div>
       {overlord && <p className="hint">{t('politics.overlord', { name: overlord })}</p>}
+      <div className="figures two">
+        <div className="figure" title={`${t('politics.mandateWhy', { cap: num(rules.mandate.capMilli) })}\n${explain(gain, 'mandate')}`}>
+          <ArtIcon id="mandate" big />
+          <strong data-testid="mandate">{num(country.mandateMilli)} <span className={gain.totalMilli >= 0 ? 'good' : 'bad'}>{gain.totalMilli >= 0 ? '+' : ''}{num(gain.totalMilli)}</span></strong>
+          <small>{t('politics.mandate')}</small>
+        </div>
+        <div className={`figure${stability.totalMilli < 400 ? ' bad' : ''}`} title={`${t('politics.stabilityWhy')}\n${explain(stability, 'percent')}`}>
+          <strong data-testid="stability">{pct(stability.totalMilli)}%</strong>
+          <div className="bar"><div style={{ width: `${stability.totalMilli / 10}%` }} /></div>
+          <small>{t('politics.stability')}</small>
+        </div>
+        <div className="figure" title={`${t('politics.warSupportWhy')}\n${explain(warSupport, 'percent')}`}>
+          <strong data-testid="war-support">{pct(warSupport.totalMilli)}%</strong>
+          <div className="bar"><div style={{ width: `${warSupport.totalMilli / 10}%` }} /></div>
+          <small>{t('politics.warSupport')}</small>
+        </div>
+        <div className="figure" title={t('politics.recruitableWhy', { share: pct(recruitableMilli(state, rules, player)), people: p.populationThousands.toLocaleString(locale()) })}>
+          <ArtIcon id="manpower" big />
+          <strong>{recruitableThousands(state, rules, player).toLocaleString(locale())}k</strong>
+          <small>{t('politics.recruitable')}</small>
+        </div>
+      </div>
       <h2 title={t('politics.popularityWhy', { win: pct(rules.popularity.electionWinMilli), takeover: pct(rules.popularity.takeoverMinPopularityMilli), stability: pct(rules.popularity.takeoverMaxStabilityMilli) })}>{t('politics.popularity')}</h2>
       <PopularityBar popularity={p.popularity} />
       <ul className="legend-inline">
@@ -137,26 +146,16 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <li key={i}><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[i]!.join(',')})` }} /> {ideologyName(i)} {pct(p.popularity[i] ?? 0)}%</li>
         ))}
       </ul>
-      <table className="ledger plain">
-        <tbody>
-          <tr title={`${t('politics.mandateWhy', { cap: num(rules.mandate.capMilli) })}\n${explain(gain, 'mandate')}`}>
-            <th>{t('politics.mandate')}</th>
-            <td data-testid="mandate">{t('politics.mandateValue', { value: num(country.mandateMilli), gain: num(gain.totalMilli) })}</td>
-          </tr>
-          <tr title={`${t('politics.stabilityWhy')}\n${explain(stability, 'percent')}`}>
-            <th>{t('politics.stability')}</th>
-            <td data-testid="stability">{pct(stability.totalMilli)}%</td>
-          </tr>
-          <tr title={`${t('politics.warSupportWhy')}\n${explain(warSupport, 'percent')}`}>
-            <th>{t('politics.warSupport')}</th>
-            <td data-testid="war-support">{pct(warSupport.totalMilli)}%</td>
-          </tr>
-          <tr title={t('politics.recruitableWhy', { share: pct(recruitableMilli(state, rules, player)), people: p.populationThousands.toLocaleString(locale()) })}>
-            <th>{t('politics.recruitable')}</th>
-            <td>{t('politics.recruitableValue', { n: recruitableThousands(state, rules, player).toLocaleString(locale()) })}</td>
-          </tr>
-        </tbody>
-      </table>
+      {conditions.length > 0 && (
+        <>
+          <h2>{at('agenda.conditions')}</h2>
+          <div className="chips conditions">
+            {conditions.map((c) => (
+              <span key={c.id} className="chip" title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '−', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')}>{at(`condition.${c.id}`)}</span>
+            ))}
+          </div>
+        </>
+      )}
 
       <h2 title={t('politics.lawCost', { cost: num(rules.lawChangeCostMilli) })}>{t('politics.laws')}</h2>
       {LAW_GROUPS.map((group) => (

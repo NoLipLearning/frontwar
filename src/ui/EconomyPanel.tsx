@@ -123,41 +123,40 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'resources' && (
         <>
-          <table className="resources" data-testid="resources">
-            <thead>
-              <tr><th>{t('resources.unit')}</th><th className="num">{t('resources.output')}</th><th className="num">{t('resources.need')}</th><th className="num">{t('resources.balance')}</th><th className="num">{t('resources.stock')}</th></tr>
-            </thead>
-            <tbody>
-              {resourceLedger(state, RULES, player).map((r) => (
-                <tr key={r.resource} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily) })}>
-                  <td><ArtIcon id={r.resource} />{`resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource}</td>
-                  <td className="num">{kt(r.outputDaily)}</td>
-                  <td className="num">{kt(r.needDaily)}</td>
-                  <td className={`num ${r.balanceDaily < 0 ? 'bad' : 'good'}`}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</td>
-                  <td className="num">{kt(r.stock)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="hint">{t('resources.note')}</p>
+          {state.countries[player]?.industryMilli !== undefined && <p className="bad shortage">{t('trade.shortage', { n: Math.floor(state.countries[player]!.industryMilli! / 10) })}</p>}
+          <ul className="lines" data-testid="resources">
+            {resourceLedger(state, RULES, player).map((r) => {
+              const name = `resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource;
+              const per = RULES.trade?.tonnesPerWorkshop[r.resource];
+              const best = per ? bestSeller(state, RULES, player, r.resource) : { seller: '', spare: 0 };
+              const amount = Math.min(per ?? 0, best.spare);
+              const days = r.balanceDaily < 0 ? Math.floor(r.stock / -r.balanceDaily) : -1;
+              return (
+                <li key={r.resource} className={`line-card resource-card${r.balanceDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily) })}>
+                  <ArtIcon id={r.resource} big />
+                  <div className="line-body">
+                    <div className="line-head">
+                      <strong>{name}</strong>
+                      <strong className={r.balanceDaily < 0 ? 'bad' : 'good'}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</strong>
+                    </div>
+                    <small className="muted">{t('resources.line', { made: kt(r.outputDaily), used: kt(r.needDaily), stock: kt(r.stock) })}</small>
+                    {days >= 0 && <small className="bad">{r.stock === 0 ? t('resources.out') : t('resources.days', { n: days })}</small>}
+                  </div>
+                  {per !== undefined && (
+                    <button data-testid={`buy-${r.resource}`} disabled={best.seller === '' || amount <= 0}
+                      title={best.seller ? t('trade.buyWhy', { seller: state.countries[best.seller]!.name, kt: kt(amount) }) : t('trade.noSeller')}
+                      onClick={() => issue({ type: 'trade.buy', country: player, resource: r.resource, seller: best.seller, tonnesDaily: amount })}>
+                      {t('trade.buyShort')}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="hint">{t('resources.unit')}. {t('resources.note')}</p>
           {RULES.trade && (
             <>
               <h2>{t('trade.title')}</h2>
-              <div className="build">
-                {Object.keys(RULES.trade.tonnesPerWorkshop).sort().map((resource) => {
-                  const per = RULES.trade!.tonnesPerWorkshop[resource]!;
-                  const { seller, spare } = bestSeller(state, RULES, player, resource);
-                  const amount = Math.min(per, spare);
-                  const deal = { type: 'trade.buy' as const, country: player, resource, seller, tonnesDaily: amount };
-                  return (
-                    <button key={resource} data-testid={`buy-${resource}`} disabled={seller === '' || amount <= 0}
-                      title={seller ? t('trade.buyWhy', { seller: state.countries[seller]!.name, kt: kt(amount) }) : t('trade.noSeller')}
-                      onClick={() => issue(deal)}>
-                      {t('trade.buy', { resource: `resource.${resource}` in EN_KEYS ? t(`resource.${resource}` as TextKey) : resource })}
-                    </button>
-                  );
-                })}
-              </div>
               {(state.countries[player]?.trades ?? []).length === 0 && <p className="hint">{t('trade.none')}</p>}
               <ol className="queue">
                 {(state.countries[player]?.trades ?? []).map((d, i) => (
@@ -175,7 +174,6 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
                   </li>
                 ))}
               </ol>
-              {state.countries[player]?.industryMilli !== undefined && <p className="bad">{t('trade.shortage', { n: Math.floor(state.countries[player]!.industryMilli! / 10) })}</p>}
             </>
           )}
         </>
