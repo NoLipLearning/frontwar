@@ -1,4 +1,4 @@
-import { aiRound, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, type AiRound, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOccupationOrders, planVolunteerOrders } from './resistance';
@@ -209,6 +209,7 @@ export class GameSession {
           }
           end('computer: planStrategy');
         }
+        let peaceRound: AiRound | undefined;
         for (const country of [...this.aiCountries].sort()) {
           const strategy = book ? strategyOf(book, country) : undefined;
           const plan = strategy ? { strategy, posture: postureOf(this.state, country) } : undefined;
@@ -254,7 +255,8 @@ export class GameSession {
           if (this.land && !fighting.has(country)) {
             // Port guards take their places before a war, not after it starts.
             begin('computer: planGuardOrders');
-            for (const command of planGuardOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            // One look at the map serves every country at peace this month.
+            for (const command of planGuardOrders(this.state, this.land, country, (peaceRound ??= aiRound(this.state, this.land)))) this.record(command, this.aiSeq++);
             end('computer: planGuardOrders');
             begin('computer: planFleetOrders');
             for (const command of planFleetOrders(this.state, this.land, country, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
