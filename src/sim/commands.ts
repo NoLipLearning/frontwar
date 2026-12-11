@@ -328,6 +328,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       }
       if (command.mission === 'portStrike' && !Object.keys(state.navalBases).some((p) => land.state[Number(p)] === command.target)) return { ok: false, reason: 'There is no naval base in that state' };
       if (command.mission === 'navalStrike' && !(land.stateSeas[command.target]?.length)) return { ok: false, reason: 'That state has no coast' };
+      if (command.mission === 'airSupply' && !Object.keys(state.units).some((u) => state.units[u]!.owner === command.country && land.state[state.units[u]!.province] === command.target)) return { ok: false, reason: 'You have no formations in that state to supply' };
       return { ok: true };
     }
     case 'wing.rebase': {

@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, acesOf, planeTotals, sortedIds, wingSkill, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 
@@ -36,13 +36,15 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const missileWhy = missileRules && land && target !== '' && salvo > 0 ? checkMissileLaunch(state, land, player, target, salvo) : '';
   const bombs = atomic ? state.countries[player]?.stockpile[atomic.equipment] ?? 0 : 0;
   const strikes = (state.atomicStrikes ?? []).filter((s) => s.country === player || s.victim === player).slice(-5).reverse();
+  const xp = AIR_RULES.experience;
+  const acesText = () => ({ attack: (xp?.aces.attackMilli ?? 0) / 10, perWing: xp?.aces.maxPerWing ?? 0, perCountry: xp?.aces.maxPerCountry ?? 0, below: (xp?.aces.atRiskBelowMilli ?? 0) / 10 });
   const countryName = (id: string) => state.countries[id]?.name ?? id;
   return (
     <div data-testid="air">
       <table className="ledger">
         <tbody>
           {Object.keys(AIR_RULES.planes).map((id) => (
-            <tr key={id} title={t(`plane.${id}.why` as TextKey, { range: AIR_RULES.planes[id]!.rangeKm })}>
+            <tr key={id} title={t(`plane.${id}.why` as TextKey, { range: AIR_RULES.planes[id]!.rangeKm, naval: AIR_RULES.planes[id]!.naval ?? 0 })}>
               <th>{t(`plane.${id}.many` as TextKey)}</th>
               <td data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString(locale())}</td>
             </tr>
@@ -51,6 +53,12 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
             <th>{t('air.inStore')}</th>
             <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString(locale())}</td>
           </tr>
+          {AIR_RULES.experience && (
+            <tr title={t('air.acesWhy', acesText())}>
+              <th>{t('air.acesTotal')}</th>
+              <td data-testid="aces-total">{acesOf(state, player)}</td>
+            </tr>
+          )}
           {atomic && (bombs > 0 || strikes.length > 0) && (
             <tr title={t('air.atomicStockWhy')}>
               <th>{t('air.atomicStock')}</th>
@@ -138,6 +146,17 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
               <span className={wing.planes < wing.size ? 'bad' : 'muted'}>{t('air.strength', { planes: wing.planes, size: wing.size })}</span>
             </div>
             <p data-testid="wing-status">{wingStatus(wing, stateName, deployDaysLeft(state, wing))}</p>
+            {xp && (() => {
+              const skill = wingSkill(AIR_RULES, wing);
+              return (
+                <p className="muted" data-testid="wing-experience">
+                  <span title={t('air.experienceWhy', { gain: xp.gainPerDayMilli / 10, levels: xp.levels.map((_, i) => t(`air.level.${i}` as TextKey)).join(', '), bonus: skill.levelMilli / 10 })}>
+                    {t('air.experience', { level: t(`air.level.${skill.level}` as TextKey), percent: Math.floor((wing.experienceMilli ?? 0) / 10) })}
+                  </span>
+                  {(wing.aces ?? 0) > 0 && <span title={t('air.acesWhy', acesText())} data-testid="wing-aces"> · {t('air.aces', { n: wing.aces ?? 0 })}</span>}
+                </p>
+              );
+            })()}
             <div className="build">
               {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
                 <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={target === '' ? t('air.pickState') : inRange(wing) ? t(`air.missionWhy.${mission}` as TextKey) : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">

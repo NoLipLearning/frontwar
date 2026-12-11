@@ -3,7 +3,7 @@ import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, wings
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
-import { atWar, canEnter, controllerOf, findPath, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, controllerOf, findPath, supplyTable, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, findSeaPath, fleetAttack, type FleetState } from './navy';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
@@ -1228,11 +1228,28 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     raided = [...hit].map((id) => ({ id, score: state.states[id]!.workshops + state.states[id]!.arsenals + 1 })).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
     return raided;
   };
+  // Cut-off formations that transports could feed, worst first, with the supply still to find (in thousandths of a formation).
+  let lift: { id: string; need: number }[] | undefined;
+  const cutOff = () => {
+    if (lift) return lift;
+    lift = [];
+    const base = new Map<string, number>();
+    for (const line of supplyTable(state, land, new Set([country])).values()) {
+      if (line.country !== country || !(line.pocket || line.beachhead || line.link === 'none')) continue;
+      const need = line.demandMilli - Math.floor((line.capacityMilli * line.linkMilli) / MILLI);
+      if (need > 0) base.set(line.state, (base.get(line.state) ?? 0) + need);
+    }
+    for (const [id, need] of base) lift.push({ id, need });
+    lift.sort((a, b) => b.need - a.need || (a.id < b.id ? -1 : 1));
+    return lift;
+  };
   const every = habits?.homeDefenceEvery ?? 0;
   let fighters = 0;
   for (const wing of mine) {
     const rule = rules.planes[wing.type];
-    const mission = rule?.missions[0];
+    // Ground-war missions for the front; ship killers and transports have their own work.
+    const mission = rule?.missions.find((m) => m === 'superiority' || m === 'support');
+    const shipKiller = (rule?.naval ?? 0) >= 10;
     // A worn-down wing rests and takes in replacements; it flies again when it is back up to
     // strength, or above the lower mark when there is nothing in store to wait for.
     const restBelow = habits?.restWingBelowMilli ?? 0, flyAbove = habits?.flyWingAboveMilli ?? restBelow;
@@ -1243,14 +1260,29 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const can = (m: Mission) => ready && rule!.missions.includes(m);
     // Home defence: one fighter wing in a few looks to its own country's raided industry and ports first.
     const guard = can('interception') && every > 0 && fighters++ % every === every - 1 ? underRaid().find((f) => reach(f.id)) : undefined;
-    const front = !guard && ready && mission ? fronts.find((f) => reach(f.id)) : undefined;
+    const front = !guard && !shipKiller && ready && mission ? fronts.find((f) => reach(f.id)) : undefined;
+    // Transports feed cut-off formations: stay on a target while it still needs the lift, and count what wings already on it carry.
+    let airTarget: string | undefined;
+    if (can('airSupply')) {
+      const carry = (w: WingState) => w.planes * (rules.planes[w.type]?.airLiftMilli ?? 0);
+      for (const t of cutOff()) {
+        if (!reach(t.id)) continue;
+        let left = t.need;
+        for (const other of mine) if (other !== wing && other.mission === 'airSupply' && other.target === t.id) left -= carry(other);
+        if (left > 0) { airTarget = t.id; break; }
+      }
+    }
     // With no battle in reach: defend industry under raids, strike ships in port, bomb industry, then strike ships at sea.
     const intercept = guard ?? (!front && can('interception') ? underRaid().find((f) => reach(f.id)) : undefined);
-    const port = !front && can('portStrike') ? targets().portStrike.find((f) => reach(f.id)) : undefined;
+    const port = !front && !airTarget && can('portStrike') ? targets().portStrike.find((f) => reach(f.id)) : undefined;
     const raid = !front && !port && rules.bombing && can('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && reach(f.id)) : undefined;
-    const naval = !front && !port && !raid && can('navalStrike') ? targets().navalStrike.find((f) => reach(f.id)) : undefined;
+    const naval = !front && !airTarget && !port && !raid && can('navalStrike') ? targets().navalStrike.find((f) => reach(f.id)) : undefined;
     const order = (m: Mission, target: string) => { if (wing.mission !== m || wing.target !== target) commands.push({ type: 'wing.mission', country, wing: wing.id, mission: m, target }); };
-    if (front && mission) {
+    // Ship killers with no ships in reach help the army instead, if it is fighting within reach.
+    const help = shipKiller && !port && !naval && ready && rule!.missions.includes('support') ? fronts.find((f) => reach(f.id)) : undefined;
+    if (airTarget) {
+      order('airSupply', airTarget);
+    } else if (front && mission) {
       order(mission, front.id);
     } else if (intercept) {
       order('interception', intercept.id);
@@ -1260,6 +1292,8 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
       order('bombing', raid.id);
     } else if (naval) {
       order('navalStrike', naval.id);
+    } else if (help) {
+      order('support', help.id);
     } else if (wing.mission !== 'rest') {
       commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
     }

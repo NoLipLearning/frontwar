@@ -124,6 +124,13 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (w.planes < 0) alarm('negative-aircraft', `wing ${id} has ${w.planes} aircraft`);
     if (!state.countries[w.owner]) alarm('unknown-country', `wing ${id} belongs to ${w.owner}, which does not exist`);
     if (!state.states[w.base]) alarm('off-the-map', `wing ${id} is based in ${w.base}, which does not exist`);
+    if (w.experienceMilli !== undefined && (w.experienceMilli < 0 || w.experienceMilli > (land?.air?.experience?.maxMilli ?? MILLI))) alarm('wing-experience', `wing ${id} has ${w.experienceMilli / 10}% experience`);
+    if (w.aces !== undefined && (!Number.isInteger(w.aces) || w.aces < 1 || (land?.air?.experience && w.aces > land.air.experience.aces.maxPerWing))) alarm('unbounded', `wing ${id} has ${w.aces} aces`);
+  }
+  if (land?.air?.experience) {
+    const aces: Record<string, number> = {};
+    for (const id in state.wings) aces[state.wings[id]!.owner] = (aces[state.wings[id]!.owner] ?? 0) + (state.wings[id]!.aces ?? 0);
+    for (const c in aces) if (aces[c]! > land.air.experience.aces.maxPerCountry) alarm('unbounded', `${c} has ${aces[c]} aces`);
   }
   for (const id in state.fleets) {
     const f = state.fleets[id]!;
