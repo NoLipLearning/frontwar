@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  formationRule,
   GameSession,
   aiLuck,
   aiRound,
@@ -91,6 +92,33 @@ describe('the computer opponent habits', () => {
     for (const kind of ['infantry_kit', 'artillery', 'support_kit']) pol.stockpile[kind] = 100_000;
     expect(planTrainingOrders(state, land, 'POL', { factories: 0, army: 0, habits }).length).toBeGreaterThan(0);
     expect(planTrainingOrders(state, land, 'POL', { factories: 0, army: 0 }).length).toBe(0);
+  });
+
+  it('raises armoured and motorised formations first when the tanks and lorries are in store', () => {
+    const state = newGameState(scenario, 3);
+    state.politics['DEU']!.warGoals.push({ target: 'POL', untilDay: 9999 });
+    const pol = state.countries['POL']!;
+    pol.manpower = 2_000_000;
+    pol.recruitable = 4_000_000;
+    for (const kind of ['infantry_kit', 'artillery', 'support_kit']) pol.stockpile[kind] = 100_000;
+    const templates = () => planTrainingOrders(state, land, 'POL', { factories: 100, army: 0, habits }).map((c) => (c.type === 'training.add' ? `${c.template}x${c.count}` : ''));
+    // No tanks or lorries: infantry only.
+    pol.stockpile.light_tank = 0;
+    pol.stockpile.motor_transport = 0;
+    expect(templates().every((t) => t.startsWith('infantry'))).toBe(true);
+    // Enough for one armoured formation and no more.
+    const armour = formationRule(state, land, 'armour')!;
+    pol.stockpile.light_tank = armour.equipment.light_tank!;
+    pol.stockpile.motor_transport = armour.equipment.motor_transport!;
+    expect(templates()[0]).toBe('armourx1');
+    expect(templates().some((t) => t.startsWith('infantry'))).toBe(true);
+    // Lorries to spare: motorised infantry too, at most the monthly number of each.
+    pol.stockpile.light_tank = 100_000;
+    pol.stockpile.motor_transport = 100_000;
+    const per = land.rules.training.ai!.mobilePerMonth!;
+    const both = templates();
+    expect(both[0]).toBe(`armourx${per}`);
+    expect(both[1]!.startsWith('motorisedx')).toBe(true);
   });
 
   it('trains some infantry with anti-tank guns once a threat has armour and it has the guns', () => {

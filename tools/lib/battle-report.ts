@@ -4,7 +4,7 @@ import { percent } from './numbers';
 import { sideText, type LabResult, type LabScenario } from './battle-lab';
 
 export interface LabBook {
-  battles: (LabScenario & { expect?: { winner?: 'attacker' | 'defender' }; harderThan?: string; easierThan?: string })[];
+  battles: (LabScenario & { expect?: { winner?: 'attacker' | 'defender'; contested?: boolean }; harderThan?: string; easierThan?: string })[];
 }
 
 export interface SenseCheck {
@@ -25,6 +25,10 @@ export function senseChecks(book: LabBook, results: ReadonlyArray<LabResult>): S
     if (b.expect?.winner) {
       const share = b.expect.winner === 'attacker' ? r.winShare : r.defenderWins / Math.max(1, r.runs.length || r.attackerWins + r.defenderWins + r.draws);
       checks.push({ id: b.id, text: `"${b.name}": the ${b.expect.winner}s should usually win (they won ${percent(share)})`, holds: share > 0.5 });
+    }
+    if (b.expect?.contested) {
+      // An even match must be decided by the dice: neither side wins nearly every time.
+      checks.push({ id: b.id, text: `"${b.name}": either side should be able to win (attackers won ${percent(r.winShare)})`, holds: r.winShare >= 0.15 && r.winShare <= 0.85 });
     }
     for (const [other, harder] of [[b.harderThan, true], [b.easierThan, false]] as const) {
       const base = other ? by.get(other) : undefined;

@@ -721,7 +721,8 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
       if (design && equippedMilli(design, order) >= ai.deployEarlyMilli) return [{ type: 'training.deploy', country, index: i }];
     }
   }
-  let count = Math.min(land.rules.training.maxPerOrder, (war ? ai.queueAtWar : ai.queueAtPeace) - own.training.length);
+  const queue = war ? ai.queueAtWar : postureOf(state, country) === 'prepare' ? ai.queueAtPrepare ?? ai.queueAtPeace : ai.queueAtPeace;
+  let count = Math.min(land.rules.training.maxPerOrder, queue - own.training.length);
   // Only as many as there is equipment for, after what the divisions already in training still wait for.
   const waiting: Record<string, number> = {};
   for (const order of own.training) {
@@ -742,14 +743,42 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
     if (threat === 0 && (state.diplomacy?.alarmMilli ?? 0) < (ai.peaceMinAlarmMilli[ideology] ?? ai.peaceMinAlarmMilli.default ?? 0)) return [];
     const army = round.army ?? Object.keys(state.units).filter((id) => state.units[id]!.owner === country).length;
     count = Math.min(count, Math.max(Math.floor(((round.factories ?? 0) * ai.peaceFormationsPerFactoryMilli) / MILLI), threat) - army - own.training.length);
-    count = Math.min(count, Math.floor((own.recruitable * (MILLI - ai.peaceManpowerReserveMilli)) / (MILLI * rule.men)) - army - own.training.length, Math.floor(own.manpower / rule.men) - 1);
+    const reserve = ai.peaceReserveByPostureMilli?.[postureOf(state, country)] ?? ai.peaceManpowerReserveMilli;
+    count = Math.min(count, Math.floor((own.recruitable * (MILLI - reserve)) / (MILLI * rule.men)) - army - own.training.length, Math.floor(own.manpower / rule.men) - 1);
   }
   if (count < 1) return [];
   const where = musterPoint(state, land, country);
+  // Armour and motorised formations first, when the store holds everything one needs: the
+  // tanks and lorries a country builds are for these.
+  const mobile: Command[] = [];
+  const spoken: Record<string, number> = { ...waiting };
+  let men = own.manpower - rule.men;
+  for (const id of ai.mobileDesigns ?? []) {
+    const design = formationRule(state, land, id);
+    if (!design || count < 1) continue;
+    let n = Math.min(count, ai.mobilePerMonth ?? 1, Math.floor(men / Math.max(1, design.men)));
+    for (const kind in design.equipment) {
+      const need = design.equipment[kind]!;
+      if (need > 0) n = Math.min(n, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / need));
+    }
+    if (n < 1) continue;
+    for (const kind in design.equipment) spoken[kind] = (spoken[kind] ?? 0) + design.equipment[kind]! * n;
+    men -= design.men * n;
+    count -= n;
+    mobile.push({ type: 'training.add', country, template: id, province: where, count: n });
+  }
+  if (count < 1) return mobile;
+  // What the mobile formations took is not there for the infantry.
+  for (const kind in rule.equipment) {
+    const need = rule.equipment[kind]!;
+    if (need > 0) count = Math.min(count, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / need));
+  }
+  count = Math.min(count, Math.floor(men / rule.men));
+  if (count < 1) return mobile;
   // Some of the new infantry carries anti-tank guns, once the country has them and someone who
   // threatens it has armour.
   const anti = round.habits ? antiTankCount(state, land, country, count, round.habits) : 0;
-  const orders: Command[] = [];
+  const orders: Command[] = mobile;
   if (anti > 0) orders.push({ type: 'training.add', country, template: 'infantry_at', province: where, count: anti });
   if (count - anti > 0) orders.push({ type: 'training.add', country, template: 'infantry', province: where, count: count - anti });
   return orders;
@@ -1055,6 +1084,7 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     for (const fleet of mine) if (fleet.sea !== 0 && fleet.dockAt === 0) goHome(fleet);
     return commands;
   }
+  const runOdds = strategy?.habits?.fleetRunOddsMilli ?? 2 * MILLI;
   // Attack strength at sea by zone, mine and the enemy's.
   const friendly = new Map<number, number>(), hostile = new Map<number, number>();
   for (const id of sortedIds(state.fleets)) {
@@ -1074,11 +1104,14 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
       continue;
     }
     if (fleet.sea === 0) {
+      // A fleet in being: it stays in port while the enemy holds its home waters in strength.
+      const home = land.seaOf[fleet.base]!;
+      if ((hostile.get(home) ?? 0) * MILLI > ((friendly.get(home) ?? 0) + attack) * runOdds) continue;
       commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path: [] });
       continue;
     }
     const here = hostile.get(fleet.sea) ?? 0;
-    if (here > (friendly.get(fleet.sea) ?? 0) * 2) { goHome(fleet); continue; }
+    if (here * MILLI > (friendly.get(fleet.sea) ?? 0) * runOdds) { goHome(fleet); continue; }
     if (here > 0 || fleet.path.length > 0) continue;
     // Look outwards zone by zone for an enemy this fleet outguns.
     const seen = new Set<number>([fleet.sea]);
@@ -1109,7 +1142,7 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
  *   and the enemy's are in contact: fighters for air superiority, the rest in support of the army.
  * - Bombers with no battle in reach bomb the richest enemy industry they can reach that is not yet wrecked.
  */
-export function planAirOrders(state: GameState, land: LandData, country: CountryId): Command[] {
+export function planAirOrders(state: GameState, land: LandData, country: CountryId, habits?: Habits): Command[] {
   const rules = land.air;
   if (!rules) return [];
   const mine = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country);
@@ -1195,15 +1228,24 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     raided = [...hit].map((id) => ({ id, score: state.states[id]!.workshops + state.states[id]!.arsenals + 1 })).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
     return raided;
   };
+  const every = habits?.homeDefenceEvery ?? 0;
+  let fighters = 0;
   for (const wing of mine) {
     const rule = rules.planes[wing.type];
     const mission = rule?.missions[0];
-    const ready = !!rule && wing.planes > 0;
+    // A worn-down wing rests and takes in replacements; it flies again when it is back up to
+    // strength, or above the lower mark when there is nothing in store to wait for.
+    const restBelow = habits?.restWingBelowMilli ?? 0, flyAbove = habits?.flyWingAboveMilli ?? restBelow;
+    const strength = wing.size > 0 ? Math.floor((wing.planes * MILLI) / wing.size) : MILLI;
+    const worn = strength < restBelow || (wing.mission === 'rest' && strength < flyAbove && (stock?.[wing.type] ?? 0) > 0);
+    const ready = !!rule && wing.planes > 0 && !worn;
     const reach = (id: string) => withinKm(land, wing.base, id, rule!.rangeKm);
     const can = (m: Mission) => ready && rule!.missions.includes(m);
-    const front = ready && mission ? fronts.find((f) => reach(f.id)) : undefined;
+    // Home defence: one fighter wing in a few looks to its own country's raided industry and ports first.
+    const guard = can('interception') && every > 0 && fighters++ % every === every - 1 ? underRaid().find((f) => reach(f.id)) : undefined;
+    const front = !guard && ready && mission ? fronts.find((f) => reach(f.id)) : undefined;
     // With no battle in reach: defend industry under raids, strike ships in port, bomb industry, then strike ships at sea.
-    const intercept = !front && can('interception') ? underRaid().find((f) => reach(f.id)) : undefined;
+    const intercept = guard ?? (!front && can('interception') ? underRaid().find((f) => reach(f.id)) : undefined);
     const port = !front && can('portStrike') ? targets().portStrike.find((f) => reach(f.id)) : undefined;
     const raid = !front && !port && rules.bombing && can('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && reach(f.id)) : undefined;
     const naval = !front && !port && !raid && can('navalStrike') ? targets().navalStrike.find((f) => reach(f.id)) : undefined;

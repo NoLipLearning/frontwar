@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
+import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, supplyPortCapacity, type Battle, type BattleSide, type GameState, type LandData, type SupplyLine, type UnitState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { designName } from './FormationsPanel';
 import { LAND_RULES } from './useGame';
@@ -105,9 +105,12 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                   base: land.rules.supply.baseCapacity,
                   per: land.rules.supply.capacityPerInfrastructure,
                   infrastructure: supply.infrastructure,
+                  port: supplyPortCapacity(state, land, unit.owner, supply.state) > 0 ? t('army.supplyPort', { n: land.rules.supply.portCapacity ?? 0 }) : '',
                   foreign: supply.foreign ? t('army.supplyForeign', { share: land.rules.supply.foreignGroundMilli / 10 }) : '',
                   link:
-                    supply.link === 'sea'
+                    supply.beachhead
+                      ? t('army.supplyLink.beachhead', { share: Math.floor(supply.linkMilli / 10) })
+                      : supply.link === 'sea'
                       ? t('army.supplyLink.sea', { home: portName(supply.homePort), far: supply.farPort ? portName(supply.farPort) : t('army.supplyBeach'), zones: supply.route.length, convoys: supply.convoys, owned: state.countries[unit.owner]?.convoys ?? 0, share: Math.floor(supply.linkMilli / 10) })
                       : supply.pocket
                         ? t('army.supplyLink.pocket', { share: Math.floor(supply.linkMilli / 10) })
@@ -119,6 +122,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                   percent: Math.floor(supply.supplyMilli / 10),
                   low: land.rules.supply.lowSupplyMilli / 10,
                   attrition: land.rules.supply.attritionDailyMilli / 10,
+                  floor: Math.floor((land.rules.supply.attritionFloorMilli ?? 0) / 10),
                   reinforce: land.rules.supply.reinforceDailyMilli / 10,
                 })}
               >
@@ -238,6 +242,7 @@ function Side({ label, side, state, cap }: { label: string; side: BattleSide; st
       {side.antiAirMilli > 0 && <span className="muted">{t('battle.antiAir', { n: Math.floor(side.antiAirMilli / 10) })}</span>}
       {side.lowAirMilli > 0 && <span className="bad" data-testid="battle-low-air" title={t('battle.lowAirWhy', { share: Math.floor(side.air.shareMilli / 10), low: Math.floor((LAND_RULES.combat.lowAirShareBelowMilli ?? 0) / 10), most: Math.floor((LAND_RULES.combat.lowAirPowerLossMilli ?? 0) / 10) })}>{t('battle.lowAir', { n: Math.floor(side.lowAirMilli / 10) })}</span>}
       {side.armourMilli > 0 && <span className="muted" data-testid="battle-armour" title={t('battle.armourWhy', { hard: Math.floor(side.hardnessMilli / 10), pierce: Math.floor(side.piercingMilli / 10) })}>{t('battle.armour', { n: Math.floor(side.armourMilli / 10) })}</span>}
+      {side.fortuneMilli !== 0 && <span className={side.fortuneMilli > 0 ? 'good' : 'bad'} data-testid="battle-fortune" title={t('battle.fortuneWhy', { hours: LAND_RULES.combat.fortune?.hours ?? 0, most: Math.floor((LAND_RULES.combat.fortune?.milli ?? 0) / 10) })}>{t(side.fortuneMilli > 0 ? 'battle.fortuneGood' : 'battle.fortuneBad', { n: Math.round(Math.abs(side.fortuneMilli) / 10) })}</span>}
       {side.orgLossMilli > 0 && <span className="muted">{t('battle.loss', { n: side.orgLossMilli / 10 })}</span>}
     </p>
   );

@@ -40,6 +40,10 @@ export interface AirRules {
   deployDays?: number;
   combat: {
     planesLostPer1000Attack: number;
+    /** Anti-air against wings over a land battle: chances in 10,000 a day, per level of guns, that each aircraft is shot down. When set it replaces antiAirPlanesPerLevel. */
+    antiAirLossPer10000?: number;
+    /** The most a side loses in one day of an air battle, in thousandths of its aircraft there (at least 1). Absent: no ceiling. */
+    maxDailyLossMilli?: number;
     /** Accidents: each aircraft out on a mission is lost on a given day with this chance, in ten-thousandths. Absent: none. */
     accidentsPer10000?: number;
     /** Men a country loses for every aircraft it loses, from its manpower: the pilot and crew. Absent: none. */
@@ -61,6 +65,8 @@ export interface AirRules {
     interceptAttackMilli: number;
     /** Raiding aircraft each level of a state's anti-air shoots down a day, per raiding wing. */
     antiAirPlanesPerLevel: number;
+    /** Chances in 10,000 a day, per level of guns, that each raiding aircraft is shot down. When set it replaces antiAirPlanesPerLevel. */
+    antiAirLossPer10000?: number;
     /** Bomb damage each level of anti-air spoils, in thousandths, up to maxAntiAirCutMilli. */
     antiAirCutPerLevelMilli: number;
     maxAntiAirCutMilli: number;
@@ -315,7 +321,9 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
       const owner = state.states[target]?.owner ?? '';
       const radar = (state.states[target]?.radar ?? 0) * (rules.combat.radarAttackPerLevelMilli ?? 0);
       if (radar > 0 && enemies.includes(owner)) theirs.airAttack += Math.floor((presence(rules, wings, [owner], state, raid).airAttack * radar) / MILLI);
-      const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000)));
+      // Only so many aircraft meet the enemy in a day: a side never loses more than a share of what it has up.
+      const ceiling = rules.combat.maxDailyLossMilli ? Math.ceil((mine.planes * rules.combat.maxDailyLossMilli) / MILLI) : mine.planes;
+      const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.min(ceiling, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000))));
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }
     if (sides.some((s) => s.losses > 0)) battles.push(raid ? { state: target, raid, sides } : { state: target, sides });
@@ -425,6 +433,10 @@ export function currentStrikes(state: GameState, land: LandData, byTarget: Map<S
         }
         const region = state.states[target];
         if (kind === 'portStrike' && region && victims.includes(state.occupation[target]?.occupier ?? region.owner)) antiAir += (region.antiAir ?? 0) * strike.antiAirPerStateLevel;
+        // A naval base has guns, nets and smoke of its own: each level of the bases the struck fleets lie at counts as anti-air.
+        if (kind === 'portStrike' && strike.antiAirPerBaseLevel) {
+          for (const base of [...new Set(hit.map((id) => state.fleets[id]!.base))]) antiAir += (state.navalBases[base] ?? 0) * strike.antiAirPerBaseLevel;
+        }
         const shareMilli = theirs === 0 ? MILLI : Math.floor((mine * MILLI) / (mine + theirs));
         const spoilMilli = Math.min(strike.maxSpoilMilli, antiAir * strike.spoilPerAntiAirMilli);
         let hits = Math.floor((Math.floor((points * shareMilli) / MILLI) * strike.hitMilli) / MILLI);
@@ -461,6 +473,17 @@ function dailyStrikes(state: GameState, land: LandData, byTarget: Map<StateId, W
   }
 }
 
+/**
+ * Aircraft of one wing that a state's guns bring down in a day: with `per10000` each aircraft runs
+ * that many chances in 10,000 per level of guns (the odd part settled by the dice), otherwise a
+ * flat `flat` aircraft per level.
+ */
+function gunLosses(state: GameState, wing: WingState, level: number, per10000: number | undefined, flat: number): number {
+  if (per10000 === undefined) return level * flat;
+  const odds = wing.planes * level * per10000;
+  return Math.floor(odds / 10000) + (randomInt(state, 10000) < odds % 10000 ? 1 : 0);
+}
+
 /** The nearest airfield a country still holds, by state ID order, or '' when it has none. */
 function fallbackBase(state: GameState, country: CountryId): StateId {
   for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country && !enemyHeld(state, id)) return id;
@@ -473,15 +496,15 @@ function fallbackBase(state: GameState, country: CountryId): StateId {
  * `antiAirPlanesPerLevel` aircraft a day from every such wing. Raids on industry are not touched here.
  */
 function dailyAntiAir(state: GameState, rules: AirRules, byTarget: Map<StateId, WingState[]>, lose: (wing: WingState, n: number) => number): void {
-  const per = rules.combat.antiAirPlanesPerLevel ?? 0;
-  if (per <= 0) return;
+  const per = rules.combat.antiAirPlanesPerLevel ?? 0, odds = rules.combat.antiAirLossPer10000;
+  if (per <= 0 && !odds) return;
   for (const target of [...byTarget.keys()].sort()) {
     const region = state.states[target];
     const level = region?.antiAir ?? 0;
     if (!region || level <= 0) continue;
     const holder = state.occupation[target]?.occupier ?? region.owner;
     for (const wing of byTarget.get(target)!) {
-      if ((wing.mission === 'superiority' || wing.mission === 'support') && wing.planes > 0 && atWarWith(state, holder, wing.owner)) lose(wing, level * per);
+      if ((wing.mission === 'superiority' || wing.mission === 'support') && wing.planes > 0 && atWarWith(state, holder, wing.owner)) lose(wing, gunLosses(state, wing, level, odds, per));
     }
   }
 }
@@ -554,7 +577,7 @@ export function dailyAir(state: GameState, land: LandData): void {
     dailyStrikes(state, land, byTarget);
   }
   // After the strikes, anti-air guns also fire at every raider over a state (bombing, port and naval strikes).
-  if (byTarget && rules.raids && rules.raids.antiAirPlanesPerLevel > 0) {
+  if (byTarget && rules.raids && (rules.raids.antiAirPlanesPerLevel > 0 || rules.raids.antiAirLossPer10000)) {
     for (const target of [...byTarget.keys()].sort()) {
       const region = state.states[target];
       const level = region?.antiAir ?? 0;
@@ -562,7 +585,7 @@ export function dailyAir(state: GameState, land: LandData): void {
       const holder = state.occupation[target]?.occupier ?? region.owner;
       for (const wing of byTarget.get(target)!) {
         if (!isRaid(wing.mission) || !atWarWith(state, wing.owner, holder)) continue;
-        lose(wing, level * rules.raids.antiAirPlanesPerLevel);
+        lose(wing, gunLosses(state, wing, level, rules.raids.antiAirLossPer10000, rules.raids.antiAirPlanesPerLevel));
       }
     }
   }

@@ -68,14 +68,25 @@ export interface TrainingRules {
     /** Divisions it keeps in training at war and at peace. */
     queueAtWar: number;
     queueAtPeace: number;
+    /** Divisions it keeps in training at peace once its posture is prepare (it sees war coming). Absent: queueAtPeace. */
+    queueAtPrepare?: number;
     /** At peace its army stops at this many divisions per factory (Workshops and Arsenals), in thousandths. */
     peaceFormationsPerFactoryMilli: number;
     /** At peace it leaves this share of its recruitable men uncalled, in thousandths. */
     peaceManpowerReserveMilli: number;
+    /** The same share by the country's posture, where it differs: a country preparing for war calls up more of its men. */
+    peaceReserveByPostureMilli?: Record<string, number>;
     /** Alarm at which a government of each ideology starts to arm at peace (`default` for the rest). */
     peaceMinAlarmMilli: Record<string, number>;
     /** At war it sends a trained division out with this share of its equipment, in thousandths. */
     deployEarlyMilli: number;
+    /**
+     * Designs it raises ahead of infantry whenever the store holds everything one needs (tanks
+     * and lorries above all), in this order, at most `mobilePerMonth` of each a month. Absent:
+     * it only ever trains infantry and its tanks rust in store.
+     */
+    mobileDesigns?: string[];
+    mobilePerMonth?: number;
   };
 }
 

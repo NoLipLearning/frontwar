@@ -97,7 +97,8 @@ describe('strategic bombing against the defence', () => {
     guns.session.advance(24);
     const bombers = Object.values(guns.state.wings).find((w) => w.type === 'bomber')!;
     // Refilled from the store only when there is one; here there is none.
-    expect(bombers.planes).toBe(300 - 5 * AIR.raids!.antiAirPlanesPerLevel);
+    // 300 bombers over level 5 guns at 15 chances in 10,000 per level: 2 shot down and a one in four chance of a third.
+    expect(300 - bombers.planes === 2 || 300 - bombers.planes === 3).toBe(true);
   });
 
   it('the computer sends its fighters to intercept raids on its industry', () => {
@@ -133,7 +134,7 @@ const start = () => createInitialState({ seed: 3, countries: scenario.countries,
 
 describe('strikes on ships', () => {
   /** Japan at war with the United States; a Japanese wing of 300 close-support aircraft over a US fleet. */
-  const strike = (kind: 'portStrike' | 'navalStrike') => {
+  const strike = (kind: 'portStrike' | 'navalStrike', planes = 300) => {
     const state = start();
     openWar(state, 'JPN', 'USA');
     const fleet = Object.values(state.fleets).filter((f) => f.owner === 'USA').sort((a, b) => (a.id < b.id ? -1 : 1))[0]!;
@@ -145,24 +146,26 @@ describe('strikes on ships', () => {
     const base = Object.keys(state.states).sort().find((s) => state.states[s]!.owner === 'JPN')!;
     state.nextWingId += 1;
     const id = `W${String(state.nextWingId).padStart(6, '0')}`;
-    state.wings[id] = { id, owner: 'JPN', type: 'close_support', planes: 300, size: 300, base, mission: kind, target };
+    state.wings[id] = { id, owner: 'JPN', type: 'close_support', planes, size: planes, base, mission: kind, target };
     state.airfields[base] = Math.max(state.airfields[base] ?? 0, 5);
     return { state, fleet, id, session: new GameSession(state, RULES, realLand) };
   };
 
   it('a port strike sinks the big ships first and costs aircraft to the guns', () => {
-    const { state, fleet, id, session } = strike('portStrike');
+    // Nine wings: a fleet in a dockyard mends faster than three wings can hurt it.
+    const { state, fleet, id, session } = strike('portStrike', 900);
     const s = currentStrikes(state, realLand)[0]!;
     expect(s.kind).toBe('portStrike');
     expect(s.hits).toBeGreaterThan(0);
     expect(s.antiAir).toBeGreaterThan(0);
     const battleships = fleet.ships.battleship ?? 0;
     const destroyers = fleet.ships.destroyer ?? 0;
-    session.advance(24 * 3);
+    // A week of mass raids sinks battleships and has not yet reached the destroyers.
+    session.advance(24 * 7);
     const after = state.fleets[fleet.id];
     expect(after?.ships.battleship ?? 0).toBeLessThan(battleships);
     expect(after?.ships.destroyer ?? 0).toBe(destroyers);
-    expect(state.wings[id]!.planes).toBeLessThan(300);
+    expect(state.wings[id]!.planes).toBeLessThan(900);
   });
 
   it('a naval strike hits a fleet at sea off the target coast, screens first', () => {

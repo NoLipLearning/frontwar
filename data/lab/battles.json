@@ -39,6 +39,27 @@
    }
   },
   {
+   "id": "even-match",
+   "name": "An even match: two worn infantry formations (85% strength) attack one fresh one",
+   "terrain": "plains",
+   "attacker": {
+    "country": "DEU",
+    "formations": {
+     "infantry": 2
+    },
+    "strengthPercent": 85
+   },
+   "defender": {
+    "country": "FRA",
+    "formations": {
+     "infantry": 1
+    }
+   },
+   "expect": {
+    "contested": true
+   }
+  },
+  {
    "id": "inf-3v1-plains",
    "name": "Three infantry formations attack one on open ground",
    "terrain": "plains",

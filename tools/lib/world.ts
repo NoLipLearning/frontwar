@@ -1,7 +1,7 @@
 // What every test tool needs: the 1936 scenario, the map with all its rule books, country names,
 // a computer-only game, and reading options off the command line.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../../src/game/setup';
 import { GameSession, loadGame, sortedIds, type LandData, type WorldMap } from '../../src/sim';
 
@@ -61,8 +61,9 @@ export class Args {
 }
 
 export function writeReport(out: string, file: string, text: string): string {
-  mkdirSync(join(ROOT, out), { recursive: true });
+  // `out` may be a folder in the project or a full path elsewhere.
+  mkdirSync(resolve(ROOT, out), { recursive: true });
   const path = join(out, file);
-  writeFileSync(join(ROOT, path), text);
+  writeFileSync(resolve(ROOT, path), text);
   return path;
 }

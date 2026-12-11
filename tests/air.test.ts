@@ -9,6 +9,7 @@ import {
   GameSession, STATE_VERSION, afterBombing, airSupport, arsenalTotals, currentBombing, workshopTotals, buildLandData, createInitialState, currentAirBattles, currentBattles, dailyAir, loadGame, planAirOrders, planMissileOrders, missileSite, saveGame, withinKm, wingsByTarget,
   type AirRules, type EconomyRules, type LandRules, type TerrainRules, type WorldMap,
 } from '../src/sim';
+import type { Habits } from '../src/sim/strategy';
 
 // Accidents are left out of the exact sums below; they have a test of their own.
 const AIR_WITH_ACCIDENTS = airJson as unknown as AirRules;
@@ -108,9 +109,9 @@ describe('air combat', () => {
     session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
     expect(currentAirBattles(state, AIR)).toHaveLength(1);
     session.advance(24);
-    // 50 fighters are 500 attack: 2 aircraft a day at 5 a thousand. 100 fighters are 1,000 attack: 5 a day.
-    expect(state.wings[a]!.planes).toBe(98);
-    expect(state.wings[b]!.planes).toBe(45);
+    // 50 fighters are 500 attack: under 1 aircraft a day at 1 a thousand, so the least, 1. 100 fighters are 1,000 attack: 1 a day.
+    expect(state.wings[a]!.planes).toBe(99);
+    expect(state.wings[b]!.planes).toBe(49);
   });
 
   it('refills a wing from stockpiled aircraft', () => {
@@ -204,8 +205,8 @@ describe('air losses', () => {
     return g;
   };
 
-  it('lose 5 aircraft for every 1,000 points of enemy attack, and each lost aircraft costs 2 men', () => {
-    expect(AIR.combat.planesLostPer1000Attack).toBe(5);
+  it('lose 1 aircraft for every 1,000 points of enemy attack, and each lost aircraft costs 2 men', () => {
+    expect(AIR.combat.planesLostPer1000Attack).toBe(1);
     const { session, state } = war([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }]);
     const [a, b] = Object.keys(state.wings).sort() as [string, string];
     session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
@@ -213,11 +214,26 @@ describe('air losses', () => {
     state.countries.AAA!.manpower = 1000;
     state.countries.BBB!.manpower = 1000;
     session.advance(24);
-    // 1,000 points of attack each: 5 aircraft lost on each side, 10 men.
-    expect(state.wings[a]!.planes).toBe(95);
-    expect(state.wings[b]!.planes).toBe(95);
-    expect(state.countries.AAA!.manpower).toBe(990);
-    expect(state.countries.BBB!.manpower).toBe(990);
+    // 1,000 points of attack each: 1 aircraft lost on each side, 2 men.
+    expect(state.wings[a]!.planes).toBe(99);
+    expect(state.wings[b]!.planes).toBe(99);
+    expect(state.countries.AAA!.manpower).toBe(998);
+    expect(state.countries.BBB!.manpower).toBe(998);
+  });
+
+  it('never lose more than 2% of the aircraft in the battle in a day, however badly outnumbered', () => {
+    expect(AIR.combat.maxDailyLossMilli).toBe(20);
+    const { session, state } = war([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }, { owner: 'BBB', type: 'fighter', planes: 100, base: 'B-1' }]);
+    const [a, b] = Object.keys(state.wings).sort() as [string, string];
+    // Ten times the fighters: 10,000 points of attack would be 10 aircraft a day without the ceiling.
+    state.wings[a]!.planes = 1000;
+    state.wings[a]!.size = 1000;
+    session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
+    session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
+    expect(currentAirBattles(state, AIR)[0]!.sides.find((s) => s.country === 'BBB')!.losses).toBe(2);
+    session.advance(24);
+    expect(state.wings[b]!.planes).toBe(98);
+    expect(state.wings[a]!.planes).toBe(999);
   });
 
   it('never take a country below no men', () => {
@@ -225,14 +241,14 @@ describe('air losses', () => {
     const [a, b] = Object.keys(state.wings).sort() as [string, string];
     session.issue({ type: 'wing.mission', country: 'AAA', wing: a, mission: 'superiority', target: 'B-1' });
     session.issue({ type: 'wing.mission', country: 'BBB', wing: b, mission: 'superiority', target: 'B-1' });
-    state.countries.AAA!.manpower = 3;
+    state.countries.AAA!.manpower = 1;
     session.advance(24);
     expect(state.countries.AAA!.manpower).toBe(0);
   });
 });
 
 describe('anti-air', () => {
-  it('shoots down one aircraft a day per level from each enemy wing flying support or superiority over the state', () => {
+  it('shoots down a share of each enemy wing flying support or superiority over the state, by the level of the guns', () => {
     const { session, state } = setup([
       { owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' },
       { owner: 'AAA', type: 'close_support', planes: 100, base: 'A-1' },
@@ -242,19 +258,22 @@ describe('anti-air', () => {
     session.issue({ type: 'wing.mission', country: 'AAA', wing: f, mission: 'superiority', target: 'B-1' });
     session.issue({ type: 'wing.mission', country: 'AAA', wing: c, mission: 'support', target: 'B-1' });
     session.issue({ type: 'wing.mission', country: 'AAA', wing: bomber, mission: 'bombing', target: 'B-1' });
-    state.states['B-1']!.antiAir = 3;
+    // Level 10 guns and 100 aircraft a wing: 10 chances in 10,000 each per level is exactly 1 aircraft a day.
+    expect(AIR.combat.antiAirLossPer10000).toBe(10);
+    state.states['B-1']!.antiAir = 10;
     session.advance(24);
     // Not at war: the guns stay quiet.
     expect(state.wings[f]!.planes).toBe(100);
     session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
     state.countries.AAA!.manpower = 100;
     session.advance(24);
-    expect(state.wings[f]!.planes).toBe(97);
-    expect(state.wings[c]!.planes).toBe(97);
-    // Raids on industry meet the guns through the raid rule (one aircraft per level a day here).
-    expect(state.wings[bomber]!.planes).toBe(97);
-    // Nine aircraft lost, 2 men each.
-    expect(state.countries.AAA!.manpower).toBe(82);
+    expect(state.wings[f]!.planes).toBe(99);
+    expect(state.wings[c]!.planes).toBe(99);
+    // Raids on industry meet the guns through the raid rule: 15 chances in 10,000 per level, so 1 aircraft and an even chance of a second.
+    const bombersLost = 100 - state.wings[bomber]!.planes;
+    expect(bombersLost === 1 || bombersLost === 2).toBe(true);
+    // 2 men for each aircraft lost.
+    expect(state.countries.AAA!.manpower).toBe(100 - 2 * (2 + bombersLost));
   });
 
   it('does not touch the guns\' own side, or a state with no anti-air', () => {
@@ -302,6 +321,32 @@ describe('forming new wings', () => {
     // B-2 is level 1 (room for 200) and holds two wings already.
     expect(session.issue({ type: 'wing.form', country: 'BBB', plane: 'fighter', base: 'B-2' }).ok).toBe(false);
     expect(session.issue({ type: 'wing.form', country: 'BBB', plane: 'fighter', base: 'B-1' }).ok).toBe(true);
+  });
+
+  it('a worn-down wing is rested by the computer until replacements bring it back up', () => {
+    const { state, land, session } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }], [{ owner: 'AAA', formation: 'infantry', province: 1 }, { owner: 'BBB', formation: 'infantry', province: 2 }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    const wing = Object.values(state.wings)[0]!;
+    const habits = { restWingBelowMilli: 400, flyWingAboveMilli: 700 } as Habits;
+    const order = () => planAirOrders(state, land, 'AAA', habits).find((c) => c.type === 'wing.mission');
+    expect(order()).toMatchObject({ mission: 'superiority' });
+    wing.mission = 'superiority';
+    wing.target = (order() as { target?: string } | undefined)?.target ?? wing.target;
+    // Down to 39 aircraft of 100: it is pulled out to rest.
+    wing.planes = 39;
+    expect(order()).toMatchObject({ mission: 'rest' });
+    wing.mission = 'rest';
+    wing.target = '';
+    // At 60 with aircraft coming from the store it waits; with none to wait for it flies again.
+    wing.planes = 60;
+    state.countries.AAA!.stockpile.fighter = 50;
+    expect(order()).toBeUndefined();
+    state.countries.AAA!.stockpile.fighter = 0;
+    expect(order()).toMatchObject({ mission: 'superiority' });
+    // Back at 70 it flies whatever is in store.
+    wing.planes = 70;
+    state.countries.AAA!.stockpile.fighter = 50;
+    expect(order()).toMatchObject({ mission: 'superiority' });
   });
 
   it('is done by the computer once a wing\'s worth of aircraft is in store', () => {

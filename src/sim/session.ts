@@ -271,7 +271,7 @@ export class GameSession {
             for (const command of planFleetOrders(this.state, this.land, country, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
             end('computer: planFleetOrders');
             begin('computer: planAirOrders');
-            for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planAirOrders(this.state, this.land, country, book ? strategyOf(book, country).habits : undefined)) this.record(command, this.aiSeq++);
             end('computer: planAirOrders');
           }
         }
@@ -383,7 +383,7 @@ export class GameSession {
           for (const command of planFleetOrders(this.state, this.land, country, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
           end('computer: planFleetOrders');
           begin('computer: planAirOrders');
-          for (const command of planAirOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+          for (const command of planAirOrders(this.state, this.land, country, book ? strategyOf(book, country).habits : undefined)) this.record(command, this.aiSeq++);
           end('computer: planAirOrders');
           begin('computer: planIntelOrders');
           if (this.land.intel) for (const command of planIntelOrders(this.state, country)) this.record(command, this.aiSeq++);

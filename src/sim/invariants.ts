@@ -185,6 +185,10 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   // The game's own bookkeeping: the clock, the dice, and lists that other rules trust to be in order.
   if (!whole(state.hour) || state.hour < 0) alarm('bad-clock', `the game hour is ${state.hour}`);
   if (!whole(state.rngState) || state.rngState < 0 || state.rngState > 0xffffffff) alarm('bad-dice', `the state of the dice is ${state.rngState}`);
+  for (const p in state.fortunes ?? {}) {
+    const f = state.fortunes![p]!;
+    if (!Array.isArray(f) || f.length !== 3 || !f.every(whole) || Math.abs(f[1]) > MILLI || Math.abs(f[2]) > MILLI) { alarm('bad-dice', `the fortunes of the battle for province ${p} are ${JSON.stringify(f)}`); break; }
+  }
   for (let i = 1; i < state.marching.length; i++) if (state.marching[i - 1]! >= state.marching[i]!) { alarm('out-of-order', `the list of marching formations is out of order at ${state.marching[i]}`); break; }
   const armyOf: Record<string, string> = {};
   for (const id in state.armies) {

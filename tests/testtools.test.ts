@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULES } from '../src/game/setup';
-import { checkInvariants, saveGame } from '../src/sim';
+import { checkInvariants, currentBattles, saveGame, stepHour } from '../src/sim';
 import { parseSide, vary } from '../tools/battle';
 import { fightMany, fightOnce, findGround, setUpBattle, type LabResult, type LabScenario } from '../tools/lib/battle-lab';
 import { senseChecks, type LabBook } from '../tools/lib/battle-report';
@@ -29,6 +29,39 @@ describe('battle lab', () => {
       expect(defenders.length).toBeGreaterThan(0);
     }
     for (const s of book.battles) for (const other of [s.harderThan, s.easierThan]) if (other) expect(ids.has(other), `${s.id} is compared with unknown battle ${other}`).toBe(true);
+  });
+
+  it('the side that loses a battle takes the heavier losses, and both sides draw their fortunes', () => {
+    const s = battle('inf-3v1-plains');
+    const ground = findGround(world, s);
+    for (const seed of [1, 2, 3]) {
+      const run = fightOnce(world, s, ground, seed);
+      expect(run.winner).toBe('attacker');
+      expect(run.defenderLoss).toBeGreaterThan(run.attackerLoss * 3);
+    }
+    const { state } = setUpBattle(world, s, ground, 5);
+    let seen: [number, number, number] | undefined;
+    for (let h = 0; h < 24 * 20 && !seen; h++) {
+      stepHour(state, [], RULES, world.land);
+      seen = state.fortunes?.[ground.target];
+    }
+    const most = world.land.rules.combat.fortune!.milli;
+    expect(seen).toBeDefined();
+    expect(Math.abs(seen![1])).toBeLessThanOrEqual(most);
+    expect(Math.abs(seen![2])).toBeLessThanOrEqual(most);
+    expect(seen![0]).toBe(state.hour - 1 + world.land.rules.combat.fortune!.hours);
+    expect(currentBattles(state, world.land).find((b) => b.province === ground.target)?.attackers.fortuneMilli).toBe(seen![1]);
+    // When the fighting is over the fortunes are forgotten.
+    for (let h = 0; h < 24 * 40; h++) stepHour(state, [], RULES, world.land);
+    expect(state.fortunes).toBeUndefined();
+    expect(checkInvariants(state, RULES, world.land)).toEqual([]);
+  });
+
+  it('an even match can go either way', () => {
+    const s = battle('even-match');
+    const result = fightMany(world, s, 40);
+    expect(result.winShare).toBeGreaterThan(0.1);
+    expect(result.winShare).toBeLessThan(0.9);
   });
 
   it('fights the same battle the same way from the same seed, and differently from another', () => {
