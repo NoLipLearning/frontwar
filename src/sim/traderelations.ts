@@ -187,7 +187,7 @@ export function liftEmbargo(state: GameState, by: CountryId, target: CountryId):
  * The computer's trade diplomacy, once a month:
  * - Licences for equipment its strategy wants and it cannot make, from the best-liked country that can.
  * - Embargoes from history once their date comes, and on any country at war with one of its friends
- *   while it is not at war itself (lifted when that war ends).
+ *   (lifted when that war ends).
  */
 export function planTradeRelationsOrders(state: GameState, rules: EconomyRules, country: CountryId, today: string): Command[] {
   const relations = rules.trade?.relations;
@@ -213,16 +213,14 @@ export function planTradeRelationsOrders(state: GameState, rules: EconomyRules, 
   // Embargoes: history first, then the friends' wars.
   const wanted = new Set<CountryId>();
   for (const h of relations.historical ?? []) if (h.country === country && today >= h.from && state.countries[h.target]) wanted.add(h.target);
-  const atWar = state.wars.some((w) => w.split('|').includes(country));
-  if (!atWar) {
-    for (const war of state.wars) {
-      const [a, b] = war.split('|') as [string, string];
-      if (a === country || b === country) continue;
-      // A friend's enemy: the side that is not the friend, when only one side is a friend.
-      const fa = areAllied(state, country, a), fb = areAllied(state, country, b);
-      if (fa && !fb) wanted.add(b);
-      if (fb && !fa) wanted.add(a);
-    }
+  // Kept through the country's own wars too, so joining a war does not lift and re-impose them.
+  for (const war of state.wars) {
+    const [a, b] = war.split('|') as [string, string];
+    if (a === country || b === country) continue;
+    // A friend's enemy: the side that is not the friend, when only one side is a friend.
+    const fa = areAllied(state, country, a), fb = areAllied(state, country, b);
+    if (fa && !fb) wanted.add(b);
+    if (fb && !fa) wanted.add(a);
   }
   for (const target of [...wanted].sort()) if (!hasEmbargo(state, country, target)) commands.push({ type: 'trade.embargo', country, target, on: true });
   for (const key of state.diplomacy.embargoes ?? []) {
