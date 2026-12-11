@@ -19,6 +19,8 @@
   },
   "battle": {
     "dailyHitsMilli": 150,
+    "luckMilli": 200,
+    "luckNote": "Each day of a sea battle, each side's hits are moved up or down at random by up to luckMilli (20%): fog, smoke and the fall of shot. The battle panel shows the hits before luck.",
     "targetOrder": ["destroyer", "light_cruiser", "heavy_cruiser", "battleship", "carrier", "submarine"]
   },
   "baseLevels": { "dockyard": 3, "naval_base": 2, "fleet_anchorage": 1 }

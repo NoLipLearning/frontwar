@@ -26,7 +26,8 @@ import {
 const research = JSON.parse(readFileSync('data/rules/research.json', 'utf8')) as ResearchRules;
 const economy = JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules;
 const navy = JSON.parse(readFileSync('data/rules/navy.json', 'utf8')) as NavyRules;
-const rules: EconomyRules = { ...economy, research };
+// Without peacetime slowdowns, so the arithmetic below is the plain one.
+const rules: EconomyRules = { ...economy, research, peaceSlowdown: {} };
 
 /** Germany with 40 factories (4 slots) and Luxembourg with 1 (2 slots). */
 const newState = (): GameState => {
