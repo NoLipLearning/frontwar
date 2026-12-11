@@ -1,23 +1,23 @@
 {
- "note": "Japan: carriers and naval air power, an army tied down in China. Rivals China first, the Soviet Union, then America and Britain. The neutrality treaty with Moscow of April 1941.",
+ "note": "Japan: carriers and naval air power, an army tied down in China. Rivals China first, the Soviet Union, then America and Britain. The neutrality treaty with Moscow of April 1941. Tuned by the test league (2026-12): Japan fielded only about 19 formations through 1938 and lost Korea and Manchuria to China, so its Arsenals lean to the army (historically about 24 divisions in China by the end of 1937) and it builds up from 1936.",
  "production": {
   "peace": {
-   "infantry_kit": 45,
-   "artillery": 12,
-   "support_kit": 8,
-   "light_tank": 5,
-   "fighter": 15,
-   "bomber": 10,
-   "close_support": 5
-  },
-  "war": {
-   "infantry_kit": 48,
-   "artillery": 12,
+   "infantry_kit": 55,
+   "artillery": 15,
    "support_kit": 8,
    "light_tank": 4,
-   "fighter": 15,
-   "bomber": 8,
-   "close_support": 5
+   "fighter": 10,
+   "bomber": 4,
+   "close_support": 4
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 15,
+   "support_kit": 8,
+   "light_tank": 4,
+   "fighter": 9,
+   "bomber": 4,
+   "close_support": 4
   }
  },
  "ships": {
@@ -29,12 +29,12 @@
  },
  "minConvoys": 60,
  "arsenalShareMilli": {
-  "build": 400,
-  "prepare": 650,
-  "war": 800,
-  "defend": 850
+  "build": 600,
+  "prepare": 750,
+  "war": 850,
+  "defend": 900
  },
- "prepareAtAlarmMilli": 300,
+ "prepareAtAlarmMilli": 200,
  "attitudes": {
   "CHN": -60,
   "SUN": -50,
