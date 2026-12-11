@@ -3,7 +3,7 @@ import type { LandData } from './land';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus } from './research';
 import { randomInt } from './rng';
-import { carrierAirMilli, damageFleet, fleetAntiAir, fleetSize, type FleetId } from './navy';
+import { carrierAirMilli, damageFleet, fleetAntiAir, fleetSize, seaWeatherMilli, weathered, type FleetId } from './navy';
 
 export type WingId = string;
 export type PlaneId = string;
@@ -40,6 +40,13 @@ export interface AirRules {
   planes: Record<PlaneId, PlaneRule>;
   /** Days a newly formed wing takes to deploy before it can fly a mission. Absent: it is ready at once. */
   deployDays?: number;
+  /** Rebasing a wing to another airfield: it can fly no mission until it has landed. Absent: it moves at once. */
+  rebase?: {
+    /** Hours of turnaround (servicing, ground crews, packing) however short the flight. */
+    baseHours: number;
+    /** Kilometres a wing ferries in a day (24 hours); the flight adds distance * 24 / kmPerDay hours. */
+    kmPerDay: number;
+  };
   combat: {
     planesLostPer1000Attack: number;
     /** Anti-air against wings over a land battle: chances in 10,000 a day, per level of guns, that each aircraft is shot down. When set it replaces antiAirPlanesPerLevel. */
@@ -65,6 +72,8 @@ export interface AirRules {
   raids?: {
     /** Extra air attack interceptors have against raiders, in thousandths. */
     interceptAttackMilli: number;
+    /** Extra air attack interceptors have against raiders for each level of radar in the state they defend (it gives them warning), in thousandths. Absent: none. */
+    radarInterceptPerLevelMilli?: number;
     /** Raiding aircraft each level of a state's anti-air shoots down a day, per raiding wing. */
     antiAirPlanesPerLevel: number;
     /** Chances in 10,000 a day, per level of guns, that each raiding aircraft is shot down. When set it replaces antiAirPlanesPerLevel. */
@@ -180,6 +189,8 @@ export interface WingState {
   target: StateId;
   /** The hour a newly formed wing finishes deploying; until then it can only rest. Absent once it has. */
   readyHour?: number;
+  /** True while `readyHour` is a ferry flight to a new base (command wing.rebase) and not deployment. Cleared with `readyHour`. */
+  ferrying?: boolean;
   /** Experience from flying missions at war, in thousandths. Absent: none. */
   experienceMilli?: number;
   /** Aces in the wing, each adding to its air attack. Absent: none. */
@@ -208,21 +219,40 @@ const COS_MILLI = [
 /** Kilometres in a hundredth of a degree of latitude, in thousandths. */
 const KM_MILLI_PER_CENTIDEGREE = 1112;
 
-/**
- * Whether two states lie within `km` of each other, centre to centre. Whole numbers only:
- * the east-west gap is shortened by the cosine of the latitude halfway between, and squares are compared.
- */
-export function withinKm(land: LandData, a: StateId, b: StateId, km: number): boolean {
+/** Squared distance in km between two states' centres, or undefined when either is unknown. Whole numbers only: the east-west gap is shortened by the cosine of the latitude halfway between. */
+function kmSquaredBetween(land: LandData, a: StateId, b: StateId): number | undefined {
   const i = land.stateIndex[a], j = land.stateIndex[b];
-  if (i === undefined || j === undefined) return false;
-  if (i === j) return true;
+  if (i === undefined || j === undefined) return undefined;
+  if (i === j) return 0;
   const latA = land.stateLat[i]!, latB = land.stateLat[j]!;
   const north = Math.floor((Math.abs(latA - latB) * KM_MILLI_PER_CENTIDEGREE) / MILLI);
   let gap = Math.abs(land.stateLon[i]! - land.stateLon[j]!);
   if (gap > 18000) gap = 36000 - gap;
   const mid = Math.min(90, Math.floor(Math.abs(latA + latB) / 200));
   const east = Math.floor((Math.floor((gap * KM_MILLI_PER_CENTIDEGREE) / MILLI) * COS_MILLI[mid]!) / MILLI);
-  return north * north + east * east <= km * km;
+  return north * north + east * east;
+}
+
+/** Whether two states lie within `km` of each other, centre to centre (squares are compared). */
+export function withinKm(land: LandData, a: StateId, b: StateId, km: number): boolean {
+  const sq = kmSquaredBetween(land, a, b);
+  return sq !== undefined && sq <= km * km;
+}
+
+/** Whole kilometres between two states' centres (rounded down), or 0 when either is unknown. Integer square root, no maths library. */
+export function kmBetween(land: LandData, a: StateId, b: StateId): number {
+  const sq = kmSquaredBetween(land, a, b);
+  if (!sq) return 0;
+  let x = sq, y = Math.floor((x + 1) / 2);
+  while (y < x) { x = y; y = Math.floor((x + Math.floor(sq / x)) / 2); }
+  return x;
+}
+
+/** Hours a wing takes to ferry from one base to another: a fixed turnaround plus the flight. 0 when the rules have no `rebase` block. */
+export function rebaseHours(land: LandData, rules: AirRules, from: StateId, to: StateId): number {
+  const r = rules.rebase;
+  if (!r) return 0;
+  return r.baseHours + Math.ceil((kmBetween(land, from, to) * 24) / r.kmPerDay);
 }
 
 /** Whole days until a wing finishes deploying, or 0 when it is ready. */
@@ -307,9 +337,16 @@ export function wingsByTarget(state: GameState): Map<StateId, WingState[]> {
   return map;
 }
 
+/** Extra air attack, in thousandths, that radar in a state gives the interceptors defending it against raids. */
+export function radarInterceptMilli(state: GameState, rules: AirRules, target: StateId): number {
+  return (state.states[target]?.radar ?? 0) * (rules.raids?.radarInterceptPerLevelMilli ?? 0);
+}
+
 /** Aircraft, air attack and support points of some countries' wings. With `state`, research bonuses count. */
-export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>, state?: GameState, raid = false): AirPresence {
+export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owners: ReadonlyArray<CountryId>, state?: GameState, raid = false, target?: StateId): AirPresence {
   const total: AirPresence = { planes: 0, airAttack: 0, support: 0 };
+  // Radar in the state being defended gives its interceptors warning of a raid.
+  const radarMilli = raid && state && target !== undefined ? radarInterceptMilli(state, rules, target) : 0;
   for (const wing of wings) {
     if (!owners.includes(wing.owner)) continue;
     // Interceptors rise only against raids; over a land battle they are not in the sky.
@@ -320,7 +357,7 @@ export function presence(rules: AirRules, wings: ReadonlyArray<WingState>, owner
     const bonus = (value: 'airAttack' | 'support') => (state ? techBonus(state, wing.owner, `air.${wing.type}.${value}`) + techBonus(state, wing.owner, `air.all.${value}`) : 0);
     const skill = wingSkill(rules, wing);
     const attack = withBonus(Math.floor((wing.planes * rule.airAttack * (MILLI + skill.attackMilli)) / MILLI), bonus('airAttack'));
-    total.airAttack += wing.mission === 'interception' ? Math.floor((attack * (MILLI + (rules.raids?.interceptAttackMilli ?? 0))) / MILLI) : attack;
+    total.airAttack += wing.mission === 'interception' ? Math.floor((attack * (MILLI + (rules.raids?.interceptAttackMilli ?? 0) + radarMilli)) / MILLI) : attack;
     if (wing.mission === 'support') total.support += withBonus(Math.floor((wing.planes * rule.support * (MILLI + skill.supportMilli)) / MILLI), bonus('support'));
   }
   return total;
@@ -431,8 +468,8 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
     for (const country of owners) {
       const enemies = owners.filter((o) => atWarWith(state, country, o));
       if (enemies.length === 0) continue;
-      const mine = presence(rules, wings, [country], state, raid);
-      const theirs = presence(rules, wings, enemies, state, raid);
+      const mine = presence(rules, wings, [country], state, raid, target);
+      const theirs = presence(rules, wings, enemies, state, raid, target);
       // Radar: the state's owner sees the raid coming, and its aircraft hit harder over it.
       const owner = state.states[target]?.owner ?? '';
       const radar = (state.states[target]?.radar ?? 0) * (rules.combat.radarAttackPerLevelMilli ?? 0);
@@ -477,8 +514,8 @@ export function currentBombing(state: GameState, rules: AirRules, byTarget: Map<
     const friends = [...new Set(wings.map((w) => w.owner))].filter((o) => raiders.includes(o) || atWarWith(state, o, user));
     const defenders = [...new Set(wings.map((w) => w.owner))].filter((o) => !friends.includes(o) && raiders.some((r) => atWarWith(state, o, r)));
     // Escorts fly with the bombers; interceptors and other fighters over the state defend it.
-    const mine = presence(rules, wings, friends, state, true).airAttack;
-    const theirs = presence(rules, wings, defenders, state, true).airAttack;
+    const mine = presence(rules, wings, friends, state, true, target).airAttack;
+    const theirs = presence(rules, wings, defenders, state, true, target).airAttack;
     const shareMilli = theirs === 0 ? MILLI : Math.floor((mine * MILLI) / (mine + theirs));
     const antiAirCutMilli = rules.raids ? Math.min(rules.raids.maxAntiAirCutMilli, (region.antiAir ?? 0) * rules.raids.antiAirCutPerLevelMilli) : 0;
     const through = Math.floor((Math.floor((points * shareMilli) / MILLI) * (MILLI - antiAirCutMilli)) / MILLI);
@@ -538,8 +575,8 @@ export function currentStrikes(state: GameState, land: LandData, byTarget: Map<S
         const flying = [...new Set(wings.map((w) => w.owner))];
         const friends = flying.filter((o) => o === country || (!victims.includes(o) && victims.some((v) => atWarWith(state, o, v))));
         const foes = flying.filter((o) => victims.includes(o) || (!friends.includes(o) && atWarWith(state, o, country)));
-        const mine = presence(rules, wings, friends, state, true).airAttack;
-        let theirs = presence(rules, wings, foes, state, true).airAttack;
+        const mine = presence(rules, wings, friends, state, true, target).airAttack;
+        let theirs = presence(rules, wings, foes, state, true, target).airAttack;
         let antiAir = 0;
         for (const id of hit) {
           const f = state.fleets[id]!;
@@ -558,6 +595,8 @@ export function currentStrikes(state: GameState, land: LandData, byTarget: Map<S
         let hits = Math.floor((Math.floor((points * shareMilli) / MILLI) * strike.hitMilli) / MILLI);
         hits = Math.floor((hits * (MILLI - spoilMilli)) / MILLI);
         if (kind === 'portStrike') hits = Math.floor((hits * strike.inPortMilli) / MILLI);
+        // Out at sea the weather over the struck ships counts: little flies in a gale.
+        else if (navy.weather) hits = weathered(hits, seaWeatherMilli(state, land, state.fleets[hit[0]!]!.sea, 'airMilli'));
         out.push({ state: target, kind, country, points, shareMilli, antiAir, spoilMilli, hits, fleets: hit });
       }
     }
@@ -647,7 +686,7 @@ export function dailyAir(state: GameState, land: LandData): Set<WingId> {
   }
   for (const id of ids) {
     const wing = state.wings[id];
-    if (wing?.readyHour !== undefined && wing.readyHour <= state.hour) delete wing.readyHour;
+    if (wing?.readyHour !== undefined && wing.readyHour <= state.hour) { delete wing.readyHour; delete wing.ferrying; }
   }
   const byTarget = state.wars.length === 0 ? undefined : wingsByTarget(state);
   const lost: Record<CountryId, number> = {};

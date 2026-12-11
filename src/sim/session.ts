@@ -17,6 +17,7 @@ import { begin, end } from './profile';
 import { planPeaceDemands, warsWithGroundHeld } from './peace';
 import { planTradeOrders, tradeWorkshops, type TradeRound } from './trade';
 import { planAgendaPick } from './agenda';
+import { newReplayHistory, recordReplay, replayDue, type ReplayHistory } from './replay';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
 import { eventRuleOf } from './events';
@@ -106,6 +107,8 @@ export class GameSession {
   stats: StatsHistory = newStatsHistory();
   /** Land battles as they begin and end, for the interface. Kept beside the state, not in it. Off unless `logBattles` is set. */
   battles: BattleLog = newBattleLog();
+  /** Who held every province over time, for the replay viewer. Beside the state like the statistics. */
+  replay: ReplayHistory = newReplayHistory();
   logBattles = false;
   /**
    * A test tool may watch every command as it is applied: the command, whether it was accepted, and
@@ -440,6 +443,7 @@ export class GameSession {
   /** Records the country statistics when a sample is due. Cheap: about once a week of game time. */
   sampleStats(): void {
     if (statsDue(this.stats, this.state.hour)) recordStats(this.stats, this.state.hour, measureCountries(this.state, this.land));
+    if (this.land && replayDue(this.replay, this.state.hour)) recordReplay(this.replay, this.state, this.land);
   }
 
   /** Saves the game as the new starting point for replays and drops the commands before it. */

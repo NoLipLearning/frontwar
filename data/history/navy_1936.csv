@@ -3,7 +3,8 @@ GBR,heavy_cruiser,18,0,173400,,16,1935-06-26,HANSARD_1935_FLEETS,no,"8-inch gun;
 GBR,light_cruiser,16,11,92560,81600,16,1935-06-26,HANSARD_1935_FLEETS,no,gun not over 6.1-inch; over-age cruisers not counted
 GBR,destroyer,59,18,80179,24515,12,1935-06-26,HANSARD_1935_FLEETS,no,flotilla leaders and destroyers; over-age destroyers not counted
 GBR,submarine,37,6,45624,6570,13,1935-06-26,HANSARD_1935_FLEETS,no,over-age submarines not counted
-GBR,battleship,15,0,,,,1936,GEN,yes,"12 battleships and 3 battlecruisers (Hood, Renown, Repulse); King George V class not laid down until 1937. Needs check against Cmd 5038 'Fleets'"
+GBR,battleship,12,0,,,,1936,GEN,yes,"12 battleships (5 Royal Sovereign, 5 Queen Elizabeth, Nelson, Rodney); the 3 battlecruisers are the next row; King George V class not laid down until 1937. Needs check against Cmd 5038 'Fleets'"
+GBR,battlecruiser,3,0,,,,1936,GEN,no,"Hood, Renown, Repulse (all in commission in 1936; Renown under reconstruction 1936-39)"
 GBR,carrier,6,1,,,,1936,GEN,yes,"Argus, Eagle, Hermes, Furious, Courageous, Glorious; Ark Royal building. Needs check against Cmd 5038"
 FRA,heavy_cruiser,7,0,70000,,16,1935-06-26,HANSARD_1935_FLEETS,no,8-inch cruisers completed or building at Feb 1937: 7 (HANSARD_1937_CRUISERS)
 FRA,light_cruiser,6,6,38902,45600,16,1935-06-26,HANSARD_1935_FLEETS,no,32 contre-torpilleurs are counted with destroyers here

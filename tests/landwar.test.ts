@@ -34,7 +34,7 @@ const rules = { ...(read('data/rules/economy.json') as EconomyRules), research }
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
 const landRules = read('data/rules/land.json') as LandRules;
-const land = buildLandData(world, landRules, { ...read('data/rules/terrain.json'), weather: undefined } as TerrainRules, read('data/rules/navy.json') as NavyRules);
+const land = buildLandData(world, landRules, { ...read('data/rules/terrain.json'), weather: undefined } as TerrainRules, { ...(read('data/rules/navy.json') as NavyRules), weather: undefined }); // calm seas
 // Open ground everywhere, so terrain does not cloud the numbers.
 land.terrain = land.terrain.map((t) => (t === 'forest' || t === 'jungle' ? 'plains' : t));
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;

@@ -21,7 +21,9 @@ const rules = read('data/rules/economy.json') as EconomyRules;
 const landRules = read('data/rules/land.json') as LandRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
-const land = buildLandData(world, landRules, read('data/rules/terrain.json') as TerrainRules, read('data/rules/navy.json') as NavyRules);
+// Calm seas throughout, so the raiding figures below do not depend on the weather (tests/navy-depth.test.ts covers that).
+const navyRules = { ...(read('data/rules/navy.json') as NavyRules), weather: undefined };
+const land = buildLandData(world, landRules, read('data/rules/terrain.json') as TerrainRules, navyRules);
 // Winter wear on foreign ground is covered in tests/landwar.test.ts; here only hunger counts.
 delete land.rules.supply.weatherAttrition;
 const stateNamed = (name: string) => world.states.find((s) => s.name === name)!;

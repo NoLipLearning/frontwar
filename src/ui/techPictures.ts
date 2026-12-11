@@ -16,6 +16,9 @@ const FAMILY: Record<string, (generation: number) => string> = {
   medium_tank: () => 'medium-tank',
   heavy_tank: () => 'heavy-tank',
   fighter: () => 'fighter',
+  // TODO: heavy_fighter and jet_fighter need their own pictures; they borrow the fighter's until then.
+  heavy_fighter: () => 'fighter',
+  jet_fighter: () => 'fighter',
   close_support: () => 'close-support',
   bomber: () => 'bomber',
   // TODO: these two need their own pictures; they borrow the bomber's until then.

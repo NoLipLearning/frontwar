@@ -4,6 +4,8 @@ import { presence, withinKm, wingsByTarget } from './air';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
+import { invasionArriveOrgMilli, invasionSupportPower } from './missions';
+import { seaWeather } from './navy';
 
 /**
  * Landings from the sea and drops by parachute, kept simple.
@@ -78,7 +80,8 @@ export function convoysInLandings(state: GameState, land: LandData, country: Cou
 export function hasNavalSuperiority(state: GameState, land: LandData, country: CountryId, sea: number): boolean {
   const enemy = seaPower(state, land, sea, (o) => atWar(state, country, o));
   if (enemy === 0) return true;
-  const own = seaPower(state, land, sea, (o) => o === country);
+  // Fleets covering the landing on an invasion support mission count for more.
+  const own = seaPower(state, land, sea, (o) => o === country) + invasionSupportPower(state, land, country, sea);
   return own * MILLI >= enemy * (land.rules.landings?.navalSuperiorityMilli ?? MILLI);
 }
 
@@ -152,8 +155,12 @@ export function hourlyLandings(state: GameState, land: LandData): void {
   const list = state.landings;
   if (!list || list.length === 0) return;
   const rules = land.rules.landings!;
-  const due = list.filter((l) => l.readyHour <= state.hour);
+  let due = list.filter((l) => l.readyHour <= state.hour);
   if (due.length === 0) return;
+  // Nobody lands through a storm: the boats wait for it to blow over.
+  const delay = land.navy?.weather?.landingDelayHours ?? 0;
+  if (delay > 0) for (const l of due) if (l.by === 'sea' && seaWeather(state, land, land.seaOf[l.target] ?? 0) === 'storm') l.readyHour = state.hour + delay;
+  due = due.filter((l) => l.readyHour <= state.hour);
   state.landings = list.filter((l) => l.readyHour > state.hour);
   for (const landing of due) {
     const unit = state.units[landing.unit];
@@ -185,7 +192,9 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     // Marines are trained for it and come ashore in far better order.
     const marine = rules.marineArriveOrgMilli !== undefined && formationRule(state, land, unit.formation)?.unitType === 'marine';
     const arriving = landing.by === 'air' ? rules.dropArriveOrgMilli ?? rules.arriveOrgMilli : marine ? rules.marineArriveOrgMilli! : rules.arriveOrgMilli;
-    unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, arriving - forts * rules.orgLossPerFortMilli));
+    // A covering fleet's guns and boats bring the men ashore in better order.
+    const covered = landing.by === 'sea' ? invasionArriveOrgMilli(state, land, unit.owner, land.seaOf[landing.target] ?? 0) : 0;
+    unit.organisationMilli = Math.min(unit.organisationMilli, Math.min(MILLI, Math.max(0, arriving + covered - forts * rules.orgLossPerFortMilli)));
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.
     takeControl(state, land, unit);

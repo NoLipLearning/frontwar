@@ -20,7 +20,7 @@ import type { Command, ScheduledCommand } from '../sim/commands';
 import type { AiChange, SessionSnapshot } from '../sim/session';
 
 /** Bumped whenever a message changes shape. A server refuses players on another version. */
-export const NET_VERSION = 2;
+export const NET_VERSION = 3;
 
 /**
  * Game hours per second of real time at each speed. Speed 0 is paused.
@@ -67,7 +67,12 @@ export type ClientMessage =
   | { type: 'pick'; country: string }
   /** Host only: starts the game from this save (a new game or a loaded one) at its hour. */
   | { type: 'start'; save: string; hour: number }
-  /** Host only: speed 1 to 5. Anyone may pause (speed 0) and resume. */
+  /**
+   * Anyone may pause (speed 0). While running only the host changes the speed. While paused a
+   * speed above 0 is a vote to play on: the game resumes when whoever called the pause votes, or
+   * once more than half of the players at the table have (the host's vote names the speed). A
+   * pause nobody at the table called, as at the start of the game, is the host's to lift.
+   */
   | { type: 'speed'; speed: number }
   | { type: 'command'; command: Command }
   /** The hour this machine has reached. */
@@ -91,6 +96,8 @@ export type ServerMessage =
   /** Players may simulate until the start of this hour. */
   | { type: 'go'; until: number }
   | { type: 'speed'; speed: number; by: number }
+  /** The game is paused: who called it (0 for nobody at the table), who has voted to play on, and how many votes it takes. */
+  | { type: 'pause'; by: number; votes: number[]; needed: number }
   | ({ type: 'control' } & AiChange)
   /** Host only: send a snapshot to these players. */
   | { type: 'snapshotWanted'; to: number[] }

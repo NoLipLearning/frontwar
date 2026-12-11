@@ -31,6 +31,13 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   };
   const whole = (n: unknown) => typeof n === 'number' && Number.isInteger(n);
 
+  // Game rules chosen at set-up: only the known ones, each absent at its standard.
+  if (state.options) {
+    for (const key of Object.keys(state.options)) if (key !== 'ironman' && key !== 'agendas') alarm('options', `Unknown game rule ${key}`);
+    if (state.options.ironman !== undefined && state.options.ironman !== true) alarm('options', 'Ironman is stored only when on');
+    if (state.options.agendas !== undefined && state.options.agendas !== 'free') alarm('options', `Unknown Agenda rule ${String(state.options.agendas)}`);
+  }
+
   // Every number anywhere in the game must be a whole number (architecture rule 6), and nothing may be undefined.
   const walk = (value: unknown, path: string, depth: number) => {
     if (typeof value === 'number') {

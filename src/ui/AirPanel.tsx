@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, acesOf, planeTotals, sortedIds, wingSkill, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, rebaseHours, dateFromHour, formatDate, acesOf, planeTotals, sortedIds, wingSkill, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 import { EquipmentPicture } from './Art';
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export function wingStatus(wing: WingState, stateName: (id: string) => string, deploying = 0): string {
+  if (deploying > 0 && wing.ferrying) return t('air.rebasing', { base: stateName(wing.base), days: deploying });
   if (deploying > 0) return t('air.deploying', { base: stateName(wing.base), days: deploying });
   return wing.mission === 'rest' ? t('air.resting', { base: stateName(wing.base) }) : t(`air.flying.${wing.mission}` as TextKey, { target: stateName(wing.target), base: stateName(wing.base) });
 }
@@ -188,11 +189,11 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
                   </button>
                 );
               })()}
-              <label className="play-as">
+              <label className="play-as" title={t('air.moveToWhy', { base: AIR_RULES.rebase?.baseHours ?? 0, perDay: AIR_RULES.rebase?.kmPerDay ?? 0 })}>
                 {t('air.moveTo')}
                 <select value={wing.base} onChange={(e) => issue({ type: 'wing.rebase', country: player, wing: wing.id, base: e.target.value })} data-testid="wing-base">
                   {fields.map((id) => (
-                    <option key={id} value={id} disabled={id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id)}>{stateName(id)}</option>
+                    <option key={id} value={id} disabled={id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id)}>{id === wing.base || !land ? stateName(id) : t('air.rebaseOption', { name: stateName(id), days: Math.max(1, Math.ceil(rebaseHours(land, AIR_RULES, wing.base, id) / 24)) })}</option>
                   ))}
                 </select>
               </label>
