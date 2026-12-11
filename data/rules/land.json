@@ -796,7 +796,7 @@
     "night": {
       "startHour": 20,
       "endHour": 6,
-      "attackMilli": -100,
+      "attackMilli": -50,
       "airMilli": -500
     },
     "shoreBombardmentNote": "Shore bombardment: warships at sea in the zone a coastal province looks out on fire for their side in a battle there, as long as their side holds at least as much ship power there as the enemy. Each ship adds its class's points (byClass; other classes otherPerAttackMilli of their attack, carriers and submarines none); each point cuts the other side's strength by perPointMilli thousandths, up to maxMilli (25%). Four battleships cut a defence by 16%. The battle panel shows it.",
@@ -845,8 +845,8 @@
     "wingFuelDailyTonnes": 20,
     "weatherAttritionNote": "Winter and mud: at war, a formation campaigning on ground its country does not own (far from barracks and depots, as in Russia in 1941 or Finland in 1939) and standing in snow loses snowDailyMilli (0.3%) of its strength a day and a vehicle formation in mud mudVehicleDailyMilli (0.2%), made worse by low reliability, cut by its kind (unitTypeCutMilli: mountain troops are equipped for cold), by winter-equipment research (land.winter) and by maintenance companies, and never below attritionFloorMilli. Mud and snow also slow marches and attacks (terrain.json).",
     "weatherAttrition": {
-      "snowDailyMilli": 3,
-      "mudVehicleDailyMilli": 2,
+      "snowDailyMilli": 1,
+      "mudVehicleDailyMilli": 1,
       "unitTypeCutMilli": {
         "mountain_infantry": 500
       }
