@@ -31,12 +31,13 @@
  "attitudes": {},
  "treaties": [],
  "decisionsPerMonth": 1,
- "offensiveNote": "How armies attack, in thousandths. planningMilli: share of the full planning bonus built before an attack (two-thirds). oddsMilli: strength brought against the strength facing it, on the ground fought over, before it goes (oddsUnderEnemySkyMilli when the enemy holds more than skyMilli of the sky over the front). cooldownDays: a target is left alone this long after an attack on it breaks down or a landing goes in. minManpowerMilli: below this share of recruitable men left, it only defends. minFleetWarships: a fleet with fewer fighting ships stays in port in wartime.",
+ "offensiveNote": "How armies attack, in thousandths. planningMilli: share of the full planning bonus built before an attack (two-thirds). oddsMilli: attack strength brought against the defence strength facing it (infantry attacks at 4 and defends at 10, so equal infantry on open ground is 400), on the ground fought over, before it goes (oddsUnderEnemySkyMilli when the enemy holds more than skyMilli of the sky over the front). cooldownDays: a target is left alone this long after an attack on it breaks down or a landing goes in. minManpowerMilli: below this share of recruitable men left, it only defends. minFleetWarships: a fleet with fewer fighting ships stays in port in wartime. holdMilli: strength kept facing each enemy that is not the main effort, against that enemy's; the main effort (the weakest enemy with at least a tenth of the country's strength) gets the rest.",
  "offensive": {
   "planningMilli": 667,
-  "oddsMilli": 1000,
-  "oddsUnderEnemySkyMilli": 1500,
+  "oddsMilli": 350,
+  "oddsUnderEnemySkyMilli": 500,
   "skyMilli": 300,
+  "holdMilli": 600,
   "cooldownDays": 30,
   "minManpowerMilli": 100
  },

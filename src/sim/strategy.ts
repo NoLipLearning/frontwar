@@ -51,6 +51,8 @@ export interface OffensiveStyle {
   /** The same when the enemy holds most of the sky over the front (under `skyMilli` of it ours). */
   oddsUnderEnemySkyMilli: number;
   skyMilli: number;
+  /** Strength it keeps facing an enemy that is not its main effort, against that enemy's, so it can hold. */
+  holdMilli: number;
   /** Days it leaves a target alone after an attack on it broke down or a landing went in. */
   cooldownDays: number;
   /** Below this share of its recruitable men left to call up, it only defends. */
@@ -101,7 +103,7 @@ export function strategyOf(book: StrategyBook, country: CountryId): Strategy {
 }
 
 /** Used when a strategy has no `offensive` (a test's hand-made strategy). Matches default.json. */
-export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMilli: 1000, oddsUnderEnemySkyMilli: 1500, skyMilli: 300, cooldownDays: 30, minManpowerMilli: 100 };
+export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMilli: 350, oddsUnderEnemySkyMilli: 500, skyMilli: 300, holdMilli: 600, cooldownDays: 30, minManpowerMilli: 100 };
 
 export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => strategy?.offensive ?? STANDARD_OFFENSIVE;
 

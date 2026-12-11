@@ -1101,20 +1101,28 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   }
   for (const e of fronts) theatres.get(root(e))!.strength += round.unitsOf.get(e)?.length ?? 0;
   const list = [...theatres.values()].sort((a, b) => b.contacts.length - a.contacts.length || (a.id < b.id ? -1 : 1));
-  // Armies per theatre: one each while armies last, longest border first. The rest go to the
-  // main effort, up to twice the strength it faces: the theatre of the enemy this country has
-  // been at war with longest (of those, the one with the longest border). What is still left is
-  // dealt out by length of border.
+  // Armies per theatre: one each while armies last, longest border first. Then every theatre but
+  // the main effort gets enough to hold (its `holdMilli` share of the enemy strength there), and
+  // the main effort gets the rest. The main effort is the weakest enemy worth the name (at least a
+  // tenth of this country's own strength): beat one enemy at a time and hold the others. Ties go to
+  // the enemy fought longest, then to the longest border.
+  const style = offensiveOf(strategy);
   let spare = armies.length;
   for (const t of list) if (spare > 0) { t.share = 1; spare--; }
   const since = state.diplomacy?.warSince ?? {};
-  const began = (e: CountryId) => since[e < country ? `${e}|${country}` : `${country}|${e}`] ?? 0;
-  let first = fronts[0]!;
-  for (const e of fronts) if (began(e) < began(first)) first = e;
-  const main = theatres.get(root(first))!;
-  const want = Math.floor((main.strength * 2) / ops.maxUnitsPerArmy) + 1;
-  while (spare > 0 && main.share < want) { main.share++; spare--; }
-  for (let i = 0; spare > 0; i = (i + 1) % list.length) { list[i]!.share++; spare--; }
+  const began = (t: Theatre) => Math.min(...t.enemies.map((e) => since[e < country ? `${e}|${country}` : `${country}|${e}`] ?? 0));
+  const ownStrength = round.unitsOf.get(country)?.length ?? 0;
+  const worthy = list.filter((t) => t.strength * 10 >= ownStrength);
+  let main = worthy.length > 0 ? worthy[0]! : list[0]!;
+  for (const t of worthy) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
+  if (worthy.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
+  for (const t of list) {
+    if (t === main) continue;
+    const hold = Math.ceil((t.strength * style.holdMilli) / (MILLI * ops.maxUnitsPerArmy));
+    while (spare > 0 && t.share < hold) { t.share++; spare--; }
+  }
+  main.share += spare;
+  spare = 0;
   const centre = (army: ArmyState) => {
     let sum = 0;
     for (const u of army.units) sum += lonOf(state.units[u]!.province);
