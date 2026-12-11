@@ -41,6 +41,7 @@ export const LEDGER_KEYS: Record<string, string> = {
   'provinces.taken': 'Provinces a formation took hold of',
   'planes.lost': 'Aircraft lost',
   'ships.sunk.': 'Warships sunk, by class',
+  'ships.sunkBy.': 'Warships sunk, by cause: battle (at sea), air (strikes at sea), port (strikes in port), mines',
   'convoys.sunk': 'Convoys sunk',
   'captured.': 'Equipment taken from beaten enemy formations, by kind',
 };

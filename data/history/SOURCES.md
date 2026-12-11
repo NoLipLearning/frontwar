@@ -45,7 +45,8 @@ Invented codes (all start with `X` so they can never collide with a real ISO cod
 | Code | Meaning |
 |---|---|
 | `XDZ` | Free City of Danzig |
-| `XMC` | Manchukuo (Manchuria and Jehol) |
+| `XMC` | Manchukuo (Manchuria and Jehol). On the map from 10 December 2026 as Liaoning, Jilin and Heilongjiang; Jehol lies inside modern Hebei and Inner Mongolia and stays Chinese |
+| `XCC` | Communist China: the Chinese Communist Party's base in northern Shaanxi after the Long March. On the map as the whole of Shaanxi, which overstates it. The Nationalist campaigns against it had stalled by 1936, so the game starts with no war between them: refusing the Xi'an Incident (12 December 1936) starts one |
 | `XTB` | Tibet |
 | `XML` | British Malaya |
 | `XBN` | British Borneo (Sarawak, Brunei, North Borneo) |
@@ -82,6 +83,10 @@ started as a faction because all four dominions declared war beside Britain in 1
 
 | source_id | Citation | Where read | Terms | Notes |
 |---|---|---|---|---|
+| `JM77` | Japanese Monograph No. 77, "Japanese Preparations for Operations in Manchuria (prior to 1943)", US Army Far East Command, 1953: the Kwantung Army held about five divisions in Manchuria in 1936. Used for garrisons_1936.csv. | https://www.ibiblio.org/hyperwar/Japan/Monos/pdfs/JM-77_Preparations4Manchuria<1943/JM-77.htm | US government work, public domain | Primary-based postwar staff study; division count rounded. |
+| `WIKI_MIA` | Wikipedia, "Manchukuo Imperial Army": strength 72,329 after the August 1934 reorganisation; 111,044 at foundation (1932). | https://en.wikipedia.org/wiki/Manchukuo_Imperial_Army (read 10 Dec 2026) | CC BY-SA; facts only taken | Secondary source. No 1936 figure on the page; the 1934 one is used. |
+| `WIKI_LONGMARCH` | Wikipedia, "Long March": the First Front Army reached northern Shaanxi on 19 October 1935 with about 8,000 survivors; the Second Red Army reached Bao'an on 22 October 1936. | https://en.wikipedia.org/wiki/Long_March (read 10 Dec 2026) | CC BY-SA; facts only taken | No troop total for 1936 on the page; FrontWar's 15,000 is an estimate. |
+| `WIKI_MANCHUKUO` | Wikipedia, "Manchukuo": capital Hsinking. | https://en.wikipedia.org/wiki/Manchukuo (read 10 Dec 2026) | CC BY-SA; facts only taken | Population comes from the League row (`LON_SYB_1937`, 35,340 thousand). |
 | `LON_SYB_1937` | League of Nations, *Statistical Year-Book of the League of Nations 1937/38*, Geneva, 1938. Table 2, "Area and population", pp. 15-22. | Scan with OCR text: https://istmat.org/node/49914 (file `05_strany_mira_-_territoriya_i_naselenie.pdf`) | League of Nations publication (UN archive); factual statistics, cited | Population column is the official estimate at 31 Dec 1936. OCR is poor in places: every doubtful reading is flagged in the row note. |
 | `LON_SYB_1939` | League of Nations, *Statistical Year-Book of the League of Nations 1939/40*, Geneva, 1940. Table 60 "Crude petroleum and shale oil" p.131, Table 63 "Lignite" p.136, Table 64 "Coal" p.137. | https://istmat.org/node/49916 (file `08_strany_mira_-_proizvodstvo_i_dobycha_poleznyh_iskopaemyh.pdf`) | as above | Thousand metric tons. Check against printed totals: coal rows sum to 1,247,750 vs printed world total 1,247,000 (asterisked estimate); lignite 205,006 vs 205,000; oil 247,793 vs 246,767 (see the Burma note). The 1938/39 edition (Table 67) agrees except Mexico (6,091). |
 | `HANSARD_1937_STEEL` | House of Commons, written answer by Dr Burgin (Board of Trade), "Steel Industry", HC Deb 16 March 1937 vol 321 cc1880-1W. Tables I (pig iron) and II (steel ingots and castings). | https://api.parliament.uk/historic-hansard/written-answers/1937/mar/16/steel-industry | Open Parliament Licence | Used as a cross-check on steel and pig iron (noted in each row). 7 countries, long tons. |

@@ -5,6 +5,7 @@
  */
 export const eventStory: Record<string, string> = {
   "condition.jpn_young_officers": "The young officers",
+  "condition.chn_space_for_time": "Space for time",
   "condition.fra_forty_hours": "The forty-hour week",
   "condition.deu_four_year_plan": "Four-year plan",
   "condition.deu_spanish_lessons": "Lessons from Spain",
@@ -58,6 +59,14 @@ export const eventStory: Record<string, string> = {
   "event.spain_aid_deu.text": "The army in Spanish Morocco has risen, but its best troops are stuck across the water. Its leaders ask for aircraft to fly them over. Our airmen would learn more in a month of real war than in a year of exercises.",
   "event.spain_aid_deu.aid": "Send transport aircraft and a legion of airmen",
   "event.spain_aid_deu.stay_out": "This is no business of ours",
+  "event.army_of_africa.title": "The Army of Africa crosses",
+  "event.army_of_africa.text": "German and Italian transport aircraft are flying our Legionnaires and Moroccan Regulars across the Strait. They are the only seasoned troops in Spain, and they will lead every advance.",
+  "event.army_of_africa.airlift": "Fly them over and march on Madrid",
+  "event.militia_columns.title": "The people in arms",
+  "event.militia_columns.text": "The officers have gone over to the rising, so the unions and parties have armed their members and sent them out in columns. They are brave, but they elect their officers, ignore orders and break under artillery fire. A proper army will take most of a year to build.",
+  "event.militia_columns.arm_the_people": "Arm the people and hold the line",
+  "condition.esp_army_of_africa": "The Army of Africa",
+  "condition.esp_militia_columns": "Militia columns",
   "event.spain_aid_ita.title": "Rome and the Spanish rising",
   "event.spain_aid_ita.text": "The Spanish rebels promise a friendly Mediterranean if they win. Helping them would cost us men and guns we have only just finished spending in Ethiopia.",
   "event.spain_aid_ita.aid": "Send aircraft now and volunteers later",

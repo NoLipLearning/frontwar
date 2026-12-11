@@ -10,7 +10,7 @@
  *
  * Wars that history did not have on 31 August 1939 are ended with a peace that changes nothing.
  *
- *   npm run build-1939            (options after `--`: --seed 2; seed 2 is the default because seeds 1939 and 1 lost the China war in the run-up)
+ *   npm run build-1939            (options after `--`: --seed 1; the default seed is 1939)
  *
  * Run it again whenever rules or data change enough to matter. The file is a normal save, so
  * older ones keep loading through the save migrations.
@@ -22,12 +22,12 @@ import { GameSession, HOURS_PER_DAY, checkInvariants, hourOfDate, saveGame, sort
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
-/** Wars history had between 1936 and 31 August 1939 (China, Ethiopia, Albania), by the two main countries. Subjects and rebels of either side are allowed too. */
-const HISTORICAL_WARS: [string, string][] = [['CHN', 'JPN'], ['ETH', 'ITA'], ['ALB', 'ITA']];
+/** Wars history had between 1936 and 31 August 1939 (China, Ethiopia, Albania, the Chinese communists), by the two main countries. Subjects and rebels of either side are allowed too. */
+const HISTORICAL_WARS: [string, string][] = [['CHN', 'JPN'], ['ETH', 'ITA'], ['ALB', 'ITA'], ['CHN', 'XCC'], ['JPN', 'XCC']];
 
 export async function main(args: string[]): Promise<number> {
   const at = args.indexOf('--seed');
-  const seed = at >= 0 ? Number(args[at + 1]) : 2;
+  const seed = at >= 0 ? Number(args[at + 1]) : 1939;
   const scenario = read('public/scenario/1936.json') as Scenario;
   const land = buildLand(read('public/map/world.json') as WorldMap, scenario);
   const session = new GameSession(newGameState(scenario, seed), RULES, land);

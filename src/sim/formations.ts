@@ -450,8 +450,10 @@ export function validateFormationCommand(state: GameState, command: FormationCom
       let units = 0;
       for (const id in state.units) if (state.units[id]!.owner === command.country) units++;
       if (units + country.training.length + command.count > land.rules.maxUnitsPerCountry) return { ok: false, reason: 'Your army is at its largest size' };
-      if (!Number.isInteger(command.province) || controllerOf(state, land, command.province) !== command.country || state.states[land.state[command.province] ?? '']?.owner !== command.country) {
-        return { ok: false, reason: 'Formations take the field on your own soil' };
+      // Own soil, or a subject's (Japan's divisions mustered in Manchukuo).
+      const ours = (c: string | undefined) => c !== undefined && (c === command.country || state.countries[c]?.overlord === command.country);
+      if (!Number.isInteger(command.province) || !ours(controllerOf(state, land, command.province)) || !ours(state.states[land.state[command.province] ?? '']?.owner)) {
+        return { ok: false, reason: 'Formations take the field on your own soil or a subject\'s' };
       }
       const lacking = missingTechnology(state, land, command.country, command.template);
       if (lacking) return { ok: false, reason: `Needs the technology ${lacking}` };

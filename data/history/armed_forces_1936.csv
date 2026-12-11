@@ -63,3 +63,5 @@ ITA,army,reserves,5800000,1936-09,EVENING_STAR_1936,yes,trained reserves per map
 DEU,army,reserves,1400000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
 FRA,army,reserves,1008000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
 GBR,army,reserves,500000,1936-09,EVENING_STAR_1936,yes,trained reserves per map caption
+XMC,army,personnel,72329,1934,WIKI_MIA,no,"Manchukuo Imperial Army after the August 1934 reorganisation (five district armies). The Japanese Kwantung Army in Manchuria is counted in Japan's own army."
+XCC,army,personnel,15000,1936,WIKI_LONGMARCH,yes,"About 8,000 of the First Front Army reached northern Shaanxi in October 1935 and joined the local Red forces; 15,000 is FrontWar's estimate for January 1936. The Second and Fourth Front Armies arrived in October 1936."

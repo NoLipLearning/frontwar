@@ -613,7 +613,7 @@ function dailyStrikes(state: GameState, land: LandData, byTarget: Map<StateId, W
     for (const id of s.fleets) {
       const fleet = state.fleets[id];
       if (!fleet || hits <= 0) continue;
-      hits = damageFleet(navy, fleet, hits, s.kind === 'portStrike' ? strike.inPortTargetOrder : navy.battle.targetOrder);
+      hits = damageFleet(navy, fleet, hits, s.kind === 'portStrike' ? strike.inPortTargetOrder : navy.battle.targetOrder, s.kind === 'portStrike' ? 'port' : 'air');
       if (fleetSize(fleet) === 0) delete state.fleets[id];
     }
     let lost = Math.floor((s.antiAir * strike.planesLostPer1000AntiAir) / 1000);

@@ -4,6 +4,7 @@ import {
   GameSession,
   STATE_VERSION,
   buildLandData,
+  type LandData,
   createInitialState,
   fingerprint,
   currentSeaBattles,
@@ -161,10 +162,12 @@ describe('the sea', () => {
 });
 
 describe('sea battles', () => {
+  /** The battle rules without contact and retreat, so every day is a day of fighting to the end. */
+  const plain: LandData = { ...land, navy: { ...navyRules, battle: { ...navyRules.battle, contact: undefined, retreatOddsMilli: undefined } } };
   /** A German and a British fleet put into the North Sea. */
-  const meet = (german: Record<string, number>, british: Record<string, number>) => {
+  const meet = (german: Record<string, number>, british: Record<string, number>, withLand: LandData = plain) => {
     const state = start();
-    const session = new GameSession(state, rules, land);
+    const session = new GameSession(state, rules, withLand);
     const north = world.seas.find((s) => s.name === 'North Sea')!.id;
     const a = Object.values(state.fleets).find((f) => f.owner === 'DEU')!;
     const b = Object.values(state.fleets).find((f) => f.owner === 'GBR')!;
@@ -247,6 +250,40 @@ describe('sea battles', () => {
       dealt.add(taken);
     }
     expect(dealt.size).toBeGreaterThan(1);
+  });
+
+  it('need contact: fleets in one zone fight only on some days, more often when one is out hunting', () => {
+    const contact = navyRules.battle.contact!;
+    expect(contact.dailyMilli).toBeLessThan(contact.huntingMilli);
+    const daysFought = (mission: boolean) => {
+      let fought = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const { state, session, a, b } = meet({ battleship: 4 }, { battleship: 4 }, land);
+        state.rngState = seed * 7919;
+        if (mission) { b.mission = 'patrol'; b.area = [b.sea]; }
+        session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
+        session.advance(24);
+        if (a.damage > 0 || fleetSize(a) < 4) fought++;
+      }
+      return fought;
+    };
+    const quiet = daysFought(false), hunting = daysFought(true);
+    expect(quiet).toBeGreaterThan(0);
+    expect(quiet).toBeLessThan(40);
+    expect(hunting).toBeGreaterThan(quiet);
+  });
+
+  it('send a fleet home after a day against a much stronger enemy', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { state, session, a } = meet({ battleship: 1, destroyer: 2 }, { battleship: 6 }, land);
+      state.rngState = seed * 104729;
+      session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
+      session.advance(24);
+      if (a.damage === 0 && fleetSize(a) === 3) continue; // no contact that day
+      expect(a.dockAt === a.base || a.sea === 0).toBe(true);
+      return;
+    }
+    throw new Error('no contact in 20 tries');
   });
 
   it('replay identically', () => {

@@ -25,7 +25,7 @@
 import { tally } from './ledger';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, type LandData, type SupplyLine } from './land';
-import { addShips, baseHolder, damageFleet, fleetAttack, fleetId, fleetSea, fleetSize, findSeaPath, newFleet, type FleetState, type NavyRules } from './navy';
+import { addShips, baseHolder, damageFleet, type SinkCause, fleetAttack, fleetId, fleetSea, fleetSize, findSeaPath, newFleet, type FleetState, type NavyRules } from './navy';
 import type { Command } from './commands';
 import { techBonus } from './research';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
@@ -329,7 +329,7 @@ function sailTo(land: LandData, fleet: FleetState, to: SeaId): boolean {
 }
 
 /** Sends a fleet home to its base, if its country still holds it. */
-function goHome(state: GameState, land: LandData, fleet: FleetState): void {
+export function goHome(state: GameState, land: LandData, fleet: FleetState): void {
   if (fleet.sea === 0 || fleet.dockAt !== 0) return;
   if (state.navalBases[fleet.base] === undefined || baseHolder(state, land.state, fleet.base) !== fleet.owner) return;
   const path = findSeaPath(land, fleet.sea, land.seaOf[fleet.base] ?? 0);
@@ -532,7 +532,7 @@ export function dailyMines(state: GameState, land: LandData): void {
     const n = enemyMines(state, fleet.sea, fleet.owner);
     if (n <= 0) continue;
     const hits = Math.max(1, Math.floor((n * mines.damagePer1000) / 1000));
-    damageWithDefence(rules, fleet, hits);
+    damageWithDefence(rules, fleet, hits, 'mines');
     if (fleetSize(fleet) === 0) delete state.fleets[id];
   }
   for (const key of Object.keys(state.mines).sort()) {
@@ -553,10 +553,10 @@ export function mineRaidMilli(rules: NavyRules, state: GameState, sea: SeaId, co
  * Damage to a fleet, less what its admiral's skill and traits take off. Returns the damage left
  * over once the fleet is gone, as the enemy dealt it.
  */
-export function damageWithDefence(rules: NavyRules, fleet: FleetState, hits: number): number {
+export function damageWithDefence(rules: NavyRules, fleet: FleetState, hits: number, cause: SinkCause = 'battle'): number {
   const def = Math.min(MILLI - 1, Math.max(0, admiralBonus(rules, fleet, 'defence')));
   const taken = Math.floor((hits * (MILLI - def)) / MILLI);
-  const left = damageFleet(rules, fleet, taken);
+  const left = damageFleet(rules, fleet, taken, rules.battle.targetOrder, cause);
   return def > 0 ? Math.floor((left * MILLI) / (MILLI - def)) : left;
 }
 
