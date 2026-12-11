@@ -1373,6 +1373,9 @@ export function hourlyCombat(state: GameState, land: LandData): void {
     }
     for (const [army, seen] of fought) generalLearns(ops, army.general, seen.hours[0], seen.hours[1], [...seen.kinds.values()]);
   }
+  // Provinces fought over this hour: a broken formation that fell back into one of them would only
+  // break again there and be sent back, round and round, never surrendering and never giving way.
+  const contested = new Set<ProvinceId>(battles.map((b) => b.province));
   for (const battle of battles) {
     // Broken attackers halt where they stand.
     for (const id of battle.attackers.engaged) {
@@ -1387,12 +1390,7 @@ export function hourlyCombat(state: GameState, land: LandData): void {
     for (const id of [...battle.defenders.engaged, ...battle.defenders.reserve]) {
       const unit = state.units[id];
       if (!unit || unit.organisationMilli > 0 || unit.province !== battle.province) continue;
-      let refuge = 0;
-      for (const next of land.neighbours[battle.province]!) {
-        if (controllerOf(state, land, next) !== unit.owner) continue;
-        if (battle.attackers.engaged.some((a) => state.units[a]?.province === next)) continue;
-        if (refuge === 0 || next < refuge) refuge = next;
-      }
+      const refuge = refugeFor(state, land, unit.owner, battle, contested);
       if (refuge === 0) {
         // A formation that surrenders leaves its equipment behind.
         const left: Captures = {};
@@ -1409,6 +1407,35 @@ export function hourlyCombat(state: GameState, land: LandData): void {
       }
     }
   }
+}
+
+/** How far, in provinces over its own side's ground, a broken formation may fall back. */
+const REFUGE_DEPTH = 2;
+
+/**
+ * Where a broken defender falls back to: the nearest province its side holds that is not being
+ * fought over this hour, reached over its side's ground (the lowest ID among the nearest), or 0
+ * when there is none within `REFUGE_DEPTH` and it must surrender.
+ */
+function refugeFor(state: GameState, land: LandData, owner: CountryId, battle: Battle, contested: ReadonlySet<ProvinceId>): ProvinceId {
+  const from = new Set<ProvinceId>();
+  for (const a of battle.attackers.engaged) { const u = state.units[a]; if (u) from.add(u.province); }
+  let ring = [battle.province];
+  const seen = new Set<ProvinceId>(ring);
+  for (let depth = 0; depth < REFUGE_DEPTH && ring.length > 0; depth++) {
+    const next: ProvinceId[] = [];
+    let best = 0;
+    for (const p of ring) for (const n of land.neighbours[p]!) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      if (from.has(n) || controllerOf(state, land, n) !== owner) continue;
+      next.push(n);
+      if (!contested.has(n) && (best === 0 || n < best)) best = n;
+    }
+    if (best !== 0) return best;
+    ring = next;
+  }
+  return 0;
 }
 
 /**
