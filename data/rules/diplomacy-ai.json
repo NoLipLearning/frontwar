@@ -196,6 +196,30 @@
     },
     {
       "country": "DEU",
+      "target": "NLD",
+      "notBefore": "1940-01-01",
+      "onlyIfAtWarWith": "FRA",
+      "whileAtWar": true,
+      "minRatioMilli": 0
+    },
+    {
+      "country": "DEU",
+      "target": "BEL",
+      "notBefore": "1940-01-01",
+      "onlyIfAtWarWith": "FRA",
+      "whileAtWar": true,
+      "minRatioMilli": 0
+    },
+    {
+      "country": "DEU",
+      "target": "LUX",
+      "notBefore": "1940-01-01",
+      "onlyIfAtWarWith": "FRA",
+      "whileAtWar": true,
+      "minRatioMilli": 0
+    },
+    {
+      "country": "DEU",
       "target": "SUN",
       "notBefore": "1941-04-01",
       "minRatioMilli": 0
