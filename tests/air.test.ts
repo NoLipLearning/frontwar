@@ -249,10 +249,10 @@ describe('anti-air', () => {
     session.advance(24);
     expect(state.wings[f]!.planes).toBe(97);
     expect(state.wings[c]!.planes).toBe(97);
-    // Raids on industry are not shot at by this rule.
-    expect(state.wings[bomber]!.planes).toBe(100);
-    // Six aircraft lost, 2 men each.
-    expect(state.countries.AAA!.manpower).toBe(88);
+    // Raids on industry meet the guns through the raid rule (one aircraft per level a day here).
+    expect(state.wings[bomber]!.planes).toBe(97);
+    // Nine aircraft lost, 2 men each.
+    expect(state.countries.AAA!.manpower).toBe(82);
   });
 
   it('does not touch the guns\' own side, or a state with no anti-air', () => {
@@ -330,7 +330,7 @@ describe('bombing of industry', () => {
     expect(region.bombedMilli).toBeUndefined();
     session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
     // 300 bombers fly 3,000 points: 3% a day with nobody in the way.
-    expect(currentBombing(state, AIR)).toEqual([{ state: 'B-1', points: 3000, shareMilli: 1000, damageMilli: 30 }]);
+    expect(currentBombing(state, AIR)).toEqual([{ state: 'B-1', antiAirCutMilli: 0, points: 3000, shareMilli: 1000, damageMilli: 30 }]);
     session.advance(24 * 10);
     const after = region.bombedMilli!;
     expect(after).toBe(10 * 30 - 9 * AIR.bombing!.repairDailyMilli);

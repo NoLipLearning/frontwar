@@ -123,6 +123,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const f = state.fleets[id]!;
     if (!state.countries[f.owner]) alarm('unknown-country', `fleet ${id} belongs to ${f.owner}, which does not exist`);
     for (const kind in f.ships) if (f.ships[kind]! < 0) alarm('negative-ships', `fleet ${id} has ${f.ships[kind]} ${kind}`);
+    if (f.planesLost !== undefined && f.planesLost <= 0) alarm('carrier-planes', `fleet ${id} has ${f.planesLost} carrier aircraft missing`);
   }
   for (const id in state.armies) {
     const a = state.armies[id]!;

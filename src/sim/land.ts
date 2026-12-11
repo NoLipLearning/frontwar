@@ -3,7 +3,7 @@ import { MILLI, type CountryId, type GameState } from './state';
 import type { PoliticsRules } from './politics';
 import type { IntelRules } from './intel';
 import { airSupport, wingsByTarget, type AirRules, type AirSupport, type WingState } from './air';
-import type { NavyRules } from './navy';
+import { carrierAirMilli, type NavyRules } from './navy';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
@@ -459,7 +459,9 @@ export function supplyDemandMilli(land: LandData, unit: UnitState, state?: GameS
 export function supplyCapacityMilli(state: GameState, land: LandData, country: CountryId, stateId: string): number {
   const rules = land.rules.supply;
   const region = state.states[stateId];
-  const full = withBonus((rules.baseCapacity + (region?.infrastructure ?? 0) * rules.capacityPerInfrastructure) * MILLI, techBonus(state, country, 'supply.capacity'));
+  // Bombed roads and railways carry less: half the state's bomb damage (src/sim/air.ts).
+  const roads = Math.floor(((region?.infrastructure ?? 0) * rules.capacityPerInfrastructure * (MILLI - Math.floor((region?.bombedMilli ?? 0) / 2))) / MILLI);
+  const full = withBonus((rules.baseCapacity + roads) * MILLI, techBonus(state, country, 'supply.capacity'));
   return region?.owner === country ? full : Math.floor((full * rules.foreignGroundMilli) / MILLI);
 }
 
@@ -868,12 +870,12 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
   return side;
 }
 
-/** Carriers at sea by sea zone and country. Built once for a round of battles. */
-function carriersBySea(state: GameState): Map<number, Record<CountryId, number>> {
+/** Carrier air groups at sea by sea zone and country, in thousandths of a full one. Built once for a round of battles. */
+function carriersBySea(state: GameState, navy: NavyRules): Map<number, Record<CountryId, number>> {
   const map = new Map<number, Record<CountryId, number>>();
   for (const id in state.fleets) {
     const fleet = state.fleets[id]!;
-    const n = fleet.ships.carrier ?? 0;
+    const n = carrierAirMilli(navy, fleet);
     if (fleet.sea === 0 || n <= 0) continue;
     let zone = map.get(fleet.sea);
     if (!zone) map.set(fleet.sea, (zone = {}));
@@ -962,7 +964,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       flying ??= wingsByTarget(state);
       const overhead = flying.get(land.state[province]!);
       const coast = land.navy?.carrierAir ? land.stateSeas[land.state[province]!] : undefined;
-      if (coast) carriersAt ??= carriersBySea(state);
+      if (coast) carriersAt ??= carriersBySea(state, land.navy!);
       const decks = (who: string[]) => {
         let n = 0;
         if (coast && carriersAt) for (const sea of coast) for (const o of who) n += carriersAt.get(sea)?.[o] ?? 0;
@@ -973,7 +975,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       const aDecks = decks(a), dDecks = decks(d);
       if (overhead || aDecks > 0 || dDecks > 0) {
         const per = land.navy?.carrierAir ?? { supportPoints: 0, airAttack: 0 };
-        const from = (mine: number, theirs: number) => (mine + theirs > 0 ? { points: mine * per.supportPoints, airAttack: mine * per.airAttack, enemyAirAttack: theirs * per.airAttack } : undefined);
+        const from = (mine: number, theirs: number) => (mine + theirs > 0 ? { points: Math.floor((mine * per.supportPoints) / MILLI), airAttack: Math.floor((mine * per.airAttack) / MILLI), enemyAirAttack: Math.floor((theirs * per.airAttack) / MILLI) } : undefined);
         attack.air = airSupport(land.air, overhead, a, d, state, from(aDecks, dDecks));
         defence.air = airSupport(land.air, overhead, d, a, state, from(dDecks, aDecks));
         // Aircraft with no fuel fly half as much.
