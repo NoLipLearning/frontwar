@@ -55,6 +55,10 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (c.construction.length > rules.maxQueueLength) alarm('queue-too-long', `${id} has ${c.construction.length} building sites`);
     if (c.production.length > rules.maxProductionLines) alarm('too-many-lines', `${id} has ${c.production.length} production lines`);
     if (land && c.training.length > land.rules.training.maxQueue) alarm('queue-too-long', `${id} has ${c.training.length} formations in training`);
+    const stream = rules.politics?.lendLease?.stream;
+    if (c.lendLease && (c.lendLease.length === 0 || (stream && c.lendLease.length > stream.maxShipments))) alarm('too-many-shipments', `${id} has ${c.lendLease.length} lend-lease shipments`);
+    for (const s of c.lendLease ?? []) if (s.left <= 0 || s.daily <= 0 || s.delivered < 0 || s.lost < 0 || !state.countries[s.to]) alarm('bad-shipment', `${id} sends ${s.left} ${s.equipment} to ${s.to}`);
+    for (const d of c.trades ?? []) if ((d.convoys ?? 0) < 0 || (d.arrivedMilli ?? 0) < 0 || (d.arrivedMilli ?? 0) > MILLI) alarm('bad-deal', `${id} buys ${d.resource} from ${d.seller}: ${d.convoys} convoys, ${d.arrivedMilli} arrived`);
     if (c.overlord && !state.countries[c.overlord]) alarm('unknown-country', `${id}'s overlord ${c.overlord} does not exist`);
     if (c.overlord === id) alarm('own-overlord', `${id} is its own overlord`);
   }
@@ -74,11 +78,23 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
     arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
+    if (s.unrestMilli !== undefined && (!Number.isInteger(s.unrestMilli) || s.unrestMilli <= 0 || s.unrestMilli > MILLI)) alarm('occupation', `state ${id} remembers unrest of ${s.unrestMilli}`);
+    const occ = state.occupation[id];
+    if (occ) {
+      for (const value of [occ.resistanceMilli, occ.complianceMilli, occ.yieldMilli]) if (!Number.isInteger(value) || value < 0 || value > MILLI) alarm('occupation', `state ${id} has an occupation figure of ${value}`);
+      if (!state.countries[occ.occupier]) alarm('unknown-country', `state ${id} is occupied by ${occ.occupier}, which does not exist`);
+      if (occ.annexed && occ.occupier !== s.owner) alarm('occupation', `state ${id} is marked unsettled under ${occ.occupier} but belongs to ${s.owner}`);
+    }
     const occupier = state.occupation[id]?.occupier;
     if (occupier && occupier !== s.owner) arsenalsOwned[occupier] = (arsenalsOwned[occupier] ?? 0) + s.arsenals;
   }
   for (const id in arsenalsUsed) {
     if (arsenalsUsed[id]! > (arsenalsOwned[id] ?? 0)) alarm('phantom-arsenals', `${id} has ${arsenalsUsed[id]} Arsenals at work but has ${arsenalsOwned[id] ?? 0}`);
+  }
+
+  for (const country in state.diplomacy.collaboration ?? {}) {
+    const by = state.diplomacy.collaboration![country]!;
+    if (!state.countries[country] || !state.countries[by] || by === country) alarm('occupation', `collaboration government in ${country} by ${by}`);
   }
 
   const unitsOf: Record<string, number> = {};
@@ -108,6 +124,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     const f = state.fleets[id]!;
     if (!state.countries[f.owner]) alarm('unknown-country', `fleet ${id} belongs to ${f.owner}, which does not exist`);
     for (const kind in f.ships) if (f.ships[kind]! < 0) alarm('negative-ships', `fleet ${id} has ${f.ships[kind]} ${kind}`);
+    if (f.planesLost !== undefined && f.planesLost <= 0) alarm('carrier-planes', `fleet ${id} has ${f.planesLost} carrier aircraft missing`);
   }
   for (const id in state.armies) {
     const a = state.armies[id]!;

@@ -21,6 +21,7 @@ import {
   planOperations,
   planningMaxMilli,
   shortOfMen,
+  strategyOf,
   type AirRules,
   type Command,
   type EconomyRules,
@@ -240,7 +241,7 @@ describe('the computer\'s industry', () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
     const japan = state.countries.JPN!;
     const total = arsenalTotals(state).JPN!;
-    const plan = { strategy: STRATEGIES.JPN ?? strategy, posture: 'war' as const };
+    const plan = { strategy: strategyOf(STRATEGIES, 'JPN'), posture: 'war' as const };
     const allowed = (id: string) => !!rules.equipment[id] && !rules.equipment[id]!.requires;
     const targets = productionTargets(plan.strategy, plan.posture, total, allowed);
     japan.production = Object.keys(targets).sort().filter((k) => targets[k]! > 0).map((equipment) => ({ ...japan.production[0]!, equipment, arsenals: targets[equipment]! }));

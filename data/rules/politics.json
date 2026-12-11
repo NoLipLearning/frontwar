@@ -45,6 +45,7 @@
         "id": "extended",
         "recruitableMilli": 100,
         "stabilityMilli": -50,
+        "outputMilli": -100,
         "needs": {
           "warSupportMilli": 500,
           "democracyAlarmMilli": 500
@@ -54,6 +55,7 @@
         "id": "total_levy",
         "recruitableMilli": 200,
         "stabilityMilli": -100,
+        "outputMilli": -250,
         "needs": {
           "atWar": true,
           "warSupportMilli": 800
@@ -63,12 +65,12 @@
     "economy": [
       {
         "id": "civilian",
-        "civilianNeedsMilli": 350,
+        "civilianNeedsMilli": 400,
         "stabilityMilli": 50
       },
       {
         "id": "partial_mobilisation",
-        "civilianNeedsMilli": 300,
+        "civilianNeedsMilli": 340,
         "stabilityMilli": 0
       },
       {
@@ -212,6 +214,7 @@
     "offerDays": 30,
     "maxOffers": 200,
     "maxNameLength": 40,
+    "rejoinWaitDays": 90,
     "minAlarmToCreateMilli": {
       "democratic": 250,
       "authoritarian": 150,
@@ -220,23 +223,29 @@
     }
   },
   "lendLease": {
-    "note": "A country can give equipment from its store to a country that is at war, as long as the two are not at war with each other. It arrives at once. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked.",
+    "note": "A country can give equipment from its store to a country that is at war, as long as the two are not at war with each other. A shipment is a stream: it leaves the sender's store over stream.streamDays days and travels like trade (overland where it can, otherwise by sea in the sender's convoys, one convoy for every stream.itemsPerConvoyDaily items a day, a quarter more per 1,000 km). Raiders on the route sink convoys and the arms on board. The stream stops when the receiver makes peace or goes to war with the sender. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked.",
     "shipmentShareMilli": 100,
     "ai": {
       "minAlarmMilli": 400,
       "keep": 2000,
       "shareMilli": 200,
       "maxKinds": 3
+    },
+    "stream": {
+      "streamDays": 30,
+      "itemsPerConvoyDaily": 10,
+      "maxShipments": 24
     }
   },
   "treaty": {
-    "note": "Non-aggression treaties (src/sim/treaties.ts). Ten years, as the treaties of the 1930s usually ran; breaking one costs the breaker at home and alarms the world.",
-    "days": 3650,
+    "note": "Non-aggression treaties (src/sim/treaties.ts). Five years, and none can be broken in its first year; breaking one later costs the breaker at home and alarms the world.",
+    "days": 1825,
     "offerDays": 30,
     "maxOffers": 40,
     "offerCostMilli": 25000,
     "breakMandateMilli": 50000,
     "breakStabilityMilli": -50,
-    "breakAlarmMilli": 50
+    "breakAlarmMilli": 50,
+    "minBreakDays": 365
   }
 }

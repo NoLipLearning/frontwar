@@ -1,5 +1,5 @@
 import { arsenalSites, coolingDown, mixOrders, offensiveOf, productionTargets, shortOfMen, type Posture, type Strategy } from './strategy';
-import { airSupport, checkAtomicStrike, checkMissileLaunch, wingsByTarget, withinKm, type WingState } from './air';
+import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
@@ -11,7 +11,7 @@ import { availableTechs, chosenPath, researchSlots, type ResearchRules } from '.
 import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule } from './formations';
-import { convoysInLandings, seaPower } from './landings';
+import { convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 
 /**
@@ -868,7 +868,7 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   const clear = new Map<number, boolean>();
   const seaClear = (sea: number) => {
     let ok = clear.get(sea);
-    if (ok === undefined) clear.set(sea, (ok = seaPower(state, land, sea, (o) => foes.has(o)) <= seaPower(state, land, sea, (o) => o === country)));
+    if (ok === undefined) clear.set(sea, (ok = hasNavalSuperiority(state, land, country, sea)));
     return ok;
   };
   const commands: Command[] = [];
@@ -1019,8 +1019,18 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
   const rules = land.air;
   if (!rules) return [];
   const mine = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === country);
-  if (mine.length === 0) return [];
   const commands: Command[] = [];
+  // Aircraft piling up in store make a new wing: at the first airfield with room, one wing a day.
+  const stock = state.countries[country]?.stockpile;
+  if (stock && mine.length < rules.maxWingsPerCountry) {
+    forming: for (const plane of Object.keys(rules.planes).sort()) {
+      if ((stock[plane] ?? 0) < rules.wingSize) continue;
+      for (const base of sortedIds(state.airfields)) {
+        if (checkWingForm(state, land, country, plane, base) === '') { commands.push({ type: 'wing.form', country, plane, base }); break forming; }
+      }
+    }
+  }
+  if (mine.length === 0) return commands;
   const enemies = sortedIds(state.countries).filter((other) => atWar(state, country, other));
   if (enemies.length === 0) {
     for (const wing of mine) if (wing.mission !== 'rest') commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
@@ -1056,15 +1066,64 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     works.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
     return works;
   };
+  // Ships worth striking, biggest first: enemy fleets in port (by the base's state) and at sea (by a coastal state off them).
+  let ships: { portStrike: { id: string; score: number }[]; navalStrike: { id: string; score: number }[] } | undefined;
+  const targets = () => {
+    if (ships) return ships;
+    ships = { portStrike: [], navalStrike: [] };
+    const port = new Map<string, number>(), sea = new Map<number, number>();
+    for (const id of sortedIds(state.fleets)) {
+      const f = state.fleets[id]!;
+      if (!enemies.includes(f.owner)) continue;
+      const size = (f.ships.battleship ?? 0) * 4 + (f.ships.carrier ?? 0) * 4 + (f.ships.heavy_cruiser ?? 0) * 2 + (f.ships.light_cruiser ?? 0) + (f.ships.destroyer ?? 0);
+      if (size === 0) continue;
+      if (f.sea === 0) port.set(land.state[f.base]!, (port.get(land.state[f.base]!) ?? 0) + size);
+      else sea.set(f.sea, (sea.get(f.sea) ?? 0) + size);
+    }
+    for (const [id, score] of port) ships.portStrike.push({ id, score });
+    if (sea.size > 0) for (const id of Object.keys(land.stateSeas).sort()) {
+      let score = 0;
+      for (const z of land.stateSeas[id]!) score += sea.get(z) ?? 0;
+      if (score > 0) ships.navalStrike.push({ id, score });
+    }
+    for (const list of [ships.portStrike, ships.navalStrike]) list.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+    return ships;
+  };
+  // Our own industry under enemy bombing, richest first: where interceptors go when no front needs them.
+  let raided: { id: string; score: number }[] | undefined;
+  const underRaid = () => {
+    if (raided) return raided;
+    const hit = new Set<string>();
+    for (const id of sortedIds(state.wings)) {
+      const w = state.wings[id]!;
+      if (enemies.includes(w.owner) && (w.mission === 'bombing' || w.mission === 'portStrike') && (state.states[w.target]?.owner === country)) hit.add(w.target);
+    }
+    raided = [...hit].map((id) => ({ id, score: state.states[id]!.workshops + state.states[id]!.arsenals + 1 })).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+    return raided;
+  };
   for (const wing of mine) {
     const rule = rules.planes[wing.type];
     const mission = rule?.missions[0];
-    const front = rule && mission && wing.planes > 0 ? fronts.find((f) => withinKm(land, wing.base, f.id, rule.rangeKm)) : undefined;
-    const raid = !front && rules.bombing && rule && wing.planes > 0 && rule.missions.includes('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && withinKm(land, wing.base, f.id, rule.rangeKm)) : undefined;
+    const ready = !!rule && wing.planes > 0;
+    const reach = (id: string) => withinKm(land, wing.base, id, rule!.rangeKm);
+    const can = (m: Mission) => ready && rule!.missions.includes(m);
+    const front = ready && mission ? fronts.find((f) => reach(f.id)) : undefined;
+    // With no battle in reach: defend industry under raids, strike ships in port, bomb industry, then strike ships at sea.
+    const intercept = !front && can('interception') ? underRaid().find((f) => reach(f.id)) : undefined;
+    const port = !front && can('portStrike') ? targets().portStrike.find((f) => reach(f.id)) : undefined;
+    const raid = !front && !port && rules.bombing && can('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && reach(f.id)) : undefined;
+    const naval = !front && !port && !raid && can('navalStrike') ? targets().navalStrike.find((f) => reach(f.id)) : undefined;
+    const order = (m: Mission, target: string) => { if (wing.mission !== m || wing.target !== target) commands.push({ type: 'wing.mission', country, wing: wing.id, mission: m, target }); };
     if (front && mission) {
-      if (wing.mission !== mission || wing.target !== front.id) commands.push({ type: 'wing.mission', country, wing: wing.id, mission, target: front.id });
+      order(mission, front.id);
+    } else if (intercept) {
+      order('interception', intercept.id);
+    } else if (port) {
+      order('portStrike', port.id);
     } else if (raid) {
-      if (wing.mission !== 'bombing' || wing.target !== raid.id) commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'bombing', target: raid.id });
+      order('bombing', raid.id);
+    } else if (naval) {
+      order('navalStrike', naval.id);
     } else if (wing.mission !== 'rest') {
       commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'rest', target: '' });
     }

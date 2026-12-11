@@ -10,7 +10,7 @@ import { dailyPeace } from './peace';
 import { dailyCivilWars } from './civilwar';
 import { dailyTraining } from './formations';
 import { homelandOf, isNewYear, yearlyPopulation, type PopulationRules } from './population';
-import { dailySeaBattles, hourlySailing } from './navy';
+import { dailyCarrierAir, dailySeaBattles, hourlySailing } from './navy';
 import { dailyPolitics, recruitableMilli } from './politics';
 import { dailyAgendas, modifierOf } from './agenda';
 import { dailyOperations, runOperations } from './operations';
@@ -19,6 +19,7 @@ import { dailyTreaties } from './treaties';
 import { dailyWartime } from './wartime';
 import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
+import { dailyShipping } from './shipping';
 import { MILLI, sortedIds, type GameState } from './state';
 import { begin, end } from './profile';
 
@@ -81,8 +82,12 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       begin('convoys');
       dailyConvoys(state, land, supply);
       end('convoys');
+      begin('shipping');
+      if (shipsByConvoy(rules, land)) dailyShipping(state, rules, land, supply, ids);
+      end('shipping');
       begin('sea battles');
       dailySeaBattles(state, land);
+      dailyCarrierAir(state, land);
       end('sea battles');
       begin('air');
       dailyAir(state, land);
@@ -133,6 +138,9 @@ function refreshRecruitable(state: GameState, rules: EconomyRules, people: Popul
 }
 
 /** Economy, politics, supply and intelligence resolve once per game day. */
+/** Whether trade and lend-lease travel by convoy in this game. */
+const shipsByConvoy = (rules: EconomyRules, land?: LandData) => !!land && (!!rules.trade?.shipping || !!rules.politics?.lendLease?.stream);
+
 function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): string[] {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
@@ -169,7 +177,8 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
   if (rules.research) dailyResearch(state, rules.research, ids);
   end('research');
   begin('trade');
-  dailyTrade(state, ids);
+  // With a map and shipping rules, goods travel in the shipping round after army supply instead.
+  if (!shipsByConvoy(rules, land)) dailyTrade(state, ids);
   end('trade');
   // How short industry is of raw materials changes slowly: worked out once a week.
   begin('trade');
