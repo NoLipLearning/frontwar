@@ -43,6 +43,13 @@ export interface PeaceRules {
     /** No country gives up in its first days of war. */
     minWarDays?: number;
   };
+  /**
+   * A limited war (a border war) ends at the table before it becomes a war of survival: once the
+   * defender is `settleAtLineShareMilli` of the way to its surrender line, after `minDays`, it gives
+   * up the states the attacker holds in full (never its capital's) and the war ends. Absent: limited
+   * wars end like any other.
+   */
+  borderWar?: { settleAtLineShareMilli: number; minDays: number };
   conference: {
     deadlineDays: number;
     joinShareMilli: number;
@@ -865,6 +872,7 @@ export function dailyPeace(state: GameState, land: LandData): void {
   dailyOccupation(state, land, rules);
   if (state.wars.length > 0) {
     const table = surrenderTable(state, land, rules);
+    settleBorderWars(state, land, rules, table);
     for (const c of [...table.keys()].sort()) {
       if (mustSurrender(rules, table.get(c)!) && state.wars.some((key) => key.split('|').includes(c))) capitulate(state, land, rules, c);
     }
@@ -881,6 +889,33 @@ export function dailyPeace(state: GameState, land: LandData): void {
     if (state.peaceLog.length > rules.conference.logLength) state.peaceLog.splice(0, state.peaceLog.length - rules.conference.logLength);
   }
   checkOutcome(state, land, rules, treaty);
+}
+
+/** Border wars that have gone far enough end with the defender ceding what the attacker holds (see `PeaceRules.borderWar`). */
+export function settleBorderWars(state: GameState, land: LandData, rules: PeaceRules, table: Map<CountryId, Surrender>): void {
+  const r = rules.borderWar;
+  if (!r) return;
+  const today = Math.floor(state.hour / HOURS_PER_DAY);
+  let held: Map<StateId, CountryId> | undefined;
+  for (const conflict of [...state.conflicts].sort((a, b) => a.id - b.id)) {
+    if (!conflict.limited || today - conflict.sinceDay < r.minDays) continue;
+    const attacker = conflict.attackerLeader, defender = conflict.defenderLeader;
+    const line = table.get(defender);
+    if (!line || line.capitalLost || line.pressureMilli * MILLI < line.limitMilli * r.settleAtLineShareMilli) continue;
+    held ??= fullyHeld(state, land);
+    const capital = state.countries[defender]?.capital ?? 0;
+    const capitalState = capital > 0 ? land.state[capital] : undefined;
+    const ceded: StateId[] = [];
+    for (const [id, holder] of held) if (holder === attacker && state.states[id]?.owner === defender && id !== capitalState) ceded.push(id);
+    if (ceded.length === 0) continue;
+    for (const id of ceded) annex(state, land, rules, id, attacker);
+    whitePeace(state, land, attacker, defender);
+    fixCapital(state, land, rules, defender);
+    state.peaceLog.push({ hour: state.hour, loser: defender, results: ceded.map((id) => ({ country: attacker, demand: { kind: 'take', state: id }, costMilli: 0 })) });
+    if (state.peaceLog.length > rules.conference.logLength) state.peaceLog.splice(0, state.peaceLog.length - rules.conference.logLength);
+    logEvent(state, 'borderPeace', attacker, defender, String(ceded.length));
+    held = undefined;
+  }
 }
 
 /** Provinces a state has, for the interface. */

@@ -1236,6 +1236,7 @@ export const en = {
   'news.warGoal': '{a} has a war goal on {b}',
   'news.guarantee': '{a} guaranteed {b}',
   'news.guaranteeEnded': '{a} ended its guarantee of {b}',
+  'news.borderPeace': 'The border war is over: {b} gave up {detail} states to {a} rather than fight on',
   'news.factionCreated': '{a} founded {detail}',
   'news.factionJoined': '{a} joined {detail}',
   'news.factionLeft': '{a} left {detail}',
