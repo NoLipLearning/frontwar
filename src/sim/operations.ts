@@ -509,9 +509,15 @@ function foreignCounter(state: GameState): (country: CountryId) => ProvinceCount
 }
 
 /** The nearest province with room, by hops over the army's own ground, from where a formation stands. */
-function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, from: ProvinceId, open: Map<ProvinceId, number>): ProvinceId {
+/** Marks for one search at a time, reused between searches: a province is seen when its mark is the search's number. */
+interface SearchMarks { mark: Int32Array; round: number }
+
+function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, from: ProvinceId, open: Map<ProvinceId, number>, marks?: SearchMarks): ProvinceId {
   if ((open.get(from) ?? 0) > 0) return from;
-  const seen = new Set<ProvinceId>([from]);
+  const m = marks ?? { mark: new Int32Array(land.neighbours.length), round: 0 };
+  const round = ++m.round;
+  const seen = { has: (p: ProvinceId) => m.mark[p] === round, add: (p: ProvinceId) => { m.mark[p] = round; } };
+  seen.add(from);
   let frontier = [from];
   for (let d = 0; d < 80 && frontier.length > 0; d++) {
     const next: ProvinceId[] = [];
@@ -568,6 +574,7 @@ export function runOperations(state: GameState, land: LandData): void {
   let armies: Map<UnitId, ArmyState> | undefined;
   const foreignByOwner = new Map<CountryId, ProvinceCounts>();
   let foreignOf: ((country: CountryId) => ProvinceCounts) | undefined;
+  let marks: SearchMarks | undefined;
   for (const id of ids) {
     const army = state.armies[id]!;
     if (army.plan === 'none' || army.units.length === 0) continue;
@@ -677,7 +684,7 @@ export function runOperations(state: GameState, land: LandData): void {
     for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && !take(u.province)) spare.push(u);
     let left: UnitState[] = [];
     for (const u of spare) {
-      const to = nearestOpening(land, held, army.owner, u.province, open);
+      const to = nearestOpening(land, held, army.owner, u.province, open, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
       if (to !== 0 && march(state, land, u, to)) take(to);
       else left.push(u);
     }
@@ -687,7 +694,7 @@ export function runOperations(state: GameState, land: LandData): void {
       const anywhere = new Map<ProvinceId, number>(picture.front.map((p) => [p, 1]));
       const still: UnitState[] = [];
       for (const u of left) {
-        const to = nearestOpening(land, held, army.owner, u.province, anywhere);
+        const to = nearestOpening(land, held, army.owner, u.province, anywhere, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
         if (to !== 0 && (to === u.province || march(state, land, u, to))) anywhere.set(to, anywhere.get(to)! - 1);
         else still.push(u);
       }
