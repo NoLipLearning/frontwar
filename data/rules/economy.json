@@ -101,7 +101,7 @@
       }
     },
     "medium_tank": {
-      "costMilli": 14000,
+      "costMilli": 12000,
       "requires": "medium_tank_1",
       "materialsMilli": {
         "chromium": 30000,
@@ -110,7 +110,7 @@
       }
     },
     "heavy_tank": {
-      "costMilli": 24000,
+      "costMilli": 20000,
       "requires": "heavy_tank_1",
       "materialsMilli": {
         "chromium": 45000,
