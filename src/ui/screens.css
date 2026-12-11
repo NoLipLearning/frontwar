@@ -241,3 +241,18 @@ html[data-skin]:not([data-skin='plain']) {
 .queue-head:has(.equipment-picture) strong { flex: 1; }
 button.with-picture { display: inline-flex; align-items: center; gap: 6px; }
 button.with-picture .equipment-picture.small { width: 3rem; height: 2rem; margin: 0; }
+
+/* Intelligence: levels as pips, what is known of each country as small meters. */
+.stepper .pips { flex: none; display: inline-flex; margin: 0 6px; }
+.meter { position: relative; display: inline-block; width: 2.6rem; height: 1.05rem; background: #0e1114; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; vertical-align: middle; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; background: #4d6a82; }
+.good .meter i { background: #3f8a52; }
+.muted .meter i { background: #3a4047; }
+.meter b { position: relative; display: block; text-align: center; font-size: 0.75rem; line-height: 1.05rem; color: #fff; font-weight: 600; }
+.intel-table tr { cursor: pointer; }
+.intel-table tr.picked td { background: rgba(220, 184, 74, 0.14); }
+.pip.off { background: #2a3038; box-shadow: none; }
+
+/* War room: sections read as bars, like the other screens. */
+.dock-screen .war-room h3 { margin: 16px 0 6px; padding: 4px 8px; font-size: 0.82rem; color: var(--accent); background: #0e1114; border-left: 3px solid var(--accent); }
+.dock-screen .war-room .alerts li { padding: 4px 10px; background: #1b2129; }
