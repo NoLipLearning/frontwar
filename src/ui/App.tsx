@@ -560,12 +560,20 @@ export function App() {
           countries={sortedIds(game.state.countries).map((id) => ({ id, name: game.state.countries[id]!.name }))}
           saved={game.savedPlayer()}
           difficulties={RULES.difficulty?.levels ?? { normal: {} }}
-          onNew={(country, watch, year, difficulty) => {
+          computerLevels={RULES.difficulty?.computer ?? { normal: {} }}
+          onNew={(country, watch, year, difficulty, computer) => {
             void game.restartFrom(year).then((ok) => {
               if (!ok) return flash(wt('start.1939Missing'));
               setLocalPlayer(country);
               game.setWatching(watch);
-              if (difficulty !== 'normal') game.issue({ type: 'game.setDifficulty', country, level: difficulty });
+              if (difficulty !== 'normal' && !watch) game.issue({ type: 'game.setDifficulty', country, level: difficulty });
+              // The computer's strength goes to every great power it plays.
+              const strong = RULES.difficulty?.computer?.[computer];
+              if (strong && Object.keys(strong).length > 0) {
+                for (const id of RULES.difficulty?.computerCountries ?? []) {
+                  if (id !== country || watch) game.issue({ type: 'game.setDifficulty', country: id, level: computer, computer: true });
+                }
+              }
               let workshops = 0;
               for (const id in game.state.states) if (game.state.states[id]!.owner === country) workshops += game.state.states[id]!.workshops;
               startWorkshops.current = workshops;

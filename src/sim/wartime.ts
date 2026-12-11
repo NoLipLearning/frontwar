@@ -52,6 +52,9 @@ export interface WartimeRules {
 
 export interface DifficultyRules {
   levels: Record<string, Modifiers>;
+  /** The computer's strength: modifiers for each great power it plays (`computerCountries`), by level. */
+  computer?: Record<string, Modifiers>;
+  computerCountries?: CountryId[];
 }
 
 export type WartimeCommand =
@@ -70,7 +73,8 @@ export type WartimeCommand =
   /** Give another country leave to march over this one's ground, or take it away. */
   | { type: 'access.grant'; country: CountryId; target: CountryId; on: boolean }
   /** Set how hard or easy the game is for one country. Only before the clock first moves. */
-  | { type: 'game.setDifficulty'; country: CountryId; level: string };
+  /** With `computer`, the level is one of the computer's (`DifficultyRules.computer`), for a country the computer plays. */
+  | { type: 'game.setDifficulty'; country: CountryId; level: string; computer?: boolean };
 
 const TYPES = new Set(['army.promote', 'army.order', 'army.trait', 'volunteers.send', 'volunteers.recall', 'access.ask', 'access.grant', 'game.setDifficulty']);
 export function isWartimeCommand(command: { type: string }): command is WartimeCommand {
@@ -145,7 +149,8 @@ export function refreshAccess(state: GameState): void {
 
 export function validateWartimeCommand(state: GameState, command: WartimeCommand, land: LandData | undefined, difficulty?: DifficultyRules): Result {
   if (command.type === 'game.setDifficulty') {
-    if (!difficulty?.levels[command.level]) return no('Unknown difficulty');
+    if (!(command.computer ? difficulty?.computer : difficulty?.levels)?.[command.level]) return no('Unknown difficulty');
+    if (!state.countries[command.country]) return no('Unknown country');
     if (state.hour !== (state.startHour ?? 0)) return no('Difficulty is chosen before the game begins');
     return ok;
   }
@@ -240,10 +245,10 @@ export function applyWartimeCommand(state: GameState, command: WartimeCommand, l
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   switch (command.type) {
     case 'game.setDifficulty': {
-      const mods = difficulty!.levels[command.level]!;
+      const mods = (command.computer ? difficulty!.computer! : difficulty!.levels)[command.level]!;
       const all = (state.handicaps ??= {});
       if (Object.keys(mods).length === 0) delete all[command.country];
-      else all[command.country] = { level: command.level, modifiers: { ...mods } };
+      else all[command.country] = { level: command.computer ? `computer.${command.level}` : command.level, modifiers: { ...mods } };
       if (Object.keys(all).length === 0) delete state.handicaps;
       break;
     }

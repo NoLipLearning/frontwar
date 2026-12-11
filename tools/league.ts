@@ -130,6 +130,7 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
   const MONTH = 30 * HOURS_PER_DAY;
   const unrest = { held: 0, unsettled: 0, resistance: 0, peak: 0, sabotages: 0, risings: 0, collaborations: 0, volunteers: 0 };
   let newsDay = -1;
+  const collaborators = new Set<string>();
   while (state.hour < endHour) {
     session.advance(Math.min(MONTH, endHour - state.hour));
     const day = Math.floor(state.hour / HOURS_PER_DAY);
@@ -139,6 +140,9 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
       if (e.kind === 'uprising' || e.kind === 'uprisingCrushed') unrest.risings++;
       if (e.kind === 'collaboration') unrest.collaborations++;
     }
+    // The news list is capped and a busy month can push a collaboration government off it:
+    // count those standing too, once each.
+    for (const target of Object.keys(state.diplomacy.collaboration ?? {})) if (!collaborators.has(target)) { collaborators.add(target); unrest.collaborations = Math.max(unrest.collaborations, collaborators.size); }
     newsDay = day;
     unrest.peak = Math.max(unrest.peak, Object.keys(state.occupation).length);
     unrest.volunteers = Math.max(unrest.volunteers, Object.values(state.units).filter((u) => u.volunteerOf).length);

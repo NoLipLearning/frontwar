@@ -1,0 +1,135 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  GameSession,
+  aiLuck,
+  aiRound,
+  applyCommand,
+  planBorderWatchOrders,
+  planConstructionOrders,
+  planCounterIntelOrders,
+  planResearchOrders,
+  planTrainingOrders,
+  strategyOf,
+  threatAtPeace,
+  validateCommand,
+  workshopTotals,
+  type WorldMap,
+} from '../src/sim';
+import { RESEARCH_RULES, RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
+import { STRATEGIES } from '../src/game/strategyBook';
+
+// The computer opponent's smaller habits: luck, research by posture, counter-intelligence,
+// border watch, threat-sized armies, anti-tank guns, clean building orders and its difficulty.
+
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const world = read('public/map/world.json') as WorldMap;
+const scenario = read('public/scenario/1936.json') as Scenario;
+const land = buildLand(world, scenario);
+const habits = strategyOf(STRATEGIES, 'DEU').habits!;
+
+describe('the computer opponent habits', () => {
+  it('has luck that is fixed for a seed and differs between seeds', () => {
+    const a = newGameState(scenario, 1), b = newGameState(scenario, 1), c = newGameState(scenario, 2);
+    const draws = (s: typeof a) => Array.from({ length: 20 }, (_, i) => aiLuck(s, 'DEU', `k${i}`, 1000));
+    expect(draws(a)).toEqual(draws(b));
+    expect(draws(a)).not.toEqual(draws(c));
+    for (const v of draws(a)) expect(v >= 0 && v < 1000).toBe(true);
+    delete a.aiSeed;
+    expect(aiLuck(a, 'DEU', 'k', 1000)).toBe(0);
+  });
+
+  it('researches industry first in peace and weapons first in war', () => {
+    const first = (posture: 'build' | 'war') => {
+      const state = newGameState(scenario, 3);
+      state.countries['DEU']!.research.active = [];
+      state.strategy = { DEU: { posture, rival: '', since: 0 } };
+      const picks = planResearchOrders(state, RESEARCH_RULES, 'DEU', undefined, habits);
+      return picks.map((c) => (c.type === 'research.start' ? RESEARCH_RULES.techs.find((t) => t.id === c.tech)!.branch : ''));
+    };
+    const peace = first('build'), war = first('war');
+    expect(peace.length).toBeGreaterThan(0);
+    expect(peace.filter((b) => b === 'industry').length).toBeGreaterThan(war.filter((b) => b === 'industry').length);
+    expect(war.filter((b) => b === 'land' || b === 'doctrine').length).toBeGreaterThan(peace.filter((b) => b === 'land' || b === 'doctrine').length);
+  });
+
+  it('raises counter-intelligence against a stronger bureau when it has Mandate to spare', () => {
+    const state = newGameState(scenario, 3);
+    state.strategy = { POL: { posture: 'prepare', rival: 'SUN', since: 0 } };
+    const pol = state.countries['POL']!;
+    pol.intelCounter = 1;
+    state.countries['SUN']!.intelBureau = 4;
+    pol.mandateMilli = 200_000;
+    expect(planCounterIntelOrders(state, land, 'POL', habits)).toEqual([{ type: 'intel.budget', country: 'POL', bureau: pol.intelBureau, counter: 2 }]);
+    pol.mandateMilli = 10_000;
+    expect(planCounterIntelOrders(state, land, 'POL', habits)).toEqual([]);
+    pol.mandateMilli = 200_000;
+    pol.intelCounter = 4;
+    expect(planCounterIntelOrders(state, land, 'POL', habits)).toEqual([]);
+  });
+
+  it('watches the border of a neighbour that holds a war goal on it, and trains for the threat', () => {
+    const state = newGameState(scenario, 3);
+    const s = strategyOf(STRATEGIES, 'POL');
+    expect(planBorderWatchOrders(state, land, 'POL', aiRound(state, land), s)).toEqual([]);
+    expect(threatAtPeace(state, 'POL', habits)).toBe(0);
+    state.politics['DEU']!.warGoals.push({ target: 'POL', untilDay: 9999 });
+    const orders = planBorderWatchOrders(state, land, 'POL', aiRound(state, land), s);
+    expect(orders.some((c) => c.type === 'army.create')).toBe(true);
+    for (const c of orders) expect(validateCommand(state, c, RULES, land).ok, JSON.stringify(c)).toBe(true);
+    // Once the army stands, the next week it is turned to face the neighbour.
+    for (const c of orders) applyCommand(state, c, RULES, land);
+    const next = planBorderWatchOrders(state, land, 'POL', aiRound(state, land), s);
+    expect(next.some((c) => c.type === 'army.front' && c.enemy === 'DEU')).toBe(true);
+    const german = Object.values(state.units).filter((u) => u.owner === 'DEU').length;
+    expect(threatAtPeace(state, 'POL', habits)).toBe(Math.floor((german * habits.threatShareMilli) / 1000));
+    // Threatened, it trains even while the world is calm.
+    state.diplomacy.alarmMilli = 0;
+    const pol = state.countries['POL']!;
+    pol.manpower = 2_000_000;
+    pol.recruitable = 4_000_000;
+    for (const kind of ['infantry_kit', 'artillery', 'support_kit']) pol.stockpile[kind] = 100_000;
+    expect(planTrainingOrders(state, land, 'POL', { factories: 0, army: 0, habits }).length).toBeGreaterThan(0);
+    expect(planTrainingOrders(state, land, 'POL', { factories: 0, army: 0 }).length).toBe(0);
+  });
+
+  it('trains some infantry with anti-tank guns once a threat has armour and it has the guns', () => {
+    const state = newGameState(scenario, 3);
+    state.politics['DEU']!.warGoals.push({ target: 'POL', untilDay: 9999 });
+    const pol = state.countries['POL']!;
+    pol.manpower = 2_000_000;
+    pol.recruitable = 4_000_000;
+    for (const kind of ['infantry_kit', 'artillery', 'support_kit']) pol.stockpile[kind] = 100_000;
+    const templates = () => planTrainingOrders(state, land, 'POL', { factories: 100, army: 0, habits }).map((c) => (c.type === 'training.add' ? `${c.template}x${c.count}` : ''));
+    expect(templates().every((t) => t.startsWith('infantry'))).toBe(true);
+    expect(templates().some((t) => t.startsWith('infantry_at'))).toBe(false);
+    pol.research.done.push('anti_tank_guns');
+    const hasArmour = Object.values(state.units).some((u) => u.owner === 'DEU' && u.formation === 'armour');
+    if (!hasArmour) {
+      const german = Object.values(state.units).find((u) => u.owner === 'DEU')!;
+      german.formation = 'armour';
+    }
+    expect(templates().some((t) => t.startsWith('infantry_at'))).toBe(true);
+  });
+
+  it('never gives a building order the rules would turn down', () => {
+    const state = newGameState(scenario, 3);
+    const totals = workshopTotals(state);
+    for (const country of ['DEU', 'GBR', 'FRA', 'SUN', 'USA', 'ITA', 'JPN', 'POL', 'CHN']) {
+      const orders = planConstructionOrders(state, RULES, country, totals, { land, plan: { strategy: strategyOf(STRATEGIES, country), posture: 'prepare' } });
+      for (const c of orders) {
+        expect(validateCommand(state, c, RULES, land).ok, `${country} ${JSON.stringify(c)}`).toBe(true);
+        applyCommand(state, c, RULES, land);
+      }
+    }
+  });
+
+  it('can make the computer stronger for the great powers it plays', () => {
+    const state = newGameState(scenario, 3);
+    const session = new GameSession(state, RULES, land);
+    expect(session.issue({ type: 'game.setDifficulty', country: 'DEU', level: 'hard', computer: true }).ok).toBe(true);
+    expect(state.handicaps?.['DEU']?.modifiers).toEqual(RULES.difficulty!.computer!['hard']);
+    expect(RULES.difficulty!.computer!['hard']!.productionOutputMilli).toBeGreaterThan(0);
+    expect(session.issue({ type: 'game.setDifficulty', country: 'DEU', level: 'nonsense', computer: true }).ok).toBe(false);
+  });
+});

@@ -42,5 +42,50 @@
   "minManpowerMilli": 100,
   "armyUnits": 24
  },
- "minFleetWarships": 3
+ "minFleetWarships": 3,
+ "habitsNote": "Smaller habits, in thousandths (see Habits in src/sim/strategy.ts). luckMilli: the odds an army wants before it attacks wander up or down by up to this share each month, and researchLuckMilli: a technology's place in the queue may move by up to this much of a year, so different seeds give different games. researchBranches: branches put first under each posture (industry and building in peace, weapons and doctrine in war); researchStepMilli: what one step down that list is worth against a technology's year. counterIntelMinMandateMilli: counter-intelligence is raised a level a month towards the strongest bureau among its enemies, those holding a war goal on it and its rival, while it has this much Mandate left. borderWatchMilli: at peace, formations kept facing a neighbour with a war goal on it, against that neighbour's. threatShareMilli: at peace the army it trains up to is at least this share of the formations of those who threaten it. antiTankShareMilli: share of new infantry trained with anti-tank guns once an enemy or rival has armour. rushOddsMilli: an army that brings this many times the odds it needs attacks at once, without waiting for its plan; a country losing its war (posture defend) wants half as much again before any attack.",
+ "habits": {
+  "luckMilli": 120,
+  "researchLuckMilli": 400,
+  "researchBranches": {
+   "build": [
+    "industry",
+    "electronics",
+    "land",
+    "air",
+    "doctrine",
+    "naval"
+   ],
+   "prepare": [
+    "land",
+    "industry",
+    "air",
+    "doctrine",
+    "electronics",
+    "naval"
+   ],
+   "war": [
+    "land",
+    "doctrine",
+    "air",
+    "industry",
+    "electronics",
+    "naval"
+   ],
+   "defend": [
+    "land",
+    "air",
+    "doctrine",
+    "industry",
+    "electronics",
+    "naval"
+   ]
+  },
+  "researchStepMilli": 250,
+  "counterIntelMinMandateMilli": 50000,
+  "borderWatchMilli": 800,
+  "threatShareMilli": 400,
+  "antiTankShareMilli": 250,
+  "rushOddsMilli": 3000
+ }
 }
