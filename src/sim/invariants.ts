@@ -1,4 +1,5 @@
 import { checkConflicts } from './wars';
+import { MAX_COOLDOWNS } from './strategy';
 import type { EconomyRules } from './economy';
 import { formationRule } from './formations';
 import type { LandData } from './land';
@@ -165,6 +166,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   if (state.conferences.length > 50) alarm('unbounded', `${state.conferences.length} peace conferences are open at once`);
   if (state.diplomacy.offers.length > 500) alarm('unbounded', `${state.diplomacy.offers.length} diplomatic offers are waiting`);
   for (const id of Object.keys(state.strategy ?? {})) if (!state.countries[id]) alarm('unbounded', `the computer keeps a plan for ${id}, which is gone`);
+  for (const id of Object.keys(state.strategy ?? {})) if (Object.keys(state.strategy![id]!.cooldowns ?? {}).length > MAX_COOLDOWNS) alarm('unbounded', `the computer remembers more than ${MAX_COOLDOWNS} targets to wait on for ${id}`);
   if ((state.diplomacy.treatyOffers?.length ?? 0) > 500) alarm('unbounded', `${state.diplomacy.treatyOffers!.length} treaty offers are waiting`);
   for (const [key, until] of Object.entries(state.diplomacy.treaties ?? {})) {
     const [a, b] = key.split('|');
