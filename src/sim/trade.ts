@@ -6,6 +6,7 @@ import { warKey, type LandData } from './land';
 import { baseHolder, fleetFuel, fleetId, newFleet } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
+import { planWay, type ShippingRules, type ShippingWay } from './shipping';
 
 /**
  * The war economy: buying raw materials from other countries, building ships, and fuel.
@@ -32,9 +33,12 @@ export interface TradeRules {
   maxShipQueue: number;
   /** Work for each kind of ship, in thousandths. `convoy` is a merchant convoy. */
   ships: Record<string, { costMilli: number }>;
+  /** Trade travels by convoy where there is no way overland (src/sim/shipping.ts). Absent = goods arrive at once. */
+  shipping?: ShippingRules;
 }
 
-export interface TradeDeal {
+/** A purchase. The way it travels (`link`, `route`, `convoys`) is planned by the daily shipping round. */
+export interface TradeDeal extends ShippingWay {
   resource: ResourceId;
   seller: CountryId;
   tonnesDaily: number;
@@ -106,12 +110,12 @@ export function checkDeal(state: GameState, rules: EconomyRules, buyer: CountryI
 }
 
 /** The country with the most of a resource to spare that will sell to `buyer`, or '' for none. */
-export function bestSeller(state: GameState, rules: EconomyRules, buyer: CountryId, resource: ResourceId, table = spareTable(state, rules), ids: readonly string[] = sortedIds(state.countries)): { seller: CountryId; spare: number } {
+export function bestSeller(state: GameState, rules: EconomyRules, buyer: CountryId, resource: ResourceId, table = spareTable(state, rules), ids: readonly string[] = sortedIds(state.countries), reachable?: (seller: CountryId) => boolean): { seller: CountryId; spare: number } {
   let best = { seller: '', spare: 0 };
   for (const id of ids) {
     if (id === buyer || state.wars.includes(warKey(buyer, id))) continue;
     const spare = table[id]?.[resource] ?? 0;
-    if (spare > best.spare) best = { seller: id, spare };
+    if (spare > best.spare && (!reachable || reachable(id))) best = { seller: id, spare };
   }
   return best;
 }
@@ -280,6 +284,13 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
   if (!trade || !own) return [];
   const commands: Command[] = [];
   let deals = own.trades?.length ?? 0;
+  // With shipping rules, only sellers the goods can reach from (src/sim/shipping.ts).
+  const ways = new Map<CountryId, boolean>();
+  const reachable = land && trade.shipping ? (seller: CountryId) => {
+    let ok = ways.get(seller);
+    if (ok === undefined) ways.set(seller, (ok = planWay(state, land, seller, country).link !== 'none'));
+    return ok;
+  } : undefined;
   round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly);
   for (const line of resourceLedger(state, rules, country, round.totals)) {
     if (deals >= trade.maxDealsPerCountry) break;
@@ -289,7 +300,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     const want = -line.balanceDaily - (own.trades ?? []).filter((d) => d.resource === line.resource).reduce((s, d) => s + d.tonnesDaily, 0);
     if (want <= 0) continue;
     round.table ??= spareTable(state, rules);
-    const { seller, spare } = bestSeller(state, rules, country, line.resource, round.table, (round.ids ??= sortedIds(state.countries)));
+    const { seller, spare } = bestSeller(state, rules, country, line.resource, round.table, (round.ids ??= sortedIds(state.countries)), reachable);
     const amount = Math.min(want, spare);
     if (seller === '' || amount <= 0) continue;
     commands.push({ type: 'trade.buy', country, resource: line.resource, seller, tonnesDaily: amount });
@@ -305,7 +316,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     const buying = (own.trades ?? []).filter((d) => d.resource === 'oil').reduce((sum, d) => sum + d.tonnesDaily, 0);
     if (burn > 0 && buying === 0 && (own.resourceStock.oil ?? 0) < burn * 90) {
       round.table ??= spareTable(state, rules);
-      const { seller, spare } = bestSeller(state, rules, country, 'oil', round.table, (round.ids ??= sortedIds(state.countries)));
+      const { seller, spare } = bestSeller(state, rules, country, 'oil', round.table, (round.ids ??= sortedIds(state.countries)), reachable);
       if (seller !== '' && spare > 0) commands.push({ type: 'trade.buy', country, resource: 'oil', seller, tonnesDaily: Math.min(burn, spare) });
     }
   }
