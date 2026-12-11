@@ -2028,6 +2028,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
+      planFallback(land, army, t.contacts, round.held, commands);
     });
   }
   return commands;
@@ -2109,6 +2110,35 @@ function isFast(state: GameState, land: LandData, id: UnitId): boolean {
   const unit = state.units[id];
   const type = unit ? formationRule(state, land, unit.formation)?.unitType : undefined;
   return type === 'armour' || type === 'motorised';
+}
+
+/**
+ * A fallback line one province behind the army's part of the front, where its worn formations
+ * rest and come back from (HoI4's armies are given one as a matter of course). It is drawn again
+ * only once the front has moved on from most of it.
+ */
+function planFallback(land: LandData, army: ArmyState, contacts: readonly Contact[], held: CountryId[], commands: Command[]): void {
+  const ops = land.rules.operations!;
+  if (!ops.fallback) return;
+  const sector = army.sector.length > 0 ? new Set(army.sector) : null;
+  const front = new Set<ProvinceId>();
+  for (const c of contacts) if (!sector || sector.has(land.state[c.own]!)) front.add(c.own);
+  if (front.size === 0) return;
+  const line = new Set<ProvinceId>();
+  for (const p of front) {
+    for (const n of land.neighbours[p]!) {
+      if (front.has(n) || held[n] !== army.owner) continue;
+      // Behind the front: no enemy (or anyone else's) ground next to it.
+      if (land.neighbours[n]!.some((m) => held[m] !== army.owner)) continue;
+      line.add(n);
+    }
+  }
+  const wanted = [...line].sort((a, b) => a - b).slice(0, ops.maxLineProvinces);
+  if (wanted.length === 0) return;
+  const now = army.fallback ?? [];
+  const keep = new Set(wanted);
+  if (now.length > 0 && now.filter((p) => keep.has(p)).length * 2 >= now.length) return;
+  commands.push({ type: 'army.fallback', country: army.owner, army: army.id, provinces: wanted });
 }
 
 /** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
