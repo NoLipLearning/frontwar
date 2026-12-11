@@ -209,3 +209,50 @@ describe('the session record for long games', () => {
     expect(b.fingerprint()).toBe(a.fingerprint());
   });
 });
+
+describe('the pause vote', () => {
+  it('keeps a pause until whoever called it, or most of the table, plays on', async () => {
+    const host = join('Ann');
+    await waitFor('room', () => host.room !== '');
+    const ben = join('Ben', host.room);
+    const cat = join('Cat', host.room);
+    await waitFor('all in', () => host.players.length === 3 && ben.you > 0 && cat.you > 0);
+    host.pick('DEU');
+    ben.pick('POL');
+    cat.pick('FRA');
+    await waitFor('picked', () => host.players.every((p) => p.country !== ''));
+    host.start(new GameSession(start(), rules, land));
+    await waitFor('started', () => [host, ben, cat].every((p) => p.session !== null));
+
+    // The pause at the start is nobody's: a guest's vote alone does not lift it, the host's does.
+    ben.setSpeed(3);
+    await waitFor('one vote counted', () => host.pause?.votes.length === 1);
+    expect(host.speed).toBe(0);
+    expect(host.pause).toMatchObject({ by: 0, needed: 2 });
+    host.setSpeed(4);
+    await waitFor('running', () => [host, ben, cat].every((p) => p.speed === 4));
+    expect(host.pause).toBe(null);
+
+    // Ben calls a pause. The host alone cannot lift it; a second vote makes a majority of three.
+    ben.setSpeed(0);
+    await waitFor('paused by Ben', () => [host, ben, cat].every((p) => p.speed === 0 && p.pause?.by === ben.you));
+    host.setSpeed(5);
+    await waitFor('host voted', () => cat.pause?.votes.includes(host.you) === true);
+    expect(cat.speed).toBe(0);
+    cat.setSpeed(1);
+    await waitFor('majority plays on at the speed the host named', () => [host, ben, cat].every((p) => p.speed === 5));
+
+    // Whoever called a pause lifts it alone.
+    cat.setSpeed(0);
+    await waitFor('paused by Cat', () => host.pause?.by === cat.you);
+    cat.setSpeed(2);
+    await waitFor('Cat plays on', () => [host, ben, cat].every((p) => p.speed === 5));
+
+    // A guest cannot change the speed of a running game.
+    ben.setSpeed(1);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(host.speed).toBe(5);
+    host.setSpeed(0);
+    await waitFor('stopped', () => [host, ben, cat].every((p) => p.speed === 0));
+  }, 30000);
+});

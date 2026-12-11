@@ -152,7 +152,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   politics: {
     title: 'Government, stability and war support',
-    body: 'Each country has a government of an ideology, laws and advisors. Stability keeps factories working and Mandate coming; war support decides which laws and wars the people will accept.',
+    body: 'Each country has a government of an ideology, laws and advisors. High stability brings more Mandate and low stability costs it, and a country that loses its hold can break into civil war; war support decides which laws and wars the people will accept.',
     see: ['mandate', 'alarm', 'civilwar'],
   },
   alarm: {

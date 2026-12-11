@@ -51,7 +51,7 @@ interface Props {
   /** The building picked in Construction to place on the map, or ''. */
   buildTool: Building | '';
   onBuildTool: (building: Building | '') => void;
-  colourOf: (id: string) => string | undefined;
+  colourOf: (id: string) => readonly [number, number, number] | undefined;
 }
 
 /** A raw material's name. */
