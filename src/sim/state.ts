@@ -56,8 +56,8 @@ export interface CountryState {
   trades?: TradeDeal[];
   /** Lend-lease streams this country is sending. Absent when none. */
   lendLease?: LendLeaseShipment[];
-  /** Ships ordered from the country's shipyards, front first. Absent when none. */
-  shipQueue?: { kind: string; progressMilli: number }[];
+  /** Ships on order, front first. A refit (kind 'refit') names its fleet and carries the work it takes, fixed when ordered. */
+  shipQueue?: { kind: string; progressMilli: number; fleet?: string; costMilli?: number }[];
   /** How well the yards build each kind of ship they have built, in thousandths (TradeRules.yardEfficiency). Absent kind: not built yet. */
   yardEfficiency?: Record<string, number>;
   /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */

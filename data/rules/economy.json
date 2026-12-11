@@ -169,6 +169,9 @@
       "heavy_cruiser": {
         "costMilli": 8000000
       },
+      "battlecruiser": {
+        "costMilli": 14000000
+      },
       "battleship": {
         "costMilli": 18000000
       },

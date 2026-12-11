@@ -4,7 +4,7 @@
  */
 
 import { tally } from './ledger';
-import { HOURS_PER_DAY } from './calendar';
+import { HOURS_PER_DAY, dateFromHour } from './calendar';
 import { atWar, type LandData } from './land';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { randomInt } from './rng';
@@ -90,6 +90,37 @@ export interface NavyRules {
   mines?: MineRules;
   /** Admirals' skill and traits. Absent: admirals add nothing. */
   admirals?: AdmiralRules;
+  /** Weather at sea. Absent: always calm. */
+  weather?: SeaWeatherRules;
+  /** Refits in the shipyards. Absent: ships cannot be refitted and every ship has the country's latest research. */
+  refit?: RefitRules;
+}
+
+export type SeaWeather = 'calm' | 'rough' | 'storm';
+
+/**
+ * Weather at sea, never stored: it follows from the date, the zone's latitude and the game's seed.
+ * Each band covers latitudes from `fromDegrees` up to the next band's, either side of the equator,
+ * and gives for each month (as the northern half of the world has them) the chance, in thousandths,
+ * that a period of `periodDays` is stormy, and the chance that it is rough.
+ */
+export interface SeaWeatherRules {
+  periodDays: number;
+  bands: { fromDegrees: number; storm: number[]; rough: number[] }[];
+  /** What bad weather does, in thousandths added: to the hits of ships' guns, to aircraft over the sea (carrier strikes, naval strikes) and to raiders on convoy routes. */
+  effects: Record<'rough' | 'storm', { gunneryMilli: number; airMilli: number; raidMilli: number }>;
+  /** Sea landings into a stormy zone wait this many hours and try again. */
+  landingDelayHours: number;
+}
+
+/** Refits: a fleet in a big enough base is brought up to the country's latest research in the shipyards. */
+export interface RefitRules {
+  /** Work a refit takes, as a share of building the ships new, in thousandths. */
+  costMilli: number;
+  /** Lowest level of naval base a fleet can be refitted at. */
+  minBaseLevel: number;
+  /** The computer refits a fleet whose ships fall this far behind, in thousandths of attack bonus, while it is not at war. */
+  aiGapMilli: number;
 }
 
 /** A fleet: ships by class, in port at a naval base or out in a sea zone. */
@@ -119,6 +150,14 @@ export interface FleetState {
   restUntilDay?: number;
   /** The admiral leading the fleet. Absent = an unnamed officer who adds nothing. */
   admiral?: Admiral;
+  /**
+   * The research bonus to attack (thousandths) the fleet's ships of each class were built or last
+   * refitted with. Ships only get later research once refitted. A class missing from it is
+   * stamped with the country's bonus of the day by `dailyFits`.
+   */
+  fitted?: Record<ShipClassId, number>;
+  /** True while the fleet is in the shipyards for a refit: it cannot sail or be given a mission. */
+  refitting?: boolean;
 }
 
 export interface StartingFleet {
@@ -194,12 +233,133 @@ export function fleetAttack(rules: NavyRules, fleet: FleetState, state?: GameSta
   let attack = 0;
   const all = state ? techBonus(state, fleet.owner, 'navy.all.attack') : 0;
   for (const kind in fleet.ships) {
-    const bonus = state ? all + techBonus(state, fleet.owner, `navy.${kind}.attack`) : 0;
+    let bonus = state ? all + techBonus(state, fleet.owner, `navy.${kind}.attack`) : 0;
+    // Ships carry the research they were built or refitted with, never more than the country has.
+    const fit = fleet.fitted?.[kind];
+    if (state && rules.refit && fit !== undefined && fit < bonus) bonus = fit;
     attack += withBonus(fleet.ships[kind]! * (rules.classes[kind]?.attack ?? 0), bonus);
   }
   if (state && fleetDry(rules, fleet, state)) attack = Math.floor((attack * rules.outOfFuelMilli!) / MILLI);
   if (state && fleet.admiral) attack = withBonus(attack, admiralBonus(rules, fleet, 'attack'));
   return attack;
+}
+
+/** The research bonus to attack a country's new ships of a class get today, in thousandths. */
+export function shipFit(state: GameState, country: CountryId, kind: ShipClassId): number {
+  return techBonus(state, country, 'navy.all.attack') + techBonus(state, country, `navy.${kind}.attack`);
+}
+
+/** How far a fleet's ships of each class lag behind the country's research, in thousandths of attack bonus. Only classes that lag are listed. */
+export function fitGaps(state: GameState, fleet: FleetState): Record<ShipClassId, number> {
+  const gaps: Record<ShipClassId, number> = {};
+  for (const kind of Object.keys(fleet.ships).sort()) {
+    const fit = fleet.fitted?.[kind];
+    if (fit === undefined) continue;
+    const gap = shipFit(state, fleet.owner, kind) - fit;
+    if (gap > 0) gaps[kind] = gap;
+  }
+  return gaps;
+}
+
+/** The largest lag of any class in a fleet, in thousandths. */
+export function fitGap(state: GameState, fleet: FleetState): number {
+  let most = 0;
+  for (const gap of Object.values(fitGaps(state, fleet))) if (gap > most) most = gap;
+  return most;
+}
+
+/**
+ * Adds `n` ships of a class to a fleet that carry research bonus `fit`; the class's fit becomes
+ * the average over its ships, rounded down. Used for new ships, merges and splits.
+ */
+export function addShips(fleet: FleetState, kind: ShipClassId, n: number, fit: number | undefined): void {
+  if (n <= 0) return;
+  const had = fleet.ships[kind] ?? 0;
+  const old = fleet.fitted?.[kind];
+  fleet.ships[kind] = had + n;
+  if (fit === undefined && old === undefined) return;
+  const a = old ?? fit!, b = fit ?? old!;
+  (fleet.fitted ??= {})[kind] = Math.floor((a * had + b * n) / (had + n));
+}
+
+/** Once a day: ships of a class no fit is kept for yet take the country's research of the day. */
+export function dailyFits(state: GameState, land: LandData): void {
+  if (!land.navy?.refit) return;
+  for (const id of sortedIds(state.fleets)) {
+    const fleet = state.fleets[id]!;
+    for (const kind of Object.keys(fleet.ships).sort()) {
+      if (fleet.fitted?.[kind] !== undefined) continue;
+      (fleet.fitted ??= {})[kind] = shipFit(state, fleet.owner, kind);
+    }
+    if (fleet.fitted) for (const kind of Object.keys(fleet.fitted)) if (!fleet.ships[kind]) delete fleet.fitted[kind];
+  }
+}
+
+/** Shipyard work a refit of a fleet takes, in thousandths, from each class's cost to build. */
+export function refitCost(rules: NavyRules, shipCost: (kind: ShipClassId) => number, fleet: FleetState): number {
+  if (!rules.refit) return 0;
+  let cost = 0;
+  for (const kind of Object.keys(fleet.ships).sort()) cost += Math.floor((shipCost(kind) * rules.refit.costMilli) / MILLI) * fleet.ships[kind]!;
+  return cost;
+}
+
+/** Why a fleet cannot be refitted now, or ''. */
+export function checkRefit(state: GameState, land: LandData, fleet: FleetState): string {
+  const rules = land.navy?.refit;
+  if (!rules) return 'Refits are not in this game';
+  if (fleet.refitting) return 'The fleet is already in the yards';
+  if (fleet.sea !== 0 || fleet.path.length > 0) return 'The fleet must be in port';
+  if (baseHolder(state, land.state, fleet.base) !== fleet.owner) return 'The fleet must lie at a base its country holds';
+  if ((state.navalBases[fleet.base] ?? 0) < rules.minBaseLevel) return `Refits need a naval base of level ${rules.minBaseLevel} or more`;
+  if (fitGap(state, fleet) <= 0) return 'The ships already have your latest research';
+  return '';
+}
+
+/** Brings a fleet back from the yards with the country's research of the day. */
+export function finishRefit(state: GameState, fleet: FleetState): void {
+  delete fleet.refitting;
+  fleet.fitted = {};
+  for (const kind of Object.keys(fleet.ships).sort()) fleet.fitted[kind] = shipFit(state, fleet.owner, kind);
+}
+
+/** A 32-bit hash of whole numbers, for weather that every machine works out the same. */
+function hashInts(a: number, b: number, c: number): number {
+  let h = (a ^ 0x811c9dc5) >>> 0;
+  h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  h = Math.imul(h ^ c, 0x01000193) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d) >>> 0;
+  h ^= h >>> 12;
+  return h >>> 0;
+}
+
+/** The weather in a sea zone now. Never stored: it follows from the date, the zone and the game's seed. */
+export function seaWeather(state: GameState, land: LandData, sea: SeaId): SeaWeather {
+  const rules = land.navy?.weather;
+  if (!rules || sea <= 0) return 'calm';
+  const lat = land.seaLat?.[sea] ?? 0;
+  const degrees = Math.floor(Math.abs(lat) / 100);
+  let band: SeaWeatherRules['bands'][number] | undefined;
+  for (const b of rules.bands) if (degrees >= b.fromDegrees && (!band || b.fromDegrees > band.fromDegrees)) band = b;
+  if (!band) return 'calm';
+  const month = dateFromHour(state.hour).month;
+  const northern = lat >= 0 ? month : ((month + 5) % 12) + 1;
+  const period = Math.floor(state.hour / (HOURS_PER_DAY * Math.max(1, rules.periodDays)));
+  const roll = hashInts(state.aiSeed ?? 0, period, sea) % MILLI;
+  const storm = band.storm[northern - 1] ?? 0;
+  if (roll < storm) return 'storm';
+  return roll < storm + (band.rough[northern - 1] ?? 0) ? 'rough' : 'calm';
+}
+
+/** What the weather in a zone does to one effect ('gunneryMilli', 'airMilli' or 'raidMilli'), in thousandths added. */
+export function seaWeatherMilli(state: GameState, land: LandData, sea: SeaId, effect: 'gunneryMilli' | 'airMilli' | 'raidMilli'): number {
+  const weather = seaWeather(state, land, sea);
+  return weather === 'calm' ? 0 : land.navy!.weather!.effects[weather][effect];
+}
+
+/** `value` changed by a weather effect in thousandths, never below nothing. */
+export function weathered(value: number, milli: number): number {
+  return milli === 0 ? value : Math.max(0, Math.floor((value * (MILLI + milli)) / MILLI));
 }
 
 /** Aircraft a fleet's carriers hold at full strength. */
@@ -383,10 +543,13 @@ export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[]
     if (zone.size < 2) continue;
     const countries = [...zone.keys()].sort();
     const sides: SeaBattleSide[] = [];
+    const gunnery = rules.weather ? seaWeatherMilli(state, land, sea, 'gunneryMilli') : 0;
+    const flying = rules.weather ? seaWeatherMilli(state, land, sea, 'airMilli') : 0;
     for (const c of countries) {
       const side = zone.get(c)!;
       side.enemies = countries.filter((other) => other !== c && atWar(state, c, other));
-      side.hits = Math.floor((side.attack * rules.battle.dailyHitsMilli) / MILLI);
+      // Heavy seas spoil the gunnery of both sides alike.
+      side.hits = weathered(Math.floor((side.attack * rules.battle.dailyHitsMilli) / MILLI), gunnery);
       if (side.enemies.length > 0) sides.push(side);
     }
     // Carrier strikes: the aircraft fly at the enemy's ships, their share of the sky against the
@@ -403,7 +566,7 @@ export function currentSeaBattles(state: GameState, land: LandData): SeaBattle[]
       const share = theirAir === 0 ? MILLI : Math.floor((side.carrierAirAttack * MILLI) / (side.carrierAirAttack + theirAir));
       const spoil = Math.min(strike.maxSpoilMilli, theirAa * strike.spoilPerAntiAirMilli);
       const points = Math.floor((Math.floor((side.carrierMilli * air.naval) / MILLI) * share) / MILLI);
-      side.airHits = Math.floor((Math.floor((points * strike.hitMilli) / MILLI) * (MILLI - spoil)) / MILLI);
+      side.airHits = weathered(Math.floor((Math.floor((points * strike.hitMilli) / MILLI) * (MILLI - spoil)) / MILLI), flying);
       side.hits += side.airHits;
     }
     if (sides.length >= 2) battles.push({ sea, sides });

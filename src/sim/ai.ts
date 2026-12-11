@@ -1368,7 +1368,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     for (const id of sortedIds(state.fleets)) {
       const f = state.fleets[id]!;
       if (!enemies.includes(f.owner)) continue;
-      const size = (f.ships.battleship ?? 0) * 4 + (f.ships.carrier ?? 0) * 4 + (f.ships.heavy_cruiser ?? 0) * 2 + (f.ships.light_cruiser ?? 0) + (f.ships.destroyer ?? 0);
+      const size = (f.ships.battleship ?? 0) * 4 + (f.ships.battlecruiser ?? 0) * 3 + (f.ships.carrier ?? 0) * 4 + (f.ships.heavy_cruiser ?? 0) * 2 + (f.ships.light_cruiser ?? 0) + (f.ships.destroyer ?? 0);
       if (size === 0) continue;
       if (f.sea === 0) port.set(land.state[f.base]!, (port.get(land.state[f.base]!) ?? 0) + size);
       else sea.set(f.sea, (sea.get(f.sea) ?? 0) + size);

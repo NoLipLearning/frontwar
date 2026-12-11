@@ -11,6 +11,8 @@
  * - escort: goes where its own convoys pass in its area and fends off more raiders.
  * - mines: lays mines in the zones of its area with fewest; enemy mines hurt ships and convoys.
  * - sweep: clears enemy mines from its area, worst zone first.
+ * - invasion: waits in port and covers its country's sea landings into its area: it counts for
+ *   more towards naval superiority off the beach, and the troops come ashore in better order.
  *
  * A fleet on a mission that meets an enemy much stronger than its side breaks off for its base
  * and rests there before taking up the mission again.
@@ -23,14 +25,14 @@
 import { tally } from './ledger';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, type LandData, type SupplyLine } from './land';
-import { baseHolder, damageFleet, fleetAttack, fleetId, fleetSea, fleetSize, findSeaPath, newFleet, type FleetState, type NavyRules } from './navy';
+import { addShips, baseHolder, damageFleet, fleetAttack, fleetId, fleetSea, fleetSize, findSeaPath, newFleet, type FleetState, type NavyRules } from './navy';
 import type { Command } from './commands';
 import { techBonus } from './research';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { SeaId } from './world';
 
-export type NavalMission = 'none' | 'patrol' | 'strike' | 'raid' | 'escort' | 'mines' | 'sweep';
-export const NAVAL_MISSIONS: readonly NavalMission[] = ['none', 'patrol', 'strike', 'raid', 'escort', 'mines', 'sweep'];
+export type NavalMission = 'none' | 'patrol' | 'strike' | 'raid' | 'escort' | 'mines' | 'sweep' | 'invasion';
+export const NAVAL_MISSIONS: readonly NavalMission[] = ['none', 'patrol', 'strike', 'raid', 'escort', 'mines', 'sweep', 'invasion'];
 
 /** What an admiral learns from: a day in battle, or a day at war at sea on a mission of that kind. */
 export type SeaWork = 'battle' | 'raid' | 'escort' | 'mines' | 'patrol';
@@ -103,6 +105,12 @@ export interface MissionRules {
   submarineHiddenMilli: number;
   escortDetectionMilli: number;
   patrolDetectionMilli: number;
+  /** Detection each level of coastal radar gives in the sea zones off its state, in thousandths. Absent: radar does not find submarines. */
+  radarDetectionPerLevelMilli?: number;
+  /** Invasion support: a covering fleet's ship power counts this many times towards naval superiority for a landing, in thousandths. */
+  invasionSuperiorityMilli?: number;
+  /** Organisation troops landing under a covering fleet come ashore with on top, in thousandths. */
+  invasionArriveOrgMilli?: number;
 }
 
 export interface MineRules {
@@ -237,7 +245,75 @@ export function spottedZones(state: GameState, land: LandData, country: CountryI
       frontier = next;
     }
   }
+  // Coastal radar sees the waters off the states the country holds.
+  for (const zone of radarZones(state, land, country).keys()) seen.add(zone);
   return seen;
+}
+
+/** Who holds a state: its occupier, or else its owner. */
+function holderOf(state: GameState, id: string): CountryId | undefined {
+  return state.occupation[id]?.occupier ?? state.states[id]?.owner;
+}
+
+/** Sea zones off the coasts of states a country holds with radar, with the best radar level over each. */
+export function radarZones(state: GameState, land: LandData, country: CountryId): Map<SeaId, number> {
+  const out = new Map<SeaId, number>();
+  for (const id of sortedIds(state.states)) {
+    const level = state.states[id]!.radar ?? 0;
+    if (level <= 0 || holderOf(state, id) !== country) continue;
+    for (const zone of land.stateSeas[id] ?? []) if ((out.get(zone) ?? 0) < level) out.set(zone, level);
+  }
+  return out;
+}
+
+/** The best radar level a country has on the coasts of a sea zone. */
+export function radarOver(state: GameState, land: LandData, country: CountryId, sea: SeaId): number {
+  let best = 0;
+  for (const id of land.seaStates?.[sea] ?? []) {
+    const level = state.states[id]?.radar ?? 0;
+    if (level > best && holderOf(state, id) === country) best = level;
+  }
+  return best;
+}
+
+/** Zones off the coasts where a country's sea landings are being prepared or are going in. */
+export function landingZones(state: GameState, land: LandData, country: CountryId): Set<SeaId> {
+  const out = new Set<SeaId>();
+  for (const l of state.landings ?? []) {
+    if (l.by !== 'sea' || state.units[l.unit]?.owner !== country) continue;
+    const zone = land.seaOf[l.target] ?? 0;
+    if (zone > 0) out.add(zone);
+  }
+  return out;
+}
+
+/** A country's fleets at sea in a zone on an invasion support mission covering it, in ID order. */
+export function fleetsOnInvasionSupport(state: GameState, sea: SeaId, country: CountryId): FleetState[] {
+  const out: FleetState[] = [];
+  for (const id of sortedIds(state.fleets)) {
+    const f = state.fleets[id]!;
+    if (f.owner === country && f.sea === sea && f.path.length === 0 && f.mission === 'invasion' && (f.area ?? []).includes(sea)) out.push(f);
+  }
+  return out;
+}
+
+/**
+ * Extra ship power a country's covering fleets add towards naval superiority for a landing in a
+ * zone: their ships' attack (as `seaPower` in landings.ts counts it) times the rule's share less one.
+ */
+export function invasionSupportPower(state: GameState, land: LandData, country: CountryId, sea: SeaId): number {
+  const rules = land.navy;
+  const share = rules?.missions?.invasionSuperiorityMilli ?? MILLI;
+  if (!rules || share <= MILLI) return 0;
+  let power = 0;
+  for (const f of fleetsOnInvasionSupport(state, sea, country)) for (const kind in f.ships) power += f.ships[kind]! * (rules.classes[kind]?.attack ?? 0);
+  return Math.floor((power * (share - MILLI)) / MILLI);
+}
+
+/** Organisation on top that troops landing in a zone get from a covering fleet, in thousandths. */
+export function invasionArriveOrgMilli(state: GameState, land: LandData, country: CountryId, sea: SeaId): number {
+  const extra = land.navy?.missions?.invasionArriveOrgMilli ?? 0;
+  return extra > 0 && fleetsOnInvasionSupport(state, sea, country).length > 0 ? extra : 0;
 }
 
 /** Sets a fleet sailing to a zone (or stops it where it is). Returns false when there is no way. */
@@ -376,6 +452,22 @@ export function dailyNavalMissions(state: GameState, land: LandData, table?: Map
         if (want !== fleet.sea) sailTo(land, fleet, want);
         break;
       }
+      case 'invasion': {
+        if (!war) { if (fleet.sea !== 0 && !moving) goHome(state, land, fleet); break; }
+        // The nearest zone of the area off a beach where the country's troops are about to land.
+        const beaches = landingZones(state, land, country);
+        let target = 0, best = -1;
+        for (const z of area) {
+          if (!beaches.has(z)) continue;
+          const path = findSeaPath(land, at, z);
+          if (path !== null && (best < 0 || path.length < best)) { best = path.length; target = z; }
+        }
+        if (target !== 0) {
+          const end = fleet.path.length > 0 ? fleet.path[fleet.path.length - 1]! : fleet.sea;
+          if (end !== target) sailTo(land, fleet, target);
+        } else if (fleet.sea !== 0 && !moving) goHome(state, land, fleet);
+        break;
+      }
       case 'mines':
       case 'sweep': {
         if (moving) break;
@@ -486,6 +578,8 @@ export function submarineHiddenMilli(state: GameState, land: LandData, sea: SeaI
       if (f.mission === 'patrol') extra += m.patrolDetectionMilli;
       d = Math.max(d, techBonus(state, enemy, 'navy.detection') + extra);
     }
+    // Coastal radar catches submarines running on the surface near the shore.
+    if (m.radarDetectionPerLevelMilli) d += radarOver(state, land, enemy, sea) * m.radarDetectionPerLevelMilli;
     detection = Math.max(detection, d);
   }
   return Math.max(0, m.submarineHiddenMilli - detection);
@@ -533,6 +627,7 @@ export function checkFleetOrder(state: GameState, land: LandData | undefined, co
   if (!fleet || fleet.owner !== command.country) return 'No such fleet';
   const rules = land?.navy;
   if (!land || !rules) return 'The map is not loaded';
+  if (command.type !== 'fleet.admiral' && fleet.refitting) return 'The fleet is in the yards for a refit';
   switch (command.type) {
     case 'fleet.mission': {
       if (!NAVAL_MISSIONS.includes(command.mission)) return 'Unknown mission';
@@ -579,6 +674,7 @@ export function checkFleetOrder(state: GameState, land: LandData | undefined, co
     case 'fleet.merge': {
       const into = state.fleets[command.into];
       if (!into || into.owner !== command.country) return 'No such fleet';
+      if (into.refitting) return 'The fleet is in the yards for a refit';
       if (into.id === fleet.id) return 'A fleet cannot join itself';
       if (!samePlace(fleet, into)) return 'The fleets must be in the same place and not under way';
       return '';
@@ -624,6 +720,9 @@ export function applyFleetOrder(state: GameState, land: LandData, command: Fleet
       }
       const part = newFleet(id, fleet.owner, fleet.base, ships);
       part.sea = fleet.sea;
+      // The ships split off keep the research they carry.
+      if (fleet.fitted) for (const kind of Object.keys(ships)) if (fleet.fitted[kind] !== undefined) (part.fitted ??= {})[kind] = fleet.fitted[kind]!;
+      if (fleet.fitted) for (const kind of Object.keys(fleet.fitted)) if (!fleet.ships[kind]) delete fleet.fitted[kind];
       // Carrier aircraft missing go with the carriers, share for share.
       const carriers = (fleet.ships.carrier ?? 0) + (ships.carrier ?? 0);
       if (fleet.planesLost && ships.carrier && carriers > 0) {
@@ -636,7 +735,7 @@ export function applyFleetOrder(state: GameState, land: LandData, command: Fleet
     }
     case 'fleet.merge': {
       const into = state.fleets[command.into]!;
-      for (const kind of Object.keys(fleet.ships).sort()) into.ships[kind] = (into.ships[kind] ?? 0) + fleet.ships[kind]!;
+      for (const kind of Object.keys(fleet.ships).sort()) addShips(into, kind, fleet.ships[kind]!, fleet.fitted?.[kind]);
       into.damage += fleet.damage;
       if (fleet.planesLost) into.planesLost = (into.planesLost ?? 0) + fleet.planesLost;
       if (!into.admiral && fleet.admiral) into.admiral = fleet.admiral;

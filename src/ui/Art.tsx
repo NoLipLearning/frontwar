@@ -18,7 +18,7 @@ export const PICTURES: Record<string, string> = {
   close_support: 'close-support', bomber: 'bomber',
   // TODO: naval_bomber and transport need their own pictures; they borrow the bomber's until then.
   naval_bomber: 'bomber', transport: 'bomber', destroyer: 'destroyer', submarine: 'submarine',
-  light_cruiser: 'cruiser', heavy_cruiser: 'cruiser', battleship: 'battleship', carrier: 'carrier',
+  light_cruiser: 'cruiser', heavy_cruiser: 'cruiser', battleship: 'battleship', battlecruiser: 'battleship', carrier: 'carrier',
 };
 
 export function ArtIcon({ id, big = false }: { id: string; big?: boolean }) {

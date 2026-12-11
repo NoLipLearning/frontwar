@@ -2,7 +2,7 @@ import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, 
 import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, withinKm, type Mission, type PlaneId, type WingId } from './air';
-import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
+import { baseHolder, checkRefit, enterPort, findSeaPath, fleetSea, refitCost, type FleetId } from './navy';
 import { applyFleetOrder, checkFleetOrder, endMission, type NavalMission } from './missions';
 import { conferenceFor, occupationLawOf, warPairs, whitePeace, type Demand } from './peace';
 import { applyFormationCommand, formationRule, validateFormationCommand, type FormationCommand } from './formations';
@@ -13,7 +13,7 @@ import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral
 import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
-import { checkDeal, shipyardCount } from './trade';
+import { checkDeal, REFIT, shipyardCount } from './trade';
 import { cancelLanding, checkLanding, orderLanding } from './landings';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
@@ -59,6 +59,8 @@ export type Command =
   | { type: 'fleet.admiral'; country: CountryId; fleet: FleetId; name: string }
   /** Split ships off into a new fleet in the same place, with no mission and no admiral. */
   | { type: 'fleet.split'; country: CountryId; fleet: FleetId; ships: Record<string, number> }
+  /** Sends a fleet lying at a big enough base to the shipyards to be brought up to the country's latest research. */
+  | { type: 'fleet.refit'; country: CountryId; fleet: FleetId }
   /** Join a fleet into another in the same place (both in the same port, or both stopped in the same sea zone). */
   | { type: 'fleet.merge'; country: CountryId; fleet: FleetId; into: FleetId }
   /** Give an air wing a mission over a state within its range, or rest it (target ''). */
@@ -301,6 +303,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       const fleet = state.fleets[command.fleet];
       if (!fleet || fleet.owner !== command.country) return { ok: false, reason: 'No such fleet' };
       if (!land) return { ok: false, reason: 'The map is not loaded' };
+      if (fleet.refitting) return { ok: false, reason: 'The fleet is in the yards for a refit' };
       if (state.navalBases[command.base] === undefined) return { ok: false, reason: 'There is no naval base there' };
       if (baseHolder(state, land.state, command.base) !== command.country) return { ok: false, reason: 'That naval base is held by another country' };
       if (fleet.base === command.base && fleet.sea === 0) return { ok: false, reason: 'The fleet is already there' };
@@ -311,6 +314,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       const fleet = state.fleets[command.fleet];
       if (!fleet || fleet.owner !== command.country) return { ok: false, reason: 'No such fleet' };
       if (!land?.navy) return { ok: false, reason: 'The map is not loaded' };
+      if (fleet.refitting) return { ok: false, reason: 'The fleet is in the yards for a refit' };
       if (command.path.length > land.navy.maxSeaPathLength) return { ok: false, reason: 'That route is too long' };
       let at = fleetSea(land, fleet);
       if (at === 0) return { ok: false, reason: 'The fleet\'s base has no way out to sea' };
@@ -326,6 +330,16 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'fleet.merge': {
       const reason = checkFleetOrder(state, land, command);
       return reason ? { ok: false, reason } : { ok: true };
+    }
+    case 'fleet.refit': {
+      const fleet = state.fleets[command.fleet];
+      if (!fleet || fleet.owner !== command.country) return { ok: false, reason: 'No such fleet' };
+      if (!land?.navy || !rules.trade) return { ok: false, reason: 'The map is not loaded' };
+      const why = checkRefit(state, land, fleet);
+      if (why) return { ok: false, reason: why };
+      if (shipyardCount(state, command.country) === 0) return { ok: false, reason: 'You have no shipyards' };
+      if ((country.shipQueue?.length ?? 0) >= rules.trade.maxShipQueue) return { ok: false, reason: 'The ship queue is full' };
+      return { ok: true };
     }
     case 'wing.mission': {
       const wing = state.wings[command.wing];
@@ -801,7 +815,19 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'shipyard.queue':
       (country.shipQueue ??= []).push({ kind: command.kind, progressMilli: 0 });
       break;
-    case 'shipyard.cancel':
+    case 'fleet.refit': {
+      const fleet = state.fleets[command.fleet]!;
+      endMission(fleet);
+      fleet.refitting = true;
+      const costMilli = refitCost(land!.navy!, (kind) => rules.trade!.ships[kind]?.costMilli ?? 0, fleet);
+      (country.shipQueue ??= []).push({ kind: REFIT, progressMilli: 0, fleet: fleet.id, costMilli });
+      break;
+    }
+    case 'shipyard.cancel': {
+      // A refit called off lets the fleet out of the yards as it was.
+      const item = country.shipQueue![command.index]!;
+      if (item.kind === REFIT && item.fleet && state.fleets[item.fleet]) delete state.fleets[item.fleet]!.refitting;
+    }
       country.shipQueue!.splice(command.index, 1);
       if (country.shipQueue!.length === 0) delete country.shipQueue;
       break;
