@@ -129,6 +129,12 @@
     "maxYardsPerShip": 10,
     "yardFalloffMilli": 20,
     "yardFloorMilli": 600,
+    "yardEfficiency": {
+      "startMilli": 100,
+      "capMilli": 500,
+      "gainMilli": 8
+    },
+    "yardEfficiencyNote": "Yards learn each kind of ship (convoys too) as Arsenal lines learn a product: the first of a kind is built at 10% efficiency, and every day the yards work on it they close 0.8% of the gap to 50%, the most. Work is counted against 50%, so a practised yard does the full shipyardOutputDailyMilli and a new one a fifth of it: about 56% after 100 days, 72% after six months, full speed after a year. The times below are for practised yards.",
     "parallelNote": "The yards build up to maxParallelShips ships at once, front of the queue first, sharing the yards evenly; no more than maxYardsPerShip yards work on one ship, so yards beyond 30 stand idle. Every yard after the first on one ship does yardFalloffMilli less of its work (2% each, never below 60%): ten yards on one hull work at 82% each. With ten yards a battleship takes about two and a half years and a destroyer about ten weeks.",
     "maxShipQueue": 10,
     "ships": {

@@ -58,6 +58,8 @@ export interface CountryState {
   lendLease?: LendLeaseShipment[];
   /** Ships ordered from the country's shipyards, front first. Absent when none. */
   shipQueue?: { kind: string; progressMilli: number }[];
+  /** How well the yards build each kind of ship they have built, in thousandths (TradeRules.yardEfficiency). Absent kind: not built yet. */
+  yardEfficiency?: Record<string, number>;
   /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */
   industryMilli?: number;
   /** Convoys lost to raiders so far, and the part of the next one already lost, in thousandths. */
