@@ -67,6 +67,7 @@ export const eventStory: Record<string, string> = {
   "event.militia_columns.arm_the_people": "Arm the people and hold the line",
   "condition.esp_army_of_africa": "The Army of Africa",
   "condition.esp_militia_columns": "Militia columns",
+  "condition.esp_republic_resolve": "¡No pasarán!",
   "event.spain_aid_ita.title": "Rome and the Spanish rising",
   "event.spain_aid_ita.text": "The Spanish rebels promise a friendly Mediterranean if they win. Helping them would cost us men and guns we have only just finished spending in Ethiopia.",
   "event.spain_aid_ita.aid": "Send aircraft now and volunteers later",

@@ -1055,6 +1055,11 @@
               "days": 300
             },
             {
+              "type": "condition",
+              "condition": "esp_republic_resolve",
+              "days": 800
+            },
+            {
               "type": "warSupport",
               "milli": 50
             }
@@ -5044,6 +5049,9 @@
     },
     "esp_militia_columns": {
       "attackMilli": -100
+    },
+    "esp_republic_resolve": {
+      "surrenderLineMilli": 300
     }
   }
 }
