@@ -120,7 +120,8 @@ export function checkDeal(state: GameState, rules: EconomyRules, buyer: CountryI
   if (!Number.isInteger(deal.tonnesDaily) || deal.tonnesDaily <= 0) return 'Amount must be a positive whole number';
   if (deal.seller === buyer || !state.countries[deal.seller]) return 'Unknown seller';
   if (state.wars.includes(warKey(buyer, deal.seller))) return 'You are at war with them';
-  if ((state.countries[buyer]!.trades ?? []).length >= trade.maxDealsPerCountry) return 'Too many trade deals';
+  const deals = state.countries[buyer]!.trades ?? [];
+  if (deals.length >= trade.maxDealsPerCountry && !deals.some((d) => d.resource === deal.resource && d.seller === deal.seller)) return 'Too many trade deals';
   if (spareDaily(state, rules, deal.seller, deal.resource) < deal.tonnesDaily) return 'They do not have that much to spare';
   return null;
 }
@@ -395,7 +396,8 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     const amount = Math.min(want, spare);
     if (seller === '' || amount <= 0) continue;
     commands.push({ type: 'trade.buy', country, resource: line.resource, seller, tonnesDaily: amount });
-    deals++;
+    // More from a seller already selling it adds to that deal and takes no new place.
+    if (!(own.trades ?? []).some((d) => d.resource === line.resource && d.seller === seller)) deals++;
   }
   // Fuel: enough oil coming in to run every tank, lorry and wing for three months.
   if (land && deals < trade.maxDealsPerCountry && (trade.tonnesPerWorkshop.oil ?? 0) > 0) {

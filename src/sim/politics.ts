@@ -135,10 +135,11 @@ export interface PoliticsRules {
     shipmentShareMilli: number;
     /** The computer at peace arms a country of its own ideology that was attacked. */
     /**
-     * `rawShareMilli`: share of each raw material it has in store that it also sends, for materials
-     * of which it holds more than `rawOverMilli` thousandths of what the friend holds (absent: none).
+     * `rawShareMilli`: share of each raw material in `rawKinds` it has in store that it also sends, for
+     * materials of which it holds more than `rawOverMilli` thousandths of what the friend holds and
+     * none is already on its way there (absent: none).
      */
-    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number };
+    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number; rawKinds?: string[] };
     /** Shipments leave the sender's store over days and travel by convoy (src/sim/shipping.ts). Absent = they arrive at once. */
     stream?: LendLeaseStreamRules;
   };

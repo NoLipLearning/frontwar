@@ -771,9 +771,15 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.lendLease!.splice(command.index, 1);
       if (country.lendLease!.length === 0) delete country.lendLease;
       break;
-    case 'trade.buy':
-      (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
+    case 'trade.buy': {
+      // More of the same from the same seller adds to the deal already running.
+      const same = country.trades?.find((d) => d.resource === command.resource && d.seller === command.seller);
+      if (same) {
+        same.tonnesDaily += command.tonnesDaily;
+        delete same.link; // the convoys it needs change with the amount
+      } else (country.trades ??= []).push({ resource: command.resource, seller: command.seller, tonnesDaily: command.tonnesDaily });
       break;
+    }
     case 'trade.cancel':
       country.trades!.splice(command.index, 1);
       if (country.trades!.length === 0) delete country.trades;
