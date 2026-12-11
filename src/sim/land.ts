@@ -570,7 +570,7 @@ interface SupplyIndex {
   portsHeldBy(country: CountryId): readonly ProvinceId[];
 }
 
-function supplyIndex(state: GameState, land: LandData): SupplyIndex {
+function supplyIndex(state: GameState, land: LandData, idsOf?: ReadonlyMap<CountryId, string[]>): SupplyIndex {
   const ownedStates = new Map<CountryId, number[]>();
   land.stateIds.forEach((id, i) => {
     const owner = state.states[id]?.owner;
@@ -598,6 +598,7 @@ function supplyIndex(state: GameState, land: LandData): SupplyIndex {
   let comp: Int32Array | undefined;
   const held = holdersOf(state, land);
   const unitIdsOf = (country: CountryId): readonly string[] => {
+    if (idsOf) return idsOf.get(country) ?? [];
     if (!byOwner) {
       byOwner = new Map();
       for (const id of sortedIds(state.units)) {
@@ -814,10 +815,15 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
   let portsOf: Map<string, ProvinceId[]> | undefined;
   // Lines by country and state, so finding a formation's line needs no key built.
   const linesOf = new Map<CountryId, Map<string, SupplyLine>>();
+  // Each country's formations, in ID order, for finding pockets.
+  const idsOf = new Map<CountryId, string[]>();
   for (const id in state.units) {
     const unit = state.units[id]!;
     // Each country's supply is worked out apart from the others', so a caller may ask for a few only.
     if (only && !only.has(unit.owner)) continue;
+    const ids = idsOf.get(unit.owner);
+    if (ids) ids.push(id);
+    else idsOf.set(unit.owner, [id]);
     const stateId = land.state[unit.province]!;
     let mine = linesOf.get(unit.owner);
     if (!mine) linesOf.set(unit.owner, (mine = new Map()));
@@ -836,7 +842,10 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     line.demandMilli += cut > 0 ? Math.floor((need * (MILLI - Math.min(cut, 900))) / MILLI) : need;
     line.formations += 1;
   }
-  const index = byCountry.size > 0 ? supplyIndex(state, land) : undefined;
+  for (const ids of idsOf.values()) {
+    for (let i = 1; i < ids.length; i++) if (ids[i - 1]! > ids[i]!) { ids.sort(); break; }
+  }
+  const index = byCountry.size > 0 ? supplyIndex(state, land, idsOf) : undefined;
   for (const [country, lines] of byCountry) {
     lines.sort((a, b) => (a.state < b.state ? -1 : 1));
     linkToCapital(state, land, country, lines, index);
@@ -1090,15 +1099,42 @@ export interface Battle {
 }
 
 /** Formations standing in each province that holds any. Built only when a war is on. */
-function unitsByProvince(state: GameState): Map<ProvinceId, UnitState[]> {
+function unitsByProvince(state: GameState, only?: ReadonlySet<ProvinceId>): Map<ProvinceId, UnitState[]> {
   const map = new Map<ProvinceId, UnitState[]>();
-  for (const id of sortedIds(state.units)) {
+  // Formations are usually kept in ID order already; if not, go through them sorted.
+  let last = '';
+  for (const id in state.units) {
+    if (id < last) return unitsByProvinceSorted(state, only);
+    last = id;
     const unit = state.units[id]!;
+    if (only && !only.has(unit.province)) continue;
     const list = map.get(unit.province);
     if (list) list.push(unit);
     else map.set(unit.province, [unit]);
   }
   return map;
+}
+
+function unitsByProvinceSorted(state: GameState, only?: ReadonlySet<ProvinceId>): Map<ProvinceId, UnitState[]> {
+  const map = new Map<ProvinceId, UnitState[]>();
+  for (const id of sortedIds(state.units)) {
+    const unit = state.units[id]!;
+    if (only && !only.has(unit.province)) continue;
+    const list = map.get(unit.province);
+    if (list) list.push(unit);
+    else map.set(unit.province, [unit]);
+  }
+  return map;
+}
+
+/** The provinces marching formations step into next: the only places their way can be barred this hour. */
+function nextSteps(state: GameState): Set<ProvinceId> {
+  const out = new Set<ProvinceId>();
+  for (const id of state.marching) {
+    const next = state.units[id]?.path[0];
+    if (next !== undefined) out.add(next);
+  }
+  return out;
 }
 
 /** What the ground and the formation's own state do to its strength, before supply and the plan. */
@@ -1203,7 +1239,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
     if (!unit || next === undefined || unit.organisationMilli <= 0) continue;
     const holder = controllerOf(state, land, next);
     if (holder === undefined || !stepCost(land, formationRule(state, land, unit.formation), unit.province, next)) continue;
-    standing ??= unitsByProvince(state);
+    standing ??= unitsByProvince(state, nextSteps(state));
     if (!standing.get(next)?.some((d) => atWar(state, unit.owner, d.owner))) continue;
     const list = attacks.get(next);
     if (list) list.push(unit);
@@ -1668,7 +1704,7 @@ export function hourlyMovement(state: GameState, land: LandData): void {
     }
     // Enemy formations in the way must be beaten before anyone marches in.
     if (state.wars.length > 0) {
-      standing ??= unitsByProvince(state);
+      standing ??= unitsByProvince(state, nextSteps(state));
       if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) continue;
     }
     // Mud and snow on the ground ahead slow the march.
