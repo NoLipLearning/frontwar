@@ -8,7 +8,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
 import { planWay, type ShippingRules, type ShippingWay } from './shipping';
 import { stabilityEffect } from './politics';
-import { withBonus } from './research';
+import { techBonus, withBonus } from './research';
 
 /**
  * The war economy: buying raw materials from other countries, building ships, and fuel.
@@ -159,9 +159,9 @@ export function dailyTrade(state: GameState, ids: string[] = sortedIds(state.cou
 }
 
 /**
- * Once a day, after trade: how well each country's industry is supplied. With every store
- * of a needed material above a day's need it works at full output; otherwise at the share
- * of the scarcest one that is in store, but never under the floor.
+ * Once a week, after trade: how well each country's industry is supplied. With what is in
+ * store plus a day's output of every needed material above a day's need it works at full
+ * output; otherwise at the share of the scarcest one, but never under the floor.
  */
 const neededCache = new WeakMap<EconomyRules, { resource: ResourceId; need: number }[]>();
 
@@ -173,6 +173,16 @@ export function dailyShortages(state: GameState, rules: EconomyRules, ids: strin
     resources = Object.keys(rules.resources).sort().map((r) => ({ resource: r, need: rules.resources[r]!.needPerFactoryDailyTonnes })).filter((r) => r.need > 0);
     neededCache.set(rules, resources);
   }
+  // What arrives each day counts as well as what is in store: a store that the industry empties
+  // every evening still feeds it every morning. Without this a country mining three quarters of
+  // its need ran at the floor (a quarter), not at three quarters.
+  const all = Object.keys(rules.resources).sort();
+  const totals = resourceTotals(state, all, rules.buildings.refinery?.yieldsYearly);
+  const daily = (id: CountryId, r: ResourceId): number => {
+    const yearly = totals.output.get(id)?.[all.indexOf(r)] ?? 0;
+    if (!yearly) return 0;
+    return Math.floor((withBonus(yearly, techBonus(state, id, `industry.resource.${r}`)) * tonnesPerUnit(rules, r)) / 365);
+  };
   const factories = new Map<CountryId, number>();
   for (const id in state.states) {
     const s = state.states[id]!;
@@ -185,7 +195,7 @@ export function dailyShortages(state: GameState, rules: EconomyRules, ids: strin
     if (n > 0) {
       for (const { resource: r, need: each } of resources) {
         const need = n * each;
-        const have = country.resourceStock[r] ?? 0;
+        const have = (country.resourceStock[r] ?? 0) + daily(id, r);
         if (have < need) share = Math.min(share, Math.floor((have * MILLI) / need));
       }
     }
