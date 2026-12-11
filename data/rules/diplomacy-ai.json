@@ -227,11 +227,5 @@
       "JPN": "1941-12-07",
       "ROU": "1940-11-23"
     }
-  },
-  "volunteersNote": "Historical volunteers the computer sends while it is at peace and the receiver is at war, topped up monthly within the volunteer limit (data/rules/land.json wartime.volunteers). Spain 1936 to 1939: Italy's Corpo Truppe Volontarie reached about 50,000 men in four divisions; Germany's Condor Legion about 5,000 to 6,000 at a time, mostly airmen, counted here as one formation; the Soviet Union sent advisers and arms and the Comintern raised the International Brigades (about 35,000 over the war, rarely more than 15,000 at the front), counted as two Soviet formations (H. Thomas, The Spanish Civil War, 2001; A. Beevor, The Battle for Spain, 2006). No new ones after the Munich crisis, when the Brigades were withdrawn (October 1938).",
-  "volunteers": [
-    { "country": "ITA", "target": "ESP_R", "formations": 4, "from": "1936-08-01", "until": "1938-10-31" },
-    { "country": "DEU", "target": "ESP_R", "formations": 1, "from": "1936-08-01", "until": "1938-10-31" },
-    { "country": "SUN", "target": "ESP", "formations": 2, "from": "1936-10-01", "until": "1938-10-31" }
-  ]
+  }
 }

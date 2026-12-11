@@ -105,19 +105,6 @@ export interface DiplomacyAiRules {
     /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940). */
     notBefore: Record<CountryId, string>;
   };
-  /** Historical volunteers the computer sends while it is at peace and the receiver is at war (Spain 1936 to 1939). */
-  volunteers?: VolunteerPlan[];
-}
-
-/** A country sends up to `formations` formations to fight for `target` between two days. */
-export interface VolunteerPlan {
-  country: CountryId;
-  target: CountryId;
-  formations: number;
-  /** "YYYY-MM-DD": not before this day. */
-  from: string;
-  /** "YYYY-MM-DD": no new ones after this day. */
-  until?: string;
 }
 
 /** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
@@ -216,7 +203,8 @@ export interface Offer {
 export type PoliticalEventKind =
   | 'war' | 'joinedWar' | 'justify' | 'warGoal' | 'guarantee' | 'guaranteeEnded' | 'factionCreated' | 'factionJoined'
   | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
-  | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused';
+  | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused'
+  | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -254,6 +242,8 @@ export interface DiplomacyState {
   access?: Record<string, 1>;
   /** Governments in exile: the fallen country and the host its soldiers fight under. */
   exiles?: Record<CountryId, CountryId>;
+  /** Collaboration governments: the occupied country and the occupier that set one up in it (src/sim/resistance.ts). Absent when none. */
+  collaboration?: Record<CountryId, CountryId>;
   /** Non-aggression treaties by pair key "A|B": the day each runs out (src/sim/treaties.ts). Absent when none. */
   treaties?: Record<string, number>;
   /** The day each treaty in `treaties` was signed, for the first year in which it cannot be broken. Absent when none. */

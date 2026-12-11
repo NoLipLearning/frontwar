@@ -7,7 +7,7 @@ import type { NavyRules } from './navy';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
-import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, type ArmyState, type Commander, type OperationRules } from './operations';
+import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, type ArmyState, type FoughtKind, type Commander, type OperationRules } from './operations';
 import { weatherAt, type RiverSize, type TerrainRules, type UnitType, type Weather } from './terrain';
 import { dateFromHour } from './calendar';
 import type { ProvinceId, Terrain, WorldMap } from './world';
@@ -932,11 +932,13 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
   const seasons = land.terrainRules.weather;
   let monthNow: number | undefined;
   let armies: Map<UnitId, ArmyState> | undefined;
-  const planOf = (attacking: boolean) => (u: UnitState) => {
+  const planOf = (attacking: boolean, terrain: Terrain) => (u: UnitState) => {
     const veteran = experienceBonusMilli(combat, u);
     if (!ops) return veteran;
     armies ??= armyOfUnits(state);
-    return armyBonusMilli(ops, armies.get(u.id), attacking) + veteran;
+    const army = armies.get(u.id);
+    // A general's traits for a kind of ground or of formation count only there.
+    return armyBonusMilli(ops, army, attacking, army?.general.traits ? { terrain, unitType: formationRule(state, land, u.formation)?.unitType ?? '' } : undefined) + veteran;
   };
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
@@ -961,7 +963,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
         conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
       };
-    }, planOf(true), dry);
+    }, planOf(true, terrain), dry);
     const region = state.states[land.state[province]!];
     const defence = fillSide(state, land, supply, defenders, width, (u) => ({
       base: researched(u, 'defence'),
@@ -970,7 +972,7 @@ export function currentBattles(state: GameState, land: LandData): Battle[] {
       conditionMilli: modifierOf(state, u.owner, 'defenceMilli'),
       // Forts serve the state's owner only.
       fortMilli: region?.owner === u.owner ? (region.forts ?? 0) * (combat.fortDefencePerLevelMilli ?? 0) : 0,
-    }), planOf(false), dry, true);
+    }), planOf(false, terrain), dry, true);
     if (attack.engaged.length === 0) continue;
     if (land.air && (Object.keys(state.wings).length > 0 || land.navy?.carrierAir)) {
       flying ??= wingsByTarget(state);
@@ -1081,19 +1083,24 @@ export function hourlyCombat(state: GameState, land: LandData): void {
   const ops = land.rules.operations;
   if (ops && (ops.skillHours || ops.traits) && Object.keys(state.armies).length > 0) {
     const armies = armyOfUnits(state);
-    const fought = new Map<ArmyState, [number, number]>();
-    const count = (id: UnitId, side: 0 | 1) => {
+    const fought = new Map<ArmyState, { hours: [number, number]; kinds: Map<string, FoughtKind> }>();
+    const count = (id: UnitId, side: 0 | 1, terrain: Terrain) => {
       const army = armies.get(id);
       if (!army) return;
-      const hours = fought.get(army) ?? [0, 0];
-      hours[side]++;
-      fought.set(army, hours);
+      let seen = fought.get(army);
+      if (!seen) fought.set(army, (seen = { hours: [0, 0], kinds: new Map() }));
+      seen.hours[side]++;
+      const unitType = formationRule(state, land, state.units[id]!.formation)?.unitType ?? '';
+      let kind = seen.kinds.get(`${terrain}|${unitType}`);
+      if (!kind) seen.kinds.set(`${terrain}|${unitType}`, (kind = { terrain, unitType, attacking: 0, defending: 0 }));
+      if (side === 0) kind.attacking++;
+      else kind.defending++;
     };
     for (const battle of battles) {
-      for (const id of battle.attackers.engaged) count(id, 0);
-      for (const id of battle.defenders.engaged) count(id, 1);
+      for (const id of battle.attackers.engaged) count(id, 0, battle.terrain);
+      for (const id of battle.defenders.engaged) count(id, 1, battle.terrain);
     }
-    for (const [army, hours] of fought) generalLearns(ops, army.general, hours[0], hours[1]);
+    for (const [army, seen] of fought) generalLearns(ops, army.general, seen.hours[0], seen.hours[1], [...seen.kinds.values()]);
   }
   for (const battle of battles) {
     // Broken attackers halt where they stand.

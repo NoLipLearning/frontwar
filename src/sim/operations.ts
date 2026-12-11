@@ -1,3 +1,4 @@
+import type { Terrain } from './world';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, setMarching, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
@@ -45,16 +46,37 @@ export interface General {
   defenceHours?: number;
   /** Traits earned in battle, sorted. */
   traits?: string[];
+  /** Hours counted towards each trait that asks for a kind of ground or of formation, by trait. Absent = none yet. */
+  traitHours?: Record<string, number>;
   /** A field marshal: his army holds more formations and fights better. */
   fieldMarshal?: boolean;
 }
 
-/** A trait a general earns after enough hours of one kind of fighting, and what it adds, in thousandths. */
+/**
+ * A trait a general earns after enough hours of one kind of fighting, and what it adds, in thousandths.
+ * A trait with `ground` or `unitTypes` counts only hours fought on that ground, or by formations of
+ * those kinds, and adds its bonus only there and to them.
+ */
 export interface TraitRule {
-  earn: 'attack' | 'defence';
+  earn: 'attack' | 'defence' | 'any';
   hours: number;
   attackMilli?: number;
   defenceMilli?: number;
+  ground?: Terrain[];
+  unitTypes?: string[];
+}
+
+/** Where a formation is fighting, for traits that only count there. */
+export interface Fighting {
+  terrain: Terrain;
+  unitType: string;
+}
+
+/** Whether a trait counts for this fight. A trait bound to ground or kind counts for nothing when the fight is not given. */
+export function traitApplies(trait: TraitRule, where: Fighting | undefined): boolean {
+  if (!trait.ground && !trait.unitTypes) return true;
+  if (!where) return false;
+  return (!trait.ground || trait.ground.includes(where.terrain)) && (!trait.unitTypes || trait.unitTypes.includes(where.unitType));
 }
 
 /** No count of battle hours grows past this, so a game to 2100 stays bounded. */
@@ -171,23 +193,40 @@ export function addUnitsToArmy(state: GameState, army: ArmyState, units: readonl
 }
 
 /** How much a formation's army adds to its attack or defence, in thousandths: the general's skill and the plan. */
-export function armyBonusMilli(rules: OperationRules, army: ArmyState | undefined, attacking: boolean): number {
+export function armyBonusMilli(rules: OperationRules, army: ArmyState | undefined, attacking: boolean, where?: Fighting): number {
   if (!army) return 0;
   const skill = Math.max(0, army.general.skill - 1) * (attacking ? rules.skillAttackMilli : rules.skillDefenceMilli);
   const plan = attacking ? army.planningMilli : Math.floor((army.planningMilli * rules.planningDefenceShareMilli) / MILLI);
   let traits = 0;
-  for (const id of army.general.traits ?? []) traits += (attacking ? rules.traits?.[id]?.attackMilli : rules.traits?.[id]?.defenceMilli) ?? 0;
+  for (const id of army.general.traits ?? []) {
+    const trait = rules.traits?.[id];
+    if (trait && traitApplies(trait, where)) traits += (attacking ? trait.attackMilli : trait.defenceMilli) ?? 0;
+  }
   const cmd = rules.command;
   if (cmd && army.general.fieldMarshal) traits += attacking ? cmd.marshalAttackMilli : cmd.marshalDefenceMilli;
   if (cmd && army.order) traits += (attacking ? cmd.orders[army.order]?.attackMilli : cmd.orders[army.order]?.defenceMilli) ?? 0;
   return skill + plan + traits;
 }
 
+/** One kind of fighting in an hour: how many of the army's formations of one kind attacked and defended on one kind of ground. */
+export interface FoughtKind extends Fighting {
+  attacking: number;
+  defending: number;
+}
+
+/** Hours a general has towards a trait. */
+export function traitHoursOf(general: General, id: string, trait: TraitRule): number {
+  if (trait.ground || trait.unitTypes) return general.traitHours?.[id] ?? 0;
+  const attack = general.attackHours ?? 0, defence = general.defenceHours ?? 0;
+  return trait.earn === 'attack' ? attack : trait.earn === 'defence' ? defence : Math.min(MAX_BATTLE_HOURS, attack + defence);
+}
+
 /**
  * A general learns from an hour in which `attacking` and `defending` of the army's formations fought:
- * the hours are counted, skill rises at the rules' totals, and traits are earned.
+ * the hours are counted, skill rises at the rules' totals, and traits are earned. `kinds` says on what
+ * ground and with what kinds of formation, for the traits that ask.
  */
-export function generalLearns(rules: OperationRules, general: General, attacking: number, defending: number): void {
+export function generalLearns(rules: OperationRules, general: General, attacking: number, defending: number, kinds: readonly FoughtKind[] = []): void {
   if (!rules.skillHours && !rules.traits) return;
   if (attacking > 0) general.attackHours = Math.min(MAX_BATTLE_HOURS, (general.attackHours ?? 0) + attacking);
   if (defending > 0) general.defenceHours = Math.min(MAX_BATTLE_HOURS, (general.defenceHours ?? 0) + defending);
@@ -197,8 +236,16 @@ export function generalLearns(rules: OperationRules, general: General, attacking
   if (!rules.traits) return;
   for (const id of Object.keys(rules.traits).sort()) {
     const trait = rules.traits[id]!;
-    if (general.traits?.includes(id) || (trait.earn === 'attack' ? attack : defence) < trait.hours) continue;
+    if (general.traits?.includes(id)) continue;
+    if (trait.ground || trait.unitTypes) {
+      let more = 0;
+      for (const kind of kinds) if (traitApplies(trait, kind)) more += (trait.earn === 'defence' ? 0 : kind.attacking) + (trait.earn === 'attack' ? 0 : kind.defending);
+      if (more > 0) (general.traitHours ??= {})[id] = Math.min(MAX_BATTLE_HOURS, (general.traitHours?.[id] ?? 0) + more);
+    }
+    if (traitHoursOf(general, id, trait) < trait.hours) continue;
     general.traits = [...(general.traits ?? []), id].sort();
+    // The count has done its work.
+    if (general.traitHours) { delete general.traitHours[id]; if (Object.keys(general.traitHours).length === 0) delete general.traitHours; }
   }
 }
 

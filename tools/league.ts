@@ -101,6 +101,8 @@ interface LeagueGame {
   alarms: string[];
   wars: number;
   seconds: number;
+  /** Occupation at the end and over the game: states held from an enemy, unsettled land taken at a peace, average resistance there, the most states under foreign rule at once, acts of sabotage still on record, risings, collaboration governments set up, and the most formations abroad as volunteers. */
+  unrest: { held: number; unsettled: number; resistance: number; peak: number; sabotages: number; risings: number; collaborations: number; volunteers: number };
 }
 
 function tally(state: GameState): Record<string, { states: number; factories: number }> {
@@ -126,9 +128,20 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
   const alarms = new Set<string>();
   const endHour = hourOfYearStart(1936 + years);
   const MONTH = 30 * HOURS_PER_DAY;
+  const unrest = { held: 0, unsettled: 0, resistance: 0, peak: 0, sabotages: 0, risings: 0, collaborations: 0, volunteers: 0 };
+  let newsDay = -1;
   while (state.hour < endHour) {
     session.advance(Math.min(MONTH, endHour - state.hour));
     const day = Math.floor(state.hour / HOURS_PER_DAY);
+    // The news list is short, so count risings and collaboration governments month by month.
+    for (const e of state.diplomacy.events) {
+      if (e.day <= newsDay) continue;
+      if (e.kind === 'uprising' || e.kind === 'uprisingCrushed') unrest.risings++;
+      if (e.kind === 'collaboration') unrest.collaborations++;
+    }
+    newsDay = day;
+    unrest.peak = Math.max(unrest.peak, Object.keys(state.occupation).length);
+    unrest.volunteers = Math.max(unrest.volunteers, Object.values(state.units).filter((u) => u.volunteerOf).length);
     for (const m of book.milestones) if (milestoneHolds(state, m.test, ctx) && firstSeen[m.id] === null) firstSeen[m.id] = day;
     for (const a of checkInvariants(state, RULES, land)) if (alarms.size < 20) alarms.add(`${a.code}: ${a.detail.replace(/-?\d[\d.,]*/g, '#')}`);
     const d = dateFromHour(state.hour);
@@ -149,7 +162,18 @@ function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<t
       posture: state.strategy?.[id]?.posture ?? '-',
     };
   }
-  return { seed, firstSeen, countries, alarms: [...alarms], wars: state.wars.length, seconds: (performance.now() - began) / 1000 };
+  let resistance = 0, foreign = 0;
+  for (const id in state.occupation) {
+    const o = state.occupation[id]!;
+    if (state.states[id]!.core === o.occupier) continue;
+    foreign++;
+    resistance += o.resistanceMilli;
+    unrest.sabotages += o.sabotages ?? 0;
+    if (o.annexed) unrest.unsettled++;
+    else unrest.held++;
+  }
+  unrest.resistance = foreign === 0 ? 0 : Math.round(resistance / foreign / 10);
+  return { seed, firstSeen, countries, alarms: [...alarms], wars: state.wars.length, seconds: (performance.now() - began) / 1000, unrest };
 }
 
 /** Whether a game passed a milestone: done by its day, or (for 'never') not done before it. */
@@ -203,6 +227,12 @@ export function leagueReport(book: LeagueBook, games: LeagueGame[], years: numbe
     '| Country | Survived | States | Factories | Formations at the end | Posture at the end |',
     '| --- | --- | --- | --- | --- | --- |',
     ...countryRows,
+    '',
+    '## Occupation and resistance',
+    '',
+    '| Seed | Held from an enemy at the end | Unsettled land taken at a peace | Average resistance there | Most states under foreign rule | Sabotage on record at the end | Risings | Collaboration governments | Most volunteer formations abroad |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...games.map((g) => `| ${g.seed} | ${g.unrest.held} | ${g.unrest.unsettled} | ${g.unrest.resistance}% | ${g.unrest.peak} | ${g.unrest.sabotages} | ${g.unrest.risings} | ${g.unrest.collaborations} | ${g.unrest.volunteers} |`),
     '',
     `Wars under way at the end: ${games.map((g) => g.wars).join(', ')}. Time: ${games.map((g) => `${g.seconds.toFixed(0)} s`).join(', ')}.`,
     '',

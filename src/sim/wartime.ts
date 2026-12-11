@@ -1,9 +1,10 @@
-import { HOURS_PER_DAY, dayFromText } from './calendar';
+import { HOURS_PER_DAY } from './calendar';
 import { atWar, controllerOf, setMarching, unitCount, type LandData } from './land';
 import { releaseUnits, type ArmyId } from './operations';
-import { areAllied, guarantees, hasPact, logEvent, type VolunteerPlan } from './politics';
+import { areAllied, guarantees, hasPact, logEvent } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { Modifiers } from './agenda';
+import type { VolunteerAiRules } from './resistance';
 
 /**
  * The high command and wartime diplomacy.
@@ -44,7 +45,7 @@ export interface CommandRules {
 }
 
 export interface WartimeRules {
-  volunteers: { maxFormations: number; ownPerVolunteer: number; /** A country needs at least this many formations of its own to send any (absent = no minimum). */ minFormations?: number };
+  volunteers: { maxFormations: number; ownPerVolunteer: number; /** A country needs at least this many formations of its own to send any (absent = no minimum). */ minFormations?: number; /** How the computer sends volunteers. Absent: it sends none. */ ai?: VolunteerAiRules };
   /** Share of a fallen country's formations that escape into exile, in thousandths. */
   exileShareMilli: number;
 }
@@ -377,28 +378,3 @@ export function dailyWartime(state: GameState, land: LandData, ids: string[] = s
   }
 }
 
-/**
- * The computer's volunteers, from the historical plans: once a month a country at peace tops up
- * the formations it has fighting for each target at war, within the volunteer limit. Newest
- * formations go first, so the army at home keeps its old order.
- */
-export function planVolunteerOrders(state: GameState, land: LandData, plans: readonly VolunteerPlan[], country: CountryId): WartimeCommand[] {
-  const out: WartimeCommand[] = [];
-  if (!land.rules.wartime) return out;
-  const day = Math.floor(state.hour / HOURS_PER_DAY);
-  let { abroad, limit } = volunteerLimits(state, land, country);
-  for (const plan of plans) {
-    if (plan.country !== country || day < dayFromText(plan.from) || (plan.until && day > dayFromText(plan.until))) continue;
-    let there = 0;
-    for (const id in state.units) if (state.units[id]!.volunteerOf === country && state.units[id]!.owner === plan.target) there++;
-    const want = Math.min(plan.formations - there, limit - abroad);
-    if (want <= 0) continue;
-    const mine = sortedIds(state.units).filter((id) => state.units[id]!.owner === country && !state.units[id]!.volunteerOf && !state.units[id]!.exileOf).reverse().slice(0, want);
-    if (mine.length === 0) continue;
-    const command: WartimeCommand = { type: 'volunteers.send', country, target: plan.target, units: mine };
-    if (!validateWartimeCommand(state, command, land).ok) continue;
-    out.push(command);
-    abroad += mine.length;
-  }
-  return out;
-}

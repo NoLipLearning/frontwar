@@ -1,5 +1,5 @@
 import type { LandData } from './land';
-import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
+import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { techBonus, withBonus } from './research';
 import { randomInt } from './rng';
 
@@ -330,7 +330,7 @@ export function currentBombing(state: GameState, rules: AirRules, byTarget: Map<
 
 /** The nearest airfield a country still holds, by state ID order, or '' when it has none. */
 function fallbackBase(state: GameState, country: CountryId): StateId {
-  for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country && !state.occupation[id]) return id;
+  for (const id of sortedIds(state.airfields)) if (state.states[id]?.owner === country && !enemyHeld(state, id)) return id;
   return '';
 }
 
@@ -366,7 +366,7 @@ export function dailyAir(state: GameState, land: LandData): void {
   if (ids.length === 0) return;
   for (const id of ids) {
     const wing = state.wings[id]!;
-    if (state.states[wing.base]?.owner === wing.owner && !state.occupation[wing.base]) continue;
+    if (state.states[wing.base]?.owner === wing.owner && !enemyHeld(state, wing.base)) continue;
     const refuge = fallbackBase(state, wing.owner);
     if (refuge === '') { delete state.wings[id]; continue; }
     wing.base = refuge;
@@ -437,7 +437,7 @@ export function dailyAir(state: GameState, land: LandData): void {
 export function missileSite(state: GameState, land: LandData, country: CountryId, target: StateId): StateId {
   const range = land.air?.missiles?.rangeKm ?? 0;
   for (const id of land.stateIds) {
-    if (state.states[id]?.owner === country && !state.occupation[id] && withinKm(land, id, target, range)) return id;
+    if (state.states[id]?.owner === country && !enemyHeld(state, id) && withinKm(land, id, target, range)) return id;
   }
   return '';
 }

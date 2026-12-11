@@ -120,7 +120,7 @@ export interface RegionState {
   refineries?: number;
   /** Share of the state's Workshops and Arsenals put out of work by bombing, in thousandths. Absent means none. Repaired a little every day. */
   bombedMilli?: number;
-  /** Resistance left over from an uprising that freed part of this state; a new occupation starts from it. */
+  /** Resistance left over after the people rose and freed part of the state: an occupier who retakes it starts here. Absent means none. */
   unrestMilli?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
@@ -293,4 +293,10 @@ export function createInitialState(options: NewGameOptions): GameState {
 /** IDs of a record in stable, sorted order. Use this for every loop over game objects. */
 export function sortedIds<T>(record: Record<string, T>): string[] {
   return Object.keys(record).sort();
+}
+
+/** Whether a state is held in full by an enemy of its owner (and not merely unsettled land its owner took at a peace). */
+export function enemyHeld(state: GameState, id: StateId): boolean {
+  const occ = state.occupation[id];
+  return occ !== undefined && !occ.annexed;
 }

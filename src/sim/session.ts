@@ -1,8 +1,8 @@
 import { planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
+import { planOccupationOrders, planVolunteerOrders } from './resistance';
 import { planOfferAnswers, planPoliticsOrders, planTreatyAnswers } from './politics-ai';
-import { planVolunteerOrders } from './wartime';
 import { arsenalTotals, workshopTotals } from './economy';
 import { formationRule } from './formations';
 import { HOURS_PER_DAY } from './calendar';
@@ -217,8 +217,13 @@ export class GameSession {
           end('computer: planEconomyOrders');
           begin('computer: planPoliticsOrders');
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country)) this.record(command, this.aiSeq++);
-          if (this.land && this.rules.politics?.ai?.volunteers) for (const command of planVolunteerOrders(this.state, this.land, this.rules.politics.ai.volunteers, country)) this.record(command, this.aiSeq++);
           end('computer: planPoliticsOrders');
+          if (this.land) {
+            begin('computer: planOccupationOrders');
+            for (const command of planOccupationOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
+            for (const command of planVolunteerOrders(this.state, this.land, this.rules.politics, book, country)) this.record(command, this.aiSeq++);
+            end('computer: planOccupationOrders');
+          }
           begin('computer: planTradeOrders');
           for (const command of planTradeOrders(this.state, this.rules, country, this.land, tradeRound)) {
             this.record(command, this.aiSeq++);
