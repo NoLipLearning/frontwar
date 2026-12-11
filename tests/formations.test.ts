@@ -161,6 +161,8 @@ describe('recruiting', () => {
     const ai = land.rules.training.ai!;
     const infantry = formationRule(state, land, 'infantry')!;
     const add = (count: number) => [{ type: 'training.add', country: 'DEU', template: 'infantry', province: state.countries.DEU!.capital, count }];
+    // No tanks or lorries in store, so only infantry.
+    for (const kind of ['light_tank', 'medium_tank', 'heavy_tank', 'motor_transport']) state.countries.DEU!.stockpile[kind] = 0;
     // A quiet world: nobody arms.
     state.diplomacy.alarmMilli = 0;
     expect(planTrainingOrders(state, land, 'DEU', { factories: 60, army: 37 })).toEqual([]);
@@ -181,6 +183,7 @@ describe('recruiting', () => {
     const own = state.countries.DEU!;
     const infantry = formationRule(state, land, 'infantry')!;
     state.wars = ['DEU|FRA'];
+    for (const kind of ['light_tank', 'medium_tank', 'heavy_tank', 'motor_transport']) own.stockpile[kind] = 0;
     const affordable = Math.floor(own.stockpile.infantry_kit! / infantry.equipment.infantry_kit!) - 1;
     expect(planTrainingOrders(state, land, 'DEU')).toEqual([{ type: 'training.add', country: 'DEU', template: 'infantry', province: own.capital, count: Math.min(land.rules.training.ai!.queueAtWar, affordable) }]);
     const half: Record<string, number> = {};

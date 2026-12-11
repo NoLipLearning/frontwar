@@ -764,19 +764,17 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
     }
   }
   const queue = war ? ai.queueAtWar : postureOf(state, country) === 'prepare' ? ai.queueAtPrepare ?? ai.queueAtPeace : ai.queueAtPeace;
-  let count = Math.min(land.rules.training.maxPerOrder, queue - own.training.length);
-  // Only as many as there is equipment for, after what the divisions already in training still wait for.
+  const slots = Math.min(land.rules.training.maxPerOrder, queue - own.training.length);
+  if (slots < 1) return [];
+  // What the divisions already in training still wait for.
   const waiting: Record<string, number> = {};
   for (const order of own.training) {
     const design = formationRule(state, land, order.template);
     if (design) for (const kind in design.equipment) waiting[kind] = (waiting[kind] ?? 0) + Math.max(0, design.equipment[kind]! - (order.equipment[kind] ?? 0));
   }
-  for (const kind in rule.equipment) {
-    const need = rule.equipment[kind]!;
-    if (need > 0) count = Math.min(count, Math.floor(((own.stockpile[kind] ?? 0) - (waiting[kind] ?? 0)) / need) - (war ? 1 : 0));
-  }
-  if (war) count = Math.min(count, Math.floor(own.manpower / rule.men) - 1);
-  else {
+  // How many more formations the country wants (at peace) and has the men for.
+  let room = slots, men = own.manpower - rule.men;
+  if (!war) {
     // At peace: only once the world is uneasy enough for its kind of government (or someone
     // threatens it), never more divisions than its industry can keep or the threat calls for,
     // and never the men it would need in a war.
@@ -784,37 +782,42 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
     const threat = round.habits ? threatAtPeace(state, country, round.habits) : 0;
     if (threat === 0 && (state.diplomacy?.alarmMilli ?? 0) < (ai.peaceMinAlarmMilli[ideology] ?? ai.peaceMinAlarmMilli.default ?? 0)) return [];
     const army = round.army ?? Object.keys(state.units).filter((id) => state.units[id]!.owner === country).length;
-    count = Math.min(count, Math.max(Math.floor(((round.factories ?? 0) * ai.peaceFormationsPerFactoryMilli) / MILLI), threat) - army - own.training.length);
+    room = Math.max(Math.floor(((round.factories ?? 0) * ai.peaceFormationsPerFactoryMilli) / MILLI), threat) - army - own.training.length;
     const reserve = ai.peaceReserveByPostureMilli?.[postureOf(state, country)] ?? ai.peaceManpowerReserveMilli;
-    count = Math.min(count, Math.floor((own.recruitable * (MILLI - reserve)) / (MILLI * rule.men)) - army - own.training.length, Math.floor(own.manpower / rule.men) - 1);
+    men = Math.min(men, Math.floor((own.recruitable * (MILLI - reserve)) / MILLI) - (army + own.training.length) * rule.men);
   }
-  if (count < 1) return [];
   const where = musterPoint(state, land, country);
-  // Armour and motorised formations first, when the store holds everything one needs: the
-  // tanks and lorries a country builds are for these.
+  // Armour and motorised formations first, whenever the store holds everything one needs: the
+  // tanks and lorries a country builds are for these, so they are trained even when the store is
+  // short of rifles for the infantry.
   const mobile: Command[] = [];
   const spoken: Record<string, number> = { ...waiting };
-  let men = own.manpower - rule.men;
+  let mobileRoom = Math.min(slots, room);
   for (const standard of ai.mobileDesigns ?? []) {
     const id = designFor(state, land, country, standard, round.designs);
     const design = formationRule(state, land, id);
-    if (!design || count < 1 || missingTechnology(state, land, country, id)) continue;
-    let n = Math.min(count, ai.mobilePerMonth ?? 1, Math.floor(men / Math.max(1, design.men)));
+    if (!design || mobileRoom < 1 || missingTechnology(state, land, country, id)) continue;
+    let n = Math.min(mobileRoom, ai.mobilePerMonth ?? 1, Math.floor(men / Math.max(1, design.men)));
+    // It waits only for its key equipment (its tanks); the rest arrives while it trains.
+    const key = ai.mobileKeyEquipment?.find((kind) => (design.equipment[kind] ?? 0) > 0);
     for (const kind in design.equipment) {
       const need = design.equipment[kind]!;
-      if (need > 0) n = Math.min(n, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / need));
+      const wait = kind === key ? Math.max(1, Math.floor((need * (ai.mobileKeyShareMilli ?? MILLI)) / MILLI)) : need;
+      if (need > 0 && (key === undefined || kind === key)) n = Math.min(n, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / wait));
     }
     if (n < 1) continue;
     for (const kind in design.equipment) spoken[kind] = (spoken[kind] ?? 0) + design.equipment[kind]! * n;
     men -= design.men * n;
-    count -= n;
+    mobileRoom -= n;
+    room -= n;
     mobile.push({ type: 'training.add', country, template: id, province: where, count: n });
   }
+  let count = Math.min(slots - (mobile.length > 0 ? mobile.reduce((s, c) => s + (c.type === 'training.add' ? c.count : 0), 0) : 0), room);
   if (count < 1) return mobile;
-  // What the mobile formations took is not there for the infantry.
+  // Only as many infantry as there is equipment for, after what the mobile formations took.
   for (const kind in rule.equipment) {
     const need = rule.equipment[kind]!;
-    if (need > 0) count = Math.min(count, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / need));
+    if (need > 0) count = Math.min(count, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / need) - (war ? 1 : 0));
   }
   count = Math.min(count, Math.floor(men / rule.men));
   if (count < 1) return mobile;
