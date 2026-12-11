@@ -221,10 +221,10 @@ const CAPITAL_ALERT_HOPS = 3;
 
 /**
  * Daily at war: enemies behind the lines. Ground in the country's own states that a few enemy
- * formations raid or hold (a stray division, ground left empty), or any enemy within a few
- * provinces of the capital, gets the nearest formations standing idle on home ground: two for
- * each enemy formation there, one for empty ground. The army they belong to takes them back once
- * they are done.
+ * formations raid or hold (a stray division, ground left empty) gets the nearest formations
+ * standing idle on home ground: two for each enemy formation there, one for empty ground. An enemy
+ * within a few provinces of the capital, whatever its numbers, is blocked instead: formations take
+ * up the ground between it and the capital. The army they belong to takes them back afterwards.
  */
 export function planRearOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
   const round = roundFor(state, land, given);
@@ -268,23 +268,41 @@ export function planRearOrders(state: GameState, land: LandData, country: Countr
           patch.push(n);
         }
       }
-      if (patch.some((p) => nearCapital.has(p))) alerts.push(...patch.filter((p) => nearCapital.has(p)));
+      if (patch.some((p) => nearCapital.has(p))) alerts.push(...patch);
       else if (raiders <= REAR_MAX_RAIDERS) targets.push(...patch);
     }
   }
   if (targets.length === 0 && alerts.length === 0) return [];
-  // Threats to the capital first, nearest first; then raids, in province order.
-  alerts.sort((a, b) => nearCapital.get(a)! - nearCapital.get(b)! || a - b);
+  // An enemy near the capital is not attacked (defending is far stronger): the country's own
+  // provinces between it and the capital are held, a formation for each enemy formation next door
+  // (at least one), and the capital itself, nearest the capital first.
+  const threat = new Set(alerts);
+  const need = new Map<ProvinceId, number>();
+  const blocks: ProvinceId[] = [];
+  if (threat.size > 0) {
+    for (const p of [...nearCapital.keys()].sort((a, b) => nearCapital.get(a)! - nearCapital.get(b)! || a - b)) {
+      if (held[p] !== country || threat.has(p)) continue;
+      let foesNext = 0, touches = false;
+      for (const n of land.neighbours[p]!) if (threat.has(n)) { touches = true; foesNext += foesAt(n); }
+      if (!touches && p !== capital) continue;
+      blocks.push(p);
+      need.set(p, Math.max(1, foesNext));
+    }
+  }
   targets.sort((a, b) => a - b);
-  targets.unshift(...alerts);
+  for (const p of targets) need.set(p, Math.max(1, 2 * foesAt(p)));
+  const order = [...blocks, ...targets];
   const mine = ownUnits(state, round, country);
   const going = new Map<ProvinceId, number>();
   for (const u of mine) {
     const goal = u.path[u.path.length - 1];
     if (goal !== undefined) going.set(goal, (going.get(goal) ?? 0) + 1);
+    // Those already standing where they are wanted to hold count, and stay.
+    else if (blocks.includes(u.province)) going.set(u.province, (going.get(u.province) ?? 0) + 1);
   }
   const busy = new Set<UnitId>(portGuards(state, land, country, ownArmyOf(state, country), round).values());
   for (const l of state.landings ?? []) busy.add(l.unit);
+  for (const u of mine) if (u.path.length === 0 && blocks.includes(u.province)) busy.add(u.id);
   const idleAt = new Map<ProvinceId, UnitState[]>();
   for (const u of mine) {
     if (u.path.length > 0 || busy.has(u.id) || u.organisationMilli < READY_ORGANISATION_MILLI) continue;
@@ -292,8 +310,8 @@ export function planRearOrders(state: GameState, land: LandData, country: Countr
     if (list) list.push(u); else idleAt.set(u.province, [u]);
   }
   const commands: Command[] = [];
-  for (const target of targets.slice(0, REAR_TARGETS)) {
-    let wanted = Math.max(1, 2 * foesAt(target)) - (going.get(target) ?? 0);
+  for (const target of order.slice(0, REAR_TARGETS)) {
+    let wanted = need.get(target)! - (going.get(target) ?? 0);
     if (wanted <= 0) continue;
     // Nearest first, over home ground, a ring at a time.
     const seen = new Set<ProvinceId>([target]);
@@ -303,7 +321,7 @@ export function planRearOrders(state: GameState, land: LandData, country: Countr
       for (const at of ring) {
         for (const u of idleAt.get(at) ?? []) {
           if (wanted <= 0 || busy.has(u.id)) continue;
-          const path = u.province === target ? [] : findPath(state, land, country, u.formation, u.province, target);
+          const path = u.province === target ? [] : findPath(state, land, country, u.formation, u.province, target, blocks.includes(target));
           if (!path || path.length === 0 || path.length > land.rules.maxPathLength) continue;
           commands.push({ type: 'unit.move', country, unit: u.id, path });
           busy.add(u.id);

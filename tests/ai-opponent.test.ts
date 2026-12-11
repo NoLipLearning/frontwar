@@ -159,29 +159,46 @@ describe('the computer guards its capital', () => {
 });
 
 describe('the computer clears raiders behind its lines', () => {
-  it('sends the nearest idle formations at a stray enemy division deep in its land, but leaves a big invasion to its armies', () => {
+  const setupRaid = () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
     const session = new GameSession(state, rules, land);
     session.issue({ type: 'diplomacy.declareWar', country: 'LUX', target: 'DEU' });
-    const deep = land.neighbours[berlin]!.find((n) => state.states[land.state[n]!]!.owner === 'DEU')!;
     const german = Object.values(state.units).find((u) => u.owner === 'DEU')!;
-    state.units['RAID'] = { ...german, id: 'RAID', owner: 'LUX', province: deep, path: [] };
-    state.control[deep] = 'LUX';
-    const orders = planRearOrders(state, land, 'DEU');
-    expect(orders.length).toBe(2);
-    for (const o of orders) expect(o).toMatchObject({ type: 'unit.move', country: 'DEU' });
-    for (const o of orders) expect((o as { path: number[] }).path.at(-1)).toBe(deep);
-    // Four raiders together are an invasion, for the armies, unless they are this close to the capital.
-    for (let i = 0; i < 3; i++) state.units[`RAID${i}`] = { ...german, id: `RAID${i}`, owner: 'LUX', province: deep, path: [] };
-    expect(planRearOrders(state, land, 'DEU').length).toBeGreaterThan(2);
     const hops = new Map<number, number>([[berlin, 0]]);
     let ring = [berlin];
     for (let h = 1; h <= 6; h++) { const next: number[] = []; for (const at of ring) for (const n of land.neighbours[at]!) if (!hops.has(n)) { hops.set(n, h); next.push(n); } ring = next; }
+    const raid = (province: number, count: number) => {
+      for (let i = 0; i < count; i++) state.units[`RAID${i}`] = { ...german, id: `RAID${i}`, owner: 'LUX', province, path: [] };
+      state.control[province] = 'LUX';
+    };
+    return { state, hops, raid };
+  };
+
+  it('sends the nearest idle formations at a stray enemy division deep in its land, but leaves a big invasion to its armies', () => {
+    const { state, hops, raid } = setupRaid();
     const far = [...hops.keys()].sort((a, b) => a - b).find((p) => hops.get(p)! >= 5 && state.states[land.state[p]!]!.owner === 'DEU' && land.neighbours[p]!.every((n) => state.states[land.state[n]!]?.owner === 'DEU'))!;
-    for (const id of ['RAID', 'RAID0', 'RAID1', 'RAID2']) state.units[id]!.province = far;
-    delete state.control[deep];
-    state.control[far] = 'LUX';
+    raid(far, 1);
+    const orders = planRearOrders(state, land, 'DEU');
+    expect(orders.length).toBe(2);
+    for (const o of orders) expect(o).toMatchObject({ type: 'unit.move', country: 'DEU' });
+    for (const o of orders) expect((o as { path: number[] }).path.at(-1)).toBe(far);
+    // Four raiders together are an invasion: that is for the armies.
+    raid(far, 4);
     expect(planRearOrders(state, land, 'DEU')).toEqual([]);
+  });
+
+  it('blocks the way to the capital when an enemy of any size comes near it', () => {
+    const { state, hops, raid } = setupRaid();
+    const near = [...hops.keys()].sort((a, b) => a - b).find((p) => hops.get(p) === 2 && state.states[land.state[p]!]!.owner === 'DEU')!;
+    raid(near, 4);
+    const orders = planRearOrders(state, land, 'DEU');
+    expect(orders.length).toBeGreaterThan(0);
+    for (const o of orders) {
+      const to = (o as { path: number[] }).path.at(-1)!;
+      // Never into the enemy: to German ground next to it, or the capital.
+      expect(to).not.toBe(near);
+      expect(to === berlin || land.neighbours[to]!.includes(near)).toBe(true);
+    }
   });
 });
 
