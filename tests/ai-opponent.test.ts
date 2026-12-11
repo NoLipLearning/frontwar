@@ -10,6 +10,7 @@ import {
   findPath,
   newFleet,
   planFleetOrders,
+  planGuardOrders,
   planOperations,
   planningMaxMilli,
   shortOfMen,
@@ -141,5 +142,16 @@ describe('the computer at sea', () => {
     expect(planFleetOrders(state, land, 'GBR', strategy).some((c) => c.type === 'fleet.sail' && c.fleet === 'F-small')).toBe(false);
     state.fleets['F-small'] = newFleet('F-small', 'GBR', base, { destroyer: 3 });
     expect(planFleetOrders(state, land, 'GBR', strategy).some((c) => c.type === 'fleet.sail' && c.fleet === 'F-small')).toBe(true);
+  });
+});
+
+describe('the computer guards its capital', () => {
+  it('sends a formation to stand in the capital first, at peace or war', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units, navalBases: scenario.navalBases, ports: scenario.ports });
+    for (const id of Object.keys(state.units)) if (state.units[id]!.owner === 'DEU' && state.units[id]!.province === berlin) delete state.units[id];
+    const orders = planGuardOrders(state, land, 'DEU');
+    const move = orders.find((c) => c.type === 'unit.move') as { path: number[] } | undefined;
+    expect(move).toBeDefined();
+    expect(move!.path[move!.path.length - 1]).toBe(berlin);
   });
 });

@@ -497,15 +497,18 @@ function guardedPortsNow(state: GameState, land: LandData, country: CountryId, f
       for (const n of land.seaNeighbours[f.sea] ?? []) danger.add(n);
     }
   }
+  const capital = state.countries[country]?.capital ?? 0;
   const home = state.ports.filter((p) => isHomePort(state, land, country, p));
+  // The capital always keeps a guard of its own, port or not, once the country has an army to spare one.
+  const capitalPost = capital !== 0 && formations >= 3 && isHomePort(state, land, country, capital) ? [capital] : [];
+  if (capitalPost.length > 0 && !home.includes(capital)) home.push(capital);
   const threatened = home.filter((p) => danger.has(land.seaOf[p] ?? 0)).length;
   // A share of the army, and never fewer than the ports enemy fleets lie off (up to half the army, and within the cap).
-  const cap = Math.min(ai.guardMax, Math.max(Math.min(threatened, Math.floor(formations / 2)), Math.floor((formations * ai.guardShareMilli) / MILLI)));
+  const cap = Math.max(capitalPost.length, Math.min(ai.guardMax, Math.max(Math.min(threatened, Math.floor(formations / 2)), Math.floor((formations * ai.guardShareMilli) / MILLI))));
   if (cap <= 0) return [];
-  const capital = state.countries[country]?.capital ?? 0;
   const weight = (p: ProvinceId) => {
     const region = state.states[land.state[p]!]!;
-    return (danger.has(land.seaOf[p] ?? 0) ? 1_000_000 : 0) + region.workshops + region.arsenals + (land.state[p] === land.state[capital] ? 1000 : 0);
+    return (p === capital && capitalPost.length > 0 ? 10_000_000 : 0) + (danger.has(land.seaOf[p] ?? 0) ? 1_000_000 : 0) + region.workshops + region.arsenals + (land.state[p] === land.state[capital] ? 1000 : 0);
   };
   return home.sort((a, b) => weight(b) - weight(a) || a - b).slice(0, cap);
 }
@@ -517,22 +520,18 @@ function guardedPortsNow(state: GameState, land: LandData, country: CountryId, f
 export function portGuards(state: GameState, land: LandData, country: CountryId, inArmy: ReadonlyMap<string, unknown> = armyOfUnits(state), round?: AiRound): Map<ProvinceId, string> {
   const guards = new Map<ProvinceId, string>();
   if (!land.rules.landings?.ai) return guards;
-  const ports = new Set(state.ports);
-  let formations = 0;
   const own = round ? ownUnits(state, round, country) : Object.values(state.units).filter((u) => u.owner === country);
+  const posts = new Set(guardedPorts(state, land, country, own.length, round));
+  if (posts.size === 0) return guards;
   for (const unit of own) {
     const id = unit.id;
-    formations++;
     if (inArmy.has(id)) continue;
     const at = unit.path.length > 0 ? unit.path[unit.path.length - 1]! : unit.province;
-    if (!ports.has(at)) continue;
+    if (!posts.has(at)) continue;
     // The lowest ID of those there, so the answer does not depend on the order formations are stored in.
     const guard = guards.get(at);
     if (guard === undefined || id < guard) guards.set(at, id);
   }
-  if (guards.size === 0) return guards;
-  const guarded = new Set(guardedPorts(state, land, country, formations, round));
-  for (const port of [...guards.keys()]) if (!guarded.has(port)) guards.delete(port);
   return guards;
 }
 
