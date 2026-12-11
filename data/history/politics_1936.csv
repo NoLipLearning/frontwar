@@ -70,3 +70,5 @@ EGY,democratic,Fuad I,Muhammad Tawfiq Nasim,Caretaker government,60,10,2,28,40,2
 ETH,authoritarian,Haile Selassie,Haile Selassie,None,0,0,0,100,45,80,universal,civilian,open_trade,,At war with Italy since 3 October 1935.
 LBR,authoritarian,Edwin Barclay,Edwin Barclay,True Whig Party,20,0,0,80,50,5,volunteer,civilian,open_trade,,One-party rule.
 MNG,communist,Anandyn Amar,Peljidiin Genden,Mongolian People's Revolutionary Party,0,0,85,15,45,30,universal,civilian,autarky,,Soviet satellite.
+XMC,authoritarian,Puyi,Zhang Jinghui,Concordia Association,0,30,0,70,40,20,volunteer,civilian,controlled_exports,,"Puppet state of Japan (countries_1936.csv); the Kwantung Army held real power."
+XCC,communist,Mao Zedong,Zhang Wentian,Chinese Communist Party,0,0,90,10,50,80,universal,partial_mobilisation,autarky,,"Base area in northern Shaanxi after the Long March; Mao chaired the Soviet government, Zhang Wentian led the party."

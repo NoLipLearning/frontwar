@@ -116,6 +116,8 @@ export interface EventsData {
   decisions: DecisionRule[];
   /** Conditions events and decisions can start, with what they do. Text key `condition.<id>`. */
   conditions?: Record<string, Modifiers>;
+  /** Head start the computer gives the historical option when it weighs an event (relations-ai.ts `judgeEvent`). Absent: 400. */
+  aiHistoryBonus?: number;
 }
 
 /** One event waiting for an answer. Demands carry who asks and for what. */

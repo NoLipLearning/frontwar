@@ -19,6 +19,7 @@ import { dailyOperations, runOperations } from './operations';
 import { dailyEvents } from './events';
 import { dailyTreaties } from './treaties';
 import { dailyWartime } from './wartime';
+import { dailyRelations } from './relations';
 import { hourlyLandings } from './landings';
 import { dailyFuel, dailyShipyards, dailyShortages, dailyTrade } from './trade';
 import { dailyShipping } from './shipping';
@@ -123,6 +124,9 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       begin('high command');
       dailyWartime(state, land, ids);
       end('high command');
+      begin('diplomacy');
+      dailyRelations(state, land.politicsRules, land);
+      end('diplomacy');
       begin('fuel');
       dailyFuel(state, land);
       end('fuel');

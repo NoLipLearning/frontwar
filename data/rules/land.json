@@ -755,10 +755,10 @@
     "luckNote": "Hourly luck: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
     "luckMilli": 300,
     "fortune": {
-      "hours": 24,
-      "milli": 300
+      "hours": 48,
+      "milli": 400
     },
-    "fortuneNote": "The fortunes of battle: when a battle begins and every 24 hours after, each side draws a fortune between -30% and +30% that holds for the day: a side in fortune loses that much less organisation, one out of fortune that much more. The hourly luck averages out within a day; this does not, so an even battle can go either way while a lopsided one still goes to the stronger side. The battle panel shows each side's fortune.",
+    "fortuneNote": "The fortunes of battle: when a battle begins and every 48 hours after, each side draws a fortune between -40% and +40% that holds for two days: a side in fortune loses that much less organisation, one out of fortune that much more. The hourly luck averages out within a day or two; this does not, so an even battle can go either way while a lopsided one still goes to the stronger side. The battle panel shows each side's fortune.",
     "fortDefencePerLevelMilli": 150,
     "antiAirPerLevelMilli": 120,
     "digInNote": "A formation that stands still digs in: dailyMilli of defence more each day up to maxMilli (2% a day, 10% at most), and it starts again when it moves or is thrown back. Only defenders gain from it.",

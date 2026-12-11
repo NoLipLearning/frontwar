@@ -675,7 +675,9 @@ export function musterPoint(state: GameState, land: LandData, country: CountryId
   const foe = rival !== '' && (enemies.length === 0 || enemies.includes(rival)) ? rival : enemies[0];
   if (!foe || !state.countries[foe]) return own.capital;
   const held = holders(state, land);
-  const home = (p: ProvinceId) => held[p] === country && state.states[land.state[p] ?? '']?.owner === country;
+  // A subject's ground counts as home: Japan musters its new divisions in Manchukuo.
+  const ours = (c: CountryId | undefined) => c !== undefined && (c === country || state.countries[c]?.overlord === country);
+  const home = (p: ProvinceId) => ours(held[p]) && ours(state.states[land.state[p] ?? '']?.owner);
   // Out from the foe's ground over the country's own, a ring at a time.
   const seen = new Uint8Array(held.length);
   let ring: ProvinceId[] = [];
@@ -685,7 +687,7 @@ export function musterPoint(state: GameState, land: LandData, country: CountryId
     const next: ProvinceId[] = [];
     for (const at of ring) {
       for (const n of land.neighbours[at]!) {
-        if (seen[n] || held[n] !== country) continue;
+        if (seen[n] || !ours(held[n])) continue;
         seen[n] = 1;
         next.push(n);
         if (n === own.capital) return own.capital;
@@ -1157,6 +1159,22 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
     if (f.owner === country) friendly.set(f.sea, (friendly.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
     else if (enemies.includes(f.owner)) hostile.set(f.sea, (hostile.get(f.sea) ?? 0) + fleetAttack(rules, f, state));
   }
+  // Enemy strength at sea within two zones of a zone: what could be on a fleet there within a day or two.
+  const nearCache = new Map<number, number>();
+  const hostileNear = (zone: number): number => {
+    let total = nearCache.get(zone);
+    if (total !== undefined) return total;
+    const seen = new Set<number>([zone]);
+    let ring = [zone];
+    total = hostile.get(zone) ?? 0;
+    for (let depth = 0; depth < 2; depth++) {
+      const next: number[] = [];
+      for (const at of ring) for (const n of land.seaNeighbours[at] ?? []) if (!seen.has(n)) { seen.add(n); next.push(n); total += hostile.get(n) ?? 0; }
+      ring = next;
+    }
+    nearCache.set(zone, total);
+    return total;
+  };
   for (const fleet of mine) {
     // Fleets on a mission are moved by the mission rule (src/sim/missions.ts).
     if ((fleet.mission ?? 'none') !== 'none' || ordered.has(fleet.id)) continue;
@@ -1170,9 +1188,10 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
       continue;
     }
     if (fleet.sea === 0) {
-      // A fleet in being: it stays in port while the enemy holds its home waters in strength.
+      // A fleet in being: it stays in port while the enemy holds its home waters in strength, or
+      // could be there by tomorrow from the next zones (a fleet that puts out under the enemy's guns is lost).
       const home = land.seaOf[fleet.base]!;
-      if ((hostile.get(home) ?? 0) * MILLI > ((friendly.get(home) ?? 0) + attack) * runOdds) continue;
+      if (hostileNear(home) * MILLI > ((friendly.get(home) ?? 0) + attack) * runOdds) continue;
       commands.push({ type: 'fleet.sail', country, fleet: fleet.id, path: [] });
       continue;
     }
@@ -1190,7 +1209,10 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
           seen.add(n);
           next.push(n);
           const there = hostile.get(n) ?? 0;
-          if (target === 0 && there > 0 && there < attack + (friendly.get(n) ?? 0)) target = n;
+          if (target === 0 && there > 0 && there < attack + (friendly.get(n) ?? 0)) {
+            // Not a small enemy with a stronger one a zone away: that is how fleets were drawn under the guns.
+            if (hostileNear(n) * MILLI <= (attack + (friendly.get(n) ?? 0)) * runOdds) target = n;
+          }
         }
       }
       frontier = next;
@@ -1728,9 +1750,32 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   let main = chosen.length > 0 ? chosen[0]! : list[0]!;
   for (const t of chosen) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
   if (chosen.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
+  // What a theatre that only holds must stand against: the enemy formations within a few
+  // provinces of the border there, not every formation its enemies have around the world (France's
+  // colonial troops and Britain's at home do not attack the Rhine).
+  const facingOf = new Map<Theatre, number>();
+  const facingStrength = (t: Theatre) => {
+    let n = facingOf.get(t);
+    if (n !== undefined) return n;
+    const enemies = new Set(t.enemies);
+    let ring = [...new Set(t.contacts.map((c) => c.foe))].sort((a, b) => a - b);
+    const seen = new Set<ProvinceId>(ring);
+    n = 0;
+    for (let depth = 0; depth <= HOLD_DEPTH && ring.length > 0; depth++) {
+      const next: ProvinceId[] = [];
+      for (const p of ring) {
+        for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) n++;
+        for (const q of land.neighbours[p]!) if (!seen.has(q) && enemies.has(held[q]!)) { seen.add(q); next.push(q); }
+      }
+      ring = next;
+    }
+    n = Math.min(n, t.strength);
+    facingOf.set(t, n);
+    return n;
+  };
   for (const t of list) {
     if (t === main) continue;
-    const hold = Math.ceil((t.strength * style.holdMilli) / (MILLI * size));
+    const hold = Math.ceil((facingStrength(t) * style.holdMilli) / (MILLI * size));
     while (spare > 0 && t.share < hold) { t.share++; spare--; }
   }
   main.share += spare;
@@ -1810,7 +1855,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const sent = new Map<string, UnitId[]>();
     for (const t of list) {
       if (t === main || wanted <= 0) continue;
-      let spare = units(t) - Math.ceil((t.strength * style.holdMilli) / MILLI);
+      let spare = units(t) - Math.ceil((facingStrength(t) * style.holdMilli) / MILLI);
       for (const army of [...t.armies].sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))) {
         for (const u of army.units) {
           if (spare <= 0 || wanted <= 0) break;
@@ -1867,7 +1912,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
         return;
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
-      const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < t.strength;
+      const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
     });
   }
@@ -1951,6 +1996,9 @@ function isFast(state: GameState, land: LandData, id: UnitId): boolean {
   const type = unit ? formationRule(state, land, unit.formation)?.unitType : undefined;
   return type === 'armour' || type === 'motorised';
 }
+
+/** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
+const HOLD_DEPTH = 4;
 
 function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false): void {
   const held = round.held;

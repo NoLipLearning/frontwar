@@ -108,6 +108,7 @@ export const agendaEn: Record<string, string> = {
   'modifier.dailyMandateMilli': '{sign}{n} Mandate a day',
   'modifier.attackMilli': '{sign}{n}% attack',
   'modifier.defenceMilli': '{sign}{n}% defence',
+  'modifier.surrenderLineMilli': '{sign}{n} points on the surrender line (gives up only after losing more)',
 
   // Conditions
   'condition.deu_rearming': 'Open rearmament',

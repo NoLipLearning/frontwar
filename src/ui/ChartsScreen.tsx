@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { STAT_KEYS, dateFromHour, hourFromDate, sortedIds, statSeries, type GameState, type StatKey, type StatsHistory } from '../sim';
 import { t } from './lang/en';
 
@@ -16,7 +16,8 @@ interface Props {
   state: GameState;
   stats: StatsHistory;
   player: string;
-  onClose: () => void;
+  /** The screen's banner (ScreenHead). */
+  head: ReactNode;
 }
 
 const W = 760;
@@ -34,7 +35,7 @@ const fmt = (v: number, scale = 1) =>
   scale === 1 ? Math.round(v).toLocaleString(locale()) : (v / scale).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 /** Every country over time: factories, land, armies, fleets, aircraft and more, one line per country. */
-export function ChartsScreen({ state, stats, player, onClose }: Props) {
+export function ChartsScreen({ state, stats, player, head }: Props) {
   const [metric, setMetric] = useState<StatKey>('factories');
   // Fixed slots: removing a country frees its colour without repainting the others.
   const [slots, setSlots] = useState<(string | null)[]>(() => {
@@ -98,12 +99,10 @@ export function ChartsScreen({ state, stats, player, onClose }: Props) {
   };
 
   return (
-    <div className="overlay" role="dialog" aria-label={t('charts.title')} data-testid="charts">
-      <section className="panel charts">
+      <section className="panel charts" aria-label={t('charts.title')} data-testid="charts">
+        {head}
         <header className="charts-head">
-          <h1>{t('charts.title')}</h1>
           <span className="muted">{t('charts.every', { days: stats.gapDays })}</span>
-          <button onClick={onClose} aria-label={t('charts.close')}>×</button>
         </header>
         <div className="chart-metrics" role="group" aria-label={t('charts.metric')}>
           {STAT_KEYS.map((k) => (
@@ -200,6 +199,5 @@ export function ChartsScreen({ state, stats, player, onClose }: Props) {
           </select>
         </div>
       </section>
-    </div>
   );
 }

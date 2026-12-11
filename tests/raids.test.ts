@@ -207,7 +207,9 @@ describe('carrier air groups', () => {
     const battle = currentSeaBattles(state, realLand)[0]!;
     const japan = battle.sides.find((s) => s.country === 'JPN')!;
     expect(japan.airHits).toBeGreaterThan(0);
-    const session = new GameSession(state, RULES, realLand);
+    // Without the contact roll, so the two fleets are sure to fight that day.
+    const sure = { ...realLand, navy: { ...realLand.navy!, battle: { ...realLand.navy!.battle, contact: undefined } } };
+    const session = new GameSession(state, RULES, sure);
     session.advance(24);
     expect(state.fleets[jpn.id]?.planesLost ?? 0).toBeGreaterThan(0);
   });

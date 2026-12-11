@@ -1,7 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { MILLI, POOLS, allyResearchMilli, checkDoctrineBoost, doctrinePool, poolMilli, type ExperiencePoolRules, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
-import { CloseButton } from './Hud';
 import { branchPicture, pictureFile, techPicture, type TechPicture } from './techPictures';
 
 interface Props {
@@ -11,7 +10,8 @@ interface Props {
   /** Army, navy and air experience, spent here to hurry doctrines. */
   pools?: ExperiencePoolRules;
   issue: (command: Command) => CommandResult;
-  onClose: () => void;
+  /** The screen's banner (ScreenHead): name, key and close button. */
+  head: ReactNode;
   equipmentName: (id: string) => string;
   flash: (text: string) => void;
 }
@@ -72,7 +72,7 @@ interface Tip { tech: TechRule; style: CSSProperties }
  * laid out with years across and one line of development per row. Hovering a technology shows
  * everything about it: every bonus and drawback, what it needs, what it leads to and how long it takes.
  */
-export function ResearchScreen({ state, player, rules, pools, issue, onClose, equipmentName, flash }: Props) {
+export function ResearchScreen({ state, player, rules, pools, issue, head, equipmentName, flash }: Props) {
   const [branch, setBranch] = useState(rules.branches[0]!);
   const [tip, setTip] = useState<Tip | null>(null);
   const country = state.countries[player];
@@ -232,10 +232,10 @@ export function ResearchScreen({ state, player, rules, pools, issue, onClose, eq
   const bonuses = Object.keys(research.bonus).sort().filter((k) => research.bonus[k] !== 0);
 
   return (
-    <div className="research-overlay" data-testid="research-screen" onClick={onClose}>
-      <section className="panel research" onClick={(e) => e.stopPropagation()}>
+    <>
+      <section className="panel research" data-testid="research-screen">
+        {head}
         <div className="research-head">
-          <h1>{rt('research.title')}</h1>
           <span
             className="muted"
             title={`${rt('research.slotsWhy', { base: slots.base, industry: slots.fromIndustry, factories: slots.factories, next: slots.nextAt > 0 ? rt('research.slotsNext', { n: slots.nextAt }) : rt('research.slotsTop'), fromResearch: slots.fromResearch })}${slots.fromAgenda > 0 ? rt('research.slotsAgenda', { n: slots.fromAgenda }) : ''}${research.boosts?.length ? rt('research.boostsWaiting', { list: research.boosts.map((b) => rt('research.boostItem', { branch: rt(`research.branch.${b.branch}`), pct: b.milli / 10, n: b.uses })).join(', ') }) : ''}`}
@@ -249,7 +249,6 @@ export function ResearchScreen({ state, player, rules, pools, issue, onClose, eq
               {POOLS.map((pool) => rt(`research.xp.${pool}`, { n: Math.floor(poolMilli(state, pools, player, pool) / MILLI) })).join(' · ')}
             </span>
           )}
-          <span className="research-close"><CloseButton onClose={onClose} testid="research-close" /></span>
         </div>
         <div className="research-slots">
           {Array.from({ length: slots.total }, (_, i) => {
@@ -354,6 +353,6 @@ export function ResearchScreen({ state, player, rules, pools, issue, onClose, eq
         <p className="hint">{rt('research.hint')}</p>
       </section>
       {tip && tipCard(tip.tech)}
-    </div>
+    </>
   );
 }

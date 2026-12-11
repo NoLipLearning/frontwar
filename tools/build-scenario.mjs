@@ -269,6 +269,21 @@ for (const country of world.countries) {
 states.sort((a, b) => (a.id < b.id ? -1 : 1));
 // Ground held in 1936 by someone other than the country the map gives it to (holders_1936.csv).
 // The state keeps its industry; `core` records whose it is, which is what liberation gives back.
+// A holder that the map does not draw (Manchukuo, the Chinese Communists) becomes a country of its own,
+// named in countries_1936.csv. Its states keep the industry they had; its people are counted from them.
+const countryRows = new Map(readCsv('countries_1936.csv').map((r) => [r.country_id, r]));
+for (const row of readCsv('holders_1936.csv')) {
+  if (countries.some((c) => c.id === row.holder) || !countryRows.has(row.holder)) continue;
+  countries.push({
+    id: row.holder,
+    name: countryRows.get(row.holder).name_1936,
+    populationThousands: population.get(row.holder) ?? null,
+    incomePerPersonUsd: income.get(row.holder)?.usd ?? null,
+    workshops: 0,
+    arsenals: 0,
+    basis: 'held ground (holders_1936.csv): industry stays with the states it holds',
+  });
+}
 for (const row of readCsv('holders_1936.csv')) {
   const held = states.find((s) => s.id === row.state_id);
   if (!held || !countries.some((c) => c.id === row.holder)) { console.warn(`  holders_1936.csv: ${row.state_id} or ${row.holder} is not on the map`); continue; }
@@ -320,6 +335,16 @@ for (const country of countries) {
     const provinces = provincesOfState.get(s.id);
     for (let n = 0; n < counts[i]; n++) units.push({ owner: country.id, formation: kinds[next++], province: provinces[n % provinces.length] });
   });
+}
+
+// Garrisons abroad (garrisons_1936.csv): some of a country's own formations stand on ground it
+// does not own, such as Japan's Kwantung Army in Manchukuo. They are moved, not added.
+for (const row of readCsv('garrisons_1936.csv')) {
+  const where = row.state_ids.split(' ').flatMap((id) => provincesOfState.get(id) ?? []);
+  const mine = units.filter((u) => u.owner === row.country_id && u.formation === 'infantry');
+  const n = Math.min(Number(row.formations), mine.length);
+  if (where.length === 0 || n === 0) { console.warn(`  garrisons_1936.csv: nothing to place for ${row.country_id}`); continue; }
+  for (let i = 0; i < n; i++) mine[mine.length - 1 - i].province = where[i % where.length];
 }
 
 // Manpower. Men a country can still call up: a share of its 1936 population (data/rules/land.json,

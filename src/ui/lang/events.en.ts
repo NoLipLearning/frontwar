@@ -31,7 +31,7 @@ export const effectText: Record<string, string> = {
   'effect.w.demand': '{from} demands {list} from its owner, who may give way or refuse',
   'effect.w.transferStates': '{list} go to {to}',
   'effect.w.annexedBy': '{country} becomes part of {to}',
-  'effect.w.raise': '{n} new {formation} formations at the capital',
+  'effect.w.raise': '{n} new {formation} formations at the capital{who}',
   'effect.w.manpower': '{sign}{n} men for the army',
   'effect.w.equipment': '{sign}{n} {equipment}',
   'effect.w.convoys': '{sign}{n} convoys',
@@ -79,6 +79,15 @@ export const effectText: Record<string, string> = {
   'news.demand': '{a} makes demands on {b}',
   'news.demandMet': '{a} gives way to the demands of {b}',
   'news.demandRefused': '{a} refuses the demands of {b}',
+  'news.peaceOffered': '{a} offers {b} a white peace',
+  'news.peaceRefused': '{a} turns down peace with {b}',
+  'news.whitePeace': '{a} and {b} make a white peace',
+  'news.factionKicked': '{a} is thrown out of {detail} by {b}',
+  'news.factionLeader': '{a} takes over the leadership of {detail} from {b}',
+  'news.subjectFreed': '{a} breaks free of {b}',
+  'news.subjectIntegrated': '{a} becomes part of {b}',
+  'news.expedition': '{a} lends {detail} formations to {b}',
+  'news.risingBacked': '{a} backs a rising in {b}',
 };
 
 const all: Record<string, string> = { ...(en as Record<string, string>), ...effectText, ...eventStory };
@@ -133,7 +142,7 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
     case 'demand': return et('effect.w.demand', { from: c(x.from), list: x.states.map(names.state).join(', ') });
     case 'transferStates': return et('effect.w.transferStates', { list: x.states.map(names.state).join(', '), to: c(x.to) });
     case 'annexedBy': return et('effect.w.annexedBy', { country: c(x.country), to: c(x.to) });
-    case 'raise': return et('effect.w.raise', { n: x.count, formation: x.formation.replace(/_/g, ' ') });
+    case 'raise': return et('effect.w.raise', { n: x.count, formation: x.formation.replace(/_/g, ' '), who: who(x.country) });
     case 'manpower': return et('effect.w.manpower', { sign: sign(x.amount), n: Math.abs(x.amount).toLocaleString(locale()) });
     case 'equipment': return et('effect.w.equipment', { sign: sign(x.amount), n: Math.abs(x.amount), equipment: x.equipment.replace(/_/g, ' ') });
     case 'convoys': return et('effect.w.convoys', { sign: sign(x.count), n: Math.abs(x.count) });

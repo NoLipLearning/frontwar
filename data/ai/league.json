@@ -116,6 +116,19 @@
    }
   },
   {
+   "id": "spain_nationalists_win",
+   "text": "The Nationalists win in Spain (Madrid fell 28 March 1939)",
+   "from": "1938-06-01",
+   "by": "1940-01-01",
+   "test": {
+    "type": "ideology",
+    "country": "ESP",
+    "ideologies": [
+     "fascist"
+    ]
+   }
+  },
+  {
    "id": "warsaw",
    "text": "Warsaw falls (28 September 1939)",
    "from": "1939-09-01",
