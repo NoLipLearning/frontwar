@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { HoverCardBox, type Tip } from '../HoverCard';
 import { t } from '../lang/en';
+import { settings } from '../settings';
 import { loadWorld, type LoadedWorld } from './loadWorld';
 import { MapRenderer, type MapMode, type MapView } from './renderer';
 
@@ -45,7 +47,16 @@ interface Props {
   marks: number[];
   /** A request to centre the map on a province; a new `n` moves the map again to the same place. */
   focus?: { province: number; n: number };
+  /** The words of the hover card for what the pointer rests on ('' for no card). Lines as HoverCardBox reads them. */
+  tipFor?: (target: MapHover) => string;
+  /** A box was dragged over the map: the provinces whose counters lay inside it. `add` keeps what was already picked. */
+  onBox?: (provinces: number[], add: boolean) => void;
+  /** The weather over each state, in world order: '' for clear, or 'mud' or 'snow'. Marked beside the state's name. */
+  skies?: string[];
 }
+
+/** What the pointer rests on: a state (by the province under it), the formations in a province, a sea zone, or the ships in one. */
+export type MapHover = { kind: 'state'; province: number } | { kind: 'units'; province: number } | { kind: 'sea'; sea: number } | { kind: 'fleet'; sea: number };
 
 export interface MapPlan {
   /** Where the front runs: each pair is our province and the enemy province across the border. */
@@ -97,19 +108,26 @@ export interface MapUnit {
 
 /** Closest zoom. The map grid gets blocky beyond this; a finer grid can raise it later. */
 const MAX_ZOOM = 6;
+/** State names (and the weather beside them) show from this zoom on. */
+const STATE_NAMES_FROM = 2.6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
+  const tipRef = useRef(tipFor);
+  tipRef.current = tipFor;
+  const boxRef = useRef(onBox);
+  boxRef.current = onBox;
+  const [tip, setTip] = useState<Tip | null>(null);
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,6 +185,84 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
           dirty = true;
         };
 
+        // One name per state, on the middle of its ground, shown once the map is close enough to read them.
+        const stateLabels = world.states.map((s, index) => {
+          let sx = 0, sy = 0, area = 0, minX = Infinity, maxX = -Infinity;
+          // A state that straddles the edge of the map is measured from its first province.
+          const first = world.provinces[s.provinces[0]! - 1]!;
+          for (const id of s.provinces) {
+            const p = world.provinces[id - 1]!;
+            let px = p.x;
+            if (px - first.x > W / 2) px -= W;
+            else if (px - first.x < -W / 2) px += W;
+            sx += px * p.area; sy += p.y * p.area; area += p.area;
+            minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+          }
+          const cx = sx / area, cy = sy / area;
+          // On the province nearest the middle, so the name never sits in the sea.
+          let near = first, best = Infinity;
+          for (const id of s.provinces) {
+            const p = world.provinces[id - 1]!;
+            const d = (p.x - cx) ** 2 + (p.y - cy) ** 2;
+            if (d < best) { best = d; near = p; }
+          }
+          return { index, name: s.name, x: near.x, y: near.y, span: Math.max(maxX - minX, Math.sqrt(area)), area };
+        }).sort((a, b) => b.area - a.area || a.index - b.index);
+        let mapSkies: string[] = [];
+        /** A small mark for bad weather: a snow star or three strokes of mud. */
+        const drawSky = (ctx: CanvasRenderingContext2D, sky: string, x: number, y: number, r: number) => {
+          ctx.lineCap = 'round';
+          for (const [colour, width] of [['rgba(12, 14, 17, 0.8)', 3.4], [sky === 'snow' ? '#eef6ff' : '#d9a95e', 1.6]] as [string, number][]) {
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            if (sky === 'snow') {
+              for (let i = 0; i < 3; i++) {
+                const a = (i / 3) * Math.PI;
+                ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
+                ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+              }
+            } else {
+              for (let i = -1; i <= 1; i++) {
+                ctx.moveTo(x - r, y + i * r * 0.7);
+                ctx.quadraticCurveTo(x - r / 2, y + i * r * 0.7 - r * 0.5, x, y + i * r * 0.7);
+                ctx.quadraticCurveTo(x + r / 2, y + i * r * 0.7 + r * 0.5, x + r, y + i * r * 0.7);
+              }
+            }
+            ctx.stroke();
+          }
+          ctx.lineCap = 'butt';
+        };
+        /** Names of states, with the weather beside them, between the far view (countries) and the closest. */
+        const drawStateNames = (ctx: CanvasRenderingContext2D, w: number, h: number, placed: { x: number; y: number; w: number; h: number }[]) => {
+          if (view.zoom < STATE_NAMES_FROM) return;
+          for (const label of stateLabels) {
+            const sy = (label.y - view.cy) * view.zoom + h / 2;
+            if (sy < -20 || sy > h + 20) continue;
+            let dx = label.x - view.cx;
+            dx -= Math.round(dx / W) * W;
+            const sx = dx * view.zoom + w / 2;
+            if (sx < -120 || sx > w + 120) continue;
+            const size = Math.max(10, Math.min(15, (label.span * view.zoom * 1.5) / Math.max(5, label.name.length)));
+            const sky = mapSkies[label.index] ?? '';
+            // Under the counter of any formations standing on the same province.
+            const box = { x: sx, y: sy + 24, w: label.name.length * size * 0.6 + (sky ? size * 2 : 0) + 10, h: size * 1.5 };
+            // A name wider than its state would sit on its neighbours; larger states are placed first.
+            if (box.w > label.span * view.zoom * 1.6 + 30) continue;
+            if (placed.some((o) => Math.abs(o.x - box.x) * 2 < o.w + box.w && Math.abs(o.y - box.y) * 2 < o.h + box.h)) continue;
+            placed.push(box);
+            ctx.font = `italic 500 ${size}px Georgia, 'Times New Roman', serif`;
+            ctx.letterSpacing = '0.4px';
+            const tx = sky ? sx - size * 0.7 : sx;
+            ctx.strokeStyle = 'rgba(12, 14, 17, 0.7)';
+            ctx.lineWidth = 3;
+            ctx.strokeText(label.name, tx, box.y);
+            ctx.fillStyle = 'rgba(244, 238, 222, 0.95)';
+            ctx.fillText(label.name, tx, box.y);
+            if (sky) drawSky(ctx, sky, tx + ctx.measureText(label.name).width / 2 + size * 0.9, box.y, size * 0.42);
+          }
+        };
+
         const bySize = [...data.labels].sort((a, b) => b.span - a.span || (a.name < b.name ? -1 : 1));
         const drawLabels = () => {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -205,8 +301,47 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
               ctx.fillText(text, sx, sy);
             }
           }
+          drawStateNames(ctx, w, h, placed);
           drawUnits(ctx, w, h);
+          if (boxing && boxing.moved) {
+            const x = Math.min(boxing.x0, boxing.x1), y = Math.min(boxing.y0, boxing.y1);
+            ctx.fillStyle = 'rgba(242, 201, 76, 0.14)';
+            ctx.fillRect(x, y, Math.abs(boxing.x1 - boxing.x0), Math.abs(boxing.y1 - boxing.y0));
+            ctx.strokeStyle = '#f2c94c';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(boxing.x1 - boxing.x0), Math.abs(boxing.y1 - boxing.y0));
+            ctx.setLineDash([]);
+          }
         };
+        /** A box being dragged over the map to pick formations, in screen pixels; null when none. */
+        let boxing: { x0: number; y0: number; x1: number; y1: number; moved: boolean; add: boolean } | null = null;
+        /** The size of a formation counter at this zoom (as drawUnits draws it). */
+        const counterSize = () => (view.zoom >= 1.7 ? { bw: 34, bh: 18 } : view.zoom >= 1.1 ? { bw: 11, bh: 7 } : { bw: 7, bh: 7 });
+        /** What lies under a point of the screen: a counter first, then the ground or water. */
+        const hoverAt = (sx: number, sy: number): MapHover | null => {
+          const w = canvas.clientWidth, h = canvas.clientHeight;
+          const { bw, bh } = counterSize();
+          for (const unit of mapUnits) {
+            const at = toScreen(unit.province, w, h);
+            if (Math.abs(sx - at.x) <= bw / 2 + 2 && Math.abs(sy - at.y) <= bh / 2 + 3) return { kind: 'units', province: unit.province };
+          }
+          const slots = new Map<number, number>();
+          for (const fleet of mapFleets) {
+            const slot = slots.get(fleet.sea) ?? 0;
+            slots.set(fleet.sea, slot + 1);
+            const sea = world.seas[fleet.sea - 1];
+            if (!sea) continue;
+            let dx = sea.x - view.cx;
+            dx -= Math.round(dx / W) * W;
+            const fx = dx * view.zoom + w / 2, fy = (sea.y - view.cy) * view.zoom + h / 2 + slot * 16;
+            if (Math.abs(sx - fx) <= 17 && Math.abs(sy - fy) <= 8) return { kind: 'fleet', sea: fleet.sea };
+          }
+          const id = provinceAt(sx, sy);
+          return id > 0 ? { kind: 'state', province: id } : id < 0 ? { kind: 'sea', sea: -id } : null;
+        };
+        let tipTimer = 0, tipKey = '';
+        const hideTip = () => { window.clearTimeout(tipTimer); tipKey = ''; setTip(null); };
 
         /** Screen position of a province centre in the copy of the world nearest the middle of the view. */
         const toScreen = (id: number, w: number, h: number) => {
@@ -623,12 +758,19 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
           return { x: e.clientX - r.left, y: e.clientY - r.top };
         };
         const onDown = (e: PointerEvent) => {
+          hideTip();
           // The right button gives orders; it does not drag or select.
           if (e.button === 2) return;
           canvas.setPointerCapture(e.pointerId);
           pointers.set(e.pointerId, local(e));
           moved = 0;
           pinch = 0;
+          // A box to pick formations: Shift and drag, or a plain drag when Settings says dragging selects
+          // (the middle button then moves the map, as do the arrow keys).
+          const at = local(e);
+          boxing = e.pointerType === 'mouse' && e.button === 0 && (e.shiftKey !== settings.get().dragSelects) && boxRef.current
+            ? { x0: at.x, y0: at.y, x1: at.x, y1: at.y, moved: false, add: e.ctrlKey || e.metaKey }
+            : null;
         };
         const onMove = (e: PointerEvent) => {
           const now = local(e);
@@ -636,9 +778,26 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
           if (!before) {
             const id = provinceAt(now.x, now.y);
             if (id !== hoverId) { hoverId = id; dirty = true; }
+            // A card for what the pointer rests on, once it has stayed there a moment.
+            const target = tipRef.current ? hoverAt(now.x, now.y) : null;
+            const key = !target ? '' : target.kind === 'units' || target.kind === 'state' ? `${target.kind}${target.kind === 'state' ? world.provinces[target.province - 1]!.state : target.province}` : `${target.kind}${target.sea}`;
+            if (key !== tipKey) {
+              hideTip();
+              tipKey = key;
+              const x = e.clientX, y = e.clientY;
+              if (target) tipTimer = window.setTimeout(() => { const text = tipRef.current?.(target) ?? ''; if (text) setTip({ text, x, y }); }, 350);
+            }
             return;
           }
           pointers.set(e.pointerId, now);
+          if (boxing) {
+            boxing.x1 = now.x;
+            boxing.y1 = now.y;
+            moved += Math.abs(now.x - before.x) + Math.abs(now.y - before.y);
+            boxing.moved = moved >= 5;
+            dirty = true;
+            return;
+          }
           if (pointers.size === 1) {
             view.cx -= (now.x - before.x) / view.zoom;
             view.cy -= (now.y - before.y) / view.zoom;
@@ -654,6 +813,18 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
         };
         const onUp = (e: PointerEvent) => {
           const had = pointers.delete(e.pointerId);
+          const box = boxing;
+          boxing = null;
+          if (had && box && box.moved) {
+            dirty = true;
+            if (e.type !== 'pointerup') return;
+            // Every counter whose middle lies in the box.
+            const w = canvas.clientWidth, h = canvas.clientHeight;
+            const x0 = Math.min(box.x0, box.x1), x1 = Math.max(box.x0, box.x1), y0 = Math.min(box.y0, box.y1), y1 = Math.max(box.y0, box.y1);
+            const inside = mapUnits.filter((u) => { const at = toScreen(u.province, w, h); return at.x >= x0 && at.x <= x1 && at.y >= y0 && at.y <= y1; }).map((u) => u.province);
+            boxRef.current?.(inside, box.add);
+            return;
+          }
           if (had && pointers.size === 0 && moved < 5 && e.type === 'pointerup') {
             const at = local(e);
             selectRef.current(provinceAt(at.x, at.y));
@@ -665,8 +836,9 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
           const id = provinceAt(e.clientX - r.left, e.clientY - r.top);
           if (id !== 0) orderRef.current(id);
         };
-        const onLeave = () => { if (hoverId !== 0) { hoverId = 0; dirty = true; } };
+        const onLeave = () => { hideTip(); if (hoverId !== 0) { hoverId = 0; dirty = true; } };
         const onWheel = (e: WheelEvent) => {
+          hideTip();
           e.preventDefault();
           const at = local(e);
           zoomAt(at.x, at.y, Math.exp(-e.deltaY * 0.0015));
@@ -674,10 +846,12 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
         const onKey = (e: KeyboardEvent) => {
           if (e.target instanceof HTMLInputElement) return;
           const step = 80 / view.zoom;
-          if (e.code === 'ArrowLeft' || e.code === 'KeyA') view.cx -= step;
-          else if (e.code === 'ArrowRight' || e.code === 'KeyD') view.cx += step;
-          else if (e.code === 'ArrowUp' || e.code === 'KeyW') view.cy -= step;
-          else if (e.code === 'ArrowDown' || e.code === 'KeyS') view.cy += step;
+          hideTip();
+          // The arrow keys move the map; the letter keys belong to the screens (W is Research, A the Agenda).
+          if (e.code === 'ArrowLeft') view.cx -= step;
+          else if (e.code === 'ArrowRight') view.cx += step;
+          else if (e.code === 'ArrowUp') view.cy -= step;
+          else if (e.code === 'ArrowDown') view.cy += step;
           else if (e.code === 'Equal' || e.code === 'NumpadAdd') view.zoom *= 1.25;
           else if (e.code === 'Minus' || e.code === 'NumpadSubtract') view.zoom /= 1.25;
           else return;
@@ -715,6 +889,7 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
           setUnits: (u, r, b, o) => { mapUnits = u; mapRoute = r; mapBattles = b; mapOdds = o ?? []; dirty = true; },
           setBases: (b) => { mapBases = b; dirty = true; },
           setPlans: (p, m) => { mapPlans = p; mapMarks = m; dirty = true; },
+          setSkies: (v) => { mapSkies = v; dirty = true; },
           setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; dirty = true; },
           setControl: (c) => {
             const index: Record<number, number> = {};
@@ -735,6 +910,7 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
 
         cleanup = () => {
           cancelAnimationFrame(frame);
+          window.clearTimeout(tipTimer);
           observer.disconnect();
           window.removeEventListener('keydown', onKey);
           canvas.removeEventListener('pointerdown', onDown);
@@ -775,6 +951,8 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);
   const plansKey = plans.map((p) => `${p.pairs.map((x) => x.join('>')).join(',')}|${p.line.join(',')}|${p.from.join(',')}>${p.to}|${p.selected ? 1 : 0}${p.executing ? 1 : 0}`).join(';') + '#' + marks.join(',');
   useEffect(() => api.current?.setPlans(plans, marks), [plansKey, status]);
+  const skiesKey = (skies ?? []).join(',');
+  useEffect(() => api.current?.setSkies(skies ?? []), [skiesKey, status]);
   const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
   useEffect(() => api.current?.setControl(control), [controlKey, status]);
 
@@ -786,6 +964,7 @@ export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, ind
       <span className="map-corner br" aria-hidden="true" />
       <canvas ref={glCanvas} className="map-canvas" data-testid="map" />
       <canvas ref={labelCanvas} className="map-labels" />
+      <div className="map-tip-holder"><HoverCardBox tip={tip} testid="map-tip" /></div>
       {status === 'loading' && <div className="map-status">{t('map.loading')}</div>}
       {status !== 'loading' && status !== 'ready' && (
         <div className="map-status error" role="alert">{t('map.failed', { reason: status })}</div>

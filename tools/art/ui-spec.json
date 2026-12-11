@@ -541,6 +541,10 @@
         "map mode terrain: mountain peaks"
       ],
       [
+        "icon-mode-weather",
+        "map mode weather: a cloud with rain strokes and a snow star"
+      ],
+      [
         "icon-mode-supply",
         "map mode supply: a supply crate"
       ],

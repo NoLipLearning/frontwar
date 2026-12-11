@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-interface Tip { text: string; x: number; y: number }
+export interface Tip { text: string; x: number; y: number }
 
 /** Sentences of an explanation, one per line, so a long cause list reads as a list. */
 export function tipLines(text: string): string[] {
@@ -9,6 +9,11 @@ export function tipLines(text: string): string[] {
 
 /** A line of a card. "Cause: +2%" lines get the figure on the right, green when it adds and red when it takes away. */
 function Line({ text }: { text: string }) {
+  // "Name<tab>value": a row with its value on the right, whatever the value is.
+  if (text.includes('\t')) {
+    const [name, value = ''] = text.split('\t');
+    return <p className="hover-cause"><span>{name}</span><b className={/^\+\d/.test(value) ? 'good' : /^[\u2212-]\d/.test(value) ? 'bad' : 'plain'}>{value}</b></p>;
+  }
   const cause = /^(.{1,60}): ([+\u2212-]?\d[\d.,]*\s?[%a-z]{0,6})$/.exec(text);
   if (cause) {
     const value = cause[2]!;
@@ -26,8 +31,6 @@ function Line({ text }: { text: string }) {
  */
 export function HoverCards() {
   const [tip, setTip] = useState<Tip | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
 
   useEffect(() => {
     let timer = 0;
@@ -81,6 +84,17 @@ export function HoverCards() {
     };
   }, []);
 
+  return <HoverCardBox tip={tip} />;
+}
+
+/**
+ * One hover card at a place on the screen. A line "# Name" is a heading, and a line "Name<tab>value"
+ * a row with its value on the right.
+ * The map uses this directly for the state, formations or fleet under the pointer.
+ */
+export function HoverCardBox({ tip, testid = 'hover-card' }: { tip: Tip | null; testid?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // Keep the card on the screen: below and right of the pointer, flipped where there is no room.
   useLayoutEffect(() => {
     if (!tip || !box.current) { setPlace(null); return; }
@@ -92,8 +106,10 @@ export function HoverCards() {
 
   if (!tip) return null;
   return (
-    <div ref={box} className="hover-card" role="tooltip" data-testid="hover-card" style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}>
-      {tipLines(tip.text).map((line, i) => <Line key={i} text={line} />)}
+    <div ref={box} className="hover-card" role="tooltip" data-testid={testid} style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}>
+      {tip.text.split('\n').map((s) => s.trim()).filter(Boolean).flatMap((row) => (row.startsWith('# ') || row.includes('\t') ? [row] : tipLines(row))).map((line, i) => (
+        line.startsWith('# ') ? <p key={i} className="hover-head">{line.slice(2)}</p> : <Line key={i} text={line} />
+      ))}
     </div>
   );
 }
