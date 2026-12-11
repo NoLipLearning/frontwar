@@ -1,4 +1,5 @@
 state_id,holder,core,source_id,note
-CHN-019,JPN,CHN,GEN,"Liaoning: Manchukuo (and the Kwantung Leased Territory), under the Japanese army since 1931-32. Held by Japan directly until Manchukuo is a country of its own on the map."
-CHN-024,JPN,CHN,GEN,"Jilin: Manchukuo."
-CHN-026,JPN,CHN,GEN,"Heilongjiang: Manchukuo."
+CHN-019,XMC,CHN,GEN,"Liaoning: Manchukuo (and the Kwantung Leased Territory), under the Japanese army since 1931-32. Manchukuo is a puppet of Japan (countries_1936.csv)."
+CHN-024,XMC,CHN,GEN,"Jilin: Manchukuo."
+CHN-026,XMC,CHN,GEN,"Heilongjiang: Manchukuo."
+CHN-011,XCC,CHN,WIKI_LONGMARCH,"Shaanxi: the Communist base around Bao'an and Yan'an (the Shaanxi-Gansu-Ningxia border region) after the Long March. The Communists held only the north of the province; the whole state is given to them because the map has no finer division (overstates their people and ground)."
