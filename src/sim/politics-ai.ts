@@ -1,6 +1,7 @@
 import { HOURS_PER_DAY, dayFromText } from './calendar';
 import type { Command } from './commands';
 import { workshopTotals } from './economy';
+import { ownsLand } from './effects';
 import {
   LAW_GROUPS,
   advisorRule,
@@ -129,6 +130,8 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   const f = factionOf(state, country);
   if (f && f.members.includes(offer.from)) score += f.leader === offer.from ? call.factionLeaderBonusMilli : call.factionMemberBonusMilli;
   if (leansTo(ai, country, offer.from)) score += call.leaningBonusMilli;
+  // A promise given: a guarantor already at war elsewhere is asked rather than bound, and keeps its word, as Britain and France did for Poland.
+  if (guarantees(state, country, offer.from)) score += call.guarantorBonusMilli ?? 0;
   if (score < call.acceptMilli) return false;
   const armies = armySizes(state);
   const without = conflict[offer.side].reduce((n, c) => n + (armies[c] ?? 0), 0);
@@ -270,6 +273,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
         if (given >= 1 || target === country || guarantees(state, country, target)) continue;
         const tp = state.politics[target];
         if (!tp || affinity(ai, p.ideology, tp.ideology) < ai.threatenedAcceptAffinityMilli) continue;
+        // Not a country in the aggressor's own camp (Albania under Italy), nor one preparing a war of its own.
+        if (leansTo(ai, target, aggressor) && !leansTo(ai, target, country)) continue;
+        if (tp.justifying.length > 0 || tp.warGoals.length > 0) continue;
         const cmd: PoliticsCommand = { type: 'diplomacy.guarantee', country, target };
         if (mandate >= rules.guarantee.costMilli + reserve && valid(state, rules, cmd)) {
           out.push(cmd);
@@ -286,7 +292,8 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
     if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
     const target = amb.target;
-    if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target)) continue;
+    // Not a government without land of its own: there is nothing left to take.
+    if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target) || !ownsLand(state, target)) continue;
     if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;
     // Only one new war at a time: finish what is under way first, unless it is going well.
     if (war && !hasWarGoal(state, country, target)) continue;

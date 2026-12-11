@@ -87,6 +87,21 @@ describe('wars are records with two sides', () => {
     expect(state.diplomacy.warStarters).toEqual({});
   });
 
+  it('a guarantor already fighting elsewhere is asked, and keeps its promise', () => {
+    const state = small({ guarantees: [['GBR', 'POL']] });
+    state.politics.GBR = { ...state.politics.GBR!, ideology: 'democratic' };
+    state.politics.POL = { ...state.politics.POL!, ideology: 'authoritarian' };
+    state.diplomacy.alarmMilli = 900;
+    startWar(state, politics, 'ITA', 'GBR', { limited: true });
+    startWar(state, politics, 'DEU', 'POL');
+    expect(state.wars).not.toContain('DEU|GBR');
+    const call = state.diplomacy.offers.find((o) => o.to === 'GBR' && o.from === 'POL')!;
+    expect(call).toBeDefined();
+    expect(wouldAnswerCall(state, politics, 'GBR', call)).toBe(true);
+    const noPromise: PoliticsRules = { ...politics, ai: { ...politics.ai!, leanings: {}, callToArms: { ...politics.ai!.callToArms!, guarantorBonusMilli: 0 } } };
+    expect(wouldAnswerCall(state, noPromise, 'GBR', call)).toBe(false);
+  });
+
   it('the computer weighs a call: Italy waits until June 1940', () => {
     const state = small({ factions: [axis] });
     state.diplomacy.alarmMilli = 900;
