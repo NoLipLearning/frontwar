@@ -36,6 +36,7 @@ exact steps whenever something has to be done by hand.
 - `src/ui/map/` the map renderer. `src/ui/lang/` all player-facing text.
 - `docs/ui-style.md` the interface style: colours, shared panel classes, map art, sound. Follow it for every new panel.
 - `src/ui/Hud.tsx` and `src/ui/hud.css` the game screen around the map (resource strip, screen buttons and their keys in `SCREEN_BUTTONS`, alerts, docked screens, army bar, map tools); the layout rules are in `docs/ui-style.md`, "The game screen". Screens open one at a time on the left through `screen` in `src/ui/App.tsx`.
+- `src/ui/screens.css` the insides of the screens; `src/ui/HoverCard.tsx` turns every `title` into a game-styled hover card; `src/ui/techPictures.ts` gives each technology its picture. Rules in `docs/ui-style.md`, "Inside a screen".
 - `src/ui/TopBar.tsx` the top bar and game clock. `src/ui/audio/sound.ts` sound effects (synthesised in code) and music (`public/audio/music/tracks.json`; licensed or own music only).
 - `tools/build-scenario.mjs` turns the historical figures in `data/history/` into the 1936 start (`public/scenario/1936.json`). The conversion rules are documented at the top of that file.
 - `src/sim/land.ts` armies: formations, marching, route finding. The map as armies see it (`LandData`) is built once from `world.json` and passed to `GameSession`; it is not part of `GameState`.

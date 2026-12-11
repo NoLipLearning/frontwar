@@ -71,6 +71,16 @@ else about a card is in its hover card (`.tech-tip`): every bonus under "Bonuses
 under "Drawbacks", what it needs, what it leads to, the choice it closes and why it takes the time
 it does. Cards keep to this; do not put effect lists back on the cards.
 
+Hover cards: write a plain `title` on anything that needs explaining. `src/ui/HoverCard.tsx`
+(mounted once in App) shows it as a card in the game's look in place of the browser's hint: one
+sentence or line per row, figures picked out, and a line of the form `Cause: +2%` gets its figure
+on the right in green (adds) or red (takes away). So write cause lists one cause per line.
+
+Other screens follow the same parts: big figures at the top (`.figures`), cards with a picture
+(`.line-card`), a pip per factory on the job (`.pips`), and a grid of pictures to choose from
+(`.palette`). Construction's palette arms a build tool: every click on the map then queues that
+building in the clicked state, until Escape.
+
 ## The clock
 
 `src/ui/TopBar.tsx`. Space pauses and resumes, keys 1 to 5 pick a speed, plus and minus step
