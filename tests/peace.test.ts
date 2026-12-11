@@ -216,12 +216,19 @@ describe('occupation', () => {
     }
     const p = land.provincesOfState['FRA-003']![0]!;
     for (let i = 0; i < 3; i++) quiet.state.units[`G${i}`] = { id: `G${i}`, owner: 'DEU', formation: 'infantry', province: p, strengthMilli: 1000, organisationMilli: 1000, lastCombatHour: -1, path: [], progressMilli: 0 };
+    // No men to spare for a garrison: resistance heads for the top.
+    loud.state.countries.DEU!.manpower = 0;
+    quiet.state.countries.DEU!.manpower = 1_000_000;
     quiet.session.advance(60 * day);
     loud.session.advance(60 * day);
     expect(quiet.state.occupation['FRA-003']!.resistanceMilli).toBeLessThan(peace.occupation.calmMilli);
     expect(quiet.state.occupation['FRA-003']!.complianceMilli).toBeGreaterThan(0);
     expect(loud.state.occupation['FRA-003']!.resistanceMilli).toBeGreaterThan(quiet.state.occupation['FRA-003']!.resistanceMilli);
-    loud.session.advance(200 * day);
+    for (let i = 0; i < 200; i++) {
+      loud.state.countries.DEU!.manpower = 0;
+      delete loud.state.countries.DEU!.garrison;
+      loud.session.advance(day);
+    }
     // The partisans freed a province, so the state is no longer held in full.
     expect(loud.state.control[land.provincesOfState['FRA-003']![0]!]).toBeUndefined();
   });
