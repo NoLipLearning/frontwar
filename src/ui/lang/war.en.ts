@@ -45,6 +45,8 @@ export const warText: Record<string, string> = {
   'order.all_out_attack.why': '+{n}% attack for {days} days',
   'order.hold_fast': 'Hold fast',
   'order.hold_fast.why': '+{n}% defence for {days} days',
+  'order.staff_planning': 'Staff planning',
+  'order.staff_planning.why': 'Planning builds {n}% faster for {days} days while the army stands ready',
   'trait.attacker': 'Attacker',
   'trait.defender': 'Defender',
   'trait.breakthrough': 'Breakthrough',

@@ -14,6 +14,7 @@ import {
   syncWars,
   saveGame,
   checkInvariants,
+  dailyOperations,
   type AirRules,
   type DifficultyRules,
   type EconomyRules,
@@ -69,6 +70,21 @@ describe('the high command', () => {
     expect(state.armies[army]!.order).toBeUndefined();
     expect(loadGame(saveGame(state)).armies[army]!.general.fieldMarshal).toBe(true);
     expect(checkInvariants(state, rules, land)).toEqual([]);
+  });
+  it('staff planning makes an army that stands ready build its planning twice as fast', () => {
+    const { state, session } = setup(['DEU']);
+    const units = unitsOf(state, 'DEU');
+    expect(session.issue({ type: 'army.create', country: 'DEU', units: units.slice(0, 2) }).ok).toBe(true);
+    expect(session.issue({ type: 'army.create', country: 'DEU', units: units.slice(2, 4) }).ok).toBe(true);
+    const [a, b] = Object.keys(state.armies).sort() as [string, string];
+    for (const id of [a, b]) { state.armies[id]!.plan = 'front'; state.armies[id]!.planningMilli = 0; state.armies[id]!.general.skill = 1; }
+    for (const u of units.slice(0, 4)) state.units[u]!.path = [];
+    state.countries.DEU!.commandMilli = cmd.maxMilli;
+    expect(session.issue({ type: 'army.order', country: 'DEU', army: a, order: 'staff_planning' }).ok).toBe(true);
+    dailyOperations(state, land);
+    const ops = land.rules.operations!;
+    expect(state.armies[b]!.planningMilli).toBe(ops.planningDailyMilli);
+    expect(state.armies[a]!.planningMilli).toBe(ops.planningDailyMilli * 2);
   });
 });
 

@@ -324,3 +324,26 @@ describe('the long run', () => {
     }
   }, 60000);
 });
+
+describe('factory rewards', () => {
+  it('a goal that gives Workshops and Arsenals adds each once, and never again', () => {
+    const state = start();
+    const session = new GameSession(state, rules, land);
+    const totals = () => {
+      let w = 0, a = 0;
+      for (const s of Object.values(state.states)) if (s.owner === 'DEU') { w += s.workshops; a += s.arsenals; }
+      return { w, a };
+    };
+    const before = totals();
+    const ledgerBefore = economyLedger(state, rules, 'DEU').workshops;
+    const agenda = (state.agendas.DEU ??= agendaOf(state, 'DEU'));
+    agenda.current = 'deu_industrial_buildup';
+    agenda.daysDone = days('deu_industrial_buildup') - 1;
+    session.advance(DAY);
+    expect(agenda.done).toContain('deu_industrial_buildup');
+    expect(totals()).toEqual({ w: before.w + 3, a: before.a + 2 });
+    expect(economyLedger(state, rules, 'DEU').workshops).toBe(ledgerBefore + 3);
+    session.advance(DAY * 60);
+    expect(totals()).toEqual({ w: before.w + 3, a: before.a + 2 });
+  });
+});
