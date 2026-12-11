@@ -65,7 +65,7 @@
 .more summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 
 /* Right: the outliner. */
-.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - 15rem); font-size: 0.9rem; z-index: 3; }
+.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - 20rem); font-size: 0.9rem; z-index: 3; }
 .outliner ul { padding-left: 0; }
 .outliner li { padding: 3px 6px; border-left: 3px solid var(--line); margin: 3px 0; background: rgba(14, 17, 20, 0.5); }
 .outliner-army { border-left-color: var(--accent) !important; }
