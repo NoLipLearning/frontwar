@@ -41,6 +41,8 @@ export interface NavyRules {
   baseLevels: Record<string, number>;
   /** Aircraft of carriers lying off a coast join land battles in the states on that coast. Per carrier. */
   carrierAir?: { supportPoints: number; airAttack: number };
+  /** Repair in port: a fleet lying at a base its country holds gets back this share of its damage a day for each level of the base, in thousandths. Absent: no repair. */
+  repairPerLevelMilli?: number;
   /** With its country's oil gone, a fleet at sea fights and sails at this share, in thousandths. */
   outOfFuelMilli?: number;
 }
@@ -305,5 +307,26 @@ export function dailySeaBattles(state: GameState, land: LandData): void {
         if (fleetSize(fleet) === 0) delete state.fleets[id];
       }
     }
+  }
+}
+
+/** Share of its damage a fleet gets back in a day at a base of this level, in thousandths. */
+export function repairMilli(rules: NavyRules, level: number): number {
+  return Math.min(MILLI, (rules.repairPerLevelMilli ?? 0) * level);
+}
+
+/**
+ * Once a day: fleets lying in a port their country holds mend. Each gets back a share of its
+ * damage for every level of the base (at least one point while any is left). Fleets at sea do not mend.
+ */
+export function dailyRepair(state: GameState, land: LandData): void {
+  const rules = land.navy;
+  if (!rules?.repairPerLevelMilli) return;
+  for (const id of sortedIds(state.fleets)) {
+    const fleet = state.fleets[id]!;
+    if (fleet.sea !== 0 || fleet.damage <= 0 || baseHolder(state, land.state, fleet.base) !== fleet.owner) continue;
+    const share = repairMilli(rules, state.navalBases[fleet.base] ?? 0);
+    if (share <= 0) continue;
+    fleet.damage -= Math.min(fleet.damage, Math.max(1, Math.floor((fleet.damage * share) / MILLI)));
   }
 }

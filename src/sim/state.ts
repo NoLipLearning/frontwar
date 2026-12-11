@@ -117,6 +117,8 @@ export interface RegionState {
   refineries?: number;
   /** Share of the state's Workshops and Arsenals put out of work by bombing, in thousandths. Absent means none. Repaired a little every day. */
   bombedMilli?: number;
+  /** Resistance left over from an uprising that freed part of this state; a new occupation starts from it. */
+  unrestMilli?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
   /** The country whose home ground this was in 1936. It can be liberated back to it. */

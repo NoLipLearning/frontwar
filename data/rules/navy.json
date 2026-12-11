@@ -4,6 +4,8 @@
   "outOfFuelMilli": 500,
   "carrierAir": { "supportPoints": 400, "airAttack": 300 },
   "carrierAirNote": "Each carrier in a fleet at sea flies about 40 aircraft over the states that touch its sea zone: supportPoints of ground support for its country's side in land battles there and airAttack against enemy aircraft, counted like wings flying over the state (data/rules/air.json).",
+  "repairPerLevelMilli": 100,
+  "repairNote": "Repair in port: a fleet lying at a base its country holds gets back 10% of its damage a day for each level of the base (a dockyard, level 3, mends 30% a day). Damage is what a fleet has taken that has not yet sunk a ship. Ships already sunk are gone for good. Fleets at sea do not mend.",
   "maxSeaPathLength": 80,
   "classes": {
     "battleship":    { "role": "capital",   "speedKmPerDay": 550, "attack": 40, "hull": 100, "fuelDailyTonnes": 3 },

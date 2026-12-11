@@ -11,6 +11,7 @@ import {
   planPeaceOrders,
   saveGame,
   standings,
+  surrenderLine,
   surrenderTable,
   warsWithGroundHeld,
   workshopTotals,
@@ -42,6 +43,7 @@ const overrun = (state: GameState, victim: string, by: string, only?: string[]) 
   for (const id of only ?? statesOf(state, victim)) for (const p of land.provincesOfState[id]!) state.control[p] = by;
 };
 const day = 24;
+const week = 7 * day;
 
 describe('calendar', () => {
   it('knows when each year begins, out to 2100', () => {
@@ -57,6 +59,12 @@ describe('surrender', () => {
   it('a country gives up once enough of it is held, and its forces lay down their arms', () => {
     const { state, session } = setup(['DEU', 'AUT']);
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'AUT' });
+    // Nobody gives up in the first week of a war.
+    overrun(state, 'AUT', 'DEU');
+    session.advance(day);
+    expect(state.conferences).toHaveLength(0);
+    for (const p of Object.keys(state.control)) delete state.control[Number(p)];
+    session.advance(week);
     const [big] = statesOf(state, 'AUT').sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops);
     overrun(state, 'AUT', 'DEU', [big!]);
     const line = surrenderTable(state, land, peace).get('AUT')!;
@@ -76,6 +84,14 @@ describe('surrender', () => {
     expect(statesOf(state, 'AUT').length).toBe(2);
   });
 
+  it('the surrender line moves with war support', () => {
+    const by = peace.surrender.byWarSupport!;
+    expect(surrenderLine(peace, undefined)).toBe(peace.surrender.surrenderAtMilli);
+    expect(surrenderLine(peace, 0)).toBe(by.lineLowMilli);
+    expect(surrenderLine(peace, 1000)).toBe(by.lineHighMilli);
+    expect(surrenderLine(peace, (by.supportLowMilli + by.supportHighMilli) / 2)).toBe((by.lineLowMilli + by.lineHighMilli) / 2);
+  });
+
   it('losing the capital adds to the pressure', () => {
     const { state, session } = setup();
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
@@ -91,6 +107,7 @@ describe('peace conference', () => {
   const beaten = (loser: string, winner: string, held?: string[]) => {
     const game = setup();
     game.session.issue({ type: 'diplomacy.declareWar', country: winner, target: loser });
+    game.session.advance(week);
     overrun(game.state, loser, winner, held);
     if (held) game.state.control[game.state.countries[loser]!.capital] = winner;
     game.session.advance(day);
@@ -137,6 +154,7 @@ describe('peace conference', () => {
     session.advance(day);
     session.issue({ type: 'diplomacy.declareWar', country: 'ITA', target: 'AUT' });
     expect(state.wars).toEqual(['AUT|ITA', 'DEU|ITA']);
+    session.advance(week);
     overrun(state, 'AUT', 'ITA');
     session.advance(day);
     expect(state.countries.AUT!.overlord).toBe('');
@@ -150,6 +168,7 @@ describe('peace conference', () => {
     const { state, session } = setup();
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
     session.issue({ type: 'diplomacy.declareWar', country: 'SUN', target: 'POL' });
+    session.advance(week);
     const [west, ...east] = statesOf(state, 'POL');
     overrun(state, 'POL', 'DEU', [west!]);
     overrun(state, 'POL', 'SUN', east);
@@ -178,6 +197,7 @@ describe('peace conference', () => {
     session.advance(day);
     expect(statesOf(state, 'AUT')).toEqual([]);
     session.issue({ type: 'diplomacy.declareWar', country: 'FRA', target: 'DEU' });
+    session.advance(week);
     overrun(state, 'DEU', 'FRA');
     session.advance(day);
     expect(state.conferences[0]!.loser).toBe('DEU');
@@ -222,6 +242,13 @@ describe('occupation', () => {
     loud.session.advance(200 * day);
     // The partisans freed a province, so the state is no longer held in full.
     expect(loud.state.control[land.provincesOfState['FRA-003']![0]!]).toBeUndefined();
+    // The uprising only eases resistance: retaking the state starts from what it left.
+    const unrest = loud.state.states['FRA-003']!.unrestMilli!;
+    expect(unrest).toBeGreaterThan(peace.occupation.startResistanceMilli);
+    overrun(loud.state, 'FRA', 'DEU', ['FRA-003']);
+    loud.session.advance(day);
+    expect(loud.state.occupation['FRA-003']!.resistanceMilli).toBeGreaterThanOrEqual(unrest);
+    expect(loud.state.states['FRA-003']!.unrestMilli).toBeUndefined();
   });
 
   it('a white peace hands occupied ground back', () => {
@@ -231,6 +258,7 @@ describe('occupation', () => {
     session.advance(day);
     session.issue({ type: 'diplomacy.makePeace', country: 'FRA', target: 'DEU' });
     expect(Object.keys(state.control)).toEqual([]);
+    expect(state.states['FRA-003']!.owner).toBe('FRA');
     session.advance(day);
     expect(state.occupation).toEqual({});
   });

@@ -21,7 +21,9 @@
   "warSupport": {
     "fromAlarmMilli": 300,
     "atWarMilli": 150,
-    "defendingMilli": 150
+    "defendingMilli": 150,
+    "attackingMilli": -100,
+    "attackingNote": "A country that started every war it is in has its war support cut by a tenth: a people asked to march on others is less sure than one attacked."
   },
   "lawChangeCostMilli": 150000,
   "laws": {

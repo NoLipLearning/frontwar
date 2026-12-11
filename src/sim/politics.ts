@@ -102,6 +102,19 @@ export interface DiplomacyAiRules {
     /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940). */
     notBefore: Record<CountryId, string>;
   };
+  /** Historical volunteers the computer sends while it is at peace and the receiver is at war (Spain 1936 to 1939). */
+  volunteers?: VolunteerPlan[];
+}
+
+/** A country sends up to `formations` formations to fight for `target` between two days. */
+export interface VolunteerPlan {
+  country: CountryId;
+  target: CountryId;
+  formations: number;
+  /** "YYYY-MM-DD": not before this day. */
+  from: string;
+  /** "YYYY-MM-DD": no new ones after this day. */
+  until?: string;
 }
 
 /** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
@@ -109,7 +122,7 @@ export interface PoliticsRules {
   ideologies: Ideology[];
   mandate: { baseDailyMilli: number; capMilli: number; stabilityPivotMilli: number; lowStabilityLossMilli: number; highStabilityGainMilli: number };
   stability: { atWarMilli: number; defendingMilli: number; subjectDefaultMilli: number };
-  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number };
+  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number };
   lawChangeCostMilli: number;
   laws: Record<LawGroup, LawRule[]>;
   maxAdvisors: number;
@@ -190,6 +203,8 @@ export interface Offer {
   untilDay: number;
   war?: number;
   side?: WarSide;
+  /** A call made again after the first: turning it down costs nothing. */
+  renewed?: boolean;
 }
 
 export type PoliticalEventKind =
@@ -489,6 +504,7 @@ export function warSupportOf(state: GameState, rules: PoliticsRules, country: Co
   if (atWarAtAll(state, country)) {
     parts.push({ key: 'atWar', milli: rules.warSupport.atWarMilli });
     if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.warSupport.defendingMilli });
+    else if (rules.warSupport.attackingMilli) parts.push({ key: 'attacking', milli: rules.warSupport.attackingMilli });
   }
   return { totalMilli: clampMilli(parts.reduce((s, x) => s + x.milli, 0)), parts };
 }
@@ -696,11 +712,30 @@ export function startWar(state: GameState, rules: PoliticsRules | undefined, att
 }
 
 /** Asks `to` to join war `war` on `side`. The answer comes with `diplomacy.answer`. */
-export function callToArms(state: GameState, rules: PoliticsRules, war: number, from: CountryId, to: CountryId, side: WarSide): void {
+export function callToArms(state: GameState, rules: PoliticsRules, war: number, from: CountryId, to: CountryId, side: WarSide, renewed = false): void {
   const d = state.diplomacy;
   if (d.offers.some((o) => o.kind === 'callToArms' && o.war === war && o.to === to)) return;
   if (d.offers.length >= rules.faction.maxOffers) return;
-  d.offers.push({ id: ++d.nextOfferId, kind: 'callToArms', from, to, faction: '', untilDay: today(state) + (rules.callToArms?.offerDays ?? rules.faction.offerDays), war, side });
+  const offer: Offer = { id: ++d.nextOfferId, kind: 'callToArms', from, to, faction: '', untilDay: today(state) + (rules.callToArms?.offerDays ?? rules.faction.offerDays), war, side };
+  if (renewed) offer.renewed = true;
+  d.offers.push(offer);
+}
+
+/**
+ * Who a side's leader can call again to war `war`: members of its faction (or, for a member that
+ * leads a side, its faction's leader) not yet in the war, not already asked, not answering to an
+ * overlord, and not bound to or at truce with the other side's leader.
+ */
+export function alliesToCall(state: GameState, war: number, country: CountryId): CountryId[] {
+  const conflict = conflictById(state, war);
+  const side = conflict ? sideOf(conflict, country) : undefined;
+  if (!conflict || !side || leaderOf(conflict, side) !== country) return [];
+  const f = factionOf(state, country);
+  if (!f) return [];
+  const foe = leaderOf(conflict, otherSide(side));
+  const asked = new Set(state.diplomacy.offers.filter((o) => o.kind === 'callToArms' && o.war === war).map((o) => o.to));
+  const pool = f.leader === country ? f.members : [f.leader];
+  return pool.filter((m) => m !== country && state.countries[m] && !sideOf(conflict, m) && !asked.has(m) && !overlordOf(state, m) && !areAllied(state, m, foe) && !underTruce(state, m, foe)).sort();
 }
 
 /** Joins a war on the side it was called to, with its subjects. Faction leaders who join call their own members. */
@@ -747,7 +782,9 @@ export type PoliticsCommand =
   /** Ask the leader of a faction to be let in. */
   | { type: 'diplomacy.askToJoin'; country: CountryId; faction: string }
   | { type: 'diplomacy.answer'; country: CountryId; offer: number; accept: boolean }
-  | { type: 'diplomacy.leaveFaction'; country: CountryId };
+  | { type: 'diplomacy.leaveFaction'; country: CountryId }
+  /** A side's leader calls its faction again to a war it leads: those not yet in and not already asked. */
+  | { type: 'diplomacy.callAllies'; country: CountryId; war: number };
 
 export function isPoliticsCommand(command: { type: string }): command is PoliticsCommand {
   return command.type.startsWith('politics.') || (command.type.startsWith('diplomacy.') && command.type !== 'diplomacy.declareWar' && command.type !== 'diplomacy.makePeace' && command.type !== 'diplomacy.lendLease');
@@ -881,6 +918,16 @@ export function validatePoliticsCommand(state: GameState, rules: PoliticsRules |
     }
     case 'diplomacy.leaveFaction':
       return factionOf(state, command.country) ? ok : no('Not in a faction');
+    case 'diplomacy.callAllies': {
+      const conflict = conflictById(state, command.war);
+      if (!conflict) return no('No such war');
+      const side = sideOf(conflict, command.country);
+      if (!side || leaderOf(conflict, side) !== command.country) return no('Only the leader of a side can call allies');
+      if (conflict.limited) return no('A limited war stays between its two leaders');
+      if (alliesToCall(state, command.war, command.country).length === 0) return no('No ally left to call');
+      if (state.diplomacy.offers.length >= rules.faction.maxOffers) return no('Too many open offers');
+      return ok;
+    }
   }
 }
 
@@ -984,7 +1031,7 @@ export function applyPoliticsCommand(state: GameState, rules: PoliticsRules, com
       state.diplomacy.offers = state.diplomacy.offers.filter((o) => o.id !== offer.id);
       if (offer.kind === 'callToArms') {
         if (command.accept) answerCall(state, rules, offer);
-        else if (sameFaction(state, offer.from, offer.to)) {
+        else if (!offer.renewed && sameFaction(state, offer.from, offer.to)) {
           // Turning down a friend in the same faction costs standing at home.
           const c = state.countries[offer.to]!;
           c.mandateMilli = Math.max(0, c.mandateMilli - (rules.callToArms?.declineCostMilli ?? 0));
@@ -997,6 +1044,11 @@ export function applyPoliticsCommand(state: GameState, rules: PoliticsRules, com
     case 'diplomacy.leaveFaction':
       leaveFaction(state, command.country);
       break;
+    case 'diplomacy.callAllies': {
+      const side = sideOf(conflictById(state, command.war)!, command.country)!;
+      for (const m of alliesToCall(state, command.war, command.country)) callToArms(state, rules, command.war, command.country, m, side, true);
+      break;
+    }
   }
 }
 
