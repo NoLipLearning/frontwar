@@ -130,9 +130,11 @@ describe('politics and economy balance', () => {
     it('costs Arsenal output: 10% for extended, 25% for total levy', () => {
       const state = newGameState(scenario);
       state.countries.DEU!.production = [{ equipment: 'infantry_kit', arsenals: 5, efficiencyMilli: 500, progressMilli: 0 }];
+      // Laws also move stability, which moves output; leave that out here (tested in economy-depth.test.ts).
+      const rules = { ...RULES, politics: { ...RULES.politics!, effects: undefined } };
       const at = (law: string) => {
         state.politics.DEU!.laws.conscription = law;
-        return productionLedger(state, RULES, 'DEU');
+        return productionLedger(state, rules, 'DEU');
       };
       const base = at('volunteer');
       expect(base.bonusMilli).toBe(0);

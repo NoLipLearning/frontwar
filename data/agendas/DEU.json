@@ -98,6 +98,12 @@
      "type": "condition",
      "condition": "deu_armoured_doctrine",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 25
@@ -132,6 +138,12 @@
      "type": "build",
      "building": "arsenal",
      "count": 1
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 28
@@ -168,6 +180,12 @@
     {
      "type": "mandate",
      "amount": 25
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 45
@@ -272,6 +290,10 @@
      "type": "build",
      "building": "arsenal",
      "count": 2
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
     }
    ],
    "ai": 30
@@ -458,6 +480,12 @@
      "type": "condition",
      "condition": "deu_officer_state",
      "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
     }
    ],
    "ai": 1

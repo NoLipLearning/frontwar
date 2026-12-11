@@ -54,6 +54,9 @@ interface Props {
   colourOf: (id: string) => string | undefined;
 }
 
+/** A raw material's name. */
+const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
+
 /** Tonnes shown as thousand tonnes. */
 const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 
@@ -133,13 +136,15 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
           {state.countries[player]?.industryMilli !== undefined && <p className="bad shortage">{t('trade.shortage', { n: Math.floor(state.countries[player]!.industryMilli! / 10) })}</p>}
           <ul className="lines" data-testid="resources">
             {resourceLedger(state, RULES, player).map((r) => {
-              const name = `resource.${r.resource}` in EN_KEYS ? t(`resource.${r.resource}` as TextKey) : r.resource;
+              const name = resourceName(r.resource);
               const per = RULES.trade?.tonnesPerWorkshop[r.resource];
               const best = per ? bestSeller(state, RULES, player, r.resource) : { seller: '', spare: 0 };
               const amount = Math.min(per ?? 0, best.spare);
               const days = r.balanceDaily < 0 ? Math.floor(r.stock / -r.balanceDaily) : -1;
               return (
-                <li key={r.resource} className={`line-card resource-card${r.balanceDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`} title={t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily) })}>
+                <li key={r.resource} className={`line-card resource-card${r.balanceDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`} title={RULES.resources[r.resource]!.needPerFactoryDailyTonnes > 0
+                  ? t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
+                  : t('resources.linesOnlyWhy', { need: kt(r.linesDaily) })}>
                   <ArtIcon id={r.resource} big />
                   <div className="line-body">
                     <div className="line-head">
