@@ -66,7 +66,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
       {tab === 'intel' && <IntelPanel state={state} player={player} issue={issue} land={land} mapCountry={mapCountry} />}
       {tab === 'peace' && <PeacePanel state={state} player={player} issue={issue} land={land} stateName={stateName} />}
       {tab === 'politics' && <PoliticsPanel state={state} player={player} issue={issue} />}
-      {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} colourOf={colourOf} />}
+      {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} colourOf={colourOf} land={land} stateName={stateName} />}
       {tab === 'armies' && armies}
       {tab === 'equipment' && (
         <>

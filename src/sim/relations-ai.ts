@@ -75,7 +75,11 @@ export function effectScore(state: GameState, armies: Record<CountryId, number>,
     case 'war': {
       const attacker = who(e.attacker), target = who(e.target);
       if (attacker === self) return ratio(state, armies, self, target, false) >= 1500 ? 100 : -300;
-      if (target === self) return -Math.floor((150 * ratio(state, armies, attacker, self, false)) / MILLI) - 100;
+      if (target === self) {
+        // A war against crushing odds ends with the country gone: no better than giving in.
+        const odds = ratio(state, armies, attacker, self, false);
+        return odds >= 3 * MILLI ? -3000 : -Math.floor((150 * odds) / MILLI) - 100;
+      }
       return 0;
     }
     case 'peace':
