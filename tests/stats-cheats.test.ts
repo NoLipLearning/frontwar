@@ -169,5 +169,5 @@ describe('the computer builds', async () => {
     for (const id of Object.keys(before)) expect(factories(id), id).toBeGreaterThan(before[id]!);
     const deuStates = Object.values(session.state.states).filter((s) => s.owner === 'DEU');
     expect(deuStates.reduce((n, s) => n + s.arsenals, 0)).toBeGreaterThan(0);
-  });
+  }, 30000); // two years with every country played by the computer: slow on shared build machines
 });
