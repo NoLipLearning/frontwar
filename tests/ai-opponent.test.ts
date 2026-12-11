@@ -10,6 +10,7 @@ import {
   findPath,
   newFleet,
   planFleetOrders,
+  musterPoint,
   planGuardOrders,
   planRearOrders,
   planOperations,
@@ -173,5 +174,19 @@ describe('the computer clears raiders behind its lines', () => {
     // Four raiders together are an invasion: that is for the armies.
     for (let i = 0; i < 3; i++) state.units[`RAID${i}`] = { ...german, id: `RAID${i}`, owner: 'LUX', province: deep, path: [] };
     expect(planRearOrders(state, land, 'DEU')).toEqual([]);
+  });
+});
+
+describe('the computer musters where it can fight', () => {
+  it('trains Japan\'s new formations on the mainland once China is its rival, and Germany\'s at Berlin', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [] });
+    const session = new GameSession(state, rules, land);
+    expect(musterPoint(state, land, 'JPN')).toBe(state.countries.JPN!.capital);
+    session.issue({ type: 'ai.plan', country: 'JPN', posture: 'prepare', rival: 'CHN' });
+    const point = musterPoint(state, land, 'JPN');
+    expect(state.states[land.state[point]!]!.owner).toBe('JPN');
+    expect(land.state[point]!.startsWith('JPN')).toBe(false);
+    session.issue({ type: 'ai.plan', country: 'DEU', posture: 'prepare', rival: 'POL' });
+    expect(musterPoint(state, land, 'DEU')).toBe(berlin);
   });
 });

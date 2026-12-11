@@ -507,6 +507,44 @@ export function planMissileOrders(state: GameState, land: LandData, country: Cou
   return [];
 }
 
+/**
+ * Where the computer has new formations take the field: its capital, unless the capital cannot
+ * reach the country it fights or fears over land (Japan's islands and China). Then a home province
+ * on the same land as that country, a step back from the border where there is one.
+ */
+export function musterPoint(state: GameState, land: LandData, country: CountryId): ProvinceId {
+  const own = state.countries[country];
+  if (!own || own.capital === 0) return 0;
+  const enemies = sortedIds(state.countries).filter((c) => atWar(state, country, c));
+  const rival = state.strategy?.[country]?.rival ?? '';
+  const foe = rival !== '' && (enemies.length === 0 || enemies.includes(rival)) ? rival : enemies[0];
+  if (!foe || !state.countries[foe]) return own.capital;
+  const held = holders(state, land);
+  const home = (p: ProvinceId) => held[p] === country && state.states[land.state[p] ?? '']?.owner === country;
+  // Out from the foe's ground over the country's own, a ring at a time.
+  const seen = new Uint8Array(held.length);
+  let ring: ProvinceId[] = [];
+  for (let p = 1; p < held.length; p++) if (held[p] === foe) { seen[p] = 1; ring.push(p); }
+  let border = 0, behind = 0;
+  for (let depth = 0; ring.length > 0 && depth < 400; depth++) {
+    const next: ProvinceId[] = [];
+    for (const at of ring) {
+      for (const n of land.neighbours[at]!) {
+        if (seen[n] || held[n] !== country) continue;
+        seen[n] = 1;
+        next.push(n);
+        if (n === own.capital) return own.capital;
+        if (!home(n)) continue;
+        if (depth === 0) { if (border === 0 || n < border) border = n; }
+        else if (depth === 1 && (behind === 0 || n < behind)) behind = n;
+      }
+    }
+    // Keep looking for the capital past the first two rings, but the muster point is settled.
+    ring = next;
+  }
+  return behind || border || own.capital;
+}
+
 /** Formations the computer keeps in training at once while at war. */
 const TRAINING_AT_WAR = 2;
 
@@ -524,7 +562,7 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
   if (!rule) return [];
   if (!ai) {
     if (!war || own.training.length >= TRAINING_AT_WAR || own.manpower < rule.men * 2) return [];
-    return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count: 1 }];
+    return [{ type: 'training.add', country, template: 'infantry', province: musterPoint(state, land, country), count: 1 }];
   }
   // At war a trained division still short of equipment goes to the front as it is.
   if (war) {
@@ -556,7 +594,7 @@ export function planTrainingOrders(state: GameState, land: LandData, country: Co
     count = Math.min(count, Math.floor((own.recruitable * (MILLI - ai.peaceManpowerReserveMilli)) / (MILLI * rule.men)) - army - own.training.length, Math.floor(own.manpower / rule.men) - 1);
   }
   if (count < 1) return [];
-  return [{ type: 'training.add', country, template: 'infantry', province: own.capital, count }];
+  return [{ type: 'training.add', country, template: 'infantry', province: musterPoint(state, land, country), count }];
 }
 
 /** True for a port in one of the country's own states that it still holds. */
