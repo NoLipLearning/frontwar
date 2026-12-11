@@ -207,6 +207,9 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (let i = 1; i < state.marching.length; i++) if (state.marching[i - 1]! >= state.marching[i]!) { alarm('out-of-order', `the list of marching formations is out of order at ${state.marching[i]}`); break; }
   const armyOf: Record<string, string> = {};
   for (const id in state.armies) {
+    const g = state.armies[id]!.general;
+    if (g.logistics !== undefined && (!whole(g.logistics) || g.logistics < 1 || g.logistics > 5)) alarm('general', `army ${id}'s general ${g.name} has logistics ${g.logistics}`);
+    if (g.logisticsDays !== undefined && (!whole(g.logisticsDays) || g.logisticsDays < 0)) alarm('general', `army ${id}'s general ${g.name} has ${g.logisticsDays} days short of supply`);
     for (const u of state.armies[id]!.units) {
       if (armyOf[u] !== undefined) alarm('ghost', `formation ${u} is listed in two armies (${armyOf[u]} and ${id})`);
       armyOf[u] = id;

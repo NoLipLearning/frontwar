@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { AGGRESSIONS, armyBonusMilli, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
+import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 import { Portrait } from './Portrait';
@@ -119,6 +119,11 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               {earning.length > 0 && (
                 <small className="muted" data-testid="army-traits-next">
                   {t('ops.traitsNext')}: {earning.map((e, i) => <span key={e.id} title={traitWhy(e.id)} style={{ cursor: 'help' }}>{i > 0 ? ', ' : ''}{t('ops.traitProgress', { name: t(`ops.trait.${e.id}` as TextKey), have: e.have.toLocaleString(locale()), need: e.need.toLocaleString(locale()) })}</span>)}
+                </small>
+              )}
+              {ops.logisticsCutMilli !== undefined && (
+                <small className="muted" data-testid="army-logistics" title={t('ops.logisticsWhy', { cut: logisticsCutMilli(ops, army.general) / 10, per: ops.logisticsCutMilli / 10, days: (army.general.logisticsDays ?? 0).toLocaleString(locale()), steps: (ops.logisticsDays ?? []).map((d) => d.toLocaleString(locale())).join(', ') })} style={{ cursor: 'help' }}>
+                  {t('ops.logistics')}: <span className="stars">{stars(logisticsOf(army.general))}</span>
                 </small>
               )}
               {(ops.skillHours || ops.traits) && (

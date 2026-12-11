@@ -210,7 +210,11 @@ export function canUseDesign(state: GameState, land: LandData, country: CountryI
 /** The first technology a country still lacks for a part of a design (tank destroyers, self-propelled guns), or null. */
 export function missingTechnology(state: GameState, land: LandData, country: CountryId, id: FormationId): string | null {
   const c: Composition | undefined = state.templates[id] ?? land.rules.standardFormations[id];
-  if (!c) return null;
+  return c ? lackingTechnology(state, land, country, c) : null;
+}
+
+/** The first technology a country still lacks for a part of a composition, or null. */
+export function lackingTechnology(state: GameState, land: LandData, country: CountryId, c: Composition): string | null {
   const done = state.countries[country]?.research.done ?? [];
   for (const [table, counts] of [[land.rules.battalions, c.battalions], [land.rules.support, c.support]] as const) {
     for (const part of Object.keys(counts).sort()) {

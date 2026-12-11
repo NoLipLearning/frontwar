@@ -15,6 +15,16 @@ import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
 import type { LandData } from './land';
 
+/** A design the computer draws up for itself: found again by its name, used in place of `replaces`. */
+export interface AiDesign {
+  name: string;
+  replaces: string;
+  /** Technologies needed beyond those of its parts, such as the tank its equipment needs. */
+  needs?: string[];
+  battalions: Record<string, number>;
+  support: Record<string, number>;
+}
+
 /** What the country is doing this month. */
 export type Posture = 'build' | 'prepare' | 'war' | 'defend';
 export const POSTURES: readonly Posture[] = ['build', 'prepare', 'war', 'defend'];
@@ -25,6 +35,12 @@ export interface Strategy {
   production: { peace: Record<string, number>; war: Record<string, number> };
   /** A kind it cannot build yet hands its share to this kind (heavy to medium to light tanks). Absent: the share is spread over the rest. */
   productionFallback?: Record<string, string>;
+  /**
+   * Designs of its own the computer draws up once it has every technology they need, each
+   * replacing a standard design when it trains (signals and hospitals in the infantry, tank
+   * destroyers and self-propelled guns with the tanks). Absent: standard designs only.
+   */
+  designs?: AiDesign[];
   /** Weights of ship kinds the shipyards build once there are `minConvoys` merchant convoys. */
   ships: Record<string, number>;
   minConvoys: number;
@@ -81,6 +97,8 @@ export interface Habits {
   rushOddsMilli: number;
   /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */
   antiTankShareMilli: number;
+  /** Share of new infantry trained as marines, in thousandths (countries that plan landings). Absent: none. */
+  marineShareMilli?: number;
   /**
    * Air: a wing worn down below restWingBelowMilli of its full size is rested, and flies again
    * once replacements bring it to flyWingAboveMilli (or at once, above the lower mark, when

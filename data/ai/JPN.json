@@ -51,5 +51,8 @@
    "with": "SUN",
    "from": "1941-04-01"
   }
- ]
+ ],
+ "habits": {
+  "marineShareMilli": 150
+ }
 }

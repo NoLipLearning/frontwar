@@ -50,6 +50,10 @@ export interface General {
   traitHours?: Record<string, number>;
   /** A field marshal: his army holds more formations and fights better. */
   fieldMarshal?: boolean;
+  /** 1 to 5: how well the general keeps his army fed; each level above 1 cuts its formations' supply needs. Absent = 1. */
+  logistics?: number;
+  /** Formation-days the army has spent short of supply, which teach logistics. Absent = none yet. */
+  logisticsDays?: number;
 }
 
 /**
@@ -147,6 +151,10 @@ export interface OperationRules {
   targetSearchDepth: number;
   /** Battle hours (attack and defence together) at which a general reaches skill 2, 3, 4 and 5. Absent: generals never improve. */
   skillHours?: number[];
+  /** What each level of logistics above 1 takes off the supply its formations need, in thousandths. Absent: no logistics skill. */
+  logisticsCutMilli?: number;
+  /** Formation-days short of supply at which a general's logistics reaches 2, 3, 4 and 5. Absent: logistics never improves. */
+  logisticsDays?: number[];
   traits?: Record<string, TraitRule>;
   /** Command power, field marshals and army orders (wartime.ts). Absent: no high command. */
   command?: CommandRules;
@@ -165,6 +173,36 @@ export function nextGeneral(state: GameState, land: LandData, country: CountryId
   for (const id in state.armies) if (state.armies[id]!.owner === country) taken.add(state.armies[id]!.general.name);
   for (const c of pool) if (!taken.has(c.name)) return { name: c.name, skill: c.skill };
   return { name: '', skill: 1 };
+}
+
+/** A general's logistics level, 1 to 5. */
+export const logisticsOf = (general: General): number => Math.max(1, Math.min(5, general.logistics ?? 1));
+
+/** What a general's logistics takes off his formations' supply needs, in thousandths. */
+export function logisticsCutMilli(rules: OperationRules | undefined, general: General): number {
+  return Math.max(0, logisticsOf(general) - 1) * (rules?.logisticsCutMilli ?? 0);
+}
+
+/** The cut in supply need of every formation in an army whose general has logistics above 1. Empty when nobody's has. */
+export function logisticsCuts(state: GameState, rules: OperationRules | undefined): Map<UnitId, number> {
+  const cuts = new Map<UnitId, number>();
+  if (!rules?.logisticsCutMilli) return cuts;
+  for (const id in state.armies) {
+    const army = state.armies[id]!;
+    const cut = logisticsCutMilli(rules, army.general);
+    if (cut > 0) for (const u of army.units) cuts.set(u, cut);
+  }
+  return cuts;
+}
+
+/** A day of an army's formations going short teaches its general logistics; `short` is how many went short today. */
+export function generalLearnsLogistics(general: General, short: number, rules: OperationRules | undefined): void {
+  const steps = rules?.logisticsDays;
+  if (!steps || short <= 0) return;
+  general.logisticsDays = Math.min(MAX_BATTLE_HOURS, (general.logisticsDays ?? 0) + short);
+  let level = logisticsOf(general);
+  while (level <= steps.length && general.logisticsDays >= steps[level - 1]!) level++;
+  if (level > 1) general.logistics = level;
 }
 
 /** The army a formation belongs to, by formation. Built when needed; armies are few. */
