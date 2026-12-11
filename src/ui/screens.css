@@ -271,3 +271,11 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .d
 .dock-screen button.army-row.active strong { color: var(--accent); }
 [data-testid="army-details"] .figure strong { font-size: 1.05rem; white-space: normal; }
 .mission-buttons button { flex: 1 1 30%; }
+
+/* Navy: a tile per class of ship, a card per fleet with its admiral. */
+.fleet-card { align-items: flex-start; }
+.fleet-card.active { border-color: var(--accent); background: #262d36; }
+.fleet-card .portrait.small { width: 3rem; height: 3.75rem; margin: 0; flex: none; }
+.fleet-card .build { display: flex; gap: 4px; margin: 2px 0 0; }
+.fleet-card .build select { min-width: 0; flex: 1; }
+[data-testid="shipyards"] .palette { margin-bottom: 8px; }
