@@ -74,3 +74,14 @@ Players change volumes with the speaker button; settings are kept in the browser
 - Keep one source per category: styles clash inside a category.
 - No real flags, emblems or recognisable real people in made pictures. Real leaders appear only as licensed archive photos (`public/portraits/`).
 - Event cards show the picture for the event's kind (`src/ui/eventPictures.ts`); an unlisted event shows the crisis picture.
+
+## Interface skins
+
+The flat look above is the "Plain" skin. Players can switch Settings, Interface skin, to a pack of
+pictures (`public/art/ui/<pack>/`, chosen with `?skin=` in the address too). `src/ui/skin.css` lays the
+pictures over the shared classes with CSS `border-image`, so new panels that use `.panel`, `.tabs`,
+buttons, `.bar` and `h2` get the skin for free. Every piece, its size and its 9-slice margins are
+listed in `tools/art/ui-spec.json`; `tools/art/ui.py` and `tools/art/ui_icons.py` draw Claude's pack,
+`tools/art/ui_import.py` brings an outside pack to the exact sizes, and `tools/art/ui_sheet.py` makes
+contact and comparison sheets. Toolbar buttons show an icon through `<SkinIcon>` and keep their words
+as the button's name.
