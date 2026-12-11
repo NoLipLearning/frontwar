@@ -16,6 +16,8 @@ export const PICTURES: Record<string, string> = {
   infantry_kit: 'infantry-kit-1', support_kit: 'infantry-kit-2', artillery: 'artillery', motor_transport: 'truck',
   light_tank: 'light-tank', medium_tank: 'medium-tank', heavy_tank: 'heavy-tank', fighter: 'fighter',
   close_support: 'close-support', bomber: 'bomber',
+  // TODO: heavy_fighter and jet_fighter need their own pictures; they borrow the fighter's until then.
+  heavy_fighter: 'fighter', jet_fighter: 'fighter',
   // TODO: naval_bomber and transport need their own pictures; they borrow the bomber's until then.
   naval_bomber: 'bomber', transport: 'bomber', destroyer: 'destroyer', submarine: 'submarine',
   light_cruiser: 'cruiser', heavy_cruiser: 'cruiser', battleship: 'battleship', carrier: 'carrier',

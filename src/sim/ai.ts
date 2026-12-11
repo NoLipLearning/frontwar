@@ -1,5 +1,5 @@
 import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
-import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, wingsByTarget, withinKm, type Mission, type WingState } from './air';
+import { airSupport, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { HOURS_PER_DAY } from './calendar';
@@ -1421,7 +1421,8 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const restBelow = habits?.restWingBelowMilli ?? 0, flyAbove = habits?.flyWingAboveMilli ?? restBelow;
     const strength = wing.size > 0 ? Math.floor((wing.planes * MILLI) / wing.size) : MILLI;
     const worn = strength < restBelow || (wing.mission === 'rest' && strength < flyAbove && (stock?.[wing.type] ?? 0) > 0);
-    const ready = !!rule && wing.planes > 0 && !worn;
+    // A wing still deploying or ferrying to a new base cannot take a mission yet.
+    const ready = !!rule && wing.planes > 0 && !worn && deployDaysLeft(state, wing) === 0;
     const reach = (id: string) => withinKm(land, wing.base, id, rule!.rangeKm);
     const can = (m: Mission) => ready && rule!.missions.includes(m);
     // Home defence: one fighter wing in a few looks to its own country's raided industry and ports first.

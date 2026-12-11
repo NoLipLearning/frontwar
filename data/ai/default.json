@@ -1,7 +1,7 @@
 {
  "note": "The computer's standing wishes for every country without a file of its own. FrontWar's own values. Shares are weights. Postures: build (peace), prepare (war is coming), war, defend (losing a war). See src/sim/strategy.ts.",
- "productionFallbackNote": "A kind of equipment the country cannot build yet (no research) gives its share to the kind named here, so a strategy can ask for medium tanks and build light ones until it has them.",
- "productionFallback": { "heavy_tank": "medium_tank", "medium_tank": "light_tank" },
+ "productionFallbackNote": "A kind of equipment the country cannot build yet (no research) gives its share to the kind named here, so a strategy can ask for medium tanks and build light ones until it has them. The great powers' war mixes take their heavy fighter and jet shares out of their fighter weight, so until those are researched the shares fall back to fighters and the air budget is unchanged.",
+ "productionFallback": { "heavy_tank": "medium_tank", "medium_tank": "light_tank", "heavy_fighter": "fighter", "jet_fighter": "fighter" },
  "designsNote": "Designs the computer draws up for itself once it has researched everything they need (signals need field radio, field hospitals their research, tank destroyers theirs). Each is trained in place of the standard design it replaces. Names are what the player sees in the ledger.",
  "designs": [
   { "name": "Infantry Division", "replaces": "infantry", "battalions": { "infantry": 9, "artillery": 2 }, "support": { "engineers": 1, "recon": 1, "signals": 1, "field_hospital": 1 } },

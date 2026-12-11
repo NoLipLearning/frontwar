@@ -1,7 +1,7 @@
 import { BUILDINGS, arsenalTotals, buildingLevel, blendedEfficiency, freeSlots, queuedCount, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
-import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, withinKm, type Mission, type PlaneId, type WingId } from './air';
+import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, rebaseHours, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, enterPort, findSeaPath, fleetSea, type FleetId } from './navy';
 import { applyFleetOrder, checkFleetOrder, endMission, type NavalMission } from './missions';
 import { conferenceFor, occupationLawOf, warPairs, whitePeace, type Demand } from './peace';
@@ -687,11 +687,17 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     }
     case 'wing.rebase': {
-      // The wing lands at its new field and rests until it is given a mission from there.
+      // The wing flies to its new field and rests until it is given a mission from there.
       const wing = state.wings[command.wing]!;
+      // With rebase rules the ferry flight takes time (readyHour): the wing flies no mission until it has landed.
+      const hours = rebaseHours(land!, land!.air!, wing.base, command.base);
       wing.base = command.base;
       wing.mission = 'rest';
       wing.target = '';
+      if (hours > 0) {
+        wing.readyHour = Math.max(wing.readyHour ?? 0, state.hour + hours);
+        wing.ferrying = true;
+      }
       break;
     }
     case 'wing.form':

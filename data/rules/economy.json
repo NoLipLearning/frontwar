@@ -96,6 +96,14 @@
     "fighter": {
       "costMilli": 20000
     },
+    "heavy_fighter": {
+      "costMilli": 27000,
+      "requires": "heavy_fighter_1"
+    },
+    "jet_fighter": {
+      "costMilli": 40000,
+      "requires": "jet_fighter"
+    },
     "close_support": {
       "costMilli": 20000
     },

@@ -18,7 +18,9 @@
    "motor_transport": 8,
    "light_tank": 3,
    "medium_tank": 5,
-   "fighter": 16,
+   "fighter": 12,
+   "heavy_fighter": 3,
+   "jet_fighter": 1,
    "bomber": 12,
    "naval_bomber": 4,
    "transport": 2
