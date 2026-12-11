@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { MATERIALS_1936, MATERIAL_STOCKS_1936 } from '../src/sim/materials-1936';
 import { GameSession, createInitialState, loadGame, resourceLedger, type EconomyRules } from '../src/sim';
 
 const rules = JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules;
@@ -65,7 +66,8 @@ describe('resources', () => {
         states: { 'DEU-001': { id: 'DEU-001', owner: 'DEU', workshops: 3, arsenals: 1, infrastructure: 2, slots: 8 } } },
     });
     const state = loadGame(old);
-    expect(state.countries.DEU!.resourceStock).toEqual({});
-    expect(state.states['DEU-001']!.resources).toEqual({});
+    // The later step that brought aluminium, chromium, rubber and tungsten gives the 1936 deposits and stores.
+    expect(state.countries.DEU!.resourceStock).toEqual(MATERIAL_STOCKS_1936.DEU);
+    expect(state.states['DEU-001']!.resources).toEqual(MATERIALS_1936['DEU-001'] ?? {});
   });
 });
