@@ -77,7 +77,10 @@ export function effectScore(state: GameState, armies: Record<CountryId, number>,
       if (attacker === self) return ratio(state, armies, self, target, false) >= 1500 ? 100 : -300;
       if (target === self) {
         // A war against crushing odds ends with the country gone: no better than giving in.
-        const odds = ratio(state, armies, attacker, self, false);
+        // Only its own side counts here, not those who guarantee it: a guarantee is a promise,
+        // and in 1939 Prague's did not bring France or Britain (it would otherwise start a world war early).
+        const own = sideStrength(state, armies, self, false);
+        const odds = own === 0 ? 10 * MILLI : Math.min(10 * MILLI, Math.floor((sideStrength(state, armies, attacker, false) * MILLI) / own));
         return odds >= 3 * MILLI ? -3000 : -Math.floor((150 * odds) / MILLI) - 100;
       }
       return 0;
@@ -111,11 +114,17 @@ export function judgeEvent(state: GameState, land: LandData | undefined, rules: 
   const rule = eventRuleOf(land, waiting);
   if (!rule || waiting.from !== undefined) return computerAnswer(state, land, waiting);
   const bonus = land?.events?.aiHistoryBonus ?? HISTORY_BONUS;
+  // Where the country stood and fought in history (Poland, Finland, Greece, China), it does so
+  // again: the judgement only lets it refuse to give in when it is no longer outmatched, or keep
+  // out of a war it would start from weakness, never back down where history did not.
+  const self = waiting.country;
+  const historical = rule.options[rule.historical];
+  if (historical?.effects.some((e) => e.type === 'war' && ((e as { target?: string }).target === '@' || (e as { target?: string }).target === self))) return rule.historical;
   const armies = formations(state);
   let best = rule.historical, bestScore = -Infinity;
   rule.options.forEach((option, i) => {
     let score = i === rule.historical ? bonus : 0;
-    for (const e of option.effects) score += effectScore(state, armies, waiting.country, e as WorldEffect, rules?.politics?.ai);
+    for (const e of option.effects) score += effectScore(state, armies, self, e as WorldEffect, rules?.politics?.ai);
     if (score > bestScore || (score === bestScore && i === rule.historical)) { best = i; bestScore = score; }
   });
   return best;
