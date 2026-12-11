@@ -172,7 +172,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   occupation: {
     title: 'Occupation and resistance',
-    body: 'Land you hold but do not own works for you as compliance grows; resistance works against you and needs garrisons. Your occupation law sets how hard you rule: harsher laws take more and stir more resistance.',
+    body: 'Land you hold but do not own works for you as compliance grows; resistance works against you and needs garrisons. Your occupation law sets how hard you rule: harsher laws take more and stir more resistance. Resistance heads for a level set by its causes, which the Peace tab lists state by state: the law, a garrison short of men, your formations standing there, and whether their own country still fights. Above a third it turns to sabotage, which stops factories and kills garrison men; near the top the people rise and free a province. Land you take at a peace stays unsettled, and yields little, until its people fully comply. With enough compliance in a country you are still fighting you can set up a collaboration government there in the War room: less resistance, a smaller garrison, and a cheap puppet at the peace.',
     see: ['peace'],
   },
   civilwar: {

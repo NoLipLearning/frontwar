@@ -1,7 +1,7 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { MILLI, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
-import { t } from './lang/en';
+import { MILLI, occupationReport, troopsByState, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
+import { t, type TextKey } from './lang/en';
 import { PEACE_RULES } from './useGame';
 
 interface Props {
@@ -31,10 +31,13 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
       worth: line.worth,
       share: line.worth === 0 ? 100 : pct(Math.floor(line.lostMilli / line.worth)),
       capital: line.capitalLost ? t('peace.capitalLost', { percent: pct(rules.surrender.capitalLostMilli) }) : '',
-      limit: pct(rules.surrender.surrenderAtMilli),
+      limit: pct(line.limitMilli),
+      line: line.warSupportMilli !== undefined && rules.surrender.byWarSupport
+        ? t('peace.lineWhy', { support: pct(line.warSupportMilli), low: pct(rules.surrender.byWarSupport.lineLowMilli), lowSupport: pct(rules.surrender.byWarSupport.supportLowMilli), high: pct(rules.surrender.byWarSupport.lineHighMilli), highSupport: pct(rules.surrender.byWarSupport.supportHighMilli), days: rules.surrender.minWarDays ?? 0 })
+        : '',
       capitalWorth: rules.worth.capitalWeight,
     });
-    const fill = Math.min(100, Math.round((line.pressureMilli * 100) / rules.surrender.surrenderAtMilli));
+    const fill = Math.min(100, Math.round((line.pressureMilli * 100) / line.limitMilli));
     return (
       <div className="surrender" title={why} data-testid={`surrender-${country}`}>
         <span>{country === player ? t('peace.you') : name(country)}</span>
@@ -45,21 +48,42 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
   };
   const conferences = state.conferences.filter((c) => c.seats.some((s) => s.country === player));
   const occupied = sortedIds(state.occupation).filter((id) => state.occupation[id]!.occupier === player);
-  const lost = sortedIds(state.occupation).filter((id) => state.states[id]?.owner === player);
+  const lost = sortedIds(state.occupation).filter((id) => state.states[id]?.owner === player && state.occupation[id]!.occupier !== player);
   const me = state.countries[player];
   const puppets = puppetsOf(state, player);
   const ranking = standings(state, land, rules).filter((s) => !state.countries[s.country]?.overlord).slice(0, 8);
+  const occ = rules.occupation;
   const occupationWhy = t('peace.occupationWhy', {
-    base: pct(rules.occupation.yieldBaseMilli),
-    max: pct(rules.occupation.yieldMaxMilli),
-    grow: `${rules.occupation.resistanceDailyMilli / 10}%`,
-    suppress: `${rules.occupation.suppressPerFormationMilli / 10}%`,
-    calm: pct(rules.occupation.calmMilli),
-    uprising: pct(rules.occupation.uprisingMilli),
+    base: pct(occ.yieldBaseMilli),
+    max: pct(occ.yieldMaxMilli),
+    up: `${occ.target.stepUpMilli / 10}%`,
+    calm: pct(occ.calmMilli),
+    sabotage: pct(occ.sabotage?.fromMilli ?? 1000),
+    uprising: pct(occ.uprisingMilli),
   });
+  const troops = occupied.length + lost.length > 0 ? troopsByState(state, land) : undefined;
+  const signed = (milli: number) => `${milli > 0 ? '+' : ''}${Math.round(milli / 10)}%`;
+  /** One state's line and its tooltip: where resistance is heading and every cause. */
   const occupationLine = (id: string) => {
-    const o = state.occupation[id]!;
-    return t('peace.occupation', { compliance: pct(o.complianceMilli), resistance: pct(o.resistanceMilli), yield: pct(o.yieldMilli) });
+    const r = occupationReport(state, land, rules, id, troops)!;
+    const line = t(r.annexed ? 'peace.unsettled' : 'peace.occupation', { compliance: pct(r.complianceMilli), resistance: pct(r.resistanceMilli), yield: pct(r.yieldMilli) });
+    const why = [
+      t('peace.resistanceHeading', { now: pct(r.resistanceMilli), target: pct(r.targetMilli) }),
+      ...r.causes.map((c) => t('peace.cause', { name: t(`peace.cause.${c.key}` as TextKey), value: signed(c.milli) })),
+      r.sabotageChanceMilli > 0 ? t('peace.sabotageChance', { percent: (r.sabotageChanceMilli / 10).toFixed(1), n: r.sabotages }) : t('peace.sabotageNone', { from: pct(occ.sabotage?.fromMilli ?? 1000) }),
+      r.canRise ? t('peace.canRise', { uprising: pct(occ.uprisingMilli) }) : t('peace.cannotRise'),
+      r.annexed ? t('peace.unsettledWhy') : '',
+    ].filter((x) => x !== '').join('\n') + '\n\n' + occupationWhy;
+    return { line, why, hot: r.sabotageDaysAgo >= 0 && r.sabotageDaysAgo <= 30 };
+  };
+  const row = (id: string, extra?: string) => {
+    const { line, why, hot } = occupationLine(id);
+    return (
+      <li key={id} className="queue-head" title={why} style={{ cursor: 'help' }} data-testid={`occupation-${id}`}>
+        <span>{stateName(id)}{extra ? <small className="muted"> ({extra})</small> : null}{hot ? <small className="bad"> {t('peace.sabotaged')}</small> : null}</span>
+        <small className="muted">{line}</small>
+      </li>
+    );
   };
   return (
     <div data-testid="peace">
@@ -78,17 +102,9 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
       {(occupied.length > 0 || lost.length > 0) && (
         <>
           {occupied.length > 0 && <h2>{t('peace.occupied')}</h2>}
-          <ul className="queue" title={occupationWhy}>
-            {occupied.map((id) => (
-              <li key={id} className="queue-head"><span>{stateName(id)}</span><small className="muted">{occupationLine(id)}</small></li>
-            ))}
-          </ul>
+          <ul className="queue">{occupied.map((id) => row(id))}</ul>
           {lost.length > 0 && <h2>{t('peace.lost')}</h2>}
-          <ul className="queue" title={occupationWhy}>
-            {lost.map((id) => (
-              <li key={id} className="queue-head"><span>{stateName(id)} <small className="muted">({name(state.occupation[id]!.occupier)})</small></span><small className="muted">{occupationLine(id)}</small></li>
-            ))}
-          </ul>
+          <ul className="queue">{lost.map((id) => row(id, name(state.occupation[id]!.occupier)))}</ul>
         </>
       )}
       {(me?.overlord || puppets.length > 0) && (

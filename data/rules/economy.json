@@ -1,6 +1,11 @@
 {
-  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
+  "note": "Balance numbers for the economy. These are FrontWar's own values; change them here, not in code. Amounts ending in Milli are thousandths. peaceSlowdown: countries that build slower until they are at war (the United States before 1941). aiArsenalsFromDay: the computer builds Workshops until this day (731 = 1 January 1938) or its first war, then Arsenals.",
   "civilianNeedsMilli": 300,
+  "peaceSlowdown": {
+    "USA": {
+      "constructionMilli": -350
+    }
+  },
   "workshopOutputDailyMilli": 4000,
   "maxWorkshopsPerProject": 12,
   "maxQueueLength": 30,
@@ -107,15 +112,20 @@
   },
   "resourcesNote": "Needs per factory are set so that the industrial powers of 1936 roughly balance: Germany, the United Kingdom, the United States and the Soviet Union each made about 0.5 to 0.8 thousand tonnes of steel and 5.5 to 10 thousand tonnes of coal a day per Workshop-equivalent of industry. Oil will be used by vehicles, aircraft and ships.",
   "trade": {
-    "note": "Trade: one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store runs below a day's need, Arsenals work at the share in store, never under shortageFloorMilli. Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
+    "note": "Trade: one Workshop buys tonnesPerWorkshop tonnes a day of a raw material; it works for the seller instead. Shortages: when a store runs below a day's need, Arsenals work at the share in store, never under shortageFloorMilli (a quarter: a factory short of steel and oil makes little, though stocks, scrap and substitutes keep some work going). Shipyards each do shipyardOutputDailyMilli of work a day on the ship queue; ships cost the work below ('convoy' is a merchant convoy).",
     "tonnesPerWorkshop": {
       "coal": 20000,
       "steel": 2000,
       "oil": 3000
     },
     "maxDealsPerCountry": 8,
-    "shortageFloorMilli": 500,
+    "shortageFloorMilli": 250,
     "shipyardOutputDailyMilli": 2500,
+    "maxParallelShips": 3,
+    "maxYardsPerShip": 10,
+    "yardFalloffMilli": 20,
+    "yardFloorMilli": 600,
+    "parallelNote": "The yards build up to maxParallelShips ships at once, front of the queue first, sharing the yards evenly; no more than maxYardsPerShip yards work on one ship, so yards beyond 30 stand idle. Every yard after the first on one ship does yardFalloffMilli less of its work (2% each, never below 60%): ten yards on one hull work at 82% each. With ten yards a battleship takes about two and a half years and a destroyer about ten weeks.",
     "maxShipQueue": 10,
     "ships": {
       "convoy": {
@@ -139,7 +149,13 @@
       "carrier": {
         "costMilli": 16000000
       }
-    }
+    },
+    "shipping": {
+      "convoysPerWorkshopMilli": 2000,
+      "per1000KmMilli": 250,
+      "refreshDays": 7
+    },
+    "shippingNote": "Trade by sea (src/sim/shipping.ts). Goods go overland when the buyer's and seller's ground joins up through countries at war with neither; otherwise by sea between their nearest ports, in the buyer's convoys: 2 convoys for each Workshop the deal costs, a quarter more for every 1,000 km of sea. Armies overseas take convoys first; with too few left each deal carries less. Enemy warships on the route sink convoys as on supply routes, and the goods on board are lost. The way is looked at again every refreshDays. FrontWar's own values: oil from the United States to Japan, about 9,000 km, ties up about 7 convoys a Workshop."
   },
   "aiArsenalsFromDay": 731,
   "buildingsNote": "Coastal forts (states with a coast) leave troops landing from the sea more disorganised, per level. Radar makes the owner's aircraft hit harder in air battles over the state, per level (data/rules/air.json). Each refinery level makes yieldsYearly thousand tonnes of oil a year from coal, as the synthetic fuel plants of the 1930s did."

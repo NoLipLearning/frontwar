@@ -1,9 +1,10 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { armyCapacity, commandPower, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
+import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
 import { ACHIEVEMENTS, unlockedAchievements } from './achievements';
 import type { Alert } from './alerts';
 import { wt } from './lang/war.en';
+import { en as EN_KEYS, t, type TextKey } from './lang/en';
 
 const pts = (milli: number) => Math.floor(milli / 1000);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -73,6 +74,33 @@ interface Props {
   onPlanLanding: () => void;
 }
 
+/** Merchant convoys and the arms this country is sending abroad, with a way to stop each stream. */
+function Shipping({ state, land, player, name, run }: { state: GameState; land: LandData; player: string; name: (id: string) => string; run: (command: Command, done?: string) => void }) {
+  const me = state.countries[player]!;
+  let armies = 0;
+  for (const line of supplyTable(state, land, new Set([player])).values()) if (line.link === 'sea') armies += line.convoys;
+  const equipment = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
+  const n = (x: number) => x.toLocaleString(locale());
+  const way = (s: { link?: string; convoys?: number }) => (s.link === 'sea' ? wt('shipping.way.sea', { convoys: s.convoys ?? 0 }) : s.link === 'none' ? wt('shipping.way.none') : s.link === 'land' ? wt('shipping.way.land') : '');
+  return (
+    <div data-testid="shipping">
+      <h3>{wt('shipping.title')}</h3>
+      <p title={wt('shipping.convoysWhy', { sunk: n(me.convoysSunk) })}>{wt('shipping.convoys', { n: n(me.convoys), armies: n(Math.min(armies, me.convoys)), free: n(Math.max(0, me.convoys - armies)) })}</p>
+      {(me.lendLease ?? []).length === 0 ? <p className="muted">{wt('shipping.none')}</p> : (
+        <ul data-testid="shipments">
+          {me.lendLease!.map((s, i) => (
+            <li key={`${s.to}|${s.equipment}`}>
+              {wt('shipping.shipment', { equipment: equipment(s.equipment), name: name(s.to), left: n(s.left), daily: n(s.daily), delivered: n(s.delivered), lost: n(s.lost) })}
+              {s.link ? ` (${way(s)})` : ''}{' '}
+              <button aria-label={wt('shipping.stop')} title={wt('shipping.stop')} onClick={() => run({ type: 'diplomacy.stopLendLease', country: player, index: i })}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** One place for what a war leader watches: alerts, the high command, occupied land, volunteers, access, battles, achievements. */
 export function WarRoomPanel({ state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
   const [target, setTarget] = useState('');
@@ -84,6 +112,20 @@ export function WarRoomPanel({ state, land, rules, player, army, alerts, battles
   const law = peace ? occupationLawOf(peace, me) : '';
   const need = peace ? garrisonNeeds(state, peace, player) : { total: 0, states: {} };
   const vol = volunteerLimits(state, land, player);
+  const today = Math.floor(state.hour / 24);
+  // Foreign land the player rules: held from an enemy, or taken at a peace and not yet settled.
+  const ruled = sortedIds(state.occupation).filter((id) => state.occupation[id]!.occupier === player && state.states[id]!.core !== player);
+  const avg = (key: 'resistanceMilli' | 'complianceMilli') => (ruled.length === 0 ? 0 : Math.floor(ruled.reduce((n, id) => n + state.occupation[id]![key], 0) / ruled.length));
+  const collab = peace?.occupation.collaboration;
+  const all = state.diplomacy.collaboration ?? {};
+  const mine = Object.keys(all).filter((id) => all[id] === player).sort();
+  const theirs = all[player];
+  const cases = collab && peace
+    ? enemiesOf(state, player).sort()
+        .filter((id) => all[id] === undefined)
+        .map((id) => ({ id, held: collaborationCase(state, land, peace, player, id), check: validateCommand(state, { type: 'occupation.collaborate', country: player, target: id }, rules, land) }))
+        .filter((c) => c.held.states > 0)
+    : [];
   const hosts: Record<string, number> = {};
   const exiles: Record<string, number> = {};
   const loose: string[] = [];
@@ -108,6 +150,7 @@ export function WarRoomPanel({ state, land, rules, player, army, alerts, battles
       <h3>{wt('alerts.title')}</h3>
       {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
       <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />
+      <Shipping state={state} land={land} player={player} name={name} run={run} />
       {laws && (
         <div data-testid="occupation">
           <h3>{wt('occupation.title')}</h3>
@@ -117,11 +160,29 @@ export function WarRoomPanel({ state, land, rules, player, army, alerts, battles
               {Object.keys(laws).map((id) => <option key={id} value={id}>{wt(`occupation.law.${id}`)}</option>)}
             </select>
           </label>
-          {laws[law] && <p className="hint">{wt('occupation.lawWhy', { res: signed((peace!.occupation.resistanceDailyMilli + laws[law]!.resistanceDailyMilli) / 10), comp: signed((peace!.occupation.complianceDailyMilli + laws[law]!.complianceDailyMilli) / 10), yield: laws[law]!.yieldMilli / 10, men: laws[law]!.garrisonPerMillion })}</p>}
-          {need.total === 0 ? <p className="muted">{wt('occupation.none')}</p> : (
-            <p title={wt('occupation.garrisonWhy')} data-testid="garrison" className={(me.garrison ?? 0) * 10 < need.total * 9 ? 'bad' : ''}>
-              {wt('occupation.garrison', { have: (me.garrison ?? 0).toLocaleString(locale()), need: need.total.toLocaleString(locale()), states: Object.keys(need.states).length })}
-            </p>
+          {laws[law] && <p className="hint">{wt('occupation.lawWhy', { res: `${signed(laws[law]!.targetMilli / 10)}%`, comp: signed((peace!.occupation.complianceDailyMilli + laws[law]!.complianceDailyMilli) / 10), yield: laws[law]!.yieldMilli / 10, men: laws[law]!.garrisonPerMillion })}</p>}
+          {need.total === 0 && ruled.length === 0 ? <p className="muted">{wt('occupation.none')}</p> : (
+            <>
+              <p title={wt('occupation.garrisonWhy')} data-testid="garrison" className={(me.garrison ?? 0) * 10 < need.total * 9 ? 'bad' : ''}>
+                {wt('occupation.garrison', { have: (me.garrison ?? 0).toLocaleString(locale()), need: need.total.toLocaleString(locale()), states: Object.keys(need.states).length })}
+              </p>
+              <p data-testid="occupation-summary" style={{ cursor: 'help' }} title={wt('occupation.summaryWhy', { sabotage: (peace!.occupation.sabotage?.fromMilli ?? 1000) / 10, uprising: peace!.occupation.uprisingMilli / 10 })}>
+                {wt('occupation.summary', { states: ruled.length, res: Math.round(avg('resistanceMilli') / 10), comp: Math.round(avg('complianceMilli') / 10), hit: ruled.filter((id) => { const d = state.occupation[id]!.sabotageDay; return d !== undefined && today - d <= 30; }).length })}
+              </p>
+            </>
+          )}
+          {collab && (cases.length > 0 || mine.length > 0 || theirs !== undefined) && (
+            <div data-testid="collaboration">
+              <h3 style={{ cursor: 'help' }} title={wt('occupation.collab.why', { share: collab.minShareMilli / 10, comp: collab.minComplianceMilli / 10, cost: pts(collab.costMandateMilli), res: `${signed(collab.targetMilli / 10)}%`, garrison: collab.garrisonMilli / 10, surrender: collab.surrenderMilli / 10, puppet: collab.puppetCostMilli / 10 })}>{wt('occupation.collab.title')}</h3>
+              {mine.map((id) => <p key={id} className="good">{wt('occupation.collab.have', { name: name(id) })}</p>)}
+              {theirs !== undefined && <p className="bad">{wt('occupation.collab.theirs', { by: name(theirs) })}</p>}
+              {cases.map(({ id, held, check }) => (
+                <div key={id} className="build">
+                  <span>{wt('occupation.collab.case', { name: name(id), share: Math.floor(held.shareMilli / 10), comp: Math.floor(held.complianceMilli / 10) })}</span>
+                  <button data-testid="collaborate" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => run({ type: 'occupation.collaborate', country: player, target: id }, wt('occupation.collab.done', { name: name(id) }))}>{wt('occupation.collab.set', { name: name(id), cost: pts(collab.costMandateMilli) })}</button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}

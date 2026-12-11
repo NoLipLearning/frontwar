@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   GameSession,
+  alliesToCall,
   checkConflicts,
   conflictsFromPairs,
   createInitialState,
@@ -86,6 +87,21 @@ describe('wars are records with two sides', () => {
     expect(state.diplomacy.warStarters).toEqual({});
   });
 
+  it('a guarantor already fighting elsewhere is asked, and keeps its promise', () => {
+    const state = small({ guarantees: [['GBR', 'POL']] });
+    state.politics.GBR = { ...state.politics.GBR!, ideology: 'democratic' };
+    state.politics.POL = { ...state.politics.POL!, ideology: 'authoritarian' };
+    state.diplomacy.alarmMilli = 900;
+    startWar(state, politics, 'ITA', 'GBR', { limited: true });
+    startWar(state, politics, 'DEU', 'POL');
+    expect(state.wars).not.toContain('DEU|GBR');
+    const call = state.diplomacy.offers.find((o) => o.to === 'GBR' && o.from === 'POL')!;
+    expect(call).toBeDefined();
+    expect(wouldAnswerCall(state, politics, 'GBR', call)).toBe(true);
+    const noPromise: PoliticsRules = { ...politics, ai: { ...politics.ai!, leanings: {}, callToArms: { ...politics.ai!.callToArms!, guarantorBonusMilli: 0 } } };
+    expect(wouldAnswerCall(state, noPromise, 'GBR', call)).toBe(false);
+  });
+
   it('the computer weighs a call: Italy waits until June 1940', () => {
     const state = small({ factions: [axis] });
     state.diplomacy.alarmMilli = 900;
@@ -108,6 +124,28 @@ describe('wars are records with two sides', () => {
     expect(s.issue({ type: 'diplomacy.answer', country: 'CAN', offer: call.id, accept: false }).ok).toBe(true);
     expect(state.countries.CAN!.mandateMilli).toBe(100000 - politics.callToArms!.declineCostMilli);
     expect(state.wars).toEqual(['DEU|GBR']);
+  });
+
+  it('a side leader can call its faction again, and a second no costs nothing', () => {
+    const state = small({ factions: [axis] });
+    const s = new GameSession(state, rules);
+    state.countries.ITA!.mandateMilli = 100000;
+    const war = startWar(state, politics, 'DEU', 'POL');
+    const first = state.diplomacy.offers.find((o) => o.to === 'ITA')!;
+    // Not while the first call still stands, and only the side's leader may call.
+    expect(alliesToCall(state, war, 'DEU')).toEqual([]);
+    expect(s.issue({ type: 'diplomacy.callAllies', country: 'POL', war }).ok).toBe(false);
+    s.issue({ type: 'diplomacy.answer', country: 'ITA', offer: first.id, accept: false });
+    s.advance(1);
+    expect(state.countries.ITA!.mandateMilli).toBe(100000 - politics.callToArms!.declineCostMilli);
+    expect(alliesToCall(state, war, 'DEU')).toEqual(['ITA']);
+    expect(s.issue({ type: 'diplomacy.callAllies', country: 'DEU', war }).ok).toBe(true);
+    s.advance(1);
+    const again = state.diplomacy.offers.find((o) => o.to === 'ITA')!;
+    expect(again.renewed).toBe(true);
+    s.issue({ type: 'diplomacy.answer', country: 'ITA', offer: again.id, accept: false });
+    s.advance(1);
+    expect(state.countries.ITA!.mandateMilli).toBe(100000 - politics.callToArms!.declineCostMilli);
   });
 
   it('old saves group their pairs into wars that fight exactly the same pairs', () => {

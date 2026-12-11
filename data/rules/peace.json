@@ -6,10 +6,15 @@
     "perArsenal": 1,
     "capitalWeight": 10
   },
+  "borderWarNote": "A limited war (a border war, such as the Winter War) ends at the table once the defender is halfway to its surrender line after at least 30 days: it gives up the states the attacker holds in full, never the capital's, and keeps the rest. Finland signed the Moscow Peace on 13 March 1940 once the Mannerheim Line broke, ceding Karelia while Helsinki held.",
+  "borderWar": { "settleAtLineShareMilli": 500, "minDays": 30 },
   "surrender": {
     "note": "A country at war gives up when the worth of its ground held by enemies, as a share of all it owns, reaches surrenderAtMilli. Losing the capital province adds capitalLostMilli on top.",
     "surrenderAtMilli": 800,
-    "capitalLostMilli": 150
+    "capitalLostMilli": 150,
+    "byWarSupportNote": "With politics in play the line moves with war support, as a people's will to fight decides how much it endures: 65% of its worth lost at 20% war support or less, 90% at 80% or more, straight between. A war in its first minWarDays days brings no surrender (a capital taken in the first hours is not yet defeat).",
+    "byWarSupport": { "supportLowMilli": 200, "lineLowMilli": 650, "supportHighMilli": 800, "lineHighMilli": 900 },
+    "minWarDays": 7
   },
   "conference": {
     "note": "Each winner gets points: joinShareMilli of the loser's whole worth for taking part, plus heldValueMilli times the worth it holds. Demands cost worth: a state the winner holds in full costs heldDiscountMilli of its worth. Winners pick one demand at a time, most points first. Anything left goes back to the loser. Winners who have not chosen when the deadline passes have their advisers choose for them.",
@@ -25,41 +30,79 @@
     "logLength": 20
   },
   "occupation": {
-    "note": "A state held in full by an enemy is occupied. It works for the occupier at a yield between yieldBaseMilli and yieldMaxMilli, rising with compliance and cut by resistance. Resistance grows each day and each of the occupier's formations in the state pushes it down. Compliance grows while resistance stays under calmMilli and falls when it is above. At uprisingMilli, while the owner still fights on, the partisans free a province and resistance drops by uprisingReliefMilli. A state that was the occupier's own in 1936 does not resist. Occupation laws: each occupier rules by one law, which adds to the daily growth of resistance and compliance, scales what the land yields, and sets how many men per million people must stand guard (more as resistance grows). Garrison men come out of manpower; a garrison below its need adds up to unguardedDailyMilli of resistance a day, and resistance kills garrisonLossDailyMilli of a state's garrison a day at full resistance.",
+    "note": "A state held in full by an enemy is occupied. It works for the occupier at a yield between yieldBaseMilli and yieldMaxMilli, rising with compliance and cut by resistance. Resistance starts at startResistanceMilli and moves each day towards a level that is the sum of its causes (target): a base, the occupation law, less for compliance, more for a garrison that is short of men, less for each of the occupier's formations in the state, more while the people's country fights on or has a government in exile, less under a collaboration government. Compliance grows while resistance stays under calmMilli and falls when it is above. Sabotage: above sabotage.fromMilli a state may be struck any day (the chance reaches dailyChanceMilli at full resistance); a strike puts damageMilli of its factories out of work, repaired like bomb damage, and kills garrisonLossMilli of its garrison. At uprisingMilli, while their country still fights, the people rise: they free a province the occupier has no formation in (or are crushed where every province is held down), kill uprisingGarrisonLossMilli of the garrison, and resistance falls by uprisingReliefMilli. A state that was the occupier's own in 1936 does not resist. Occupation laws: each occupier rules by one law, which adds to the level of resistance and to the daily growth of compliance, scales what the land yields, and sets how many men per million people must stand guard (more as resistance grows). Garrison men come out of manpower; resistance kills garrisonLossDailyMilli of a state's garrison a day at full resistance. annexed: land taken at a peace conference is not settled at once: its new owner rules it as occupied land, starting with at least startComplianceMilli compliance, until compliance is full. collaboration: an occupier at war with a country, holding minShareMilli of its worth in full with average compliance of minComplianceMilli, may set up a collaboration government there for Mandate; it lowers resistance, raises compliance, cuts the garrison needed to garrisonMilli, adds surrenderMilli to the country's surrender pressure and lets its maker turn the country into a puppet at puppetCostMilli of the usual price. ai: the computer's usual law by ideology; when average resistance in its land reaches highResistanceMilli it takes the calmest law it has the men for, and it keeps manpowerReserve men back from garrison duty. FrontWar's own values.",
     "startResistanceMilli": 100,
-    "resistanceDailyMilli": 6,
-    "suppressPerFormationMilli": 4,
     "complianceDailyMilli": 2,
     "complianceLossDailyMilli": 3,
-    "calmMilli": 250,
+    "calmMilli": 600,
     "yieldBaseMilli": 150,
     "yieldMaxMilli": 750,
     "uprisingMilli": 800,
     "uprisingReliefMilli": 400,
+    "uprisingGarrisonLossMilli": 150,
+    "target": {
+      "baseMilli": 500,
+      "stepUpMilli": 6,
+      "stepDownMilli": 4,
+      "complianceMilli": 400,
+      "unguardedMilli": 450,
+      "perFormationMilli": 60,
+      "maxFormations": 3,
+      "fightingOnMilli": 150,
+      "exileMilli": 100
+    },
+    "sabotage": {
+      "fromMilli": 300,
+      "dailyChanceMilli": 60,
+      "damageMilli": 60,
+      "garrisonLossMilli": 20
+    },
+    "annexed": {
+      "startComplianceMilli": 300
+    },
+    "collaboration": {
+      "minComplianceMilli": 350,
+      "minShareMilli": 250,
+      "costMandateMilli": 50000,
+      "targetMilli": -150,
+      "complianceDailyMilli": 1,
+      "garrisonMilli": 600,
+      "surrenderMilli": 100,
+      "puppetCostMilli": 500
+    },
+    "ai": {
+      "prefer": {
+        "democratic": "lenient",
+        "authoritarian": "civil",
+        "communist": "military",
+        "fascist": "military"
+      },
+      "highResistanceMilli": 650,
+      "manpowerReserve": 50000
+    },
     "defaultLaw": "civil",
-    "unguardedDailyMilli": 6,
     "garrisonLossDailyMilli": 2,
     "laws": {
       "lenient": {
-        "resistanceDailyMilli": -2,
+        "targetMilli": -100,
         "complianceDailyMilli": 1,
         "yieldMilli": 800,
         "garrisonPerMillion": 500
       },
       "civil": {
-        "resistanceDailyMilli": 0,
+        "targetMilli": 0,
         "complianceDailyMilli": 0,
         "yieldMilli": 1000,
         "garrisonPerMillion": 900
       },
       "military": {
-        "resistanceDailyMilli": -1,
+        "targetMilli": -150,
         "complianceDailyMilli": -1,
         "yieldMilli": 1100,
         "garrisonPerMillion": 1600
       },
       "harsh": {
-        "resistanceDailyMilli": 2,
+        "targetMilli": 150,
         "complianceDailyMilli": -2,
         "yieldMilli": 1400,
         "garrisonPerMillion": 2600
@@ -78,7 +121,7 @@
     "defaultEndYear": 2100
   },
   "civilWar": {
-    "note": "A country at peace with at least minStates states splits when its stability (before laws and advisors) is at most maxStabilityMilli and a rival ideology has at least minPopularityMilli support; this is looked at once a month. The rebels take a joined-up part of the country furthest overland from the capital: a share of its states equal to the rival's support, kept between minShareMilli and maxShareMilli, with the formations and aircraft standing there and the same share of stores and manpower. The two halves fight as separate countries. When one would surrender (data above), the country is whole again: under the rebels' ideology if they won (the ideology gains winnerPopularityMilli support), and its stability is brought up to stabilityAfterMilli. historical lists risings that begin on a fixed day if the country is at peace and not already ruled by that ideology: Spain on 17 July 1936, when the army rose in Morocco and across the peninsula.",
+    "note": "A country at peace with at least minStates states splits when its stability (before laws and advisors) is at most maxStabilityMilli and a rival ideology has at least minPopularityMilli support; this is looked at once a month. The rebels take a joined-up part of the country furthest overland from the capital: a share of its states equal to the rival's support, kept between minShareMilli and maxShareMilli, with the formations and aircraft standing there and the same share of stores and manpower. The two halves fight as separate countries. When one would surrender (data above), the country is whole again: under the rebels' ideology if they won (the ideology gains winnerPopularityMilli support), and its stability is brought up to stabilityAfterMilli. historical lists risings that begin on a fixed day if the country is at peace and not already ruled by that ideology: Spain on 17 July 1936, when the army rose in Morocco and across the peninsula. armyShareMilli: the rebels take at least that share of the formations, those on their land first and then those nearest to it; in Spain the Army of Africa and about half the army at home joined the rising (H. Thomas, The Spanish Civil War; A. Beevor, The Battle for Spain), so 550.",
     "minStates": 4,
     "minPopularityMilli": 350,
     "maxStabilityMilli": 250,
@@ -91,7 +134,8 @@
         "country": "ESP",
         "date": "1936-07-17",
         "ideology": "fascist",
-        "shareMilli": 450
+        "shareMilli": 450,
+        "armyShareMilli": 550
       }
     ]
   }

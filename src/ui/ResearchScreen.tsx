@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MILLI, daysToFinish, modelGeneration, researchPace, researchSlots, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
+import { MILLI, allyResearchMilli, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
 
 interface Props {
@@ -58,7 +58,8 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
   const research = country.research;
   const index = techIndex(rules);
   const slots = researchSlots(state, rules, player);
-  const speed = research.bonus['research.speed'] ?? 0;
+  const ally = allyResearchMilli(state, rules, player);
+  const speed = techBonus(state, player, 'research.speed') + ally;
   const name = (id: string) => rt(`tech.${id}`);
   const columns = branchColumns(rules, branch);
   const years = [...new Set(columns.flat().map((t) => t.year))].sort((a, b) => a - b);
@@ -72,6 +73,7 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
     const pace = researchPace(state, rules, player, tech);
     let why = pace.aheadMilli > 0 ? rt('research.paceAhead', { pct: pace.aheadMilli / 10, year: tech.year }) : pace.behindMilli > 0 ? rt('research.paceBehind', { pct: pace.behindMilli / 10, year: tech.year }) : rt('research.paceNormal');
     if (pace.speedMilli > 0) why += rt('research.paceSpeed', { pct: pace.speedMilli / 10 });
+    if (pace.allyMilli > 0) why += rt('research.paceAlly', { pct: pace.allyMilli / 10 });
     return { pace, why };
   };
 
@@ -138,7 +140,7 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
           >
             {rt('research.slots')}: {research.active.length} / {slots.total}
           </span>
-          <span className="muted" title={rt('research.speedWhy', { bonus: speed / 10 })}>{rt('research.speed', { pct: 100 + speed / 10 })}</span>
+          <span className="muted" title={rt('research.speedWhy', { bonus: (speed - ally) / 10, ally: ally / 10, per: (rules.ally?.perMemberMilli ?? 0) / 10, max: (rules.ally?.maxMilli ?? 0) / 10 })}>{rt('research.speed', { pct: 100 + speed / 10 })}</span>
           <button onClick={onClose} data-testid="research-close">{rt('research.close')}</button>
         </div>
         <div className="research-slots">
@@ -199,13 +201,14 @@ export function ResearchScreen({ state, player, rules, issue, onClose, equipment
             {bonuses.length === 0 ? <p className="muted">{rt('research.noBonuses')}</p> : (
               <ul data-testid="research-bonuses">
                 {bonuses.map((k) => {
-                  const e = effectText(k, research.bonus[k]!, equipmentName);
+                  const e = effectText(k, techBonus(state, player, k), equipmentName);
                   return <li key={k} className={e.good ? 'good' : 'bad'}>{e.text}</li>;
                 })}
               </ul>
             )}
           </div>
         </div>
+        {(research.phase?.length ?? 0) > 0 && <p className="hint" data-testid="research-phasing">{rt('research.phasing', { days: rules.phaseInDays ?? 0 })}</p>}
         <p className="hint">{rt('research.hint')}</p>
       </section>
     </div>

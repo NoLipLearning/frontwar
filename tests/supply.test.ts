@@ -25,6 +25,8 @@ const scenario = read('public/scenario/1936.json');
 const landRules = read('data/rules/land.json') as LandRules;
 const terrainRules = read('data/rules/terrain.json') as TerrainRules;
 const land = buildLandData(world, landRules, terrainRules);
+// These tests were written for open ground on the French-German border; woods (tests/cover.test.ts) are covered elsewhere.
+land.terrain = land.terrain.map((t) => (t === 'forest' || t === 'jungle' ? 'plains' : t));
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 const supply = landRules.supply;
 
@@ -158,10 +160,12 @@ describe('reinforcement', () => {
 
   it('the computer puts idle Arsenals to work, and games with it still replay', () => {
     const { session, state } = setup([]);
-    expect(planEconomyOrders(state, 'DEU').map((c) => c.type)).toEqual(['production.addLine', 'production.setArsenals', 'production.addLine', 'production.setArsenals']);
+    // One line and its Arsenals per kind of equipment needed; Germany's 25 Arsenals in 1936 fill more than two.
+    const first = planEconomyOrders(state, 'DEU').map((c) => c.type);
+    expect(first.slice(0, 4)).toEqual(['production.addLine', 'production.setArsenals', 'production.addLine', 'production.setArsenals']);
     session.aiCountries = ['DEU', 'FRA'];
     session.advance(24 * 40);
-    expect(state.countries.DEU!.production.map((l) => l.equipment)).toEqual(['infantry_kit', 'artillery']);
+    expect(state.countries.DEU!.production.map((l) => l.equipment).slice(0, 2)).toEqual(['infantry_kit', 'artillery']);
     expect(state.countries.DEU!.stockpile.infantry_kit ?? 0).toBeGreaterThan(0);
     expect(planEconomyOrders(state, 'DEU')).toEqual([]);
 

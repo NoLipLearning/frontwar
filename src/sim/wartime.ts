@@ -4,6 +4,7 @@ import { releaseUnits, type ArmyId } from './operations';
 import { areAllied, guarantees, hasPact, logEvent } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { Modifiers } from './agenda';
+import type { VolunteerAiRules } from './resistance';
 
 /**
  * The high command and wartime diplomacy.
@@ -44,7 +45,7 @@ export interface CommandRules {
 }
 
 export interface WartimeRules {
-  volunteers: { maxFormations: number; ownPerVolunteer: number };
+  volunteers: { maxFormations: number; ownPerVolunteer: number; /** A country needs at least this many formations of its own to send any (absent = no minimum). */ minFormations?: number; /** How the computer sends volunteers. Absent: it sends none. */ ai?: VolunteerAiRules };
   /** Share of a fallen country's formations that escape into exile, in thousandths. */
   exileShareMilli: number;
 }
@@ -101,6 +102,8 @@ export function volunteerLimits(state: GameState, land: LandData, country: Count
   let abroad = 0;
   for (const id in state.units) if (state.units[id]!.volunteerOf === country) abroad++;
   if (!rules) return { abroad, limit: 0 };
+  // A small army cannot spare men: below the minimum nothing may be sent.
+  if (rules.minFormations && unitCount(state, country) + abroad < rules.minFormations) return { abroad, limit: 0 };
   return { abroad, limit: Math.min(rules.maxFormations, Math.floor((unitCount(state, country) + abroad) / rules.ownPerVolunteer)) };
 }
 
@@ -185,6 +188,8 @@ export function validateWartimeCommand(state: GameState, command: WartimeCommand
       if (!state.wars.some((w) => w.split('|').includes(command.target))) return no('That country is not at war');
       if (!alive(state, land, command.target)) return no('That country has lost its capital');
       const { abroad, limit } = volunteerLimits(state, land, command.country);
+      const minFormations = land.rules.wartime.volunteers.minFormations ?? 0;
+      if (minFormations && unitCount(state, command.country) + abroad < minFormations) return no(`A country needs ${minFormations} formations of its own before it can send volunteers`);
       if (abroad + command.units.length > limit) return no(`You can send ${Math.max(0, limit - abroad)} more formations`);
       if (unitCount(state, command.target) + command.units.length > land.rules.maxUnitsPerCountry) return no('That country cannot take more formations');
       return ok;
@@ -213,6 +218,7 @@ function sendTo(state: GameState, id: string, province: number): void {
   const unit = state.units[id]!;
   setMarching(state, id, false);
   unit.province = province;
+  delete unit.dugInMilli;
   unit.path = [];
   unit.progressMilli = 0;
 }
@@ -372,3 +378,4 @@ export function dailyWartime(state: GameState, land: LandData, ids: string[] = s
     if (Object.keys(exiles).length === 0) delete state.diplomacy.exiles;
   }
 }
+

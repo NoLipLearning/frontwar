@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, dateFromHour, formatDate, planeTotals, sortedIds, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 
@@ -15,7 +15,8 @@ interface Props {
   airfieldNames: Record<string, string[]>;
 }
 
-export function wingStatus(wing: WingState, stateName: (id: string) => string): string {
+export function wingStatus(wing: WingState, stateName: (id: string) => string, deploying = 0): string {
+  if (deploying > 0) return t('air.deploying', { base: stateName(wing.base), days: deploying });
   return wing.mission === 'rest' ? t('air.resting', { base: stateName(wing.base) }) : t(`air.flying.${wing.mission}` as TextKey, { target: stateName(wing.target), base: stateName(wing.base) });
 }
 
@@ -27,7 +28,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const battles = currentAirBattles(state, AIR_RULES).filter((b) => b.sides.some((s) => s.country === player));
   const inRange = (wing: WingState) => !!land && target !== '' && withinKm(land, wing.base, target, AIR_RULES.planes[wing.type]?.rangeKm ?? 0);
   const fly = (wing: WingState, mission: Mission) => issue({ type: 'wing.mission', country: player, wing: wing.id, mission, target: mission === 'rest' ? '' : target });
-  const reach = wings.filter((w) => w.planes > 0 && inRange(w));
+  const reach = wings.filter((w) => w.planes > 0 && inRange(w) && deployDaysLeft(state, w) === 0);
   const atomic = AIR_RULES.atomic;
   const missileRules = AIR_RULES.missiles;
   const missiles = missileRules ? state.countries[player]?.stockpile[missileRules.equipment] ?? 0 : 0;
@@ -46,7 +47,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
               <td data-testid={`planes-${id}`}>{(totals[id] ?? 0).toLocaleString(locale())}</td>
             </tr>
           ))}
-          <tr title={t('air.inStoreWhy', { percent: AIR_RULES.reinforceDailyMilli / 10 })}>
+          <tr title={t('air.inStoreWhy', { percent: AIR_RULES.reinforceDailyMilli / 10, wing: AIR_RULES.wingSize, days: AIR_RULES.deployDays ?? 0 })}>
             <th>{t('air.inStore')}</th>
             <td>{Object.keys(AIR_RULES.planes).reduce((n, id) => n + (state.countries[player]?.stockpile[id] ?? 0), 0).toLocaleString(locale())}</td>
           </tr>
@@ -86,7 +87,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
         </>
       )}
       {battles.map((b) => (
-        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack })}>
+        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack, men: AIR_RULES.combat.manpowerPerPlaneLost ?? 0, guns: AIR_RULES.combat.antiAirPlanesPerLevel ?? 0 })}>
           {t('air.battle', { place: stateName(b.state), lost: b.sides.find((s) => s.country === player)?.losses ?? 0, downed: b.sides.filter((s) => s.country !== player).reduce((n, s) => n + s.losses, 0) })}
         </p>
       ))}
@@ -103,6 +104,18 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
         ))}
       </ul>
       <h2>{t('air.wings')}</h2>
+      {land && Object.keys(AIR_RULES.planes).sort().map((plane) => {
+        const base = sortedIds(state.airfields).find((id) => checkWingForm(state, land, player, plane, id) === '');
+        if (!base) return null;
+        const type = t(`plane.${plane}` as TextKey);
+        return (
+          <div className="build" key={plane}>
+            <button title={t('air.formWingWhy', { wing: AIR_RULES.wingSize, type, base: stateName(base), days: AIR_RULES.deployDays ?? 0 })} onClick={() => issue({ type: 'wing.form', country: player, plane, base })} data-testid={`wing-form-${plane}`}>
+              {t('air.formWing', { type })}
+            </button>
+          </div>
+        );
+      })}
       {wings.length === 0 && <p className="muted">{t('air.none')}</p>}
       {wings.length > 0 && (
         <div className="build">
@@ -124,10 +137,10 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
               <strong>{t('air.wingName', { type: t(`plane.${wing.type}` as TextKey), n: Number(wing.id.slice(1)) })}</strong>
               <span className={wing.planes < wing.size ? 'bad' : 'muted'}>{t('air.strength', { planes: wing.planes, size: wing.size })}</span>
             </div>
-            <p data-testid="wing-status">{wingStatus(wing, stateName)}</p>
+            <p data-testid="wing-status">{wingStatus(wing, stateName, deployDaysLeft(state, wing))}</p>
             <div className="build">
               {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
-                <button key={mission} disabled={!inRange(wing)} title={target === '' ? t('air.pickState') : inRange(wing) ? '' : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
+                <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={target === '' ? t('air.pickState') : inRange(wing) ? t(`air.missionWhy.${mission}` as TextKey) : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
                   {t(`air.mission.${mission}` as TextKey)}
                 </button>
               ))}

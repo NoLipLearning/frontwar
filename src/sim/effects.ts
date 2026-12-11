@@ -155,7 +155,7 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
     }
     case 'treaty': {
       const a = me(effect.a), b = me(effect.b);
-      if (ownsLand(state, a) && ownsLand(state, b) && !underTreaty(state, a, b)) signTreaty(state, a, b, effect.days ?? ctx.rules?.politics?.treaty?.days ?? 3650);
+      if (ownsLand(state, a) && ownsLand(state, b) && !underTreaty(state, a, b)) signTreaty(state, a, b, effect.days ?? ctx.rules?.politics?.treaty?.days ?? 1825);
       break;
     }
     case 'breakTreaty':
@@ -307,6 +307,7 @@ export function transferStates(state: GameState, land: LandData, from: CountryId
     if (unit.owner !== from || !moved.has(land.state[unit.province]!)) continue;
     if (home === 0) { removeUnit(state, id); continue; }
     unit.province = home;
+    delete unit.dugInMilli;
     unit.path = [];
     unit.progressMilli = 0;
     setMarching(state, id, false);

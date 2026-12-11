@@ -93,6 +93,12 @@ describe('construction', () => {
     expect(add()).toEqual({ ok: false, reason: 'No free building slots in that state' });
   });
 
+  it('counts Shipyards in building slots', () => {
+    const state = newState();
+    state.states['DEU-001']!.shipyards = 2;
+    expect(freeSlots(state, 'DEU-001')).toBe(0);
+  });
+
   it('refuses to build in another country', () => {
     const session = new GameSession(newState(), rules);
     expect(session.issue({ type: 'construction.add', country: 'DEU', state: 'POL-001', building: 'workshop' }).ok).toBe(false);
@@ -174,8 +180,10 @@ describe('the real 1936 scenario', () => {
     for (const s of scenario.states) session.issue({ type: 'construction.add', country: s.owner, state: s.id, building: 'infrastructure' });
     const began = performance.now();
     session.advance(59901 * 24);
-    // About 10 seconds on a laptop. The limit is loose because the shared build machines are slower.
-    expect(performance.now() - began).toBeLessThan(45000);
+    // About 20 seconds on a laptop since trade, research and politics joined the daily rules. The limit
+    // is loose because the shared build machines are slower and uneven (26 to 49 seconds for the same code).
+    // The real speed budget is `npm run speed`; this only catches a runaway.
+    expect(performance.now() - began).toBeLessThan(55000);
     expect(session.state.countries.DEU!.construction).toEqual([]);
   }, 60000);
 });

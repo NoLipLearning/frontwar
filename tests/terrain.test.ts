@@ -66,6 +66,8 @@ describe('seasons', () => {
   const weather = rules.weather!;
   const scenario = JSON.parse(readFileSync('public/scenario/1936.json', 'utf8'));
   const land = buildLandData(world, JSON.parse(readFileSync('data/rules/land.json', 'utf8')) as LandRules, rules);
+  // These tests were written for open ground on the French-German border; woods (tests/cover.test.ts) are covered elsewhere.
+  land.terrain = land.terrain.map((t) => (t === 'forest' || t === 'jungle' ? 'plains' : t));
   const economy = JSON.parse(readFileSync('data/rules/economy.json', 'utf8')) as EconomyRules;
   const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 

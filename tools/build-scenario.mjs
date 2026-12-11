@@ -15,8 +15,10 @@
 //    The source for built-up land is modern, so this split is an estimate until
 //    regional 1936 figures are compiled.
 //
-// 4. A tenth of each country's industry starts as Arsenals, placed in its most
-//    industrial states. This is a placeholder, the same for every country.
+// 4. Arsenals: the great powers start with the number in data/history/arsenals_1936.csv
+//    (ranked by how far each had rearmed; the country's total industry is unchanged, only
+//    the split). Everyone else starts with a tenth of its industry as Arsenals. They are
+//    placed in the most industrial states.
 //
 // 5. Armies. A country's army personnel (League of Nations Armaments Year-Book 1936, as
 //    reported in the press) is divided by the size of one division to give its number
@@ -159,6 +161,10 @@ for (const s of world.states) {
 }
 const provinceArea = new Map(world.provinces.map((p) => [p.id, p.area]));
 
+// Hand-set 1936 Arsenals for the great powers (see step 4 above).
+const setArsenals = new Map(readCsv('arsenals_1936.csv').map((row) => [row.country_id, Number(row.arsenals)]));
+const arsenalsFor = (id, workshops) => (setArsenals.has(id) ? Math.min(workshops - 1, setArsenals.get(id)) : workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0);
+
 const countries = [];
 const states = [];
 for (const country of world.countries) {
@@ -172,8 +178,8 @@ for (const country of world.countries) {
     name: country.name,
     populationThousands: people ?? null,
     incomePerPersonUsd: pay?.usd ?? null,
-    workshops: workshops - (workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0),
-    arsenals: workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0,
+    workshops: workshops - arsenalsFor(country.id, workshops),
+    arsenals: arsenalsFor(country.id, workshops),
     basis: known ? `League of Nations Statistical Year-Book (population); ${pay.basis} (income)` : 'placeholder: no figure compiled yet',
   });
 
@@ -189,7 +195,7 @@ for (const country of world.countries) {
   const order = exact.map((v, i) => i).sort((a, b) => (exact[b] - given[b]) - (exact[a] - given[a]) || (list[a].id < list[b].id ? -1 : 1));
   for (const i of order) { if (left <= 0) break; given[i]++; left--; }
   // Arsenals go one at a time to the states with the most industry left.
-  let arsenalsLeft = workshops >= 5 ? Math.round(workshops * ARSENAL_SHARE) : 0;
+  let arsenalsLeft = arsenalsFor(country.id, workshops);
   const arsenals = given.map(() => 0);
   while (arsenalsLeft > 0) {
     let best = 0;
@@ -592,6 +598,8 @@ for (const owner of yardOwners) {
     if (s) s.shipyards = (s.shipyards ?? 0) + 1;
   }
 }
+// Shipyards take building slots like factories, so a state always has room for what it holds in 1936.
+for (const s of states) s.slots = Math.max(s.slots, s.workshops + s.arsenals + (s.shipyards ?? 0));
 
 // Fuel: each country starts with three months of its own crude oil output in store, and never
 // less than 50,000 tonnes (an estimate: 1936 military fuel reserves are not compiled yet).

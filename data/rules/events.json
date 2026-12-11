@@ -1,5 +1,5 @@
 {
-  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost Mandate (in thousandths) and can be taken again after cooldownDays. Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940).",
+  "note": "Historical events and decisions. An event fires on or after its date once its conditions hold, and is put to one country as a choice; if it is not answered within answerDays, the historical option is taken. Decisions cost 25 to 75 Mandate (in thousandths) and can be taken again after 90 to 365 days (cooldownDays; 0 means once). Text is in src/ui/lang/events.en.ts. '@' in an effect means the country the event is put to. A 'war' effect calls in allies, guarantors and subjects on both sides, like any declaration of war. 'joinFactionOf' puts a country into the faction another belongs to. A war marked 'limited' is between the two countries only (the Soviet Union's border wars of 1939 and 1940).",
   "answerDays": 30,
   "events": [
     {
@@ -4209,8 +4209,8 @@
   "decisions": [
     {
       "id": "call_up_reserves",
-      "costMilli": 50000,
-      "cooldownDays": 180,
+      "costMilli": 35000,
+      "cooldownDays": 90,
       "atWarOnly": true,
       "effects": [
         {
@@ -4222,8 +4222,8 @@
     },
     {
       "id": "war_industry",
-      "costMilli": 100000,
-      "cooldownDays": 365,
+      "costMilli": 55000,
+      "cooldownDays": 180,
       "effects": [
         {
           "type": "arsenal"
@@ -4232,8 +4232,8 @@
     },
     {
       "id": "public_works",
-      "costMilli": 75000,
-      "cooldownDays": 365,
+      "costMilli": 45000,
+      "cooldownDays": 180,
       "effects": [
         {
           "type": "infrastructure"
@@ -4242,8 +4242,8 @@
     },
     {
       "id": "raise_paratroopers",
-      "costMilli": 75000,
-      "cooldownDays": 180,
+      "costMilli": 45000,
+      "cooldownDays": 90,
       "effects": [
         {
           "type": "raise",
@@ -4254,8 +4254,8 @@
     },
     {
       "id": "requisition_ships",
-      "costMilli": 50000,
-      "cooldownDays": 365,
+      "costMilli": 35000,
+      "cooldownDays": 180,
       "effects": [
         {
           "type": "convoys",
@@ -4265,8 +4265,8 @@
     },
     {
       "id": "emergency_conscription",
-      "costMilli": 100000,
-      "cooldownDays": 365,
+      "costMilli": 55000,
+      "cooldownDays": 180,
       "atWarOnly": true,
       "effects": [
         {
@@ -4277,8 +4277,8 @@
     },
     {
       "id": "staff_college",
-      "costMilli": 60000,
-      "cooldownDays": 180,
+      "costMilli": 40000,
+      "cooldownDays": 90,
       "effects": [
         {
           "type": "command",
@@ -4288,8 +4288,8 @@
     },
     {
       "id": "fortify_capital",
-      "costMilli": 75000,
-      "cooldownDays": 365,
+      "costMilli": 45000,
+      "cooldownDays": 180,
       "effects": [
         {
           "type": "forts"
@@ -4298,8 +4298,8 @@
     },
     {
       "id": "war_bonds",
-      "costMilli": 50000,
-      "cooldownDays": 365,
+      "costMilli": 35000,
+      "cooldownDays": 180,
       "atWarOnly": true,
       "ai": 4,
       "effects": [
@@ -4316,8 +4316,8 @@
     },
     {
       "id": "propaganda_campaign",
-      "costMilli": 40000,
-      "cooldownDays": 180,
+      "costMilli": 30000,
+      "cooldownDays": 90,
       "ai": 3,
       "effects": [
         {
@@ -4328,8 +4328,8 @@
     },
     {
       "id": "national_unity",
-      "costMilli": 60000,
-      "cooldownDays": 365,
+      "costMilli": 40000,
+      "cooldownDays": 180,
       "ai": 4,
       "effects": [
         {
@@ -4340,8 +4340,8 @@
     },
     {
       "id": "rally_the_party",
-      "costMilli": 50000,
-      "cooldownDays": 365,
+      "costMilli": 35000,
+      "cooldownDays": 180,
       "ai": 2,
       "ideology": [
         "fascist",
@@ -4358,8 +4358,8 @@
     },
     {
       "id": "rationing",
-      "costMilli": 50000,
-      "cooldownDays": 365,
+      "costMilli": 35000,
+      "cooldownDays": 180,
       "atWarOnly": true,
       "ai": 3,
       "effects": [
@@ -4372,8 +4372,8 @@
     },
     {
       "id": "mobilise_industry",
-      "costMilli": 100000,
-      "cooldownDays": 730,
+      "costMilli": 55000,
+      "cooldownDays": 365,
       "alarmAtLeast": 400,
       "ai": 5,
       "effects": [
@@ -4386,8 +4386,8 @@
     },
     {
       "id": "austerity",
-      "costMilli": 30000,
-      "cooldownDays": 365,
+      "costMilli": 25000,
+      "cooldownDays": 180,
       "atPeaceOnly": true,
       "ai": 1,
       "effects": [
@@ -4404,8 +4404,8 @@
     },
     {
       "id": "import_machine_tools",
-      "costMilli": 100000,
-      "cooldownDays": 365,
+      "costMilli": 55000,
+      "cooldownDays": 180,
       "atPeaceOnly": true,
       "ai": 4,
       "effects": [
@@ -4416,8 +4416,8 @@
     },
     {
       "id": "expand_shipyards",
-      "costMilli": 100000,
-      "cooldownDays": 365,
+      "costMilli": 55000,
+      "cooldownDays": 180,
       "ai": 3,
       "effects": [
         {
@@ -4427,8 +4427,8 @@
     },
     {
       "id": "air_raid_defences",
-      "costMilli": 60000,
-      "cooldownDays": 365,
+      "costMilli": 40000,
+      "cooldownDays": 180,
       "alarmAtLeast": 300,
       "ai": 3,
       "effects": [
@@ -4440,8 +4440,8 @@
     },
     {
       "id": "coastal_batteries",
-      "costMilli": 60000,
-      "cooldownDays": 365,
+      "costMilli": 40000,
+      "cooldownDays": 180,
       "ai": 2,
       "effects": [
         {
@@ -4452,8 +4452,8 @@
     },
     {
       "id": "radar_station",
-      "costMilli": 80000,
-      "cooldownDays": 365,
+      "costMilli": 45000,
+      "cooldownDays": 180,
       "from": "1938-01-01",
       "ai": 2,
       "effects": [
@@ -4465,8 +4465,8 @@
     },
     {
       "id": "synthetic_fuel",
-      "costMilli": 100000,
-      "cooldownDays": 365,
+      "costMilli": 55000,
+      "cooldownDays": 180,
       "ai": 2,
       "effects": [
         {
@@ -4477,8 +4477,8 @@
     },
     {
       "id": "prospect_for_oil",
-      "costMilli": 75000,
-      "cooldownDays": 730,
+      "costMilli": 45000,
+      "cooldownDays": 365,
       "atPeaceOnly": true,
       "ai": 2,
       "effects": [
@@ -4491,8 +4491,8 @@
     },
     {
       "id": "foreign_advisers",
-      "costMilli": 75000,
-      "cooldownDays": 730,
+      "costMilli": 45000,
+      "cooldownDays": 365,
       "ai": 2,
       "effects": [
         {
@@ -4504,8 +4504,8 @@
     },
     {
       "id": "martial_law",
-      "costMilli": 50000,
-      "cooldownDays": 365,
+      "costMilli": 35000,
+      "cooldownDays": 180,
       "atWarOnly": true,
       "ai": 1,
       "effects": [
@@ -4522,8 +4522,8 @@
     },
     {
       "id": "veterans_recall",
-      "costMilli": 40000,
-      "cooldownDays": 365,
+      "costMilli": 30000,
+      "cooldownDays": 180,
       "atWarOnly": true,
       "ai": 3,
       "effects": [
@@ -4539,8 +4539,8 @@
     },
     {
       "id": "requisition_trucks",
-      "costMilli": 50000,
-      "cooldownDays": 365,
+      "costMilli": 35000,
+      "cooldownDays": 180,
       "atWarOnly": true,
       "ai": 3,
       "effects": [
@@ -4557,7 +4557,7 @@
     },
     {
       "id": "shadow_factories",
-      "costMilli": 150000,
+      "costMilli": 75000,
       "cooldownDays": 0,
       "countries": [
         "GBR"
@@ -4580,7 +4580,7 @@
     },
     {
       "id": "westwall",
-      "costMilli": 120000,
+      "costMilli": 60000,
       "cooldownDays": 0,
       "countries": [
         "DEU"
@@ -4601,7 +4601,7 @@
     },
     {
       "id": "maginot_extension",
-      "costMilli": 120000,
+      "costMilli": 60000,
       "cooldownDays": 0,
       "countries": [
         "FRA"
@@ -4621,7 +4621,7 @@
     },
     {
       "id": "southern_resource_drive",
-      "costMilli": 100000,
+      "costMilli": 55000,
       "cooldownDays": 0,
       "countries": [
         "JPN"
@@ -4644,7 +4644,7 @@
     },
     {
       "id": "mare_nostrum",
-      "costMilli": 100000,
+      "costMilli": 55000,
       "cooldownDays": 0,
       "countries": [
         "ITA"
@@ -4664,7 +4664,7 @@
     },
     {
       "id": "autarky_campaign",
-      "costMilli": 80000,
+      "costMilli": 45000,
       "cooldownDays": 0,
       "countries": [
         "ITA",
@@ -4683,7 +4683,7 @@
     },
     {
       "id": "move_industry_east",
-      "costMilli": 150000,
+      "costMilli": 75000,
       "cooldownDays": 0,
       "countries": [
         "SUN"
@@ -4707,7 +4707,7 @@
     },
     {
       "id": "central_industrial_region",
-      "costMilli": 120000,
+      "costMilli": 60000,
       "cooldownDays": 0,
       "countries": [
         "POL"
@@ -4731,7 +4731,7 @@
     },
     {
       "id": "straits_forts",
-      "costMilli": 80000,
+      "costMilli": 45000,
       "cooldownDays": 0,
       "countries": [
         "TUR"
@@ -4751,7 +4751,7 @@
     },
     {
       "id": "spanish_reconstruction",
-      "costMilli": 100000,
+      "costMilli": 55000,
       "cooldownDays": 0,
       "countries": [
         "ESP"
@@ -4773,7 +4773,7 @@
     },
     {
       "id": "dominion_training",
-      "costMilli": 60000,
+      "costMilli": 40000,
       "cooldownDays": 0,
       "countries": [
         "CAN",
@@ -4797,7 +4797,7 @@
     },
     {
       "id": "balkan_entente",
-      "costMilli": 60000,
+      "costMilli": 40000,
       "cooldownDays": 0,
       "countries": [
         "YUG",

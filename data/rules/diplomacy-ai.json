@@ -41,6 +41,7 @@
   },
   "guaranteeMinAlarmMilli": 300,
   "guaranteeMinWorkshops": 40,
+  "guaranteeNote": "A large democracy guarantees a country someone is preparing to attack, but not one that leans only to its attacker (Albania was an Italian protectorate in all but name, and Britain gave it no promise in 1939) and not one preparing a war of its own.",
   "factionMinWorkshops": 40,
   "factionMinAlarmMilli": 100,
   "factionNotBefore": {
@@ -213,11 +214,12 @@
     }
   ],
   "callToArms": {
-    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941).",
+    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. A guarantor of the caller adds guarantorBonusMilli (it is asked, not bound, only when already at war elsewhere; Britain and France were at peace in 1939, but a guarantee is a promise kept). An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941).",
     "acceptMilli": 700,
     "factionLeaderBonusMilli": 500,
     "factionMemberBonusMilli": 200,
     "leaningBonusMilli": 300,
+    "guarantorBonusMilli": 1000,
     "minSideRatioMilli": 500,
     "unneededRatioMilli": 3000,
     "notBefore": {

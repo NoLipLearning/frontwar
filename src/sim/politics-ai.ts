@@ -1,9 +1,11 @@
 import { HOURS_PER_DAY, dayFromText } from './calendar';
 import type { Command } from './commands';
 import { workshopTotals } from './economy';
+import { ownsLand } from './effects';
 import {
   LAW_GROUPS,
   advisorRule,
+  alliesToCall,
   areAllied,
   atWarAtAll,
   canDeclareWar,
@@ -25,7 +27,7 @@ import {
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
-import { underTreaty, wouldSignTreaty } from './treaties';
+import { treatyBreakWait, underTreaty, wouldSignTreaty } from './treaties';
 
 /**
  * The computer's politics and diplomacy. Like the army AI it only produces commands, the same
@@ -128,6 +130,8 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   const f = factionOf(state, country);
   if (f && f.members.includes(offer.from)) score += f.leader === offer.from ? call.factionLeaderBonusMilli : call.factionMemberBonusMilli;
   if (leansTo(ai, country, offer.from)) score += call.leaningBonusMilli;
+  // A promise given: a guarantor already at war elsewhere is asked rather than bound, and keeps its word, as Britain and France did for Poland.
+  if (guarantees(state, country, offer.from)) score += call.guarantorBonusMilli ?? 0;
   if (score < call.acceptMilli) return false;
   const armies = armySizes(state);
   const without = conflict[offer.side].reduce((n, c) => n + (armies[c] ?? 0), 0);
@@ -165,6 +169,12 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   const alarm = state.diplomacy.alarmMilli;
   const war = atWarAtAll(state, country);
   const reserve = ai.mandateReserveMilli;
+
+  // 0. Wars it leads: call the faction again, so a member that said no can still come in once
+  // its moment comes (Italy turned Germany down in September 1939 and joined in June 1940).
+  for (const conflict of state.conflicts) {
+    if (!conflict.limited && alliesToCall(state, conflict.id, country).length > 0) out.push({ type: 'diplomacy.callAllies', country, war: conflict.id });
+  }
 
   // 1. Laws: move up the scale as danger grows; at most one change a month.
   if (mandate >= rules.lawChangeCostMilli + reserve) {
@@ -263,6 +273,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
         if (given >= 1 || target === country || guarantees(state, country, target)) continue;
         const tp = state.politics[target];
         if (!tp || affinity(ai, p.ideology, tp.ideology) < ai.threatenedAcceptAffinityMilli) continue;
+        // Not a country in the aggressor's own camp (Albania under Italy), nor one preparing a war of its own.
+        if (leansTo(ai, target, aggressor) && !leansTo(ai, target, country)) continue;
+        if (tp.justifying.length > 0 || tp.warGoals.length > 0) continue;
         const cmd: PoliticsCommand = { type: 'diplomacy.guarantee', country, target };
         if (mandate >= rules.guarantee.costMilli + reserve && valid(state, rules, cmd)) {
           out.push(cmd);
@@ -279,7 +292,8 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
     if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
     const target = amb.target;
-    if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target)) continue;
+    // Not a government without land of its own: there is nothing left to take.
+    if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target) || !ownsLand(state, target)) continue;
     if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;
     // Only one new war at a time: finish what is under way first, unless it is going well.
     if (war && !hasWarGoal(state, country, target)) continue;
@@ -293,6 +307,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       const ratio = amb.minRatioMilli ?? ai.strengthRatioMilli;
       // A treaty in the way is broken in public first; war follows at the next look.
       if (ours * 1000 >= theirs * ratio && underTreaty(state, country, target) && rules.treaty) {
+        if (treatyBreakWait(state, rules.treaty, country, target) > 0) continue;
         out.push({ type: 'treaty.break', country, target });
         break;
       }

@@ -10,7 +10,7 @@ import { HOURS_PER_DAY, dayFromText } from './calendar';
 import type { Command } from './commands';
 import { atWar } from './land';
 import { factionOf, type PoliticsRules } from './politics';
-import { sortedIds, type CountryId, type GameState } from './state';
+import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
 import type { LandData } from './land';
@@ -36,6 +36,29 @@ export interface Strategy {
   treaties: { with: CountryId; from: string }[];
   /** Decisions it takes in a month at most. */
   decisionsPerMonth: number;
+  /** How its armies go on the attack. */
+  offensive: OffensiveStyle;
+  /** Fewest warships (any ship that fights) a fleet must have to put to sea in wartime. */
+  minFleetWarships: number;
+}
+
+/** When the computer's armies attack, in thousandths. */
+export interface OffensiveStyle {
+  /** Share of the full planning bonus an army must have built before it attacks. */
+  planningMilli: number;
+  /** Strength it must bring against what faces it before it attacks. */
+  oddsMilli: number;
+  /** The same when the enemy holds most of the sky over the front (under `skyMilli` of it ours). */
+  oddsUnderEnemySkyMilli: number;
+  skyMilli: number;
+  /** Strength it keeps facing an enemy that is not its main effort, against that enemy's, so it can hold. */
+  holdMilli: number;
+  /** Days it leaves a target alone after an attack on it broke down or a landing went in. */
+  cooldownDays: number;
+  /** Below this share of its recruitable men left to call up, it only defends. */
+  minManpowerMilli: number;
+  /** Formations in one of its armies (at most the rules' cap): smaller armies share out between fronts more finely. */
+  armyUnits: number;
 }
 
 /** The default strategy and each country's own (only what differs from the default). */
@@ -51,18 +74,46 @@ export interface StrategicPlan {
   rival: CountryId;
   /** Day the posture was taken up. */
   since: number;
+  /**
+   * Targets the computer leaves alone for a while after an attack on them broke down or a landing
+   * went in: state ID to the last day of the wait. Absent when there are none; at most `MAX_COOLDOWNS`.
+   */
+  cooldowns?: Record<string, number>;
 }
 
-export type StrategyCommand = { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId };
+/** The most targets a country's computer remembers waiting on. */
+export const MAX_COOLDOWNS = 32;
+
+export type StrategyCommand =
+  | { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId }
+  | { type: 'ai.cooldown'; country: CountryId; target: string; days: number };
 
 export function isStrategyCommand(command: Command): command is StrategyCommand {
-  return command.type === 'ai.plan';
+  return command.type === 'ai.plan' || command.type === 'ai.cooldown';
+}
+
+/** Whether the computer is still waiting before it tries this state again. */
+export function coolingDown(state: GameState, country: CountryId, target: string): boolean {
+  const until = state.strategy?.[country]?.cooldowns?.[target];
+  return until !== undefined && until >= Math.floor(state.hour / HOURS_PER_DAY);
 }
 
 /** The country's strategy: its own file over the default. */
 export function strategyOf(book: StrategyBook, country: CountryId): Strategy {
   const own = book.countries[country];
-  return own ? { ...book.default, ...own } : book.default;
+  return own ? { ...book.default, ...own, offensive: { ...offensiveOf(book.default), ...(own.offensive ?? {}) } } : book.default;
+}
+
+/** Used when a strategy has no `offensive` (a test's hand-made strategy). Matches default.json. */
+export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMilli: 350, oddsUnderEnemySkyMilli: 500, skyMilli: 300, holdMilli: 600, cooldownDays: 30, minManpowerMilli: 100, armyUnits: 24 };
+
+export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => strategy?.offensive ?? STANDARD_OFFENSIVE;
+
+/** True when a country has so few men left to call up that the computer only defends. */
+export function shortOfMen(state: GameState, country: CountryId, strategy: Strategy | undefined): boolean {
+  const own = state.countries[country];
+  if (!own || !strategy || own.recruitable <= 0) return false;
+  return own.manpower * MILLI < own.recruitable * offensiveOf(strategy).minManpowerMilli;
 }
 
 export function planOf(state: GameState, country: CountryId): StrategicPlan | undefined {
@@ -75,6 +126,12 @@ export function postureOf(state: GameState, country: CountryId): Posture {
 }
 
 export function validateStrategyCommand(state: GameState, command: StrategyCommand): { ok: true } | { ok: false; reason: string } {
+  if (!state.countries[command.country]) return { ok: false, reason: 'Unknown country' };
+  if (command.type === 'ai.cooldown') {
+    if (!state.states[command.target]) return { ok: false, reason: 'Unknown state' };
+    if (!Number.isInteger(command.days) || command.days < 1 || command.days > 365) return { ok: false, reason: 'A wait is 1 to 365 days' };
+    return { ok: true };
+  }
   if (!POSTURES.includes(command.posture)) return { ok: false, reason: 'Unknown posture' };
   if (command.rival !== '' && (!state.countries[command.rival] || command.rival === command.country)) return { ok: false, reason: 'Unknown rival' };
   return { ok: true };
@@ -84,7 +141,17 @@ export function applyStrategyCommand(state: GameState, command: StrategyCommand)
   const plans = (state.strategy ??= {});
   const before = plans[command.country];
   const day = Math.floor(state.hour / HOURS_PER_DAY);
-  plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day };
+  if (command.type === 'ai.cooldown') {
+    const plan = (plans[command.country] ??= { posture: 'build', rival: '', since: day });
+    const waits: Record<string, number> = { ...(plan.cooldowns ?? {}), [command.target]: day + command.days };
+    // Waits that are over are forgotten, and only the longest-running are kept past the cap.
+    const kept = Object.keys(waits).filter((id) => waits[id]! >= day).sort((a, b) => waits[b]! - waits[a]! || (a < b ? -1 : 1)).slice(0, MAX_COOLDOWNS);
+    if (kept.length === 0) delete plan.cooldowns;
+    else plan.cooldowns = Object.fromEntries(kept.sort().map((id) => [id, waits[id]!]));
+    return;
+  }
+  const keep = before?.cooldowns ? { cooldowns: before.cooldowns } : {};
+  plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day, ...keep };
   // Plans of countries that are gone are dropped, so the table never outgrows the living countries.
   for (const id of Object.keys(plans)) if (!state.countries[id]) delete plans[id];
 }
@@ -125,7 +192,7 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
     const theirs = enemies.reduce((n, id) => n + (strength[id] ?? 0), 0);
     let rival = enemies[0]!;
     for (const id of enemies) if ((strength[id] ?? 0) > (strength[rival] ?? 0)) rival = id;
-    return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI ? 'defend' : 'war', rival);
+    return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI || shortOfMen(state, country, strategy) ? 'defend' : 'war', rival);
   }
   // Someone holds a war goal on us.
   const threat = ids.find((id) => id !== country && (state.politics[id]?.warGoals ?? []).some((g) => g.target === country));

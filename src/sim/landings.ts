@@ -1,17 +1,19 @@
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, controllerOf, setMarching, takeControl, type LandData, type UnitId } from './land';
-import { withinKm } from './air';
-import type { CountryId, GameState } from './state';
+import { presence, withinKm, wingsByTarget } from './air';
+import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import type { ProvinceId } from './world';
 
 /**
  * Landings from the sea and drops by parachute, kept simple.
  *
  * - A sea landing starts from a port the country holds and goes to an enemy coast. It ties up
- *   convoys as transports while it is prepared, and goes in after `seaPrepDays`. If enemy warships
- *   outgun the country's own in the sea zone off the target, it is beaten back with losses.
+ *   convoys as transports while it is prepared, and goes in after `seaPrepDays` (a month). It
+ *   needs naval superiority off the target when it goes in: if enemy warships are there, the
+ *   country's own must be `navalSuperiorityMilli` of theirs or the landing is beaten back with losses.
  * - A parachute drop needs paratroopers standing in a state with an airfield, and a target within
- *   `dropRangeKm`. It goes in after `airPrepDays`.
+ *   `dropRangeKm`. It goes in after `airPrepDays`, and needs `airSuperiorityMilli` of the air attack
+ *   over the target when it is ordered and again when it jumps.
  * - Either way the target must be empty of enemy formations when the troops arrive, or the attempt
  *   is called off. Troops land disorganised, the more so against coastal forts.
  */
@@ -26,9 +28,17 @@ export interface LandingRules {
   paratroopers: string[];
   /** Organisation the troops arrive with, and less per coastal fort level of the target state for a sea landing, in thousandths. */
   arriveOrgMilli: number;
+  /** Organisation paratroopers arrive with, in thousandths. Absent: the same as `arriveOrgMilli`. */
+  dropArriveOrgMilli?: number;
   orgLossPerFortMilli: number;
   /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
   repulsedStrengthLossMilli: number;
+  /** Naval superiority a sea landing needs off the target: own ship power as a share of the enemy's there, in thousandths. Absent: equal power will do. */
+  navalSuperiorityMilli?: number;
+  /** Air superiority a parachute drop needs over the target: own share of the air attack there, in thousandths. Absent: none needed. */
+  airSuperiorityMilli?: number;
+  /** Strength lost when a drop is called off for want of air superiority, in thousandths. */
+  airRepulsedStrengthLossMilli?: number;
   /** How the computer lands from the sea. Without it, it never does. */
   ai?: {
     /** Landings it prepares at once. */
@@ -59,6 +69,25 @@ export function convoysInLandings(state: GameState, land: LandData, country: Cou
   return (state.landings ?? []).filter((l) => l.by === 'sea' && state.units[l.unit]?.owner === country).length * per;
 }
 
+/** Whether `country` holds naval superiority in a sea zone: no enemy ships there, or its own power at least the rules' share of theirs. */
+export function hasNavalSuperiority(state: GameState, land: LandData, country: CountryId, sea: number): boolean {
+  const enemy = seaPower(state, land, sea, (o) => atWar(state, country, o));
+  if (enemy === 0) return true;
+  const own = seaPower(state, land, sea, (o) => o === country);
+  return own * MILLI >= enemy * (land.rules.landings?.navalSuperiorityMilli ?? MILLI);
+}
+
+/** The share of the air attack over a state that `country` holds, in thousandths: MILLI when no enemy aircraft are flying there. */
+export function airShareOver(state: GameState, land: LandData, country: CountryId, target: StateId): number {
+  if (!land.air) return MILLI;
+  const wings = wingsByTarget(state).get(target) ?? [];
+  const enemies = [...new Set(wings.map((w) => w.owner))].filter((o) => atWar(state, country, o));
+  const theirs = presence(land.air, wings, enemies, state).airAttack;
+  if (theirs === 0) return MILLI;
+  const mine = presence(land.air, wings, [country], state).airAttack;
+  return Math.floor((mine * MILLI) / (mine + theirs));
+}
+
 /** Why a landing cannot be ordered, or null if it can. */
 export function checkLanding(state: GameState, land: LandData | undefined, country: CountryId, unitId: UnitId, target: ProvinceId, by: 'sea' | 'air'): string | null {
   const rules = land?.rules.landings;
@@ -78,6 +107,9 @@ export function checkLanding(state: GameState, land: LandData | undefined, count
     const from = land.state[unit.province]!;
     if (!state.airfields[from] || state.states[from]?.owner !== country) return 'Paratroopers jump from a state with an airfield you own';
     if (!withinKm(land, from, land.state[target]!, rules.dropRangeKm)) return `The target is more than ${rules.dropRangeKm} km away`;
+    const need = rules.airSuperiorityMilli ?? 0;
+    const share = airShareOver(state, land, country, land.state[target]!);
+    if (share < need) return `Paratroopers need ${Math.floor(need / 10)}% of the air attack over the target; you hold ${Math.floor(share / 10)}%`;
   }
   return null;
 }
@@ -125,22 +157,28 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     // Peace was made, or the target is already ours: nothing to do.
     if (!holder || !atWar(state, unit.owner, holder)) continue;
     if (landing.by === 'sea') {
-      const sea = land.seaOf[landing.target]!;
-      const enemy = seaPower(state, land, sea, (o) => atWar(state, unit.owner, o));
-      const own = seaPower(state, land, sea, (o) => o === unit.owner);
-      if (enemy > own) {
+      if (!hasNavalSuperiority(state, land, unit.owner, land.seaOf[landing.target]!)) {
         unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.repulsedStrengthLossMilli);
         unit.organisationMilli = 0;
         unit.lastCombatHour = state.hour;
         continue;
       }
     }
+    if (landing.by === 'air' && airShareOver(state, land, unit.owner, land.state[landing.target]!) < (rules.airSuperiorityMilli ?? 0)) {
+      // The sky was lost while the paratroopers waited: the jump is called off after a rough time in the air.
+      unit.strengthMilli = Math.max(1, unit.strengthMilli - (rules.airRepulsedStrengthLossMilli ?? 0));
+      unit.lastCombatHour = state.hour;
+      continue;
+    }
     const defended = Object.values(state.units).some((u) => u.province === landing.target && atWar(state, unit.owner, u.owner));
     if (defended) continue;
     const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.coastalForts ?? 0 : 0;
     // Taken before the move, so the ground counts as the enemy's when the troops arrive.
     unit.province = landing.target;
-    unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, rules.arriveOrgMilli - forts * rules.orgLossPerFortMilli));
+    delete unit.dugInMilli;
+    // Paratroopers come down in better order than men landing through the surf and the forts.
+    const arriving = landing.by === 'air' ? rules.dropArriveOrgMilli ?? rules.arriveOrgMilli : rules.arriveOrgMilli;
+    unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, arriving - forts * rules.orgLossPerFortMilli));
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.
     takeControl(state, land, unit);

@@ -8,6 +8,7 @@ import type { ConstructionProject, EquipmentId, ProductionLine, ResourceId } fro
 import type { EventsState } from './events';
 import type { StrategicPlan } from './strategy';
 import type { TradeDeal } from './trade';
+import type { LendLeaseShipment } from './shipping';
 import type { Landing } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
@@ -20,7 +21,7 @@ import { emptyResearch, type CountryResearch } from './research';
 import type { Conference, Occupation, Outcome, PeaceRecord } from './peace';
 import { hourOfYear } from './calendar';
 
-export const STATE_VERSION = 20;
+export const STATE_VERSION = 21;
 
 /** The year a new game names its winner, unless the players choose another. Play can go on after it. */
 export const DEFAULT_END_YEAR = 2100;
@@ -53,6 +54,8 @@ export interface CountryState {
   convoys: number;
   /** Raw materials bought from other countries, paid for in Workshops. Absent when none. */
   trades?: TradeDeal[];
+  /** Lend-lease streams this country is sending. Absent when none. */
+  lendLease?: LendLeaseShipment[];
   /** Ships ordered from the country's shipyards, front first. Absent when none. */
   shipQueue?: { kind: string; progressMilli: number }[];
   /** Arsenal output while raw materials run short, in thousandths. Absent means full output. */
@@ -117,6 +120,8 @@ export interface RegionState {
   refineries?: number;
   /** Share of the state's Workshops and Arsenals put out of work by bombing, in thousandths. Absent means none. Repaired a little every day. */
   bombedMilli?: number;
+  /** Resistance left over after the people rose and freed part of the state: an occupier who retakes it starts here. Absent means none. */
+  unrestMilli?: number;
   /** Raw materials the state yields, in thousand tonnes a year. */
   resources: Record<ResourceId, number>;
   /** The country whose home ground this was in 1936. It can be liberated back to it. */
@@ -288,4 +293,10 @@ export function createInitialState(options: NewGameOptions): GameState {
 /** IDs of a record in stable, sorted order. Use this for every loop over game objects. */
 export function sortedIds<T>(record: Record<string, T>): string[] {
   return Object.keys(record).sort();
+}
+
+/** Whether a state is held in full by an enemy of its owner (and not merely unsettled land its owner took at a peace). */
+export function enemyHeld(state: GameState, id: StateId): boolean {
+  const occ = state.occupation[id];
+  return occ !== undefined && !occ.annexed;
 }
