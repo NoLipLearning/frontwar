@@ -212,6 +212,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
               <tr title={t('production.idleWhy')}><td>{t('production.idle')}</td><td className="num" data-testid="idle-arsenals">{production.idle}</td></tr>
             </tbody>
           </table>
+          {production.bonusMilli !== 0 && <p className="hint" title={t('production.bonusWhy')}>{t('production.bonus', { percent: `${production.bonusMilli > 0 ? '+' : ''}${production.bonusMilli / 10}` })}</p>}
           <h2>{t('production.lines')}</h2>
           {production.lines.length === 0 && <p className="hint">{t('production.none')}</p>}
           <ol className="queue">
@@ -268,6 +269,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
           ))}
         </tbody>
       </table>
+      {ledger.peaceSlowMilli < 0 && <p className="hint" title={t('economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
       <h2>{t('economy.queue')}</h2>
       {ledger.projects.length === 0 && <p className="hint">{t('economy.queueEmpty')}</p>}
       <ol className="queue">

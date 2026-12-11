@@ -25,7 +25,7 @@ import {
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
-import { underTreaty, wouldSignTreaty } from './treaties';
+import { treatyBreakWait, underTreaty, wouldSignTreaty } from './treaties';
 
 /**
  * The computer's politics and diplomacy. Like the army AI it only produces commands, the same
@@ -293,6 +293,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       const ratio = amb.minRatioMilli ?? ai.strengthRatioMilli;
       // A treaty in the way is broken in public first; war follows at the next look.
       if (ours * 1000 >= theirs * ratio && underTreaty(state, country, target) && rules.treaty) {
+        if (treatyBreakWait(state, rules.treaty, country, target) > 0) continue;
         out.push({ type: 'treaty.break', country, target });
         break;
       }
