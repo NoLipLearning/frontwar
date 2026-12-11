@@ -60,6 +60,8 @@ export function HighCommand({ state, land, player, army, issue, flash, onPlanLan
 }
 
 interface Props {
+  /** The screen's title and close button, drawn by the app. */
+  head?: React.ReactNode;
   state: GameState;
   land: LandData;
   rules: EconomyRules;
@@ -102,7 +104,7 @@ function Shipping({ state, land, player, name, run }: { state: GameState; land: 
 }
 
 /** One place for what a war leader watches: alerts, the high command, occupied land, volunteers, access, battles, achievements. */
-export function WarRoomPanel({ state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
+export function WarRoomPanel({ head, state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
   const [target, setTarget] = useState('');
   const me = state.countries[player]!;
   const name = (id: string) => state.countries[id]?.name ?? id;
@@ -146,7 +148,7 @@ export function WarRoomPanel({ state, land, rules, player, army, alerts, battles
   const date = (hour: number) => formatDate(dateFromHour(hour)).split(', ')[1];
   return (
     <section className="panel war-room" data-testid="war-room">
-      <h2>{wt('war.title')}</h2>
+      {head ?? <h2>{wt('war.title')}</h2>}
       <h3>{wt('alerts.title')}</h3>
       {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
       <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />

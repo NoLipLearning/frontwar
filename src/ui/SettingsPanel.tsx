@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { wt } from './lang/war.en';
 import { LANGUAGES } from './lang/language';
 import { MODS_IN_USE } from '../game/setup';
-import { DEFAULT_KEYS, KEY_ACTIONS, TEXT_SIZES, keyLabel, settings, useSettings, type KeyAction } from './settings';
+import { DEFAULT_KEYS, KEY_ACTIONS, SKINS, TEXT_SIZES, keyLabel, settings, useSettings, type KeyAction } from './settings';
 
 /** Keys, autosave and pausing on events. Kept in this browser, not in the save. */
 export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods: () => void }) {
@@ -63,6 +63,12 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
         <label className="tick" title={wt('settings.calmWhy')}>
           <input type="checkbox" checked={s.calm} data-testid="calm" onChange={(e) => settings.update({ calm: e.target.checked })} />
           <span>{wt('settings.calm')}</span>
+        </label>
+        <label className="tick">
+          <span>{wt('settings.skin')}</span>
+          <select value={s.skin} title={wt('settings.skinWhy')} data-testid="skin" onChange={(e) => settings.update({ skin: e.target.value })}>
+            {SKINS.map((id) => <option key={id} value={id}>{wt(`settings.skin.${id}`)}</option>)}
+          </select>
         </label>
         <label className="tick">
           <span>{wt('settings.language')}</span>

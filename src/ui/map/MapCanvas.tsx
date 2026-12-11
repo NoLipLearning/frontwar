@@ -9,6 +9,8 @@ interface Props {
   /** A province number, or a sea zone as a negative number, or 0. */
   onSelect: (province: number) => void;
   onLoaded: (world: LoadedWorld) => void;
+  /** Filled with the map's zoom (a factor above 1 zooms in), for the app's zoom buttons. */
+  zoom?: { current: ((factor: number) => void) | null };
   /** Workshops per state, in world order, for the industry map mode. */
   industry: number[];
   /** A colour per state, in world order, for the people map mode. */
@@ -96,7 +98,7 @@ const MAX_ZOOM = 6;
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ zoom, focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -707,6 +709,7 @@ export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry,
         api.current.setSelected(selected);
         frame = requestAnimationFrame(loop);
         setStatus('ready');
+        if (zoom) zoom.current = (f) => api.current?.zoomBy(f);
         onLoaded(data);
 
         cleanup = () => {
@@ -756,14 +759,12 @@ export function MapCanvas({ focus, mode, selected, onSelect, onLoaded, industry,
 
   return (
     <div className="map">
+      <span className="map-corner tl" aria-hidden="true" />
+      <span className="map-corner tr" aria-hidden="true" />
+      <span className="map-corner bl" aria-hidden="true" />
+      <span className="map-corner br" aria-hidden="true" />
       <canvas ref={glCanvas} className="map-canvas" data-testid="map" />
       <canvas ref={labelCanvas} className="map-labels" />
-      {status === 'ready' && (
-        <div className="map-zoom">
-          <button onClick={() => api.current?.zoomBy(1.5)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>+</button>
-          <button onClick={() => api.current?.zoomBy(1 / 1.5)} aria-label={t('map.zoomOut')} title={t('map.zoomOut')}>−</button>
-        </div>
-      )}
       {status === 'loading' && <div className="map-status">{t('map.loading')}</div>}
       {status !== 'loading' && status !== 'ready' && (
         <div className="map-status error" role="alert">{t('map.failed', { reason: status })}</div>

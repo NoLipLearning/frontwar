@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TERRAINS } from '../src/sim';
 import { ICONS, PICTURES } from '../src/ui/Art';
 import { eventPicture } from '../src/ui/eventPictures';
+import { SKIN_FRAMES } from '../src/ui/settings';
 
 const art = (path: string) => `public/art/${path}`;
 
@@ -26,5 +27,15 @@ describe('art', () => {
   it('says where every picture came from', () => {
     const sources = readFileSync(art('SOURCES.txt'), 'utf8');
     for (const kind of ['title', 'events', 'equipment', 'icons', 'textures']) expect(sources).toMatch(new RegExp(`^${kind}\\s`, 'm'));
+  });
+
+  it('has every interface skin picture listed in tools/art/ui-spec.json in the claude pack', () => {
+    const spec = JSON.parse(readFileSync('tools/art/ui-spec.json', 'utf8')) as { frames: { file: string }[]; icons: { list: [string, string][] } };
+    expect(spec.frames.length).toBeGreaterThan(0);
+    expect(spec.icons.list.length).toBeGreaterThan(0);
+    for (const f of spec.frames) expect(existsSync(art(`ui/claude/${f.file}.png`)), f.file).toBe(true);
+    for (const [name] of spec.icons.list) expect(existsSync(art(`ui/claude/${name}.png`)), name).toBe(true);
+    // The frame names the interface sets as style variables are exactly the spec's frames.
+    expect([...SKIN_FRAMES].sort()).toEqual(spec.frames.map((f) => f.file).sort());
   });
 });

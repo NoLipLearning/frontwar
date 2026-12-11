@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { MILLI, civilianNeedsFor, equipmentLedger, bestSeller, dealWorkshops, shipyardCount, yardEfficiency, economyLedger, productionLedger, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
@@ -12,13 +12,15 @@ import { FormationsPanel } from './FormationsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
 
+export type EconomyTab = 'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace';
+
 interface Props {
   state: GameState;
   player: string;
-  onPlayer: (id: string) => void;
-  /** Watch mode: the computer plays the person's country too. Left out in multiplayer. */
-  watching?: boolean;
-  onWatch?: (on: boolean) => void;
+  /** Which screen to show; the app's row of screen buttons picks it. */
+  tab: EconomyTab;
+  /** The screen's title, close button and any tabs, drawn by the app. */
+  head: ReactNode;
   stateName: (id: string) => string;
   issue: (command: Command) => CommandResult;
   land: LandData | undefined;
@@ -36,8 +38,6 @@ interface Props {
   airfieldNames: Record<string, string[]>;
   /** The country whose land is picked on the map, or ''. */
   mapCountry: string;
-  /** Changes whenever the War & peace tab should be brought to the front. */
-  showPeace?: number;
   /** The country owning the province picked on the map, for diplomacy. */
   diplomacyTarget: string;
   /** The Armies tab, built by the app, which holds what it needs. */
@@ -52,9 +52,7 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximu
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, showPeace = 0, diplomacyTarget, armies, selectedProvince, placeName, watching = false, onWatch }: Props) {
-  const [tab, setTab] = useState<'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace'>('construction');
-  useEffect(() => { if (showPeace > 0) setTab('peace'); }, [showPeace]);
+export function EconomyPanel({ state, player, tab, head, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, diplomacyTarget, armies, selectedProvince, placeName }: Props) {
   const ledger = economyLedger(state, RULES, player);
   const production = productionLedger(state, RULES, player);
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
@@ -68,30 +66,7 @@ export function EconomyPanel({ state, player, onPlayer, stateName, issue, land, 
   ];
   return (
     <section className="panel economy" data-testid="economy-panel">
-      <h1>{t('economy.title')}</h1>
-      <label className="play-as">
-        {t('economy.playAs')}
-        <select value={player} onChange={(e) => onPlayer(e.target.value)} data-testid="player">
-          {sortedIds(state.countries)
-            .sort((x, y) => state.countries[x]!.name.localeCompare(state.countries[y]!.name, 'en') || (x < y ? -1 : 1))
-            .map((id) => (
-              <option key={id} value={id}>{state.countries[id]!.name}</option>
-            ))}
-        </select>
-      </label>
-      {onWatch && (
-        <label className="play-as" title={t('economy.watchWhy')}>
-          {t('economy.watch')}
-          <input type="checkbox" checked={watching} onChange={(e) => onWatch(e.target.checked)} data-testid="watch" />
-        </label>
-      )}
-      <div className="tabs" role="tablist">
-        {(['politics', 'diplomacy', 'construction', 'production', 'equipment', 'resources', 'army', 'armies', 'navy', 'air', 'intel', 'peace'] as const).map((id) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
-            {t(`tab.${id}`)}
-          </button>
-        ))}
-      </div>
+      {head}
       {tab === 'intel' && <IntelPanel state={state} player={player} issue={issue} land={land} mapCountry={mapCountry} />}
       {tab === 'peace' && <PeacePanel state={state} player={player} issue={issue} land={land} stateName={stateName} />}
       {tab === 'politics' && <PoliticsPanel state={state} player={player} issue={issue} />}

@@ -8,6 +8,8 @@ const NAME_KEY = 'frontwar.playerName';
 const SERVER_KEY = 'frontwar.server';
 
 interface Props {
+  /** The screen's title and close button, drawn by the app. */
+  head?: React.ReactNode;
   net: NetClient | null;
   /** The game on this screen: the one a host starts from, or the running multiplayer game. */
   state: GameState;
@@ -17,7 +19,7 @@ interface Props {
 }
 
 /** Hosting, joining, the lobby with its country choice, and the players and chat during a game. */
-export function MultiplayerPanel({ net, state, connect, disconnect, startGame }: Props) {
+export function MultiplayerPanel({ head, net, state, connect, disconnect, startGame }: Props) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState('');
   const [server, setServer] = useState(() => localStorage.getItem(SERVER_KEY) ?? defaultServerUrl());
@@ -33,7 +35,7 @@ export function MultiplayerPanel({ net, state, connect, disconnect, startGame }:
   if (!net) {
     return (
       <section className="panel mp" data-testid="multiplayer">
-        <h2>{t('mp.title')}</h2>
+        {head ?? <h2>{t('mp.title')}</h2>}
         <p className="muted">{t('mp.intro')}</p>
         <label>
           {t('mp.name')} <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} data-testid="mp-name" />
@@ -69,7 +71,7 @@ export function MultiplayerPanel({ net, state, connect, disconnect, startGame }:
 
   return (
     <section className="panel mp" data-testid="multiplayer">
-      <h2>{t('mp.title')}</h2>
+      {head ?? <h2>{t('mp.title')}</h2>}
       {net.status === 'connecting' && <p>{t('mp.connecting')}</p>}
       {net.status === 'closed' && <p className="warn">{net.error || t('mp.closed')}</p>}
       {net.status === 'reconnecting' && <p className="warn" role="status" data-testid="mp-reconnecting">{t('mp.reconnecting')}</p>}

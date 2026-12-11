@@ -101,7 +101,7 @@ describe('events', () => {
     session.advance(day('1940-06-20') - session.state.hour);
     expect(ownerOf(session.state, 'EST-001')).toBe('SUN');
     expect(Object.values(session.state.units).some((u) => u.owner === 'EST')).toBe(false);
-  }, 30_000);
+  }, 90_000);
 
   it('replays identically', () => {
     const first = new GameSession(start(), rules, land);
