@@ -11,6 +11,7 @@ import {
   newFleet,
   planFleetOrders,
   planGuardOrders,
+  planRearOrders,
   planOperations,
   planningMaxMilli,
   shortOfMen,
@@ -153,5 +154,24 @@ describe('the computer guards its capital', () => {
     const move = orders.find((c) => c.type === 'unit.move') as { path: number[] } | undefined;
     expect(move).toBeDefined();
     expect(move!.path[move!.path.length - 1]).toBe(berlin);
+  });
+});
+
+describe('the computer clears raiders behind its lines', () => {
+  it('sends the nearest idle formations at a stray enemy division deep in its land, but leaves a big invasion to its armies', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'diplomacy.declareWar', country: 'LUX', target: 'DEU' });
+    const deep = land.neighbours[berlin]!.find((n) => state.states[land.state[n]!]!.owner === 'DEU')!;
+    const german = Object.values(state.units).find((u) => u.owner === 'DEU')!;
+    state.units['RAID'] = { ...german, id: 'RAID', owner: 'LUX', province: deep, path: [] };
+    state.control[deep] = 'LUX';
+    const orders = planRearOrders(state, land, 'DEU');
+    expect(orders.length).toBe(2);
+    for (const o of orders) expect(o).toMatchObject({ type: 'unit.move', country: 'DEU' });
+    for (const o of orders) expect((o as { path: number[] }).path.at(-1)).toBe(deep);
+    // Four raiders together are an invasion: that is for the armies.
+    for (let i = 0; i < 3; i++) state.units[`RAID${i}`] = { ...german, id: `RAID${i}`, owner: 'LUX', province: deep, path: [] };
+    expect(planRearOrders(state, land, 'DEU')).toEqual([]);
   });
 });

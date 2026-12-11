@@ -211,6 +211,96 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   return commands;
 }
 
+/** Enemy-held places on its own ground the computer clears at once, and how far it looks for formations to send. */
+const REAR_TARGETS = 8;
+const REAR_SEARCH_DEPTH = 12;
+/** A patch of enemy ground inside its own states with no more enemy formations than this is cleared by the rear. */
+const REAR_MAX_RAIDERS = 3;
+
+/**
+ * Daily at war: enemies behind the lines. Ground in the country's own states that a few enemy
+ * formations raid or hold (a stray division, ground left empty) gets the nearest formations standing
+ * idle on home ground: two for each enemy formation there, one for empty ground. The army they
+ * belong to takes them back once they are done.
+ */
+export function planRearOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
+  const round = roundFor(state, land, given);
+  const foes = enemiesOf(round, country);
+  if (foes.size === 0) return [];
+  const held = round.held;
+  const foesAt = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).filter((id) => foes.has(state.units[id]?.owner ?? '')).length;
+  // Enemy ground or enemy formations inside its own states, in patches of touching provinces. A
+  // patch with only a few enemy formations in it is a raid (or ground left empty) to clear; a larger
+  // one is an invasion, which the armies' fronts deal with.
+  const isTarget = (p: ProvinceId) => foes.has(held[p]!) || foesAt(p) > 0;
+  const statesOwned: string[] = [];
+  for (const id of sortedIds(state.states)) if (state.states[id]!.owner === country) statesOwned.push(id);
+  const home = new Set(statesOwned);
+  const seenPatch = new Set<ProvinceId>();
+  const targets: ProvinceId[] = [];
+  for (const id of statesOwned) {
+    for (const start of land.provincesOfState[id] ?? []) {
+      if (seenPatch.has(start) || !isTarget(start)) continue;
+      const patch: ProvinceId[] = [start];
+      seenPatch.add(start);
+      let raiders = 0;
+      for (let i = 0; i < patch.length; i++) {
+        raiders += foesAt(patch[i]!);
+        for (const n of land.neighbours[patch[i]!]!) {
+          if (seenPatch.has(n) || !home.has(land.state[n]!) || !isTarget(n)) continue;
+          seenPatch.add(n);
+          patch.push(n);
+        }
+      }
+      if (raiders <= REAR_MAX_RAIDERS) targets.push(...patch);
+    }
+  }
+  if (targets.length === 0) return [];
+  targets.sort((a, b) => a - b);
+  const mine = ownUnits(state, round, country);
+  const going = new Map<ProvinceId, number>();
+  for (const u of mine) {
+    const goal = u.path[u.path.length - 1];
+    if (goal !== undefined) going.set(goal, (going.get(goal) ?? 0) + 1);
+  }
+  const busy = new Set<UnitId>(portGuards(state, land, country, ownArmyOf(state, country), round).values());
+  for (const l of state.landings ?? []) busy.add(l.unit);
+  const idleAt = new Map<ProvinceId, UnitState[]>();
+  for (const u of mine) {
+    if (u.path.length > 0 || busy.has(u.id) || u.organisationMilli < READY_ORGANISATION_MILLI) continue;
+    const list = idleAt.get(u.province);
+    if (list) list.push(u); else idleAt.set(u.province, [u]);
+  }
+  const commands: Command[] = [];
+  for (const target of targets.slice(0, REAR_TARGETS)) {
+    let wanted = Math.max(1, 2 * foesAt(target)) - (going.get(target) ?? 0);
+    if (wanted <= 0) continue;
+    // Nearest first, over home ground, a ring at a time.
+    const seen = new Set<ProvinceId>([target]);
+    let ring = [target];
+    for (let depth = 0; depth <= REAR_SEARCH_DEPTH && wanted > 0 && ring.length > 0; depth++) {
+      const next: ProvinceId[] = [];
+      for (const at of ring) {
+        for (const u of idleAt.get(at) ?? []) {
+          if (wanted <= 0 || busy.has(u.id)) continue;
+          const path = u.province === target ? [] : findPath(state, land, country, u.formation, u.province, target);
+          if (!path || path.length === 0 || path.length > land.rules.maxPathLength) continue;
+          commands.push({ type: 'unit.move', country, unit: u.id, path });
+          busy.add(u.id);
+          wanted--;
+        }
+        for (const n of land.neighbours[at]!) {
+          if (seen.has(n) || held[n] !== country) continue;
+          seen.add(n);
+          next.push(n);
+        }
+      }
+      ring = next;
+    }
+  }
+  return commands;
+}
+
 /**
  * Keeps a country's lines in step with what its standard division is made of (`needs`: pieces of
  * each kind in one division). New Arsenals go to the kind it has the fewest divisions' worth of;
