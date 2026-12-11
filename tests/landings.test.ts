@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   GameSession,
+  newWing,
+  hasNavalSuperiority,
+  airShareOver,
   buildLandData,
   controllerOf,
   createInitialState,
@@ -24,6 +27,7 @@ const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
 const land = buildLandData(world, read('data/rules/land.json') as LandRules, read('data/rules/terrain.json') as TerrainRules, read('data/rules/navy.json') as NavyRules, read('data/rules/air.json') as AirRules);
+const PREP = land.rules.landings!.seaPrepDays;
 const ownerOf = (province: number) => scenario.states.find((x: { id: string }) => x.id === land.state[province]).owner as string;
 
 /** A British port and a French coast province in the same or a neighbouring sea zone, with France unfortified there. */
@@ -63,7 +67,7 @@ describe('landings', () => {
     expect(state.landings).toHaveLength(1);
     // Moving is refused while the landing is being prepared.
     expect(session.issue({ type: 'unit.move', country: 'GBR', unit: unit.id, path: [land.neighbours[from]![0]!] }).ok).toBe(false);
-    session.advance(24 * 6);
+    session.advance(24 * (PREP - 1));
     expect(unit.province).toBe(from);
     session.advance(24 + 1);
     expect(unit.province).toBe(target);
@@ -79,10 +83,57 @@ describe('landings', () => {
     state.fleets['F-test'] = { ...newFleet('F-test', 'FRA', french, { battleship: 4 }), sea: land.seaOf[target]! };
     session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'sea' });
     const before = unit.strengthMilli;
-    session.advance(24 * 7 + 1);
+    session.advance(24 * PREP + 1);
     expect(unit.province).toBe(from);
     expect(unit.strengthMilli).toBeLessThan(before);
     expect(controllerOf(state, land, target)).toBe('FRA');
+  });
+
+  it('takes a month to prepare', () => {
+    expect(land.rules.landings!.seaPrepDays).toBe(30);
+  });
+
+  it('needs naval superiority off the coast: equal fleets are not enough, one and a half times are', () => {
+    const { from, target } = crossing();
+    const sea = land.seaOf[target]!;
+    const french = (n: number) => {
+      const { state, session, unit } = setup('infantry', from);
+      const base = Object.keys(state.navalBases).map(Number).find((b) => ownerOf(b) === 'FRA')!;
+      const british = Object.keys(state.navalBases).map(Number).find((b) => ownerOf(b) === 'GBR')!;
+      state.fleets['F-fra'] = { ...newFleet('F-fra', 'FRA', base, { battleship: 4 }), sea };
+      state.fleets['F-gbr'] = { ...newFleet('F-gbr', 'GBR', british, { battleship: n }), sea };
+      expect(session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'sea' })).toEqual({ ok: true });
+      return { state, unit };
+    };
+    const equal = french(4);
+    expect(hasNavalSuperiority(equal.state, land, 'GBR', sea)).toBe(false);
+    const short = french(5);
+    expect(hasNavalSuperiority(short.state, land, 'GBR', sea)).toBe(false);
+    const enough = french(6);
+    expect(hasNavalSuperiority(enough.state, land, 'GBR', sea)).toBe(true);
+    // The enemy has none there at all: nothing to hold.
+    delete enough.state.fleets['F-fra'];
+    expect(hasNavalSuperiority(enough.state, land, 'GBR', sea)).toBe(true);
+  });
+
+  it('is beaten back at equal strength, and goes in at one and a half times', () => {
+    const { from, target } = crossing();
+    const run = (n: number) => {
+      const { state, session, unit } = setup('infantry', from);
+      const base = Object.keys(state.navalBases).map(Number).find((b) => ownerOf(b) === 'FRA')!;
+      const british = Object.keys(state.navalBases).map(Number).find((b) => ownerOf(b) === 'GBR')!;
+      const sea = land.seaOf[target]!;
+      session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'sea' });
+      session.advance(24 * PREP);
+      // The fleets sail into the zone on the last day, before the landing goes in.
+      state.fleets['F-fra'] = { ...newFleet('F-fra', 'FRA', base, { battleship: 4 }), sea };
+      state.fleets['F-gbr'] = { ...newFleet('F-gbr', 'GBR', british, { battleship: n }), sea };
+      session.advance(1);
+      return unit;
+    };
+    expect(run(4).province).toBe(from);
+    expect(run(5).province).toBe(from);
+    expect(run(6).province).not.toBe(from);
   });
 
   it('drops paratroopers from an airfield within range, and only paratroopers', () => {
@@ -101,13 +152,40 @@ describe('landings', () => {
     expect(other.session.issue({ type: 'unit.land', country: 'GBR', unit: other.unit.id, target, by: 'air' }).ok).toBe(false);
   });
 
+  it('needs half the air attack over the target, when ordered and again when they jump', () => {
+    const { from, target } = crossing();
+    const { state, session, unit } = setup('paratroopers', from);
+    const here = land.state[from]!, there = land.state[target]!;
+    state.airfields[here] = 1;
+    state.airfields[there] = 1;
+    const wing = (id: string, owner: string, base: string, planes: number, mission: 'superiority' | 'rest' = 'superiority') => {
+      state.wings[id] = { ...newWing(id, owner, 'fighter', planes, base), mission, target: mission === 'rest' ? '' : there };
+    };
+    // 100 French fighters hold the sky over the target: the jump is refused.
+    wing('W-fra', 'FRA', there, 100);
+    expect(airShareOver(state, land, 'GBR', there)).toBe(0);
+    const refused = session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'air' });
+    expect(refused.ok).toBe(false);
+    // 100 British fighters over it make it even: half the air is enough.
+    wing('W-gbr', 'GBR', here, 100);
+    expect(airShareOver(state, land, 'GBR', there)).toBe(500);
+    expect(session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'air' })).toEqual({ ok: true });
+    // The French get reinforcements while the paratroopers wait: the jump is called off and hurts them.
+    state.wings['W-fra']!.planes = 400;
+    const before = unit.strengthMilli;
+    session.advance(24 * 3 + 1);
+    expect(unit.province).toBe(from);
+    expect(unit.strengthMilli).toBeLessThan(before);
+    expect(state.landings).toBeUndefined();
+  });
+
   it('cancels and frees the transports', () => {
     const { from, target } = crossing();
     const { state, session, unit } = setup('infantry', from);
     session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'sea' });
     expect(session.issue({ type: 'unit.cancelLanding', country: 'GBR', unit: unit.id })).toEqual({ ok: true });
     expect(state.landings).toBeUndefined();
-    session.advance(24 * 8);
+    session.advance(24 * (PREP + 1));
     expect(unit.province).toBe(from);
   });
 });
@@ -118,7 +196,7 @@ describe('coastal forts', () => {
     const { state, session, unit } = setup('infantry', from);
     state.states[land.state[target]!]!.coastalForts = 3;
     session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'sea' });
-    session.advance(24 * 7 + 1);
+    session.advance(24 * PREP + 1);
     expect(unit.province).toBe(target);
     const rules = land.rules.landings!;
     expect(unit.organisationMilli).toBeLessThanOrEqual(rules.arriveOrgMilli - 3 * rules.orgLossPerFortMilli);

@@ -29,8 +29,14 @@ export interface AirRules {
   /** Part of its full size a wing gets back each day from stockpiled aircraft, in thousandths. */
   reinforceDailyMilli: number;
   planes: Record<PlaneId, PlaneRule>;
+  /** Days a newly formed wing takes to deploy before it can fly a mission. Absent: it is ready at once. */
+  deployDays?: number;
   combat: {
     planesLostPer1000Attack: number;
+    /** Men a country loses for every aircraft it loses, from its manpower: the pilot and crew. Absent: none. */
+    manpowerPerPlaneLost?: number;
+    /** Aircraft a state's anti-air shoots down each day for each level, from every enemy wing flying over it in support of land battles or for air superiority. Absent: none. */
+    antiAirPlanesPerLevel?: number;
     /** Air attack each level of radar adds to the state owner's aircraft over the state, in thousandths. */
     radarAttackPerLevelMilli?: number;
     supportMilliPer1000Points: number;
@@ -108,6 +114,8 @@ export interface WingState {
   mission: Mission;
   /** The state it flies over, or '' when resting. */
   target: StateId;
+  /** The hour a newly formed wing finishes deploying; until then it can only rest. Absent once it has. */
+  readyHour?: number;
 }
 
 export interface StartingWing {
@@ -147,6 +155,11 @@ export function withinKm(land: LandData, a: StateId, b: StateId, km: number): bo
   const mid = Math.min(90, Math.floor(Math.abs(latA + latB) / 200));
   const east = Math.floor((Math.floor((gap * KM_MILLI_PER_CENTIDEGREE) / MILLI) * COS_MILLI[mid]!) / MILLI);
   return north * north + east * east <= km * km;
+}
+
+/** Whole days until a wing finishes deploying, or 0 when it is ready. */
+export function deployDaysLeft(state: GameState, wing: WingState): number {
+  return wing.readyHour === undefined || wing.readyHour <= state.hour ? 0 : Math.ceil((wing.readyHour - state.hour) / 24);
 }
 
 export function wingCount(state: GameState, country: CountryId): number {
@@ -322,6 +335,25 @@ function fallbackBase(state: GameState, country: CountryId): StateId {
 }
 
 /**
+ * Anti-air guns shoot at the wings of countries at war with whoever holds the state, when those wings
+ * fly over it in support of the ground war or for air superiority: each level of anti-air downs
+ * `antiAirPlanesPerLevel` aircraft a day from every such wing. Raids on industry are not touched here.
+ */
+function dailyAntiAir(state: GameState, rules: AirRules, byTarget: Map<StateId, WingState[]>, lose: (wing: WingState, n: number) => number): void {
+  const per = rules.combat.antiAirPlanesPerLevel ?? 0;
+  if (per <= 0) return;
+  for (const target of [...byTarget.keys()].sort()) {
+    const region = state.states[target];
+    const level = region?.antiAir ?? 0;
+    if (!region || level <= 0) continue;
+    const holder = state.occupation[target]?.occupier ?? region.owner;
+    for (const wing of byTarget.get(target)!) {
+      if ((wing.mission === 'superiority' || wing.mission === 'support') && wing.planes > 0 && atWarWith(state, holder, wing.owner)) lose(wing, level * per);
+    }
+  }
+}
+
+/**
  * The daily round in the air.
  * - Wings whose airfield has fallen fly to another of their country's fields, or are lost with none left.
  * - Wings of countries at war over the same state fight, and each side's losses are spread over its wings by size.
@@ -341,7 +373,18 @@ export function dailyAir(state: GameState, land: LandData): void {
     wing.mission = 'rest';
     wing.target = '';
   }
+  for (const id of ids) {
+    const wing = state.wings[id];
+    if (wing?.readyHour !== undefined && wing.readyHour <= state.hour) delete wing.readyHour;
+  }
   const byTarget = state.wars.length === 0 ? undefined : wingsByTarget(state);
+  const lost: Record<CountryId, number> = {};
+  const lose = (wing: WingState, n: number) => {
+    n = Math.min(wing.planes, n);
+    wing.planes -= n;
+    lost[wing.owner] = (lost[wing.owner] ?? 0) + n;
+    return n;
+  };
   for (const battle of currentAirBattles(state, rules)) {
     const wings = byTarget!.get(battle.state)!;
     for (const side of battle.sides) {
@@ -349,18 +392,21 @@ export function dailyAir(state: GameState, land: LandData): void {
       const mine = wings.filter((w) => w.owner === side.country);
       let left = side.losses;
       for (const wing of mine) {
-        const share = Math.min(wing.planes, Math.floor((side.losses * wing.planes) / side.planes));
-        wing.planes -= share;
-        left -= share;
+        left -= lose(wing, Math.floor((side.losses * wing.planes) / side.planes));
       }
       // What rounding left over falls on the wings in ID order.
       for (const wing of mine) {
         if (left <= 0) break;
-        const more = Math.min(wing.planes, left);
-        wing.planes -= more;
-        left -= more;
+        left -= lose(wing, left);
       }
     }
+  }
+  if (byTarget) dailyAntiAir(state, rules, byTarget, lose);
+  // Every aircraft lost is a crew lost too.
+  const crew = rules.combat.manpowerPerPlaneLost ?? 0;
+  if (crew > 0) for (const id of Object.keys(lost).sort()) {
+    const country = state.countries[id];
+    if (country) country.manpower = Math.max(0, country.manpower - lost[id]! * crew);
   }
   if (rules.bombing) {
     // Yesterday's damage is partly repaired, then today's raids land.
@@ -425,6 +471,7 @@ export function checkAtomicStrike(state: GameState, land: LandData, country: Cou
   const wing = state.wings[wingId];
   if (!wing || wing.owner !== country) return 'No such air wing';
   if (!atomic.carriers.includes(wing.type)) return 'This kind of aircraft cannot carry an atomic bomb';
+  if (deployDaysLeft(state, wing) > 0) return 'The wing is still deploying';
   if (wing.planes < atomic.minPlanes) return `The wing needs at least ${atomic.minPlanes} aircraft fit to fly`;
   const victim = state.states[target]?.owner;
   if (!victim || land.stateIndex[target] === undefined) return 'No such state';
@@ -487,4 +534,29 @@ export function atomicStrike(state: GameState, land: LandData, country: CountryI
   state.atomicStrikes.push({ hour: state.hour, country, victim, state: target, hit });
   if (state.atomicStrikes.length > atomic.maxRecord) state.atomicStrikes.splice(0, state.atomicStrikes.length - atomic.maxRecord);
   return hit;
+}
+
+/** Why a country cannot form a new wing of this type at this state's airfield, or '' when it can. */
+export function checkWingForm(state: GameState, land: LandData, country: CountryId, plane: PlaneId, base: StateId): string {
+  const rules = land.air;
+  if (!rules) return 'The map is not loaded';
+  if (!rules.planes[plane]) return 'No such kind of aircraft';
+  if (state.airfields[base] === undefined || state.states[base]?.owner !== country || state.occupation[base]) return 'Your country holds no airfield there';
+  if (wingCount(state, country) >= rules.maxWingsPerCountry) return 'Too many air wings';
+  if ((state.countries[country]?.stockpile[plane] ?? 0) < rules.wingSize) return `A new wing takes ${rules.wingSize} aircraft from store`;
+  if (airfieldLoad(state, base) + rules.wingSize > airfieldCapacity(state, rules, base)) return 'That airfield is full';
+  return '';
+}
+
+/** Forms a new wing from aircraft in store. Check it first with `checkWingForm`. The wing rests while it deploys. */
+export function formWing(state: GameState, land: LandData, country: CountryId, plane: PlaneId, base: StateId): WingId {
+  const rules = land.air!;
+  const stock = state.countries[country]!.stockpile;
+  stock[plane] = (stock[plane] ?? 0) - rules.wingSize;
+  state.nextWingId += 1;
+  const id = wingId(state.nextWingId);
+  const wing = newWing(id, country, plane, rules.wingSize, base);
+  if ((rules.deployDays ?? 0) > 0) wing.readyHour = state.hour + rules.deployDays! * 24;
+  state.wings[id] = wing;
+  return id;
 }
