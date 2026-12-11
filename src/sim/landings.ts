@@ -28,6 +28,8 @@ export interface LandingRules {
   paratroopers: string[];
   /** Organisation the troops arrive with, and less per coastal fort level of the target state for a sea landing, in thousandths. */
   arriveOrgMilli: number;
+  /** Organisation paratroopers arrive with, in thousandths. Absent: the same as `arriveOrgMilli`. */
+  dropArriveOrgMilli?: number;
   orgLossPerFortMilli: number;
   /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
   repulsedStrengthLossMilli: number;
@@ -173,7 +175,10 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.coastalForts ?? 0 : 0;
     // Taken before the move, so the ground counts as the enemy's when the troops arrive.
     unit.province = landing.target;
-    unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, rules.arriveOrgMilli - forts * rules.orgLossPerFortMilli));
+    delete unit.dugInMilli;
+    // Paratroopers come down in better order than men landing through the surf and the forts.
+    const arriving = landing.by === 'air' ? rules.dropArriveOrgMilli ?? rules.arriveOrgMilli : rules.arriveOrgMilli;
+    unit.organisationMilli = Math.min(unit.organisationMilli, Math.max(0, arriving - forts * rules.orgLossPerFortMilli));
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.
     takeControl(state, land, unit);

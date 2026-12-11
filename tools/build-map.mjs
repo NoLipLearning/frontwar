@@ -23,6 +23,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, '.cache', 'natural-earth');
 const OUT = join(ROOT, 'public', 'map');
 const BORDERS_1936 = join(ROOT, 'data', 'map', 'borders-1936.json');
+const FOREST_REGIONS = join(ROOT, 'data', 'map', 'forest-regions.json');
 const SOURCE_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
 const ADMIN1 = 'ne_10m_admin_1_states_provinces.geojson';
 const ADMIN0 = 'ne_50m_admin_0_countries.geojson';
@@ -327,11 +328,16 @@ async function main() {
 
   // 6b. Terrain. Physical regions are painted onto the grid, later layers over earlier ones,
   // and each province takes the terrain that covers most of it.
-  const TERRAINS = ['plains', 'hills', 'desert', 'tundra', 'marsh', 'mountain', 'ice', 'urban'];
+  const TERRAINS = ['plains', 'hills', 'desert', 'tundra', 'marsh', 'mountain', 'ice', 'urban', 'forest', 'jungle'];
   const CLASS_TERRAIN = {
     Plateau: 'hills', Foothills: 'hills', Desert: 'desert', Tundra: 'tundra', Wetlands: 'marsh', Delta: 'marsh', 'Range/mtn': 'mountain',
   };
   const terrainAt = new Uint8Array(W * H);
+  // Woods and rainforest first, so that every physical region painted after them wins where they meet.
+  const cover = JSON.parse(readFileSync(FOREST_REGIONS, 'utf8')).regions;
+  for (const kind of ['forest', 'jungle']) {
+    for (const r of cover) if (r.terrain === kind) fillPolygon(terrainAt, [[...r.ring, r.ring[0]]], TERRAINS.indexOf(kind));
+  }
   const physical = (await fetchCached('ne_10m_geography_regions_polys.geojson')).features.filter((f) => f.geometry);
   for (const terrain of ['hills', 'desert', 'tundra', 'marsh', 'mountain']) {
     for (const f of physical) {

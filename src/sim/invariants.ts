@@ -156,6 +156,8 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.units) {
     const u = state.units[id]!;
     if (u.volunteerOf && !state.countries[u.volunteerOf]) alarm('unknown-country', `formation ${id} volunteers for ${u.volunteerOf}, which does not exist`);
+    const dugIn = land?.rules.combat.digIn?.maxMilli;
+    if (u.dugInMilli !== undefined && (!Number.isInteger(u.dugInMilli) || u.dugInMilli < 0 || (dugIn !== undefined && u.dugInMilli > dugIn))) alarm('strength-out-of-range', `formation ${id} has ${u.dugInMilli / 10}% dug in`);
     if (u.exileOf && !state.countries[u.exileOf]) alarm('unknown-country', `formation ${id} is in exile from ${u.exileOf}, which does not exist`);
   }
 

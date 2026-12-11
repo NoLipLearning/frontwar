@@ -307,6 +307,7 @@ export function transferStates(state: GameState, land: LandData, from: CountryId
     if (unit.owner !== from || !moved.has(land.state[unit.province]!)) continue;
     if (home === 0) { removeUnit(state, id); continue; }
     unit.province = home;
+    delete unit.dugInMilli;
     unit.path = [];
     unit.progressMilli = 0;
     setMarching(state, id, false);

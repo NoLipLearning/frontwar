@@ -144,6 +144,8 @@ describe('landings', () => {
     expect(session.issue({ type: 'unit.land', country: 'GBR', unit: unit.id, target, by: 'air' })).toEqual({ ok: true });
     session.advance(24 * 3 + 1);
     expect(unit.province).toBe(target);
+    // Paratroopers come down at 40% organisation, men landing from the sea at 30%.
+    expect(unit.organisationMilli).toBe(400);
     // Ordinary infantry cannot jump.
     const other = setup('infantry', from);
     other.state.airfields[land.state[from]!] = 1;

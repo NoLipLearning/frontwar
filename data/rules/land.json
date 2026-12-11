@@ -125,6 +125,23 @@
       "piercingMilli": 600,
       "fuelDailyTonnes": 12
     },
+    "anti_tank": {
+      "unitType": "",
+      "men": 450,
+      "width": 1,
+      "attack": 3,
+      "defence": 6,
+      "organisation": 30,
+      "speedKmPerDay": 30,
+      "supplyMilli": 90,
+      "trainingDays": 100,
+      "equipment": {
+        "artillery": 10,
+        "infantry_kit": 30
+      },
+      "hardnessMilli": 0,
+      "piercingMilli": 900
+    },
     "paratroopers": {
       "unitType": "infantry",
       "men": 1100,
@@ -217,6 +234,17 @@
       "battalions": {
         "infantry": 9,
         "artillery": 2
+      },
+      "support": {
+        "engineers": 1,
+        "recon": 1
+      }
+    },
+    "infantry_at": {
+      "battalions": {
+        "infantry": 8,
+        "artillery": 2,
+        "anti_tank": 1
       },
       "support": {
         "engineers": 1,
@@ -321,6 +349,22 @@
     "luckMilli": 300,
     "fortDefencePerLevelMilli": 150,
     "antiAirPerLevelMilli": 120,
+    "digInNote": "A formation that stands still digs in: dailyMilli of defence more each day up to maxMilli (2% a day, 10% at most), and it starts again when it moves or is thrown back. Only defenders gain from it.",
+    "digIn": {
+      "dailyMilli": 20,
+      "maxMilli": 100
+    },
+    "stackingNote": "Too many formations in one province get in each other's way: each beyond freeFormations cuts the strength of every formation of that side there by perFormationMilli (2%), up to maxMilli.",
+    "stacking": {
+      "freeFormations": 6,
+      "perFormationMilli": 20,
+      "maxMilli": 300
+    },
+    "flankingNote": "Attackers coming from more than one province take a wider front: for each province beyond the first, the attackers' combat width grows by perProvinceMilli of the ground's width (50%), for up to maxExtraProvinces extra provinces. Defenders keep the ground's width.",
+    "flanking": {
+      "perProvinceMilli": 500,
+      "maxExtraProvinces": 3
+    },
     "maxBonusNote": "Ground, rivers, forts, Conditions, the general, the plan and experience multiply a formation's attack or defence; together they never add more than maxBonusMilli (60%), so no stack of bonuses makes a formation unbeatable. Air support and broken codes come on top.",
     "maxBonusMilli": 600,
     "lowAirShareBelowMilli": 300,
@@ -484,7 +528,7 @@
     }
   },
   "landings": {
-    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays (a month, as the great landings took). When they go in, your ships off the target must hold naval superiority: if the enemy has any warships there, yours must be at least navalSuperiorityMilli (1.5 times) of theirs, or the landing is beaten back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays, and need airSuperiorityMilli (half) of the air attack over the target both when ordered and when they jump; with no enemy aircraft flying there the sky is theirs. The target must be empty of enemies when they arrive. Troops arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level for a sea landing.",
+    "note": "Sea landings start from a port and tie up convoysPerLanding convoys while prepared for seaPrepDays (a month, as the great landings took). When they go in, your ships off the target must hold naval superiority: if the enemy has any warships there, yours must be at least navalSuperiorityMilli (1.5 times) of theirs, or the landing is beaten back. Paratroopers jump from a state with an airfield to a target within dropRangeKm after airPrepDays, and need airSuperiorityMilli (half) of the air attack over the target both when ordered and when they jump; with no enemy aircraft flying there the sky is theirs. The target must be empty of enemies when they arrive. Troops landing from the sea arrive with arriveOrgMilli organisation, less orgLossPerFortMilli per fort level; paratroopers arrive with dropArriveOrgMilli.",
     "seaPrepDays": 30,
     "airPrepDays": 3,
     "navalSuperiorityMilli": 1500,
@@ -496,6 +540,7 @@
       "paratroopers"
     ],
     "arriveOrgMilli": 300,
+    "dropArriveOrgMilli": 400,
     "orgLossPerFortMilli": 50,
     "repulsedStrengthLossMilli": 250,
     "aiNote": "The computer's landings, looked at once a week while at war. Formations with no enemy they can march to gather at a port. From there, with free convoys, each is sent to the nearest enemy port that has no defenders and no stronger enemy fleet offshore (nearest: the first searchKm ring that holds one).",
