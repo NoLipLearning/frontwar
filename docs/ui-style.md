@@ -45,7 +45,7 @@ The map fills the screen and everything else sits on its edges, each thing alway
 - **Left**: one screen at a time, docked (`.dock-screen`). A screen button or its key opens it, the
   same again or Escape closes it. A screen gets its title, close button and sub-tabs from
   `<ScreenHead>`; it never draws its own. Beside it (`.dock-inspect`) is whatever is picked on the
-  map: the state card, formations, a fleet. Research and the Agenda are full-screen overlays.
+  map: the state card, formations, a fleet. Research, the Agenda, the Ledger, Charts and the Encyclopaedia are wide screens: they open in the same left dock under the same banner (`ScreenHead`), take the width given in `WIDE_SCREENS` in `Hud.tsx`, and hide the right dock and the army bar while open. Nothing opens as an overlay over the whole map any more. The Supply screen is a tab of High command (`SupplyScreen.tsx`): one card per state where the player has formations, worst supplied first, and every figure's hover lists what feeds it.
 - **Right**: the outliner. **Bottom middle**: one card per army with its general (`ArmyBar`).
   **Bottom right**: legend, find, zoom and map modes (`MapTools`).
 
@@ -98,6 +98,22 @@ Natural Earth map and code; no image from any other game.
 Unit counters (`MapCanvas.tsx`): a plate in the country's colour, a paper box with the
 military symbol (crossed lines infantry, oval armour, crossed lines with a bar motorised),
 the number of formations, and bars underneath for organisation (green) and strength (pale).
+
+What the map tells the player without a click (`MapCanvas.tsx`, words in `src/ui/mapTips.ts`):
+
+- **Hover cards.** Resting the pointer on the map shows a card (`HoverCardBox`): a state (who holds it,
+  ground, weather and what it does, people, buildings, raw materials, supply for the player's
+  formations), the formations in a province (each with organisation and strength, their army and
+  general, supply, where they march), or the ships in a sea zone. Foreign numbers go through
+  `estimate`, the same as the counters. In a card's text, `# ` starts a heading and a tab puts the
+  value on the right.
+- **State names** appear from zoom 2.6 (`STATE_NAMES_FROM`), in italics under the counters, larger
+  states first; a snow star or mud strokes beside a name is today's weather there. The Weather map
+  mode (`weather` in `mapModes.ts`) colours every state by it.
+- **Box select.** Shift and drag draws a box; every formation of the player's inside it is picked
+  (`picked` in `App.tsx`), Ctrl adds to what is picked, and a right-click then sends them all.
+  The setting "Dragging on the map boxes formations" swaps the two: a plain drag boxes, the middle
+  button moves the map. The arrow keys always move the map; letter keys belong to the screens.
 
 ## Sound
 

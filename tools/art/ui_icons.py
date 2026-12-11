@@ -115,6 +115,8 @@ ICONS = {
     'icon-mode-ideology': f'''<path d="M18 30h28l-4 26H22z" {B}/><path d="M14 24h36v6H14z" {ST}/><path d="M26 36h12" {LI}/>
         <path d="M36 24V12" {L}/><circle cx="36" cy="10" r="4" {ST}/><path d="M22 42h20M22 48h20" {LI}/>''',
     'icon-mode-terrain': f'''<path d="M2 54l20-34 9 14 9-18 22 38z" {B}/><path d="M22 20l-6 10 6-3 4 4zM40 16l-6 10 6-2 6 4z" fill="url(#i)" stroke="{INK}" stroke-width="1.8" stroke-linejoin="round"/>''',
+    'icon-mode-weather': f'''<path d="M16 34a10 10 0 0 1 3-19 13 13 0 0 1 25 2 9 9 0 0 1 2 17z" {I}/>
+        <path d="M18 44l-4 10M30 44l-4 10M42 44l-4 10" {LB}/><path d="M50 42v14M44 45.5l12 7M56 45.5l-12 7" {L}/>''',
     'icon-mode-supply': f'''<path d="M8 22l24-10 24 10v24L32 56 8 46z" {B}/><path d="M8 22l24 10 24-10M32 32v24" {L}/>
         <path d="M18 17l24 10v8" fill="none" stroke="{INK}" stroke-width="5"/><path d="M18 17l24 10v8" fill="none" stroke="url(#iu)" stroke-width="2.4"/>''',
     'icon-mode-infrastructure': f'''<path d="M4 40h56v6H4z" {B}/><path d="M10 46v10h6V46M48 46v10h6V46" {ST}/><path d="M16 46c4-10 28-10 32 0" {L}/>

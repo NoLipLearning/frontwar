@@ -1765,9 +1765,32 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   let main = chosen.length > 0 ? chosen[0]! : list[0]!;
   for (const t of chosen) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
   if (chosen.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
+  // What a theatre that only holds must stand against: the enemy formations within a few
+  // provinces of the border there, not every formation its enemies have around the world (France's
+  // colonial troops and Britain's at home do not attack the Rhine).
+  const facingOf = new Map<Theatre, number>();
+  const facingStrength = (t: Theatre) => {
+    let n = facingOf.get(t);
+    if (n !== undefined) return n;
+    const enemies = new Set(t.enemies);
+    let ring = [...new Set(t.contacts.map((c) => c.foe))].sort((a, b) => a - b);
+    const seen = new Set<ProvinceId>(ring);
+    n = 0;
+    for (let depth = 0; depth <= HOLD_DEPTH && ring.length > 0; depth++) {
+      const next: ProvinceId[] = [];
+      for (const p of ring) {
+        for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) n++;
+        for (const q of land.neighbours[p]!) if (!seen.has(q) && enemies.has(held[q]!)) { seen.add(q); next.push(q); }
+      }
+      ring = next;
+    }
+    n = Math.min(n, t.strength);
+    facingOf.set(t, n);
+    return n;
+  };
   for (const t of list) {
     if (t === main) continue;
-    const hold = Math.ceil((t.strength * style.holdMilli) / (MILLI * size));
+    const hold = Math.ceil((facingStrength(t) * style.holdMilli) / (MILLI * size));
     while (spare > 0 && t.share < hold) { t.share++; spare--; }
   }
   main.share += spare;
@@ -1847,7 +1870,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const sent = new Map<string, UnitId[]>();
     for (const t of list) {
       if (t === main || wanted <= 0) continue;
-      let spare = units(t) - Math.ceil((t.strength * style.holdMilli) / MILLI);
+      let spare = units(t) - Math.ceil((facingStrength(t) * style.holdMilli) / MILLI);
       for (const army of [...t.armies].sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))) {
         for (const u of army.units) {
           if (spare <= 0 || wanted <= 0) break;
@@ -1904,7 +1927,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
         return;
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
-      const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < t.strength;
+      const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
     });
   }
@@ -1988,6 +2011,9 @@ function isFast(state: GameState, land: LandData, id: UnitId): boolean {
   const type = unit ? formationRule(state, land, unit.formation)?.unitType : undefined;
   return type === 'armour' || type === 'motorised';
 }
+
+/** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
+const HOLD_DEPTH = 4;
 
 function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false): void {
   const held = round.held;
