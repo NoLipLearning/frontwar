@@ -5036,15 +5036,13 @@
       "attackMilli": 25
     },
     "chn_space_for_time": {
-      "surrenderLineMilli": 150
+      "surrenderLineMilli": 300
     },
     "esp_army_of_africa": {
-      "attackMilli": 150,
-      "defenceMilli": 50
+      "attackMilli": 100
     },
     "esp_militia_columns": {
-      "attackMilli": -150,
-      "defenceMilli": -50
+      "attackMilli": -100
     }
   }
 }
