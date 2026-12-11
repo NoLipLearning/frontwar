@@ -4,6 +4,7 @@ import { releaseUnits, type ArmyId } from './operations';
 import { areAllied, guarantees, hasPact, logEvent } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import type { Modifiers } from './agenda';
+import type { VolunteerAiRules } from './resistance';
 
 /**
  * The high command and wartime diplomacy.
@@ -44,7 +45,7 @@ export interface CommandRules {
 }
 
 export interface WartimeRules {
-  volunteers: { maxFormations: number; ownPerVolunteer: number; /** A country needs at least this many formations of its own to send any (absent = no minimum). */ minFormations?: number };
+  volunteers: { maxFormations: number; ownPerVolunteer: number; /** A country needs at least this many formations of its own to send any (absent = no minimum). */ minFormations?: number; /** How the computer sends volunteers. Absent: it sends none. */ ai?: VolunteerAiRules };
   /** Share of a fallen country's formations that escape into exile, in thousandths. */
   exileShareMilli: number;
 }

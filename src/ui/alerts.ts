@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { agendaOf, economyLedger, garrisonNeeds, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import { agendaOf, economyLedger, enemiesOf, garrisonNeeds, validateCommand, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
 import { wt } from './lang/war.en';
 
 export interface Alert {
@@ -46,6 +46,25 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
   if (land?.peace?.occupation.laws) {
     const need = garrisonNeeds(state, land.peace, player).total;
     if (need > 0 && (me.garrison ?? 0) * 10 < need * 9) add('garrison', { have: (me.garrison ?? 0).toLocaleString(locale()), need: need.toLocaleString(locale()) });
+    const day = Math.floor(state.hour / 24);
+    const occ = land.peace.occupation;
+    let struck = 0, restless = 0;
+    for (const id in state.occupation) {
+      const o = state.occupation[id]!;
+      if (o.occupier !== player) continue;
+      if (o.sabotageDay !== undefined && day - o.sabotageDay <= 30) struck++;
+      const home = o.annexed ? state.states[id]!.core : state.states[id]!.owner;
+      if (o.resistanceMilli >= occ.uprisingMilli - 100 && state.wars.includes(home < player ? `${home}|${player}` : `${player}|${home}`)) restless++;
+    }
+    if (struck > 0) add('sabotage', { n: struck });
+    if (restless > 0) add('rising', { n: restless });
+    if (occ.collaboration && me.mandateMilli >= occ.collaboration.costMandateMilli) {
+      for (const enemy of enemiesOf(state, player).sort()) {
+        if (!validateCommand(state, { type: 'occupation.collaborate', country: player, target: enemy }, rules, land).ok) continue;
+        add('collaborate', { name: state.countries[enemy]?.name ?? enemy });
+        break;
+      }
+    }
   }
   for (const goal of state.politics[player]?.warGoals ?? []) add('warGoal', { name: state.countries[goal.target]?.name ?? goal.target });
   return out;
