@@ -29,20 +29,57 @@
   },
   "effects": {
     "note": "What stability and war support do beyond Mandate. At pivotMilli nothing changes; below it each effect slides in a straight line to its atZero value at 0%, above it to its atFull value at 100%. Stability: outputMilli is the change to Arsenal and shipyard output (a restless country works badly: at 0% stability a third less, at 100% a tenth more). War support: orgRecoveryMilli is how fast formations get their organisation back, commandMilli the command power gained each day (a people that wants the war fights it harder). War support also sets where a country surrenders (peace.json) and which conscription laws it may pass.",
-    "stability": { "pivotMilli": 500, "atZero": { "outputMilli": -300 }, "atFull": { "outputMilli": 100 } },
-    "warSupport": { "pivotMilli": 500, "atZero": { "orgRecoveryMilli": -300, "commandMilli": -300 }, "atFull": { "orgRecoveryMilli": 100, "commandMilli": 200 } }
+    "stability": {
+      "pivotMilli": 500,
+      "atZero": {
+        "outputMilli": -300
+      },
+      "atFull": {
+        "outputMilli": 100
+      }
+    },
+    "warSupport": {
+      "pivotMilli": 500,
+      "atZero": {
+        "orgRecoveryMilli": -300,
+        "commandMilli": -300
+      },
+      "atFull": {
+        "orgRecoveryMilli": 100,
+        "commandMilli": 200
+      }
+    }
   },
   "pactsAimedAtNote": "Pacts made against particular countries bind only when one of them attacks. Polish-Romanian alliance (1921): against the Soviet Union; Romania stayed neutral in September 1939. Little Entente (1921): against Hungary (and a Habsburg return). Balkan Pact (1934): guarded the Balkan frontiers against Bulgaria.",
   "pactsAimedAt": {
-    "POL|ROU": ["SUN"],
-    "CSK|ROU": ["HUN"],
-    "CSK|YUG": ["HUN"],
-    "ROU|YUG": ["HUN", "BGR"],
-    "GRC|ROU": ["BGR"],
-    "GRC|TUR": ["BGR"],
-    "GRC|YUG": ["BGR"],
-    "ROU|TUR": ["BGR"],
-    "TUR|YUG": ["BGR"]
+    "POL|ROU": [
+      "SUN"
+    ],
+    "CSK|ROU": [
+      "HUN"
+    ],
+    "CSK|YUG": [
+      "HUN"
+    ],
+    "ROU|YUG": [
+      "HUN",
+      "BGR"
+    ],
+    "GRC|ROU": [
+      "BGR"
+    ],
+    "GRC|TUR": [
+      "BGR"
+    ],
+    "GRC|YUG": [
+      "BGR"
+    ],
+    "ROU|TUR": [
+      "BGR"
+    ],
+    "TUR|YUG": [
+      "BGR"
+    ]
   },
   "lawChangeCostMilli": 150000,
   "laws": {
@@ -378,5 +415,184 @@
     "expedition": {
       "maxShareMilli": 500
     }
+  },
+  "leaders": {
+    "DEU": [
+      {
+        "name": "Ernst Thälmann",
+        "ideology": "communist",
+        "party": "Communist Party of Germany"
+      },
+      {
+        "name": "Franz von Papen",
+        "ideology": "authoritarian",
+        "party": "Conservative cabinet"
+      },
+      {
+        "name": "Heinrich Brüning",
+        "ideology": "democratic",
+        "party": "Centre Party"
+      },
+      {
+        "name": "Adolf Hitler",
+        "ideology": "fascist",
+        "party": "National Socialist German Workers' Party"
+      }
+    ],
+    "ITA": [
+      {
+        "name": "Palmiro Togliatti",
+        "ideology": "communist",
+        "party": "Italian Communist Party"
+      },
+      {
+        "name": "Pietro Badoglio",
+        "ideology": "authoritarian",
+        "party": "Royal army cabinet"
+      },
+      {
+        "name": "Ivanoe Bonomi",
+        "ideology": "democratic",
+        "party": "Liberal Party"
+      },
+      {
+        "name": "Benito Mussolini",
+        "ideology": "fascist",
+        "party": "National Fascist Party"
+      }
+    ],
+    "SUN": [
+      {
+        "name": "Leon Trotsky",
+        "ideology": "communist",
+        "party": "Left Opposition"
+      },
+      {
+        "name": "Mikhail Tukhachevsky",
+        "ideology": "authoritarian",
+        "party": "Military council"
+      },
+      {
+        "name": "Pavel Milyukov",
+        "ideology": "democratic",
+        "party": "Constitutional Democrats"
+      },
+      {
+        "name": "Joseph Stalin",
+        "ideology": "communist",
+        "party": "All-Union Communist Party (Bolsheviks)"
+      }
+    ],
+    "FRA": [
+      {
+        "name": "Jacques Doriot",
+        "ideology": "fascist",
+        "party": "French Popular Party"
+      },
+      {
+        "name": "Maurice Thorez",
+        "ideology": "communist",
+        "party": "French Communist Party"
+      },
+      {
+        "name": "Philippe Pétain",
+        "ideology": "authoritarian",
+        "party": "National Union"
+      },
+      {
+        "name": "Édouard Daladier",
+        "ideology": "democratic",
+        "party": "Radical Party"
+      }
+    ],
+    "GBR": [
+      {
+        "name": "Oswald Mosley",
+        "ideology": "fascist",
+        "party": "British Union of Fascists"
+      },
+      {
+        "name": "Harry Pollitt",
+        "ideology": "communist",
+        "party": "Communist Party of Great Britain"
+      },
+      {
+        "name": "Edward VIII",
+        "ideology": "authoritarian",
+        "party": "The King's Party",
+        "state": "Edward VIII"
+      },
+      {
+        "name": "Clement Attlee",
+        "ideology": "democratic",
+        "party": "Labour Party"
+      }
+    ],
+    "USA": [
+      {
+        "name": "Charles Coughlin",
+        "ideology": "fascist",
+        "party": "Union Party"
+      },
+      {
+        "name": "Earl Browder",
+        "ideology": "communist",
+        "party": "Communist Party USA"
+      },
+      {
+        "name": "Douglas MacArthur",
+        "ideology": "authoritarian",
+        "party": "Army cabinet"
+      },
+      {
+        "name": "Franklin D. Roosevelt",
+        "ideology": "democratic",
+        "party": "Democratic Party"
+      }
+    ],
+    "JPN": [
+      {
+        "name": "Kingoro Hashimoto",
+        "ideology": "fascist",
+        "party": "Young officers' movement"
+      },
+      {
+        "name": "Sanzō Nosaka",
+        "ideology": "communist",
+        "party": "Japanese Communist Party"
+      },
+      {
+        "name": "Yukio Ozaki",
+        "ideology": "democratic",
+        "party": "Constitutional parties"
+      },
+      {
+        "name": "Fumimaro Konoe",
+        "ideology": "authoritarian",
+        "party": "Cabinet without party leadership"
+      }
+    ],
+    "CHN": [
+      {
+        "name": "Mao Zedong",
+        "ideology": "communist",
+        "party": "Communist Party of China"
+      },
+      {
+        "name": "Hu Shih",
+        "ideology": "democratic",
+        "party": "Liberal reformers"
+      },
+      {
+        "name": "Dai Li",
+        "ideology": "fascist",
+        "party": "Blue Shirts"
+      },
+      {
+        "name": "Wang Jingwei",
+        "ideology": "authoritarian",
+        "party": "Left Kuomintang"
+      }
+    ]
   }
 }

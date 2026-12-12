@@ -22,7 +22,7 @@ import { ChartsScreen } from './ChartsScreen';
 import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { SoundMenu, TopBar } from './TopBar';
-import { AlertRow, ArmyBar, CloseButton, GameMenu, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, WIDE_SCREENS, type Screen, type ScreenButton } from './Hud';
+import { AlertRow, ArmyBar, CloseButton, GameMenu, LeaderChip, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, WIDE_SCREENS, type Screen, type ScreenButton } from './Hud';
 import { StatePeople } from './StatePeople';
 import { SupplyScreen } from './SupplyScreen';
 import { sound } from './audio/sound';
@@ -649,6 +649,7 @@ export function App() {
         playerId={player}
         playerColour={playerCountry?.colour}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
+        leader={game.ready && <LeaderChip state={game.state} player={player} onPress={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))} />}
         resources={game.ready && <ResourceStrip state={game.state} player={player} onScreen={setScreen} />}
         screens={game.ready && game.state.countries[player] && (
           <ScreenButtons open={screenShowing} onPress={(b) => pressScreen.current(b)} count={{

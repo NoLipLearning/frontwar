@@ -700,6 +700,60 @@
     }
    ],
    "ai": 45
+  },
+  {
+   "id": "jpn_path_hashimoto",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "jpn_path_ozaki"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "fascist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Kingoro Hashimoto",
+     "party": "Young officers' movement",
+     "ideology": "fascist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "jpn_path_ozaki",
+   "x": 9,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "jpn_path_hashimoto"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "democratic",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Yukio Ozaki",
+     "party": "Constitutional parties",
+     "ideology": "democratic"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

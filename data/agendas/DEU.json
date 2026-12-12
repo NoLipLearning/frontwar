@@ -569,6 +569,60 @@
     }
    ],
    "ai": 1
+  },
+  {
+   "id": "deu_path_thaelmann",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "deu_path_papen"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "communist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Ernst Thälmann",
+     "party": "Communist Party of Germany",
+     "ideology": "communist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "deu_path_papen",
+   "x": 9,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "deu_path_thaelmann"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Franz von Papen",
+     "party": "Conservative cabinet",
+     "ideology": "authoritarian"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

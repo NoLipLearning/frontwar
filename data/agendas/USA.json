@@ -727,6 +727,60 @@
     }
    ],
    "ai": 25
+  },
+  {
+   "id": "usa_path_coughlin",
+   "x": 8,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "usa_path_browder"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "fascist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Charles Coughlin",
+     "party": "Union Party",
+     "ideology": "fascist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "usa_path_browder",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "usa_path_coughlin"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "communist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Earl Browder",
+     "party": "Communist Party USA",
+     "ideology": "communist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

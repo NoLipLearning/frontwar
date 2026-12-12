@@ -2,7 +2,7 @@ import { HOURS_PER_DAY } from './calendar';
 import { startCondition, type Modifiers } from './agenda';
 import type { EconomyRules } from './economy';
 import { addUnit, removeUnit, setMarching, unitCount, type LandData } from './land';
-import { areAllied, callToArms, enemiesOf, factionOf, guarantorsOf, isAtWar, joinLeaderWars, logEvent, overlordOf, shiftPopularity, startWar, subjectsOf } from './politics';
+import { areAllied, callToArms, installLeader, enemiesOf, factionOf, guarantorsOf, isAtWar, joinLeaderWars, logEvent, overlordOf, shiftPopularity, startWar, subjectsOf } from './politics';
 import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf } from './wars';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { whitePeace } from './peace';
@@ -62,13 +62,18 @@ export type WorldEffect =
   | { type: 'command'; amountMilli: number }
   /** Mandate, in thousandths. */
   | { type: 'mandate'; amountMilli: number }
+  /**
+   * New people at the top of `country` (default '@'): a head of government, a head of state, a ruling
+   * party, and optionally the government's ideology (a political path). Nothing changes that is not named.
+   */
+  | { type: 'leader'; government?: string; state?: string; party?: string; ideology?: string; /** Only if this person now holds the seat being changed (the head of government, or the head of state when no government is named): a historical change does not overwrite a leader the player chose. */ ifLeader?: string; country?: CountryId }
   /** A Condition from the events or Agenda data on `country` (default '@'), for `days` (0: until ended). */
   | { type: 'condition'; condition: string; days: number; country?: CountryId }
   | { type: 'endCondition'; condition: string; country?: CountryId };
 
 export const WORLD_EFFECTS: ReadonlyArray<WorldEffect['type']> = [
   'stability', 'warSupport', 'popularity', 'alarm', 'guarantee', 'endGuarantee', 'joinFactionOf', 'joinWarsOf', 'leaveFaction', 'treaty', 'breakTreaty', 'warGoal',
-  'war', 'peace', 'give', 'resource', 'demand', 'transferStates', 'annexedBy', 'raise', 'manpower', 'equipment', 'convoys', 'command', 'mandate', 'condition', 'endCondition',
+  'war', 'peace', 'give', 'resource', 'demand', 'transferStates', 'annexedBy', 'raise', 'manpower', 'equipment', 'convoys', 'command', 'mandate', 'leader', 'condition', 'endCondition',
 ];
 
 export function isWorldEffect(effect: { type: string }): effect is WorldEffect {
@@ -231,6 +236,20 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       if (!own) break;
       const max = ctx.land?.rules.operations?.command?.maxMilli ?? Number.MAX_SAFE_INTEGER;
       own.commandMilli = Math.max(0, Math.min(max, (own.commandMilli ?? 0) + effect.amountMilli));
+      break;
+    }
+    case 'leader': {
+      const who = me(effect.country);
+      const p = state.politics[who];
+      if (!p) break;
+      if (effect.ifLeader !== undefined && effect.ifLeader !== (effect.government !== undefined ? p.headOfGovernment : p.headOfState)) break;
+      if (effect.ideology && ctx.rules?.politics?.ideologies.includes(effect.ideology) && effect.ideology !== p.ideology) {
+        p.ideology = effect.ideology;
+        p.justifying = [];
+        // A democracy gets an election date; others none that matters.
+        if (effect.ideology === 'democratic' && p.nextElectionDay < 0) p.nextElectionDay = today(state) + (ctx.rules.politics.electionEveryDays ?? 1461);
+      }
+      installLeader(state, who, { government: effect.government, state: effect.state, party: effect.party });
       break;
     }
     case 'mandate':
