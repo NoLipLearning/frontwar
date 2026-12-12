@@ -31,15 +31,17 @@ export interface Settings {
   news: Record<NewsGroup, NewsMode>;
   /** Interface skin: 'plain' is the flat look, the others dress the screens in picture frames (`SKINS`). */
   skin: string;
+  /** The night map: cooler, darker colours with the lights of towns, as at a command post after dark. */
+  nightMap: boolean;
 }
 
 /** Skins offered in Settings. Each is a folder of pictures in public/art/ui/<name>/ with the file names in tools/art/ui-spec.json. */
-export const SKINS: string[] = ['plain', 'claude' /* , 'chatgpt': add it here when public/art/ui/chatgpt/ exists */];
+export const SKINS: string[] = ['plain', 'claude', 'chatgpt'];
 /** Every skin the page address (?skin=chatgpt) may ask for, whether or not Settings lists it. */
 export const ALL_SKINS: string[] = ['plain', 'claude', 'chatgpt'];
 
 /** The frame pictures every skin folder holds (the ui-*.png files; icons are named in SkinIcon). */
-export const SKIN_FRAMES = ['ui-bar-fill', 'ui-bar-track', 'ui-button-danger-hover', 'ui-button-danger-normal', 'ui-button-disabled', 'ui-button-hover', 'ui-button-normal', 'ui-button-pressed', 'ui-button-primary-hover', 'ui-button-primary-normal', 'ui-button-primary-pressed', 'ui-check-off', 'ui-check-on', 'ui-close-hover', 'ui-close-normal', 'ui-divider', 'ui-field', 'ui-heading-mark', 'ui-iconbutton-active', 'ui-iconbutton-hover', 'ui-iconbutton-normal', 'ui-inset', 'ui-logo', 'ui-map-corner', 'ui-menu-button-hover', 'ui-menu-button-normal', 'ui-nation-plate', 'ui-panel-header', 'ui-panel', 'ui-pip-active', 'ui-pip-off', 'ui-pip-on', 'ui-scroll-thumb', 'ui-scroll-track', 'ui-select-arrow', 'ui-tab-active', 'ui-tab-hover', 'ui-tab-normal', 'ui-tooltip', 'ui-topbar', 'ui-window'];
+export const SKIN_FRAMES = ['ui-army-strip', 'ui-bar-fill', 'ui-bar-track', 'ui-button-danger-hover', 'ui-button-danger-normal', 'ui-button-disabled', 'ui-button-hover', 'ui-button-normal', 'ui-button-pressed', 'ui-button-primary-hover', 'ui-button-primary-normal', 'ui-button-primary-pressed', 'ui-check-off', 'ui-check-on', 'ui-clock-dial', 'ui-clock-plate', 'ui-close-hover', 'ui-close-normal', 'ui-counter-plate', 'ui-counter-plate-selected', 'ui-divider', 'ui-field', 'ui-general-card-add', 'ui-general-card-normal', 'ui-general-card-selected', 'ui-heading-mark', 'ui-iconbutton-active', 'ui-iconbutton-hover', 'ui-iconbutton-normal', 'ui-inset', 'ui-logo', 'ui-map-corner', 'ui-menu-button-hover', 'ui-menu-button-normal', 'ui-minimap-frame', 'ui-nation-plate', 'ui-panel', 'ui-panel-header', 'ui-pip-active', 'ui-pip-off', 'ui-pip-on', 'ui-portrait-frame', 'ui-resource-cell', 'ui-scroll-thumb', 'ui-scroll-track', 'ui-section-bar', 'ui-select-arrow', 'ui-slot-empty', 'ui-slot-hover', 'ui-slot-normal', 'ui-sym-armour', 'ui-sym-cavalry', 'ui-sym-engineers', 'ui-sym-infantry', 'ui-sym-marine', 'ui-sym-motorised', 'ui-sym-mountain-infantry', 'ui-tab-active', 'ui-tab-hover', 'ui-tab-normal', 'ui-tooltip', 'ui-topbar', 'ui-window'];
 
 export const TEXT_SIZES = [85, 100, 115, 130, 150, 175, 200];
 export const UI_SCALES = [80, 90, 100, 110, 125, 150];
@@ -54,7 +56,7 @@ const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'he
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, dragSelects: false, language: 'en', skin: 'claude', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS };
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, dragSelects: false, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
 const KEY = 'frontwar.settings';
 
 function read(): Settings {

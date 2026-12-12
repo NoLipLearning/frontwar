@@ -22,6 +22,13 @@ export interface CountryLabel {
   y: number;
   /** Rough width of the country's main body, in map grid cells. */
   span: number;
+  /** The long axis of the main body, in radians from the horizontal (kept within 40 degrees so names read). */
+  angle: number;
+  /** Length of the main body along that axis, and its thickness across it, in map grid cells. */
+  length: number;
+  thick: number;
+  /** How the body bends: the name follows y = bend * x^2 across the axis (map cells), as a printed atlas curves a name. */
+  bend: number;
 }
 
 const base = import.meta.env.BASE_URL;
@@ -156,7 +163,63 @@ function buildLabels(world: WorldMap, countryIndexOf: Uint16Array): CountryLabel
       if (d < nearestDist) { nearestDist = d; nearest = p; }
     }
     const span = Math.max(maxX - minX, Math.sqrt(body.area));
-    labels.push({ name: world.countries[i]!.name, x: (nearest.x + cx) / 2, y: (nearest.y + cy) / 2, span });
+    const x = (nearest.x + cx) / 2, y = (nearest.y + cy) / 2;
+    labels.push({ name: world.countries[i]!.name, x, y, span, ...shapeOf(body.members.map((id) => provinces[id - 1]!), x, y, world.width) });
   });
   return labels;
+}
+
+/**
+ * The shape of a body of provinces for its name: the long axis (weighted by area), how long and how thick
+ * the body is along it, and a gentle bend fitted to it, so the name can run along the country and curve
+ * with it. Only for drawing; nothing here feeds the simulation.
+ */
+function shapeOf(members: { x: number; y: number; area: number }[], cx: number, cy: number, width: number): { angle: number; length: number; thick: number; bend: number } {
+  // Bodies across the edge of the map (the Bering Strait) are unwrapped around the label point.
+  const pts = members.map((p) => {
+    let dx = p.x - cx;
+    if (dx > width / 2) dx -= width;
+    if (dx < -width / 2) dx += width;
+    return { dx, dy: p.y - cy, w: p.area };
+  });
+  let sw = 0, sx = 0, sy = 0;
+  for (const p of pts) { sw += p.w; sx += p.dx * p.w; sy += p.dy * p.w; }
+  const mx = sx / sw, my = sy / sw;
+  let cxx = 0, cyy = 0, cxy = 0;
+  for (const p of pts) {
+    const ax = p.dx - mx, ay = p.dy - my;
+    cxx += ax * ax * p.w; cyy += ay * ay * p.w; cxy += ax * ay * p.w;
+  }
+  let angle = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  const limit = (40 * Math.PI) / 180;
+  angle = Math.max(-limit, Math.min(limit, angle));
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  // Along (u) and across (v) the axis, from the label point.
+  const uv = pts.map((p) => ({ u: p.dx * cos + p.dy * sin, v: -p.dx * sin + p.dy * cos, w: p.w }));
+  const sorted = [...uv].sort((a, b) => a.u - b.u);
+  // The middle 90% of the area, so a thin spit of land does not stretch the name.
+  const quantile = (q: number) => {
+    let acc = 0;
+    for (const p of sorted) { acc += p.w; if (acc >= q * sw) return p.u; }
+    return sorted[sorted.length - 1]!.u;
+  };
+  const lo = quantile(0.05), hi = quantile(0.95);
+  const length = Math.max(hi - lo, Math.sqrt(sw));
+  let vv = 0;
+  for (const p of uv) vv += p.v * p.v * p.w;
+  const thick = Math.max(Math.sqrt(vv / sw) * 3, Math.sqrt(sw) * 0.5);
+  // Least squares for v = a u^2 + b u + c, weighted by area.
+  let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, t0 = 0, t1 = 0, t2 = 0;
+  for (const p of uv) {
+    const u = p.u, u2 = u * u;
+    s0 += p.w; s1 += u * p.w; s2 += u2 * p.w; s3 += u2 * u * p.w; s4 += u2 * u2 * p.w;
+    t0 += p.v * p.w; t1 += u * p.v * p.w; t2 += u2 * p.v * p.w;
+  }
+  const det = (m: number[]) => m[0]! * (m[4]! * m[8]! - m[5]! * m[7]!) - m[1]! * (m[3]! * m[8]! - m[5]! * m[6]!) + m[2]! * (m[3]! * m[7]! - m[4]! * m[6]!);
+  const d = det([s4, s3, s2, s3, s2, s1, s2, s1, s0]);
+  let bend = d !== 0 ? det([t2, s3, s2, t1, s2, s1, t0, s1, s0]) / d : 0;
+  // A gentle curve at most: the middle sits no more than a tenth of the length off the line.
+  const maxBend = (0.1 * length) / Math.max(1, (length / 2) ** 2);
+  bend = Math.max(-maxBend, Math.min(maxBend, bend));
+  return { angle, length, thick, bend };
 }

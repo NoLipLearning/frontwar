@@ -767,6 +767,205 @@ def menu_button(state, seed):
     return cv.image()
 
 
+# ------------------------------------------------- the map screen layout (prompt UI-4)
+
+def well(cv, x0, y0, x1, y1, c=2, rim=None):
+    """A small sunken square well (portrait well, icon well), with an optional rim colour."""
+    m = poly_mask(cv.W, cv.H, [chamfer(x0, y0, x1, y1, c)])
+    cv.paint(m, steel(cv, P['steel-dark'] * 0.8, 91, 0.02, 0.03))
+    bevel(cv, m, 0.9, -0.35, 0.3)
+    drop_inner_shadow(cv, m, 1.5, -0.5, 1.4)
+    if rim is not None:
+        hairline(cv, chamfer(x0 - 1, y0 - 1, x1 + 1, y1 + 1, c + 0.5), chamfer(x0, y0, x1, y1, c), rim, 0.95)
+    return m
+
+
+def slot(state, seed):
+    w = h = 48
+    cv = Canvas(w, h)
+    outer = chamfer(0, 0, w, h, 4)
+    mo = poly_mask(cv.W, cv.H, [outer])
+    cv.paint(mo, steel(cv, P['steel-raised'], seed, 0.05, 0.1))
+    bevel(cv, mo, 1.0, 0.35, -0.5)
+    rim = P['brass'] * 1.1 if state == 'hover' else P['brass-dark'] * 0.85
+    well(cv, 4, 4, w - 4, h - 4, 3, rim)
+    if state == 'empty':
+        for box in ([(22.6, 14), (25.4, 14), (25.4, 34), (22.6, 34)], [(14, 22.6), (34, 22.6), (34, 25.4), (14, 25.4)]):
+            m = poly_mask(cv.W, cv.H, [box])
+            cv.paint(m, P['steel-line'] * 1.3, 0.8)
+            cv.paint(poly_mask(cv.W, cv.H, [[(x + 0.6, y + 0.8) for x, y in box]]), np.zeros(3), 0.35)
+    return cv.image()
+
+
+def section_bar(seed):
+    w, h = 320, 32
+    cv = Canvas(w, h)
+    body = [(0, 2), (w - 10, 2), (w, h / 2), (w - 10, h - 2), (0, h - 2)]
+    mb = poly_mask(cv.W, cv.H, [body])
+    cv.paint(mb, steel(cv, P['steel-raised'] * 1.1, seed, 0.05, 0.16))
+    bevel(cv, mb, 1.0, 0.35, -0.5)
+    well(cv, 4, 4, 28, 28, 2, P['brass-dark'])
+    cv.paint(poly_mask(cv.W, cv.H, [[(34, h - 5), (w - 14, h - 5), (w - 14, h - 4), (34, h - 4)]]), P['brass-dark'], 0.85)
+    cap = [(w - 10, 2), (w, h / 2), (w - 10, h - 2), (w - 14, h - 2), (w - 14, 2)]
+    cv.paint(poly_mask(cv.W, cv.H, [cap]), brass_field(cv, seed + 1))
+    return cv.image()
+
+
+def resource_cell(seed):
+    w, h = 112, 32
+    cv = Canvas(w, h)
+    outer = chamfer(0, 0, w, h, 3)
+    mo = poly_mask(cv.W, cv.H, [outer])
+    cv.paint(mo, steel(cv, P['steel-dark'] * 1.05, seed, 0.03, 0.05))
+    bevel(cv, mo, 0.8, -0.25, 0.25)
+    hairline(cv, outer, chamfer(1, 1, w - 1, h - 1, 2.4), P['steel-line'] * 1.2, 0.9)
+    well(cv, 4, 4, 28, 28, 2, P['brass-dark'] * 0.9)
+    return cv.image()
+
+
+def clock_plate(seed):
+    w, h = 320, 56
+    cv = Canvas(w, h)
+    body = [(16, 2), (w - 16, 2), (w - 2, 16), (w - 2, h - 2), (2, h - 2), (2, 16)]
+    mb = poly_mask(cv.W, cv.H, [body])
+    cv.paint(poly_mask(cv.W, cv.H, [[(x + 0.8, y + 1.5) for x, y in body]], blur=3), np.zeros(3), 0.5)
+    cv.paint(mb, steel(cv, P['steel-raised'] * 1.1, seed, 0.05, 0.14))
+    bevel(cv, mb, 1.0, 0.4, -0.5)
+    inner = [(18, 6), (w - 18, 6), (w - 6, 18), (w - 6, h - 6), (6, h - 6), (6, 18)]
+    hairline(cv, inner, [(18.5, 7), (w - 18.5, 7), (w - 7, 18.5), (w - 7, h - 7), (7, h - 7), (7, 18.5)], P['brass-dark'], 0.95)
+    for x in (12, w - 12):
+        rivet(cv, x, h - 12, 1.8)
+    return cv.image()
+
+
+def clock_dial(seed):
+    import math
+    w = h = 64
+    cv = Canvas(w, h)
+    c = 32
+    cv.paint(ellipse_mask(cv.W, cv.H, [(2, 3, 63, 64)], blur=3), np.zeros(3), 0.5)
+    ring = ellipse_mask(cv.W, cv.H, [(1, 1, 63, 63)])
+    cv.paint(ring, brass_field(cv, seed))
+    bevel(cv, ring, 1.0, 0.45, -0.5)
+    face = ellipse_mask(cv.W, cv.H, [(6, 6, 58, 58)])
+    cv.paint(face, steel(cv, hexrgb('#14202c'), seed + 1, 0.02, 0.2))
+    drop_inner_shadow(cv, face, 2.0, -0.55, 2.0)
+    # Compass rose: four long points and four short ones, half lit, half shaded.
+    for i in range(8):
+        a = math.radians(i * 45 - 90)
+        L = 22 if i % 2 == 0 else 13
+        wdt = 4.2 if i % 2 == 0 else 3.0
+        tip = (c + math.cos(a) * L, c + math.sin(a) * L)
+        left = (c + math.cos(a - math.pi / 2) * wdt, c + math.sin(a - math.pi / 2) * wdt)
+        right = (c + math.cos(a + math.pi / 2) * wdt, c + math.sin(a + math.pi / 2) * wdt)
+        col = P['brass-light'] if i % 2 == 0 else P['brass']
+        cv.paint(poly_mask(cv.W, cv.H, [[(c, c), left, tip]]), col)
+        cv.paint(poly_mask(cv.W, cv.H, [[(c, c), tip, right]]), col * 0.55)
+    for r in (24.5,):
+        cv.paint(np.clip(ellipse_mask(cv.W, cv.H, [(c - r, c - r, c + r, c + r)]) - ellipse_mask(cv.W, cv.H, [(c - r + 0.8, c - r + 0.8, c + r - 0.8, c + r - 0.8)]), 0, 1), P['brass-dark'], 0.9)
+    rivet(cv, c, c, 2.2, P['brass-dark'])
+    # Glass: a soft highlight in the top left.
+    glare = ellipse_mask(cv.W, cv.H, [(12, 9, 40, 28)], blur=8)
+    cv.shade(glare * face, 0.22)
+    return cv.image()
+
+
+def general_card(state, seed):
+    w, h = 72, 100
+    cv = Canvas(w, h)
+    outer = chamfer(0, 0, w, h, 4)
+    mo = poly_mask(cv.W, cv.H, [outer])
+    cv.paint(mo, steel(cv, P['steel-raised'] * (1.15 if state == 'selected' else 1.0), seed, 0.05, 0.12))
+    bevel(cv, mo, 1.0, 0.4, -0.55)
+    rim = P['brass-light'] if state == 'selected' else P['brass-dark']
+    hairline(cv, outer, chamfer(1.5, 1.5, w - 1.5, h - 1.5, 3.4), rim, 0.95)
+    well(cv, 8, 6, 64, 70, 2, P['brass-dark'] * 0.9)
+    plate = chamfer(10, 76, 62, 94, 3)
+    mp = poly_mask(cv.W, cv.H, [plate])
+    cv.paint(mp, steel(cv, P['steel-dark'], seed + 1, 0.02, 0.03))
+    drop_inner_shadow(cv, mp, 1.2, -0.45, 1.0)
+    hairline(cv, chamfer(9, 75, 63, 95, 3.4), plate, P['brass-dark'] * 0.9, 0.9)
+    if state == 'add':
+        for box in ([(34.5, 26), (37.5, 26), (37.5, 50), (34.5, 50)], [(24, 36.5), (48, 36.5), (48, 39.5), (24, 39.5)]):
+            cv.paint(poly_mask(cv.W, cv.H, [box]), P['brass-dark'] * 1.1, 0.9)
+    if state == 'selected':
+        glow = np.clip(mo - poly_mask(cv.W, cv.H, [chamfer(4, 4, w - 4, h - 4, 3)], blur=6), 0, 1)
+        cv.shade(glow, 0.25)
+    return cv.image()
+
+
+def army_strip(seed):
+    w, h = 512, 112
+    cv = Canvas(w, h)
+    body = [(28, 0), (w - 28, 0), (w, 28), (w, h), (0, h), (0, 28)]
+    mb = poly_mask(cv.W, cv.H, [body])
+    cv.paint(mb, steel(cv, P['steel'] * 1.05, seed, 0.05, 0.1))
+    cv.a = np.where(mb > 0.5, np.minimum(cv.a, 0.94), cv.a)
+    bevel(cv, mb, 1.2, 0.35, -0.4)
+    top = [(28, 0), (w - 28, 0), (w, 28), (w - 2, 28), (w - 28.8, 2), (28.8, 2), (2, 28), (0, 28)]
+    cv.paint(poly_mask(cv.W, cv.H, [top]), brass_field(cv, seed + 1), 0.95)
+    inner = [(30, 8), (w - 30, 8), (w - 8, 30), (w - 8, h), (8, h), (8, 30)]
+    mi = poly_mask(cv.W, cv.H, [inner])
+    cv.paint(mi, steel(cv, P['steel-dark'] * 0.9, seed + 2, 0.02, 0.05))
+    drop_inner_shadow(cv, mi, 2.0, -0.5, 2.0)
+    for x in (16, w - 16):
+        rivet(cv, x, 44, 2.0)
+        rivet(cv, x, h - 14, 2.0)
+    return cv.image()
+
+
+def counter_plate(selected, seed):
+    w, h = 44, 18
+    cv = Canvas(w, h)
+    outer = chamfer(0, 0, w, h, 1.5)
+    mo = poly_mask(cv.W, cv.H, [outer])
+    cv.paint(mo, P['steel-dark'] * 0.5)
+    inner = chamfer(1, 1, w - 1, h - 1, 1)
+    mi = poly_mask(cv.W, cv.H, [inner])
+    cv.paint(mi, steel(cv, hexrgb('#c8ccd0'), seed, 0.02, 0.12))
+    bevel(cv, mi, 0.8, 0.3, -0.3)
+    if selected:
+        hairline(cv, outer, chamfer(1.6, 1.6, w - 1.6, h - 1.6, 1), np.ones(3), 1.0)
+    return cv.image()
+
+
+def sym(kind):
+    """White military map symbols, drawn with Pillow strokes at 4x."""
+    w, h = 24, 14
+    img = Image.new('L', (w * S, h * S), 0)
+    d = ImageDraw.Draw(img)
+    lw = int(1.4 * S)
+    x0, y0, x1, y1 = 1.5 * S, 1.5 * S, (w - 1.5) * S, (h - 1.5) * S
+    d.rectangle([x0, y0, x1, y1], outline=255, width=lw)
+    def line(a, b):
+        d.line([a, b], fill=255, width=lw)
+    if kind in ('infantry', 'motorised', 'marine', 'mountain-infantry'):
+        line((x0, y0), (x1, y1))
+        line((x1, y0), (x0, y1))
+    if kind == 'cavalry':
+        line((x0, y1), (x1, y0))
+    if kind == 'mountain-infantry':
+        cx = (x0 + x1) / 2
+        d.polygon([(cx - 3 * S, y1), (cx, y1 - 3.5 * S), (cx + 3 * S, y1)], fill=255)
+    if kind == 'motorised':
+        cx = (x0 + x1) / 2
+        d.ellipse([cx - 1.6 * S, y1 - 3.4 * S, cx + 1.6 * S, y1 - 0.2 * S], fill=255)
+        line(((x0 + x1) / 2, y0), ((x0 + x1) / 2, y1))
+    if kind == 'armour':
+        d.rounded_rectangle([x0 + 3.5 * S, y0 + 2.5 * S, x1 - 3.5 * S, y1 - 2.5 * S], radius=2.5 * S, outline=255, width=lw)
+    if kind == 'engineers':
+        bx0, bx1, by = x0 + 4 * S, x1 - 4 * S, (y0 + y1) / 2 + 2 * S
+        d.line([(bx0, by), (bx0, by - 4 * S), (bx1, by - 4 * S), (bx1, by)], fill=255, width=lw)
+        line(((x0 + x1) / 2, by - 4 * S), ((x0 + x1) / 2, by))
+    if kind == 'marine':
+        cx = (x0 + x1) / 2
+        d.arc([cx - 3 * S, y1 - 5 * S, cx + 3 * S, y1 - 0.5 * S], 20, 160, fill=255, width=lw)
+    a = img.resize((w, h), Image.LANCZOS)
+    out = Image.new('RGBA', (w, h), (255, 255, 255, 0))
+    out.putalpha(a)
+    return out
+
+
 def build(out):
     os.makedirs(out, exist_ok=True)
     made = {}
@@ -807,6 +1006,21 @@ def build(out):
     made['ui-logo'] = logo(33)
     for st in ('normal', 'hover'):
         made[f'ui-menu-button-{st}'] = menu_button(st, 34)
+    made['ui-portrait-frame'] = frame(128, 160, 9, 5, 35, ornate=False, centre=P['steel-dark'], centre_alpha=0.0)
+    for st in ('normal', 'hover', 'empty'):
+        made[f'ui-slot-{st}'] = slot(st, 36)
+    made['ui-section-bar'] = section_bar(37)
+    made['ui-resource-cell'] = resource_cell(38)
+    made['ui-clock-plate'] = clock_plate(39)
+    made['ui-clock-dial'] = clock_dial(40)
+    for st in ('normal', 'selected', 'add'):
+        made[f'ui-general-card-{st}'] = general_card(st, 41)
+    made['ui-army-strip'] = army_strip(42)
+    made['ui-counter-plate'] = counter_plate(False, 43)
+    made['ui-counter-plate-selected'] = counter_plate(True, 43)
+    for k in ('infantry', 'mountain-infantry', 'cavalry', 'motorised', 'armour', 'engineers', 'marine'):
+        made[f'ui-sym-{k}'] = sym(k)
+    made['ui-minimap-frame'] = frame(256, 160, 12, 7, 44, ornate=True, centre_alpha=0.0)
     for f in SPEC['frames']:
         img = made[f['file']]
         assert img.size == (f['w'], f['h']), (f['file'], img.size)

@@ -158,6 +158,23 @@ listed in `tools/art/ui-spec.json`; `tools/art/ui.py` and `tools/art/ui_icons.py
 contact and comparison sheets. Toolbar buttons show an icon through `<SkinIcon>` and keep their words
 as the button's name.
 
+The default skin is ChatGPT's pack (`public/art/ui/chatgpt/`, imported with `ui_import.py`); Claude's
+drawn pack stays as the second choice. `tests/art.test.ts` checks every pack in `SKINS` against the spec.
+
+With a picture skin the game screen is laid out as a command post (`hud.css`, the block after the plain
+rules): a thin top bar laid out as a grid (flag over two rows; figures on `ui-resource-cell` along row 1;
+small screen buttons and the alerts on row 2; the clock on `ui-clock-plate` with the Alarm as a needle
+on `ui-clock-dial` at the right), screens in a dark column on the left whose `h2` sits on
+`ui-section-bar`, the leader in `ui-portrait-frame`, chips on `ui-slot-*`, and the armies as
+`ui-general-card-*` cards in the `ui-army-strip` tray. Titles use Oswald (`--font-title`, OFL, in
+`public/fonts/oswald/`, loaded by `src/ui/fonts.ts` from the page's base so it works under /frontwar/).
+
+Map with a picture skin (`MapCanvas.tsx`): country names in Oswald, spaced and bent along each country's
+long axis (`shapeOf` in `loadWorld.ts`); formations as small plates in a pale tint of the owner's colour
+with the pack's `ui-sym-*` symbol, an organisation gauge on the left and the count, stacked plates
+behind for more than one; bases only from zoom 1.6. Settings, Night map (on by default) cools the
+colours in the shader (`setNight`) and lights towns by their people (glows from zoom 0.7, 150k people).
+
 ## Headlines, the message log and battle odds
 
 - `src/ui/Messages.tsx` shows a headline across the top of the map (with a sound) for a war, a surrender, a peace, and any news that touches the player; everything else goes only to the message log (the "Messages" button above the map tools, last 80 lines). `src/ui/messageLog.ts` works both out by comparing two looks at the state: it stores nothing in the game.

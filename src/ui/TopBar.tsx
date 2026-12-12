@@ -63,7 +63,6 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
       <div className="hud-middle">{alerts}</div>
       <div className="hud-right">
         <div className="hud-clock-row">
-          {alarm}
           <div className={`clock${paused ? ' paused' : ''}`} data-testid="clock">
             <button
               className="clock-play"
@@ -95,6 +94,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
               <button className="speed-step" onClick={() => { sound.play('click'); onSpeed(Math.min(speeds, speed + 1)); }} title={t('top.faster')} aria-label={t('top.faster')}>{skinned ? <SkinIcon name="faster" /> : '+'}</button>
             </div>
           </div>
+          {alarm}
         </div>
         <div className="hud-utilities actions">{utilities}</div>
       </div>
