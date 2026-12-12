@@ -1,0 +1,2226 @@
+{
+  "equipment/eq-heavy-fighter.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "816e2e741c038540e178dadd635c9fee48047335536f62496d4fe7e1af12bc37"
+  },
+  "equipment/eq-jet-fighter.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "3c2a7c070779122bf1bfa57c404dde42609d44c83298785da1955b26d681818d"
+  },
+  "equipment/eq-naval-bomber.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "b715ce2a1454086b2c932601a7b47590218ae54b8ea8d08e712c1cdc5c315a3b"
+  },
+  "equipment/eq-transport.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "aaf0bd06ec96ca82c25c056e83b32eaed0a329b9c10259fb26a2d0ccb413ccae"
+  },
+  "equipment/eq-battlecruiser.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "95f3e0148356e9114663af31fae5a37df01be12c5e8d5d854f673e3803101e4e"
+  },
+  "equipment/eq-heavy-cruiser.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "8171a02b33dcec87c479803ca94e5b6ee1781eade6205ecfb218a2d0efee00db"
+  },
+  "equipment/eq-light-cruiser.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "e798c80e23e77b5779ef322dd34fb505175aa9b489b029e57a076e6a0b757086"
+  },
+  "equipment/eq-support-kit.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "5f17c9d41edf68f24f0ad5b3b783b5784afa6a9ab932ae11995f36c70b94fcab"
+  },
+  "equipment/eq-atomic-bomb.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "037c169abbdc06d66eab8fc37927c91593937aacb9b1fe4483644b3bdb7b6253"
+  },
+  "equipment/eq-guided-missile.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "6fd86d0ce02d4b8da95ca1017b8db18d8cc91f7300f9deb3cf2b5716ce10c021"
+  },
+  "units/unit-tank-destroyer.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "a1567f3b78da45e4547e428a3e1c02e8c246fb47f4bda4dd9a37f1e2bed4a949"
+  },
+  "units/unit-self-propelled-artillery.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "b750c9fbfc7314bbdb45c04742ae24710409ab62722ab64f4ff9ee8b22f07a4b"
+  },
+  "units/unit-rocket-artillery.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "4b1ff72f932ce4b9910a51b070166fb54f77fc3ee117f83d2ac675bd595cc7bf"
+  },
+  "units/unit-sp-anti-air.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "9a6b8d695386ca3193165576fde70257c3fb1fdc601cd63f1375ed5714395fe9"
+  },
+  "units/unit-armoured-car.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "91e597b657099244f0e3dfa3d1fa830ac8a12d664465c580cc3d315491b88682"
+  },
+  "units/unit-anti-tank-gun.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "8077157cd4e255d24989062dd51feca66463e346aac15ee03abfd92f17d6f6e2"
+  },
+  "units/unit-anti-air-gun.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "2572666b4e1c3f930c71d218f33a5ce2d19b87767d39369389c2c4e6d3867804"
+  },
+  "units/unit-motorised-artillery.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "9dce3c0bdcebd236918bf138125e6187f02c63a01fadea37f164a317607a82a4"
+  },
+  "units/unit-cavalry.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "1dbc79425e128fc3b664b5dce39d2a8c8c53a7dd618dfecf839b1c33838eb1ec"
+  },
+  "units/unit-mountaineers.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "072ba62cef16c820ef46ccb4f1c9abb667515d3e55727bb3d4cf46767eae054f"
+  },
+  "units/unit-paratroopers.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "d90287fd510d8b26b5f6e1aa54de8e030a33ca7ea289807a5c6eaaf4d965d8e1"
+  },
+  "units/unit-marines.png": {
+    "size": [
+      512,
+      320
+    ],
+    "mode": "RGBA",
+    "sha256": "753d3ac39138ed935d2722f96c2992cfb9f47e1b17443e253541a4fafe557d27"
+  },
+  "events/event-mobilisation.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "0ce9300c2c55b3abbd77ac2d8dbab0c9dd9f1e210bf2f34e89e87bdee9d65f09"
+  },
+  "events/event-air-raid.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "bd281d5ec105a3e0c09a44d5ac6ba12faad5ca19e3338a57a0d1053a899d4b2a"
+  },
+  "events/event-landing.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "540cbde15a6360f98e9bc350265c632885d1fbbf3ee0e7f6ab5d873b0fddec3b"
+  },
+  "events/event-evacuation.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "cae42f7911c289b810f5138bf4e024aeace45c36e7d807f11057291dce5c46a7"
+  },
+  "events/event-surrender.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "d059039c781f03f465b6b62f0c02d00090422e3c368d946da9a977ea1f78d738"
+  },
+  "events/event-occupation.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "974fc23c18801b071b616dbfa66b940330c5e97965fcf6ba8d75603d8b85e363"
+  },
+  "events/event-partisans.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "0c03fde761fc5e2b46816a6c04749ccce9d86f26314ce2f78c865e6658eaa541"
+  },
+  "events/event-purge.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "9fdb61338486b7286cf8e61ab897dd9b1f350246832617a9728ee7325aae0f2e"
+  },
+  "events/event-winter-front.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "06a9652cf9757d11ce29258b55e205eae54e1f20ea888a41358e14f1b3b6d933"
+  },
+  "events/event-desert-front.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "12a0721af5db05e6d452cf2123fb3a0e5c54f241ee3dcc5ce92e905f0e520de2"
+  },
+  "events/event-pacific.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "9fa95bab5cc754fc415298d7f32c80fedd4e2a22069bb04dc180e73af2db8c4e"
+  },
+  "events/event-atomic.png": {
+    "size": [
+      1024,
+      640
+    ],
+    "mode": "RGB",
+    "sha256": "6c82ab5b62476b0e99d3104ee6a67bd1f82272db94cfccdb837f7a8150a366d3"
+  },
+  "icons/icon-coastal-fort.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "3130b122a78441efd354bb27fc2ae4367754bcb9b31a7a7faf80fd5aa2beeef6"
+  },
+  "icons/icon-radar.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "683e72460a3c0c5e022544454c34baaf4ae7d1e5c60571d14d1becfacce518f6"
+  },
+  "icons/icon-refinery.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "19dacc881e09c48d66adb9b9c366b551b7d0e300e2cdbe168d9b6d4bef8fd61a"
+  },
+  "icons/icon-naval-base.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "94e40b3b46f6bd2080b8aa381076133002cd88046f3983988c6227897d378bf8"
+  },
+  "icons/icon-stability.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "a58adc8e548d404586e24a731b418a2862ade5094f7fd9c2f0f862f0112cebb2"
+  },
+  "icons/icon-war-support.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "6e5592fba7ba9aa689b7588e360af094fb06050a0d6802b984d1c24a4dc03a4e"
+  },
+  "icons/icon-command-power.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "9dff6b0a00497a6244635eb7507539fd4c9e133613866966f64ad57d04d408b3"
+  },
+  "icons/icon-convoy.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "44defbbda7f7610f7d752873165c70f5aa40f46b1a57d7f80a12468cea149cd8"
+  },
+  "icons/icon-fuel.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "12e85cad7d50fe51a8ca4aa9b8a55433a09a75c1ae14f19c3d8b4b176498d952"
+  },
+  "icons/icon-alarm.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "294be0368598ffd4e6397592fbdf9a8bae082138e7a39ac7d874815edb5468fa"
+  },
+  "icons/icon-intel.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "2dbfb04ce36803b45bb642f849517622571f07f0310c57d4ac6d177a4de3cb66"
+  },
+  "icons/icon-experience-army.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "e86c882b59272df5e321c1753148f36963eb0e06915705668ca51fb473a38c32"
+  },
+  "icons/icon-experience-navy.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "5be3fce4c6d037fda81ecda1f9dc77583f9925f6d484fa8009f09128f3ae47a7"
+  },
+  "icons/icon-experience-air.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "f3a61065b3afe60db0835d7f73f3ea401091d7e6aa91f9de2b11477e46512e43"
+  },
+  "icons/icon-co-engineers.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "d8e13630cee60f0e6c433111ddf2764192258f9716e5d167bd17a7596ff67a2a"
+  },
+  "icons/icon-co-recon.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "3799807889118f676cd2c95e1756c2f81f9c7e7aa6c4936fcb1f4ebef175787b"
+  },
+  "icons/icon-co-support-artillery.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "b6332e63fe8e25791adb988e222bdee07bd1a51b8847cc45f13e549a497a9d0e"
+  },
+  "icons/icon-co-logistics.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "16d1219f682901d4312c86b4f7aab9f7c8b1df22eb6c7aaa4cd0d284718a66ce"
+  },
+  "icons/icon-co-anti-air.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "7fef87e7558a2cb5bbda90082e5d5643c80a0f38b052563e7d5fe2049018d4dc"
+  },
+  "icons/icon-co-signals.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "ef29ec73da36e79d24162c985a093ea8d9d2b7edf3dcf0e7771d81b8c63a3c98"
+  },
+  "icons/icon-co-maintenance.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "2b9d2cc163daaf4b2e0622ce88f14fd4f94dba7754cc915f88d7f957182cf4c0"
+  },
+  "icons/icon-co-field-hospital.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "b10e6b99f17f3873733b55f9deaf6e06c6dd9e9d5111ee1d149df9a98310a8a7"
+  },
+  "icons/icon-co-support-anti-tank.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "d7c9a43cb79f3c74c195b2691007d0ded9b5f67e31774c001c8a78c3b3ec42ac"
+  },
+  "icons/icon-co-military-police.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "e314b1798414b99c5ddbdc1571860d01da2c487c176916c928a58839fd789583"
+  },
+  "icons/icon-tech-sonar.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "b720438ce86b3572b42eeded3f95e2ee61ad57c16a3bc0f40e8fb6086f94a359"
+  },
+  "icons/icon-tech-rocketry.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "2bc86a04d4f4cf42182c55c1e32fca9b99d9fa73f43b66c88340c47298540d02"
+  },
+  "icons/icon-tech-jet-engine.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "12ec888239803c900bd2e7a5e5d2eaace3644b7eb76e2fe5e095890670ee021a"
+  },
+  "icons/icon-tech-atomic.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "79d8d798b745c58f40b9684a1eaeee5857ae4f5de87df28b2b2d7194a9da7bb6"
+  },
+  "icons/icon-tech-codebreaking.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "0be06683310fb4ed3807dca06778d5bd321ac6cdac1540ad75719ae76cdc7aea"
+  },
+  "icons/icon-tech-computing.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "5c32f8589fd4fbf3c14fe44c01a561e8eb37f2516a4715932eec63a9be580fb1"
+  },
+  "icons/icon-tech-doctrine-land.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "0e17c422f371132f18386ace82d95c1bef215206df042c4875373b880ad143a1"
+  },
+  "icons/icon-tech-doctrine-naval.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "24ae5135231082f4b5537e1c9d2f797c71c2ee2914bc576f32c1e9cb1b39c246"
+  },
+  "icons/icon-tech-doctrine-air.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "acb6ac5778d2f57788f9a8235e17f0ebe56e14410ce12585b87937decc5a8ca3"
+  },
+  "agenda/goal-industry.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "329ba391b5c4eb762dd3bd0588e9cd7293f8534d6745c5fa34c13958f5ad7586"
+  },
+  "agenda/goal-arsenal.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "0f157dc46b72319964eb5deaa6d3c122e149b9b9ac04eba830b528e7732d678d"
+  },
+  "agenda/goal-shipyard.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "e6fe1aa456c86be77354a3169498ee68a273560d125184be610112c50f421621"
+  },
+  "agenda/goal-fortify.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "c40d95efe9fa64d02ba967c64e1d29a454734376e4e0b767b0ddd791d2b2ffc6"
+  },
+  "agenda/goal-roads.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "5dc9ed86ec1b34a5879ff07a6f79ddb89eea916648c464711dd1ef9120f77282"
+  },
+  "agenda/goal-airfield.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "10243749d15577e9f2e90ca939f568ce536b02c7e56d1323d4346869af323238"
+  },
+  "agenda/goal-research.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "fbe2b4c854c4c9bb18125065fa37d08cc5576a4e53531aa204e3202703f0337f"
+  },
+  "agenda/goal-research-slot.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "68840de28a582cc777f40aff6e3502cb1020b948f76de0772ac1836bedc8345c"
+  },
+  "agenda/goal-army.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "c3d36c4144502eaee6dddd126166a2d667642aafa4bcff2cf2b3549f0fad8730"
+  },
+  "agenda/goal-tanks.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "cb4a2d224accd8a2c5717dc9d8520ed044b1cf8e2f6ed8dc5db6d27adccd0677"
+  },
+  "agenda/goal-artillery.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "ce4bc0f54648dcf762c507d1e5bfe803d414931f5209b6c2bad4a34f08b24994"
+  },
+  "agenda/goal-navy.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "87efdd095503f65e49109f99f8815ed886971ffab1d4429ad56e2a8fcc3d3063"
+  },
+  "agenda/goal-submarines.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "aa1e31a27180e4dbb14c62b4f417bcd8d7ef5341b194e1f946a560cc8a20689e"
+  },
+  "agenda/goal-air.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "cd1ae02da6eb28e26c40563d40f921922508f1e2dfb457ed5837eccce7aad79c"
+  },
+  "agenda/goal-bombers.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "5879b69f067512b3e979dbcca0cb00af03c26c286847097f7dca872e84ddc4b1"
+  },
+  "agenda/goal-oil.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "21eab6d94b117d0e8f950ce420e9ccf6d1cf6bf6769d7f6b91fcd8f4d87cc16b"
+  },
+  "agenda/goal-steel.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "87e90230c39891ae012affb67bd7c74b035d307668a39b9bc663ba784d65335a"
+  },
+  "agenda/goal-coal.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "0e16862c8e8d4be86c14174d339178ad2ce6aec66c17051879317f6e182af609"
+  },
+  "agenda/goal-rare-metals.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "813cb0dcdabd88504ca54656318db1292b3fa9192ebcf63fd7168f56a8bd3e55"
+  },
+  "agenda/goal-rubber.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "66bb304d1b0dcef38e19a4f20832c0f0e6889df2575247d88ba70674f71ef237"
+  },
+  "agenda/goal-trade.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "c001ead192b792fe35da39cebed6e7f765064eca178ac267de0e37445950f993"
+  },
+  "agenda/goal-convoys.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "47ba9ee4ba8914293ee052738c9c9d0a862c5106c800a8a1ba7bd55d75a64b0f"
+  },
+  "agenda/goal-mandate.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "da2e34642d17ef7e323076bec7370b8b60f6947e304d4a8ca5b4111649b45584"
+  },
+  "agenda/goal-stability.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "2f5e592d6d800ec7c17a1e8b1cb19f1b1fe7ec803926df6faea59c49474c5fa0"
+  },
+  "agenda/goal-war-support.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "c2fec4b18afe530ea94049a842942e7accf60f76b4332ce2a5c2db25ef1b979b"
+  },
+  "agenda/goal-propaganda.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "6aaf9d9a777e80c34168da05379149b649e5ed1a2bf4c8ec2f826adb25f64c26"
+  },
+  "agenda/goal-diplomacy.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "b562a612cdd4bb1a5ca2a0f48558b848ad59b6e52c75139d3eaa2e7a0bc02b79"
+  },
+  "agenda/goal-treaty.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "ec4b4f56c9cda425b10b6e8fbd1ae0e424733297babb343e1444a89ebfbddde7"
+  },
+  "agenda/goal-faction.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "a1923ad6f84ce58cd8a88935b518f7fbe80faf2668b517458b082f35a2cc01ca"
+  },
+  "agenda/goal-guarantee.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "61a9a2fc0f1a56d7ff04692f51c9a6d4a92a216fbd43e7240290d80b4eac80bf"
+  },
+  "agenda/goal-demand.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "68c8a03955b0a3d1984e309accc1fcc1f38f758ebc3747a132b7decb32f7c95a"
+  },
+  "agenda/goal-annex.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "814cd5931a0d33755fad1e24d850326c73150ea2679989057216ad8561f2de33"
+  },
+  "agenda/goal-war-goal.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "5d513621769642f719fe7192c1819138d761e0ce2697b1358aa39212b5a0156c"
+  },
+  "agenda/goal-neutrality.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "761fb0384e7f4dfe2dcf51e4be963854b3d9c1253234362c95cc2432d3e99685"
+  },
+  "agenda/goal-manpower.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "b6e6975d6c73637aea89e28c70c95ad102dfa5cbed4efffd7c5c129c04a9582a"
+  },
+  "agenda/goal-command.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "8b04deedd0517d2cbe34dee6715fa95f8403e62f0b35c3feab42a5652003c43e"
+  },
+  "agenda/goal-intel.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "ccce7f40352b411aa4ca5709f7144b2120454294a931cd65221256bbd7696231"
+  },
+  "agenda/goal-ideology-democratic.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "53e13875504269cd3f00f6667eb0d5a2cb9a13822aceaeef403d08283d65f6b5"
+  },
+  "agenda/goal-ideology-fascist.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "3cbcf761f8c05c6b37f8f4c2a372205f0f2db8c3191fad3aa9d775a6c276cf82"
+  },
+  "agenda/goal-ideology-communist.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "6efeec87bfccded7df4c93c550d4105dcb6c9ff4c3f2a7f8d71baf8cc2283986"
+  },
+  "agenda/goal-ideology-authoritarian.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "6bebc10f31b350294ebd22c1c9d5a1e0f1a6b3851920515cdaaeb4f38d152d8b"
+  },
+  "agenda/goal-colonies.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "af28a7404df17f58a3d262dbe589fe4f82e6c311bf374367fcbfb81cb952e2b0"
+  },
+  "agenda/goal-volunteers.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "c6ce3a8d3e5cd07300c458b85bed80ad3131cc15183c073e2db73828eccd6afe"
+  },
+  "agenda/goal-generic.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "44972635b077668e9ad39b30e5213383688674202b82e51c20ae562289291820"
+  },
+  "conditions/cond-production.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "72c95df5b5dd92ba6efda80487d770d28c97206b3d6be61c76f01c4fb1418ba1"
+  },
+  "conditions/cond-construction.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "9b61fac8d95e21b4dbce71e6167d1e0f0c67ddd63c81023b7a78b3d2b9fc9621"
+  },
+  "conditions/cond-attack.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "3bd2ab57c5a2d32fdd6c34b48d46bc3f77a1a611f1a11c161429d040d9cfd922"
+  },
+  "conditions/cond-defence.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "91550f6e4d23127dfd585020d88401bd97b9f503db16c696ded8fdb16256cb12"
+  },
+  "conditions/cond-politics.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "e1de7e5921dd90c34ff73b17d5e6b9fe118649bea7711c54b60f0b7ecaeaf94c"
+  },
+  "conditions/cond-turmoil.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "71a0afd593a54cbfbed5fee506abb421d12501128f70fdff8f02398af5d70520"
+  },
+  "conditions/cond-civilian-needs.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "045d7ee3ec5db9566bfcaf3bc59afe482bb7e56c6ff8af3a558f16d2356d1e1a"
+  },
+  "conditions/cond-surrender.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "cdbd26f4c207fb18d2a5b833438d309d49e9adf5a7e942e49cedf2e63b680c9d"
+  },
+  "conditions/cond-officers.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "72b3cb42c4f4a4a4c3dda6e9ea524788376ad6eb4800f981359e6516da036d88"
+  },
+  "conditions/cond-purge.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "2f8fb99132d54acaf1de9e66cdf819142b3f3471efd9756bd37445ae48640866"
+  },
+  "conditions/cond-unrest.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "a419f5eee4452d9f8832d5ccb3236c2cc95b6fedc8f3f624a307d93ac2e7ea2d"
+  },
+  "conditions/cond-reform.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "59f1e496758c20e4fd7394363e7b8ae7c5fa29170b791b8985f82247dc8d4f34"
+  },
+  "conditions/cond-mobilisation.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "6db319d10cca919de41fa4c5fbe1467dec91d7989d991ee0498fb38fd88c135d"
+  },
+  "conditions/cond-isolation.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "e39c375e05fd521f92a9b8f55fd045960087f45304cdfaf4101691079e50f6aa"
+  },
+  "conditions/cond-neutrality.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "102a618208a2c459a01148ec9ae1fc350788c34356fb69ab5284ca8741d1edd1"
+  },
+  "conditions/cond-alliance.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "7a40b101639d021372c6985c9de4bd1f14f3cdb8cdc01ff579087f2ad146ea4b"
+  },
+  "conditions/cond-colonial.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "fef58a02c2bb839d81d61d8846a186b5baba2dc81faf26a2dcdc59ee6a520b54"
+  },
+  "conditions/cond-depression.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "73960ec300621ff7d53fb4aefcdb30a7b181d45e7d76ec321ef984ce90b9c9c5"
+  },
+  "conditions/cond-rearmament.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "e81a198af13cf48a22bf4c6e2bc4d33d38a538ef8022b9154ff7a1ca84d2c88a"
+  },
+  "conditions/cond-naval-tradition.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "3fff010b8d4273633f21e4195239f57f8e1f4108eee27bf5303012739ced92c3"
+  },
+  "conditions/cond-air-minded.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "b99574d343c49e0713f0d0e2fa3839333e404102b0c4abccd3a51946daeda2ea"
+  },
+  "conditions/cond-fortress.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "a540b7e7f60603ea1335fd59b53ea9323e9b0ae58c73d4a46559ae413c3206ed"
+  },
+  "conditions/cond-guerrilla.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "a98c52dddb64ed15587d0bd87cec635efc976c4dde7f5d6b62484e09e1b931ca"
+  },
+  "conditions/cond-national-unity.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "f3a5e7c5cb121c025ce07d7431ae92e6bef9fcb9303a4a0f562539d2bfe0604a"
+  },
+  "conditions/cond-scarcity.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "690f7ac4a38b55785940a510ae42f2e2beca88d66c8aaea8dff87e2b857b1576"
+  },
+  "conditions/cond-generic.png": {
+    "size": [
+      96,
+      96
+    ],
+    "mode": "RGBA",
+    "sha256": "1b1a7ef27e4c193807ffecda8be389bd10757502476a424c191887218cb1c490"
+  },
+  "portraits/general-1.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "53d7ac893413bc583565732cc40298c0b221cc9048134e0b5aeed6b0c29b46ff"
+  },
+  "portraits/general-2.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "2a422b9f218257892738d97f1e39f85303095ea967d91d33aae6ff00aede4897"
+  },
+  "portraits/general-3.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "4a09612a9630c0997ce52ef2c3f38833536da4b981d7ce841ef4250434b83cd6"
+  },
+  "portraits/general-4.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "58ba297ef13417211b76b88548937cd0f22afa9644aebd404fab0631cfcaf0a6"
+  },
+  "portraits/admiral-1.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "069b9725b0e86eb38bea53627e13b6af37dfd61fb42eb463917c472a7cf59c4d"
+  },
+  "portraits/admiral-2.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "552da1b6059d81a00560f809e432f5abc99b3545a872022b301f5ace40634595"
+  },
+  "portraits/air-1.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "c7740fc48991d5dfa119ebb6f64fbfbc581b1face4f231784d9eee5274360a1b"
+  },
+  "portraits/air-2.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "92b352a44af39c564c2e17feca2335a905f81576cb2606d05402e76d3386635e"
+  },
+  "portraits/politician-1.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "c5d8863ace40a22690332a1903f0118fca5b4b0ae1571565c962fbd8c55ece41"
+  },
+  "portraits/politician-2.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "acd6795ae2a5ce7831ae18b89dba3e0465d9e27f764a922e84491fbf7cd5b63c"
+  },
+  "portraits/politician-3.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "35daa0426408c88462346975ffbc9a9c1586703b7bfb97319b84990c66f687a2"
+  },
+  "portraits/politician-4.png": {
+    "size": [
+      200,
+      250
+    ],
+    "mode": "RGB",
+    "sha256": "779c6a19953fd01e2d256a46412f6f180eba83a2c00ec45e7282bccdcca3a4f6"
+  },
+  "medals/medal-first-blood.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "d639b73e5f7a984b1fe689add1c2f15d382bd4e4f5d1154cba8bc6e0de54e996"
+  },
+  "medals/medal-conqueror.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "f0278933d0cda5b6448dcd4aa59106e891d996d6d641e3881490e753f713e440"
+  },
+  "medals/medal-industrialist.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "f3818f4211b33bf2404d59c8bd1da3105f3590c6d0fad9f94894c1e7fbb7a42a"
+  },
+  "medals/medal-arsenal.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "f5c853558266cde5912b8a72dd5e407d5cd4dd97f6b769dae96d3394df0d7e90"
+  },
+  "medals/medal-grand-army.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "63c328bd87c6d766b58a364f585dc64a9d48508650601ecda466d328d7ec9612"
+  },
+  "medals/medal-marshal.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "197d43a93ca175f39b82427b34554d3fdf4ee0123a8ad5f32cb97b8a6405a272"
+  },
+  "medals/medal-friends.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "f5f68b9f0d18cd9b8b26f4869f6e901aaaa7a3a43ac094a7a6f5cea825135789"
+  },
+  "medals/medal-puppeteer.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "71ab7dca306a6c2ac171c268107687c310cff290506c9dd22606519c4e58e1fa"
+  },
+  "medals/medal-volunteer.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "a1fafe024e1605aabedb1f5743aaf352b38d190f49cf4902a077afd2eba96333"
+  },
+  "medals/medal-scientist.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "65a3b63713c0179d0031131dc597da47be306866712561356b80105dd4300944"
+  },
+  "medals/medal-atom.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "50e88c4ee635ddb552f2a8b92416e0a655de713d42f5147db81ed7977ee7f666"
+  },
+  "medals/medal-goals.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "60969c047f7a4a95bad63d0980ae92f77ee6d3f6e0310ce84d958c581dfa4927"
+  },
+  "medals/medal-survivor.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "d099e1bd22228efb21e0a9815f4a5f1bde6b05e5d83faf4f68fd0c0ad995b7ad"
+  },
+  "medals/medal-underdog.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "ef6e3a94c97bac9056813d2eb5fb061938b6449bd4cec966aadb07edd228cfe2"
+  },
+  "medals/medal-victory.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "742e90be8f6ffbbc3c51f5a65dfaf6b23450a583a704803c70f00fb50a8adec9"
+  },
+  "ui/ui-window.png": {
+    "size": [
+      192,
+      192
+    ],
+    "mode": "RGBA",
+    "sha256": "d26b238e48a1a527de508d06a014456ef2db9563da05aed68addb3ac47846f37"
+  },
+  "ui/ui-panel.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "27fb819c9f1110aec828d8ac1c76bfbd0f78d6035a3d1d7163a7681bc570c2ab"
+  },
+  "ui/ui-panel-header.png": {
+    "size": [
+      256,
+      40
+    ],
+    "mode": "RGBA",
+    "sha256": "9d1a10da34af78f06f74d1a79c2c730882ef8e5d00ab4f34dd0c7fa86f74cd7d"
+  },
+  "ui/ui-inset.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "97f16c3e9a697b7669e897d7a4592df9382132454d351fc5f813d21425bf1421"
+  },
+  "ui/ui-tooltip.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "7a5ab84aa99b715540a1f00c9f1252674bee9b282e7381647815cfb5a72a10cf"
+  },
+  "ui/ui-topbar.png": {
+    "size": [
+      512,
+      72
+    ],
+    "mode": "RGBA",
+    "sha256": "6c703bf31814f6ba7ec779d606cb27bbbd33773dcf28b6470de6f6bf16421007"
+  },
+  "ui/ui-nation-plate.png": {
+    "size": [
+      256,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "a22f7941a75fa0b255e4f4aab0d02d6f09de6bd4c4bb86a1c157a89d58592638"
+  },
+  "ui/ui-divider.png": {
+    "size": [
+      512,
+      16
+    ],
+    "mode": "RGBA",
+    "sha256": "4925353b99aaf9e3b4bfdc16455874f1d95a80c7a618ed23879bbe728c35dba2"
+  },
+  "ui/ui-heading-mark.png": {
+    "size": [
+      24,
+      24
+    ],
+    "mode": "RGBA",
+    "sha256": "fef0757adc9eb41dd53ba34f83063eb8e3468048a8632b49cae4bcce49d932f6"
+  },
+  "ui/ui-button-normal.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "db371838e447157ef38d0404a2e028b0799c33eaaf80504154d1bae2f3190a30"
+  },
+  "ui/ui-button-hover.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "b1e1684ef9d2589067f82cab00bebcfef296c0b98cad66874196bcb23cf3f48f"
+  },
+  "ui/ui-button-pressed.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "97f1dd67abf25a27d09dd55abaec49cbb5a4d4098a70275fbd6d94e83fc24612"
+  },
+  "ui/ui-button-disabled.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "dd9c6f2ff7954b2b593cd2bb3bed2ac9733d800cba88868c989734da24daf68a"
+  },
+  "ui/ui-button-primary-normal.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "562dfa991d9582d6c9f937ab203743fdc5f6e973150a1f71ab52a3f35b33a350"
+  },
+  "ui/ui-button-primary-hover.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "08dfcff6824f8cff8bd7cde0926290260ea59abb38e88ccf92e26c4cadff4994"
+  },
+  "ui/ui-button-primary-pressed.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "e70823745066750cdc8722aad3726b13340eb8ea6c3641221c5de0afbb125e63"
+  },
+  "ui/ui-button-danger-normal.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "dd6db9c4716655d06f3d6693f30bd11145fb45ba2196de2c233af7db0117d136"
+  },
+  "ui/ui-button-danger-hover.png": {
+    "size": [
+      96,
+      36
+    ],
+    "mode": "RGBA",
+    "sha256": "c32ba4be2829f7a68b58cd7f24b328e8f9b430b5c36329ad54febba5c7d0de7c"
+  },
+  "ui/ui-tab-normal.png": {
+    "size": [
+      96,
+      32
+    ],
+    "mode": "RGBA",
+    "sha256": "8919317a44076def252677f73a0117d1af4915b2ccb72f0e6d1ed12b4664a6f9"
+  },
+  "ui/ui-tab-hover.png": {
+    "size": [
+      96,
+      32
+    ],
+    "mode": "RGBA",
+    "sha256": "3ce1a8f58e48bb7fe155b27b92fcde25056038d06ffae5d21f105287ceb3b5f4"
+  },
+  "ui/ui-tab-active.png": {
+    "size": [
+      96,
+      32
+    ],
+    "mode": "RGBA",
+    "sha256": "0778e804b90a090d40925b2dbb1fce5c3a59dbb94a95c9122025fb58d473c2cc"
+  },
+  "ui/ui-iconbutton-normal.png": {
+    "size": [
+      48,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "2ed2272baff3489e62f1a46032dd22acf4ecab6e90b71cb6be67b61240ffab3a"
+  },
+  "ui/ui-iconbutton-hover.png": {
+    "size": [
+      48,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "688b79ee22e204845c550b4a7e33732cce0ebe5d4f478e36d47f2f6d850c43c0"
+  },
+  "ui/ui-iconbutton-active.png": {
+    "size": [
+      48,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "c5de0bac56eb73a657be2c9f14c78b0f9318095af8184e2f13d86c1daa8b6c04"
+  },
+  "ui/ui-pip-off.png": {
+    "size": [
+      12,
+      28
+    ],
+    "mode": "RGBA",
+    "sha256": "c556c34039786303cceea381027a1f123f29e48ff498c64ca1079461cb229d88"
+  },
+  "ui/ui-pip-on.png": {
+    "size": [
+      12,
+      28
+    ],
+    "mode": "RGBA",
+    "sha256": "8dd93d598eb757a2f98a6e19783356e24db36eedba4e5ef7e040cdaacd0568dd"
+  },
+  "ui/ui-pip-active.png": {
+    "size": [
+      12,
+      28
+    ],
+    "mode": "RGBA",
+    "sha256": "9893a8f10d1e2d760f61e821039895e63e120dcb07474f937a78c4c565025e88"
+  },
+  "ui/ui-close-normal.png": {
+    "size": [
+      28,
+      28
+    ],
+    "mode": "RGBA",
+    "sha256": "7ce4f291c4fe3c4c8f1ac9ff7b08ea784298f8285f40276340942f942e19491b"
+  },
+  "ui/ui-close-hover.png": {
+    "size": [
+      28,
+      28
+    ],
+    "mode": "RGBA",
+    "sha256": "c546cc657c218b671b71ef8204ac3406c351790a5422c4c33b580ede4509603e"
+  },
+  "ui/ui-scroll-track.png": {
+    "size": [
+      16,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "0b1b5c0217756f14e1f206aa10b3c2705f17e11117a05accc022d8f87f4b0256"
+  },
+  "ui/ui-scroll-thumb.png": {
+    "size": [
+      16,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "cce55c7315dd42a654db400e5192829ff458ccb486d72e1c94ff4f9257827721"
+  },
+  "ui/ui-bar-track.png": {
+    "size": [
+      128,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "c3e38d0f04ba59539ef9f48690bc9006ba4dad4fa66cfe823a35572ee0cff045"
+  },
+  "ui/ui-bar-fill.png": {
+    "size": [
+      128,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "512fae5bbd73f0347879a61426c0459d0021ee78860ef877d5bbe155f09f631d"
+  },
+  "ui/ui-field.png": {
+    "size": [
+      64,
+      32
+    ],
+    "mode": "RGBA",
+    "sha256": "ef3a2e0bbcfce8e38ddcd0356b41a3ab4ce1c5084044c158dd80e1b2c3b8c671"
+  },
+  "ui/ui-select-arrow.png": {
+    "size": [
+      16,
+      16
+    ],
+    "mode": "RGBA",
+    "sha256": "b4e8eaf0d135091e8fafaf9b78f67d265a2afb6521c1b6a72792f0fc54913993"
+  },
+  "ui/ui-check-off.png": {
+    "size": [
+      24,
+      24
+    ],
+    "mode": "RGBA",
+    "sha256": "d3d6e6c9a9cba54f172898b993c0060ffe375c9cd57681bbf3409b1676c88b52"
+  },
+  "ui/ui-check-on.png": {
+    "size": [
+      24,
+      24
+    ],
+    "mode": "RGBA",
+    "sha256": "40eea60c5090091b19fea6d2b9dad3bc8bda8d09b0db9715d4cd01dbf317929d"
+  },
+  "ui/ui-map-corner.png": {
+    "size": [
+      128,
+      128
+    ],
+    "mode": "RGBA",
+    "sha256": "4b87037939d3665fe4af67d16c301f5d4bfca82148c6a1c80d43a653ec9cd581"
+  },
+  "ui/ui-logo.png": {
+    "size": [
+      1200,
+      300
+    ],
+    "mode": "RGBA",
+    "sha256": "db3d7d31cf594f57a0fa2e6bb30267fab03bad49747920238d6a786bb37c1696"
+  },
+  "ui/ui-menu-button-normal.png": {
+    "size": [
+      384,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "d1452728065cb6b31303db1c6e30539b00a9db28366037d2229f621d6fa05ce9"
+  },
+  "ui/ui-menu-button-hover.png": {
+    "size": [
+      384,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "3ff6bae0bda9c32489b0a075d4bb5389000adba86f9ec8d009cce5247ae3afd7"
+  },
+  "ui/ui-portrait-frame.png": {
+    "size": [
+      128,
+      160
+    ],
+    "mode": "RGBA",
+    "sha256": "7e21606faa7a2fa311d8681d7deef0ff402dff8269c917c3daf63ad6fa42de46"
+  },
+  "ui/ui-slot-normal.png": {
+    "size": [
+      48,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "c4ae0c00d9da6ba81c568d14fade5447055c1a9ed911a36d961efb3a7c9d9098"
+  },
+  "ui/ui-slot-hover.png": {
+    "size": [
+      48,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "4f59f9c4b1efbca6196cf703a28a45377a1b091b5dedd3b9964562b27661abff"
+  },
+  "ui/ui-slot-empty.png": {
+    "size": [
+      48,
+      48
+    ],
+    "mode": "RGBA",
+    "sha256": "d8840a530dc0ec1d8d59c12621f784a697c9e1bc8e4aa7be752bbdbc6a06e62a"
+  },
+  "ui/ui-section-bar.png": {
+    "size": [
+      320,
+      32
+    ],
+    "mode": "RGBA",
+    "sha256": "5016471ac99581b63d11d9f58e4db7801610bfba9ddbb0d759d2f92b8333de67"
+  },
+  "ui/ui-resource-cell.png": {
+    "size": [
+      112,
+      32
+    ],
+    "mode": "RGBA",
+    "sha256": "25049d9255b4f703e5464a293a84c2dd39c3f496a5fd6c5382e26ceb5c854a51"
+  },
+  "ui/ui-clock-plate.png": {
+    "size": [
+      320,
+      56
+    ],
+    "mode": "RGBA",
+    "sha256": "16f8bed805b4debb8599b1ae4d0d2948293961a548ad08eff0919b363c2b601f"
+  },
+  "ui/ui-clock-dial.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "dcd4f1ea03356d525a4d11b67a12c3c7ed6f3453f5b7a8e0cfe3a3709d2e1237"
+  },
+  "ui/ui-general-card-normal.png": {
+    "size": [
+      72,
+      100
+    ],
+    "mode": "RGBA",
+    "sha256": "483488318504759366531fb2accab4fc5b83dac906efa0fd1445a03f4d79dd89"
+  },
+  "ui/ui-general-card-selected.png": {
+    "size": [
+      72,
+      100
+    ],
+    "mode": "RGBA",
+    "sha256": "a67ae931e853a0305764740e89cfa9019d71e8e4dba0ba1683509901f484e260"
+  },
+  "ui/ui-general-card-add.png": {
+    "size": [
+      72,
+      100
+    ],
+    "mode": "RGBA",
+    "sha256": "57fa330aced9499c1c53e414ee875301392e8e872e7978eb0e34d0d710983eca"
+  },
+  "ui/ui-army-strip.png": {
+    "size": [
+      512,
+      112
+    ],
+    "mode": "RGBA",
+    "sha256": "81b2be861d80f89ce9dd1d9320e7353c43d9a4edd48a04b844dd13e442452930"
+  },
+  "ui/ui-counter-plate.png": {
+    "size": [
+      44,
+      18
+    ],
+    "mode": "RGBA",
+    "sha256": "0d581d56cc87e5c3ae5b61b6239b6455b7d3bd5afb502f5471a43441bc104270"
+  },
+  "ui/ui-counter-plate-selected.png": {
+    "size": [
+      44,
+      18
+    ],
+    "mode": "RGBA",
+    "sha256": "9fbfb91733e9b09195d7a8376131e3b476f85962945fdbddd533598a4b49ef92"
+  },
+  "ui/ui-sym-infantry.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "732f2aba1acd4e0c20bf59f87756abfd49421a9d172efb58cb370532ef28e666"
+  },
+  "ui/ui-sym-mountain-infantry.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "e32b563d263d28cc29b7a04ce247a36186f8b945d8f9347f0e572c0ef88d4213"
+  },
+  "ui/ui-sym-cavalry.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "964609c07db628d853a9afc367817c628be59e938d5c840f1adacd521831f683"
+  },
+  "ui/ui-sym-motorised.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "a7c1789980e0201c1cf0b12f7b3f7f92e8e7a360567e9fde0b111b47a41b50f6"
+  },
+  "ui/ui-sym-armour.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "ba8f0497be85e3b9d8b89cbea7fed76b54b2f7300fca4f685b6749e2ea476242"
+  },
+  "ui/ui-sym-engineers.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "b48d44769cc9bf393600214aacd039b950adb57cf6b7b9b28cca252940de9637"
+  },
+  "ui/ui-sym-marine.png": {
+    "size": [
+      24,
+      14
+    ],
+    "mode": "RGBA",
+    "sha256": "25d73b13972958b34011b6e25cf0fec83c24d4170020d24956841d9eafcb6008"
+  },
+  "ui/ui-minimap-frame.png": {
+    "size": [
+      256,
+      160
+    ],
+    "mode": "RGBA",
+    "sha256": "a752fea6f47fd3342ff37691cfebf5a55ab64b47db8035475fa06eaf9850b2da"
+  },
+  "ui/icon-save.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "1c47c78c0b63e042c5ea51f888eba2657d60976cd169924558444dc5cd6e49f5"
+  },
+  "ui/icon-load.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "0a013b6926a011d470ad3caf66427168b4707b005a276aba78ff9b159cda9620"
+  },
+  "ui/icon-new-game.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "2b018b39151ec2cfcef3b88a3ad8dd3a828f4be21d150ace6f6ac0c45900036f"
+  },
+  "ui/icon-sound.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "476715561cc83454e96bc8e2470a069d440d808a7116acf0bb3d9e8cc21883f2"
+  },
+  "ui/icon-find.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "65566386f67aca6126ee38fcc98a371b11411c0d3c46c936735a2817cf2f9dbc"
+  },
+  "ui/icon-ledger.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "38a1aba46954b2c68907b543ad7a726f0557aab9e01e105bf19755cfa3f151f2"
+  },
+  "ui/icon-outliner.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "f7e0c73fe15619dd9cda00b557925c7c8aaba4e2250440b222b2126b745d4365"
+  },
+  "ui/icon-help.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "8946450109eb6284a02cc9facb9a633fb5cb74d15615f35a9233fa3f07359fd9"
+  },
+  "ui/icon-war-room.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "9d95286d2dcd4334ab55f745253f2346ef7e63244f4d146e186fea9a46411f9e"
+  },
+  "ui/icon-settings.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "88cd1387edebb465e1f19ed0846539cf4b516a3dacaace32b8d7221bcea18f0a"
+  },
+  "ui/icon-decisions.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "e58f1ce75047366c6bc3c0b5d5faadf45acd9a89bae6c4245f4db3e115d043b2"
+  },
+  "ui/icon-agenda.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "80396b26a5d6d72ff50b59b9c8bf27d9ee08133e55a857e76985a2f8898b0aa9"
+  },
+  "ui/icon-research.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "9aca5c546b9780f38a3447e3d02fa0ebccfd9f478f0769d2af4f43508257790c"
+  },
+  "ui/icon-charts.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "c04434ccc4ee2046c71fe8122c8c567c6a13a922bf6c254be6ff06112697301c"
+  },
+  "ui/icon-console.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "33a1dbda806b14804e163aa3f300b779233787ca96bb58d30b1089e34dd5d398"
+  },
+  "ui/icon-multiplayer.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "3840b274005a0451a26ba1d3144788f3d1d04ee8be76ee1e115218b02982da80"
+  },
+  "ui/icon-play.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "63bb73bca527a26ddb6dc8709a6cff62ef97405535c908fd17b01afaa0df6fd6"
+  },
+  "ui/icon-pause.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "2b21cd9b600c726884c8040c5c63594b014e1b0813eebf5589ef8ae228a14833"
+  },
+  "ui/icon-faster.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "882b93345c323e10c1711c82fe8f6b21f83ea0d2fcc040e26fb64bbed326d2b4"
+  },
+  "ui/icon-slower.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "46acf3c00ef86dbcfa65baf6608baabe552e393bf3f40634a7bc462c15701c62"
+  },
+  "ui/icon-zoom-in.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "b97d9e6addfb583bd5942feb8c598c3bcdd061309b5ca435e69e27a33503c68a"
+  },
+  "ui/icon-zoom-out.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "e385b5bf8516ddf5bf19186fb4b8b0ccdad44a94d078b076c640a3eb7285800e"
+  },
+  "ui/icon-close.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "ca2afdc9404ffbdb1d8c62a0792f7ceccb36454ed666a2e04af31175b2d2ac01"
+  },
+  "ui/icon-menu.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "044d0dae1ba093c7f42a0698a1e3ceb3e502df48c28cc038b8deb36276cfde72"
+  },
+  "ui/icon-mode-political.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "af528c67f5b90f850987446e20525c4ed1165f02644ffbe92701021c81344823"
+  },
+  "ui/icon-mode-diplomacy.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "8c988e04b01d6792874dcdcb1a23f62ea906b99412eba1fd17b604a25718e42b"
+  },
+  "ui/icon-mode-factions.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "6c281ab73d59af1cc0f8872eeb575010aeba355c2fe3f0e5f7fe909894e020f2"
+  },
+  "ui/icon-mode-ideology.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "bd0f429e90632e18c7773de646c7a9685e91f1636daf4447a227d1017283009d"
+  },
+  "ui/icon-mode-terrain.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "7e2ec1109df0b1b929000420315342a4ac6005d1d2d7c6d5ce5315da997731d1"
+  },
+  "ui/icon-mode-weather.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "54ee1a833ec2fd0afd7b3bfb2578ca89c294df510e5937a5fc20d5f38ed8801a"
+  },
+  "ui/icon-mode-supply.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "211bd7f11b896c6b4061447a56aeaa9b6c29e3a1ab9487aa27ef5149dd8ede7f"
+  },
+  "ui/icon-mode-infrastructure.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "e502ab16144098e9c2d5c6c26ea7fa9de2643f49ea2772e1af8be7a90bce39d5"
+  },
+  "ui/icon-mode-resources.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "e062c9f61ec6a40d2ec288d75abdda54ecd02c537229fcf25f76fb9178bcf599"
+  },
+  "ui/icon-mode-industry.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "45aa9ce7af88a395deb7687dbd061eed5e9f1589d98d4fea2a8acb54b3baff67"
+  },
+  "ui/icon-mode-people.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "0c018f9485501cb2877da591dd7b8a15886586508c04a06e68bd80c91756e8eb"
+  },
+  "ui/icon-mode-air.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "01ff549310a09a8ef9631e414b0e851b1a4e2148e1310c80c2ad5481a990b28d"
+  },
+  "ui/icon-mode-naval.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "e9ff0a45463747a71fcf593594b39b44401d5094b3f875e187a9d1c903b352f8"
+  },
+  "ui/icon-mode-occupation.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "63ce3535ff3c32ea197f8a313541eae35cd6a09f4bf1d65af07113aad38e85ee"
+  },
+  "ui/icon-mode-intel.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "3073c6c533f84376bb59deb5a8e21eb6d559389c9568137ec1f053017714df4d"
+  },
+  "ui/icon-mode-states.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "eb9ba18bbcc6e4b758d3a24355be47822a9cfac7d6ca397851cb9c2d64ab5af7"
+  },
+  "ui/icon-mode-provinces.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "3bef7d24eff48c07d3f51b15e0c7f4a490a6b3bde895ef9a732a89b7f1c9e2bf"
+  },
+  "ui/icon-screen-politics.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "b66d970f08f5fa9861878cff00c380d31b3418a2aa0e172364cedb391db6d227"
+  },
+  "ui/icon-screen-diplomacy.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "d529efe3852b20ad83e9ec72b290aa5bbe6cc6279899cfcf55ef79cf335f3b30"
+  },
+  "ui/icon-screen-trade.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "7f2d35826becb39792d9a406089ee37a8bfb884fb3448f24471a478fe644a2ac"
+  },
+  "ui/icon-screen-construction.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "6842055c17e53442fab79e1b8875757c90a6d781b2d6e7850b3f5ab507503e93"
+  },
+  "ui/icon-screen-production.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "a9c0f11bf88f40ea90896c510efd70ad2780b25c15b977a2b8355272a914bffb"
+  },
+  "ui/icon-screen-recruit.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "21bc9f88f89050afbd62119800e97d41b92f15a0a163b8ead908920dabc5460a"
+  },
+  "ui/icon-screen-command.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "c08ba0014c919162cde38594f3661f43311ecf7ab619996b18262970df347c02"
+  },
+  "ui/icon-screen-navy.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "34b28b23ca96cc3729ffe6f284ef4b146402c05d45002cdda967731530dbfd5c"
+  },
+  "ui/icon-screen-air.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "72fc4b05f344302aecfa9505823c5a635b1ae68237949054bd720ad898c11271"
+  },
+  "ui/icon-screen-intel.png": {
+    "size": [
+      64,
+      64
+    ],
+    "mode": "RGBA",
+    "sha256": "af3bc7ce11d1440bdf99e63c53771c36d79111820bcba0b49b50e9982ead1904"
+  }
+}

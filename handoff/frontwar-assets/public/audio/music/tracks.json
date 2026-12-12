@@ -1,0 +1,112 @@
+{
+  "tracks": [
+    {
+      "file": "menu-theme.mp3",
+      "title": "The Atlas Room",
+      "mood": "menu",
+      "bpm": 73,
+      "meter": "4/4",
+      "duration": 163.408,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "peace-1.mp3",
+      "title": "Shutters at First Light",
+      "mood": "peace",
+      "bpm": 70,
+      "meter": "4/4",
+      "duration": 225.029,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "peace-2.mp3",
+      "title": "The Mill and the Orchard",
+      "mood": "peace",
+      "bpm": 87,
+      "meter": "4/4",
+      "duration": 226.29,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "peace-3.mp3",
+      "title": "Dancing after Closing",
+      "mood": "peace",
+      "bpm": 84,
+      "meter": "3/4",
+      "duration": 219.886,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "tension-1.mp3",
+      "title": "A Lamp Left Burning",
+      "mood": "tension",
+      "bpm": 88,
+      "meter": "4/4",
+      "duration": 223.782,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "tension-2.mp3",
+      "title": "Unopened Telegrams",
+      "mood": "tension",
+      "bpm": 69,
+      "meter": "4/4",
+      "duration": 228.209,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "tension-3.mp3",
+      "title": "Lowering Sky",
+      "mood": "tension",
+      "bpm": 70,
+      "meter": "4/4",
+      "duration": 225.029,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "war-1.mp3",
+      "title": "Orders before Daybreak",
+      "mood": "war",
+      "bpm": 104,
+      "meter": "4/4",
+      "duration": 227.138,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "war-2.mp3",
+      "title": "Across the Shale",
+      "mood": "war",
+      "bpm": 121,
+      "meter": "4/4",
+      "duration": 227.749,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "war-3.mp3",
+      "title": "Frost on the Rails",
+      "mood": "war",
+      "bpm": 67,
+      "meter": "4/4",
+      "duration": 234.854,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "war-4.mp3",
+      "title": "Names in the Margin",
+      "mood": "war",
+      "bpm": 65,
+      "meter": "4/4",
+      "duration": 241.908,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    },
+    {
+      "file": "peace-conference.mp3",
+      "title": "The Last Signature",
+      "mood": "end",
+      "bpm": 74,
+      "meter": "4/4",
+      "duration": 109.384,
+      "licence": "Original AI-assisted composition and procedural performance for FrontWar. No third-party recordings or samples. See frontwar-audio/provenance.txt."
+    }
+  ]
+}
