@@ -1440,6 +1440,8 @@ export const en = {
   'decisions.group.general': 'Political decisions',
   'decisions.again': 'Again in {days} days',
   'decisions.cooldownWhy': 'Taken lately. It can be taken again {days} days after it was last taken.',
+  'faction.members': '{n} members',
+  'faction.shareWhy': 'Weight in the faction: {n}% of the members\' factories ({f} Workshops and Arsenals).',
   'overview.title': 'Formation overview',
   'overview.formations': 'formations',
   'overview.countWhy': 'All your formations in the field, in armies or not.',

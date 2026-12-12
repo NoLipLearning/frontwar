@@ -251,22 +251,35 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
       <h2>{t('diplomacy.myFaction')}</h2>
       {myFaction ? (
         <>
-          <p data-testid="my-faction">
-            <strong>{myFaction.name}</strong>: {myFaction.members.map((m) => (m === myFaction.leader ? `${name(m)} (${t('diplomacy.leader')})` : name(m))).join(', ')}
-          </p>
-          {myFaction.leader === player && rules.relations && myFaction.members.length > 1 && (
-            <ul className="queue" data-testid="faction-members">
-              {myFaction.members.filter((m) => m !== player).map((m) => (
-                <li key={m} className="queue-head">
-                  <span>{name(m)}</span>
-                  <span>
-                    <Button command={{ type: 'faction.handOver', country: player, target: m }} label={dpt('faction.handOver')} why={dpt('faction.handOverWhy', { n: Math.round(rules.relations!.handOverMilli / MILLI) })} />
-                    <Button command={{ type: 'faction.kick', country: player, target: m }} label={dpt('faction.kick')} why={dpt('faction.kickWhy', { cost: num(rules.relations!.faction.kickCostMilli), insult: Math.round(rules.relations!.insults.kicked / MILLI) })} danger />
-                  </span>
-                </li>
-              ))}
+          <div className="faction-card" data-testid="my-faction">
+            <div className="faction-title"><strong>{myFaction.name}</strong><small>{t('faction.members', { n: myFaction.members.length })}</small></div>
+            <ul className="faction-members" data-testid="faction-members">
+              {(() => {
+                const weight: Record<string, number> = {};
+                for (const id in state.states) {
+                  const st = state.states[id]!;
+                  if (myFaction.members.includes(st.owner)) weight[st.owner] = (weight[st.owner] ?? 0) + st.workshops + st.arsenals;
+                }
+                const total = Math.max(1, myFaction.members.reduce((n, m) => n + (weight[m] ?? 0), 0));
+                return [...myFaction.members].sort((a, b) => (weight[b] ?? 0) - (weight[a] ?? 0) || (a < b ? -1 : 1)).map((m) => {
+                  const share = Math.round(((weight[m] ?? 0) * 100) / total);
+                  return (
+                    <li key={m} className={m === myFaction.leader ? 'leader' : ''}>
+                      <Flag id={m} colour={colourOf(m)} className="country-flag" />
+                      <span className="faction-name">{m === myFaction.leader && <span className="crown" title={t('diplomacy.leader')}>♛</span>}{name(m)}</span>
+                      <span className="faction-share" title={t('faction.shareWhy', { n: share, f: weight[m] ?? 0 })}><span className="bar"><span style={{ width: `${share}%` }} /></span><small>{share}%</small></span>
+                      {myFaction.leader === player && rules.relations && m !== player && (
+                        <span className="faction-actions">
+                          <Button command={{ type: 'faction.handOver', country: player, target: m }} label={dpt('faction.handOver')} why={dpt('faction.handOverWhy', { n: Math.round(rules.relations!.handOverMilli / MILLI) })} />
+                          <Button command={{ type: 'faction.kick', country: player, target: m }} label={dpt('faction.kick')} why={dpt('faction.kickWhy', { cost: num(rules.relations!.faction.kickCostMilli), insult: Math.round(rules.relations!.insults.kicked / MILLI) })} danger />
+                        </span>
+                      )}
+                    </li>
+                  );
+                });
+              })()}
             </ul>
-          )}
+          </div>
           <button onClick={() => act({ type: 'diplomacy.leaveFaction', country: player })}>{t('diplomacy.leave')}</button>
         </>
       ) : (
