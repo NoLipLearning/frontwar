@@ -1,4 +1,113 @@
 {
-  "about": "Music the game plays in turn. Add only music made for FrontWar or held under a licence that allows it in a game (for example CC0 or CC BY with credit), put the file in this folder, and fill in title and licence. While this list is empty, the game plays its own score (src/ui/audio/score.ts): three pieces for peace, tension and war.",
-  "tracks": []
+  "about": "Music the game plays, chosen by mood: menu (title screen), peace, tension, war, end (peace conference or game over); a track without a mood fits any. Add only music made for FrontWar or held under a licence that allows it in a game (for example CC0 or CC BY with credit), put the file in this folder, and fill in title, mood and licence. While this list is empty, the game plays its own score (src/ui/audio/score.ts).",
+  "tracks": [
+    {
+      "file": "menu-theme.mp3",
+      "title": "The Atlas Room",
+      "mood": "menu",
+      "bpm": 73,
+      "meter": "4/4",
+      "duration": 163.408,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "peace-1.mp3",
+      "title": "Shutters at First Light",
+      "mood": "peace",
+      "bpm": 70,
+      "meter": "4/4",
+      "duration": 225.029,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "peace-2.mp3",
+      "title": "The Mill and the Orchard",
+      "mood": "peace",
+      "bpm": 87,
+      "meter": "4/4",
+      "duration": 226.29,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "peace-3.mp3",
+      "title": "Dancing after Closing",
+      "mood": "peace",
+      "bpm": 84,
+      "meter": "3/4",
+      "duration": 219.886,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "tension-1.mp3",
+      "title": "A Lamp Left Burning",
+      "mood": "tension",
+      "bpm": 88,
+      "meter": "4/4",
+      "duration": 223.782,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "tension-2.mp3",
+      "title": "Unopened Telegrams",
+      "mood": "tension",
+      "bpm": 69,
+      "meter": "4/4",
+      "duration": 228.209,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "tension-3.mp3",
+      "title": "Lowering Sky",
+      "mood": "tension",
+      "bpm": 70,
+      "meter": "4/4",
+      "duration": 225.029,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "war-1.mp3",
+      "title": "Orders before Daybreak",
+      "mood": "war",
+      "bpm": 104,
+      "meter": "4/4",
+      "duration": 227.138,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "war-2.mp3",
+      "title": "Across the Shale",
+      "mood": "war",
+      "bpm": 121,
+      "meter": "4/4",
+      "duration": 227.749,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "war-3.mp3",
+      "title": "Frost on the Rails",
+      "mood": "war",
+      "bpm": 67,
+      "meter": "4/4",
+      "duration": 234.854,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "war-4.mp3",
+      "title": "Names in the Margin",
+      "mood": "war",
+      "bpm": 65,
+      "meter": "4/4",
+      "duration": 241.908,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    },
+    {
+      "file": "peace-conference.mp3",
+      "title": "The Last Signature",
+      "mood": "end",
+      "bpm": 74,
+      "meter": "4/4",
+      "duration": 109.384,
+      "licence": "Written for FrontWar in December 2026 with ChatGPT: composed and performed by code (tools/music/source), no outside recordings, samples or scores. Owned by the FrontWar project; see tools/music/provenance.txt."
+    }
+  ]
 }

@@ -121,9 +121,13 @@ What the map tells the player without a click (`MapCanvas.tsx`, words in `src/ui
 `select` (picking a formation or fleet), `order` (an order given), `error`, `build`,
 `confirm`, `war`, `peace`, `battle`. Every effect is synthesised in code, so we own it.
 
-Music plays the files listed in `public/audio/music/tracks.json`, in turn. Only add music
-made for FrontWar or under a licence that allows use in a game (CC0, or CC BY with the credit
-written in the `licence` field). Until then the game plays its own quiet chord pad.
+Music plays the files listed in `public/audio/music/tracks.json`, chosen by the mood of the
+game (`src/ui/audio/playlist.ts`): `menu` before a game starts, `peace`, `tension` (Alarm at 50%
+or more), `war` (the player at war) and `end` (a peace conference seat or the end of the game).
+A change of mood fades the playing track out over three seconds. The soundtrack is "The Atlas
+Room", twelve pieces made for FrontWar (`tools/music/README.md`). Only add music made for
+FrontWar or under a licence that allows use in a game (CC0, or CC BY with the credit written in
+the `licence` field). With an empty list the game plays its own score (`score.ts`).
 Players change volumes with the speaker button; settings are kept in the browser.
 
 ## Reading, seeing and languages

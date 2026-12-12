@@ -150,6 +150,7 @@ export function SoundMenu() {
             <input type="checkbox" checked={settings.muted} onChange={(e) => sound.update({ muted: e.target.checked })} />
             <span>{t('sound.mute')}</span>
           </label>
+          {sound.nowPlaying && <p className="hint" title={sound.nowPlaying.licence}>{t('sound.nowPlaying', { title: sound.nowPlaying.title })}</p>}
           <p className="hint">{t('sound.about')}</p>
         </div>
       )}
