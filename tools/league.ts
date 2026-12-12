@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
 import { defaultJobs, runJobs } from './lib/parallel';
-import { GameSession, HOURS_PER_DAY, atWar, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, type GameState, type LandData, type WorldMap } from '../src/sim';
+import { GameSession, HOURS_PER_DAY, atWar, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, warCensus, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -103,7 +103,10 @@ export interface LeagueGame {
   firstSeen: Record<string, number | null>;
   countries: Record<string, CountryLine>;
   alarms: string[];
+  /** Wars under way at the end (war records: one per conflict, however many countries join). */
   wars: number;
+  /** Country pairs at war at the end. */
+  warPairs: number;
   seconds: number;
   /** Occupation at the end and over the game: states held from an enemy, unsettled land taken at a peace, average resistance there, the most states under foreign rule at once, acts of sabotage still on record, risings, collaboration governments set up, and the most formations abroad as volunteers. */
   unrest: { held: number; unsettled: number; resistance: number; peak: number; sabotages: number; risings: number; collaborations: number; volunteers: number };
@@ -191,7 +194,7 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
     else unrest.held++;
   }
   unrest.resistance = foreign === 0 ? 0 : Math.round(resistance / foreign / 10);
-  return { seed, firstSeen, countries, alarms: [...alarms], wars: state.wars.length, seconds: (performance.now() - began) / 1000, unrest };
+  return { seed, firstSeen, countries, alarms: [...alarms], wars: warCensus(state).wars, warPairs: state.wars.length, seconds: (performance.now() - began) / 1000, unrest };
 }
 
 /** Whether a game passed a milestone: done by its day, or (for 'never') not done before it. */
@@ -252,7 +255,7 @@ export function leagueReport(book: LeagueBook, games: LeagueGame[], years: numbe
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...games.map((g) => `| ${g.seed} | ${g.unrest.held} | ${g.unrest.unsettled} | ${g.unrest.resistance}% | ${g.unrest.peak} | ${g.unrest.sabotages} | ${g.unrest.risings} | ${g.unrest.collaborations} | ${g.unrest.volunteers} |`),
     '',
-    `Wars under way at the end: ${games.map((g) => g.wars).join(', ')}. Time: ${games.map((g) => `${g.seconds.toFixed(0)} s`).join(', ')}.`,
+    `Wars under way at the end: ${games.map((g) => g.wars).join(', ')} (war pairs: ${games.map((g) => g.warPairs).join(', ')}). Time: ${games.map((g) => `${g.seconds.toFixed(0)} s`).join(', ')}.`,
     '',
     alarms.length === 0 ? '**No sanity alarms.**' : `## Sanity alarms (bugs)\n\n${alarms.join('\n')}`,
     '',

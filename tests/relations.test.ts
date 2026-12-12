@@ -144,6 +144,23 @@ describe('subjects', () => {
     expect(s.countries.CYP!.overlord).toBe('');
   });
 
+  it('never lift the lord above its call-up total through tribute, and the subject keeps the rest', () => {
+    const session = start();
+    const s = session.state;
+    s.countries.GBR!.mandateMilli = 900_000;
+    const gbr = s.countries.GBR!;
+    const ind = s.countries.IND!;
+    // Britain is already at its call-up total, so tribute has no room to add men.
+    gbr.manpower = gbr.recruitable;
+    ind.manpower = 2_000_000;
+    const indBefore = ind.manpower;
+    session.advance(24 * 8);
+    // The call-up total is worked out every 30 days, so it cannot have moved within this week.
+    expect(gbr.manpower).toBeLessThanOrEqual(gbr.recruitable);
+    // Men Britain did not take stay with India.
+    expect(ind.manpower).toBeGreaterThanOrEqual(indBefore - 1);
+  });
+
   it('go free on their own at full autonomy', () => {
     const session = start();
     const s = session.state;
