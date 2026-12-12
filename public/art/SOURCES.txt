@@ -5,3 +5,13 @@ equipment   ChatGPT
 icons       ChatGPT, with a pale halo and dark outline added by Claude (tools: comparison/icons-outline-test.png)
 textures    Claude
 icons (aluminium, chromium, rubber, tungsten)  Claude, drawn in code (tools/art/material_icons.py) with the same halo and outline
+
+Second pack (ChatGPT for FrontWar, December 2026; imported from the Codex handoff, originals and contact sheets in project files frontwar-art/chatgpt-2/)
+equipment   ChatGPT (heavy fighter, jet fighter, naval bomber, transport, battlecruiser, heavy and light cruiser, support kit, atomic bomb, guided missile)
+units       ChatGPT (unit-*: battalion pictures for kinds without their own equipment picture)
+icons       ChatGPT (buildings, national figures, experience, support companies icon-co-*, technologies icon-tech-*)
+agenda      ChatGPT (goal-*: Agenda goal badges)
+conditions  ChatGPT (cond-*: Condition badges)
+events      ChatGPT (twelve more event photographs; fictional scenes, no real people)
+medals      ChatGPT (medal-*: one per achievement)
+portraits   ChatGPT (public/portraits/generic: fictional people for leaders without an archive photo)

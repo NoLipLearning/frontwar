@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { MILLI, POOLS, allyResearchMilli, checkDoctrineBoost, doctrinePool, poolMilli, type ExperiencePoolRules, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
+import { ArtIcon } from './Art';
 import { branchPicture, pictureFile, techPicture, type TechPicture } from './techPictures';
 
 interface Props {
@@ -246,7 +247,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
           <span className="muted" title={rt('research.speedWhy', { bonus: (speed - ally) / 10, ally: ally / 10, per: (rules.ally?.perMemberMilli ?? 0) / 10, max: (rules.ally?.maxMilli ?? 0) / 10 })}>{rt('research.speed', { pct: 100 + speed / 10 })}</span>
           {pools && (
             <span className="muted" data-testid="research-experience" title={rt('research.xpWhy', { cost: pools.doctrine.cost, share: pools.doctrine.shareMilli / 10, max: pools.max })}>
-              {POOLS.map((pool) => rt(`research.xp.${pool}`, { n: Math.floor(poolMilli(state, pools, player, pool) / MILLI) })).join(' · ')}
+              {POOLS.map((pool, i) => <span key={pool} className="xp-pool">{i > 0 ? ' · ' : ''}<ArtIcon id={`experience${pool[0]!.toUpperCase()}${pool.slice(1)}`} />{rt(`research.xp.${pool}`, { n: Math.floor(poolMilli(state, pools, player, pool) / MILLI) })}</span>)}
             </span>
           )}
         </div>

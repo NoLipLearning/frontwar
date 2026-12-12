@@ -37,15 +37,32 @@ export function usePortraits(): Record<string, PortraitEntry> {
   return all;
 }
 
+/** Who a portrait shows, for the stand-in picture when there is no archive photo. */
+export type PortraitRole = 'politician' | 'general' | 'admiral' | 'air';
+
+/** Fictional stand-in faces (public/portraits/generic), how many of each role. */
+const GENERIC: Record<PortraitRole, number> = { politician: 4, general: 4, admiral: 2, air: 2 };
+
+/** The stand-in picture for a person without a photo: always the same one for the same name. */
+export function genericPortrait(name: string, role: PortraitRole): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return `generic/${role}-${(h % GENERIC[role]) + 1}.webp`;
+}
+
 /**
- * A real person's portrait from an archive photo, or a plain name card when there is none.
+ * A real person's portrait from an archive photo. Without one, a made-up face of the right kind
+ * when the role is known (the tooltip says it is a stand-in), else a plain name card.
  * The tooltip names the photo's author and licence.
  */
-export function Portrait({ name, small = false }: { name: string; small?: boolean }) {
+export function Portrait({ name, small = false, role }: { name: string; small?: boolean; role?: PortraitRole }) {
   const all = usePortraits();
   const p = name ? all[name] : undefined;
   const cls = small ? 'portrait small' : 'portrait';
   if (!p) {
+    if (name && role) {
+      return <img className={`${cls} stand-in`} src={`${import.meta.env.BASE_URL}portraits/${genericPortrait(name, role)}`} alt={name} title={`${name}\n${t('portrait.standIn')}`} loading="lazy" />;
+    }
     const initials = name
       .split(/\s+/)
       .filter((w) => /^[A-ZÀ-Ž]/.test(w))

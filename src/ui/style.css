@@ -286,6 +286,11 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 .agenda-card { position: absolute; display: flex; flex-direction: column; justify-content: space-between; text-align: left; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--line); background: #232b35; color: var(--text); cursor: pointer; overflow: hidden; font: inherit; }
 .agenda-card .name { font-size: 0.8125rem; font-weight: 600; line-height: 1.2; }
 .agenda-card .meta { font-size: 0.6875rem; color: var(--muted); }
+.agenda-card { padding-right: 54px; }
+.agenda-card .goal-badge { position: absolute; right: 6px; top: 50%; width: 44px; height: 44px; margin-top: -22px; pointer-events: none; }
+.goal-badge.big { float: right; width: 72px; height: 72px; margin: 0 0 6px 10px; }
+.agenda-condition .condition-badge { float: left; width: 40px; height: 40px; margin: 0 8px 4px 0; }
+.condition-badge.small { width: 22px; height: 22px; vertical-align: middle; margin: -3px 5px -3px -4px; }
 .agenda-card .progress { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
 .agenda-card.done { background: #24402e; border-color: #3f7a52; }
 .agenda-card.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -354,6 +359,12 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .war-room .battle-log li { cursor: pointer; }
 .war-room .battle-log li:hover { text-decoration: underline; }
 .war-room .achievements { columns: 2; }
+.war-room .achievements li { display: flex; align-items: center; gap: 6px; break-inside: avoid; margin-bottom: 4px; }
+.war-room .achievements .medal { width: 30px; height: 30px; flex: none; }
+.war-room .achievements .locked .medal { filter: grayscale(1) brightness(0.55); opacity: 0.7; }
+.portrait.stand-in { object-fit: cover; }
+table.ledger.plain th .equipment-picture.small { width: 3rem; height: auto; vertical-align: middle; margin-right: 4px; }
+table.ledger.plain th .art-icon { width: 1.5rem; height: 1.5rem; vertical-align: middle; margin-right: 4px; }
 .badge { display: inline-block; min-width: 16px; margin-left: 6px; padding: 0 5px; border-radius: 8px; background: #ff7a45; color: #14181d; font-size: 0.6875rem; font-weight: 700; text-align: center; }
 .key-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 8px 0; }
 .key-grid label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

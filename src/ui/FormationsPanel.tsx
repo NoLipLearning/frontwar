@@ -1,7 +1,7 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
 import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
-import { ArtIcon, EquipmentPicture } from './Art';
+import { ArtIcon, CompanyIcon, designPicture, UnitPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { rt } from './lang/research.en';
 
@@ -83,7 +83,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
 
   const inField = Object.values(state.units).filter((u) => u.owner === player).length;
   /** The picture that stands for a design: its heaviest equipment. */
-  const pictureOf = (rule: { equipment: Record<string, number> }) => ['heavy_tank', 'medium_tank', 'light_tank', 'motor_transport', 'infantry_kit', 'artillery'].find((k) => (rule.equipment[k] ?? 0) > 0) ?? 'infantry_kit';
+  const pictureOf = (id: string) => designPicture((state.templates[id] ?? rules.standardFormations[id])?.battalions ?? {});
   return (
     <div data-testid="formations">
       <div className="figures">
@@ -105,7 +105,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           const mine = Object.values(state.units).filter((u) => u.owner === player && u.formation === id).length;
           return (
             <li key={id} className="line-card design-card" data-testid="design">
-              <EquipmentPicture id={pictureOf(rule)} />
+              <UnitPicture id={pictureOf(id)} />
               <div className="line-body">
                 <div className="line-head">
                   <strong>{designName(state, id)}</strong>
@@ -158,7 +158,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
             const trained = rule && rule.trainingDays > 0 ? Math.max(0, Math.min(100, Math.round(((rule.trainingDays - order.daysLeft) * 100) / rule.trainingDays))) : 100;
             return (
               <li key={index} className="line-card training-card" data-testid="training-order">
-                {rule && <EquipmentPicture id={pictureOf(rule)} small />}
+                <UnitPicture id={pictureOf(order.template)} small />
                 <div className="line-body">
                   <div className="line-head">
                     <strong>{designName(state, order.template)}</strong>
@@ -202,7 +202,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 const n = editing.c.battalions[id] ?? 0;
                 return (
                   <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.partWhy', { men: part.men, width: part.width, attack: part.attack, hard: part.hardAttack ?? 0, defence: part.defence, hardness: Math.floor((part.hardnessMilli ?? 0) / 10), piercing: Math.floor((part.piercingMilli ?? 0) / 10), org: part.organisation, speed: part.speedKmPerDay, days: part.trainingDays, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
-                    <th>{partName(id)}</th>
+                    <th><UnitPicture id={id} small /> {partName(id)}</th>
                     <td>
                       <button onClick={() => setCount_('battalions', id, n - 1)} disabled={n === 0} data-testid={`less-${id}`}>−</button>
                       <span data-testid={`count-${id}`}> {n} </span>
@@ -221,7 +221,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 const on = (editing.c.support[id] ?? 0) > 0;
                 return (
                   <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.supportPartWhy', { men: part.men, attack: part.attack, hard: part.hardAttack ?? 0, defence: part.defence, org: part.organisation, supply: part.supplyMilli / 10, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
-                    <th>{partName(id)}</th>
+                    <th><CompanyIcon id={id} /> {partName(id)}</th>
                     <td>
                       <input type="checkbox" checked={on} disabled={!on && supportTotal >= rules.designs.maxSupport} onChange={(e) => setCount_('support', id, e.target.checked ? 1 : 0)} data-testid={`support-${id}`} />
                     </td>

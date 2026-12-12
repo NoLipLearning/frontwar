@@ -228,7 +228,7 @@ function Navy({ state, player, issue, land, baseName, seaName, fleetId, onPickFl
       <ol className="lines">
         {fleets.map((fleet) => (
           <li key={fleet.id} className={`line-card fleet-card${fleet.id === fleetId ? ' active' : ''}`} data-testid="fleet">
-            <Portrait name={fleet.admiral?.name ?? ''} small />
+            <Portrait name={fleet.admiral?.name ?? ''} small role="admiral" />
             <div className="line-body">
               <div className="line-head">
                 <strong>{t('fleet.name', { n: Number(fleet.id.slice(1)) })}</strong>

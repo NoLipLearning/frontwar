@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { conditionBadge, conditionBadgeUrl, goalBadge, goalBadgeUrl } from './badges';
 import {
   HOURS_PER_DAY,
   MILLI,
@@ -159,6 +160,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
             ) : (
               agenda.conditions.map((c) => (
                 <div key={c.id} className="agenda-condition">
+                  <img className="condition-badge" src={conditionBadgeUrl(conditionBadge(c.id, c.modifiers))} alt="" aria-hidden="true" />
                   <strong>{at(`condition.${c.id}`)}</strong>{' '}
                   <span className="sub">{c.untilDay < 0 ? at('agenda.permanent') : at('agenda.until', { date: formatDate(dateFromHour(c.untilDay * HOURS_PER_DAY)).replace(/^\d\d:\d\d, /, '') })}</span>
                   <ul>{describeModifiers(c.modifiers).map((m) => <li key={m}>{m}</li>)}</ul>
@@ -167,6 +169,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
             )}
             {shown && (
               <div className="agenda-detail">
+                <img className="goal-badge big" src={goalBadgeUrl(goalBadge(shown))} alt="" aria-hidden="true" />
                 <h2>{goalName(shown.id)}</h2>
                 <p className="sub">{at(`agenda.status.${statusOf(shown)}`)} · {at('agenda.days', { n: shown.days })}</p>
                 <p>{at(`goal.${shown.id}.desc`)}</p>
@@ -208,6 +211,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
                     onClick={() => (status === 'open' ? pick(g) : setFocus(g.id))}
                     title={at(`agenda.status.${status}`)}
                   >
+                    <img className="goal-badge" src={goalBadgeUrl(goalBadge(g))} alt="" aria-hidden="true" loading="lazy" />
                     <span className="name">{goalName(g.id)}</span>
                     <span className="meta">
                       {status === 'current' ? at('agenda.daysLeft', { done: agenda.daysDone, days: g.days }) : status === 'queued' ? `${at('agenda.status.queued')} ${agenda.queue.indexOf(g.id) + 1}` : at('agenda.days', { n: g.days })}
