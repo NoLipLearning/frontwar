@@ -422,6 +422,186 @@
         24
       ],
       "use": "large main-menu button under the mouse"
+    },
+    {
+      "file": "ui-portrait-frame",
+      "w": 128,
+      "h": 160,
+      "slice": [
+        20,
+        20,
+        20,
+        20
+      ],
+      "use": "frame around the leader portrait on the Government screen: steel rim, bronze inner hairline, empty dark centre"
+    },
+    {
+      "file": "ui-slot-normal",
+      "w": 48,
+      "h": 48,
+      "use": "square sunken well behind a small badge (laws, advisors, Conditions)"
+    },
+    {
+      "file": "ui-slot-hover",
+      "w": 48,
+      "h": 48,
+      "use": "the same well with its bronze rim lit"
+    },
+    {
+      "file": "ui-slot-empty",
+      "w": 48,
+      "h": 48,
+      "use": "an empty well with a faint engraved plus"
+    },
+    {
+      "file": "ui-section-bar",
+      "w": 320,
+      "h": 32,
+      "slice": [
+        0,
+        48,
+        0,
+        48
+      ],
+      "use": "section header strip inside a screen, with a small square well at the left for an icon"
+    },
+    {
+      "file": "ui-resource-cell",
+      "w": 112,
+      "h": 32,
+      "slice": [
+        8,
+        12,
+        8,
+        32
+      ],
+      "use": "one resource in the top bar: icon well on the left, plain area for the number; the left margin holds the icon well so it never stretches"
+    },
+    {
+      "file": "ui-clock-plate",
+      "w": 320,
+      "h": 56,
+      "slice": [
+        0,
+        64,
+        0,
+        64
+      ],
+      "use": "plate behind the date and the speed pips"
+    },
+    {
+      "file": "ui-clock-dial",
+      "w": 64,
+      "h": 64,
+      "use": "round dial beside the clock: an invented brass compass rose under glass"
+    },
+    {
+      "file": "ui-general-card-normal",
+      "w": 72,
+      "h": 100,
+      "use": "card frame for one army in the bottom strip: portrait well at the top (56x64), number plate at the bottom"
+    },
+    {
+      "file": "ui-general-card-selected",
+      "w": 72,
+      "h": 100,
+      "use": "the same card with its bronze rim lit"
+    },
+    {
+      "file": "ui-general-card-add",
+      "w": 72,
+      "h": 100,
+      "use": "an empty card with an engraved plus: make a new army"
+    },
+    {
+      "file": "ui-army-strip",
+      "w": 512,
+      "h": 112,
+      "slice": [
+        24,
+        64,
+        24,
+        64
+      ],
+      "use": "the tray along the bottom of the screen that holds the army cards"
+    },
+    {
+      "file": "ui-counter-plate",
+      "w": 44,
+      "h": 18,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "use": "unit counter plate in pale neutral grey (#c8ccd0), tinted in the game to the country colour"
+    },
+    {
+      "file": "ui-counter-plate-selected",
+      "w": 44,
+      "h": 18,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "use": "the counter plate with a bright white rim"
+    },
+    {
+      "file": "ui-sym-infantry",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with an X"
+    },
+    {
+      "file": "ui-sym-mountain-infantry",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with a small peak at the bottom"
+    },
+    {
+      "file": "ui-sym-cavalry",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with one diagonal"
+    },
+    {
+      "file": "ui-sym-motorised",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with an X and a wheel dot below"
+    },
+    {
+      "file": "ui-sym-armour",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with an oval track"
+    },
+    {
+      "file": "ui-sym-engineers",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with a bridge mark"
+    },
+    {
+      "file": "ui-sym-marine",
+      "w": 24,
+      "h": 14,
+      "use": "white map symbol: a box with an X and an anchor tick"
+    },
+    {
+      "file": "ui-minimap-frame",
+      "w": 256,
+      "h": 160,
+      "slice": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "use": "frame for an overview map"
     }
   ],
   "icons": {

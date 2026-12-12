@@ -4,6 +4,7 @@ events      ChatGPT
 equipment   ChatGPT
 icons       ChatGPT, with a pale halo and dark outline added by Claude (tools: comparison/icons-outline-test.png)
 textures    Claude
+interface   ChatGPT pack (frontwar-ui-chatgpt*.zip, frontwar-icons-chatgpt.zip, 2026-12-12) in public/art/ui/chatgpt/, brought to tools/art/ui-spec.json by tools/art/ui_import.py; Claude's drawn pack in public/art/ui/claude/ stays as the second skin
 icons (aluminium, chromium, rubber, tungsten)  Claude, drawn in code (tools/art/material_icons.py) with the same halo and outline
 
 Second pack (ChatGPT for FrontWar, December 2026; imported from the Codex handoff, originals and contact sheets in project files frontwar-art/chatgpt-2/)
