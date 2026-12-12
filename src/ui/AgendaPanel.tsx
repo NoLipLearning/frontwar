@@ -205,7 +205,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
                   <button
                     key={g.id}
                     className={`agenda-card ${status}`}
-                    style={{ left: left(g), top: top(g), width: CARD_W, height: CARD_H }}
+                    style={{ left: left(g), top: top(g), width: CARD_W, height: CARD_H, paddingRight: 56 }}
                     onMouseEnter={() => setFocus(g.id)}
                     onFocus={() => setFocus(g.id)}
                     onClick={() => (status === 'open' ? pick(g) : setFocus(g.id))}
