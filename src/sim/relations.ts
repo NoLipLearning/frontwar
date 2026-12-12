@@ -671,7 +671,9 @@ export function dailyRelations(state: GameState, politics: PoliticsRules | undef
       }
     }
     if (weekly && band.manpowerWeeklyMilli > 0 && sub.manpower > 0) {
-      const men = Math.floor((sub.manpower * band.manpowerWeeklyMilli) / MILLI);
+      // The lord takes men only up to its own call-up total; the subject keeps the rest.
+      const room = Math.max(0, lord.recruitable - lord.manpower);
+      const men = Math.min(Math.floor((sub.manpower * band.manpowerWeeklyMilli) / MILLI), room);
       sub.manpower -= men;
       lord.manpower += men;
     }
