@@ -287,7 +287,7 @@ export const warText: Record<string, string> = {
   'hud.screen.intel.why': 'Your bureau, code-breaking and what you know of others.',
   'hud.screen.decisions': 'Decisions',
   'hud.screen.decisions.why': 'Things your government can do now, and events waiting for an answer.',
-  'hud.mandate': 'Mandate: {n}. Each day:',
+  'hud.mandate': 'Mandate: {n}\nEach day it changes by:',
   'hud.stability': 'Stability: {n}',
   'hud.warSupport': 'War support: {n}',
   'hud.manpower': 'Manpower: {n} men free to be called up.\nOf a recruitable population of {recruitable}. The conscription law sets the share.',

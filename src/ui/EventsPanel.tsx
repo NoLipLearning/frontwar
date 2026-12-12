@@ -3,9 +3,10 @@ import { decisionCheck, eventRuleOf } from '../sim';
 import { t } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 import { eventPictureUrl } from './eventPictures';
+import { CloseButton } from './Hud';
 
 /** Events put to the player, as cards with a button per answer, treaty offers, and the menu of decisions. */
-export function EventsPanel({ state, land, player, issue, decisionsOpen, stateName }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean; stateName?: (id: string) => string }) {
+export function EventsPanel({ state, land, player, issue, decisionsOpen, onCloseDecisions, stateName }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean; onCloseDecisions?: () => void; stateName?: (id: string) => string }) {
   const data: EventsData | undefined = land?.events;
   if (!data) return null;
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
@@ -56,21 +57,30 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, stateNa
         </section>
       ))}
       {decisionsOpen && (
-        <section className="panel" data-testid="decisions">
-          <h2>{t('decisions.title')}</h2>
+        <section className="panel decisions-panel" data-testid="decisions">
+          <div className="decisions-head">
+            <h2>{t('decisions.title')}</h2>
+            {onCloseDecisions && <CloseButton onClose={onCloseDecisions} testid="decisions-close" />}
+          </div>
           <p className="muted">{t('decisions.mandate', { n: Math.floor((state.countries[player]?.mandateMilli ?? 0) / 1000) })}</p>
-          {open.map((d) => {
-            const check = decisionCheck(state, land, player, d.id);
-            const effects = d.effects.map((e) => describeWorldEffect(e, player, names)).join('\n');
-            return (
-              <div key={d.id} className="decision">
-                <button disabled={!check.ok} title={check.ok ? effects : `${check.reason}\n${effects}`} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
-                  {et(`decision.${d.id}.title`)} ({t('decisions.cost', { n: d.costMilli / 1000 })})
-                </button>
-                <span className="muted"> {et(`decision.${d.id}.text`)}</span>
-              </div>
-            );
-          })}
+          <div className="decision-list">
+            {open.map((d) => {
+              const check = decisionCheck(state, land, player, d.id);
+              const effects = d.effects.map((e) => describeWorldEffect(e, player, names)).join('\n');
+              return (
+                <div key={d.id} className={`decision${check.ok ? '' : ' blocked'}`} title={check.ok ? effects : `${check.reason}\n${effects}`}>
+                  <div className="decision-top">
+                    <strong>{et(`decision.${d.id}.title`)}</strong>
+                    <button disabled={!check.ok} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
+                      {t('decisions.cost', { n: d.costMilli / 1000 })}
+                    </button>
+                  </div>
+                  <p className="muted">{et(`decision.${d.id}.text`)}</p>
+                  {!check.ok && <p className="decision-why">{check.reason}</p>}
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
     </div>

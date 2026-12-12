@@ -5,7 +5,7 @@ import { atWarAtAll, optionsOf } from '../sim';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
-import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
+import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -80,6 +80,17 @@ export function App() {
   const zoom = useRef<((factor: number) => void) | null>(null);
   const [started, setStarted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** The outliner stops above the messages and legend in the bottom right corner: their height is kept in --map-dock-h. */
+  const mapDock = useRef<HTMLDivElement>(null);
+  /** Whether anything is open or picked, for Escape. */
+  const busy = useRef(false);
+  useEffect(() => {
+    const dock = mapDock.current;
+    if (!dock || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => document.documentElement.style.setProperty('--map-dock-h', `${dock.offsetHeight}px`));
+    watch.observe(dock);
+    return () => watch.disconnect();
+  }, []);
   // In multiplayer the country is the one picked in the lobby.
   const online = game.net !== null && game.net.started;
   const player = online ? game.net!.country : localPlayer;
@@ -167,8 +178,15 @@ export function App() {
         toggleScreen('wiki');
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         setMode((m) => MODES[(MODES.indexOf(m) + (e.shiftKey ? MODES.length - 1 : 1)) % MODES.length]!);
+      } else if ((e.code === 'KeyF' && (e.ctrlKey || e.metaKey)) || (e.code === 'Slash' && plain)) {
+        // Ctrl+F or / goes to the Find box of the map tools.
+        const box = document.querySelector<HTMLInputElement>('.map-tools .search input');
+        if (box) { e.preventDefault(); box.focus(); box.select(); }
       } else if (e.code === 'Escape') {
+        // Escape lets go of whatever is open or picked; on a clear map it opens the game menu.
+        if (!busy.current) { window.dispatchEvent(new Event('frontwar:menu')); return; }
         setScreen('');
+        setDecisionsOpen(false);
         setSettingsOpen(false);
         setBriefingFor('');
         setSelected(0);
@@ -281,6 +299,7 @@ export function App() {
 
   // Armies: what stands where, the selected formation and its orders.
   const unit = game.state.units[unitId];
+  busy.current = Boolean(screen || decisionsOpen || settingsOpen || briefingFor || selected || unitId || picked.length || fleetId || draw !== 'none' || buildTool);
   const everyoneHere = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
   const unseenHere = (u: { owner: string }) => !contact.has(selected) && blurred(u.owner, 'army');
   const here = everyoneHere.filter((u) => !unseenHere(u));
@@ -354,9 +373,18 @@ export function App() {
     setFleetId(id === fleetId ? '' : id);
     setUnitId('');
   };
+  /** Opens Diplomacy with the owner of the land at a province in hand, when that is another country. */
+  const openCountryAt = (id: number, selectedAlready = false) => {
+    const owner = game.land && id > 0 ? game.state.states[game.land.state[id] ?? '']?.owner : undefined;
+    if (!owner || owner === player) return;
+    if (!selectedAlready) setSelected(id);
+    setScreen('diplomacy');
+  };
   const march = (target: number) => {
     // A right-click on the sea is an order for the selected fleet; on a naval base of its country, to enter port there.
     if (target < 0) return sail(-target);
+    // Nothing to order: a right-click on another country's land opens its diplomacy view, as a left-click does.
+    if (!unit && !fleet && group.length <= 1) return void openCountryAt(target);
     if (fleet && !unit && game.land && game.state.navalBases[target] !== undefined) {
       const result = game.issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: target });
       sound.play(result.ok ? 'order' : 'error');
@@ -478,6 +506,32 @@ export function App() {
       return;
     }
     setSelected(id);
+    // A click on your own counters picks the formations there (the first of them for the side panel); a click
+    // anywhere else lets go of the formations that were picked.
+    const here = id > 0 ? sortedIds(game.state.units).filter((u) => game.state.units[u]!.owner === player && game.state.units[u]!.province === id) : [];
+    if (here.length > 0) {
+      setPicked(here.length > 1 ? here : []);
+      setUnitId(here[0]!);
+      setFleetId('');
+      sound.play('select');
+      return;
+    }
+    if (unit || picked.length > 0) { setUnitId(''); setPicked([]); }
+    // With nothing picked, another country's land opens its diplomacy view (the country in hand), like the genre's
+    // usual click on a foreign country. Only when no other screen is using map clicks.
+    if (!fleet && (!screen || screen === 'diplomacy')) openCountryAt(id, true);
+  };
+  /** A double click on a counter picks every formation of its army, or all of yours in that place when it has none. */
+  const pickArmy = (id: number) => {
+    const first = sortedIds(game.state.units).find((u) => game.state.units[u]!.owner === player && game.state.units[u]!.province === id);
+    if (!first) return;
+    const armyOf = armyOfUnits(game.state).get(first);
+    const all = armyOf ? armyOf.units.filter((u: string) => game.state.units[u]) ?? [] : sortedIds(game.state.units).filter((u) => game.state.units[u]!.owner === player && game.state.units[u]!.province === id);
+    setPicked(all);
+    setUnitId(all[0] ?? '');
+    setFleetId('');
+    sound.play('select');
+    flash(t('select.count', { n: all.length }));
   };
   const mapPlans: MapPlan[] = [];
   let marks: number[] = [];
@@ -750,7 +804,8 @@ export function App() {
               for (const id in game.state.states) if (game.state.states[id]!.owner === country) workshops += game.state.states[id]!.workshops;
               startWorkshops.current = workshops;
               setStarted(true);
-              if (!watch) setBriefingFor(country);
+              // The briefings tell of 1936; a later start has moved on from them.
+              if (!watch && year === 1936) setBriefingFor(country);
               sound.play('confirm');
             });
           }}
@@ -760,8 +815,8 @@ export function App() {
         />
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
-        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
+        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickArmy} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
@@ -891,7 +946,7 @@ export function App() {
               battle={battle}
             />
           )}
-          {province && state && country && (
+          {province && state && country && !(screen === 'diplomacy' && region && region.owner !== player) && (
             <section className="panel state-card" data-testid="province-panel">
                 <div className="swatch" style={{ background: `rgb(${country.colour.join(',')})` }} />
                 <div className="screen-head">
@@ -984,7 +1039,10 @@ export function App() {
                 </dl>
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 </details>
-                {region && (
+                {region && buildBlock(game.state, game.land, player, region.id) && game.state.countries[player] && (
+                  <p className="muted" data-testid="build-blocked">{region.owner !== player ? t('build.notYours') : buildBlock(game.state, game.land, player, region.id)}</p>
+                )}
+                {region && !buildBlock(game.state, game.land, player, region.id) && (
                   <div className="build">
                     {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir', 'coastalFort', 'radar', 'refinery'] as const).map((building) => {
                       const check = canBuild(building);
@@ -1079,7 +1137,7 @@ export function App() {
             onNew={() => setScreen('armies')} />
         )}
 
-        <div className="map-dock">
+        <div className="map-dock" ref={mapDock}>
           <Messages state={game.state} player={player} ready={game.ready} />
         {mode === 'terrain' && (
           <div className="legend panel">

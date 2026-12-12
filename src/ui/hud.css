@@ -61,7 +61,7 @@
 .screen-head-icon .skin-icon { width: 100%; height: 100%; object-fit: contain; }
 .screen-head-title { flex: 1 1 auto; min-width: 0; }
 .screen-head h1 { font-size: 1.45rem; margin: 0; line-height: 1.15; }
-.screen-head small { display: block; color: var(--muted); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen-head small { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.25; }
 .screen-head .hud-key { position: static; flex: none; }
 .screen-top .tabs { margin: 0; padding: 6px 6px 0; border-bottom: 1px solid var(--line); background: #0e1114; }
 .close-x { width: 1.9rem; height: 1.9rem; padding: 0; flex: none; line-height: 1; }
@@ -76,7 +76,7 @@
 .more summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 
 /* Right: the outliner. */
-.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - 20rem); font-size: 0.9rem; z-index: 3; }
+.outliner { left: auto; right: 8px; top: 8px; bottom: auto; width: 17rem; max-height: calc(100% - var(--map-dock-h, 24rem) - 24px); font-size: 0.9rem; overflow-y: auto; z-index: 3; }
 .outliner ul { padding-left: 0; }
 .outliner li { padding: 3px 6px; border-left: 3px solid var(--line); margin: 3px 0; background: rgba(14, 17, 20, 0.5); }
 .outliner-army { border-left-color: var(--accent) !important; }
@@ -145,12 +145,14 @@ html[data-skin]:not([data-skin='plain']) {
   .flag-colour { border-radius: 0; }
   .flag-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .hud-left { display: contents; }
-  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+  /* Every figure stays reachable: the strip scrolls sideways (wheel over it) when the window is too narrow. */
+  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; min-width: 0; scrollbar-width: none; }
+  .hud-strip::-webkit-scrollbar { display: none; }
   .hud-screens { grid-column: 2; grid-row: 2; }
   .hud-middle { grid-column: 3; grid-row: 2; justify-content: flex-start; }
   .hud-right { grid-column: 4; grid-row: 1 / span 2; }
   .hud-res {
-    height: 1.75rem; padding: 0 9px 0 0; gap: 0; font-size: 0.86rem; font-weight: 600; min-width: 3.9rem; flex: none; justify-content: flex-start;
+    height: 1.75rem; padding: 0 9px 0 0; gap: 0; font-size: 0.86rem; font-weight: 600; min-width: 0; flex: none; justify-content: flex-start;
     border: 0 solid transparent; border-width: 4px 5px 4px 1.75rem; border-radius: 0;
     border-image: var(--skin-ui-resource-cell) 8 12 8 32 fill / 4px 5px 4px 1.75rem stretch; background: none;
   }
@@ -262,7 +264,7 @@ html[data-skin]:not([data-skin='plain']) {
   .map-tools .modes > button.active { background: var(--skin-ui-iconbutton-active) center / 100% 100% no-repeat; }
   .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 1.3rem; height: 1.3rem; }
   .map-tools .modes { grid-template-columns: repeat(4, auto); gap: 2px; }
-  .outliner { max-height: calc(100% - 26rem); }
+  .outliner { max-height: calc(100% - var(--map-dock-h, 24rem) - 24px); }
   .map-tools .search input { width: 7.5rem; }
 }
 
@@ -281,7 +283,7 @@ html[data-skin]:not([data-skin='plain']) {
   .map-tools .tool { width: 2.5rem; height: 2.5rem; }
   html[data-skin]:not([data-skin='plain']) {
     .flag { width: 6.2rem; height: 4.3rem; }
-    .hud-res { font-size: 0.95rem; height: 1.9rem; min-width: 5rem; }
+    .hud-res { font-size: 0.95rem; height: 1.9rem; min-width: 0; }
     .topbar .hud-screens > button, .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 2.3rem; height: 2.3rem; }
     .topbar .hud-screens > button .skin-icon { width: 1.6rem; height: 1.6rem; }
     .hud-alert { width: 2rem; height: 2rem; }
@@ -345,3 +347,13 @@ html[data-skin='plain'] {
 .supply-bar.good > div { background: var(--good); }
 .supply-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .supply-foot button { padding: 3px 10px; font-size: 0.85rem; }
+
+/* Below 1800 pixels the figures drop their small daily change (it stays in the hover card) to keep the strip whole. */
+@media (max-width: 1799px) {
+  html[data-skin]:not([data-skin="plain"]) .hud-res small.delta { display: none; }
+  html[data-skin]:not([data-skin='plain']) .hud-res > span:last-child { margin-left: 0.4rem; }
+  html[data-skin]:not([data-skin='plain']) .hud-res { padding-right: 6px; }
+}
+/* Wide screens keep a margin on the left, so lists and their bullets do not touch the frame. */
+.dock-screen.wide > .panel { padding-left: 14px; padding-right: 14px; }
+.dock-screen .agenda-side { padding-left: 4px; }

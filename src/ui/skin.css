@@ -73,7 +73,7 @@ html[data-skin]:not([data-skin='plain']) {
   }
   button:hover:not(:disabled) { background: none; border-color: transparent; border-image-source: var(--skin-ui-button-hover); }
   button:active:not(:disabled) { border-image-source: var(--skin-ui-button-pressed); }
-  button:disabled { opacity: 1; border-image-source: var(--skin-ui-button-disabled); color: var(--muted); }
+  button:disabled { opacity: 0.6; cursor: not-allowed; filter: grayscale(0.6); border-image-source: var(--skin-ui-button-disabled); color: var(--muted); }
   button.active, button.primary, .mp button.primary, .start-panel button.primary {
     color: var(--accent-ink); background: none; border-color: transparent; font-weight: 700;
     border-image: var(--skin-ui-button-primary-normal) 12 fill / 9px stretch;
