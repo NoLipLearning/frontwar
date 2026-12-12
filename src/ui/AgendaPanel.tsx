@@ -23,10 +23,10 @@ import { at } from './lang/agendas.en';
 import { describeWorldEffect } from './lang/events.en';
 import { rt } from './lang/research.en';
 
-const CARD_W = 160;
-const CARD_H = 66;
-const GAP_X = 14;
-const GAP_Y = 34;
+const CARD_W = 150;
+const CARD_H = 108;
+const GAP_X = 12;
+const GAP_Y = 26;
 
 type Status = 'done' | 'current' | 'queued' | 'open' | 'requires' | 'exclusive' | 'unavailable';
 
@@ -205,17 +205,19 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
                   <button
                     key={g.id}
                     className={`agenda-card ${status}`}
-                    style={{ left: left(g), top: top(g), width: CARD_W, height: CARD_H, paddingRight: 56 }}
+                    style={{ left: left(g), top: top(g), width: CARD_W, height: CARD_H }}
                     onMouseEnter={() => setFocus(g.id)}
                     onFocus={() => setFocus(g.id)}
                     onClick={() => (status === 'open' ? pick(g) : setFocus(g.id))}
                     title={at(`agenda.status.${status}`)}
                   >
                     <img className="goal-badge" src={goalBadgeUrl(goalBadge(g))} alt="" aria-hidden="true" loading="lazy" />
+                    <span className="plate">
                     <span className="name">{goalName(g.id)}</span>
                     <span className="meta">
                       {status === 'current' ? at('agenda.daysLeft', { done: agenda.daysDone, days: g.days }) : status === 'queued' ? `${at('agenda.status.queued')} ${agenda.queue.indexOf(g.id) + 1}` : at('agenda.days', { n: g.days })}
                       {g.exclusive ? ' ⇄' : ''}
+                    </span>
                     </span>
                     {status === 'current' && <span className="progress" style={{ width: `${Math.floor((agenda.daysDone * 100) / g.days)}%` }} />}
                   </button>

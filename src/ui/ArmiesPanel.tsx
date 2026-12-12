@@ -1,3 +1,4 @@
+import { FormationOverview } from './FormationOverview';
 import { locale } from './lang/language';
 import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
@@ -29,10 +30,12 @@ interface Props {
   onDraw: (mode: DrawMode) => void;
   onFinishDraw: () => void;
   placeName: (province: number) => string;
+  /** Selects a formation and shows it on the map. */
+  onPickUnit?: (unit: string) => void;
 }
 
 /** The player's armies and their Operations: fronts, defensive lines and offensives. */
-export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, placeName }: Props) {
+export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, placeName, onPickUnit }: Props) {
   const ops = land.rules.operations;
   if (!ops) return null;
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
@@ -103,6 +106,12 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
             );
           })}
         </ul>
+      )}
+      {!army && (
+        <details className="fold" open>
+          <summary><h2>{t('overview.title')}</h2></summary>
+          <FormationOverview state={state} player={player} armies={armies} placeName={placeName} onPick={onPickUnit} armyName={armyName} />
+        </details>
       )}
       {army && (
         <div className="unit" data-testid="army-details">

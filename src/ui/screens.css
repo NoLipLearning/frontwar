@@ -364,3 +364,183 @@ html.colour-blind.contrast { --good: #a9d0ff; --bad: #ffc56e; }
 .army .unit dl { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
 .army .unit dd { min-width: 0; overflow-wrap: anywhere; }
 .army .unit dd select { max-width: 100%; min-width: 0; }
+
+/* The Government screen, laid out like a cabinet office: the leader's portrait large on the left, the
+   Agenda goal, Conditions and faction beside it, the ideology pie, then laws and advisors as slots. */
+.gov-top { display: grid; grid-template-columns: 8.5rem 1fr; gap: 10px; margin: 6px 0 8px; }
+.gov-leader { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.gov-leader .portrait { width: 8.5rem; height: 10.5rem; object-fit: cover; border: 2px solid var(--accent); border-bottom: none; border-radius: 3px 3px 0 0; }
+.gov-plate { display: block; padding: 3px 6px; text-align: center; font-family: var(--font-display); font-size: 0.85rem; letter-spacing: 0.03em; background: linear-gradient(#3a3122, #231d14); border: 2px solid var(--accent); border-radius: 0 0 3px 3px; }
+.gov-second { text-align: center; margin-top: 3px; }
+.gov-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gov-agenda { display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left; min-height: 4.2rem; }
+.gov-goal { width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 2px solid var(--accent); flex: none; object-fit: cover; background: #10141a; }
+.gov-goal.empty { display: grid; place-items: center; font-size: 1.6rem; color: var(--accent); }
+.gov-agenda-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.gov-agenda-text .bar { display: block; height: 6px; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--line); }
+.gov-agenda-text .bar > span { display: block; height: 100%; background: var(--good); }
+.gov-sub { margin: 2px 0 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.gov-conditions { display: flex; flex-wrap: wrap; gap: 4px; min-height: 2.6rem; }
+.gov-conditions .condition-badge { width: 2.5rem; height: 2.5rem; }
+.gov-faction { text-align: left; }
+.gov-ideology { display: grid; grid-template-columns: 1fr 5rem 1fr; gap: 10px; align-items: center; padding: 8px; margin-bottom: 8px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
+.gov-ideo-box { display: flex; gap: 8px; align-items: center; }
+.gov-ideo-box > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gov-ideo-mark { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 2px solid var(--accent); flex: none; }
+.gov-pie { width: 5rem; height: 5rem; border-radius: 50%; border: 3px solid #1b1f25; box-shadow: 0 0 0 2px var(--accent), inset 0 0 12px rgba(0, 0, 0, 0.6); }
+.gov-parties { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
+.gov-parties li { display: flex; align-items: center; gap: 5px; padding: 1px 0; }
+.gov-parties li b { margin-left: auto; }
+.gov-parties li.ruling { color: var(--accent); }
+.gov-pills { display: flex; gap: 6px; margin-bottom: 8px; }
+.gov-pills button { flex: 1; font-size: 0.8rem; padding: 4px 6px; border-radius: 999px; }
+.gov-band { margin-top: 12px; padding: 5px 10px; background: linear-gradient(90deg, rgba(120, 90, 45, 0.55), rgba(40, 32, 22, 0.2)); border-left: 3px solid var(--accent); }
+.gov-slots { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 8px 0; }
+.gov-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 5.6rem; padding: 4px; text-align: center; background: none; }
+.gov-slot small { font-size: 0.72rem; line-height: 1.15; }
+.gov-slot.round .art-icon.big { width: 3.4rem; height: 3.4rem; padding: 6px; border-radius: 50%; border: 2px solid var(--accent); background: radial-gradient(#3b3325, #14110c); }
+.gov-slot.round.active .art-icon.big { box-shadow: 0 0 0 3px var(--good); }
+.gov-slot.card { position: relative; }
+.gov-slot.card .portrait.small { width: 3.6rem; height: 4.4rem; object-fit: cover; border: 2px solid var(--accent); }
+.gov-card-icon { position: absolute; top: 3.2rem; right: 0.6rem; }
+.gov-card-icon .art-icon { width: 1.4rem; height: 1.4rem; }
+.gov-slot.card.empty { cursor: pointer; }
+.gov-plus { display: grid; place-items: center; width: 3.6rem; height: 4.4rem; border: 2px dashed var(--line); color: var(--good); font-size: 1.8rem; }
+.gov-slot.card.empty.active .gov-plus { border-color: var(--good); }
+.gov-pick { display: flex; flex-direction: column; gap: 4px; padding: 8px; margin-bottom: 6px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--accent); }
+.gov-pick h3 { margin: 0 0 4px; }
+.gov-option { display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; }
+.gov-option > span:not(.gov-cost) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.gov-option small { white-space: normal; }
+.gov-option .portrait.small { width: 2.6rem; height: 3.2rem; object-fit: cover; flex: none; }
+.gov-cost { display: inline-flex; align-items: center; gap: 3px; flex: none; font-weight: 600; color: #f0cf86; }
+.gov-cost .art-icon { width: 1.1rem; height: 1.1rem; }
+
+/* Agenda goals as the genre draws them: a round badge standing on a name plate, the plate's frame
+   telling the goal's state (gold done, green open, amber under way, grey shut). */
+html .agenda-card, html[data-skin] .agenda-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0; background: none; border: none; border-image: none; overflow: visible; text-align: center; }
+html .agenda-card .goal-badge, html[data-skin] .agenda-card .goal-badge { position: absolute; left: 50%; top: 0; right: auto; width: 64px; height: 64px; margin: 0 0 0 -32px; border-radius: 50%; border: 2px solid #6b5a3a; background: #15191e; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); }
+.agenda-card .plate { position: relative; display: flex; flex-direction: column; width: 100%; padding: 3px 6px 4px; border-radius: 10px; border: 2px solid #4c5866; background: linear-gradient(#2b333d, #1a1f25); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.agenda-card .plate .name { font-size: 0.74rem; line-height: 1.15; }
+.agenda-card .plate .meta { font-size: 0.64rem; }
+.agenda-card .progress { bottom: 0; }
+html[data-skin] .agenda-card.done, html .agenda-card.done { background: none; }
+.agenda-card.done .plate { border-color: #c9a24a; background: linear-gradient(#6a5424, #3d3017); }
+.agenda-card.done .goal-badge { border-color: #c9a24a !important; }
+.agenda-card.open .plate { border-color: #5f9a63; background: linear-gradient(#2d4a33, #1b2c1f); }
+.agenda-card.current .plate { border-color: var(--accent); background: linear-gradient(#4a3c1e, #2a2212); }
+.agenda-card.current .goal-badge { border-color: var(--accent) !important; box-shadow: 0 0 10px rgba(240, 200, 110, 0.6); }
+.agenda-card.queued .plate { border-color: #8a6d2f; border-style: dashed; }
+.agenda-card.requires, .agenda-card.exclusive, .agenda-card.unavailable { opacity: 0.75; }
+.agenda-card:hover .plate { filter: brightness(1.25); }
+.agenda-tree .agenda-card { background: none !important; border: none !important; border-image: none !important; box-shadow: none !important; }
+.agenda-tree .agenda-card .goal-badge { z-index: 1; }
+.agenda-tree .agenda-card .plate { min-height: 2.6rem; justify-content: center; }
+html .agenda-tree .agenda-card .goal-badge { width: 58px; height: 58px; margin-left: -29px; }
+.agenda-tree .agenda-card .plate { padding-top: 7px; }
+
+/* Production: resource strip and two-row line blocks (HoI4-like) */
+.prod-resources { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 4px 6px; background: rgba(0,0,0,.35); border: 1px solid rgba(200,170,110,.35); }
+.prod-res { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; min-width: 70px; }
+.prod-res b { font-variant-numeric: tabular-nums; }
+.prod-res small { font-size: .72rem; }
+.prod-res.short { background: rgba(160,110,20,.25); }
+.prod-res.out { background: rgba(170,40,30,.35); }
+.prod-res .art-icon { width: 20px; height: 20px; }
+ol.lines .prod-line { display: block; padding: 0; margin: 0 0 6px; background: linear-gradient(#2b2a22, #1c1b16); border: 1px solid rgba(200,170,110,.45); }
+.prod-line-top { display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: linear-gradient(#4a4330, #34301f); border-bottom: 1px solid rgba(200,170,110,.35); }
+.prod-rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #1a1812; border: 1px solid #a88e55; font-size: .75rem; }
+.prod-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-eff { display: inline-flex; align-items: center; gap: 4px; }
+.prod-eff .bar { display: inline-block; width: 60px; height: 6px; background: #111; border: 1px solid #555; }
+.prod-eff .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #9c7a2c, #e3c56b); }
+.prod-line-top button { min-width: 24px; padding: 0 5px; }
+.prod-count { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.prod-line-body { display: grid; grid-template-columns: 96px 1fr auto; gap: 8px; padding: 5px 6px; align-items: center; }
+.prod-line-body .equipment-picture, .prod-line-body img { width: 96px; height: 56px; object-fit: contain; }
+.prod-mid { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: .82rem; }
+.prod-rate { font-weight: 700; color: #f0dc9c; }
+.prod-squares { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+.prod-squares > span { width: 8px; height: 8px; background: #c9a64a; border: 1px solid #5a4720; }
+.prod-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.prod-mats { display: inline-flex; gap: 2px; }
+.prod-mats .art-icon { width: 18px; height: 18px; }
+.prod-mats .short { outline: 1px solid #c33; background: rgba(170,40,30,.35); }
+.prod-quick { display: inline-flex; gap: 3px; }
+.prod-quick button { padding: 0 6px; font-size: .75rem; }
+.prod-right .line-switch { max-width: 140px; font-size: .75rem; }
+.prod-line-body { grid-template-columns: 88px minmax(0, 1fr) minmax(0, 132px); }
+.prod-line-body .equipment-picture { width: 88px; height: 52px; }
+.prod-right small { font-size: .7rem; text-align: right; line-height: 1.15; }
+.prod-mid .muted, .prod-mid .good, .prod-mid .bad { line-height: 1.2; }
+
+/* Trade: material table, sellers, deals (HoI4-like) */
+.trade-strip { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px; margin-bottom: 6px; background: rgba(0,0,0,.35); border: 1px solid rgba(200,170,110,.35); font-size: .85rem; }
+.trade-strip .art-icon { width: 18px; height: 18px; vertical-align: middle; }
+.trade-table-wrap { overflow-x: auto; }
+.trade-table { border-collapse: collapse; width: 100%; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.trade-table th, .trade-table td { padding: 2px 3px; border-bottom: 1px solid rgba(200,170,110,.18); text-align: right; }
+.trade-table tbody th { text-align: left; font-weight: 600; color: #d8c48c; white-space: nowrap; }
+.trade-table thead th { background: linear-gradient(#4a4330, #34301f); text-align: center; }
+.trade-table .res-head { background: none; border: 0; padding: 2px; min-width: 0; cursor: pointer; }
+.trade-table .res-head .art-icon { width: 22px; height: 22px; }
+.trade-table .picked { background: rgba(227,197,107,.16); }
+.trade-table thead th.short { box-shadow: inset 0 -3px 0 #c98a1e; }
+.trade-table thead th.out { box-shadow: inset 0 -3px 0 #c33; }
+.trade-table .row-net td { font-weight: 700; border-top: 1px solid rgba(200,170,110,.45); }
+.trade-table .row-buy td { text-align: center; border: 0; }
+.trade-table .row-buy button { padding: 0 4px; font-size: .7rem; min-width: 0; }
+.panel h2 .art-icon { width: 20px; height: 20px; vertical-align: middle; }
+.trade-sellers { list-style: none; margin: 0; padding: 0; }
+.trade-sellers li { display: grid; grid-template-columns: 30px 1fr auto 40px auto; align-items: center; gap: 6px; padding: 3px 6px; margin-bottom: 2px; background: linear-gradient(90deg, rgba(60,55,40,.7), rgba(30,28,22,.7)); border: 1px solid rgba(200,170,110,.25); font-size: .82rem; }
+.trade-sellers li.refuses { opacity: .6; }
+.trade-sellers .country-flag, .trade-deals .country-flag { width: 28px; height: 18px; object-fit: cover; border: 1px solid #000; }
+.trade-sellers .seller-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trade-deals .queue-head { display: flex; align-items: center; gap: 6px; }
+.trade-deals .queue-head > span:first-of-type { flex: 1; }
+.trade-deals .art-icon { width: 18px; height: 18px; }
+html .trade-table .res-head { border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; padding: 1px !important; min-width: 0 !important; height: auto !important; }
+.trade-table thead th { padding: 2px 0; }
+html .trade-table .row-buy button { padding: 0 3px !important; min-width: 0 !important; font-size: .68rem; }
+.trade-table th, .trade-table td { padding: 2px 2px; }
+
+/* Construction: a compact row of building tiles like the HoI4 build bar */
+.palette.buildings { grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 3px; }
+.palette.buildings button { padding: 3px 2px; font-size: .7rem; gap: 1px; }
+.palette.buildings .art-icon.big { width: 2.1rem; height: 2.1rem; }
+.palette.buildings small { font-size: .64rem; }
+
+/* Formation overview table (High command) */
+.overview-head { display: flex; align-items: center; gap: 10px; padding: 3px 6px; background: rgba(0,0,0,.35); border: 1px solid rgba(200,170,110,.3); font-size: .82rem; }
+.overview-head select { margin-left: auto; max-width: 150px; font-size: .78rem; }
+.overview-scroll { max-height: 22rem; overflow-y: auto; border: 1px solid rgba(200,170,110,.25); border-top: 0; }
+.overview-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.overview-table thead th { position: sticky; top: 0; z-index: 1; background: linear-gradient(#4a4330, #34301f); text-align: left; padding: 3px 4px; font-weight: 600; color: #e6d39a; white-space: nowrap; }
+.overview-table th.sortable { cursor: pointer; }
+.overview-table th.sorted { text-decoration: underline; }
+.overview-table td { padding: 2px 4px; border-bottom: 1px solid rgba(200,170,110,.14); vertical-align: middle; }
+.overview-table tr:nth-child(even) td { background: rgba(255,255,255,.025); }
+.overview-table tr.clickable { cursor: pointer; }
+.overview-table tr.clickable:hover td { background: rgba(227,197,107,.14); }
+.overview-table .ov-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12rem; }
+.overview-table small { display: block; font-size: .68rem; }
+.ov-bar { display: inline-block; width: 52px; height: 7px; background: #111; border: 1px solid #555; vertical-align: middle; }
+.ov-bar > span { display: block; height: 100%; }
+.ov-bar.str > span { background: linear-gradient(90deg, #4f7a3a, #8fc06a); }
+.ov-bar.org > span { background: linear-gradient(90deg, #2e5f8a, #6fa8dc); }
+.ov-bar.org.low > span { background: linear-gradient(90deg, #8a2e2e, #d86f6f); }
+.ov-status { text-align: center; width: 1.4rem; }
+
+/* Decisions grouped by heading, with picture and cooldown bar (HoI4-like) */
+.decision-group { margin: 0 0 6px; }
+.decision-group > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 3px 8px; background: linear-gradient(#4a4330, #34301f); border: 1px solid rgba(200,170,110,.45); font-family: var(--title-font, inherit); letter-spacing: .03em; color: #f0dc9c; }
+.decision-group > summary small { margin-left: auto; color: #bba870; }
+.decision-group .decision-list { margin-top: 4px; }
+.decision { display: grid; grid-template-columns: 54px 1fr; gap: 8px; align-items: start; background: linear-gradient(90deg, rgba(60,55,40,.6), rgba(20,20,16,.6)); border-color: rgba(200,170,110,.3); }
+.decision-icon { width: 54px; height: 54px; object-fit: cover; border: 1px solid #a88e55; border-radius: 50%; }
+.decision-body { min-width: 0; }
+.decision-top button { display: inline-flex; align-items: center; gap: 3px; }
+.mandate-mark { color: #e3c56b; }
+.decision-cooldown { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.decision-cooldown .bar { flex: 1; height: 6px; background: #111; border: 1px solid #555; display: block; }
+.decision-cooldown .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #9c7a2c, #e3c56b); }

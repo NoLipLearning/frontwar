@@ -4,6 +4,8 @@ import { st } from './lang/setup.en';
 import {
   LAW_GROUPS,
   agendaOf,
+  factionOf,
+  goalOf,
   MILLI,
   dateFromHour,
   lawAllowed,
@@ -25,7 +27,7 @@ import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { POLITICS_RULES, RULES } from './useGame';
 import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
-import { conditionBadge, conditionBadgeUrl } from './badges';
+import { conditionBadge, conditionBadgeUrl, goalBadge, goalBadgeUrl } from './badges';
 import { at } from './lang/agendas.en';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
@@ -109,21 +111,72 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const election = p.ideology === 'democratic' && p.nextElectionDay >= 0 ? dateFromHour(p.nextElectionDay * 24) : null;
   const check = (command: Command) => validateCommand(state, command, RULES);
   const conditions = agendaOf(state, player).conditions;
+  const [open, setOpen] = useState<string>('');
+  const agenda = agendaOf(state, player);
+  const goal = agenda.current && RULES.agendas ? goalOf(RULES.agendas, player, agenda.current) : undefined;
+  const faction = factionOf(state, player);
+  const go = (screen: string) => window.dispatchEvent(new CustomEvent('frontwar:screen', { detail: screen }));
+  const lawIcon: Record<string, string> = { conscription: 'manpower', economy: 'arsenal', trade: 'convoys' };
+  const advisorIcon: Record<string, string> = { party_organiser: 'mandate', interior_minister: 'stability', war_minister: 'warSupport', planning_minister: 'workshop', foreign_minister: 'alarm' };
+  const pie = (() => {
+    let at = 0;
+    const stops = rules.ideologies.map((i) => {
+      const from = at;
+      at += (p.popularity[i] ?? 0) / 10;
+      return `rgb(${IDEOLOGY_COLOURS[i]!.join(',')}) ${from}% ${at}%`;
+    });
+    return `conic-gradient(${stops.join(', ')})`;
+  })();
+  const ruler = p.headOfGovernment || p.headOfState;
   return (
-    <div data-testid="politics">
+    <div data-testid="politics" className="gov">
       <RenameCountry name={country.name} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
-      <div className="leader-card">
-        <Portrait name={p.headOfGovernment || p.headOfState} role="politician" />
-        <div className="leader-facts">
-          <strong className="leader-name" data-testid="head-of-government">{p.headOfGovernment || t('politics.newGovernment')}</strong>
-          <small className="muted">{t('politics.headOfGovernment')}</small>
-          {p.headOfState && p.headOfState !== p.headOfGovernment && <span className="leader-second"><Portrait name={p.headOfState} small role="politician" /> {p.headOfState} <small className="muted">{t('politics.headOfState')}</small></span>}
-          <span className="chip" title={say(`ideology.${p.ideology}.why`)} data-testid="ideology"><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} /> {ideologyName(p.ideology)}</span>
-          {p.party && <span className="leader-party">{p.party}</span>}
-          {election && <small className="muted">{t('politics.nextElection')}: {`${election.day}.${election.month}.${election.year}`}</small>}
+      <div className="gov-top">
+        <div className="gov-leader">
+          <Portrait name={ruler} role="politician" />
+          <strong className="gov-plate" data-testid="head-of-government" title={t('politics.headOfGovernment')}>{p.headOfGovernment || t('politics.newGovernment')}</strong>
+          {p.headOfState && p.headOfState !== p.headOfGovernment && <small className="muted gov-second" title={t('politics.headOfState')}>{p.headOfState}</small>}
+        </div>
+        <div className="gov-side">
+          <button className="gov-agenda" data-testid="gov-agenda" title={t('gov.agendaWhy')} onClick={() => go('agenda')}>
+            {goal ? <img className="gov-goal" src={goalBadgeUrl(goalBadge(goal))} alt="" aria-hidden="true" /> : <span className="gov-goal empty">?</span>}
+            <span className="gov-agenda-text">
+              <strong>{goal ? at(`goal.${goal.id}`) : t('gov.pickGoal')}</strong>
+              {goal && <span className="bar" title={t('gov.goalDays', { done: agenda.daysDone, days: goal.days })}><span style={{ width: `${Math.min(100, (agenda.daysDone * 100) / Math.max(1, goal.days))}%` }} /></span>}
+            </span>
+          </button>
+          <h3 className="gov-sub">{at('agenda.conditions')}</h3>
+          <div className="gov-conditions" data-testid="gov-conditions">
+            {conditions.length === 0 && <small className="muted">{t('gov.noConditions')}</small>}
+            {conditions.map((c) => (
+              <img key={c.id} className="condition-badge" src={conditionBadgeUrl(conditionBadge(c.id, c.modifiers))} alt={at(`condition.${c.id}`)} title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '\u2212', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')} />
+            ))}
+          </div>
+          <button className="gov-faction" data-testid="gov-faction" title={t('gov.factionWhy')} onClick={() => go('diplomacy')}>{faction ? faction.name : t('gov.foundFaction')}</button>
         </div>
       </div>
       {overlord && <p className="hint">{t('politics.overlord', { name: overlord })}</p>}
+      <div className="gov-ideology">
+        <div className="gov-ideo-box" title={say(`ideology.${p.ideology}.why`)}>
+          <span className="gov-ideo-mark" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} />
+          <span>
+            <strong data-testid="ideology">{ideologyName(p.ideology)}</strong>
+            {p.party && <small className="leader-party">{p.party}</small>}
+            <small className="muted">{election ? `${t('politics.nextElection')}: ${election.day}.${election.month}.${election.year}` : t('gov.noElections')}</small>
+          </span>
+        </div>
+        <div className="gov-pie" style={{ background: pie }} role="img" aria-label={rules.ideologies.map((i) => `${ideologyName(i)} ${pct(p.popularity[i] ?? 0)}%`).join(', ')} title={t('politics.popularityWhy', { win: pct(rules.popularity.electionWinMilli), takeover: pct(rules.popularity.takeoverMinPopularityMilli), stability: pct(rules.popularity.takeoverMaxStabilityMilli) })} />
+        <ul className="gov-parties">
+          {rules.ideologies.slice().sort((a, b) => (p.popularity[b] ?? 0) - (p.popularity[a] ?? 0) || a.localeCompare(b)).map((i) => (
+            <li key={i} className={i === p.ideology ? 'ruling' : ''}><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[i]!.join(',')})` }} /> {ideologyName(i)} <b>{pct(p.popularity[i] ?? 0)}%</b></li>
+          ))}
+        </ul>
+      </div>
+      <div className="gov-pills">
+        <button onClick={() => go('war')} title={t('gov.occupiedWhy')}>{t('gov.occupied')}</button>
+        <button onClick={() => go('war')} title={t('gov.exilesWhy')}>{t('gov.exiles')}</button>
+        <button onClick={() => go('diplomacy')} title={t('gov.subjectsWhy')}>{t('gov.subjects')}</button>
+      </div>
       <div className="figures two">
         <div className="figure" title={`${t('politics.mandateWhy', { cap: num(rules.mandate.capMilli) })}\n${explain(gain, 'mandate')}`}>
           <ArtIcon id="mandate" big />
@@ -148,78 +201,69 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <small>{t('politics.recruitable')}</small>
         </div>
       </div>
-      <h2 title={t('politics.popularityWhy', { win: pct(rules.popularity.electionWinMilli), takeover: pct(rules.popularity.takeoverMinPopularityMilli), stability: pct(rules.popularity.takeoverMaxStabilityMilli) })}>{t('politics.popularity')}</h2>
-      <PopularityBar popularity={p.popularity} />
-      <ul className="legend-inline">
-        {rules.ideologies.map((i) => (
-          <li key={i}><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[i]!.join(',')})` }} /> {ideologyName(i)} {pct(p.popularity[i] ?? 0)}%</li>
-        ))}
-      </ul>
-      {conditions.length > 0 && (
-        <>
-          <h2>{at('agenda.conditions')}</h2>
-          <div className="chips conditions">
-            {conditions.map((c) => (
-              <span key={c.id} className="chip" title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '−', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')}><img className="condition-badge small" src={conditionBadgeUrl(conditionBadge(c.id, c.modifiers))} alt="" aria-hidden="true" />{at(`condition.${c.id}`)}</span>
-            ))}
-          </div>
-        </>
-      )}
 
-      <h2 title={t('politics.lawCost', { cost: num(rules.lawChangeCostMilli) })}>{t('politics.laws')}</h2>
-      {LAW_GROUPS.map((group) => (
-        <div key={group} className="law-group">
+      <h2 className="gov-band" title={t('politics.lawCost', { cost: num(rules.lawChangeCostMilli) })}>{t('gov.lawsBand')}</h2>
+      <div className="gov-slots">
+        {LAW_GROUPS.map((group) => {
+          const law = p.laws[group] ?? '';
+          return (
+            <button key={group} className={`gov-slot round${open === `law:${group}` ? ' active' : ''}`} data-testid={`law-slot-${group}`} title={`${say(`lawGroup.${group}`)}: ${lawName(law)}\n${lawEffects(rules.laws[group].find((l) => l.id === law) ?? rules.laws[group][0]!)}`} onClick={() => setOpen(open === `law:${group}` ? '' : `law:${group}`)}>
+              <ArtIcon id={lawIcon[group] ?? 'mandate'} big />
+              <small>{lawName(law)}</small>
+            </button>
+          );
+        })}
+      </div>
+      {LAW_GROUPS.filter((group) => open === `law:${group}`).map((group) => (
+        <div key={group} className="gov-pick law-group" data-testid="law-picker">
           <h3>{say(`lawGroup.${group}`)}</h3>
-          <div className="law-options">
-            {rules.laws[group].map((law) => {
-              const current = p.laws[group] === law.id;
-              const result = current ? { ok: true as const } : check({ type: 'politics.setLaw', country: player, group, law: law.id });
-              const allowed = lawAllowed(state, rules, player, law);
-              const why = [lawEffects(law), !allowed.ok ? allowed.reason : !result.ok ? result.reason : current ? '' : t('politics.lawCost', { cost: num(rules.lawChangeCostMilli) })].filter(Boolean).join('\n');
-              return (
-                <button
-                  key={law.id}
-                  className={current ? 'active' : ''}
-                  disabled={!current && !result.ok}
-                  aria-pressed={current}
-                  title={why}
-                  data-testid={`law-${law.id}`}
-                  onClick={() => !current && issue({ type: 'politics.setLaw', country: player, group, law: law.id })}
-                >
-                  {lawName(law.id)}
-                </button>
-              );
-            })}
-          </div>
+          {rules.laws[group].map((law) => {
+            const current = p.laws[group] === law.id;
+            const result = current ? { ok: true as const } : check({ type: 'politics.setLaw', country: player, group, law: law.id });
+            const allowed = lawAllowed(state, rules, player, law);
+            const why = !allowed.ok ? allowed.reason : !result.ok ? result.reason : '';
+            return (
+              <button key={law.id} className={`gov-option${current ? ' active' : ''}`} disabled={!current && !result.ok} aria-pressed={current} title={[lawEffects(law), why].filter(Boolean).join('\n')} data-testid={`law-${law.id}`}
+                onClick={() => { if (!current) { issue({ type: 'politics.setLaw', country: player, group, law: law.id }); setOpen(''); } }}>
+                <span><strong>{lawName(law.id)}</strong><small className="muted">{lawEffects(law)}</small></span>
+                <span className="gov-cost">{current ? '\u2714' : num(rules.lawChangeCostMilli)}</span>
+              </button>
+            );
+          })}
         </div>
       ))}
 
-      <h2 title={t('politics.advisorsWhy', { max: rules.maxAdvisors })}>{t('politics.advisors')}</h2>
-      {p.advisors.length === 0 && <p className="muted">{t('politics.noAdvisors')}</p>}
-      <ul className="queue">
-        {p.advisors.map((id) => (
-          <li key={id} className="queue-head" title={advisorEffects(rules.advisors.find((a) => a.id === id)!)}>
-            <span>{advisorName(id)}</span>
-            <button onClick={() => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id })}>{t('politics.dismiss')}</button>
-          </li>
+      <h2 className="gov-band" title={t('politics.advisorsWhy', { max: rules.maxAdvisors })}>{t('gov.advisorsBand')}</h2>
+      <div className="gov-slots">
+        {Array.from({ length: Math.max(rules.maxAdvisors, p.advisors.length) }, (_, i) => p.advisors[i] ?? '').map((id, i) => id ? (
+          <div key={id} className="gov-slot card" title={advisorEffects(rules.advisors.find((a) => a.id === id)!)}>
+            <Portrait name={advisorName(id)} small role="politician" />
+            {advisorIcon[id] && <span className="gov-card-icon"><ArtIcon id={advisorIcon[id]!} /></span>}
+            <small>{advisorName(id)}</small>
+            <button className="link" onClick={() => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id })}>{t('politics.dismiss')}</button>
+          </div>
+        ) : (
+          <button key={`free${i}`} className={`gov-slot card empty${open === 'advisor' ? ' active' : ''}`} data-testid="advisor-slot" title={t('gov.hireWhy')} onClick={() => setOpen(open === 'advisor' ? '' : 'advisor')}>
+            <span className="gov-plus">+</span>
+            <small>{t('gov.emptySeat')}</small>
+          </button>
         ))}
-      </ul>
-      <ul className="queue">
-        {rules.advisors.filter((a) => !p.advisors.includes(a.id)).map((a) => {
-          const result = check({ type: 'politics.hireAdvisor', country: player, advisor: a.id });
-          return (
-            <li key={a.id} className="queue-head" title={advisorEffects(a)}>
-              <span>
-                {advisorName(a.id)}
-                <small className="muted"> {advisorEffects(a)}</small>
-              </span>
-              <button disabled={!result.ok} title={result.ok ? '' : result.reason} data-testid={`hire-${a.id}`} onClick={() => issue({ type: 'politics.hireAdvisor', country: player, advisor: a.id })}>
-                {t('politics.hire', { cost: num(a.costMilli) })}
+      </div>
+      {open === 'advisor' && (
+        <div className="gov-pick" data-testid="advisor-picker">
+          {rules.advisors.filter((a) => !p.advisors.includes(a.id)).map((a) => {
+            const result = check({ type: 'politics.hireAdvisor', country: player, advisor: a.id });
+            return (
+              <button key={a.id} className="gov-option with-face" disabled={!result.ok} title={[advisorEffects(a), result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={`hire-${a.id}`}
+                onClick={() => { issue({ type: 'politics.hireAdvisor', country: player, advisor: a.id }); setOpen(''); }}>
+                <Portrait name={advisorName(a.id)} small role="politician" />
+                <span><strong>{advisorName(a.id)}</strong><small className="muted">{advisorEffects(a)}</small></span>
+                <span className="gov-cost"><ArtIcon id="mandate" /> {num(a.costMilli)}</span>
               </button>
-            </li>
-          );
-        })}
-      </ul>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

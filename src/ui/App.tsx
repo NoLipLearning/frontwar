@@ -82,6 +82,12 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   /** The outliner stops above the messages and legend in the bottom right corner: their height is kept in --map-dock-h. */
   const mapDock = useRef<HTMLDivElement>(null);
+  // Screens can send the player to another screen (the Government screen's Agenda slot, for one).
+  useEffect(() => {
+    const open = (e: Event) => { const to = (e as CustomEvent<string>).detail; if (typeof to === 'string') setScreen(to as Screen); };
+    window.addEventListener('frontwar:screen', open);
+    return () => window.removeEventListener('frontwar:screen', open);
+  }, []);
   /** Whether anything is open or picked, for Escape. */
   const busy = useRef(false);
   useEffect(() => {
@@ -857,6 +863,7 @@ export function App() {
                   onDraw={startDraw}
                   onFinishDraw={finishDraw}
                   placeName={placeName}
+                  onPickUnit={(id) => { const u = game.state.units[id]; if (!u) return; showPlace(u.province); setUnitId(id); setPicked([]); }}
                 />
               )}
             />

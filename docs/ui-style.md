@@ -87,6 +87,17 @@ building in the clicked state, until Escape.
 it. When paused, the play button pulses in brass and the clock says PAUSED, so it is never
 unclear whether time is running.
 
+### Screen layouts (PR 108, from the HoI4 tab comparison)
+
+Each screen follows the same layout idea as its counterpart in the 2018-2020 genre, drawn with our own art and words:
+
+- **Government** (`PoliticsPanel.tsx`): leader portrait on a name plate at the top left; beside it the Agenda slot (badge, goal, progress), Conditions badges and the faction button; then the ideology box with a pie of party popularity; then round law seats (a click opens the picker) and advisor seats (empty seats show what can be hired).
+- **Agenda**: each goal is a round badge sitting on a name plate; the plate colour says done (gold), open (green), in progress (amber glow) or queued (dashed).
+- **Production** (`ProductionScreen.tsx`): a resource strip on top, then one two-row block per line: rank, name, efficiency bar, − count + ✕ on the top row; picture, rate, stock, one square per Arsenal, material icons and +5/+10 below.
+- **Trade** (`TradeScreen.tsx`): one column per raw material with rows Made, Bought, Sold, Used, Net, In store; a click on a column head lists who sells it (flag, spare, opinion, Buy). Small amounts show as `<0.1`, never 0.
+- **High command, Armies tab** (`FormationOverview.tsx`): every formation in a sortable table with strength and organisation bars and what it is doing; a click finds it on the map.
+- **Decisions**: grouped under National / War / Peacetime / Political headings, each with a round picture, a Mandate cost and a bar while it waits to be taken again.
+
 ## Map art
 
 `src/ui/map/renderer.ts`. One shader paints, per screen pixel: the ground of the province's
