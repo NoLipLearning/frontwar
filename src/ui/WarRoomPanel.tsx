@@ -1,7 +1,9 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
+import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, fleetSize, poolMilli, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
 import { ArtIcon } from './Art';
+import { Portrait } from './Portrait';
+import { armyName, generalName } from './ArmiesPanel';
 import { ACHIEVEMENTS, medalUrl, unlockedAchievements } from './achievements';
 import type { Alert } from './alerts';
 import { wt } from './lang/war.en';
@@ -11,6 +13,50 @@ const pts = (milli: number) => Math.floor(milli / 1000);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 /** Command power and what the selected army's general can be given for it. Shown in the war room and under the army's plan. */
+const POOLS = ['army', 'navy', 'air'] as const;
+
+/** The officer corps: experience in each service, then a portrait card for every general and admiral in post. */
+function OfficerCorps({ state, land, player }: { state: GameState; land: LandData; player: string }) {
+  const pools = land.rules.experiencePools;
+  const generals = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
+  const admirals = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === player && f.admiral);
+  return (
+    <div className="officers" data-testid="officer-corps">
+      <h3>{wt('officers.title')}</h3>
+      {pools && (
+        <div className="xp-dials">
+          {POOLS.map((pool) => (
+            <div key={pool} className="xp-dial" title={wt(`officers.xpWhy.${pool}`)}>
+              <ArtIcon id={`experience${pool[0]!.toUpperCase()}${pool.slice(1)}`} big />
+              <strong>{Math.floor(poolMilli(state, pools, player, pool) / 1000)}</strong>
+              <small>{wt(`officers.xp.${pool}`)}</small>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="officer-grid">
+        {generals.map((a) => (
+          <div key={a.id} className="officer-card" title={wt('officers.generalWhy', { army: armyName(a), n: a.units.length })}>
+            <Portrait name={a.general.name} small role="general" />
+            <span className="officer-plate">{a.general.fieldMarshal && <span className="crown">♛</span>}{generalName(a)}</span>
+            <small className="stars">{'★'.repeat(a.general.skill)}</small>
+            <small className="muted">{armyName(a)}</small>
+          </div>
+        ))}
+        {admirals.map((f) => (
+          <div key={f.id} className="officer-card navy" title={wt('officers.admiralWhy', { n: fleetSize(f) })}>
+            <Portrait name={f.admiral!.name} small role="admiral" />
+            <span className="officer-plate">{f.admiral!.name}</span>
+            <small className="stars">{'★'.repeat(f.admiral!.skill)}</small>
+            <small className="muted">{wt('officers.fleet')}</small>
+          </div>
+        ))}
+        {generals.length + admirals.length === 0 && <p className="muted">{wt('officers.none')}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function HighCommand({ state, land, player, army, issue, flash, onPlanLanding }: { state: GameState; land: LandData; player: string; army: ArmyState | undefined; issue: (c: Command) => CommandResult; flash: (text: string) => void; onPlanLanding?: () => void }) {
   const ops = land.rules.operations;
   const cmd = ops?.command;
@@ -159,6 +205,7 @@ export function WarRoomPanel({ head, state, land, rules, player, army, alerts, b
       </div>
       <h3>{wt('alerts.title')}</h3>
       {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
+      <OfficerCorps state={state} land={land} player={player} />
       <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />
       <Shipping state={state} land={land} player={player} name={name} run={run} />
       {laws && (

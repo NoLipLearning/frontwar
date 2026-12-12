@@ -544,3 +544,39 @@ html .trade-table .row-buy button { padding: 0 3px !important; min-width: 0 !imp
 .decision-cooldown { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
 .decision-cooldown .bar { flex: 1; height: 6px; background: #111; border: 1px solid #555; display: block; }
 .decision-cooldown .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #9c7a2c, #e3c56b); }
+
+/* Faction card: members with flag, crown on the leader and weight bar */
+.faction-card { border: 1px solid rgba(200,170,110,.4); background: rgba(0,0,0,.3); margin-bottom: 6px; }
+.faction-title { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; background: linear-gradient(#4a4330, #34301f); color: #f0dc9c; }
+.faction-title small { margin-left: auto; color: #bba870; }
+.faction-members { list-style: none; margin: 0; padding: 2px 0; }
+.faction-members li { display: grid; grid-template-columns: 30px 1fr 90px auto; align-items: center; gap: 6px; padding: 3px 8px; font-size: .84rem; }
+.faction-members li.leader { background: rgba(227,197,107,.1); }
+.faction-members .crown { color: #e3c56b; margin-right: 4px; }
+.faction-members .country-flag { width: 28px; height: 18px; object-fit: cover; border: 1px solid #000; }
+.faction-share { display: inline-flex; align-items: center; gap: 4px; }
+.faction-share .bar { display: block; flex: 1; height: 6px; background: #111; border: 1px solid #555; }
+.faction-share .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #9c7a2c, #e3c56b); }
+.faction-share small { min-width: 2.2rem; text-align: right; }
+.faction-actions { display: inline-flex; gap: 3px; }
+.faction-actions button { font-size: .7rem; padding: 0 4px; }
+
+/* Officer corps (War room): experience dials and portrait cards */
+.xp-dials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.xp-dial { display: flex; flex-direction: column; align-items: center; padding: 4px; background: radial-gradient(circle, rgba(80,70,40,.6), rgba(20,20,16,.7)); border: 1px solid rgba(200,170,110,.4); }
+.xp-dial strong { font-size: 1.2rem; color: #f0dc9c; }
+.xp-dial small { font-size: .7rem; color: #bba870; }
+.officer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 5px; }
+.officer-card { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 4px 3px; background: linear-gradient(#2b2a22, #1c1b16); border: 1px solid rgba(200,170,110,.45); font-size: .72rem; }
+.officer-card.navy { border-color: rgba(110,150,200,.5); }
+.officer-card .portrait { width: 64px; height: 80px; }
+.officer-plate { display: block; width: 100%; margin-top: 2px; padding: 1px 2px; background: linear-gradient(#4a4330, #34301f); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.officer-card .crown { color: #e3c56b; margin-right: 2px; }
+.officer-card .stars { color: #e3c56b; }
+
+/* Navy and air: ship classes and aircraft types as a compact roster */
+.palette.planes { grid-template-columns: repeat(auto-fill, minmax(4.9rem, 1fr)); gap: 3px; }
+.palette.planes .figure { padding: 3px 2px; }
+.palette.planes .equipment-picture { height: 2rem; width: 100%; object-fit: contain; }
+.palette.planes .figure strong { font-size: 1rem; }
+.palette.planes .figure small { font-size: .66rem; line-height: 1.1; }

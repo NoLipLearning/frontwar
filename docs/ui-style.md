@@ -96,6 +96,9 @@ Each screen follows the same layout idea as its counterpart in the 2018-2020 gen
 - **Production** (`ProductionScreen.tsx`): a resource strip on top, then one two-row block per line: rank, name, efficiency bar, − count + ✕ on the top row; picture, rate, stock, one square per Arsenal, material icons and +5/+10 below.
 - **Trade** (`TradeScreen.tsx`): one column per raw material with rows Made, Bought, Sold, Used, Net, In store; a click on a column head lists who sells it (flag, spare, opinion, Buy). Small amounts show as `<0.1`, never 0.
 - **High command, Armies tab** (`FormationOverview.tsx`): every formation in a sortable table with strength and organisation bars and what it is doing; a click finds it on the map.
+- **Diplomacy, your faction**: a card with each member's flag, a crown on the leader and a bar for its share of the faction's factories; the leader's hand-over and throw-out buttons sit on each row.
+- **War room, officer corps**: three experience dials (army, navy, air), then a portrait card for every general and admiral in post (stars for skill, a crown for a field marshal).
+- **Navy and Air**: ship classes and aircraft types as a compact roster of small picture tiles.
 - **Decisions**: grouped under National / War / Peacetime / Political headings, each with a round picture, a Mandate cost and a bar while it waits to be taken again.
 
 ## Map art
