@@ -65,8 +65,9 @@ export function DiplomacyDepth({ state, player, other, land, rules, issue, check
   const Button = ({ command, label, why, danger, testId }: { command: Command; label: string; why?: string; danger?: boolean; testId?: string }) => {
     const result = check(command);
     return (
-      <button className={danger ? 'danger' : ''} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => issue(command)}>
-        {label}
+      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => issue(command)}>
+        <span>{label}</span>
+        <span className={`dip-mark ${result.ok ? 'good' : 'bad'}`} aria-hidden="true">{result.ok ? '\u2714' : '\u2716'}</span>
       </button>
     );
   };

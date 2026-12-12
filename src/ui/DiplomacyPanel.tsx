@@ -8,6 +8,8 @@ import {
   dateFromHour,
   factoryTotals,
   isAlive,
+  stabilityOf,
+  warSupportOf,
   sortedIds,
   factionOf,
   guarantees,
@@ -30,9 +32,11 @@ import {
 import { DiplomacyDepth, PeaceOffers } from './DiplomacyDepth';
 import { dpt } from './lang/diplomacy.en';
 import { en, t, type TextKey } from './lang/en';
-import { IDEOLOGY_COLOURS, PopularityBar, ideologyName } from './PoliticsPanel';
+import { IDEOLOGY_COLOURS, PopularityBar, explain, ideologyName } from './PoliticsPanel';
 import { POLITICS_RULES, RULES } from './useGame';
 import { Portrait } from './Portrait';
+import { ArtIcon } from './Art';
+import { wt } from './lang/war.en';
 
 interface Props {
   state: GameState;
@@ -118,8 +122,9 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const Button = ({ command, label, why, danger, testId }: { command: Command; label: string; why?: string; danger?: boolean; testId?: string }) => {
     const result = check(command);
     return (
-      <button className={danger ? 'danger' : ''} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => act(command)}>
-        {label}
+      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => act(command)}>
+        <span>{label}</span>
+        <span className={`dip-mark ${result.ok ? 'good' : 'bad'}`} aria-hidden="true">{result.ok ? '\u2714' : '\u2716'}</span>
       </button>
     );
   };
@@ -143,6 +148,16 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
               </p>
             </div>
           </div>
+          {POLITICS_RULES && (() => {
+            const stab = stabilityOf(state, POLITICS_RULES, other);
+            const ws = warSupportOf(state, POLITICS_RULES, other);
+            return (
+              <p className="dip-morale" data-testid="their-morale">
+                <span title={`${t('diplomacy.stability', { n: Math.round(stab.totalMilli / 10) })}\n${explain(stab, 'percent')}`}><ArtIcon id="stability" />{t('diplomacy.stability', { n: Math.round(stab.totalMilli / 10) })}</span>
+                <span title={`${t('diplomacy.warSupport', { n: Math.round(ws.totalMilli / 10) })}\n${explain(ws, 'percent')}`}><ArtIcon id="warSupport" />{t('diplomacy.warSupport', { n: Math.round(ws.totalMilli / 10) })}</span>
+              </p>
+            );
+          })()}
           <PopularityBar popularity={op.popularity} />
           <p className="chips" data-testid="relations" aria-label={t('diplomacy.relations')}>
             {rel.length === 0 ? <span className="chip muted">{t('diplomacy.none')}</span> : rel.map((k) => <span key={k} className={`chip ${BAD.includes(k) ? 'bad' : 'good'}`}>{t(k as TextKey)}</span>)}
@@ -200,6 +215,10 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
             ) : (
               <Button command={{ type: 'diplomacy.guarantee', country: player, target: other }} label={t('diplomacy.guarantee', { cost: num(rules.guarantee.costMilli) })} why={t('diplomacy.guaranteeWhy')} testId="guarantee" />
             )}
+            {!isAtWar(state, player, other) && <Button command={{ type: 'access.ask', country: player, target: other }} label={wt('access.ask', { name: name(other) })} testId="dip-ask-access" />}
+            {!isAtWar(state, player, other) && ((state.diplomacy.accessGrants ?? []).includes(`${other}>${player}`)
+              ? <Button command={{ type: 'access.grant', country: player, target: other, on: false }} label={wt('access.revoke', { name: name(other) })} testId="dip-revoke-access" />
+              : <Button command={{ type: 'access.grant', country: player, target: other, on: true }} label={wt('access.give', { name: name(other) })} testId="dip-give-access" />)}
             {myFaction?.leader === player && !myFaction.members.includes(other) && (
               <Button command={{ type: 'diplomacy.invite', country: player, target: other }} label={t('diplomacy.invite')} testId="invite" />
             )}

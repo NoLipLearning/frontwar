@@ -11,6 +11,8 @@ interface Props {
   selected: number;
   /** A province number, or a sea zone as a negative number, or 0. */
   onSelect: (province: number) => void;
+  /** A double click on a province (selects a whole army's formations). */
+  onDouble?: (province: number) => void;
   onLoaded: (world: LoadedWorld) => void;
   /** Filled with the map's zoom (a factor above 1 zooms in), for the app's zoom buttons. */
   zoom?: { current: ((factor: number) => void) | null };
@@ -121,12 +123,14 @@ const SYMBOLS = ['infantry', 'mountain-infantry', 'cavalry', 'motorised', 'armou
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
 
-export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
+  const doubleRef = useRef(onDouble);
+  doubleRef.current = onDouble;
   const tipRef = useRef(tipFor);
   tipRef.current = tipFor;
   const boxRef = useRef(onBox);
@@ -885,14 +889,20 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         // Mouse and touch: drag to move, click to select, wheel or pinch to zoom.
         const pointers = new Map<number, { x: number; y: number }>();
         let moved = 0, pinch = 0;
+        // The right button: a click gives an order, a drag moves the map.
+        let right: { x: number; y: number; moved: number } | null = null;
         const local = (e: PointerEvent | WheelEvent) => {
           const r = canvas.getBoundingClientRect();
           return { x: e.clientX - r.left, y: e.clientY - r.top };
         };
         const onDown = (e: PointerEvent) => {
           hideTip();
-          // The right button gives orders; it does not drag or select.
-          if (e.button === 2) return;
+          // The right button gives orders on a click and moves the map on a drag; it never selects.
+          if (e.button === 2) {
+            canvas.setPointerCapture(e.pointerId);
+            right = { ...local(e), moved: 0 };
+            return;
+          }
           canvas.setPointerCapture(e.pointerId);
           pointers.set(e.pointerId, local(e));
           moved = 0;
@@ -900,12 +910,22 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           // A box to pick formations: Shift and drag, or a plain drag when Settings says dragging selects
           // (the middle button then moves the map, as do the arrow keys).
           const at = local(e);
-          boxing = e.pointerType === 'mouse' && e.button === 0 && (e.shiftKey !== settings.get().dragSelects) && boxRef.current
+          // Ctrl and drag adds to what is picked, with or without Shift.
+          boxing = e.pointerType === 'mouse' && e.button === 0 && ((e.shiftKey !== settings.get().dragSelects) || e.ctrlKey || e.metaKey) && boxRef.current
             ? { x0: at.x, y0: at.y, x1: at.x, y1: at.y, moved: false, add: e.ctrlKey || e.metaKey }
             : null;
         };
         const onMove = (e: PointerEvent) => {
           const now = local(e);
+          if (right && (e.buttons & 2)) {
+            view.cx -= (now.x - right.x) / view.zoom;
+            view.cy -= (now.y - right.y) / view.zoom;
+            right.moved += Math.abs(now.x - right.x) + Math.abs(now.y - right.y);
+            right.x = now.x;
+            right.y = now.y;
+            dirty = true;
+            return;
+          }
           const before = pointers.get(e.pointerId);
           if (!before) {
             const id = provinceAt(now.x, now.y);
@@ -944,6 +964,17 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           }
         };
         const onUp = (e: PointerEvent) => {
+          if (e.type === 'pointercancel') right = null;
+          if (right && e.button === 2) {
+            const was = right;
+            right = null;
+            if (e.type === 'pointerup' && was.moved < 6) {
+              const at = local(e);
+              const id = provinceAt(at.x, at.y);
+              if (id !== 0) orderRef.current(id);
+            }
+            return;
+          }
           const had = pointers.delete(e.pointerId);
           const box = boxing;
           boxing = null;
@@ -962,11 +993,12 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
             selectRef.current(provinceAt(at.x, at.y));
           }
         };
-        const onContext = (e: MouseEvent) => {
-          e.preventDefault();
+        // The order is given when the right button comes up without a drag (onUp); the browser's menu never shows.
+        const onContext = (e: MouseEvent) => { e.preventDefault(); };
+        const onDouble = (e: MouseEvent) => {
           const r = canvas.getBoundingClientRect();
           const id = provinceAt(e.clientX - r.left, e.clientY - r.top);
-          if (id !== 0) orderRef.current(id);
+          if (id !== 0) doubleRef.current?.(id);
         };
         const onLeave = () => { hideTip(); if (hoverId !== 0) { hoverId = 0; dirty = true; } };
         const onWheel = (e: WheelEvent) => {
@@ -984,8 +1016,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           else if (e.code === 'ArrowRight') view.cx += step;
           else if (e.code === 'ArrowUp') view.cy -= step;
           else if (e.code === 'ArrowDown') view.cy += step;
-          else if (e.code === 'Equal' || e.code === 'NumpadAdd') view.zoom *= 1.25;
-          else if (e.code === 'Minus' || e.code === 'NumpadSubtract') view.zoom /= 1.25;
+          // + and - belong to the game speed; Page Up and Page Down zoom.
+          else if (e.code === 'PageUp') view.zoom *= 1.25;
+          else if (e.code === 'PageDown') view.zoom /= 1.25;
           else return;
           e.preventDefault();
           dirty = true;
@@ -998,6 +1031,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         canvas.addEventListener('pointercancel', onUp);
         canvas.addEventListener('pointerleave', onLeave);
         canvas.addEventListener('contextmenu', onContext);
+        canvas.addEventListener('dblclick', onDouble);
         canvas.addEventListener('wheel', onWheel, { passive: false });
         window.addEventListener('keydown', onKey);
         const observer = new ResizeObserver(onResize);
@@ -1053,6 +1087,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           canvas.removeEventListener('pointercancel', onUp);
           canvas.removeEventListener('pointerleave', onLeave);
           canvas.removeEventListener('contextmenu', onContext);
+          canvas.removeEventListener('dblclick', onDouble);
           canvas.removeEventListener('wheel', onWheel);
           api.current = null;
         };

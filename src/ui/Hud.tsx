@@ -136,7 +136,7 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
     const stability = stabilityOf(state, POLITICS_RULES, player);
     const support = warSupportOf(state, POLITICS_RULES, player);
     const pct = (milli: number) => `${Math.floor(milli / 10)}%`;
-    out.push(item('mandate', <>{Math.floor(me.mandateMilli / MILLI)} <small>{signed((gain.totalMilli / MILLI).toFixed(1), gain.totalMilli)}</small></>, `${wt('hud.mandate', { n: (me.mandateMilli / MILLI).toFixed(1) })}\n${explain(gain, 'mandate')}`, 'politics'));
+    out.push(item('mandate', <>{Math.floor(me.mandateMilli / MILLI)} <small className="delta">{signed((gain.totalMilli / MILLI).toFixed(1), gain.totalMilli)}</small></>, `${wt('hud.mandate', { n: (me.mandateMilli / MILLI).toFixed(1) })}\n${explain(gain, 'mandate')}`, 'politics'));
     out.push(item('stability', pct(stability.totalMilli), `${wt('hud.stability', { n: pct(stability.totalMilli) })}\n${explain(stability, 'percent')}`, 'politics', undefined, stability.totalMilli < 400 ? 'bad' : ''));
     out.push(item('warSupport', pct(support.totalMilli), `${wt('hud.warSupport', { n: pct(support.totalMilli) })}\n${explain(support, 'percent')}`, 'politics'));
   } else {
@@ -153,7 +153,7 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
     const name = (t as (k: TextKey) => string)(`resource.${r.resource}` as TextKey);
     out.push(item(r.resource, signed(kt(r.balanceDaily), r.balanceDaily), wt('hud.resource', { name, output: kt(r.outputDaily), need: kt(r.needDaily), stock: kt(r.stock) }), 'resources', undefined, r.balanceDaily < 0 ? (r.stock === 0 ? 'bad' : 'warn') : ''));
   }
-  return <div className="hud-strip" data-testid="resource-strip">{out}</div>;
+  return <div className="hud-strip" data-testid="resource-strip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{out}</div>;
 }
 
 /** Alerts that mean harm now; the others are reminders. */
@@ -236,6 +236,12 @@ export function MapTools({ modes, mode, onMode, onZoom, search }: { modes: MapMo
 /** The Menu button: saving, loading, settings and the things used once a session. It closes on a click outside. */
 export function GameMenu({ children }: { children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
+  // Escape on a clear map opens and closes the menu (App sends this).
+  useEffect(() => {
+    const toggle = () => setOpen((now) => !now);
+    window.addEventListener('frontwar:menu', toggle);
+    return () => window.removeEventListener('frontwar:menu', toggle);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {

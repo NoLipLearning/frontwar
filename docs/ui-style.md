@@ -114,6 +114,18 @@ What the map tells the player without a click (`MapCanvas.tsx`, words in `src/ui
   (`picked` in `App.tsx`), Ctrl adds to what is picked, and a right-click then sends them all.
   The setting "Dragging on the map boxes formations" swaps the two: a plain drag boxes, the middle
   button moves the map. The arrow keys always move the map; letter keys belong to the screens.
+- **Clicks on the map, as in the genre.** A left click on your own counters picks the formations
+  there; a left click anywhere else lets them go. A double click picks the whole army of the
+  counter (or every formation there when it has no army). A right click gives the order; a right
+  drag moves the map. Ctrl and drag adds a box to what is picked. A click or right click on
+  another country's land with nothing picked opens Diplomacy with that country in hand. Page Up
+  and Page Down zoom (+ and - are the game speed); Ctrl+F or / goes to the Find box; Escape lets go
+  of everything open or picked, and on a clear map opens the game menu.
+- **Building** only shows on land fully your own: not another country's, not land an enemy holds
+  any part of, and not land won at a peace until it fully complies (`buildBlock` in `commands.ts`,
+  which `construction.add` checks too).
+- **Diplomacy actions** are one list, each row with a green tick or a red cross and its reason in
+  the hover card, under the country's flag, leader, stability and war support.
 
 ## Sound
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   GameSession,
+  buildBlock,
   createInitialState,
   economyLedger,
   freeSlots,
@@ -187,4 +188,18 @@ describe('the real 1936 scenario', () => {
     expect(performance.now() - began).toBeLessThan(90000);
     expect(session.state.countries.DEU!.construction).toEqual([]);
   }, 60000);
+});
+
+describe('building only on land that is fully your own', () => {
+  it('refuses another country\'s state, enemy-held land and unsettled land taken at a peace', () => {
+    const state = newState();
+    expect(buildBlock(state, undefined, 'DEU', 'DEU-001')).toBe('');
+    expect(buildBlock(state, undefined, 'DEU', 'POL-001')).toMatch(/another country/);
+    state.occupation['DEU-002'] = { occupier: 'POL', complianceMilli: 0, resistanceMilli: 0, yieldMilli: 500 };
+    expect(buildBlock(state, undefined, 'DEU', 'DEU-002')).toMatch(/held by an enemy/);
+    state.occupation['DEU-002'] = { occupier: 'DEU', complianceMilli: 300, resistanceMilli: 0, yieldMilli: 500, annexed: true };
+    expect(buildBlock(state, undefined, 'DEU', 'DEU-002')).toMatch(/not settled/);
+    const session = new GameSession(state, rules);
+    expect(session.issue({ type: 'construction.add', country: 'DEU', state: 'DEU-002', building: 'workshop' }).ok).toBe(false);
+  });
 });

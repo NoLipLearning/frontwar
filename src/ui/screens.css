@@ -126,7 +126,9 @@ html[data-skin]:not([data-skin='plain']) {
 
 /* The game's hover card (src/ui/HoverCard.tsx): every explanation in the interface. */
 .hover-card { position: fixed; z-index: 60; max-width: 24rem; padding: 8px 11px; pointer-events: none; font-size: 0.9rem; line-height: 1.35; color: var(--text); background: #12161b; border: 1px solid var(--accent); border-radius: 4px; box-shadow: var(--shadow); }
-.hover-card p { margin: 0; }
+.hover-card p { margin: 0; break-inside: avoid; }
+.hover-card { max-height: calc(100vh - 16px); overflow: hidden; }
+.hover-card.two-col { max-width: 44rem; column-count: 2; column-gap: 18px; }
 .hover-card p + p { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .hover-card p:first-child:not(:only-child) { font-weight: 600; }
 .hover-card b { color: #f0cf86; font-variant-numeric: tabular-nums; }
@@ -161,9 +163,15 @@ html[data-skin]:not([data-skin='plain']) {
 .chip.bad { color: var(--bad); border-color: var(--bad); }
 .chip.muted { font-weight: 400; }
 .diplomacy-target .chips { margin: 8px 0; }
-.diplomacy-target .build button { flex: 1 1 45%; }
+.diplomacy-target .build { display: flex; flex-direction: column; gap: 3px; }
+.diplomacy-target .build button.dip-action { flex: none; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
+.dip-mark { font-size: 0.95rem; line-height: 1; }
+.dip-mark.good { color: var(--good); }
+.dip-mark.bad { color: var(--bad); }
+.dip-morale { display: flex; gap: 14px; margin: 4px 0; }
+.dip-morale span { display: inline-flex; align-items: center; gap: 4px; }
 .country-find { width: 100%; margin-bottom: 6px; }
-.country-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: 15rem; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 3px; }
+.country-list { list-style: none; margin: 0 0 10px; padding: 0 0 1.2rem; max-height: 15rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--accent) transparent; mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6rem), transparent); display: flex; flex-direction: column; gap: 3px; }
 .country-list button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 8px; text-align: left; }
 .country-list .country-flag { width: 1.7rem; height: 1.1rem; }
 .country-list .country-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -340,3 +348,19 @@ html.colour-blind.contrast { --good: #a9d0ff; --bad: #ffc56e; }
 /* Interface size: the whole interface is scaled and the map scaled back, so the map stays sharp and keeps its own zoom. */
 .app { zoom: var(--ui-scale, 1); height: calc(100vh / var(--ui-scale, 1)); }
 .map { zoom: calc(1 / var(--ui-scale, 1)); }
+
+/* Decisions: a scrolling list of cards, each with its name, its price on the button and what it does. */
+.decisions-panel { max-height: calc(100vh - 9rem); overflow-y: auto; }
+.decisions-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.decisions-head h2 { margin: 0; flex: 1; }
+.decision-list { display: flex; flex-direction: column; gap: 6px; }
+.decision { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: rgba(10, 13, 16, 0.5); }
+.decision.blocked { opacity: 0.72; }
+.decision-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.decision-top button { flex: none; }
+.decision p { margin: 4px 0 0; font-size: 0.9em; }
+.decision-why { color: var(--warn, #d9a441); font-size: 0.85em; }
+/* The selected formation's figures stay inside the panel: long values wrap, the design picker shrinks. */
+.army .unit dl { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+.army .unit dd { min-width: 0; overflow-wrap: anywhere; }
+.army .unit dd select { max-width: 100%; min-width: 0; }

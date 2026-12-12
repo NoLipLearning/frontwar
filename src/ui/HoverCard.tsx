@@ -105,9 +105,11 @@ export function HoverCardBox({ tip, testid = 'hover-card' }: { tip: Tip | null; 
   }, [tip]);
 
   if (!tip) return null;
+  const lines = tip.text.split('\n').map((s) => s.trim()).filter(Boolean).flatMap((row) => (row.startsWith('# ') || row.includes('\t') ? [row] : tipLines(row)));
+  // A long card (a busy state, a crowded province) reads in two columns rather than running off the screen.
   return (
-    <div ref={box} className="hover-card" role="tooltip" data-testid={testid} style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}>
-      {tip.text.split('\n').map((s) => s.trim()).filter(Boolean).flatMap((row) => (row.startsWith('# ') || row.includes('\t') ? [row] : tipLines(row))).map((line, i) => (
+    <div ref={box} className={lines.length > 16 ? 'hover-card two-col' : 'hover-card'} role="tooltip" data-testid={testid} style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}>
+      {lines.map((line, i) => (
         line.startsWith('# ') ? <p key={i} className="hover-head">{line.slice(2)}</p> : <Line key={i} text={line} />
       ))}
     </div>
