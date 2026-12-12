@@ -55,7 +55,7 @@ describe('the 1936 politics in the scenario', () => {
     const state = createInitialState({ seed: 1, countries: scenario.countries, states: scenario.states, politics: scenario.politics });
     expect(Object.keys(state.politics).length).toBe(Object.keys(state.countries).length);
     expect(state.politics.DEU).toMatchObject({ ideology: 'fascist', headOfGovernment: 'Adolf Hitler' });
-    expect(state.politics.FRA).toMatchObject({ ideology: 'democratic', headOfGovernment: 'Pierre Laval' });
+    expect(state.politics.FRA).toMatchObject({ ideology: 'democratic', headOfGovernment: 'Albert Sarraut' });
     expect(state.politics.SUN!.ideology).toBe('communist');
     expect(state.politics.GBR!.laws.conscription).toBe('volunteer');
     for (const id of Object.keys(state.politics)) {
