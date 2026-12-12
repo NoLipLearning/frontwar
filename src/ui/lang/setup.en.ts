@@ -99,6 +99,8 @@ export const setupText: Record<string, string> = {
   'news.mode.off': 'Hide',
   'settings.uiScale': 'Interface size',
   'settings.uiScaleWhy': 'Makes everything around the map bigger or smaller together: panels, buttons, pictures and writing. The map keeps its own zoom.',
+  'settings.nightMap': 'Night map',
+  'settings.nightMapWhy': 'Draws the map in cool night colours with the lights of towns, brightest where most people live. Off: the daylight map.',
   'settings.colourBlind': 'Colour-blind colours: blue for good and orange for bad, in place of green and red',
   'settings.colourBlindWhy': 'Changes the good and bad colours on every panel and the colours of the supply map. The other map modes already use colours chosen to stay apart.',
   'settings.news': 'News',
