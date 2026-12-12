@@ -93,6 +93,12 @@ export interface Habits {
    * share a border), whatever the size of its industry, within its manpower.
    */
   threatShareMilli: number;
+  /**
+   * Store glut: a kind of equipment a standard division needs, whose store is worth this many
+   * divisions (thousandths) or more, gets no new Arsenals; they go to the kind in shortest supply.
+   * Absent or 0: no limit.
+   */
+  storeGlutMilli?: number;
   /** An army that brings this many times (thousandths) the odds it needs attacks without waiting for its plan; 0 never. */
   rushOddsMilli: number;
   /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */

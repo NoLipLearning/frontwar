@@ -118,6 +118,8 @@ export interface TrainingRules {
 export interface ManpowerRules {
   recruitableShareMilli: number;
   growthYearlyMilli: number;
+  /** At war, the yearly growth of the pool, in thousandths of the unmobilised part of the recruitable men (recruitable less manpower less formations serving and training). Absent: growthYearlyMilli only. */
+  atWarGrowthYearlyMilli?: number;
 }
 
 /** A country's own Formation design. */
@@ -379,6 +381,18 @@ export function dailyTraining(state: GameState, land: LandData, ids: string[] = 
     const country = state.countries[id]!;
     if (firstOfMonth && country.recruitable > 0) {
       country.manpower += Math.floor((country.recruitable * land.rules.manpower.growthYearlyMilli) / (12 * MILLI));
+      const atWar = land.rules.manpower.atWarGrowthYearlyMilli;
+      if (atWar && state.wars.some((w) => w.startsWith(`${id}|`) || w.endsWith(`|${id}`))) {
+        // At war, men come forward from those not yet mobilised: never more than are left of the recruitable total.
+        let serving = country.manpower;
+        for (const uid of sortedIds(state.units)) {
+          const unit = state.units[uid]!;
+          if (unit.owner === id) serving += formationRule(state, land, unit.formation)?.men ?? 0;
+        }
+        for (const order of country.training) serving += formationRule(state, land, order.template)?.men ?? 0;
+        const spare = Math.max(0, country.recruitable - serving);
+        country.manpower += Math.min(spare, Math.floor((spare * atWar) / (12 * MILLI)));
+      }
     }
     if (country.training.length === 0) continue;
     const stock = country.stockpile;

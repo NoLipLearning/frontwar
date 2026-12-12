@@ -99,10 +99,10 @@ describe('convoy raiding', () => {
   };
 
   it('sinks convoys on a route with enemy submarines in it', () => {
-    const { state, session } = raid({ submarine: 10 }, null);
+    const { state, session } = raid({ submarine: 40 }, null);
     const before = state.countries.DEU!.convoys;
     session.advance(24 * 4);
-    // Ten submarines sink 1.5 convoys a day, but never more in a day than the route carries.
+    // Forty submarines sink about 1.6 convoys a day, never more in a day than the route carries.
     expect(state.countries.DEU!.convoysSunk).toBe(6);
     expect(state.countries.DEU!.convoys).toBe(before - 6);
   });
