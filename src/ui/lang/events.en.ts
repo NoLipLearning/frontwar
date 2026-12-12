@@ -148,6 +148,10 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
     case 'convoys': return et('effect.w.convoys', { sign: sign(x.count), n: Math.abs(x.count) });
     case 'command': return et('effect.w.command', { sign: sign(x.amountMilli), n: Math.abs(x.amountMilli) / 1000 });
     case 'mandate': return et('effect.w.mandate', { sign: sign(x.amountMilli), n: Math.abs(x.amountMilli) / 1000 });
+    case 'leader': {
+      const parts = [x.government && et('effect.w.leader.government', { name: x.government }), x.state && et('effect.w.leader.state', { name: x.state }), x.ideology && et('effect.w.leader.ideology', { name: et(`ideology.${x.ideology}`) })].filter(Boolean);
+      return et('effect.w.leader', { who: parts.join(', ') }) + who(x.country);
+    }
     case 'condition': return et('effect.w.condition', { name: et(`condition.${x.condition}`), length: x.days > 0 ? et('effect.w.days', { n: x.days }) : et('effect.w.forGood') }) + who(x.country);
     case 'endCondition': return et('effect.w.endCondition', { name: et(`condition.${x.condition}`) });
   }

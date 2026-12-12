@@ -21,6 +21,8 @@ interface Props {
   playerId: string;
   /** A click on the flag (opens the Government screen). */
   onFlag: () => void;
+  /** Beside the flag: the ruler's portrait (a button that opens the Government screen too). */
+  leader?: ReactNode;
   /** Top left, beside the flag: the strip of resources, and under it the row of screen buttons. */
   resources?: ReactNode;
   screens?: ReactNode;
@@ -37,7 +39,7 @@ interface Props {
  * its resources and the row of screens on the left, alerts in the middle, the game clock on the right.
  * The clock is the heart of a real-time-with-pause game, so it always shows whether time is running.
  */
-export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, playerId, playerColour, onFlag, resources, screens, alerts, alarm, utilities }: Props) {
+export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, playerId, playerColour, onFlag, leader, resources, screens, alerts, alarm, utilities }: Props) {
   const [time, date] = formatDate(dateFromHour(hour)).split(', ');
   const paused = speed === 0;
   const skinned = useSkinned();
@@ -52,10 +54,13 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
   }, []);
   return (
     <header className="topbar" ref={bar}>
-      <button className="flag" onClick={onFlag} title={t('top.playing', { name: playerName })} data-testid="flag">
-        <Flag id={playerId} colour={playerColour} className="flag-colour" />
-        <span className="flag-name">{playerName}</span>
-      </button>
+      <div className="nation">
+        <button className="flag" onClick={onFlag} title={t('top.playing', { name: playerName })} data-testid="flag">
+          <Flag id={playerId} colour={playerColour} className="flag-colour" />
+          <span className="flag-name">{playerName}</span>
+        </button>
+        {leader}
+      </div>
       <div className="hud-left">
         {resources}
         {screens}

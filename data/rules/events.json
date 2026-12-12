@@ -4288,6 +4288,400 @@
         }
       ],
       "historical": 0
+    },
+    {
+      "id": "edward_viii",
+      "country": "GBR",
+      "date": "1936-01-20",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "state": "Edward VIII",
+              "ifLeader": "George V"
+            },
+            {
+              "type": "leader",
+              "state": "Edward VIII",
+              "ifLeader": "George V",
+              "country": "CAN"
+            },
+            {
+              "type": "leader",
+              "state": "Edward VIII",
+              "ifLeader": "George V",
+              "country": "AUS"
+            },
+            {
+              "type": "leader",
+              "state": "Edward VIII",
+              "ifLeader": "George V",
+              "country": "NZL"
+            },
+            {
+              "type": "leader",
+              "state": "Edward VIII",
+              "ifLeader": "George V",
+              "country": "ZAF"
+            },
+            {
+              "type": "leader",
+              "state": "Edward VIII",
+              "ifLeader": "George V",
+              "country": "IRL"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "george_vi",
+      "country": "GBR",
+      "date": "1936-12-11",
+      "after": [
+        "edward_viii:ok"
+      ],
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "state": "George VI",
+              "ifLeader": "Edward VIII"
+            },
+            {
+              "type": "leader",
+              "state": "George VI",
+              "ifLeader": "Edward VIII",
+              "country": "CAN"
+            },
+            {
+              "type": "leader",
+              "state": "George VI",
+              "ifLeader": "Edward VIII",
+              "country": "AUS"
+            },
+            {
+              "type": "leader",
+              "state": "George VI",
+              "ifLeader": "Edward VIII",
+              "country": "NZL"
+            },
+            {
+              "type": "leader",
+              "state": "George VI",
+              "ifLeader": "Edward VIII",
+              "country": "ZAF"
+            },
+            {
+              "type": "leader",
+              "state": "George VI",
+              "ifLeader": "Edward VIII",
+              "country": "IRL"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "chamberlain",
+      "country": "GBR",
+      "date": "1937-05-28",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Neville Chamberlain",
+              "party": "Conservative Party",
+              "ifLeader": "Stanley Baldwin"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "churchill",
+      "country": "GBR",
+      "date": "1940-05-10",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Winston Churchill",
+              "party": "Conservative Party",
+              "ifLeader": "Neville Chamberlain"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "blum",
+      "country": "FRA",
+      "date": "1936-06-04",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Léon Blum",
+              "party": "SFIO",
+              "ifLeader": "Albert Sarraut"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "chautemps",
+      "country": "FRA",
+      "date": "1937-06-22",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Camille Chautemps",
+              "party": "Radical Party",
+              "ifLeader": "Léon Blum"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "daladier",
+      "country": "FRA",
+      "date": "1938-04-10",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Édouard Daladier",
+              "party": "Radical Party",
+              "ifLeader": "Camille Chautemps"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "reynaud",
+      "country": "FRA",
+      "date": "1940-03-21",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Paul Reynaud",
+              "party": "Democratic Alliance",
+              "ifLeader": "Édouard Daladier"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_hirota",
+      "country": "JPN",
+      "date": "1936-03-09",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Kōki Hirota",
+              "ifLeader": "Keisuke Okada"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_hayashi",
+      "country": "JPN",
+      "date": "1937-02-02",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Senjūrō Hayashi",
+              "ifLeader": "Kōki Hirota"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_konoe",
+      "country": "JPN",
+      "date": "1937-06-04",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Fumimaro Konoe",
+              "ifLeader": "Senjūrō Hayashi"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_hiranuma",
+      "country": "JPN",
+      "date": "1939-01-05",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Kiichirō Hiranuma",
+              "ifLeader": "Fumimaro Konoe"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_abe",
+      "country": "JPN",
+      "date": "1939-08-30",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Nobuyuki Abe",
+              "ifLeader": "Kiichirō Hiranuma"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_yonai",
+      "country": "JPN",
+      "date": "1940-01-16",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Mitsumasa Yonai",
+              "ifLeader": "Nobuyuki Abe"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_konoe_again",
+      "country": "JPN",
+      "date": "1940-07-22",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Fumimaro Konoe",
+              "ifLeader": "Mitsumasa Yonai"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "jpn_tojo",
+      "country": "JPN",
+      "date": "1941-10-18",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Hideki Tōjō",
+              "ifLeader": "Fumimaro Konoe"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "usa_truman",
+      "country": "USA",
+      "date": "1945-04-12",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Harry S. Truman",
+              "state": "Harry S. Truman",
+              "ifLeader": "Franklin D. Roosevelt"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "csk_syrovy",
+      "country": "CSK",
+      "date": "1938-09-22",
+      "options": [
+        {
+          "id": "ok",
+          "effects": [
+            {
+              "type": "leader",
+              "government": "Jan Syrový",
+              "ifLeader": "Milan Hodza"
+            }
+          ]
+        }
+      ],
+      "historical": 0
     }
   ],
   "decisions": [

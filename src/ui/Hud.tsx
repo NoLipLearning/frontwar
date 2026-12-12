@@ -257,3 +257,19 @@ export function GameMenu({ children }: { children: (close: () => void) => ReactN
     </div>
   );
 }
+
+/** The ruler beside the flag in the top bar: portrait and, in the tooltip, who rules and in what office. */
+export function LeaderChip({ state, player, onPress }: { state: GameState; player: string; onPress: () => void }) {
+  const p = state.politics[player];
+  const name = state.countries[player]?.name ?? player;
+  const who = p?.headOfGovernment || p?.headOfState || '';
+  if (!p || !who) return null;
+  const lines = [t('top.leader', { name: who, role: t(p.headOfGovernment ? 'top.leaderTitle.government' : 'top.leaderTitle.state'), country: name })];
+  if (p.headOfGovernment && p.headOfState && p.headOfState !== p.headOfGovernment) lines.push(t('top.leader', { name: p.headOfState, role: t('top.leaderTitle.state'), country: name }));
+  if (p.party) lines.push(p.party);
+  return (
+    <button className="leader-chip" onClick={onPress} title={lines.join('\n')} data-testid="leader-chip">
+      <Portrait name={who} small role="politician" />
+    </button>
+  );
+}

@@ -693,6 +693,60 @@
     }
    ],
    "ai": 25
+  },
+  {
+   "id": "ita_path_badoglio",
+   "x": 10,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "ita_path_togliatti"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Pietro Badoglio",
+     "party": "Royal army cabinet",
+     "ideology": "authoritarian"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_path_togliatti",
+   "x": 10,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "communist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Palmiro Togliatti",
+     "party": "Italian Communist Party",
+     "ideology": "communist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

@@ -758,6 +758,61 @@
     }
    ],
    "ai": 50
+  },
+  {
+   "id": "gbr_path_mosley",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "gbr_path_kings_party"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "fascist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Oswald Mosley",
+     "party": "British Union of Fascists",
+     "ideology": "fascist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "gbr_path_kings_party",
+   "x": 9,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "gbr_path_mosley"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Edward VIII",
+     "party": "The King's Party",
+     "ideology": "authoritarian",
+     "state": "Edward VIII"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

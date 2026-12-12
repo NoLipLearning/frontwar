@@ -471,6 +471,60 @@
     }
    ],
    "ai": 12
+  },
+  {
+   "id": "sun_path_tukhachevsky",
+   "x": 10,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "sun_path_trotsky"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Mikhail Tukhachevsky",
+     "party": "Military council",
+     "ideology": "authoritarian"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "sun_path_trotsky",
+   "x": 10,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "sun_path_tukhachevsky"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "communist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Leon Trotsky",
+     "party": "Left Opposition",
+     "ideology": "communist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

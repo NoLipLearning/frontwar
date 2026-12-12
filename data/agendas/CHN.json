@@ -659,6 +659,60 @@
     }
    ],
    "ai": 40
+  },
+  {
+   "id": "chn_path_mao",
+   "x": 8,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "chn_path_hu"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "communist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Mao Zedong",
+     "party": "Communist Party of China",
+     "ideology": "communist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "chn_path_hu",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "exclusive": [
+    "chn_path_mao"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "democratic",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Hu Shih",
+     "party": "Liberal reformers",
+     "ideology": "democratic"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
   }
  ]
 }

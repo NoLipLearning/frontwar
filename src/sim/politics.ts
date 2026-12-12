@@ -159,8 +159,23 @@ export function warSupportEffect(state: GameState, rules: PoliticsRules | undefi
 }
 
 /** Balance numbers, loaded from data/rules/politics.json, with the AI's from data/rules/diplomacy-ai.json. */
+/**
+ * A person who can lead a country: who comes to power when its government changes to `ideology`
+ * (an election or a takeover), and who an Agenda goal or an event can install by name.
+ */
+export interface LeaderEntry {
+  /** Head of government. */
+  name: string;
+  ideology: Ideology;
+  party?: string;
+  /** A new head of state who comes with this leader (a republic's president, a restored monarch). */
+  state?: string;
+}
+
 export interface PoliticsRules {
   ideologies: Ideology[];
+  /** Who leads each country when the government changes to an ideology, first match first. Absent = the seat is empty until an event fills it. */
+  leaders?: Record<CountryId, LeaderEntry[]>;
   /**
    * Pacts made against particular countries, by pair "A|B" (A before B): such a pact binds its
    * members only when one of the named countries attacks. The Polish-Romanian alliance of 1921 was
@@ -272,7 +287,7 @@ export type PoliticalEventKind =
   | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
   | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused'
   | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded' | 'borderPeace'
-  | 'peaceOffered' | 'peaceRefused' | 'whitePeace' | 'factionKicked' | 'factionLeader' | 'subjectFreed' | 'subjectIntegrated' | 'expedition' | 'risingBacked';
+  | 'leader' | 'peaceOffered' | 'peaceRefused' | 'whitePeace' | 'factionKicked' | 'factionLeader' | 'subjectFreed' | 'subjectIntegrated' | 'expedition' | 'risingBacked';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -1187,11 +1202,24 @@ function mostPopular(p: PoliticsState, ideologies: ReadonlyArray<Ideology>): Ide
   return best;
 }
 
-function changeGovernment(state: GameState, country: CountryId, ideology: Ideology, kind: 'election' | 'takeover'): void {
+/** Puts a new head of government (and optionally state and party) in place and says so in the news. */
+export function installLeader(state: GameState, country: CountryId, who: { government?: string; state?: string; party?: string }): void {
+  const p = state.politics[country];
+  if (!p) return;
+  if (who.government !== undefined) p.headOfGovernment = who.government;
+  if (who.state !== undefined) p.headOfState = who.state;
+  if (who.party !== undefined) p.party = who.party;
+  logEvent(state, 'leader', country, '', who.government || who.state || '');
+}
+
+function changeGovernment(state: GameState, country: CountryId, ideology: Ideology, kind: 'election' | 'takeover', rules?: PoliticsRules): void {
   const p = state.politics[country]!;
   p.ideology = ideology;
-  p.headOfGovernment = '';
-  p.party = '';
+  // Someone from the country's roster takes the seat when there is one for this ideology; the old ruler goes.
+  const next = rules?.leaders?.[country]?.find((l) => l.ideology === ideology && l.name !== p.headOfGovernment);
+  p.headOfGovernment = next?.name ?? '';
+  p.party = next?.party ?? '';
+  if (next?.state) p.headOfState = next.state;
   // A new government starts afresh abroad: plans for war are dropped.
   p.justifying = [];
   logEvent(state, kind, country, '', ideology);
@@ -1229,7 +1257,7 @@ export function dailyPolitics(state: GameState, rules: PoliticsRules, ids: strin
     if (p.ideology === 'democratic' && p.nextElectionDay >= 0 && p.nextElectionDay <= day) {
       const winner = mostPopular(p, rules.ideologies);
       p.nextElectionDay = day + (rules.electionEveryDays ?? 1461);
-      if (winner !== p.ideology && (p.popularity[winner] ?? 0) >= rules.popularity.electionWinMilli) changeGovernment(state, id, winner, 'election');
+      if (winner !== p.ideology && (p.popularity[winner] ?? 0) >= rules.popularity.electionWinMilli) changeGovernment(state, id, winner, 'election', rules);
       // An election that changes nothing is not news.
     }
 
@@ -1246,7 +1274,7 @@ export function dailyPolitics(state: GameState, rules: PoliticsRules, ids: strin
           (p.popularity[rival] ?? 0) >= rules.popularity.takeoverMinPopularityMilli &&
           stabilityOf(state, rules, id).totalMilli <= rules.popularity.takeoverMaxStabilityMilli
         ) {
-          changeGovernment(state, id, rival, 'takeover');
+          changeGovernment(state, id, rival, 'takeover', rules);
           if (rival === 'democratic') p.nextElectionDay = day + (rules.electionEveryDays ?? 1461);
         }
       }
