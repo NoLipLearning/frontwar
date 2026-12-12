@@ -79,6 +79,10 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
           <input type="checkbox" data-testid="drag-selects" checked={s.dragSelects} onChange={(e) => settings.update({ dragSelects: e.target.checked })} />
           <span>{wt('settings.dragSelects')}</span>
         </label>
+        <label className="tick" title={wt('settings.edgeScrollWhy')}>
+          <input type="checkbox" data-testid="edge-scroll" checked={s.edgeScroll} onChange={(e) => settings.update({ edgeScroll: e.target.checked })} />
+          <span>{wt('settings.edgeScroll')}</span>
+        </label>
         <label className="tick" title={wt('settings.calmWhy')}>
           <input type="checkbox" checked={s.calm} data-testid="calm" onChange={(e) => settings.update({ calm: e.target.checked })} />
           <span>{wt('settings.calm')}</span>

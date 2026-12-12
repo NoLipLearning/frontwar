@@ -200,6 +200,8 @@ export const warText: Record<string, string> = {
   'settings.textSize': 'Text size',
   'settings.textSizeWhy': 'Makes all the writing bigger or smaller. Panels grow with it; the map does not.',
   'settings.highContrast': 'High contrast: brighter text and lines on darker panels',
+  'settings.edgeScroll': 'Edge scrolling',
+  'settings.edgeScrollWhy': 'On: push the pointer against the edge of the map and the map moves that way. Home jumps to your capital.',
   'settings.dragSelects': 'Dragging on the map boxes formations',
   'settings.dragSelectsWhy': 'On: drag to draw a box that picks every formation of yours inside it; move the map with the middle mouse button or the arrow keys. Off: dragging moves the map, and holding Shift while dragging draws the box.',
   'settings.calm': 'Less motion: no animations or sliding',

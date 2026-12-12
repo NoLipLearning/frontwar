@@ -35,6 +35,9 @@ interface Props {
  */
 export function LedgerScreen({ state, land, player, intel, intelOn, onPick, head }: Props) {
   const [sortBy, setSortBy] = useState<string>('workshops');
+  /** A second press on the sorted column turns the order round. */
+  const [flip, setFlip] = useState(false);
+  const sortOn = (key: string) => { setFlip(key === sortBy ? !flip : false); setSortBy(key); };
   const [filter, setFilter] = useState('');
   const measured = measureCountries(state, land);
   const value = (id: string, key: StatKey | 'manpower') => (key === 'manpower' ? state.countries[id]?.manpower ?? 0 : measured[id]?.[STAT_KEYS.indexOf(key)] ?? 0);
@@ -57,7 +60,7 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, head
     .sort((a, b) => {
       if (!col) return a.id < b.id ? -1 : 1;
       const i = LEDGER_COLUMNS.indexOf(col);
-      return b.cells[i]!.sortValue - a.cells[i]!.sortValue || (a.id < b.id ? -1 : 1);
+      return (flip ? -1 : 1) * (b.cells[i]!.sortValue - a.cells[i]!.sortValue) || (a.id < b.id ? -1 : 1);
     });
   return (
       <section className="panel ledger-screen" aria-label={t('ledger.title')} data-testid="ledger">
@@ -68,10 +71,10 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, head
           <table className="ledger plain" data-testid="ledger-table">
             <thead>
               <tr>
-                <th><button className="link" onClick={() => setSortBy('name')}>{t('ledger.country')}</button></th>
+                <th><button className="link" onClick={() => sortOn('name')}>{t('ledger.country')}</button></th>
                 {LEDGER_COLUMNS.map((c) => (
-                  <th key={c.key} className="num" aria-sort={sortBy === c.key ? 'descending' : 'none'}>
-                    <button className={`link${sortBy === c.key ? ' active' : ''}`} title={t(`ledger.hint.${c.key}` as TextKey)} onClick={() => setSortBy(c.key)}>{t(`ledger.col.${c.key}` as TextKey)}</button>
+                  <th key={c.key} className="num" aria-sort={sortBy === c.key ? (flip ? 'ascending' : 'descending') : 'none'}>
+                    <button className={`link${sortBy === c.key ? ' active' : ''}`} title={t(`ledger.hint.${c.key}` as TextKey)} onClick={() => sortOn(c.key)}>{t(`ledger.col.${c.key}` as TextKey)}</button>
                   </th>
                 ))}
               </tr>

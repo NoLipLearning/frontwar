@@ -157,7 +157,13 @@ export function App() {
       if (target && ((target.tagName === 'INPUT' && (!tick || e.code === 'Space')) || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
       const keys = settings.get().keys;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (e.code === keys.console) {
+      // Holding a key down does not flick a toggle back and forth.
+      if (e.repeat && e.code !== keys.faster && e.code !== keys.slower && e.code !== 'NumpadAdd' && e.code !== 'NumpadSubtract') return;
+      if (e.code === 'KeyS' && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        // Ctrl+S saves, as in any other program.
+        e.preventDefault();
+        void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+      } else if (e.code === keys.console) {
         e.preventDefault();
         setConsoleOpen((open) => !open);
       } else if (e.code === keys.charts && plain) {
@@ -170,12 +176,16 @@ export function App() {
       } else if (e.code === keys.pause) {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
-      } else if (/^Digit[1-5]$/.test(e.code)) {
+      } else if (plain && /^Digit[1-5]$/.test(e.code)) {
         game.setSpeed(Number(e.code.slice(5)));
       } else if (e.code === keys.faster || e.code === 'NumpadAdd') {
         game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
       } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
+      } else if (e.code === 'Home' && plain) {
+        // Home jumps to your capital.
+        e.preventDefault();
+        goHome.current();
       } else if (e.code === 'KeyL' && plain) {
         toggleScreen('ledger');
       } else if (e.code === 'KeyO' && plain) {
@@ -208,6 +218,8 @@ export function App() {
   }, [game]);
 
   /** A press on a screen button, or its key: opens it, or closes it when it is the one showing. */
+  const goHome = useRef<() => void>(() => {});
+  goHome.current = () => showPlace(game.state.countries[player]?.capital ?? 0);
   const pressScreen = useRef<(b: ScreenButton) => void>(() => {});
   pressScreen.current = (b) => {
     if (b.id === 'decisions') setDecisionsOpen((open) => !open);
@@ -218,6 +230,13 @@ export function App() {
   const onAlert = (id: string) => {
     if (id === 'event') setDecisionsOpen(true);
     else if (id === 'supply') { setMode('supply'); setScreen('supply'); }
+    else if ((id === 'battles' || id === 'invaded') && game.land) {
+      // The map goes to the fighting, or to the first piece of your land that is lost.
+      const hot = Object.values(game.state.units).find((u) => u.owner === player && u.lastCombatHour >= game.state.hour - 2 && u.lastCombatHour >= 0)?.province;
+      const lost = Number(Object.keys(game.state.control).find((p) => game.state.control[Number(p)] !== player && game.state.states[game.land!.state[Number(p)] ?? '']?.owner === player) ?? 0);
+      showPlace((id === 'battles' ? hot : lost) ?? 0);
+      setScreen('war');
+    }
     else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
@@ -626,7 +645,8 @@ export function App() {
     setFocus((f) => ({ province, n: f.n + 1 }));
   };
   const onSearch = (hit: SearchHit) => {
-    if (hit.kind === 'country') showPlace(game.state.countries[hit.id]?.capital || (hit.province ?? 0));
+    if (hit.kind === 'city') showPlace(hit.province ?? 0);
+    else if (hit.kind === 'country') showPlace(game.state.countries[hit.id]?.capital || (hit.province ?? 0));
     else if (hit.kind === 'state') showPlace(hit.province ?? 0);
     else if (hit.kind === 'army') { setArmyId(hit.id); setDraw('none'); setScreen('armies'); }
     else if (hit.kind === 'tech') setScreen('research');

@@ -4,9 +4,13 @@ import { t } from './lang/en';
 import { rt } from './lang/research.en';
 import { armyName, generalName } from './ArmiesPanel';
 import { ENTRIES, entryTitle } from './Encyclopaedia';
+import capitalsCsv from '../../data/history/capitals_1936.csv?raw';
+
+/** Capital cities of 1936 ("Warsaw", "Paris") by country, from the history data. */
+const CAPITAL_CITIES: { country: string; city: string }[] = capitalsCsv.split(/\r?\n/).slice(1).map((line) => line.split(',')).filter((c) => c[0] && c[1]).map((c) => ({ country: c[0]!, city: c[1]! }));
 
 export interface SearchHit {
-  kind: 'country' | 'state' | 'army' | 'tech' | 'topic';
+  kind: 'country' | 'city' | 'state' | 'army' | 'tech' | 'topic';
   id: string;
   label: string;
   /** A province to show, when the hit is a place. */
@@ -33,6 +37,10 @@ export function searchAll(query: string, { state, land, player, research, states
   for (const id of sortedIds(state.countries)) {
     const c = state.countries[id]!;
     if (has(c.name)) hits.push({ kind: 'country', id, label: c.name, province: c.capital || undefined });
+  }
+  for (const c of CAPITAL_CITIES) {
+    const country = state.countries[c.country];
+    if (country?.capital && has(c.city)) hits.push({ kind: 'city', id: c.country, label: c.city, province: country.capital });
   }
   for (const s of states) if (has(s.name)) hits.push({ kind: 'state', id: s.id, label: s.name, province: land?.provincesOfState[s.id]?.[0] });
   for (const id of sortedIds(state.armies)) {

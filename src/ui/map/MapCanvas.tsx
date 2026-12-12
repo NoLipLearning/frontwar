@@ -325,11 +325,13 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
             const box = { x: sx, y: sy + 24, w: label.name.length * size * 0.6 + (sky ? size * 2 : 0) + 10, h: size * 1.5 };
             // A name wider than its state would sit on its neighbours; larger states are placed first.
             if (box.w > label.span * view.zoom * 1.6 + 30) continue;
+            // A name that would run off the edge of the screen slides back in.
+            if (box.w < w) box.x = Math.min(Math.max(box.x, box.w / 2 + 4), w - box.w / 2 - 4);
             if (placed.some((o) => Math.abs(o.x - box.x) * 2 < o.w + box.w && Math.abs(o.y - box.y) * 2 < o.h + box.h)) continue;
             placed.push(box);
             ctx.font = `italic 500 ${size}px Georgia, 'Times New Roman', serif`;
             ctx.letterSpacing = '0.4px';
-            const tx = sky ? sx - size * 0.7 : sx;
+            const tx = sky ? box.x - size * 0.7 : box.x;
             ctx.strokeStyle = 'rgba(12, 14, 17, 0.7)';
             ctx.lineWidth = 3;
             ctx.strokeText(label.name, tx, box.y);
@@ -876,7 +878,16 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           drawPlans(ctx, w, h, true);
         };
 
+        // Edge scrolling: the pointer rests within a few pixels of the map's edge and nothing is held down.
+        let edge: { x: number; y: number } | null = null;
+        const EDGE = 6;
         const loop = () => {
+          if (edge && settings.get().edgeScroll && pointers.size === 0 && !right && document.hasFocus()) {
+            const w = canvas.clientWidth, h = canvas.clientHeight;
+            const dx = edge.x < EDGE ? -1 : edge.x > w - EDGE ? 1 : 0;
+            const dy = edge.y < EDGE ? -1 : edge.y > h - EDGE ? 1 : 0;
+            if (dx || dy) { const step = 12 / view.zoom; view.cx += dx * step; view.cy += dy * step; dirty = true; }
+          }
           if (dirty) {
             dirty = false;
             clamp();
@@ -917,6 +928,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         };
         const onMove = (e: PointerEvent) => {
           const now = local(e);
+          edge = e.pointerType === 'mouse' ? now : null;
           if (right && (e.buttons & 2)) {
             view.cx -= (now.x - right.x) / view.zoom;
             view.cy -= (now.y - right.y) / view.zoom;
@@ -1000,7 +1012,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           const id = provinceAt(e.clientX - r.left, e.clientY - r.top);
           if (id !== 0) doubleRef.current?.(id);
         };
-        const onLeave = () => { hideTip(); if (hoverId !== 0) { hoverId = 0; dirty = true; } };
+        const onLeave = () => { edge = null; hideTip(); if (hoverId !== 0) { hoverId = 0; dirty = true; } };
         const onWheel = (e: WheelEvent) => {
           hideTip();
           e.preventDefault();
@@ -1008,7 +1020,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           zoomAt(at.x, at.y, Math.exp(-e.deltaY * 0.0015));
         };
         const onKey = (e: KeyboardEvent) => {
-          if (e.target instanceof HTMLInputElement) return;
+          if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
           const step = 80 / view.zoom;
           hideTip();
           // The arrow keys move the map; the letter keys belong to the screens (W is Research, A the Agenda).

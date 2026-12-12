@@ -77,7 +77,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
             >
               {skinned ? <SkinIcon name={paused ? 'play' : 'pause'} /> : paused ? '▶' : '❚❚'}
             </button>
-            <div className="clock-face">
+            <div className="clock-face" title={t('top.clockWhy')}>
               <div className="date" data-testid="date">{date}</div>
               <div className="clock-sub">
                 <span className="clock-hour">{time}</span>

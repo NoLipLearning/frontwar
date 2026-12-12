@@ -580,3 +580,7 @@ html .trade-table .row-buy button { padding: 0 3px !important; min-width: 0 !imp
 .palette.planes .equipment-picture { height: 2rem; width: 100%; object-fit: contain; }
 .palette.planes .figure strong { font-size: 1rem; }
 .palette.planes .figure small { font-size: .66rem; line-height: 1.1; }
+
+/* Ledger: roomier cells, and none of the Economy panel's third-row rule. */
+.ledger.plain td, .ledger.plain th { padding: 5px 8px; }
+.ledger.plain tr:nth-child(3) td { font-weight: inherit; border-top: 0; }
