@@ -14,7 +14,7 @@ const HEADLINE_MS = 9000;
  * Headlines across the top of the map for the news that matters (with a sound), and the message
  * log in the corner with everything that happened lately. Kept beside the game, never in it.
  */
-export function Messages({ state, player, ready }: { state: GameState; player: string; ready: boolean }) {
+export function Messages({ state, player, ready, onGoto }: { state: GameState; player: string; ready: boolean; onGoto?: (country: string) => void }) {
   const seen = useRef<Seen | null>(null);
   const seenHour = useRef(0);
   const [log, setLog] = useState<Message[]>([]);
@@ -53,7 +53,7 @@ export function Messages({ state, player, ready }: { state: GameState; player: s
     <>
       <div className="headlines" aria-live="polite" data-testid="headlines">
         {headlines.map((m) => (
-          <button key={m.key} className={`headline tone-${m.tone}${m.mine ? ' mine' : ''}`} title={wt('msg.dismiss')} onClick={() => setHeadlines((old) => old.filter((x) => x.key !== m.key))}>
+          <button key={m.key} className={`headline tone-${m.tone}${m.mine ? ' mine' : ''}`} title={wt('msg.dismiss')} onClick={() => { setHeadlines((old) => old.filter((x) => x.key !== m.key)); if (m.country) onGoto?.(m.country); }}>
             <span className="headline-kind">{wt(`msg.tone.${m.tone}`)}</span>
             <span className="headline-text">{m.text}</span>
           </button>
@@ -80,7 +80,8 @@ export function Messages({ state, player, ready }: { state: GameState; player: s
             {log.length === 0 && <li className="muted">{wt('msg.none')}</li>}
             {[...log].reverse().map((m) => (
               <li key={m.key} className={`tone-${m.tone}${m.mine ? ' mine' : ''}`}>
-                <small className="muted">{date(m.hour)}</small> {m.text}
+                <small className="muted">{date(m.hour)}</small>{' '}
+                {m.country && onGoto ? <button className="link" title={wt('msg.show')} onClick={() => onGoto(m.country!)}>{m.text}</button> : m.text}
               </li>
             ))}
           </ol>

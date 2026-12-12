@@ -162,12 +162,15 @@ const URGENT = new Set(['event', 'conference', 'supply', 'invaded', 'manpower', 
 const ALERT_ICON: Record<string, string> = { research: 'research', workshops: 'workshop', arsenals: 'arsenal', manpower: 'manpower', oil: 'oil', agenda: 'mandate', garrison: 'fort', supply: 'infrastructure', loose: 'manpower', warGoal: 'mandate', idleArsenals: 'arsenal', equipment: 'steel', battles: 'fort', offers: 'mandate' };
 
 /** One small square per thing that needs the player, in the middle of the top bar. A click goes to where it is fixed. */
-export function AlertRow({ alerts, onAlert }: { alerts: Alert[]; onAlert: (id: string) => void }) {
+export function AlertRow({ alerts: all, onAlert }: { alerts: Alert[]; onAlert: (id: string) => void }) {
+  // A right click hides an alert until what it says changes. Nothing is stored in the game.
+  const [hidden, setHidden] = useState<string[]>([]);
+  const alerts = all.filter((a) => !hidden.includes(`${a.id}|${a.text}`));
   if (alerts.length === 0) return null;
   return (
     <div className="hud-alerts" role="list" aria-label={wt('alerts.title')} data-testid="alert-row">
       {alerts.map((a, i) => (
-        <button key={`${a.id}${i}`} role="listitem" className={`hud-alert${URGENT.has(a.id) ? ' urgent' : ''}`} title={`${a.text}\n${wt('hud.alertClick')}`} aria-label={a.text} data-testid={`alert-${a.id}`} onClick={() => { sound.play('click'); onAlert(a.id); }}>
+        <button key={`${a.id}${i}`} role="listitem" className={`hud-alert${URGENT.has(a.id) ? ' urgent' : ''}`} title={`${a.text}\n${wt('hud.alertClick')}\n${wt('hud.alertHide')}`} aria-label={a.text} data-testid={`alert-${a.id}`} onContextMenu={(e) => { e.preventDefault(); setHidden((h) => [...h.slice(-30), `${a.id}|${a.text}`]); }} onClick={() => { sound.play('click'); onAlert(a.id); }}>
           {ALERT_ICON[a.id] ? <ArtIcon id={ALERT_ICON[a.id]!} /> : <span aria-hidden="true">!</span>}
         </button>
       ))}

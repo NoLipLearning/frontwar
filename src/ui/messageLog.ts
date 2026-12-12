@@ -15,6 +15,8 @@ export interface Message {
   big: boolean;
   /** The kind of news, for the player's choice of what to show (`settings.news`). */
   group: NewsGroup;
+  /** A country the news is about, so a click can show it on the map. */
+  country?: string;
 }
 
 const GROUPS: Partial<Record<PoliticalEvent['kind'], NewsGroup>> = {
@@ -70,12 +72,12 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
   for (const e of fresh) {
     const mine = e.a === player || e.b === player;
     if (SMALL.includes(e.kind) && !mine) continue;
-    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind) });
+    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind), country: e.a === player ? e.b : e.a });
   }
   const name = (id: string) => state.countries[id]?.name ?? id;
   for (const loser of state.conferences.map((c) => c.loser)) {
     if (before.conferences.includes(loser)) continue;
-    out.push({ key: `s${loser}${state.hour}`, hour: state.hour, text: wt(loser === player ? 'msg.surrenderYou' : 'msg.surrender', { name: name(loser) }), tone: loser === player ? 'bad' : 'peace', mine: loser === player, big: true, group: 'peace' });
+    out.push({ key: `s${loser}${state.hour}`, hour: state.hour, text: wt(loser === player ? 'msg.surrenderYou' : 'msg.surrender', { name: name(loser) }), tone: loser === player ? 'bad' : 'peace', mine: loser === player, big: true, group: 'peace', country: loser });
   }
   const now = new Set(state.conflicts.map((c) => c.id));
   for (const id in before.wars) {

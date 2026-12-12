@@ -41,6 +41,8 @@ import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
 import { LedgerScreen } from './LedgerScreen';
+import { ConfirmHost, askConfirm } from './confirm';
+import { KeyHelp } from './KeyHelp';
 import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
 import { IconLabel } from './SkinIcon';
@@ -106,6 +108,7 @@ export function App() {
   const [fleetId, setFleetId] = useState('');
   /** Formations boxed on the map: orders go to all of them. Empty when one or none is picked. */
   const [picked, setPicked] = useState<string[]>([]);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [outcomeSeen, setOutcomeSeen] = useState(-1);
   const [logSeen, setLogSeen] = useState(0);
   const [armyId, setArmyId] = useState('');
@@ -176,12 +179,21 @@ export function App() {
       } else if (e.code === keys.pause) {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
+      } else if (/^Digit[1-9]$/.test(e.code) && (e.ctrlKey || e.altKey || e.shiftKey) && !e.metaKey) {
+        // Control groups: Ctrl (or Alt) + number keeps the picked formations; Shift + number picks them again.
+        e.preventDefault();
+        groupKey.current(Number(e.code.slice(5)), e.shiftKey && !e.ctrlKey && !e.altKey);
       } else if (plain && /^Digit[1-5]$/.test(e.code)) {
         game.setSpeed(Number(e.code.slice(5)));
       } else if (e.code === keys.faster || e.code === 'NumpadAdd') {
         game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
       } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
+      } else if ((e.code === 'F1' || (e.code === 'Slash' && e.shiftKey)) && plain) {
+        e.preventDefault();
+        setHelpOpen((open) => !open);
+      } else if (e.code === 'Period' && plain) {
+        nextIdle.current();
       } else if (e.code === 'Home' && plain) {
         // Home jumps to your capital.
         e.preventDefault();
@@ -194,7 +206,7 @@ export function App() {
         toggleScreen('wiki');
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         setMode((m) => MODES[(MODES.indexOf(m) + (e.shiftKey ? MODES.length - 1 : 1)) % MODES.length]!);
-      } else if ((e.code === 'KeyF' && (e.ctrlKey || e.metaKey)) || (e.code === 'Slash' && plain)) {
+      } else if ((e.code === 'KeyF' && (e.ctrlKey || e.metaKey)) || (e.code === 'Slash' && plain && !e.shiftKey)) {
         // Ctrl+F or / goes to the Find box of the map tools.
         const box = document.querySelector<HTMLInputElement>('.map-tools .search input');
         if (box) { e.preventDefault(); box.focus(); box.select(); }
@@ -204,6 +216,7 @@ export function App() {
         setScreen('');
         setDecisionsOpen(false);
         setSettingsOpen(false);
+        setHelpOpen(false);
         setBriefingFor('');
         setSelected(0);
         setUnitId('');
@@ -218,6 +231,43 @@ export function App() {
   }, [game]);
 
   /** A press on a screen button, or its key: opens it, or closes it when it is the one showing. */
+  /** Control groups 1 to 9: formation IDs kept by Ctrl+number and recalled by Shift+number. Only the interface knows them. */
+  const groups = useRef<Record<number, string[]>>({});
+  const groupKey = useRef<(n: number, recall: boolean) => void>(() => {});
+  groupKey.current = (n, recall) => {
+    if (!recall) {
+      const ids = group.length > 0 ? group.map((u) => u.id) : unitId ? [unitId] : [];
+      if (ids.length === 0) { flash(t('select.none')); return; }
+      groups.current[n] = ids;
+      sound.play('click');
+      flash(t('select.groupSaved', { n, count: ids.length }));
+      return;
+    }
+    const alive = (groups.current[n] ?? []).filter((id) => game.state.units[id]?.owner === player);
+    if (alive.length === 0) { sound.play('error'); flash(t('select.groupEmpty', { n })); return; }
+    const same = alive.length === picked.length && alive.every((id) => picked.includes(id));
+    setPicked(alive);
+    setUnitId(alive[0]!);
+    setFleetId('');
+    setSelected(0);
+    sound.play('select');
+    // A second press of the same group shows where it stands.
+    if (same) showPlace(game.state.units[alive[0]!]!.province);
+    else flash(t('select.count', { n: alive.length }));
+  };
+  /** Picks the next formation of yours that is standing still outside any army, and shows it. */
+  const nextIdle = useRef<() => void>(() => {});
+  nextIdle.current = () => {
+    const inArmy = armyOfUnits(game.state);
+    const idle = sortedIds(game.state.units).filter((id) => { const u = game.state.units[id]!; return u.owner === player && u.path.length === 0 && !inArmy.has(id); });
+    if (idle.length === 0) { flash(t('select.noIdle')); return; }
+    const at = idle.indexOf(unitId);
+    const id = idle[(at + 1) % idle.length]!;
+    setPicked([]); setFleetId(''); setSelected(0); setUnitId(id);
+    sound.play('select');
+    showPlace(game.state.units[id]!.province);
+    setSelected(0);
+  };
   const goHome = useRef<() => void>(() => {});
   goHome.current = () => showPlace(game.state.countries[player]?.capital ?? 0);
   const pressScreen = useRef<(b: ScreenButton) => void>(() => {});
@@ -324,7 +374,7 @@ export function App() {
 
   // Armies: what stands where, the selected formation and its orders.
   const unit = game.state.units[unitId];
-  busy.current = Boolean(screen || decisionsOpen || settingsOpen || briefingFor || selected || unitId || picked.length || fleetId || draw !== 'none' || buildTool);
+  busy.current = Boolean(helpOpen || screen || decisionsOpen || settingsOpen || briefingFor || selected || unitId || picked.length || fleetId || draw !== 'none' || buildTool);
   const everyoneHere = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
   const unseenHere = (u: { owner: string }) => !contact.has(selected) && blurred(u.owner, 'army');
   const here = everyoneHere.filter((u) => !unseenHere(u));
@@ -598,6 +648,19 @@ export function App() {
   useEffect(() => {
     if (waitingEvents > 0 && settings.get().pauseOnEvent && !online) game.setSpeed(0);
   }, [waitingEvents]);
+  // Pause when your country is pulled into a war, or when the first battle of a fight starts.
+  const warsNow = game.state.wars.filter((w) => w.split('|').includes(player)).length;
+  const fightingNow = alerts.some((a) => a.id === 'battles');
+  const prevWars = useRef(warsNow);
+  const prevFighting = useRef(fightingNow);
+  useEffect(() => {
+    if (started && game.ready && !online && warsNow > prevWars.current && settings.get().pauseOnWar) { game.setSpeed(0); flash(t('war.pausedWar')); }
+    prevWars.current = warsNow;
+  }, [warsNow]);
+  useEffect(() => {
+    if (started && game.ready && !online && fightingNow && !prevFighting.current && settings.get().pauseOnBattle) { game.setSpeed(0); flash(t('war.pausedBattle')); }
+    prevFighting.current = fightingNow;
+  }, [fightingNow]);
   useEffect(() => {
     if (!started || game.watching || !game.state.countries[player]) return;
     for (const id of checkAchievements(game.state, player, game.land, { workshops: startWorkshops.current })) {
@@ -710,7 +773,7 @@ export function App() {
               <div className="menu-list">
                 <button data-testid="menu-save" onClick={() => { close(); void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
                 <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
-                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.newGame')}</button>
                 <button data-testid="menu-rules" title={st('rules.openWhy')} onClick={() => { close(); setRulesOpen(true); }}>{st('rules.open')}</button>
                 <button data-testid="menu-replay" title={st('replay.openWhy')} onClick={() => { close(); openReplay(); }}>{st('replay.open')}</button>
                 <button onClick={() => { close(); setSettingsOpen(true); }}>{wt('settings.open')}</button>
@@ -1108,7 +1171,7 @@ export function App() {
                     ) : (() => {
                       const check = validateCommand(game.state, { type: 'diplomacy.declareWar', country: player, target: region.owner }, RULES);
                       return (
-                        <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: owner.name }) : r.reason); }}>
+                        <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => askConfirm(t('confirm.war', { name: owner.name }), () => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: owner.name }) : r.reason); })}>
                           {t('war.declare', { name: owner.name })}
                         </button>
                       );
@@ -1166,7 +1229,9 @@ export function App() {
         )}
 
         <div className="map-dock" ref={mapDock}>
-          <Messages state={game.state} player={player} ready={game.ready} />
+          <ConfirmHost />
+          {helpOpen && <KeyHelp onClose={() => setHelpOpen(false)} />}
+          <Messages state={game.state} player={player} ready={game.ready} onGoto={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
         {mode === 'terrain' && (
           <div className="legend panel">
             {TERRAINS.map((terrain) => (
@@ -1286,7 +1351,7 @@ export function App() {
           online={online}
           ironman={game.ironman}
           onSave={(name) => game.save('manual', name)}
-          onOpen={(id) => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
+          onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
           onClose={() => setSavesOpen(false)}
         />
       )}

@@ -50,6 +50,14 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
           <input type="checkbox" checked={s.pauseOnEvent} onChange={(e) => settings.update({ pauseOnEvent: e.target.checked })} />
           <span>{wt('settings.pauseOnEvent')}</span>
         </label>
+        <label className="tick" title={wt('settings.pauseOnWarWhy')}>
+          <input type="checkbox" data-testid="pause-on-war" checked={s.pauseOnWar} onChange={(e) => settings.update({ pauseOnWar: e.target.checked })} />
+          <span>{wt('settings.pauseOnWar')}</span>
+        </label>
+        <label className="tick" title={wt('settings.pauseOnBattleWhy')}>
+          <input type="checkbox" data-testid="pause-on-battle" checked={s.pauseOnBattle} onChange={(e) => settings.update({ pauseOnBattle: e.target.checked })} />
+          <span>{wt('settings.pauseOnBattle')}</span>
+        </label>
         <h2>{wt('settings.look')}</h2>
         <label className="tick">
           <span>{wt('settings.textSize')}</span>

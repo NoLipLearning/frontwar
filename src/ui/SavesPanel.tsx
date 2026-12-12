@@ -1,10 +1,11 @@
 import { locale } from './lang/language';
+import { askConfirm } from './confirm';
 import { useEffect, useState } from 'react';
 import { dateFromHour, formatDate } from '../sim';
 import { t } from './lang/en';
 import { st } from './lang/setup.en';
 import { GAME_VERSION, RULES_FINGERPRINT } from '../game/version';
-import { deleteSave, listSaves, type SaveEntry } from './saveStore';
+import { deleteSave, listSaves, renameSave, type SaveEntry } from './saveStore';
 
 type Listed = Omit<SaveEntry, 'text' | 'stats' | 'replay'>;
 
@@ -28,6 +29,7 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
   const [saves, setSaves] = useState<Listed[] | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
+  const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
   const refresh = () => listSaves().then(setSaves).catch(() => { setSaves([]); setProblem(t('saves.noLibrary')); });
   useEffect(() => { void refresh(); }, []);
   const when = (ms: number) => new Date(ms).toLocaleString(locale());
@@ -52,14 +54,23 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
                 const other = s.game !== GAME_VERSION ? t('saves.otherVersion', { version: s.game, now: GAME_VERSION }) : s.rules !== RULES_FINGERPRINT ? t('saves.otherRules') : '';
                 return (
                   <tr key={s.id}>
-                    <td>{s.name || (s.kind === 'ironman' ? st('rules.ironman') : t(`saves.kind.${s.kind}`))}</td>
+                    <td>
+                      {renaming?.id === s.id ? (
+                        <input autoFocus value={renaming.text} aria-label={t('saves.rename')} data-testid="save-rename" maxLength={60}
+                          onChange={(e) => setRenaming({ id: s.id, text: e.target.value })}
+                          onBlur={() => setRenaming(null)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { void renameSave(s.id, renaming.text).then(refresh); setRenaming(null); } else if (e.key === 'Escape') setRenaming(null); }} />
+                      ) : (
+                        <span title={s.kind === 'ironman' ? '' : t('saves.renameWhy')} onDoubleClick={() => s.kind !== 'ironman' && setRenaming({ id: s.id, text: s.name })}>{s.name || (s.kind === 'ironman' ? st('rules.ironman') : t(`saves.kind.${s.kind}`))}</span>
+                      )}
+                    </td>
                     <td>{names[s.country] ?? (s.country || t('saves.watching'))}</td>
                     <td>{formatDate(dateFromHour(s.hour))}</td>
                     <td>{when(s.savedAt)}</td>
                     <td className={other ? 'bad' : ''} title={other || t('saves.sameVersion')}>{s.game}{other ? ' !' : ''}</td>
                     <td>
                       <button disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => onOpen(s.id)}>{t('saves.open')}</button>
-                      <button className="danger" onClick={() => { void deleteSave(s.id).then(refresh); }}>{t('saves.delete')}</button>
+                      <button className="danger" onClick={() => askConfirm(t('confirm.deleteSave'), () => { void deleteSave(s.id).then(refresh); })}>{t('saves.delete')}</button>
                     </td>
                   </tr>
                 );

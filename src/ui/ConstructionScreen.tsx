@@ -1,4 +1,5 @@
 import { MILLI, civilianNeedsFor, economyLedger, type Building, type Command, type CommandResult, type GameState } from '../sim';
+import { askConfirm } from './confirm';
 import { ArtIcon } from './Art';
 import { t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
@@ -85,7 +86,7 @@ export function ConstructionScreen({ state, player, stateName, issue, buildTool,
                   <button disabled={i === ledger.projects.length - 1} aria-label={t('economy.moveDown')} title={t('economy.moveDown')}
                     onClick={() => issue({ type: 'construction.move', country: player, from: i, to: i + 1 })}>▼</button>
                   <button aria-label={t('economy.cancel')} title={t('economy.cancel')}
-                    onClick={() => issue({ type: 'construction.cancel', country: player, index: i })}>✕</button>
+                    onClick={() => askConfirm(t('confirm.cancelBuild'), () => issue({ type: 'construction.cancel', country: player, index: i }))}>✕</button>
                 </div>
               </div>
             </li>
