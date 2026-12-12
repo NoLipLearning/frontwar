@@ -54,6 +54,6 @@ describe('leaders', () => {
     const p = session.state.politics.GBR!;
     expect(p.headOfGovernment).toBe('Oswald Mosley');
     expect(p.ideology).toBe('fascist');
-    expect(p.popularity.fascist).toBeGreaterThan(before);
+    expect(p.popularity.fascist ?? 0).toBeGreaterThan(before ?? 0);
   }, 120_000);
 });
