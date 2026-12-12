@@ -1,4 +1,4 @@
-import { MILLI, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, resourceLedger, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
@@ -7,6 +7,7 @@ import { opinionWhy } from './tradeOpinion';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
+const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** A raw material's name. */
 const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
 
@@ -30,8 +31,19 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
   const cap = lineEfficiencyCap(state, RULES, player);
   const done = state.countries[player]?.research.done ?? [];
   const running = new Set(production.lines.map((l) => l.equipment));
+  const materials = resourceLedger(state, RULES, player);
   return (
     <>
+      <div className="prod-resources" data-testid="prod-resources">
+        {materials.map((r) => (
+          <span key={r.resource} className={`prod-res${r.balanceDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`}
+            title={t('production.resourceWhy', { name: resourceName(r.resource), made: kt(r.outputDaily), used: kt(r.needDaily), lines: kt(r.linesDaily), stock: kt(r.stock) })}>
+            <ArtIcon id={r.resource} />
+            <b>{kt(r.stock)}</b>
+            <small className={r.balanceDaily < 0 ? 'bad' : 'good'}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</small>
+          </span>
+        ))}
+      </div>
       <div className="figures">
         <div className="figure" title={t('production.arsenalsWhy')}><ArtIcon id="arsenal" big /><strong>{production.arsenals}</strong><small>{t('production.arsenals')}</small></div>
         <div className="figure" title={t('production.assignedWhy')}><strong>{production.assigned}</strong><small>{t('production.assigned')}</small></div>
@@ -47,54 +59,62 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
           const e = equipment.get(line.equipment);
           const pct = Math.round(line.efficiencyMilli / 10);
           return (
-            <li key={i} className="line-card" data-testid="production-line" title={t('production.lineWhy', {
-              arsenals: line.arsenals,
-              output: number(RULES.arsenalOutputDailyMilli),
-              efficiency: pct,
-              daily: number(line.dailyMilli),
-              cost: number(line.costMilli),
-              cap: cap / 10,
-              start: RULES.lineEfficiencyStartMilli / 10,
-            }) + lineMaterialsWhy(line.equipment, line.arsenals, line.materialMilli)}>
-              <EquipmentPicture id={line.equipment} />
-              <div className="line-body">
-                <div className="queue-head">
-                  <strong>{equipmentName(line.equipment)}</strong>
-                  <span className="line-rate">{t('production.perDay', { n: (line.itemsDailyMilli / MILLI).toFixed(2) })}</span>
-                </div>
-                <div className="line-arsenals">
-                  <button disabled={line.arsenals === 0} aria-label={t('production.fewer')} title={t('production.fewer')}
-                    onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals - 1 })}>−</button>
-                  <span className="pips" aria-label={`${line.arsenals} ${t('production.arsenals')}`}>
-                    {Array.from({ length: Math.min(line.arsenals, 15) }, (_, n) => <span key={n} className="pip" />)}
-                    <span className="pips-n">{line.arsenals}</span>
-                  </span>
-                  <button disabled={production.idle === 0} aria-label={t('production.more')} title={t('production.more')}
-                    onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + 1 })}>+</button>
-                  <button className="line-close" aria-label={t('production.remove')} title={t('production.remove')}
-                    onClick={() => issue({ type: 'production.removeLine', country: player, index: i })}>✕</button>
-                </div>
-                {RULES.lineSwitch && (
-                  <select className="line-switch" value="" aria-label={t('production.switch')} title={t('production.switchWhy', { keep: RULES.lineSwitch.keepMilli / 10, family: RULES.lineSwitch.familyKeepMilli / 10 })}
-                    data-testid={`switch-line-${i}`}
-                    onChange={(ev) => { if (ev.target.value) issue({ type: 'production.switchLine', country: player, index: i, equipment: ev.target.value }); }}>
-                    <option value="">{t('production.switch')}</option>
-                    {Object.keys(RULES.equipment).filter((id) => id !== line.equipment && canProduce(state, RULES, player, id)).map((id) => (
-                      <option key={id} value={id}>{t('production.switchTo', { name: equipmentName(id), n: Math.round(switchedEfficiency(RULES, { equipment: line.equipment, arsenals: line.arsenals, efficiencyMilli: line.efficiencyMilli, progressMilli: 0 }, id).efficiencyMilli / 10) })}</option>
-                    ))}
-                  </select>
-                )}
-                <div className="line-eff">
-                  <div className="bar"><div style={{ width: `${Math.min(100, (line.efficiencyMilli * 100) / Math.max(1, cap))}%` }} /></div>
-                  <small className="muted">{t('production.efficiency', { n: pct })}</small>
-                </div>
-                <div className="queue-head small">
+            <li key={i} className="line-card prod-line" data-testid="production-line">
+              <div className="prod-line-top" title={t('production.lineWhy', {
+                arsenals: line.arsenals,
+                output: number(RULES.arsenalOutputDailyMilli),
+                efficiency: pct,
+                daily: number(line.dailyMilli),
+                cost: number(line.costMilli),
+                cap: cap / 10,
+                start: RULES.lineEfficiencyStartMilli / 10,
+              }) + lineMaterialsWhy(line.equipment, line.arsenals, line.materialMilli)}>
+                <span className="prod-rank">{i + 1}</span>
+                <strong className="prod-name">{equipmentName(line.equipment)}</strong>
+                <span className="prod-eff" title={t('production.efficiency', { n: pct })}>
+                  <span className="bar"><span style={{ width: `${Math.min(100, (line.efficiencyMilli * 100) / Math.max(1, cap))}%` }} /></span>
+                  <small>{pct}%</small>
+                </span>
+                <button disabled={line.arsenals === 0} aria-label={t('production.fewer')} title={t('production.fewer')}
+                  onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals - 1 })}>−</button>
+                <b className="prod-count" title={`${line.arsenals} ${t('production.arsenals')}`}>{line.arsenals}</b>
+                <button disabled={production.idle === 0} aria-label={t('production.more')} title={t('production.more')}
+                  onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + 1 })}>+</button>
+                <button className="line-close danger" aria-label={t('production.remove')} title={t('production.remove')}
+                  onClick={() => issue({ type: 'production.removeLine', country: player, index: i })}>✕</button>
+              </div>
+              <div className="prod-line-body">
+                <EquipmentPicture id={line.equipment} />
+                <div className="prod-mid">
+                  <span className="prod-rate" title={t('production.lineWhy', { arsenals: line.arsenals, output: number(RULES.arsenalOutputDailyMilli), efficiency: pct, daily: number(line.dailyMilli), cost: number(line.costMilli), cap: cap / 10, start: RULES.lineEfficiencyStartMilli / 10 })}>{t('production.perDay', { n: (line.itemsDailyMilli / MILLI).toFixed(2) })}</span>
                   <span className="muted" data-testid={`stock-${line.equipment}`}>{t('production.stock', { n: whole(line.stock) })}</span>
                   {e && e.missing > 0
                     ? <span className={e.shortfall > 0 ? 'bad' : 'muted'} title={t('equipment.note')}>{t('production.lack', { n: whole(e.missing) })}</span>
                     : <span className="good">{t('production.enough')}</span>}
+                  <span className="prod-squares" aria-hidden="true">
+                    {Array.from({ length: Math.min(line.arsenals, 30) }, (_, n) => <span key={n} />)}
+                  </span>
                 </div>
-                {line.materialMilli !== undefined && <div className="bad small" data-testid={`short-${line.equipment}`}>{t('production.materialShort', { n: Math.round(line.materialMilli / 10) })}</div>}
+                <div className="prod-right">
+                  <span className="prod-mats" title={lineMaterialsWhy(line.equipment, line.arsenals, line.materialMilli).trim()}>
+                    {Object.keys(RULES.equipment[line.equipment]?.materialsMilli ?? {}).sort().map((m) => <span key={m} className={line.materialMilli !== undefined ? 'short' : ''}><ArtIcon id={m} /></span>)}
+                  </span>
+                  {line.materialMilli !== undefined && <small className="bad" data-testid={`short-${line.equipment}`}>{t('production.materialShort', { n: Math.round(line.materialMilli / 10) })}</small>}
+                  <span className="prod-quick">
+                    <button disabled={production.idle === 0} title={t('production.addFive')} onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + Math.min(5, production.idle) })}>+5</button>
+                    <button disabled={production.idle === 0} title={t('production.addTen')} onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + Math.min(10, production.idle) })}>+10</button>
+                  </span>
+                  {RULES.lineSwitch && (
+                    <select className="line-switch" value="" aria-label={t('production.switch')} title={t('production.switchWhy', { keep: RULES.lineSwitch.keepMilli / 10, family: RULES.lineSwitch.familyKeepMilli / 10 })}
+                      data-testid={`switch-line-${i}`}
+                      onChange={(ev) => { if (ev.target.value) issue({ type: 'production.switchLine', country: player, index: i, equipment: ev.target.value }); }}>
+                      <option value="">{t('production.switch')}</option>
+                      {Object.keys(RULES.equipment).filter((id) => id !== line.equipment && canProduce(state, RULES, player, id)).map((id) => (
+                        <option key={id} value={id}>{t('production.switchTo', { name: equipmentName(id), n: Math.round(switchedEfficiency(RULES, { equipment: line.equipment, arsenals: line.arsenals, efficiencyMilli: line.efficiencyMilli, progressMilli: 0 }, id).efficiencyMilli / 10) })}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
               </div>
             </li>
           );

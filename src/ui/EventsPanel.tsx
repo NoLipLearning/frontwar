@@ -1,9 +1,14 @@
-import type { Command, CommandResult, EventsData, GameState, LandData } from '../sim';
+import type { Command, CommandResult, DecisionRule, EventsData, GameState, LandData } from '../sim';
 import { decisionCheck, eventRuleOf } from '../sim';
-import { t } from './lang/en';
+import { t, type TextKey } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 import { eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
+
+const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
+
+/** The heading a decision is listed under: its country's own, war, peace, or for anyone at any time. */
+const decisionGroup = (d: DecisionRule): (typeof DECISION_GROUPS)[number] => (d.countries ? 'national' : d.atWarOnly ? 'war' : d.atPeaceOnly ? 'peace' : 'general');
 
 /** Events put to the player, as cards with a button per answer, treaty offers, and the menu of decisions. */
 export function EventsPanel({ state, land, player, issue, decisionsOpen, onCloseDecisions, stateName }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean; onCloseDecisions?: () => void; stateName?: (id: string) => string }) {
@@ -63,24 +68,44 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
             {onCloseDecisions && <CloseButton onClose={onCloseDecisions} testid="decisions-close" />}
           </div>
           <p className="muted">{t('decisions.mandate', { n: Math.floor((state.countries[player]?.mandateMilli ?? 0) / 1000) })}</p>
-          <div className="decision-list">
-            {open.map((d) => {
-              const check = decisionCheck(state, land, player, d.id);
-              const effects = d.effects.map((e) => describeWorldEffect(e, player, names)).join('\n');
-              return (
-                <div key={d.id} className={`decision${check.ok ? '' : ' blocked'}`} title={check.ok ? effects : `${check.reason}\n${effects}`}>
-                  <div className="decision-top">
-                    <strong>{et(`decision.${d.id}.title`)}</strong>
-                    <button disabled={!check.ok} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
-                      {t('decisions.cost', { n: d.costMilli / 1000 })}
-                    </button>
-                  </div>
-                  <p className="muted">{et(`decision.${d.id}.text`)}</p>
-                  {!check.ok && <p className="decision-why">{check.reason}</p>}
+          {DECISION_GROUPS.map((group) => {
+            const list = open.filter((d) => decisionGroup(d) === group);
+            if (list.length === 0) return null;
+            return (
+              <details key={group} className="decision-group" open data-testid={`decision-group-${group}`}>
+                <summary><span className="decision-group-name">{t(`decisions.group.${group}` as TextKey)}</span><small>{list.length}</small></summary>
+                <div className="decision-list">
+                  {list.map((d) => {
+                    const check = decisionCheck(state, land, player, d.id);
+                    const effects = d.effects.map((e) => describeWorldEffect(e, player, names)).join('\n');
+                    const last = state.events?.decisions[`${player}|${d.id}`];
+                    const left = last !== undefined && d.cooldownDays > 0 ? last + d.cooldownDays * 24 - state.hour : 0;
+                    return (
+                      <div key={d.id} className={`decision${check.ok ? '' : ' blocked'}`} title={check.ok ? effects : `${check.reason}\n${effects}`}>
+                        <img className="decision-icon" src={eventPictureUrl(d.id)} alt="" loading="lazy" />
+                        <div className="decision-body">
+                          <div className="decision-top">
+                            <strong>{et(`decision.${d.id}.title`)}</strong>
+                            <button disabled={!check.ok} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
+                              <span className="mandate-mark" aria-hidden="true">◆</span> {d.costMilli / 1000}
+                            </button>
+                          </div>
+                          <p className="muted">{et(`decision.${d.id}.text`)}</p>
+                          {left > 0 && (
+                            <div className="decision-cooldown" title={t('decisions.cooldownWhy', { days: d.cooldownDays })}>
+                              <span className="bar"><span style={{ width: `${Math.min(100, (left * 100) / (d.cooldownDays * 24))}%` }} /></span>
+                              <small>{t('decisions.again', { days: Math.ceil(left / 24) })}</small>
+                            </div>
+                          )}
+                          {!check.ok && left <= 0 && <p className="decision-why">{check.reason}</p>}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </details>
+            );
+          })}
         </section>
       )}
     </div>
