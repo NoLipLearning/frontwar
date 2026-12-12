@@ -133,7 +133,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
         <div className="diplomacy-target">
           <div className="country-head">
             <Flag id={other} colour={colourOf(other)} className="country-flag" />
-            {op.headOfGovernment && <Portrait name={op.headOfGovernment} small />}
+            {op.headOfGovernment && <Portrait name={op.headOfGovernment} small role="politician" />}
             <div>
               <h3 data-testid="diplomacy-target">{name(other)}</h3>
               <p className="muted">

@@ -1377,6 +1377,7 @@ export const en = {
   'politics.headOfState': 'Head of state',
   'politics.headOfGovernment': 'Head of government',
   'portrait.credit': 'Photo ({year}): {author}. {licence}.',
+  'portrait.standIn': 'No archive photo of this person: a made-up face stands in.',
   'portrait.unknownAuthor': 'unknown photographer',
   'politics.party': 'Ruling party',
   'politics.newGovernment': 'New government',
