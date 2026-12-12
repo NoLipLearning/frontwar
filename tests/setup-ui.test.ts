@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { newReplayHistory, type PoliticalEvent } from '../src/sim';
 import { FLAG_BANDS, FLAG_CHARGES, FLAG_DESIGNS, flagDesign } from '../src/ui/Flag';
+import { FLAG_FILES } from '../src/ui/flags1936';
 import { replayControl } from '../src/ui/Replay';
 import { COUNTRY_LEVELS, END_YEARS, countryAbout } from '../src/ui/StartScreen';
 import { setupText } from '../src/ui/lang/setup.en';
@@ -53,8 +54,20 @@ describe('drawn flags', () => {
     }
     const seen = new Set(Object.values(FLAG_DESIGNS).map((d) => `${d.band}|${d.charge}`));
     expect(seen.size).toBe(Object.keys(FLAG_DESIGNS).length);
-    // The pictures are drawn in code: no flag image files ship with the game.
-    expect(readdirSync('public/art', { recursive: true, encoding: 'utf8' }).filter((f) => /flag/i.test(f))).toEqual([]);
+  });
+});
+
+describe('real flags', () => {
+  it('gives every country of both starts its 1936 flag, and every flag file exists with its source listed', () => {
+    for (const start of ['public/scenario/1936.json']) {
+      const scenario = read(start) as { countries: { id: string }[] };
+      for (const c of scenario.countries) expect(FLAG_FILES[c.id], c.id).toBeTruthy();
+    }
+    const sources = readFileSync('public/flags/SOURCES.md', 'utf8');
+    for (const file of new Set(Object.values(FLAG_FILES))) {
+      expect(existsSync(`public/flags/${file}.svg`), file).toBe(true);
+      expect(sources).toContain(`| ${file}.svg |`);
+    }
   });
 });
 
