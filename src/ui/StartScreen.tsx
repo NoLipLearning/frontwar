@@ -177,7 +177,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
           <div className="start-column">
             <h2>{st('start.country')}</h2>
             <CountryCard id={country} name={nameOf(country)} state={state} agendaTrees={agendaTrees} colourOf={colourOf} year={year} />
-            <div className="build">
+            <div className="build start-actions">
               <button className="primary" onClick={() => onNew(country, false, year, setup)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
               <button disabled={ironman} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={t('start.watchWhy')} data-testid="start-watch">{t('start.watch')}</button>
             </div>

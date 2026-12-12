@@ -296,6 +296,13 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .d
 .start-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
 @media (max-width: 820px) { .start-columns { grid-template-columns: minmax(0, 1fr); } }
 .start-column .play-as select { max-width: 60%; }
+/* Start and Watch stay in sight while the panel scrolls on a short screen. */
+.start-panel .start-actions { position: sticky; bottom: -2px; z-index: 2; padding: 6px 0 4px; background: linear-gradient(transparent, var(--panel, #161a1e) 30%); }
+@media (max-height: 780px) {
+  .start-logo { width: min(260px, 60vw) !important; }
+  .start-panel h2 { margin: 10px 0 4px; }
+  .start-panel .country-card p { font-size: 0.9rem; line-height: 1.35; }
+}
 .country-card { background: #0e1114; border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
 .country-card-head { display: flex; align-items: center; gap: 12px; }
 .country-card-flag { flex: none; width: 6rem; height: 4rem; }

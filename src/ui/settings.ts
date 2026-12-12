@@ -100,9 +100,14 @@ export function effectiveSkin(s: Settings): string {
   return ALL_SKINS.includes(s.skin) ? s.skin : 'plain';
 }
 
-/** The folder of pictures for a skin. */
+/**
+ * The folder of pictures for a skin, as a full address. The game is built with a relative base ('./') so it
+ * runs from any folder (GitHub Pages serves it under /frontwar/). A relative url() inside a CSS variable is
+ * read against the style sheet that uses it (assets/), not the page, so the frames would go missing there.
+ */
 export function skinFolder(skin: string): string {
-  return `${import.meta.env.BASE_URL}art/ui/${skin}/`;
+  const rel = `${import.meta.env.BASE_URL}art/ui/${skin}/`;
+  return typeof document === 'undefined' ? rel : new URL(rel, document.baseURI).href;
 }
 
 /** Puts the look settings on the page: text size, contrast, motion, skin and language. */
