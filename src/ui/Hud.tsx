@@ -137,8 +137,8 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
     const support = warSupportOf(state, POLITICS_RULES, player);
     const pct = (milli: number) => `${Math.floor(milli / 10)}%`;
     out.push(item('mandate', <>{Math.floor(me.mandateMilli / MILLI)} <small>{signed((gain.totalMilli / MILLI).toFixed(1), gain.totalMilli)}</small></>, `${wt('hud.mandate', { n: (me.mandateMilli / MILLI).toFixed(1) })}\n${explain(gain, 'mandate')}`, 'politics'));
-    out.push(item('stability', pct(stability.totalMilli), `${wt('hud.stability', { n: pct(stability.totalMilli) })}\n${explain(stability, 'percent')}`, 'politics', <span className="hud-glyph" aria-hidden="true">⚖</span>, stability.totalMilli < 400 ? 'bad' : ''));
-    out.push(item('warSupport', pct(support.totalMilli), `${wt('hud.warSupport', { n: pct(support.totalMilli) })}\n${explain(support, 'percent')}`, 'politics', <span className="hud-glyph" aria-hidden="true">⚔</span>));
+    out.push(item('stability', pct(stability.totalMilli), `${wt('hud.stability', { n: pct(stability.totalMilli) })}\n${explain(stability, 'percent')}`, 'politics', undefined, stability.totalMilli < 400 ? 'bad' : ''));
+    out.push(item('warSupport', pct(support.totalMilli), `${wt('hud.warSupport', { n: pct(support.totalMilli) })}\n${explain(support, 'percent')}`, 'politics'));
   } else {
     out.push(item('mandate', Math.floor(me.mandateMilli / MILLI), wt('hud.mandate', { n: (me.mandateMilli / MILLI).toFixed(1) }), 'politics'));
   }
@@ -192,7 +192,7 @@ export function ArmyBar({ state, player, armyId, onArmy, onNew }: { state: GameS
           <button key={a.id} className={`army-card${a.id === armyId ? ' active' : ''}${fighting ? ' fighting' : ''}`} aria-pressed={a.id === armyId} data-testid="army-card"
             title={wt('hud.armyWhy', { army: armyName(a), general: generalName(a), n: a.units.length, org, plan: (t as (k: TextKey) => string)(`outliner.plan.${a.plan}` as TextKey) })}
             onClick={() => { sound.play('select'); onArmy(a.id); }}>
-            <Portrait name={a.general.name} />
+            <Portrait name={a.general.name} role="general" />
             <span className="army-card-name">{wt('hud.armyCard', { n: ordinal(a.number), units: a.units.length })}</span>
             <span className="bar"><span style={{ width: `${org}%` }} /></span>
           </button>
