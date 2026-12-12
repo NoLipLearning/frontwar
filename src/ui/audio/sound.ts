@@ -4,13 +4,15 @@
  * Every effect is made here, in code, with the browser's Web Audio synthesiser, so the game
  * ships no recorded sound it would need a licence for. Music plays the tracks listed in
  * `public/audio/music/tracks.json` (add only music we made or hold a licence for, and record
- * the licence next to the file); while that list is empty, the game's own score (score.ts) plays, following the mood of the game.
+ * the licence next to the file), choosing by the mood of the game (playlist.ts) and fading from one
+ * mood to the next; while that list is empty, the game's own score (score.ts) plays instead.
  *
  * Browsers only allow sound after the person has clicked or pressed a key, so nothing starts
  * until then. This file is presentation only: it never touches the game state.
  */
 
-import { Score, type Mood } from './score';
+import { Score } from './score';
+import { nextTrack, type MusicMood, type Track } from './playlist';
 
 export type Cue = 'click' | 'select' | 'order' | 'error' | 'war' | 'peace' | 'battle' | 'confirm' | 'build';
 
@@ -25,13 +27,6 @@ export interface SoundSettings {
 const KEY = 'frontwar.sound';
 const DEFAULTS: SoundSettings = { master: 0.8, effects: 0.8, music: 0.35, muted: false };
 
-interface Track {
-  file: string;
-  title: string;
-  /** Where the track came from and the licence it is used under. */
-  licence: string;
-}
-
 class SoundBoard {
   settings: SoundSettings = { ...DEFAULTS };
   private ctx: AudioContext | null = null;
@@ -42,10 +37,13 @@ class SoundBoard {
   private listeners = new Set<() => void>();
   private lastPlayed = new Map<Cue, number>();
   private tracks: Track[] | null = null;
-  private trackIndex = 0;
+  private turn = 0;
   private musicElement: HTMLAudioElement | null = null;
+  /** The track playing, for the settings screen. */
+  nowPlaying: Track | null = null;
+  private trackMood: MusicMood | null = null;
   private score: Score | null = null;
-  private mood: Mood = 'peace';
+  private mood: MusicMood = 'menu';
   private musicOn = false;
 
   constructor() {
@@ -111,7 +109,7 @@ class SoundBoard {
     this.masterGain!.gain.setTargetAtTime(s.muted ? 0 : s.master, now, 0.05);
     this.effectsGain!.gain.setTargetAtTime(s.effects, now, 0.05);
     this.musicGain!.gain.setTargetAtTime(s.music * 0.6, now, 0.3);
-    if (this.musicElement) this.musicElement.volume = s.muted ? 0 : s.master * s.music;
+    if (this.musicElement) this.musicElement.volume = this.musicVolume();
   }
 
   /** Plays a short effect. The same effect is not repeated within a short time, so a burst of events does not stack up. */
@@ -191,29 +189,63 @@ class SoundBoard {
     else this.startPad();
   }
 
-  /** Plays the music tracks in turn, as files streamed by the browser. */
+  /** Plays a track of the game's mood, as a file streamed by the browser; the next one follows when it ends. */
   private playTrack(): void {
-    const track = this.tracks![this.trackIndex % this.tracks!.length]!;
+    const track = nextTrack(this.tracks!, this.mood, this.turn, this.nowPlaying?.file);
+    if (!track) return;
+    this.turn += 1;
     const el = new Audio(`${import.meta.env.BASE_URL}audio/music/${track.file}`);
-    el.volume = this.settings.muted ? 0 : this.settings.master * this.settings.music;
+    el.volume = this.musicVolume();
     el.addEventListener('ended', () => {
-      this.trackIndex += 1;
-      this.playTrack();
+      if (this.musicElement === el) this.playTrack();
     });
     this.musicElement = el;
+    this.nowPlaying = track;
+    this.trackMood = track.mood ?? null;
     void el.play().catch(() => undefined);
+    for (const l of this.listeners) l();
+  }
+
+  private musicVolume(): number {
+    return this.settings.muted ? 0 : this.settings.master * this.settings.music;
+  }
+
+  /** Fades the playing track out over a few seconds, then starts one of the new mood. */
+  private changeTrack(): void {
+    const old = this.musicElement;
+    this.musicElement = null;
+    if (!old) return this.playTrack();
+    const steps = 30;
+    const from = old.volume;
+    let i = 0;
+    const timer = setInterval(() => {
+      i += 1;
+      old.volume = Math.max(0, from * (1 - i / steps));
+      if (i >= steps) {
+        clearInterval(timer);
+        old.pause();
+      }
+    }, 100);
+    this.playTrack();
   }
 
   /** The game's own score (score.ts), in the mood of the game. */
   private startPad(): void {
     this.score = new Score(this.ctx!, this.musicGain!, this.reverb!);
-    this.score.start(this.mood);
+    this.score.start(padMood(this.mood));
   }
 
-  /** The mood of the game, which the music follows from the end of the bar playing. */
-  setMood(mood: Mood): void {
+  /** The mood of the game. Recorded music fades to a track of the new mood; the score changes at the end of its bar. */
+  setMood(mood: MusicMood): void {
+    if (mood === this.mood) return;
     this.mood = mood;
-    this.score?.setMood(mood);
+    this.score?.setMood(padMood(mood));
+    // A war that flickers on and off for a day should not restart the music: only change when
+    // the playing track's mood no longer fits (peace music may carry on under the menu, and so on).
+    if (this.tracks && this.tracks.length > 0 && this.musicOn) {
+      const fits = nextTrack(this.tracks, mood, 0)?.mood ?? null;
+      if (fits !== this.trackMood) this.changeTrack();
+    }
   }
 
   /** Stops all music, for tests or a future settings screen. */
@@ -222,8 +254,14 @@ class SoundBoard {
     this.score = null;
     this.musicElement?.pause();
     this.musicElement = null;
+    this.nowPlaying = null;
     this.musicOn = false;
   }
+}
+
+/** The game's own score has three pieces; the menu and the end use the peace one. */
+function padMood(mood: MusicMood): 'peace' | 'tension' | 'war' {
+  return mood === 'menu' || mood === 'end' ? 'peace' : mood;
 }
 
 function impulse(ctx: AudioContext, seconds: number, decay: number): AudioBuffer {

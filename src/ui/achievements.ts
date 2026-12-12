@@ -59,3 +59,6 @@ export function checkAchievements(state: GameState, player: string, land: LandDa
   }
   return fresh;
 }
+
+/** Each achievement's medal (public/art/medals/medal-<id>.webp, with - for _). */
+export const medalUrl = (id: string) => `${import.meta.env.BASE_URL}art/medals/medal-${id.replace(/_/g, '-')}.webp`;

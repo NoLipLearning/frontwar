@@ -1,7 +1,8 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
 import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
-import { ACHIEVEMENTS, unlockedAchievements } from './achievements';
+import { ArtIcon } from './Art';
+import { ACHIEVEMENTS, medalUrl, unlockedAchievements } from './achievements';
 import type { Alert } from './alerts';
 import { wt } from './lang/war.en';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
@@ -21,7 +22,7 @@ export function HighCommand({ state, land, player, army, issue, flash, onPlanLan
   return (
     <div data-testid="high-command">
       <h3>{wt('command.title')}</h3>
-      <p title={wt('command.powerWhy', { daily: (cmd.dailyMilli / 1000).toFixed(1) })} data-testid="command-power">{wt('command.power', { n: pts(have), max: pts(cmd.maxMilli) })}</p>
+      <p title={wt('command.powerWhy', { daily: (cmd.dailyMilli / 1000).toFixed(1) })} data-testid="command-power"><ArtIcon id="commandPower" />{wt('command.power', { n: pts(have), max: pts(cmd.maxMilli) })}</p>
       {!army && <p className="muted">{wt('command.pick')}</p>}
       {army && (
         <div className="build">
@@ -247,7 +248,7 @@ export function WarRoomPanel({ head, state, land, rules, player, army, alerts, b
       )}
       <h3>{wt('achievements.title')} <span className="muted">{wt('achievements.count', { n: ACHIEVEMENTS.filter((a) => have.has(a.id)).length, all: ACHIEVEMENTS.length })}</span></h3>
       <ul className="achievements" data-testid="achievements">
-        {ACHIEVEMENTS.map((a) => <li key={a.id} className={have.has(a.id) ? 'good' : 'muted'} title={wt(`achievement.${a.id}.text`)}>{have.has(a.id) ? '★' : '☆'} {wt(`achievement.${a.id}`)}</li>)}
+        {ACHIEVEMENTS.map((a) => <li key={a.id} className={have.has(a.id) ? 'good' : 'muted locked'} title={wt(`achievement.${a.id}.text`)}><img className="medal" src={medalUrl(a.id)} alt="" aria-hidden="true" loading="lazy" /> {wt(`achievement.${a.id}`)}</li>)}
       </ul>
     </section>
   );

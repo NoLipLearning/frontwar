@@ -1,0 +1,23 @@
+The Atlas Room • Twelve pieces for FrontWar
+Music and arrangements created for the FrontWar project with ChatGPT, December 2026.
+
+Source and rights
+
+All twelve scores, their MIDI exports and the audio performances were generated for this project. The sound engine constructs its own instrument tones and room response in code. No third-party samples, recordings, instrument libraries, external MIDI or pre-existing scores were imported. No outside music licence or sample attribution is attached to these files. These are AI-assisted outputs, not certified CC0 works or a legal clearance. The project owner should retain the applicable service terms. No promise of exclusive rights or uniqueness is made.
+
+The sound is a digital orchestral mockup. Instruments use layered oscillators, formant filtering, breath and bow variation, modeled drum resonances and a stereo delay network. No live orchestra or sampled orchestra appears. Use the MIDI files with your own orchestra library for a different performance. The MIDI approximates the phrasing. The custom instrument envelopes and reverberation are in the rendered audio.
+
+Delivery
+
+Copy the MP3s and accompanying metadata from public/audio/music into the game's matching directory. Check tracks.json against the game's loader, particularly the mood field, before publishing. The WAV masters are archival and need not ship with the browser game. The measurements file gives integrated LUFS, true peak and loudness range. File hashes cover MP3, WAV and MIDI, including masters if distributed separately.
+
+Rebuilding
+
+Use a scratch directory called audio-work beside frontwar-audio. Copy the source folder's four files into that scratch directory, then from there run the following with Python 3, a C++17 compiler and FFmpeg with libmp3lame and ebur128.
+
+python3 compose.py
+c++ -std=c++17 -O3 -ffast-math players.cpp -o players
+python3 render.py
+python3 verify.py
+
+Rebuilding replaces the music outputs. Set the FFMPEG environment variable to the encoder's absolute path if it is absent from PATH. Different compilers and encoders can produce different checksums.

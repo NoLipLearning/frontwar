@@ -1,3 +1,4 @@
+import type { MusicMood } from './audio/playlist';
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
 import { atWarAtAll, optionsOf } from '../sim';
@@ -551,8 +552,11 @@ export function App() {
     game.setWorld(data.world);
   };
 
-  // The music follows the game: war while the player fights, tension while the world is alarmed, else peace.
-  const mood = game.state.countries[player] && atWarAtAll(game.state, player) ? 'war' : (game.state.diplomacy?.alarmMilli ?? 0) >= 500 ? 'tension' : 'peace';
+  // The music follows the game: the menu theme before it starts, the end piece at a peace conference
+  // or when the game is decided, war while the player fights, tension while the world is alarmed, else peace.
+  const mood: MusicMood = !started ? 'menu'
+    : seat || (game.state.outcome && game.state.outcome.hour !== outcomeSeen) ? 'end'
+    : game.state.countries[player] && atWarAtAll(game.state, player) ? 'war' : (game.state.diplomacy?.alarmMilli ?? 0) >= 500 ? 'tension' : 'peace';
   useEffect(() => sound.setMood(mood), [mood]);
 
   /** Shows a province: selects it and centres the map on it. */

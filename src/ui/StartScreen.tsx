@@ -75,7 +75,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
       <p className="country-about" data-testid="country-about">{countryAbout(id, name)}</p>
       {politics && (
         <div className="country-leader">
-          <Portrait name={politics.headOfGovernment} small />
+          <Portrait name={politics.headOfGovernment} small role="politician" />
           <span>{politics.headOfGovernment || t('politics.newGovernment')} <small className="muted">{ideologyName(politics.ideology)}</small></span>
         </div>
       )}

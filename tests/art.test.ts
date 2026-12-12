@@ -52,3 +52,44 @@ describe('research pictures', () => {
     for (const b of rules.branches) expect(existsSync(`public/art/${pictureFile(branchPicture(b))}`), b).toBe(true);
   });
 });
+
+import { readdirSync } from 'node:fs';
+import { COMPANY_ICONS, UNIT_PICTURES, designPicture } from '../src/ui/Art';
+import { CONDITION_BADGES, GOAL_BADGES, conditionBadge, goalBadge } from '../src/ui/badges';
+import { ACHIEVEMENTS } from '../src/ui/achievements';
+import { genericPortrait } from '../src/ui/Portrait';
+
+describe('second art pack', () => {
+  const land = JSON.parse(readText('data/rules/land.json', 'utf8')) as { battalions: Record<string, unknown>; support: Record<string, unknown>; standardFormations: Record<string, { battalions: Record<string, number> }> };
+
+  it('has a picture for every battalion and an icon for every support company', () => {
+    for (const id of Object.keys(land.battalions)) expect(existsSync(art(`${UNIT_PICTURES[id]}.webp`)), id).toBe(true);
+    for (const id of Object.keys(land.support)) expect(existsSync(art(`icons/icon-${COMPANY_ICONS[id]}.webp`)), id).toBe(true);
+    for (const [id, f] of Object.entries(land.standardFormations)) expect(UNIT_PICTURES[designPicture(f.battalions)], id).toBeDefined();
+    expect(designPicture({ infantry: 7, medium_armour: 2 })).toBe('medium_armour');
+    expect(designPicture({ infantry: 4, artillery: 6 })).toBe('artillery');
+  });
+
+  it('has every Agenda and Condition badge, and gives every goal and Condition one', () => {
+    for (const b of GOAL_BADGES) expect(existsSync(art(`agenda/goal-${b}.webp`)), b).toBe(true);
+    for (const b of CONDITION_BADGES) expect(existsSync(art(`conditions/cond-${b}.webp`)), b).toBe(true);
+    for (const f of readdirSync('data/agendas').filter((f) => f !== 'index.json')) {
+      for (const g of JSON.parse(readText(`data/agendas/${f}`, 'utf8')).goals) expect(GOAL_BADGES, g.id).toContain(goalBadge(g));
+    }
+    const conditions = JSON.parse(readText('data/agendas/index.json', 'utf8')).conditions as Record<string, Record<string, number>>;
+    for (const [id, mods] of Object.entries(conditions)) expect(CONDITION_BADGES, id).toContain(conditionBadge(id, mods));
+  });
+
+  it('has a medal for every achievement and stand-in faces for every role', () => {
+    for (const a of ACHIEVEMENTS) expect(existsSync(art(`medals/medal-${a.id.replace(/_/g, '-')}.webp`)), a.id).toBe(true);
+    for (const role of ['politician', 'general', 'admiral', 'air'] as const) {
+      for (const name of ['A', 'Bea Cole', 'Ivan Petrov', 'Li Wei', 'Jean Dupont', 'Hans Weber']) expect(existsSync(`public/portraits/${genericPortrait(name, role)}`), `${role} ${name}`).toBe(true);
+    }
+    expect(genericPortrait('Hans Weber', 'general')).toBe(genericPortrait('Hans Weber', 'general'));
+  });
+
+  it('says where the second pack came from', () => {
+    const sources = readFileSync(art('SOURCES.txt'), 'utf8');
+    for (const kind of ['units', 'agenda', 'conditions', 'medals', 'portraits']) expect(sources).toMatch(new RegExp(`^${kind}\\s`, 'm'));
+  });
+});

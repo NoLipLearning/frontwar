@@ -25,6 +25,7 @@ import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { POLITICS_RULES, RULES } from './useGame';
 import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
+import { conditionBadge, conditionBadgeUrl } from './badges';
 import { at } from './lang/agendas.en';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
@@ -112,11 +113,11 @@ export function PoliticsPanel({ state, player, issue }: Props) {
     <div data-testid="politics">
       <RenameCountry name={country.name} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
       <div className="leader-card">
-        <Portrait name={p.headOfGovernment || p.headOfState} />
+        <Portrait name={p.headOfGovernment || p.headOfState} role="politician" />
         <div className="leader-facts">
           <strong className="leader-name" data-testid="head-of-government">{p.headOfGovernment || t('politics.newGovernment')}</strong>
           <small className="muted">{t('politics.headOfGovernment')}</small>
-          {p.headOfState && p.headOfState !== p.headOfGovernment && <span className="leader-second"><Portrait name={p.headOfState} small /> {p.headOfState} <small className="muted">{t('politics.headOfState')}</small></span>}
+          {p.headOfState && p.headOfState !== p.headOfGovernment && <span className="leader-second"><Portrait name={p.headOfState} small role="politician" /> {p.headOfState} <small className="muted">{t('politics.headOfState')}</small></span>}
           <span className="chip" title={say(`ideology.${p.ideology}.why`)} data-testid="ideology"><span className="dot" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} /> {ideologyName(p.ideology)}</span>
           {p.party && <span className="leader-party">{p.party}</span>}
           {election && <small className="muted">{t('politics.nextElection')}: {`${election.day}.${election.month}.${election.year}`}</small>}
@@ -130,11 +131,13 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <small>{t('politics.mandate')}</small>
         </div>
         <div className={`figure${stability.totalMilli < 400 ? ' bad' : ''}`} title={`${t('politics.stabilityWhy')}\n${explain(stability, 'percent')}${rules.effects?.stability ? `\n${t('politics.stabilityEffects', { output: signedPct(moraleEffect(rules.effects.stability, stability.totalMilli, 'outputMilli')) })}` : ''}`}>
+          <ArtIcon id="stability" big />
           <strong data-testid="stability">{pct(stability.totalMilli)}%</strong>
           <div className="bar"><div style={{ width: `${stability.totalMilli / 10}%` }} /></div>
           <small>{t('politics.stability')}</small>
         </div>
         <div className="figure" title={`${t('politics.warSupportWhy')}\n${explain(warSupport, 'percent')}${rules.effects?.warSupport ? `\n${t('politics.warSupportEffects', { recovery: signedPct(moraleEffect(rules.effects.warSupport, warSupport.totalMilli, 'orgRecoveryMilli')), command: signedPct(moraleEffect(rules.effects.warSupport, warSupport.totalMilli, 'commandMilli')) })}` : ''}`}>
+          <ArtIcon id="warSupport" big />
           <strong data-testid="war-support">{pct(warSupport.totalMilli)}%</strong>
           <div className="bar"><div style={{ width: `${warSupport.totalMilli / 10}%` }} /></div>
           <small>{t('politics.warSupport')}</small>
@@ -157,7 +160,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <h2>{at('agenda.conditions')}</h2>
           <div className="chips conditions">
             {conditions.map((c) => (
-              <span key={c.id} className="chip" title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '−', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')}>{at(`condition.${c.id}`)}</span>
+              <span key={c.id} className="chip" title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '−', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')}><img className="condition-badge small" src={conditionBadgeUrl(conditionBadge(c.id, c.modifiers))} alt="" aria-hidden="true" />{at(`condition.${c.id}`)}</span>
             ))}
           </div>
         </>
