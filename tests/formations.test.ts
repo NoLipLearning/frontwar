@@ -11,6 +11,8 @@ import {
   loadGame,
   orgLossFor,
   planTrainingOrders,
+  leanToScarce,
+  routeLossMilli,
   saveGame,
   type Command,
   type EconomyRules,
@@ -154,6 +156,41 @@ describe('recruiting', () => {
     const start = country.manpower;
     session.advance(24 * 31);
     expect(country.manpower).toBe(start + Math.floor((country.recruitable * land.rules.manpower.growthYearlyMilli) / (12 * MILLI)));
+  });
+
+  it('at war the pool refills from the men not yet mobilised, never past the recruitable total', () => {
+    const { session, state } = setup();
+    const country = state.countries.DEU!;
+    state.wars.push('DEU|FRA');
+    country.manpower = 0;
+    session.advance(24 * 31);
+    const peace = Math.floor((country.recruitable * land.rules.manpower.growthYearlyMilli) / (12 * MILLI));
+    expect(country.manpower).toBeGreaterThan(peace);
+    expect(country.manpower).toBeLessThanOrEqual(country.recruitable);
+  });
+
+  it('one submarine sinks only a sliver of a convoy a day, so a big pool survives a month', () => {
+    const { state } = setup();
+    state.wars.push('FRA|GBR');
+    const raid = new Map([['r|GBR|-5', land.rules.convoys.raidPerSubmarineMilli]]);
+    const loss = routeLossMilli(state, raid, 'FRA', [-5], 100);
+    expect(loss).toBeLessThanOrEqual(60);
+  });
+
+  it('a glutted line gives up Arsenals to the kind that is short', () => {
+    const needs = { rifles: 100, guns: 10 };
+    const store = { rifles: 1000, guns: 10 };
+    const plain = { rifles: 10, guns: 10 };
+    leanToScarce(plain, store, needs, 20, 0);
+    const targets = { rifles: 10, guns: 10 };
+    leanToScarce(targets, { rifles: 1000, guns: 10 }, { rifles: 100, guns: 10 }, 20, 8000);
+    // Rifles' store is worth 10 divisions, guns 1: the glut limit of 8 moves Arsenals to guns.
+    expect(targets.rifles).toBeLessThan(10);
+    expect(targets.guns).toBeGreaterThan(10);
+    expect(plain.rifles).toBeLessThan(10);
+    const calm = { rifles: 10, guns: 10 };
+    leanToScarce(calm, { rifles: 700, guns: 60 }, needs, 20, 8000);
+    expect(calm).toEqual({ rifles: 10, guns: 10 });
   });
 
   it('the computer arms at peace once the world is uneasy, within what its industry, men and equipment allow', () => {

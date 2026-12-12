@@ -737,7 +737,8 @@
   "manpower": {
     "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
     "recruitableShareMilli": 30,
-    "growthYearlyMilli": 20
+    "growthYearlyMilli": 20,
+    "atWarGrowthYearlyMilli": 40
   },
   "combat": {
     "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. Strength (men and equipment) goes with it: a formation loses strengthLossShareMilli (10%) of the organisation it loses, so the side that is losing the battle also takes the heavier casualties, about ten times the winner's at three to one. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour (with soft and hard attack, see attackTypesNote): a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",
@@ -854,8 +855,8 @@
   },
   "convoys": {
     "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",
-    "raidPerSubmarineMilli": 150,
-    "raidPerShipMilli": 40,
+    "raidPerSubmarineMilli": 40,
+    "raidPerShipMilli": 10,
     "escortPerScreenMilli": 100
   },
   "operations": {

@@ -477,14 +477,16 @@ function balanceLines(own: GameState['countries'][string], country: CountryId, s
  * small share no Arsenal at all), a tenth of the Arsenals (at least one) moves from the kind with
  * the most divisions' worth in store to the scarce one, until the store catches up.
  */
-function leanToScarce(targets: Record<string, number>, stockpile: Record<string, number>, needs: Record<string, number>, total: number): void {
+export function leanToScarce(targets: Record<string, number>, stockpile: Record<string, number>, needs: Record<string, number>, total: number, glutMilli = 0): void {
   const kinds = Object.keys(needs).filter((k) => needs[k]! > 0).sort();
   if (kinds.length < 2) return;
   const worth = (kind: string) => Math.floor(((stockpile[kind] ?? 0) * MILLI) / needs[kind]!);
   let scarce = kinds[0]!, rich = '';
   for (const kind of kinds) if (worth(kind) < worth(scarce)) scarce = kind;
   for (const kind of kinds) if ((targets[kind] ?? 0) > 1 && kind !== scarce && (rich === '' || worth(kind) > worth(rich))) rich = kind;
-  if (rich === '' || worth(rich) < 2 * worth(scarce) + 2 * MILLI) return;
+  // A glut (a line whose store is worth more than glutMilli divisions) gives up Arsenals to a kind that is short, however far apart the two are.
+  const glut = glutMilli > 0 && rich !== '' && worth(rich) >= glutMilli && worth(scarce) < glutMilli && worth(rich) > worth(scarce);
+  if (rich === '' || (!glut && worth(rich) < 2 * worth(scarce) + 2 * MILLI)) return;
   const move = Math.min(Math.max(1, Math.floor(total / 10)), targets[rich]! - 1);
   targets[rich] = targets[rich]! - move;
   targets[scarce] = (targets[scarce] ?? 0) + move;
@@ -511,7 +513,7 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
     // With a strategy file, the lines follow its share for the posture in force (src/sim/strategy.ts).
     const allowed = (id: string) => canProduce(state, rules, country, id);
     const targets = productionTargets(plan.strategy, plan.posture, total, allowed);
-    if (needs) leanToScarce(targets, own.stockpile, needs, total);
+    if (needs) leanToScarce(targets, own.stockpile, needs, total, plan.strategy.habits?.storeGlutMilli ?? 0);
     return mixOrders(state, country, targets, total, rules.maxProductionLines, !!rules.lineSwitch);
   } else if (own.production.length === 0) {
     const artillery = Math.floor((total * 25) / 100), support = Math.floor((total * 10) / 100);
