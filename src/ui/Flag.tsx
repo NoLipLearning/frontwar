@@ -1,5 +1,14 @@
+import { FLAG_FILES } from './flags1936';
+
+/** The address of a country's real 1936 flag (public/flags/, made by tools/art/flags.py), or undefined. */
+export function realFlag(id: string): string | undefined {
+  const file = FLAG_FILES[id];
+  return file ? `${import.meta.env.BASE_URL}flags/${file}.svg` : undefined;
+}
+
 /**
- * A drawn flag for every country: our own designs, never a real flag (docs/ui-style.md). Each is
+ * Every country of the 1936 start shows its real flag of that year (`realFlag`). A country without one (a
+ * civil war's rebels other than Spain's, a country made in play) gets a drawn flag of our own design. Each is
  * a field in the country's map colour with one band shape and one small charge, picked from the
  * country's ID so it never changes, or set by hand in `FLAG_DESIGNS`. Plain equal stripes, centred
  * crosses and lone discs are left out on purpose: in the wrong colours they are somebody's flag.
@@ -67,6 +76,13 @@ const STAR = [[0, -1], [0.2245, -0.309], [0.9511, -0.309], [0.3633, 0.118], [0.5
 const CHARGE_AT: Record<FlagBand, [number, number]> = { pale: [30, 20], fess: [30, 20], bend: [30, 20], bendSinister: [30, 20], hoist: [10, 20], pile: [30, 12], border: [30, 20], canton: [13, 9], base: [30, 31] };
 
 export function Flag({ id, colour, className = '', title }: { id: string; colour: Rgb | undefined; className?: string; title?: string }) {
+  const real = realFlag(id);
+  if (real) return <img className={`flag-art flag-real ${className}`} src={real} alt={title ?? ''} aria-hidden={title ? undefined : true} draggable={false} />;
+  return <DrawnFlag id={id} colour={colour} className={className} title={title} />;
+}
+
+/** Our own drawn flag for a country without a real one: a field in its map colour, one band and one charge. */
+export function DrawnFlag({ id, colour, className = '', title }: { id: string; colour: Rgb | undefined; className?: string; title?: string }) {
   const field: Rgb = colour ?? [120, 128, 136];
   const design = flagDesign(id);
   const dark = brightness(field) < 125;

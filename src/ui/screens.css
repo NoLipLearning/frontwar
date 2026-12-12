@@ -291,6 +291,7 @@ html[data-skin]:not([data-skin='plain']) .dock-screen button.army-row.active, .d
 /* --- Game set-up, flags, replay, pause vote, news settings (docs/ui-style.md, "Setting up a game") --- */
 .flag-art { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }
 .flag .flag-art.flag-colour { width: 100%; min-height: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+img.flag-art { object-fit: cover; }
 .button-flag { display: inline-block; width: 1.8rem; height: 1.2rem; margin-right: 6px; vertical-align: -0.2rem; }
 .start-panel.start-wide { width: min(1000px, 100%); max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: thin; }
 .start-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
