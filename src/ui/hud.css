@@ -38,6 +38,7 @@
 .hud-utilities { margin: 0; flex-wrap: wrap; justify-content: flex-end; }
 .hud-utilities button { font-size: 0.8rem; padding: 3px 8px; }
 .alarm { flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.85rem; }
+.alarm-dial { display: none; }
 .game-menu { position: relative; }
 .menu-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 19rem; max-height: 75vh; overflow-y: auto; z-index: 6; background: var(--panel); box-shadow: var(--shadow); }
 .menu-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
@@ -121,66 +122,147 @@
   .army-bar { max-width: 90%; }
 }
 
+/*
+ * With a picture skin the screen is laid out like a 1930s command post seen through the genre's usual
+ * frame: a thin bar of figures along the top with the flag at its left, a row of small screen buttons
+ * under it, the clock on a plate with the Alarm dial at the top right, screens in a dark column on the
+ * left, a tray of army cards along the bottom and a slim column of map tools at the bottom right.
+ * Pieces: tools/art/ui-spec.json (ui-resource-cell, ui-clock-plate, ui-clock-dial, ui-section-bar,
+ * ui-portrait-frame, ui-slot-*, ui-army-strip, ui-general-card-*).
+ */
 html[data-skin]:not([data-skin='plain']) {
-  .dock-screen > .panel { border: 0; border-right: 2px solid #8c7136; border-image: none; padding: 0 12px 14px; background: #12161b; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45); }
-  .topbar { flex-wrap: nowrap; gap: 10px; padding: 2px 0 0; align-items: stretch; }
-  .flag { border: 2px solid #8c7136; border-image: none; border-radius: 0; background: #0e1114; padding: 3px; width: 8rem; height: 5.4rem; }
-  .flag:hover:not(:disabled) { border-color: var(--accent); border-image: none; background: #0e1114; }
-  .hud-res { border: 1px solid var(--line); border-image: none; border-radius: 3px; background: rgba(10, 13, 16, 0.75); padding: 4px 11px 4px 8px; font-size: 1.1rem; }
-  .hud-res:hover:not(:disabled) { border-image: none; border-color: var(--accent); background: rgba(10, 13, 16, 0.75); }
-  .hud-screens { gap: 5px; flex-wrap: nowrap; }
-  .topbar .hud-screens > button { width: 2.9rem; height: 2.9rem; }
-  .topbar .hud-screens > button .skin-icon { width: 2.05rem; height: 2.05rem; }
-  .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 2.9rem; min-width: 0; padding: 0; border-radius: 0; }
-  .hud-screens .skin-count { position: absolute; right: -4px; top: -4px; margin: 0; padding: 0 3px; background: var(--bg); border-radius: 3px; font-size: 0.65rem; }
+  /* The top bar: thin, dark, a bronze hairline along its foot. */
+  /* A grid: the flag spans both rows; figures run along row 1, screen buttons and alerts share row 2. */
+  .topbar {
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    gap: 3px 8px; padding: 3px 6px 4px; align-items: start; min-height: 0;
+    border: 0; border-image: none; border-bottom: 1px solid #8c7136;
+    background: linear-gradient(180deg, #1c2228 0%, #0f1317 100%);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+  .flag { grid-column: 1; grid-row: 1 / span 2; border: 1px solid #8c7136; border-image: none; border-radius: 0; background: #0b0e11; padding: 2px; width: 5.6rem; height: 3.9rem; gap: 0; box-shadow: inset 0 0 0 1px #000; }
+  .flag:hover:not(:disabled) { border-color: var(--accent); border-image: none; background: #0b0e11; }
+  .flag-colour { border-radius: 0; }
+  .flag-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .hud-left { display: contents; }
+  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+  .hud-screens { grid-column: 2; grid-row: 2; }
+  .hud-middle { grid-column: 3; grid-row: 2; justify-content: flex-start; }
+  .hud-right { grid-column: 4; grid-row: 1 / span 2; }
+  .hud-res {
+    height: 1.75rem; padding: 0 9px 0 0; gap: 0; font-size: 0.86rem; font-weight: 600; min-width: 3.9rem; flex: none; justify-content: flex-start;
+    border: 0 solid transparent; border-width: 4px 5px 4px 1.75rem; border-radius: 0;
+    border-image: var(--skin-ui-resource-cell) 8 12 8 32 fill / 4px 5px 4px 1.75rem stretch; background: none;
+  }
+  .hud-res > .art-icon, .hud-res > .hud-glyph { margin: 0 0 0 calc(-1.75rem + 3px); width: 1.2rem; height: 1.2rem; flex: none; display: inline-grid; place-items: center; font-size: 0.85rem; }
+  .hud-res > span:last-child { margin-left: 0.55rem; }
+  .hud-res small { font-size: 0.72rem; }
+  .hud-res:hover:not(:disabled) { border-image-source: var(--skin-ui-resource-cell); background: none; filter: brightness(1.3); }
+  .hud-screens { gap: 3px; flex-wrap: nowrap; }
+  .topbar .hud-screens > button, .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 2.1rem; height: 2.1rem; min-width: 0; padding: 0; border-radius: 0; }
+  .topbar .hud-screens > button .skin-icon { width: 1.45rem; height: 1.45rem; }
+  .hud-screens .skin-count { position: absolute; right: -3px; top: -5px; margin: 0; padding: 0 2px; background: var(--bg); border-radius: 2px; font-size: 0.58rem; line-height: 1.2; }
   .hud-key {
-    display: block; position: absolute; right: -3px; bottom: -4px; font: 700 0.65rem var(--font-ui); line-height: 1.2;
-    background: var(--bg); border: 1px solid #8c7136; color: #f0cf86; border-radius: 3px; padding: 0 3px;
+    display: block; position: absolute; right: -2px; bottom: -3px; font: 700 0.55rem var(--font-ui); line-height: 1.15;
+    background: #0b0e11; border: 1px solid #8c7136; color: #f0cf86; border-radius: 2px; padding: 0 2px;
   }
-  .screen-head .hud-key { position: static; font-size: 0.8rem; padding: 1px 6px; }
-  .hud-alert { border: 1px solid var(--accent); border-image: none; border-radius: 4px; background: #4a3d18; padding: 0; width: 2.5rem; height: 2.5rem; }
-  .hud-alert.urgent { border-color: var(--bad); background: #5a241d; }
+  .screen-head .hud-key { position: static; font-size: 0.7rem; padding: 0 5px; }
+  .hud-middle { align-items: flex-start; padding-top: 1px; }
+  .hud-alert { border: 1px solid var(--accent); border-image: none; border-radius: 2px; background: #3a3016; padding: 0; width: 1.85rem; height: 1.85rem; }
+  .hud-alert .art-icon { width: 1.3rem; height: 1.3rem; }
+  .hud-alert.urgent { border-color: var(--bad); background: #4a1e18; }
   .hud-alert:hover:not(:disabled) { border-image: none; filter: brightness(1.25); }
-  .hud-alert.urgent:hover:not(:disabled) { background: #5a241d; border-color: var(--bad); }
-  .hud-alert:not(.urgent):hover:not(:disabled) { background: #4a3d18; border-color: var(--accent); }
-  .topbar .hud-utilities > button, .topbar .hud-utilities .sound-menu > button { width: 2.3rem; height: 2.3rem; }
-  .topbar .hud-utilities > button .skin-icon, .topbar .hud-utilities .sound-menu .skin-icon { width: 1.6rem; height: 1.6rem; }
+  .hud-alert.urgent:hover:not(:disabled) { background: #4a1e18; border-color: var(--bad); }
+  .hud-alert:not(.urgent):hover:not(:disabled) { background: #3a3016; border-color: var(--accent); }
+
+  /* Top right: the clock on its plate and the utilities under it, the Alarm dial beside both. */
+  .hud-right { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 2px 6px; align-items: start; justify-content: end; }
+  .hud-clock-row { display: contents; }
+  .clock { grid-column: 1; grid-row: 1; justify-self: end; gap: 4px; padding: 0 10px; height: 2.4rem; border: 0; border-image: var(--skin-ui-clock-plate) 0 64 0 64 fill / 0 1.6rem stretch; border-style: solid; border-color: transparent; border-width: 0 0.6rem; background: none; }
+  .clock-play { width: 1.9rem; height: 1.9rem; }
+  .clock-play .skin-icon { width: 1.3rem; height: 1.3rem; }
+  .clock-face { min-width: 9.6em; white-space: nowrap; border: 0; border-image: none; padding: 0 4px; background: none; }
+  .clock-face .date { font-family: var(--font-title); font-weight: 500; font-size: 1rem; letter-spacing: 0.02em; line-height: 1.1; }
+  .clock-sub { font-size: 0.62rem; line-height: 1.1; }
+  .speed-pip { width: 9px; height: 21px; }
+  .speed-step { width: 1.35rem; height: 1.35rem; }
+  .speed-step .skin-icon { width: 1rem; height: 1rem; }
+  .hud-utilities { grid-column: 1; grid-row: 2; justify-self: end; gap: 2px; }
+  .topbar .hud-utilities > button, .topbar .hud-utilities .sound-menu > button { width: 1.8rem; height: 1.8rem; }
+  .topbar .hud-utilities > button .skin-icon, .topbar .hud-utilities .sound-menu .skin-icon { width: 1.2rem; height: 1.2rem; }
   .topbar .hud-utilities .game-menu > .menu-open {
-    width: auto; height: auto; padding: 1px 8px; font-size: 0.9rem; border: 9px solid transparent; background: none;
-    border-image: var(--skin-ui-button-normal) 12 fill / 9px stretch;
+    width: auto; height: 1.8rem; padding: 0 6px; font-size: 0.78rem; border: 7px solid transparent; background: none; line-height: 1;
+    border-image: var(--skin-ui-button-normal) 12 fill / 7px stretch;
   }
-  .clock-play { width: 3rem; height: 3rem; }
-  .clock-play .skin-icon { width: 2.1rem; height: 2.1rem; }
-  .clock-face { min-width: 9.6em; }
-  .clock-face .date { font-size: 1.15rem; }
-  .clock-sub { font-size: 0.75rem; }
-  .speed-pip { width: 14px; height: 32px; }
-  .speed-step { width: 1.9rem; height: 1.9rem; }
-  .alarm { font-size: 0.85rem; }
-  .alarm-bar { width: 64px; }
+  .alarm { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; font-size: 0.66rem; color: var(--muted); }
+  .alarm-bar { display: none; }
+  .alarm-dial { position: relative; display: block; width: 3.5rem; height: 3.5rem; background: var(--skin-ui-clock-dial) center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+  .alarm-needle { position: absolute; left: calc(50% - 1px); top: 18%; width: 2px; height: 32%; background: linear-gradient(#e0624a, #a3382e); transform-origin: 50% 100%; border-radius: 1px; box-shadow: 0 0 2px rgba(0, 0, 0, 0.8); }
+  .alarm-label { margin-top: -2px; font-weight: 600; white-space: nowrap; }
   .menu-pop { border-width: 14px; border-image: var(--skin-ui-tooltip) 16 fill / 14px stretch; }
+
+  /* Left: the open screen in a dark column, a thin bronze edge on its right. */
+  .dock-screen > .panel { border: 0; border-right: 1px solid #8c7136; border-image: none; padding: 0 10px 14px; background: linear-gradient(90deg, #0f1317, #12171c); box-shadow: 4px 0 14px rgba(0, 0, 0, 0.55); }
+  .screen-top { margin: 0 -10px 8px; background: #0f1317; }
+  .screen-head { gap: 8px; padding: 5px 8px 5px 6px; background: linear-gradient(180deg, #232a31 0%, #161b20 100%); border-bottom: 1px solid #8c7136; box-shadow: inset 0 -1px 0 #000; }
+  .screen-head-icon { width: 2.1rem; height: 2.1rem; }
+  .screen-head h1 { font-family: var(--font-title); font-weight: 500; font-size: 1.12rem; text-transform: uppercase; letter-spacing: 0.14em; line-height: 1.2; }
+  .screen-head small { font-size: 0.7rem; }
   .close-x {
-    width: 1.9rem; height: 1.9rem; border: 0; border-image: none; padding: 0; font-size: 0; color: transparent;
+    width: 1.6rem; height: 1.6rem; border: 0; border-image: none; padding: 0; font-size: 0; color: transparent;
     background: var(--skin-ui-close-normal) center / 100% 100% no-repeat;
   }
   .close-x:hover:not(:disabled) { border-image: none; background: var(--skin-ui-close-hover) center / 100% 100% no-repeat; }
-  .chip { border-radius: 3px; }
+  /* Section headings inside a screen sit on a raised strip with the heading mark in its well. */
+  .dock-screen h2 {
+    display: flex; align-items: center; min-height: 1.75rem; margin: 12px -4px 6px; padding: 0 1.2rem 0 2.15rem;
+    font-family: var(--font-title); font-weight: 500; font-size: 0.86rem; letter-spacing: 0.06em; color: var(--text); text-transform: none;
+    background: var(--skin-ui-heading-mark) 0.42rem center / 0.95rem 0.95rem no-repeat, var(--skin-ui-section-bar) left center / 100% 100% no-repeat;
+  }
+  /* The leader in a steel frame, figures and badges in sunken wells. */
+  .leader-card { background: linear-gradient(135deg, #182027, #0b0e11); border: 1px solid #333d48; border-radius: 0; }
+  .leader-card > .portrait { box-shadow: none; border: 9px solid transparent; border-image: var(--skin-ui-portrait-frame) 20 / 9px stretch; box-sizing: content-box; width: 6.2rem; height: 7.9rem; }
+  .figures > * { border-radius: 0; }
+  .chip { border-radius: 0; border: 4px solid transparent; border-image: var(--skin-ui-slot-normal) 8 fill / 4px stretch; background: none; padding: 1px 6px; }
+  .chip:hover { border-image-source: var(--skin-ui-slot-hover); }
   .state-card .build button { border-width: 7px; border-image-width: 7px; padding: 0 1px; }
   .outliner li { background: rgba(10, 13, 16, 0.55); }
-  .army-card { border: 2px solid #8c7136; border-image: none; background: #12161a; padding: 2px; border-radius: 0; }
-  .army-card:hover:not(:disabled) { border-image: none; border-color: var(--accent); background: #12161a; }
-  .army-card.active, .army-card.active:hover:not(:disabled) { border-image: none; background: #12161a; color: var(--text); border-color: #f0cf86; box-shadow: 0 0 0 2px var(--accent); }
-  .army-card .bar { border: 0; border-image: none; background: #333d48; height: 4px; }
+
+  /* Bottom: the army cards in their tray, like a row of service records. */
+  .army-bar {
+    gap: 4px; bottom: 0; overflow-y: hidden;
+    border: 0 solid transparent; border-width: 0.9rem 2rem 0; border-image: var(--skin-ui-army-strip) 24 64 0 64 fill / 0.9rem 2rem 0 stretch;
+    padding: 0 0 0.3rem;
+  }
+  .army-card, .army-card.new {
+    position: relative; width: 4.5rem; height: 6.25rem; padding: 0; gap: 0; border: 0; border-image: none; border-radius: 0;
+    background: var(--skin-ui-general-card-normal) center / 100% 100% no-repeat; display: block;
+  }
+  .army-card:hover:not(:disabled) { border-image: none; background: var(--skin-ui-general-card-selected) center / 100% 100% no-repeat; filter: brightness(1.1); }
+  .army-card.active, .army-card.active:hover:not(:disabled) { border-image: none; background: var(--skin-ui-general-card-selected) center / 100% 100% no-repeat; box-shadow: none; color: var(--text); }
+  .army-card .portrait { position: absolute; left: 11.1%; top: 6%; width: 77.8%; height: 64%; border-radius: 0; box-shadow: none; }
+  .army-card .portrait.blank { line-height: 4rem; font-size: 0.8rem; }
+  .army-card-name { position: absolute; left: 13.9%; right: 13.9%; top: 76%; height: 18%; display: grid; place-items: center; font-size: 0.66rem; overflow: hidden; }
+  .army-card .bar { position: absolute; left: 11.1%; width: 77.8%; top: 70.5%; height: 3px; border: 0; border-image: none; background: #333d48; }
   .army-card .bar span { border: 0; border-image: none; background: var(--good); }
-  .map-tools { padding: 0 2px; }
+  .army-card.new { background-image: var(--skin-ui-general-card-add); }
+  .army-card.new .army-plus { display: none; }
+  .army-card.fighting::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--bad); pointer-events: none; }
+
+  /* Bottom right: a slim column of map tools. */
+  .map-dock { right: 4px; bottom: 4px; }
+  .map-tools { padding: 4px; gap: 4px; background: rgba(12, 15, 19, 0.9); border: 1px solid #8c7136; border-image: none; }
+  .map-tools-row { flex-direction: column; align-items: flex-end; }
   .map-tools .tool, .map-tools .modes > button {
-    width: 2.4rem; height: 2.4rem; min-width: 0; padding: 0; border: 0; border-image: none;
+    width: 1.95rem; height: 1.95rem; min-width: 0; padding: 0; border: 0; border-image: none;
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--skin-ui-iconbutton-normal) center / 100% 100% no-repeat;
   }
   .map-tools .tool:hover:not(:disabled), .map-tools .modes > button:hover:not(:disabled) { background: var(--skin-ui-iconbutton-hover) center / 100% 100% no-repeat; border-image: none; }
   .map-tools .modes > button.active { background: var(--skin-ui-iconbutton-active) center / 100% 100% no-repeat; }
-  .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 1.7rem; height: 1.7rem; }
+  .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 1.3rem; height: 1.3rem; }
+  .map-tools .modes { grid-template-columns: repeat(4, auto); gap: 2px; }
+  .outliner { max-height: calc(100% - 26rem); }
   .map-tools .search input { width: 7.5rem; }
 }
 
@@ -198,30 +280,21 @@ html[data-skin]:not([data-skin='plain']) {
   .army-card-name { font-size: 0.9rem; }
   .map-tools .tool { width: 2.5rem; height: 2.5rem; }
   html[data-skin]:not([data-skin='plain']) {
-    .flag { width: 9.4rem; height: 6.3rem; }
-    .flag-name { font-size: 1.05rem; }
-    .hud-res { font-size: 1.25rem; padding: 5px 13px 5px 9px; }
-    .hud-screens { gap: 7px; }
-    .topbar .hud-screens > button, .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 3.4rem; height: 3.4rem; }
-    .topbar .hud-screens > button .skin-icon { width: 2.4rem; height: 2.4rem; }
-    .hud-key { font-size: 0.75rem; }
-    .hud-screens .skin-count { font-size: 0.75rem; }
-    .hud-alert { width: 3rem; height: 3rem; }
-    .topbar .hud-utilities > button, .topbar .hud-utilities .sound-menu > button { width: 2.7rem; height: 2.7rem; }
-    .topbar .hud-utilities > button .skin-icon, .topbar .hud-utilities .sound-menu .skin-icon { width: 1.9rem; height: 1.9rem; }
-    .topbar .hud-utilities .game-menu > .menu-open { font-size: 1rem; }
-    .clock-play { width: 3.5rem; height: 3.5rem; }
-    .clock-play .skin-icon { width: 2.5rem; height: 2.5rem; }
-    .clock-face .date { font-size: 1.3rem; }
-    .clock-sub { font-size: 0.85rem; }
-    .speed-pip { width: 16px; height: 38px; }
-    .speed-step { width: 2.2rem; height: 2.2rem; }
-    .alarm { font-size: 0.95rem; }
-    .alarm-bar { width: 84px; }
-    .close-x { width: 2.2rem; height: 2.2rem; }
-    .map-tools .tool, .map-tools .modes > button { width: 2.8rem; height: 2.8rem; }
-    .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 2rem; height: 2rem; }
-    .map-tools .search input { width: 9rem; }
+    .flag { width: 6.2rem; height: 4.3rem; }
+    .hud-res { font-size: 0.95rem; height: 1.9rem; min-width: 5rem; }
+    .topbar .hud-screens > button, .topbar .hud-screens > button:has(.skin-count), .topbar .hud-screens > button:has(.badge) { width: 2.3rem; height: 2.3rem; }
+    .topbar .hud-screens > button .skin-icon { width: 1.6rem; height: 1.6rem; }
+    .hud-alert { width: 2rem; height: 2rem; }
+    .clock { height: 2.6rem; }
+    .clock-face .date { font-size: 1.1rem; }
+    .alarm-dial { width: 3.9rem; height: 3.9rem; }
+    .topbar .hud-utilities > button, .topbar .hud-utilities .sound-menu > button { width: 1.95rem; height: 1.95rem; }
+    .topbar .hud-utilities > button .skin-icon, .topbar .hud-utilities .sound-menu .skin-icon { width: 1.3rem; height: 1.3rem; }
+    .army-card, .army-card.new { width: 5rem; height: 6.95rem; }
+    .army-card .portrait { height: 64%; }
+    .army-card-name { font-size: 0.72rem; }
+    .map-tools .tool, .map-tools .modes > button { width: 2.15rem; height: 2.15rem; }
+    .map-tools .tool .skin-icon, .map-tools .modes > button .skin-icon { width: 1.45rem; height: 1.45rem; }
   }
 }
 

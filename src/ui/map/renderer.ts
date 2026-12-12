@@ -82,6 +82,7 @@ precision highp sampler2DArray;
 uniform sampler2DArray u_tex;  // painted ground, one layer per kind of terrain, then the sea
 uniform float u_hasTex;
 uniform float u_seaLayer;
+uniform float u_night;   // 1 for the night look: cooler, darker colours (city lights are drawn on the label layer)
 out vec4 outColour;
 
 // ---- Noise. Only for looks: nothing here feeds the simulation. ----
@@ -308,6 +309,12 @@ void main() {
   }
   if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.72);
   if (selEdge) colour = vec3(0.98, 0.80, 0.36);
+  // The night look: every colour cooled towards moonlit blue and darkened, with country colours still told apart.
+  if (u_night > 0.5) {
+    float l = dot(colour, vec3(0.299, 0.587, 0.114));
+    vec3 cool = colour * vec3(0.64, 0.74, 0.98);
+    colour = mix(cool, vec3(l) * vec3(0.50, 0.64, 0.95), 0.16) * 0.9 + vec3(0.008, 0.018, 0.045);
+  }
   // Paper grain and a soft darkening towards the screen edges.
   colour *= 0.975 + 0.05 * hash12(floor(gl_FragCoord.xy / max(1.0, u_dpr)));
   vec2 v = (gl_FragCoord.xy / u_res) - 0.5;
@@ -344,7 +351,7 @@ export class MapRenderer {
 
     this.program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(this.program);
-    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_relief', 'u_hasRelief', 'u_selSea', 'u_hoverSea', 'u_blend', 'u_tex', 'u_hasTex', 'u_seaLayer']) {
+    for (const name of ['u_ids', 'u_rivers', 'u_palette', 'u_res', 'u_centre', 'u_scale', 'u_dpr', 'u_size', 'u_selected', 'u_hover', 'u_seas', 'u_relief', 'u_hasRelief', 'u_selSea', 'u_hoverSea', 'u_blend', 'u_tex', 'u_hasTex', 'u_seaLayer', 'u_night']) {
       this.uniforms[name] = gl.getUniformLocation(this.program, name);
     }
 
@@ -446,6 +453,12 @@ export class MapRenderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
     gl.useProgram(this.program);
     gl.uniform1f(this.uniforms.u_blend!, BLEND[mode]);
+  }
+
+  /** The night look (Settings, Night map): cooler, darker colours. */
+  setNight(on: boolean): void {
+    this.gl.useProgram(this.program);
+    this.gl.uniform1f(this.uniforms.u_night!, on ? 1 : 0);
   }
 
   /** Shows occupied provinces in the occupier's colour. */

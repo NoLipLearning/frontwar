@@ -221,6 +221,9 @@ export function App() {
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
+  // Town lights on the night map: people per state, refreshed each game month.
+  const lightsMonth = Math.floor(game.state.hour / (24 * 30));
+  const lights = useMemo(() => (loaded ? loaded.world.states.map((s) => game.state.states[s.id]?.population ?? 0) : []), [loaded, lightsMonth, game.ready]);
   const peopleColours = loaded && mode === 'people' ? loaded.world.states.map((s) => peopleColour(game.state.states[s.id]?.population ?? 0)) : [];
   // Supply: worked out only while it is on screen.
   const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
@@ -602,7 +605,9 @@ export function App() {
         alarm={game.state.diplomacy && (
           <div className="alarm" data-testid="alarm" title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
             <span className="alarm-bar"><span style={{ width: `${game.state.diplomacy.alarmMilli / 10}%` }} /></span>
-            {t('alarm.label', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(0) })}
+            {/* With a picture skin, Alarm is a dial: the needle sweeps from calm to war as it rises. */}
+            <span className="alarm-dial" aria-hidden="true"><span className="alarm-needle" style={{ transform: `rotate(${-120 + (game.state.diplomacy.alarmMilli / 1000) * 240}deg)` }} /></span>
+            <span className="alarm-label">{t('alarm.label', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(0) })}</span>
           </div>
         )}
         utilities={<>
@@ -752,7 +757,7 @@ export function App() {
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} stateName={stateName} />
-        <MapCanvas tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">

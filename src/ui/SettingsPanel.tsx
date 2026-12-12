@@ -63,6 +63,10 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
             {UI_SCALES.map((n) => <option key={n} value={n}>{n}%</option>)}
           </select>
         </label>
+        <label className="tick" title={st('settings.nightMapWhy')}>
+          <input type="checkbox" checked={s.nightMap} data-testid="night-map" onChange={(e) => settings.update({ nightMap: e.target.checked })} />
+          <span>{st('settings.nightMap')}</span>
+        </label>
         <label className="tick" title={st('settings.colourBlindWhy')}>
           <input type="checkbox" checked={s.colourBlind} data-testid="colour-blind" onChange={(e) => settings.update({ colourBlind: e.target.checked })} />
           <span>{st('settings.colourBlind')}</span>

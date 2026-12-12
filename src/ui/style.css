@@ -28,6 +28,8 @@
   --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: Georgia, 'Times New Roman', serif;
+  /* Titles of panels and sections, and country names on the map (src/ui/fonts.ts). */
+  --font-title: Oswald, 'Arial Narrow', 'Liberation Sans Narrow', sans-serif;
   font-family: var(--font-ui);
   color: var(--text);
   background: var(--bg);
