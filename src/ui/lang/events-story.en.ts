@@ -6,6 +6,11 @@
 export const eventStory: Record<string, string> = {
   "condition.jpn_young_officers": "The young officers",
   "condition.chn_space_for_time": "Space for time",
+  "condition.fra_phoney_war": "The phoney war",
+  "event.fra_phoney_war.title": "The phoney war",
+  "event.fra_phoney_war.text": "France is at war, but the army is told to sit behind the forts and wait for the blockade to work. Reserves drill, generals argue about doctrine, and the men grow bored. Mobilising fully now would cost money and goodwill, but it would leave France ready when the blow falls.",
+  "event.fra_phoney_war.wait_behind_maginot": "Wait behind the Maginot Line",
+  "event.fra_phoney_war.rearm_and_mobilise": "Mobilise fully and rearm now",
   "condition.fra_forty_hours": "The forty-hour week",
   "condition.deu_four_year_plan": "Four-year plan",
   "condition.deu_spanish_lessons": "Lessons from Spain",

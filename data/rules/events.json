@@ -971,6 +971,43 @@
       "historical": 0
     },
     {
+      "id": "fra_phoney_war",
+      "country": "FRA",
+      "date": "1939-09-03",
+      "atWar": [
+        [
+          "FRA",
+          "DEU"
+        ]
+      ],
+      "options": [
+        {
+          "id": "wait_behind_maginot",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "fra_phoney_war",
+              "days": 1000
+            }
+          ]
+        },
+        {
+          "id": "rearm_and_mobilise",
+          "effects": [
+            {
+              "type": "mandate",
+              "amountMilli": -50000
+            },
+            {
+              "type": "warSupport",
+              "milli": 50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "montreux",
       "country": "TUR",
       "date": "1936-07-20",
@@ -5443,6 +5480,10 @@
     },
     "esp_militia_columns": {
       "attackMilli": -100
+    },
+    "fra_phoney_war": {
+      "defenceMilli": -150,
+      "surrenderLineMilli": -300
     },
     "esp_republic_resolve": {
       "surrenderLineMilli": 300
