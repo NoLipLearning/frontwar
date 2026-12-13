@@ -480,6 +480,366 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "fra_metropole_industry",
+   "x": 10,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_popular_front",
+     "fra_national_union"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 3,
+     "states": [
+      "FRA-005",
+      "FRA-009",
+      "FRA-012"
+     ],
+     "fallback": "roomiest"
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "fra_loire_works",
+   "x": 10,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "fra_metropole_industry"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2,
+     "states": [
+      "FRA-006",
+      "FRA-002"
+     ],
+     "fallback": "roomiest"
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 400,
+     "fallback": "capital"
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "fra_colonial_industry",
+   "x": 11,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_develop_empire"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "states": [
+      "FRA-001",
+      "FRA-010"
+     ],
+     "fallback": "roomiest"
+    },
+    {
+     "type": "condition",
+     "condition": "fra_colonial_exports",
+     "days": 730
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "fra_naval_programme",
+   "x": 12,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "FRA-013",
+      "FRA-004"
+     ],
+     "fallback": "roomiest"
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "fra_escort_fleet",
+   "x": 12,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_naval_programme"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    },
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 1,
+     "fallback": "roomiest"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "fra_little_entente",
+   "x": 13,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "ROU"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ROU"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "ROU"
+    },
+    {
+     "type": "mandate",
+     "amount": 20
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "fra_polish_alliance",
+   "x": 14,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "fra_little_entente"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "POL"
+    }
+   ],
+   "effects": [
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "POL"
+    },
+    {
+     "type": "mandate",
+     "amount": 20
+    },
+    {
+     "type": "warSupport",
+     "milli": 20
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "fra_belgian_accord",
+   "x": 14,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "fra_polish_alliance"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "BEL"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "BEL"
+    },
+    {
+     "type": "mandate",
+     "amount": 20
+    }
+   ],
+   "ai": 14
+  },
+  {
+   "id": "fra_soviet_accord",
+   "x": 15,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "SUN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "SUN"
+    },
+    {
+     "type": "mandate",
+     "amount": 20
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "fra_methodical_battle",
+   "x": 16,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "fra_extend_fortified_line"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "fra_methodical_battle",
+     "days": 0
+    },
+    {
+     "type": "researchBonus",
+     "branch": "doctrine",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "fra_motorised_infantry",
+   "x": 16,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "fra_methodical_battle"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 500
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1500
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "fra_tank_corps",
+   "x": 17,
+   "y": 5,
+   "days": 70,
+   "requires": [
+    [
+     "fra_armoured_reserve"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 250
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "fra_air_defence",
+   "x": 17,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "fra_aircraft_industry"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "antiAir",
+     "count": 3,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "build",
+     "building": "airfield",
+     "count": 1,
+     "fallback": "roomiest"
+    }
+   ],
+   "ai": 22
   }
  ]
 }
