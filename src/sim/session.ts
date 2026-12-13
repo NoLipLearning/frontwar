@@ -1,5 +1,6 @@
 import { planDoctrineBoosts } from './experience';
 import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOccupationOrders, planVolunteerOrders } from './resistance';
@@ -113,6 +114,8 @@ export class GameSession {
   allowCheats = true;
   /** Country statistics over time for the Charts screen. Kept beside the state, not in it. */
   stats: StatsHistory = newStatsHistory();
+  /** Alarm over time for the Alarm history screen. Beside the state like the statistics; not saved, so it starts again after a load. */
+  alarmLog: AlarmLog = newAlarmLog();
   /** Land battles as they begin and end, for the interface. Kept beside the state, not in it. Off unless `logBattles` is set. */
   battles: BattleLog = newBattleLog();
   /** Who held every province over time, for the replay viewer. Beside the state like the statistics. */
@@ -466,6 +469,7 @@ export class GameSession {
 
   /** Records the country statistics when a sample is due. Cheap: about once a week of game time. */
   sampleStats(): void {
+    if (this.state.diplomacy && alarmDue(this.alarmLog, this.state.hour)) recordAlarm(this.alarmLog, Math.floor(this.state.hour / HOURS_PER_DAY), this.state.diplomacy.alarmMilli);
     if (statsDue(this.stats, this.state.hour)) recordStats(this.stats, this.state.hour, measureCountries(this.state, this.land));
     if (this.land && replayDue(this.replay, this.state.hour)) recordReplay(this.replay, this.state, this.land);
   }

@@ -99,6 +99,8 @@ Each screen follows the same layout idea as its counterpart in the 2018-2020 gen
 - **Diplomacy, your faction**: a card with each member's flag, a crown on the leader and a bar for its share of the faction's factories; the leader's hand-over and throw-out buttons sit on each row.
 - **War room, officer corps**: three experience dials (army, navy, air), then a portrait card for every general and admiral in post (stars for skill, a crown for a field marshal).
 - **Navy and Air**: ship classes and aircraft types as a compact roster of small picture tiles.
+- **Research**: years run down the side and each line of development is a column; Doctrines is its own page with one framed panel per doctrine group (land, naval, air), its paths side by side and the chosen path outlined.
+- **Alarm history**: a click on the Alarm dial opens a window with a chart of Alarm over the game and the recent days it moved, each with that day's world news (`AlarmHistory.tsx`; the history is `GameSession.alarmLog`, beside the state and not saved).
 - **Decisions**: grouped under National / War / Peacetime / Political headings, each with a round picture, a Mandate cost and a bar while it waits to be taken again.
 
 ## Map art

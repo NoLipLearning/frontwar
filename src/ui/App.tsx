@@ -19,6 +19,7 @@ import { AgendaPanel } from './AgendaPanel';
 import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
 import { ChartsScreen } from './ChartsScreen';
+import { AlarmHistory } from './AlarmHistory';
 import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { SoundMenu, TopBar } from './TopBar';
@@ -72,6 +73,7 @@ export function App() {
   const [notice, setNotice] = useState('');
   const [mode, setMode] = useState<MapMode>('political');
   const [decisionsOpen, setDecisionsOpen] = useState(false);
+  const [alarmOpen, setAlarmOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const [loaded, setLoaded] = useState<LoadedWorld | null>(null);
   const [localPlayer, setLocalPlayer] = useState('DEU');
@@ -215,6 +217,7 @@ export function App() {
         if (!busy.current) { window.dispatchEvent(new Event('frontwar:menu')); return; }
         setScreen('');
         setDecisionsOpen(false);
+        setAlarmOpen(false);
         setSettingsOpen(false);
         setHelpOpen(false);
         setBriefingFor('');
@@ -374,7 +377,7 @@ export function App() {
 
   // Armies: what stands where, the selected formation and its orders.
   const unit = game.state.units[unitId];
-  busy.current = Boolean(helpOpen || screen || decisionsOpen || settingsOpen || briefingFor || selected || unitId || picked.length || fleetId || draw !== 'none' || buildTool);
+  busy.current = Boolean(helpOpen || screen || decisionsOpen || alarmOpen || settingsOpen || briefingFor || selected || unitId || picked.length || fleetId || draw !== 'none' || buildTool);
   const everyoneHere = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
   const unseenHere = (u: { owner: string }) => !contact.has(selected) && blurred(u.owner, 'army');
   const here = everyoneHere.filter((u) => !unseenHere(u));
@@ -751,7 +754,7 @@ export function App() {
           {game.running && <div className="running" role="status">{t('app.running', { days: Math.ceil(game.running.left / 24) })}</div>}
         </>}
         alarm={game.state.diplomacy && (
-          <div className="alarm" data-testid="alarm" title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
+          <div className="alarm clickable" data-testid="alarm" role="button" tabIndex={0} onClick={() => setAlarmOpen(true)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAlarmOpen(true); } }} title={t('alarm.why', { n: (game.state.diplomacy.alarmMilli / 10).toFixed(1) })}>
             <span className="alarm-bar"><span style={{ width: `${game.state.diplomacy.alarmMilli / 10}%` }} /></span>
             {/* With a picture skin, Alarm is a dial: the needle sweeps from calm to war as it rises. */}
             <span className="alarm-dial" aria-hidden="true"><span className="alarm-needle" style={{ transform: `rotate(${-120 + (game.state.diplomacy.alarmMilli / 1000) * 240}deg)` }} /></span>
@@ -905,6 +908,7 @@ export function App() {
         />
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
+        {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
         <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickArmy} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
