@@ -2,17 +2,17 @@
  "note": "Poland: caught between Germany and the Soviet Union; treaties with both (1932 and 1934) while it rearms, a cavalry and infantry army, a small fleet.",
  "production": {
   "peace": {
-   "infantry_kit": 55,
+   "infantry_kit": 50,
    "artillery": 18,
-   "support_kit": 10,
+   "support_kit": 15,
    "light_tank": 5,
    "medium_tank": 2,
    "fighter": 10
   },
   "war": {
-   "infantry_kit": 55,
+   "infantry_kit": 50,
    "artillery": 18,
-   "support_kit": 10,
+   "support_kit": 15,
    "light_tank": 5,
    "medium_tank": 2,
    "fighter": 10

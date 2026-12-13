@@ -2,9 +2,9 @@
  "note": "Japan: carriers and naval air power, an army tied down in China. Rivals China first, the Soviet Union, then America and Britain. The neutrality treaty with Moscow of April 1941. Tuned by the test league (2026-12): Japan fielded only about 19 formations through 1938 and lost Korea and Manchuria to China, so its Arsenals lean to the army (historically about 24 divisions in China by the end of 1937) and it builds up from 1936.",
  "production": {
   "peace": {
-   "infantry_kit": 55,
+   "infantry_kit": 50,
    "artillery": 15,
-   "support_kit": 8,
+   "support_kit": 13,
    "light_tank": 2,
    "medium_tank": 2,
    "fighter": 10,
@@ -12,9 +12,9 @@
    "close_support": 4
   },
   "war": {
-   "infantry_kit": 56,
+   "infantry_kit": 51,
    "artillery": 15,
-   "support_kit": 8,
+   "support_kit": 13,
    "light_tank": 2,
    "medium_tank": 2,
    "fighter": 7,
