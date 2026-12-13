@@ -781,6 +781,622 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "usa_social_security",
+   "x": 1,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "usa_victory_programme",
+   "x": 0,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "usa_production_board"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 3
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "usa_liberty_ships",
+   "x": 1,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "usa_emergency_shipbuilding"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 100
+    },
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "USA-005",
+      "USA-022"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "usa_war_bonds",
+   "x": 2,
+   "y": 4,
+   "days": 35,
+   "requires": [
+    [
+     "usa_nation_at_war"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "usa_science_office",
+   "x": 9,
+   "y": 0,
+   "days": 70,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "researchSlot",
+     "count": 1
+    },
+    {
+     "type": "researchBonus",
+     "branch": "electronics",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "usa_manhattan_project",
+   "x": 9,
+   "y": 1,
+   "days": 105,
+   "requires": [
+    [
+     "usa_science_office"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 2
+    },
+    {
+     "type": "researchBonus",
+     "branch": "electronics",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "usa_destroyers_for_bases",
+   "x": 4,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "usa_cash_and_carry"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "give",
+     "to": "GBR",
+     "amount": 30
+    },
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 1,
+     "states": [
+      "USA-031"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "usa_aid_to_china",
+   "x": 3,
+   "y": 4,
+   "days": 35,
+   "requires": [
+    [
+     "usa_lend_lease"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "give",
+     "to": "CHN",
+     "amount": 60,
+     "equipment": "fighter"
+    },
+    {
+     "type": "give",
+     "to": "CHN",
+     "amount": 150,
+     "equipment": "artillery"
+    },
+    {
+     "type": "alarm",
+     "milli": 20
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "usa_aid_to_the_soviets",
+   "x": 4,
+   "y": 4,
+   "days": 35,
+   "requires": [
+    [
+     "usa_lend_lease"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "give",
+     "to": "SUN",
+     "amount": 100,
+     "equipment": "light_tank"
+    },
+    {
+     "type": "give",
+     "to": "SUN",
+     "amount": 300,
+     "equipment": "motor_transport"
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "usa_atlantic_fleet",
+   "x": 5,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "usa_two_ocean_navy"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "USA-029",
+      "USA-027"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "convoys",
+     "amount": 40
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "usa_carrier_programme",
+   "x": 4,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "usa_naval_expansion"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "naval_bomber",
+     "amount": 100
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "usa_pacific_bases",
+   "x": 5,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "usa_pacific_defences"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 1,
+     "states": [
+      "USA-033"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "build",
+     "building": "radar",
+     "count": 1,
+     "states": [
+      "USA-005"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "usa_strategic_bombing",
+   "x": 6,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "usa_air_armada"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 300
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "usa_marine_corps",
+   "x": 7,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "usa_field_manoeuvres"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2000
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "transport",
+     "amount": 100
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "usa_hemisphere_defence",
+   "x": 10,
+   "y": 0,
+   "days": 70,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "CUB"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "COL"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "VEN"
+    },
+    {
+     "type": "build",
+     "building": "radar",
+     "count": 1,
+     "states": [
+      "USA-020"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "usa_caribbean_garrisons",
+   "x": 10,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "usa_hemisphere_defence"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 1,
+     "states": [
+      "USA-022"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "build",
+     "building": "antiAir",
+     "count": 1,
+     "states": [
+      "USA-020"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 16
+  },
+  {
+   "id": "usa_open_door",
+   "x": 11,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "give",
+     "to": "CHN",
+     "amount": 500,
+     "equipment": "infantry_kit"
+    },
+    {
+     "type": "alarm",
+     "milli": 10
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "usa_europe_first",
+   "x": 11,
+   "y": 1,
+   "days": 70,
+   "exclusive": [
+    "usa_pacific_first"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "convoys",
+     "amount": 60
+    },
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 100
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "usa_pacific_first",
+   "x": 12,
+   "y": 1,
+   "days": 70,
+   "exclusive": [
+    "usa_europe_first"
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "USA-007",
+      "USA-005"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    }
+   ],
+   "ai": 8
   }
  ]
 }

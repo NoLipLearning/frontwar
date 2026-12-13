@@ -364,6 +364,21 @@
   },
   "dom_own_course": {
    "dailyMandateMilli": 300
+  },
+  "jpn_kwantung_readiness": {
+   "attackMilli": 50
+  },
+  "jpn_china_garrisons": {
+   "defenceMilli": 50
+  },
+  "jpn_co_prosperity": {
+   "productionOutputMilli": 75
+  },
+  "sun_fourth_plan": {
+   "productionOutputMilli": 75
+  },
+  "sun_centre": {
+   "dailyMandateMilli": 250
   }
  },
  "rules": {

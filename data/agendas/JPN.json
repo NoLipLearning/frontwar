@@ -668,6 +668,11 @@
      "amount": 100
     },
     {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 60
+    },
+    {
      "type": "researchBonus",
      "branch": "air",
      "milli": 500,
@@ -754,6 +759,407 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "jpn_incident_planning",
+   "x": 10,
+   "y": 0,
+   "days": 70,
+   "exclusive": [
+    "jpn_china_nonaggression"
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_kwantung_readiness",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 2000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 100
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "jpn_china_nonaggression",
+   "x": 11,
+   "y": 0,
+   "days": 35,
+   "exclusive": [
+    "jpn_incident_planning"
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "CHN"
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "alarm",
+     "milli": -20
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "jpn_secure_china",
+   "x": 10,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_incident_planning"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWarWith",
+     "country": "CHN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_china_garrisons",
+     "days": 0
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 200
+    }
+   ],
+   "ai": 32
+  },
+  {
+   "id": "jpn_chinese_resources",
+   "x": 10,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_secure_china"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWarWith",
+     "country": "CHN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "coal",
+     "amount": 1500,
+     "states": [
+      "JPN-001"
+     ],
+     "fallback": "capital"
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 600,
+     "states": [
+      "JPN-003"
+     ],
+     "fallback": "capital"
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1
+    }
+   ],
+   "ai": 29
+  },
+  {
+   "id": "jpn_manchurian_project",
+   "x": 12,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 600,
+     "states": [
+      "JPN-001"
+     ],
+     "fallback": "capital"
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "jpn_manchurian_railways",
+   "x": 12,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_manchurian_project"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 3,
+     "fallback": "lowest"
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "jpn_kwantung_army",
+   "x": 13,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_manchurian_project"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    },
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 100
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "jpn_manchurian_air",
+   "x": 13,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_kwantung_army"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    },
+    {
+     "type": "equipment",
+     "equipment": "close_support",
+     "amount": 60
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "jpn_border_forts",
+   "x": 12,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_manchurian_railways"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "JPN-002"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "build",
+     "building": "antiAir",
+     "count": 1,
+     "states": [
+      "JPN-002"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 16
+  },
+  {
+   "id": "jpn_soviet_pact",
+   "x": 14,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "jpn_strike_south"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "SUN",
+     "days": 1825
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "alarm",
+     "milli": -10
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "jpn_southern_operation",
+   "x": 15,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_strike_south"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "GBR"
+    },
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "NLD"
+    },
+    {
+     "type": "alarm",
+     "milli": 30
+    },
+    {
+     "type": "convoys",
+     "amount": 30
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "jpn_pacific_war_plan",
+   "x": 15,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "jpn_southern_operation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "USA"
+    },
+    {
+     "type": "alarm",
+     "milli": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": 100
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "jpn_co_prosperity",
+   "x": 15,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "jpn_pacific_war_plan"
+    ]
+   ],
+   "available": [
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "jpn_co_prosperity",
+     "days": 0
+    },
+    {
+     "type": "mandate",
+     "amount": 100
+    }
+   ],
+   "ai": 40
   }
  ]
 }
