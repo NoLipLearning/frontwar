@@ -13,6 +13,10 @@ export interface Settings {
   /** Days of game time between autosaves, or 0 for none. */
   autosaveDays: number;
   pauseOnEvent: boolean;
+  /** Pause when your country is drawn into a new war. */
+  pauseOnWar: boolean;
+  /** Pause when the first battle of a fight starts. */
+  pauseOnBattle: boolean;
   /** Text size in percent of the browser's own (WCAG asks that 200% still works). */
   textSize: number;
   /** Stronger lines and lighter text on darker panels. */
@@ -21,6 +25,8 @@ export interface Settings {
   calm: boolean;
   /** Dragging on the map draws a box that picks formations (the middle button and the arrow keys then move the map). Off: dragging moves the map and Shift with a drag draws the box. */
   dragSelects: boolean;
+  /** Pushing the pointer against the edge of the map moves the map. */
+  edgeScroll: boolean;
   /** Interface language (`LANGUAGES` in lang/language.ts). */
   language: string;
   /** Size of the whole interface around the map, in percent: panels, buttons, pictures and writing together. */
@@ -56,7 +62,7 @@ const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'he
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, textSize: 100, highContrast: false, calm: false, dragSelects: false, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: false, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
 const KEY = 'frontwar.settings';
 
 function read(): Settings {

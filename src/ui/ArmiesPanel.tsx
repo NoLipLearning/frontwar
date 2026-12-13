@@ -1,4 +1,5 @@
 import { FormationOverview } from './FormationOverview';
+import { askConfirm } from './confirm';
 import { locale } from './lang/language';
 import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
@@ -282,7 +283,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               <button className="danger" disabled={army.target === 0} title={t('ops.executeWhy')} onClick={() => run({ type: 'army.execute', country: player, army: army.id, on: true }, t('ops.executed'))} data-testid="army-execute">{t('ops.execute')}</button>
             )}
             <button disabled={army.plan === 'none'} onClick={() => run({ type: 'army.clearPlan', country: player, army: army.id }, t('ops.cleared'))}>{t('ops.clear')}</button>
-            <button onClick={() => { run({ type: 'army.disband', country: player, army: army.id }, t('ops.disbanded')); onPickArmy(''); }}>{t('ops.disband')}</button>
+            <button className="danger" onClick={() => askConfirm(t('confirm.disband'), () => { run({ type: 'army.disband', country: player, army: army.id }, t('ops.disbanded')); onPickArmy(''); })}>{t('ops.disband')}</button>
           </div>
         </div>
       )}

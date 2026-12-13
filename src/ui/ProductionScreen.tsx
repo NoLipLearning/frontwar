@@ -1,4 +1,5 @@
 import { MILLI, resourceLedger, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { askConfirm } from './confirm';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
@@ -81,7 +82,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                 <button disabled={production.idle === 0} aria-label={t('production.more')} title={t('production.more')}
                   onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + 1 })}>+</button>
                 <button className="line-close danger" aria-label={t('production.remove')} title={t('production.remove')}
-                  onClick={() => issue({ type: 'production.removeLine', country: player, index: i })}>✕</button>
+                  onClick={() => askConfirm(t('confirm.removeLine'), () => issue({ type: 'production.removeLine', country: player, index: i }))}>✕</button>
               </div>
               <div className="prod-line-body">
                 <EquipmentPicture id={line.equipment} />

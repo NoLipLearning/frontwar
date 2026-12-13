@@ -65,6 +65,11 @@ export async function listSaves(): Promise<Omit<SaveEntry, 'text' | 'stats' | 'r
 }
 
 export const getSave = (id: string) => run<SaveEntry | undefined>('readonly', (s) => s.get(id) as IDBRequest<SaveEntry | undefined>);
+/** Gives a save a new name (manual saves and autosaves alike; the game inside is untouched). */
+export async function renameSave(id: string, name: string): Promise<void> {
+  const old = await getSave(id);
+  if (old) await run('readwrite', (s) => s.put({ ...old, name: name.trim().slice(0, 60) }));
+}
 export const deleteSave = (id: string) => run('readwrite', (s) => s.delete(id));
 
 /**

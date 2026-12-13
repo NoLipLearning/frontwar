@@ -50,6 +50,14 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
           <input type="checkbox" checked={s.pauseOnEvent} onChange={(e) => settings.update({ pauseOnEvent: e.target.checked })} />
           <span>{wt('settings.pauseOnEvent')}</span>
         </label>
+        <label className="tick" title={wt('settings.pauseOnWarWhy')}>
+          <input type="checkbox" data-testid="pause-on-war" checked={s.pauseOnWar} onChange={(e) => settings.update({ pauseOnWar: e.target.checked })} />
+          <span>{wt('settings.pauseOnWar')}</span>
+        </label>
+        <label className="tick" title={wt('settings.pauseOnBattleWhy')}>
+          <input type="checkbox" data-testid="pause-on-battle" checked={s.pauseOnBattle} onChange={(e) => settings.update({ pauseOnBattle: e.target.checked })} />
+          <span>{wt('settings.pauseOnBattle')}</span>
+        </label>
         <h2>{wt('settings.look')}</h2>
         <label className="tick">
           <span>{wt('settings.textSize')}</span>
@@ -78,6 +86,10 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
         <label className="tick" title={wt('settings.dragSelectsWhy')}>
           <input type="checkbox" data-testid="drag-selects" checked={s.dragSelects} onChange={(e) => settings.update({ dragSelects: e.target.checked })} />
           <span>{wt('settings.dragSelects')}</span>
+        </label>
+        <label className="tick" title={wt('settings.edgeScrollWhy')}>
+          <input type="checkbox" data-testid="edge-scroll" checked={s.edgeScroll} onChange={(e) => settings.update({ edgeScroll: e.target.checked })} />
+          <span>{wt('settings.edgeScroll')}</span>
         </label>
         <label className="tick" title={wt('settings.calmWhy')}>
           <input type="checkbox" checked={s.calm} data-testid="calm" onChange={(e) => settings.update({ calm: e.target.checked })} />
