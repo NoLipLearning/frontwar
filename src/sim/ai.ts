@@ -241,7 +241,7 @@ const REAR_SEARCH_DEPTH = 12;
 /** A patch of enemy ground inside its own states with no more enemy formations than this is cleared by the rear. */
 const REAR_MAX_RAIDERS = 3;
 /** Enemy ground or formations this many provinces from the capital, or nearer, are met whatever their numbers. */
-const CAPITAL_ALERT_HOPS = 3;
+const CAPITAL_ALERT_HOPS = 1;
 /**
  * At most this share of a country's formations block the road to its capital. Without a cap a
  * capital near the front (the Spanish rebels' Burgos) kept nearly the whole army standing in its
@@ -273,8 +273,32 @@ export interface RearThreats {
 /** Whether a formation outside an army is on duty behind the lines (see `planRearOrders`). */
 export function onRearDuty(state: GameState, land: LandData, unit: UnitState, round: AiRound): boolean {
   const at = unit.path.length > 0 ? unit.path[unit.path.length - 1]! : unit.province;
-  return rearThreats(state, land, unit.owner, round).posts.has(at);
+  const threats = rearThreats(state, land, unit.owner, round);
+  if (!threats.posts.has(at)) return false;
+  // Only as many as the post asks for stay on duty (lowest IDs first); the surplus is free for armies.
+  const inArmy = ownArmyOf(state, unit.owner);
+  if (inArmy.has(unit.id)) return true;
+  let kept = keptOnDuty.get(threats);
+  if (!kept) {
+    kept = new Set<UnitId>();
+    const byPost = new Map<ProvinceId, UnitId[]>();
+    for (const u of ownUnits(state, round, unit.owner)) {
+      if (inArmy.has(u.id)) continue;
+      const to = u.path.length > 0 ? u.path[u.path.length - 1]! : u.province;
+      if (!threats.posts.has(to)) continue;
+      const list = byPost.get(to);
+      if (list) list.push(u.id); else byPost.set(to, [u.id]);
+    }
+    for (const [post, ids] of byPost) {
+      ids.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      for (const id of ids.slice(0, threats.need.get(post) ?? 1)) kept.add(id);
+    }
+    keptOnDuty.set(threats, kept);
+  }
+  return kept.has(unit.id);
 }
+
+const keptOnDuty = new WeakMap<RearThreats, Set<UnitId>>();
 
 function rearThreats(state: GameState, land: LandData, country: CountryId, round: AiRound): RearThreats {
   const known = round.rear.get(country);

@@ -256,7 +256,7 @@ describe('the computer clears raiders behind its lines', () => {
 
   it('blocks the way to the capital when an enemy of any size comes near it', () => {
     const { state, hops, raid } = setupRaid();
-    const near = [...hops.keys()].sort((a, b) => a - b).find((p) => hops.get(p) === 2 && state.states[land.state[p]!]!.owner === 'DEU')!;
+    const near = [...hops.keys()].sort((a, b) => a - b).find((p) => hops.get(p) === 1 && state.states[land.state[p]!]!.owner === 'DEU')!;
     raid(near, 4);
     const orders = planRearOrders(state, land, 'DEU');
     expect(orders.length).toBeGreaterThan(0);
