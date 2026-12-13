@@ -4,6 +4,8 @@ import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, lackin
 import { ArtIcon, CompanyIcon, designPicture, UnitPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { rt } from './lang/research.en';
+import { wt } from './lang/war.en';
+import { RULES } from './useGame';
 
 interface Props {
   state: GameState;
@@ -39,6 +41,19 @@ function causes(land: LandData, c: Composition, field: 'men' | 'width' | 'attack
   return lines.join('\n') + '\n' + t('design.causeTotal', { total });
 }
 
+/** What a design's equipment costs the Arsenals, in production points, one line per kind for the tooltip. */
+function designCostOf(equipment: Record<string, number>): { total: number; lines: string[] } {
+  let total = 0;
+  const lines: string[] = [];
+  for (const k of Object.keys(equipment).sort()) {
+    const each = RULES.equipment[k]?.costMilli ?? 0;
+    const cost = Math.floor((equipment[k]! * each) / MILLI);
+    total += cost;
+    if (each > 0) lines.push(wt('preview.costLine', { n: equipment[k]!.toLocaleString(locale()), kind: equipmentName(k), each: (each / MILLI).toFixed(1), cost: cost.toLocaleString(locale()) }));
+  }
+  return { total, lines };
+}
+
 /** Recruiting and the Formation designer. */
 export function FormationsPanel({ state, player, issue, land, selectedProvince, placeName }: Props) {
   const [editing, setEditing] = useState<{ id: string; name: string; c: Composition } | null>(null);
@@ -71,6 +86,11 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
     const c = template ?? rules.standardFormations[id]!;
     setEditing({ id: template ? id : '', name: template ? template.name : t('design.copyName', { name: designName(state, id) }), c: { battalions: { ...c.battalions }, support: { ...c.support } } });
   };
+  // The design as saved, to show what the edit changes.
+  const saved = editing?.id ? deriveFormation(rules, state.templates[editing.id]?.battalions ? state.templates[editing.id]! : editing.c) : null;
+  const previewCost = preview ? designCostOf(preview.equipment) : null;
+  const savedCost = saved ? designCostOf(saved.equipment) : null;
+  const delta = (now: number, was: number | undefined, digits = 0) => (was === undefined || now === was ? '' : ` (${now > was ? '+' : ''}${(Math.round((now - was) * 10 ** digits) / 10 ** digits).toLocaleString(locale())})`);
   const pools = rules.experiencePools;
   const xpCost = (asNew: boolean) => (editing ? designCost(pools, asNew || editing.id === '' ? undefined : state.templates[editing.id], editing.c) : 0);
   const xpHeld = Math.floor(poolMilli(state, pools, player, 'army') / MILLI);
@@ -246,6 +266,17 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
             </tbody>
           </table>
           <h3>{t('design.stats')}</h3>
+          {preview && previewCost && (
+            <div className="chips design-preview" data-testid="design-preview">
+              <span className="chip" title={wt('preview.attackWhy', { soft: preview.attack, hard: preview.hardAttack ?? 0 })}>⚔ {preview.attack}{delta(preview.attack, saved?.attack)}</span>
+              <span className="chip" title={wt('preview.defenceWhy')}>⛨ {preview.defence}{delta(preview.defence, saved?.defence)}</span>
+              <span className="chip" title={t('design.breakthroughWhy', { per: (rules.combat.breakthrough?.perPointMilli ?? 0) / 10, max: (rules.combat.breakthrough?.maxCutMilli ?? 0) / 10 })}>{wt('preview.breakthrough')} {preview.breakthrough ?? 0}{delta(preview.breakthrough ?? 0, saved ? saved.breakthrough ?? 0 : undefined)}</span>
+              <span className="chip" title={t('design.speedWhy')}>{wt('preview.speed')} {preview.speedKmPerDay}{delta(preview.speedKmPerDay, saved?.speedKmPerDay)}</span>
+              <span className="chip" title={t('design.orgWhy', { ref: rules.designs.referenceOrganisation })}>{wt('preview.org')} {preview.organisation}{delta(preview.organisation, saved?.organisation)}</span>
+              <span className="chip" title={causes(land, editing.c, 'men', preview.men)}>{wt('preview.men')} {preview.men.toLocaleString(locale())}{delta(preview.men, saved?.men)}</span>
+              <span className="chip" data-testid="preview-cost" title={wt('preview.costWhy', { lines: previewCost.lines.join('\n') || wt('preview.costNone'), days: Math.ceil(previewCost.total / Math.max(1, RULES.arsenalOutputDailyMilli / MILLI)).toLocaleString(locale()), output: RULES.arsenalOutputDailyMilli / MILLI })}>{wt('preview.cost')} {previewCost.total.toLocaleString(locale())}{delta(previewCost.total, savedCost?.total)}</span>
+            </div>
+          )}
           <table className="ledger" data-testid="design-stats">
             <tbody>
               <tr title={causes(land, editing.c, 'width', preview.width) + '\n' + t('design.widthWhy')}><th>{t('design.width')}</th><td data-testid="stat-width">{preview.width}</td></tr>

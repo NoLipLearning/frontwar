@@ -37,6 +37,7 @@ import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, people
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
 import { WarRoomPanel } from './WarRoomPanel';
+import { recordEquipment } from './equipmentHistory';
 import { SettingsPanel } from './SettingsPanel';
 import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
@@ -149,6 +150,7 @@ export function App() {
     setLogSeen(lastTreaty.hour);
     if (game.state.hour - lastTreaty.hour < 48) flash(describe(lastTreaty, (id) => game.state.countries[id]?.name ?? id, (id) => loaded?.world.states.find((s) => s.id === id)?.name ?? id));
   }, [lastTreaty?.hour]);
+  useEffect(() => { recordEquipment(game.state, player); }, [Math.floor(game.state.hour / 24), player]);
   useEffect(() => {
     if (game.state.outcome && game.state.outcome.hour !== outcomeSeen) game.setSpeed(0);
   }, [game.state.outcome?.hour]);
