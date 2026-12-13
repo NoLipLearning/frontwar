@@ -6,6 +6,7 @@ import {
 } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { INTEL_RULES } from './useGame';
+import { wt } from './lang/war.en';
 
 interface Props {
   state: GameState;
@@ -176,7 +177,7 @@ function Target({ state, player, target, context, issue }: { state: GameState; p
         ) : (
           <button
             disabled={reading || me.intelBureau <= 0}
-            title={reading ? t('intel.alreadyReading') : me.intelBureau <= 0 ? t('intel.decryptNeedBureau') : t('intel.decryptWhy')}
+            title={reading ? t('intel.alreadyReading') : me.intelBureau <= 0 ? t('intel.decryptNeedBureau') : `${t('intel.decryptWhy')}\n${wt('intelOdds.why', { need: rules.decryption.workNeededMilli / MILLI, pace: (decryptionPaceMilli(rules, me.intelBureau, them.intelCounter) / MILLI).toFixed(2), bureau: me.intelBureau, counter: them.intelCounter, days })}`}
             onClick={() => issue({ type: 'intel.decrypt', country: player, target })}
             data-testid="intel-decrypt"
           >

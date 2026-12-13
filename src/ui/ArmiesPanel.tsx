@@ -5,6 +5,8 @@ import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHours
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 import { Portrait } from './Portrait';
+import { operationOdds } from './operationOdds';
+import { wt } from './lang/war.en';
 
 export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing' | 'fallback';
 
@@ -276,6 +278,18 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               </button>
             ))}
           </div>
+          {army.target > 0 && !army.executing && (() => {
+            const odds = operationOdds(state, land, army);
+            if (!odds) return null;
+            const ratio = odds.ratioMilli === undefined ? undefined : odds.ratioMilli / 1000;
+            const verdict = odds.fronts === 0 ? 'none' : odds.ratioMilli === undefined || odds.ratioMilli >= odds.neededMilli * 2 ? 'good' : odds.ratioMilli >= odds.neededMilli ? 'even' : 'poor';
+            return (
+              <p className={verdict === 'good' ? 'good' : verdict === 'poor' ? 'bad' : 'hint'} data-testid="army-odds" title={wt('odds.why', { attack: odds.attack.toLocaleString(locale()), defence: odds.defence.toLocaleString(locale()), need: odds.neededMilli / 1000, level: t(`ops.aggression.${army.aggression}` as TextKey), goes: odds.goes, fronts: odds.fronts, plan: pct(army.planningMilli), max: pct(planningMaxMilli(ops, army)), daily: planningDailyMilli(ops, army) / 10 })}>
+                {wt(`odds.${verdict}`, { ratio: ratio === undefined ? '' : ratio.toFixed(1), goes: odds.goes, fronts: odds.fronts })}{' '}
+                {odds.planDays > 0 ? wt('odds.planDays', { days: odds.planDays }) : wt('odds.planned')}
+              </p>
+            );
+          })()}
           <div className="build">
             {army.executing ? (
               <button onClick={() => run({ type: 'army.execute', country: player, army: army.id, on: false }, t('ops.halted'))} data-testid="army-halt">{t('ops.halt')}</button>

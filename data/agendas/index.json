@@ -379,6 +379,44 @@
   },
   "sun_centre": {
    "dailyMandateMilli": 250
+  },
+  "deu_fortified_west": {
+   "defenceMilli": 60
+  },
+  "deu_eastern_plan": {
+   "attackMilli": 50,
+   "dailyMandateMilli": 300
+  },
+  "deu_western_offensive": {
+   "attackMilli": 60
+  },
+  "deu_u_boat_arm": {
+   "constructionSpeedMilli": 50
+  },
+  "ita_mediterranean_war": {
+   "attackMilli": 30,
+   "dailyMandateMilli": 200
+  },
+  "ita_electric_rail": {
+   "constructionSpeedMilli": 60
+  },
+  "ita_alpine_troops": {
+   "defenceMilli": 40
+  },
+  "gbr_imperial_levies": {
+   "productionOutputMilli": 40
+  },
+  "gbr_far_east_watch": {
+   "defenceMilli": 40
+  },
+  "gbr_norway_campaign": {
+   "attackMilli": 30
+  },
+  "fra_methodical_battle": {
+   "defenceMilli": 50
+  },
+  "fra_colonial_exports": {
+   "constructionSpeedMilli": 50
   }
  },
  "rules": {

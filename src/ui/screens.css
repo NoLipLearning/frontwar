@@ -647,3 +647,9 @@ label.button:hover { border-color: var(--accent); background: var(--raised-hover
 .alarm-changes .fall { color: var(--good); }
 .alarm-changes small { line-height: 1.3; }
 .research .research-tree.doctrine-page { align-items: stretch; } .doctrine-group { width: 100%; box-sizing: border-box; flex: none; }
+
+/* Wars at a glance, the design preview strip and the equipment graph. */
+.war-summary h4 { margin: 8px 0 4px; }
+.war-summary .side-row th { text-align: left; font-weight: normal; color: var(--muted, #8a97a3); font-size: 0.85em; padding-top: 6px; }
+.design-preview { margin: 4px 0 8px; }
+.sparkline { color: #7fa6c4; vertical-align: middle; }

@@ -2,6 +2,7 @@ import { locale } from './lang/language';
 import { useState } from 'react';
 import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, fleetSize, poolMilli, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
 import { ArtIcon } from './Art';
+import { WarSummary } from './WarSummary';
 import { Portrait } from './Portrait';
 import { armyName, generalName } from './ArmiesPanel';
 import { ACHIEVEMENTS, medalUrl, unlockedAchievements } from './achievements';
@@ -205,6 +206,7 @@ export function WarRoomPanel({ head, state, land, rules, player, army, alerts, b
       </div>
       <h3>{wt('alerts.title')}</h3>
       {alerts.length === 0 ? <p className="muted">{wt('alerts.none')}</p> : <ul className="alerts" data-testid="alerts">{alerts.map((a, i) => <li key={`${a.id}${i}`}>{a.text}</li>)}</ul>}
+      <WarSummary state={state} land={land} battles={battles} player={player} />
       <OfficerCorps state={state} land={land} player={player} />
       <HighCommand state={state} land={land} player={player} army={army} issue={issue} flash={flash} onPlanLanding={army ? onPlanLanding : undefined} />
       <Shipping state={state} land={land} player={player} name={name} run={run} />
