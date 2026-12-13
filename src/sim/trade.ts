@@ -468,11 +468,13 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     round.yards = {};
     for (const id in state.states) if (state.states[id]!.shipyards) round.yards[state.states[id]!.owner] = (round.yards[state.states[id]!.owner] ?? 0) + state.states[id]!.shipyards!;
   }
-  if ((round.yards[country] ?? 0) > 0 && !own.shipQueue?.length) {
-    const month = Math.floor(state.hour / (HOURS_PER_DAY * 30));
+  // Enough ships queued to keep every yard busy: no more than `maxYardsPerShip` yards work on one hull, so a big yard needs several at once.
+  const wantedShips = Math.min(Math.max(1, trade.maxParallelShips ?? 1), Math.ceil((round.yards[country] ?? 0) / Math.max(1, trade.maxYardsPerShip ?? 1e9)));
+  if ((round.yards[country] ?? 0) > 0 && (own.shipQueue?.length ?? 0) < wantedShips) {
+    const month = Math.floor(state.hour / (HOURS_PER_DAY * 30)) + (own.shipQueue?.length ?? 0);
     // With a strategy file, its ship mix (src/sim/strategy.ts); otherwise convoys, destroyers and submarines in turn.
     const kind = rules.strategy && land?.navy
-      ? nextShip(state, country, strategyOf(rules.strategy, country), (k) => !!land.navy!.classes[k] && !!trade.ships[k])
+      ? nextShip(state, country, strategyOf(rules.strategy, country), (k) => !!land.navy!.classes[k] && !!trade.ships[k], own.shipQueue?.length ?? 0)
       : own.convoys < 20 || month % 3 === 0 ? 'convoy' : month % 3 === 1 ? 'destroyer' : 'submarine';
     commands.push({ type: 'shipyard.queue', country, kind });
   }

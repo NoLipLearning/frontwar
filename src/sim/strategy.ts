@@ -478,13 +478,13 @@ export function arsenalSites(state: GameState, country: CountryId, strategy: Str
 }
 
 /** The next ship kind for an empty shipyard queue: convoys first, then the strategy's mix in turn, month by month. */
-export function nextShip(state: GameState, country: CountryId, strategy: Strategy, known: (kind: string) => boolean): string {
+export function nextShip(state: GameState, country: CountryId, strategy: Strategy, known: (kind: string) => boolean, queued = 0): string {
   const own = state.countries[country];
   if (!own || own.convoys < strategy.minConvoys) return 'convoy';
   const kinds = Object.keys(strategy.ships).filter((k) => strategy.ships[k]! > 0 && (k === 'convoy' || known(k))).sort();
   const weight = kinds.reduce((n, k) => n + strategy.ships[k]!, 0);
   if (weight === 0) return 'convoy';
-  let at = Math.floor(state.hour / (HOURS_PER_DAY * 30)) % weight;
+  let at = (Math.floor(state.hour / (HOURS_PER_DAY * 30)) + queued) % weight;
   for (const k of kinds) {
     if (at < strategy.ships[k]!) return k;
     at -= strategy.ships[k]!;

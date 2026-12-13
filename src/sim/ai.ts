@@ -517,7 +517,9 @@ export function leanToScarce(targets: Record<string, number>, stockpile: Record<
   // A glut (a line whose store is worth more than glutMilli divisions) gives up Arsenals to a kind that is short, however far apart the two are.
   const glut = glutMilli > 0 && rich !== '' && worth(rich) >= glutMilli && worth(scarce) < glutMilli && worth(rich) > worth(scarce);
   if (rich === '' || (!glut && worth(rich) < 2 * worth(scarce) + 2 * MILLI)) return;
-  const move = Math.min(Math.max(1, Math.floor(total / 10)), targets[rich]! - 1);
+  // The shift grows with the gap (a tenth of the Arsenals as a floor, a third of the gap's share at most): the mix is worked out afresh every month, so a flat tenth could never close a gap of ten divisions' worth.
+  const gap = Math.floor(((worth(rich) - worth(scarce)) * MILLI) / Math.max(1, worth(rich) + worth(scarce)));
+  const move = Math.min(Math.max(1, Math.floor(total / 10), Math.floor((total * gap) / (3 * MILLI))), targets[rich]! - 1);
   targets[rich] = targets[rich]! - move;
   targets[scarce] = (targets[scarce] ?? 0) + move;
 }
@@ -2127,10 +2129,16 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[i]!, cuts[i + 1]!);
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
+      // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):
+      // redraw it so the army faces where the enemy is now. The same enemy keeps the plan built,
+      // so the army goes on with its offensive.
+      const fresh = [...sector].sort();
+      const stale = army.sector.length > 0 && (army.sector.length !== fresh.length || army.sector.some((id, k) => id !== fresh[k]));
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         return;
       }
+      if (stale) commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
