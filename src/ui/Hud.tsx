@@ -1,3 +1,5 @@
+import { Brief3Icon } from './Brief3Icon';
+import { brief3Url } from './brief3';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MILLI, armyOfUnits, economyLedger, mandateGainOf, resourceLedger, shipyardCount, sortedIds, stabilityOf, warSupportOf, type GameState } from '../sim';
 import type { Alert } from './alerts';
@@ -79,15 +81,19 @@ export function ScreenButtons({ open, onPress, count }: { open: (b: ScreenButton
   );
 }
 
+/** Which banner picture (art brief 3) a screen shows, where its name is not already the banner's. */
+const BANNERS: Record<string, string> = { politics: 'government', command: 'high-command', intel: 'intelligence', war: 'war-room', wiki: 'encyclopaedia' };
+
 /** The top of a screen on the left: its name, a close button and, where its button holds more than one screen, tabs. */
 export function ScreenHead({ screen, onScreen, extra }: { screen: Screen; onScreen: (screen: Screen) => void; extra?: ReactNode }) {
   const keys = useSettings().keys;
   const button = buttonOf(screen);
   const utility = UTILITY_SCREENS[screen];
   const tabs = button && button.screens.length > 1 ? button.screens : [];
+  const banner = brief3Url(`banner-${BANNERS[screen] ?? BANNERS[button?.id ?? ''] ?? button?.id ?? screen}`);
   return (
     <div className="screen-top">
-      <div className="screen-head">
+      <div className={`screen-head${banner ? ' has-banner' : ''}`} style={banner ? { backgroundImage: `linear-gradient(90deg, rgba(14, 17, 20, 0.88), rgba(14, 17, 20, 0.35)), url(${banner})` } : undefined}>
         {(button || utility) && <span className="screen-head-icon" aria-hidden="true"><SkinIcon name={button?.icon ?? utility!.icon} /></span>}
         <div className="screen-head-title">
           <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
@@ -223,7 +229,7 @@ export function MapTools({ modes, mode, onMode, onZoom, search }: { modes: MapMo
         <div className="modes" role="group" aria-label={t('map.mode')}>
           {modes.map((m) => (
             <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} title={`${t(`map.mode.${m}`)}\n${t('map.modeKeys')}`} data-testid={`mode-${m}`} onClick={() => { sound.play('click'); onMode(m); }}>
-              <IconLabel icon={`mode-${m}`}>{t(`map.mode.${m}`)}</IconLabel>
+              <Brief3Icon id={`mapmode-${m}`} /><IconLabel icon={`mode-${m}`}>{t(`map.mode.${m}`)}</IconLabel>
             </button>
           ))}
         </div>

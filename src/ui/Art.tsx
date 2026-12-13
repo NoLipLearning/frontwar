@@ -2,6 +2,8 @@
  * Pictures from public/art (what each came from is listed in public/art/SOURCES.txt).
  * All of them are drawing only: the game reads nothing from them.
  */
+import { brief3Or } from './brief3';
+
 const ART = `${import.meta.env.BASE_URL}art/`;
 
 /** Icons by building, resource or national figure ID. Anything without one shows no icon. */
@@ -56,7 +58,7 @@ export function designPicture(battalions: Record<string, number>): string {
 export function UnitPicture({ id, small = false }: { id: string; small?: boolean }) {
   const file = UNIT_PICTURES[id];
   if (!file) return null;
-  return <img className={`equipment-picture${small ? ' small' : ''}`} src={`${ART}${file}.webp`} alt="" aria-hidden="true" loading="lazy" />;
+  return <img className={`equipment-picture${small ? ' small' : ''}`} src={brief3Or([`unit-${id.replace(/_/g, '-')}`], `${ART}${file}.webp`)} alt="" aria-hidden="true" loading="lazy" />;
 }
 
 export function CompanyIcon({ id }: { id: string }) {
