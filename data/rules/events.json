@@ -469,6 +469,17 @@
               "attacker": "SUN",
               "target": "@",
               "limited": true
+            },
+            {
+              "type": "condition",
+              "condition": "fin_winter_war",
+              "days": 160
+            },
+            {
+              "type": "condition",
+              "condition": "sun_winter_war",
+              "country": "SUN",
+              "days": 160
             }
           ]
         }
@@ -5515,6 +5526,12 @@
     },
     "fra_phoney_war": {
       "defenceMilli": -150
+    },
+    "fin_winter_war": {
+      "defenceMilli": 500
+    },
+    "sun_winter_war": {
+      "attackMilli": -300
     },
     "esp_republic_resolve": {
       "surrenderLineMilli": 300
