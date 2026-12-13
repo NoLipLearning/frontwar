@@ -700,7 +700,10 @@
    "y": 0,
    "days": 70,
    "exclusive": [
-    "ita_path_togliatti"
+    "ita_path_togliatti",
+    "ita_path_crown",
+    "ita_path_christian",
+    "ita_path_social_republic"
    ],
    "effects": [
     {
@@ -727,7 +730,10 @@
    "y": 2,
    "days": 70,
    "exclusive": [
-    "ita_path_badoglio"
+    "ita_path_badoglio",
+    "ita_path_crown",
+    "ita_path_christian",
+    "ita_path_social_republic"
    ],
    "effects": [
     {
@@ -1198,6 +1204,125 @@
     }
    ],
    "ai": 16
+  },
+  {
+   "id": "ita_path_crown",
+   "x": 10,
+   "y": 1,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio",
+    "ita_path_togliatti",
+    "ita_path_christian",
+    "ita_path_social_republic"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Dino Grandi",
+     "party": "Royal cabinet",
+     "ideology": "authoritarian",
+     "state": "Victor Emmanuel III"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_path_christian",
+   "x": 10,
+   "y": 3,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio",
+    "ita_path_togliatti",
+    "ita_path_crown",
+    "ita_path_social_republic"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "democratic",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Alcide De Gasperi",
+     "party": "Christian Democracy",
+     "ideology": "democratic"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_path_social_republic",
+   "x": 10,
+   "y": 4,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio",
+    "ita_path_togliatti",
+    "ita_path_crown",
+    "ita_path_christian"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "fascist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Alessandro Pavolini",
+     "party": "Republican Fascist Party",
+     "ideology": "fascist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_yugoslav_pact",
+   "x": 14,
+   "y": 3,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1937
+    },
+    {
+     "type": "exists",
+     "country": "YUG"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 8
   }
  ]
 }

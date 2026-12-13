@@ -576,7 +576,9 @@
    "y": 0,
    "days": 70,
    "exclusive": [
-    "deu_path_papen"
+    "deu_path_papen",
+    "deu_path_kaiser",
+    "deu_path_resistance"
    ],
    "effects": [
     {
@@ -603,7 +605,9 @@
    "y": 2,
    "days": 70,
    "exclusive": [
-    "deu_path_thaelmann"
+    "deu_path_thaelmann",
+    "deu_path_kaiser",
+    "deu_path_resistance"
    ],
    "effects": [
     {
@@ -1233,6 +1237,193 @@
     }
    ],
    "ai": 50
+  },
+  {
+   "id": "deu_path_kaiser",
+   "x": 9,
+   "y": 1,
+   "days": 70,
+   "exclusive": [
+    "deu_path_thaelmann",
+    "deu_path_papen",
+    "deu_path_resistance"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Heinrich Brüning",
+     "party": "Imperial restoration cabinet",
+     "ideology": "authoritarian",
+     "state": "Crown Prince Wilhelm"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "deu_path_resistance",
+   "x": 9,
+   "y": 3,
+   "days": 70,
+   "exclusive": [
+    "deu_path_thaelmann",
+    "deu_path_papen",
+    "deu_path_kaiser"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "democratic",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Carl Goerdeler",
+     "party": "Resistance cabinet",
+     "ideology": "democratic"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "deu_atlantic_wall",
+   "x": 13,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_westwall"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1942
+    },
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 3,
+     "states": [
+      "DEU-001",
+      "DEU-004",
+      "DEU-008"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "deu_atlantic_wall",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_eastern_wall",
+   "x": 13,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_westwall"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1943
+    },
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 3,
+     "states": [
+      "DEU-009",
+      "DEU-010",
+      "DEU-011"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "deu_eastern_wall",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_spanish_alignment",
+   "x": 15,
+   "y": 1,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "ESP_R"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ESP_R"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "deu_yugoslav_friendship",
+   "x": 16,
+   "y": 1,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    },
+    {
+     "type": "exists",
+     "country": "YUG"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 8
   }
  ]
 }

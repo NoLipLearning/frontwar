@@ -383,6 +383,12 @@
   "deu_fortified_west": {
    "defenceMilli": 60
   },
+  "deu_atlantic_wall": {
+   "defenceMilli": 50
+  },
+  "deu_eastern_wall": {
+   "defenceMilli": 50
+  },
   "deu_eastern_plan": {
    "attackMilli": 50,
    "dailyMandateMilli": 300
