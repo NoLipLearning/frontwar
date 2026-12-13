@@ -15,6 +15,7 @@ export function GameRulesPanel({ state, player, onClose }: { state: GameState; p
     [st('rules.difficulty'), level(mine), ''],
     [st('rules.computer'), level(theirs), ''],
     [st('rules.ironman'), st(rules.ironman ? 'rules.ironman.on' : 'rules.ironman.off'), st('rules.ironmanWhy')],
+    [st('rules.play'), st(`rules.play.${rules.computer}`), st('rules.playWhy')],
     [st('rules.agendas'), st(`rules.agendas.${rules.agendas}`), st('rules.agendasWhy')],
     [st('rules.endYear'), rules.endYear === 2100 ? st('rules.endYear.open') : st('rules.endYear.year', { year: rules.endYear }), st('rules.endYearWhy')],
   ];
@@ -38,13 +39,20 @@ export function GameRulesPanel({ state, player, onClose }: { state: GameState; p
 export function LobbyRules({ state, country, issue, host }: { state: GameState; country: string; issue: (command: Command) => CommandResult; host: boolean }) {
   const rules = optionsOf(state);
   const startYear = dateFromHour(state.hour).year;
-  const set = (change: Partial<{ agendas: 'historical' | 'free'; endYear: number }>) => {
+  const set = (change: Partial<{ agendas: 'historical' | 'free'; computer: 'historical' | 'free'; endYear: number }>) => {
     const next = { ...rules, ...change };
-    issue({ type: 'game.setOptions', country, ironman: false, agendas: next.agendas, endYear: next.endYear, ...(next.agendas === 'free' ? { luck: Date.now() % 1_000_000_000 } : {}) });
+    issue({ type: 'game.setOptions', country, ironman: false, agendas: next.agendas, computer: next.computer, endYear: next.endYear, ...(next.agendas === 'free' || next.computer === 'free' ? { luck: Date.now() % 1_000_000_000 } : {}) });
   };
   return (
     <div className="lobby-rules" data-testid="lobby-rules">
       <h3 title={st('rules.mpWhy')}>{st('rules.title')}</h3>
+      <label className="play-as" title={st('rules.playWhy')}>
+        {st('rules.play')}
+        <select disabled={!host} value={rules.computer} onChange={(e) => set({ computer: e.target.value as 'historical' | 'free' })} data-testid="lobby-play">
+          <option value="historical">{st('rules.play.historical')}</option>
+          <option value="free">{st('rules.play.free')}</option>
+        </select>
+      </label>
       <label className="play-as" title={st('rules.agendasWhy')}>
         {st('rules.agendas')}
         <select disabled={!host} value={rules.agendas} onChange={(e) => set({ agendas: e.target.value as 'historical' | 'free' })} data-testid="lobby-agendas">

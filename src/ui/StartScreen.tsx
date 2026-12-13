@@ -27,6 +27,8 @@ export interface GameSetup {
   computer: string;
   ironman: boolean;
   agendas: 'historical' | 'free';
+  /** How the computer plays: follows history or pursues its own interests. */
+  play: 'historical' | 'free';
   endYear: number;
 }
 
@@ -102,6 +104,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
   const [computer, setComputer] = useState('normal');
   const [ironman, setIronman] = useState(false);
   const [agendas, setAgendas] = useState<'historical' | 'free'>('historical');
+  const [play, setPlay] = useState<'historical' | 'free'>('historical');
   const [endYear, setEndYear] = useState(2100);
   const describe = (mods: Partial<Record<string, number>>) => Object.entries(mods).map(([k, v]) => wt(`difficulty.part.${k}`, { n: `${v! > 0 ? '+' : ''}${k === 'dailyMandateMilli' ? v! / 1000 : v! / 10}` }));
   const parts = describe(difficulties[difficulty] ?? {});
@@ -110,7 +113,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
   const file = useRef<HTMLInputElement>(null);
   const byName = [...countries].sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1));
   const nameOf = (id: string) => countries.find((c) => c.id === id)?.name ?? id;
-  const setup: GameSetup = { difficulty, computer, ironman, agendas, endYear };
+  const setup: GameSetup = { difficulty, computer, ironman, agendas, play, endYear };
   return (
     <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${import.meta.env.BASE_URL}art/title/title.webp)` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
       {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
@@ -153,6 +156,13 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
                 </select>
               </label>
             )}
+            <label className="play-as" title={st('rules.playWhy')}>
+              {st('rules.play')}
+              <select value={play} onChange={(e) => setPlay(e.target.value as 'historical' | 'free')} data-testid="start-play">
+                <option value="historical">{st('rules.play.historical')}</option>
+                <option value="free">{st('rules.play.free')}</option>
+              </select>
+            </label>
             <label className="play-as" title={st('rules.agendasWhy')}>
               {st('rules.agendas')}
               <select value={agendas} onChange={(e) => setAgendas(e.target.value as 'historical' | 'free')} data-testid="start-agendas">

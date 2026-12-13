@@ -11,6 +11,8 @@ export interface GameOptions {
   ironman?: true;
   /** How the computer picks Agenda goals: absent is as in history, 'free' lets its luck decide between open goals. */
   agendas?: 'free';
+  /** How the computer plays: absent follows history (dated anchors steer it), 'free' has each country pursue its own interests (src/sim/freeplay.ts). */
+  computer?: 'free';
 }
 
 export type OptionsCommand = {
@@ -18,6 +20,8 @@ export type OptionsCommand = {
   country: CountryId;
   ironman: boolean;
   agendas: 'historical' | 'free';
+  /** How the computer plays. Absent: historical. */
+  computer?: 'historical' | 'free';
   /** The year the game names its winner if nobody has won before. */
   endYear: number;
   /** A new seed for the computer's luck (`GameState.aiSeed`), so a game with free Agendas differs from the last. Absent: unchanged. */
@@ -31,6 +35,7 @@ type Result = { ok: true } | { ok: false; reason: string };
 export function validateOptionsCommand(state: GameState, command: OptionsCommand): Result {
   if (state.hour !== (state.startHour ?? 0)) return { ok: false, reason: 'Game rules are chosen before the game begins' };
   if (command.agendas !== 'historical' && command.agendas !== 'free') return { ok: false, reason: 'Unknown Agenda rule' };
+  if (command.computer !== undefined && command.computer !== 'historical' && command.computer !== 'free') return { ok: false, reason: 'Unknown rule for the computer\'s play' };
   if (typeof command.ironman !== 'boolean') return { ok: false, reason: 'Ironman is on or off' };
   if (!Number.isInteger(command.endYear) || command.endYear <= dateFromHour(state.hour).year || command.endYear > DEFAULT_END_YEAR) {
     return { ok: false, reason: `The last year must be after this one and no later than ${DEFAULT_END_YEAR}` };
@@ -43,6 +48,7 @@ export function applyOptionsCommand(state: GameState, command: OptionsCommand): 
   const options: GameOptions = {};
   if (command.ironman) options.ironman = true;
   if (command.agendas === 'free') options.agendas = 'free';
+  if (command.computer === 'free') options.computer = 'free';
   if (Object.keys(options).length > 0) state.options = options;
   else delete state.options;
   state.endHour = hourOfYear(command.endYear);
@@ -50,6 +56,6 @@ export function applyOptionsCommand(state: GameState, command: OptionsCommand): 
 }
 
 /** The rules a game is played by, with the standard filled in, for the interface. */
-export function optionsOf(state: GameState): { ironman: boolean; agendas: 'historical' | 'free'; endYear: number } {
-  return { ironman: state.options?.ironman === true, agendas: state.options?.agendas ?? 'historical', endYear: dateFromHour(state.endHour).year };
+export function optionsOf(state: GameState): { ironman: boolean; agendas: 'historical' | 'free'; computer: 'historical' | 'free'; endYear: number } {
+  return { ironman: state.options?.ironman === true, agendas: state.options?.agendas ?? 'historical', computer: state.options?.computer ?? 'historical', endYear: dateFromHour(state.endHour).year };
 }

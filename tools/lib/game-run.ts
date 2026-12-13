@@ -18,6 +18,10 @@ export interface WatchedGameParams {
   countries?: string[];
   /** When a sanity alarm rings, replay the month day by day to find the day it began (at most this many alarms; 0 = off). */
   pinpoint?: number;
+  /** How the computer plays: historical (the default) or free. */
+  mode?: 'historical' | 'free';
+  /** Play without the Timeline layer's steering, to see what history comes by itself. */
+  noAnchors?: boolean;
 }
 
 export interface PinnedAlarm {
@@ -74,6 +78,8 @@ export function pinpointAlarm(world: World, save: string, code: string, maxDays 
 export function playWatchedGame(world: World, params: WatchedGameParams, log: (line: string) => void = () => {}): WatchedGame {
   const book = readJson('data/ai/league.json') as LeagueBook;
   const session = computerGame(world, params.seed, params.start ?? '1936');
+  if (params.noAnchors) delete RULES.anchors;
+  if (params.mode === 'free') session.state.options = { computer: 'free' };
   const recorder = params.metrics ? new MetricsRecorder(session, world.land, params.seed, { countries: params.countries }) : null;
   const pinned: PinnedAlarm[] = [];
   const known = new Set<string>();

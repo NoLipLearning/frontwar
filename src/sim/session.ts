@@ -24,7 +24,8 @@ import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
 import { eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
-import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders } from './strategy';
+import { anchorPressure, backstopAttack } from './anchors';
+import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, type Strategy } from './strategy';
 
 /**
  * Sequence numbers for the computer's own commands start here, so within one hour every
@@ -73,7 +74,7 @@ function countriesAtWar(state: GameState): Set<CountryId> {
  */
 /** Orders that cannot change any state's workshops, bombing damage, owner or occupation, so the industry totals stay as they were. */
 const KEEPS_WORKSHOPS: ReadonlySet<string> = new Set([
-  'ai.plan', 'ai.cooldown', 'politics.hireAdvisor', 'politics.dismissAdvisor', 'politics.setLaw',
+  'ai.plan', 'ai.cooldown', 'ai.campaign', 'politics.hireAdvisor', 'politics.dismissAdvisor', 'politics.setLaw',
   'diplomacy.askToJoin', 'diplomacy.createFaction', 'diplomacy.justify', 'diplomacy.cancelJustify', 'diplomacy.guarantee', 'diplomacy.endGuarantee', 'diplomacy.invite', 'diplomacy.leaveFaction', 'diplomacy.lendLease', 'diplomacy.stopLendLease',
   'intel.budget', 'intel.decrypt', 'intel.focus', 'research.start', 'research.stop', 'treaty.offer', 'template.create', 'training.add', 'training.deploy',
 ]);
@@ -192,6 +193,29 @@ export class GameSession {
   }
 
   /** Advances the game by a number of hours. */
+  /** A strategy with today's pressure from the Timeline layer put in, for Historical play (not in Free play, nor without anchors). */
+  private steered(strategy: Strategy, country: string): Strategy {
+    const book = this.rules.anchors;
+    if (!book || this.state.options?.computer === 'free') return strategy;
+    const pressure = anchorPressure(this.state, book, this.land, country);
+    return Object.keys(pressure).length === 0 ? strategy : { ...strategy, steer: { pressure, levers: book.levers } };
+  }
+
+  /** The Timeline layer's last resort for a country: extra attack against an enemy while an anchor is far behind schedule, taken away again when it is done. */
+  private campaignOrders(country: string): Command[] {
+    const book = this.rules.anchors;
+    if (!book || this.state.options?.computer === 'free') return [];
+    const pressure = anchorPressure(this.state, book, this.land, country);
+    const current = this.state.strategy?.[country]?.campaign ?? {};
+    const out: Command[] = [];
+    for (const enemy of [...new Set([...Object.keys(pressure), ...Object.keys(current)])].sort()) {
+      if (!this.state.countries[enemy]) continue;
+      const attackMilli = backstopAttack(book.levers, pressure[enemy] ?? 0);
+      if (attackMilli !== (current[enemy] ?? 0)) out.push({ type: 'ai.campaign', country, enemy, attackMilli });
+    }
+    return out;
+  }
+
   advance(hours: number): void {
     for (let i = 0; i < hours; i++) {
       const hour = this.state.hour;
@@ -247,7 +271,7 @@ export class GameSession {
           for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, divisionNeeds, plan)) put(command);
           end('computer: planEconomyOrders');
           begin('computer: planPoliticsOrders');
-          if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country, workshopsNow)) put(command);
+          if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country, workshopsNow, this.land)) put(command);
           end('computer: planPoliticsOrders');
           begin('computer: planCounterIntelOrders');
           if (this.land?.intel) for (const command of planCounterIntelOrders(this.state, this.land, country, strategy?.habits)) put(command);
@@ -404,7 +428,8 @@ export class GameSession {
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(strategyOf(book, country), country) : undefined)) this.record(command, this.aiSeq++);
+          for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');
           for (const command of planArmyOrders(this.state, this.land, country, this.rules.population, round)) this.record(command, this.aiSeq++);

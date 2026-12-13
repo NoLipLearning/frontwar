@@ -96,6 +96,8 @@ export interface DiplomacyAiRules {
   ambitions: Ambition[];
   /** Affinity (thousandths) the computer adds per point of opinion it has earned of another country (relations.ts `earnedOpinion`), in thousandths. Absent = none. */
   opinionWeightMilli?: number;
+  /** Free play: the computer's war choices when the game rule "Computer play" is Free (src/sim/freeplay.ts). Absent: Free play is the same as Historical. */
+  free?: import('./freeplay').FreeRules;
   /** How the computer answers a call to arms. Absent = it always refuses. */
   callToArms?: {
     /** Score needed to say yes, in thousandths: affinity with the caller's government plus the bonuses. */

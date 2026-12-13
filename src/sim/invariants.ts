@@ -33,9 +33,10 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
 
   // Game rules chosen at set-up: only the known ones, each absent at its standard.
   if (state.options) {
-    for (const key of Object.keys(state.options)) if (key !== 'ironman' && key !== 'agendas') alarm('options', `Unknown game rule ${key}`);
+    for (const key of Object.keys(state.options)) if (key !== 'ironman' && key !== 'agendas' && key !== 'computer') alarm('options', `Unknown game rule ${key}`);
     if (state.options.ironman !== undefined && state.options.ironman !== true) alarm('options', 'Ironman is stored only when on');
     if (state.options.agendas !== undefined && state.options.agendas !== 'free') alarm('options', `Unknown Agenda rule ${String(state.options.agendas)}`);
+    if (state.options.computer !== undefined && state.options.computer !== 'free') alarm('options', `Unknown computer play rule ${String(state.options.computer)}`);
   }
 
   // Every number anywhere in the game must be a whole number (architecture rule 6), and nothing may be undefined.

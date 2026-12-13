@@ -255,5 +255,87 @@
     }
   },
   "opinionWeightMilli": 5,
-  "opinionNote": "opinionWeightMilli: affinity the computer adds per point of opinion earned in play (remembered favours and insults, risings backed against it, embargoes, trade; src/sim/relations.ts earnedOpinion) when it answers faction offers and calls to arms. 5: an opinion of +60 earned by improving relations adds 300, half the way from hostile to friendly governments."
+  "opinionNote": "opinionWeightMilli: affinity the computer adds per point of opinion earned in play (remembered favours and insults, risings backed against it, embargoes, trade; src/sim/relations.ts earnedOpinion) when it answers faction offers and calls to arms. 5: an opinion of +60 earned by improving relations adds 300, half the way from hostile to friendly governments.",
+  "free": {
+    "note": "Free play (game rule 'Computer play: Free'): no dates; each country weighs the neighbours it could attack (src/sim/freeplay.ts). Characters are in thousandths, 500 middling: aggression scales the gains, caution the costs, zeal the hatred of rival ideologies, opportunism the chance in a neighbour busy elsewhere. FrontWar's own values; tuned with npm run league -- --mode free.",
+    "notBeforeDay": 365,
+    "minAlarmMilli": 200,
+    "minRatioMilli": 1500,
+    "maxOwnWars": 1,
+    "scoreMinMilli": 600,
+    "perFactoryMilli": 15,
+    "gainCapMilli": 600,
+    "claimMilli": 250,
+    "claimCapMilli": 500,
+    "ideologyMilli": 700,
+    "openingMilli": 400,
+    "threatMilli": 400,
+    "oddsPerMilli": 300,
+    "oddsCapMilli": 400,
+    "warCostMilli": 350,
+    "guarantorCostMilli": 250,
+    "luckMilli": 150,
+    "characters": {
+      "default": {
+        "aggression": 350,
+        "caution": 600,
+        "zeal": 400,
+        "opportunism": 450
+      },
+      "DEU": {
+        "aggression": 850,
+        "caution": 300,
+        "zeal": 800,
+        "opportunism": 800
+      },
+      "ITA": {
+        "aggression": 700,
+        "caution": 450,
+        "zeal": 700,
+        "opportunism": 850
+      },
+      "JPN": {
+        "aggression": 800,
+        "caution": 350,
+        "zeal": 450,
+        "opportunism": 750
+      },
+      "SUN": {
+        "aggression": 600,
+        "caution": 450,
+        "zeal": 800,
+        "opportunism": 600
+      },
+      "GBR": {
+        "aggression": 250,
+        "caution": 800,
+        "zeal": 350,
+        "opportunism": 400
+      },
+      "FRA": {
+        "aggression": 250,
+        "caution": 800,
+        "zeal": 350,
+        "opportunism": 350
+      },
+      "USA": {
+        "aggression": 200,
+        "caution": 750,
+        "zeal": 300,
+        "opportunism": 300
+      },
+      "CHN": {
+        "aggression": 300,
+        "caution": 500,
+        "zeal": 500,
+        "opportunism": 300
+      },
+      "POL": {
+        "aggression": 300,
+        "caution": 600,
+        "zeal": 400,
+        "opportunism": 500
+      }
+    }
+  }
 }

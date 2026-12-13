@@ -13,6 +13,7 @@ import { factionOf, type PoliticsRules } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
+import { leverShare, type AnchorLevers } from './anchors';
 import type { LandData } from './land';
 
 /** A design the computer draws up for itself: found again by its name, used in place of `replaces`. */
@@ -60,6 +61,8 @@ export interface Strategy {
   minFleetWarships: number;
   /** Smaller habits of the computer's play. Absent in a hand-made strategy: none of them apply. */
   habits?: Habits;
+  /** Not in any file: today's pressure from the Timeline layer on each enemy, and the levers, put in by the session each day (src/sim/anchors.ts). */
+  steer?: { pressure: Record<CountryId, number>; levers: AnchorLevers };
 }
 
 /** Smaller habits of the computer's play, in thousandths unless said otherwise. */
@@ -190,17 +193,25 @@ export interface StrategicPlan {
    * went in: state ID to the last day of the wait. Absent when there are none; at most `MAX_COOLDOWNS`.
    */
   cooldowns?: Record<string, number>;
+  /**
+   * Campaign support from the Timeline layer's last resort: extra attack (thousandths) for the
+   * country's formations fighting that enemy, while a historical anchor is far behind schedule.
+   * Absent when there is none; at most `MAX_CAMPAIGNS` enemies.
+   */
+  campaign?: Record<CountryId, number>;
 }
 
 /** The most targets a country's computer remembers waiting on. */
 export const MAX_COOLDOWNS = 32;
+export const MAX_CAMPAIGNS = 8;
 
 export type StrategyCommand =
   | { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId }
-  | { type: 'ai.cooldown'; country: CountryId; target: string; days: number };
+  | { type: 'ai.cooldown'; country: CountryId; target: string; days: number }
+  | { type: 'ai.campaign'; country: CountryId; enemy: CountryId; attackMilli: number };
 
 export function isStrategyCommand(command: Command): command is StrategyCommand {
-  return command.type === 'ai.plan' || command.type === 'ai.cooldown';
+  return command.type === 'ai.plan' || command.type === 'ai.cooldown' || command.type === 'ai.campaign';
 }
 
 /** Whether the computer is still waiting before it tries this state again. */
@@ -222,11 +233,42 @@ export const STANDARD_OFFENSIVE: OffensiveStyle = { planningMilli: 667, oddsMill
 
 export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => strategy?.offensive ?? STANDARD_OFFENSIVE;
 
+/**
+ * The style an army uses against one enemy (or, with no enemy named, the strongest pressure on any):
+ * the country's own, made bolder by the pressure from anchors that are behind schedule. No pressure:
+ * the style unchanged.
+ */
+export function steeredOffensive(strategy: Strategy | undefined, enemy?: CountryId): OffensiveStyle {
+  const style = offensiveOf(strategy);
+  const steer = strategy?.steer;
+  if (!steer) return style;
+  const pressure = enemy !== undefined ? steer.pressure[enemy] ?? 0 : Math.max(0, ...Object.values(steer.pressure));
+  if (pressure <= 0) return style;
+  const l = steer.levers;
+  return {
+    ...style,
+    oddsMilli: style.oddsMilli - leverShare(Math.trunc((style.oddsMilli * l.oddsCutMilli) / MILLI), pressure),
+    oddsUnderEnemySkyMilli: style.oddsUnderEnemySkyMilli - leverShare(Math.trunc((style.oddsUnderEnemySkyMilli * l.oddsCutMilli) / MILLI), pressure),
+    planningMilli: style.planningMilli - leverShare(Math.trunc((style.planningMilli * l.planningCutMilli) / MILLI), pressure),
+    holdMilli: style.holdMilli - leverShare(Math.trunc((style.holdMilli * l.holdCutMilli) / MILLI), pressure),
+    mainWantMilli: style.mainWantMilli === undefined ? style.mainWantMilli : style.mainWantMilli + leverShare(l.mainWantAddMilli, pressure),
+  };
+}
+
 /** True when a country has so few men left to call up that the computer only defends. */
 export function shortOfMen(state: GameState, country: CountryId, strategy: Strategy | undefined): boolean {
   const own = state.countries[country];
   if (!own || !strategy || own.recruitable <= 0) return false;
   return own.manpower * MILLI < own.recruitable * offensiveOf(strategy).minManpowerMilli;
+}
+
+/** The extra attack (thousandths) a country's formations have against these enemies from the Timeline layer's last resort: the largest that applies. */
+export function campaignAttack(state: GameState, country: CountryId, enemies: ReadonlySet<CountryId>): number {
+  const campaign = state.strategy?.[country]?.campaign;
+  if (!campaign) return 0;
+  let best = 0;
+  for (const enemy of enemies) best = Math.max(best, campaign[enemy] ?? 0);
+  return best;
 }
 
 export function planOf(state: GameState, country: CountryId): StrategicPlan | undefined {
@@ -240,6 +282,11 @@ export function postureOf(state: GameState, country: CountryId): Posture {
 
 export function validateStrategyCommand(state: GameState, command: StrategyCommand): { ok: true } | { ok: false; reason: string } {
   if (!state.countries[command.country]) return { ok: false, reason: 'Unknown country' };
+  if (command.type === 'ai.campaign') {
+    if (!state.countries[command.enemy] || command.enemy === command.country) return { ok: false, reason: 'Unknown enemy' };
+    if (!Number.isInteger(command.attackMilli) || command.attackMilli < 0 || command.attackMilli > 1000) return { ok: false, reason: 'Support is 0 to 1000' };
+    return { ok: true };
+  }
   if (command.type === 'ai.cooldown') {
     if (!state.states[command.target]) return { ok: false, reason: 'Unknown state' };
     if (!Number.isInteger(command.days) || command.days < 1 || command.days > 365) return { ok: false, reason: 'A wait is 1 to 365 days' };
@@ -254,6 +301,15 @@ export function applyStrategyCommand(state: GameState, command: StrategyCommand)
   const plans = (state.strategy ??= {});
   const before = plans[command.country];
   const day = Math.floor(state.hour / HOURS_PER_DAY);
+  if (command.type === 'ai.campaign') {
+    const plan = (plans[command.country] ??= { posture: 'build', rival: '', since: day });
+    const next: Record<string, number> = { ...(plan.campaign ?? {}) };
+    if (command.attackMilli === 0) delete next[command.enemy]; else next[command.enemy] = command.attackMilli;
+    const kept = Object.keys(next).sort().slice(0, MAX_CAMPAIGNS);
+    if (kept.length === 0) delete plan.campaign;
+    else plan.campaign = Object.fromEntries(kept.map((id) => [id, next[id]!]));
+    return;
+  }
   if (command.type === 'ai.cooldown') {
     const plan = (plans[command.country] ??= { posture: 'build', rival: '', since: day });
     const waits: Record<string, number> = { ...(plan.cooldowns ?? {}), [command.target]: day + command.days };
@@ -263,7 +319,7 @@ export function applyStrategyCommand(state: GameState, command: StrategyCommand)
     else plan.cooldowns = Object.fromEntries(kept.sort().map((id) => [id, waits[id]!]));
     return;
   }
-  const keep = before?.cooldowns ? { cooldowns: before.cooldowns } : {};
+  const keep = { ...(before?.cooldowns ? { cooldowns: before.cooldowns } : {}), ...(before?.campaign ? { campaign: before.campaign } : {}) };
   plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day, ...keep };
   // Plans of countries that are gone are dropped, so the table never outgrows the living countries.
   for (const id of Object.keys(plans)) if (!state.countries[id]) delete plans[id];
@@ -311,7 +367,7 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
   const threat = ids.find((id) => id !== country && (state.politics[id]?.warGoals ?? []).some((g) => g.target === country));
   if (threat) return keep('prepare', threat);
   // A war we mean to start within the year.
-  const ambition = (politics?.ai?.ambitions ?? []).find((a) => a.country === country && state.countries[a.target] && day + AMBITION_LEAD_DAYS >= dayFromText(a.notBefore));
+  const ambition = state.options?.computer === 'free' ? undefined : (politics?.ai?.ambitions ?? []).find((a) => a.country === country && state.countries[a.target] && day + AMBITION_LEAD_DAYS >= dayFromText(a.notBefore));
   if (ambition) return keep('prepare', ambition.target);
   let rival: CountryId = '', worst = 0;
   for (const id of Object.keys(strategy.attitudes).sort()) {

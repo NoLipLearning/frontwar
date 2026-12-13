@@ -48,3 +48,5 @@ export * from './wars';
 export * from './traderelations';
 export * from './options';
 export * from './replay';
+export * from './anchors';
+export * from './freeplay';

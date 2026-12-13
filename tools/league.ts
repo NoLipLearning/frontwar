@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
 import { defaultJobs, runJobs } from './lib/parallel';
-import { GameSession, HOURS_PER_DAY, atWar, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, warCensus, type GameState, type LandData, type WorldMap } from '../src/sim';
+import { GameSession, HOURS_PER_DAY, atWar, readAnchor, checkInvariants, dateFromHour, dayFromText, hourOfYearStart, sortedIds, underTreaty, warCensus, type GameState, type LandData, type WorldMap } from '../src/sim';
 
 const ROOT = process.cwd();
 const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -97,8 +97,15 @@ export function milestoneHolds(state: GameState, test: MilestoneTest, ctx?: Mile
 
 export interface CountryLine { survived: boolean; statesBefore: number; statesAfter: number; factoriesBefore: number; factoriesAfter: number; formations: number; posture: string }
 
+/** How a game's Free-play health looks: when the first war between great powers began, the most wars at once, the biggest share of the world's states one country held at the end. */
+export interface GameHealth { firstMajorWar: number | null; peakWars: number; topShare: number; topCountry: string; majorsAlive: number }
+
 export interface LeagueGame {
   seed: number;
+  mode?: 'historical' | 'free';
+  /** Anchors (src/sim/anchors.ts): the day each first held and the pressure-days it was behind schedule (how hard history had to be pushed). */
+  anchors: Record<string, { first: number | null; pressureDays: number }>;
+  health: GameHealth;
   /** Milestone ID to the day (days since 1 January 1936) it first held, or null. */
   firstSeen: Record<string, number | null>;
   countries: Record<string, CountryLine>;
@@ -143,6 +150,9 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
   const alarms = new Set<string>();
   const endHour = hourOfYearStart(1936 + years);
   const MONTH = 30 * HOURS_PER_DAY;
+  const anchors: LeagueGame['anchors'] = {};
+  for (const a of RULES.anchors?.anchors ?? []) anchors[a.id] = { first: null, pressureDays: 0 };
+  const health: GameHealth = { firstMajorWar: null, peakWars: 0, topShare: 0, topCountry: '', majorsAlive: 0 };
   const unrest = { held: 0, unsettled: 0, resistance: 0, peak: 0, sabotages: 0, risings: 0, collaborations: 0, volunteers: 0 };
   let newsDay = -1;
   const collaborators = new Set<string>();
@@ -162,6 +172,15 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
     unrest.peak = Math.max(unrest.peak, Object.keys(state.occupation).length);
     unrest.volunteers = Math.max(unrest.volunteers, Object.values(state.units).filter((u) => u.volunteerOf).length);
     for (const m of book.milestones) if (milestoneHolds(state, m.test, ctx) && firstSeen[m.id] === null) firstSeen[m.id] = day;
+    for (const a of RULES.anchors?.anchors ?? []) {
+      const r = readAnchor(state, a, land, day);
+      if (r.state === 'done' && anchors[a.id]!.first === null) anchors[a.id]!.first = day;
+      anchors[a.id]!.pressureDays += Math.trunc((r.pressureMilli * 30) / 1000);
+    }
+    health.peakWars = Math.max(health.peakWars, state.wars.length);
+    if (health.firstMajorWar === null) {
+      for (let i = 0; i < book.majors.length && health.firstMajorWar === null; i++) for (let j = i + 1; j < book.majors.length; j++) if (atWar(state, book.majors[i]!, book.majors[j]!)) { health.firstMajorWar = day; break; }
+    }
     for (const a of checkInvariants(state, RULES, land)) if (alarms.size < 20) alarms.add(`${a.code}: ${a.detail.replace(/-?\d[\d.,]*/g, '#')}`);
     const d = dateFromHour(state.hour);
     if (d.month === 1 && d.day <= 30) console.log(`  seed ${seed}: ${d.year}, ${state.wars.length} wars`);
@@ -169,6 +188,12 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
   }
   observer?.end?.(session);
   const after = tally(state);
+  {
+    let total = 0;
+    for (const id in after) total += after[id]!.states;
+    for (const id in after) if (total > 0 && after[id]!.states * 1000 > health.topShare * total) { health.topShare = Math.round((after[id]!.states * 1000) / total); health.topCountry = id; }
+    health.majorsAlive = book.majors.filter((id) => !!after[id]).length;
+  }
   const countries: Record<string, CountryLine> = {};
   const units: Record<string, number> = {};
   for (const id in state.units) units[state.units[id]!.owner] = (units[state.units[id]!.owner] ?? 0) + 1;
@@ -194,7 +219,7 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
     else unrest.held++;
   }
   unrest.resistance = foreign === 0 ? 0 : Math.round(resistance / foreign / 10);
-  return { seed, firstSeen, countries, alarms: [...alarms], wars: warCensus(state).wars, warPairs: state.wars.length, seconds: (performance.now() - began) / 1000, unrest };
+  return { seed, mode: state.options?.computer === 'free' ? 'free' : 'historical', anchors, health, firstSeen, countries, alarms: [...alarms], wars: warCensus(state).wars, warPairs: state.wars.length, seconds: (performance.now() - began) / 1000, unrest };
 }
 
 /** Whether a game passed a milestone: done by its day, or (for 'never') not done before it. */
@@ -209,6 +234,47 @@ const dateText = (day: number | null) => {
   const d = dateFromHour(day * HOURS_PER_DAY);
   return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 };
+
+/** Windowed credit for an anchor: 100 inside its window, falling to 0 over 180 days either side. */
+export function windowCredit(first: number | null, from: string, by: string): number {
+  if (first === null) return 0;
+  const a = dayFromText(from), b = dayFromText(by);
+  const off = first < a ? a - first : first > b ? first - b : 0;
+  return Math.max(0, 100 - Math.trunc((off * 100) / 180));
+}
+
+/** The Timeline layer's part of the report: steered and held-out anchors apart, with partial credit and the pressure each needed. */
+function anchorRows(games: LeagueGame[], years: number): string[] {
+  const list = RULES.anchors?.anchors ?? [];
+  if (list.length === 0) return [];
+  const last = dayFromText(`${1936 + years}-01-01`);
+  const judged = list.filter((a) => dayFromText(a.by) <= last);
+  if (judged.length === 0) return [];
+  const avg = (xs: number[]) => (xs.length === 0 ? 0 : Math.round(xs.reduce((n, x) => n + x, 0) / xs.length));
+  const credit = (set: typeof judged) => avg(set.flatMap((a) => games.map((g) => windowCredit(g.anchors[a.id]?.first ?? null, a.from, a.by))));
+  const steered = judged.filter((a) => a.enemy), held = judged.filter((a) => !a.enemy);
+  const rows = judged.map((a) => {
+    const seen = games.map((g) => g.anchors[a.id]?.first ?? null);
+    const hit = seen.filter((f) => f !== null && f >= dayFromText(a.from) && f <= dayFromText(a.by)).length;
+    return `| ${a.enemy ? 'steered' : 'held out'} | ${a.text} | ${a.from} to ${a.by} | ${hit} of ${games.length} | ${seen.map(dateText).join(', ')} | ${avg(games.map((g) => g.anchors[a.id]?.pressureDays ?? 0))} |`;
+  });
+  return [
+    '## Timeline anchors',
+    '',
+    `Windowed score (partial credit within 180 days of the window): steered ${credit(steered)}%, held out ${credit(held)}%. The held-out anchors are never steered: they show whether steering helps beyond the yardsticks it aims at. "Pressure days" is how hard history had to be pushed: a high figure marks a rule that is really off.`,
+    '',
+    '| Kind | What | Window | In window | First seen in each game | Pressure days |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...rows,
+    '',
+    '## Free-play health',
+    '',
+    '| Seed | First great-power war | Most wars at once | Biggest country (share of states) | Great powers alive |',
+    '| --- | --- | --- | --- | --- |',
+    ...games.map((g) => `| ${g.seed} | ${dateText(g.health.firstMajorWar)} | ${g.health.peakWars} | ${g.health.topCountry} ${Math.round(g.health.topShare / 10)}% | ${g.health.majorsAlive} |`),
+    '',
+  ];
+}
 
 export function leagueReport(book: LeagueBook, games: LeagueGame[], years: number, names: Record<string, string>): { text: string; score: number } {
   const lastDay = dayFromText(`${1936 + years}-01-01`);
@@ -233,7 +299,7 @@ export function leagueReport(book: LeagueBook, games: LeagueGame[], years: numbe
   const text = [
     '# Test league',
     '',
-    `${games.length} computer-only game(s) from 1936 to ${1936 + years}, seeds ${games.map((g) => g.seed).join(', ')}. Every country played by the computer with its strategy file (data/ai/).`,
+    `${games.length} computer-only game(s) from 1936 to ${1936 + years} (computer play: ${games[0]?.mode ?? 'historical'}), seeds ${games.map((g) => g.seed).join(', ')}. Every country played by the computer with its strategy file (data/ai/).`,
     '',
     `**History score: ${score}%** of the yardsticks met (${judged.length} judged per game). A believable computer scores well above half; 100% would mean it only ever replays history.`,
     '',
@@ -243,6 +309,7 @@ export function leagueReport(book: LeagueBook, games: LeagueGame[], years: numbe
     '| --- | --- | --- | --- |',
     ...rows,
     '',
+    ...anchorRows(games, years),
     '## The great powers (average over the games)',
     '',
     '| Country | Survived | States | Factories | Formations at the end | Posture at the end |',
@@ -271,6 +338,9 @@ export async function main(args: string[]): Promise<number> {
     return n;
   };
   const games = value('games', 3), years = value('years', 6), seed = value('seed', 1);
+  if (args.includes('--no-anchors')) delete RULES.anchors;
+  const modeAt = args.indexOf('--mode');
+  const mode: 'historical' | 'free' = modeAt >= 0 && args[modeAt + 1] === 'free' ? 'free' : 'historical';
   const outAt = args.indexOf('--out');
   const out = outAt >= 0 ? args[outAt + 1]! : 'reports';
   const book = read('data/ai/league.json') as LeagueBook;
@@ -283,14 +353,18 @@ export async function main(args: string[]): Promise<number> {
   let results: LeagueGame[] = [];
   if (jobs > 1) {
     console.log(`Playing ${games} games, ${jobs} at a time...`);
-    const played = await runJobs<{ league: LeagueGame }>(Array.from({ length: games }, (_, g) => ({ kind: 'game', label: `seed ${seed + g}`, params: { seed: seed + g, years } })), jobs);
+    const played = await runJobs<{ league: LeagueGame }>(Array.from({ length: games }, (_, g) => ({ kind: 'game', label: `seed ${seed + g}`, params: { seed: seed + g, years, mode, noAnchors: args.includes('--no-anchors') } })), jobs);
     results = played.map((p) => p.league);
   } else {
-    for (let g = 0; g < games; g++) results.push(playLeagueGame(book, scenario, land, seed + g, years));
+    for (let g = 0; g < games; g++) {
+      const session = new GameSession(newGameState(scenario, seed + g), RULES, land);
+      if (mode === 'free') session.state.options = { computer: 'free' };
+      results.push(playLeagueGame(book, scenario, land, seed + g, years, undefined, session));
+    }
   }
   const { text, score } = leagueReport(book, results, years, names);
   mkdirSync(resolve(ROOT, out), { recursive: true });
-  const path = join(out, `league-seed${seed}-${games}x${years}y.md`);
+  const path = join(out, `league-seed${seed}-${games}x${years}y${mode === 'free' ? '-free' : ''}${args.includes('--no-anchors') ? '-plain' : ''}.md`);
   writeFileSync(resolve(ROOT, path), text);
   console.log(`\nHistory score ${score}%. Report: ${path}`);
   return results.some((r) => r.alarms.length > 0) ? 1 : 0;
