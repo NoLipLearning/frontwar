@@ -28,6 +28,8 @@ import {
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
 import { earnedOpinion } from './relations';
+import { bestFreeWar, freeWarScores } from './freeplay';
+import type { LandData } from './land';
 import { treatyBreakWait, underTreaty, wouldSignTreaty } from './treaties';
 
 /**
@@ -89,7 +91,10 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
   return (isThreatened(state, country) || atWarAtAll(state, country)) && a >= ai.threatenedAcceptAffinityMilli;
 }
 
+const isFree = (state: GameState) => state.options?.computer === 'free';
+
 function isolated(state: GameState, ai: DiplomacyAiRules, country: CountryId): boolean {
+  if (isFree(state)) return false;
   const until = ai.commitmentsNotBefore[country];
   return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < dayFromText(until);
 }
@@ -129,7 +134,7 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   if (isolated(state, ai, country)) return false;
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   const wait = call.notBefore[country];
-  if (wait !== undefined && day < dayFromText(wait)) return false;
+  if (!isFree(state) && wait !== undefined && day < dayFromText(wait)) return false;
   const foe = leaderOf(conflict, otherSide(offer.side));
   // Already fighting that enemy: of course.
   if (isAtWar(state, country, foe)) return true;
@@ -183,7 +188,7 @@ export function savingForConscription(state: GameState, rules: PoliticsRules, co
 }
 
 /** The computer's monthly look at its government and the world. */
-export function planPoliticsOrders(state: GameState, rules: PoliticsRules, country: CountryId, workshopsNow?: () => Record<CountryId, number>): Command[] {
+export function planPoliticsOrders(state: GameState, rules: PoliticsRules, country: CountryId, workshopsNow?: () => Record<CountryId, number>, land?: LandData): Command[] {
   const ai = rules.ai;
   const p = state.politics[country];
   const c = state.countries[country];
@@ -290,7 +295,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       const cmd: PoliticsCommand = { type: 'diplomacy.askToJoin', country, faction: f.id };
       if (valid(state, rules, cmd)) { out.push(cmd); asked = true; break; }
     }
-    const notBefore = ai.factionNotBefore[country];
+    const notBefore = isFree(state) ? undefined : ai.factionNotBefore[country];
     const leaderOfMine = (ai.leanings[country] ?? []).some((l) => factionOf(state, l)?.leader === l);
     if (!asked && !leaderOfMine && !isolated(state, ai, country) && (works()[country] ?? 0) >= ai.factionMinWorkshops && alarm >= ai.factionMinAlarmMilli && (!notBefore || day >= dayFromText(notBefore))) {
       const name = (ai.factionNames[country] ?? ai.factionNames.default ?? 'Alliance of {leader}').replace('{leader}', c.name);
@@ -329,6 +334,33 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   // 5. Ambitions: prepare a war goal, then use it when strong enough.
   let sizes: Record<CountryId, number> | undefined;
   const armyOf = (id: CountryId) => (sizes ??= armySizes(state))[id] ?? 0;
+  if (isFree(state)) {
+    // Free play: no dates. Weigh every neighbour (src/sim/freeplay.ts) and prepare a war on the best.
+    if (!land || !ai.free) return out;
+    const ownWars = state.conflicts.filter((x) => x.attackers.includes(country) || x.defenders.includes(country)).length;
+    const sidesOf = (target: CountryId) => {
+      const sides = warSides(state, country, target, rules);
+      const core = new Set([target, ...(factionOf(state, target)?.members ?? [])]);
+      return { ours: sides.attackers, theirs: sides.defenders.filter((x) => core.has(x) || overlordOf(state, x) === target) };
+    };
+    const scores = freeWarScores(state, ai, country, land, armyOf, sidesOf, ownWars);
+    const ready = scores.filter((s) => hasWarGoal(state, country, s.target))[0];
+    const best = ready ?? bestFreeWar(scores, ai);
+    if (!best) return out;
+    const target = best.target;
+    if (hasWarGoal(state, country, target)) {
+      if (underTreaty(state, country, target) && rules.treaty) {
+        if (treatyBreakWait(state, rules.treaty, country, target) > 0) return out;
+        out.push({ type: 'treaty.break', country, target });
+      } else if (canDeclareWar(state, rules, country, target).ok) {
+        out.push({ type: 'diplomacy.declareWar', country, target });
+      }
+      return out;
+    }
+    const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
+    if (!isJustifying(state, country, target) && mandate >= rules.justify.costMilli && valid(state, rules, cmd)) out.push(cmd);
+    return out;
+  }
   for (const amb of ai.ambitions) {
     if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
     if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
@@ -377,7 +409,7 @@ export function planTreatyAnswers(state: GameState, rules: PoliticsRules, countr
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   // It will not tie its hands towards a country it means to attack, now or later.
   const wants = (target: CountryId) =>
-    hasWarGoal(state, country, target) || isJustifying(state, country, target) || (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore));
+    hasWarGoal(state, country, target) || isJustifying(state, country, target) || (!isFree(state) && (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore)));
   // A treaty its own strategy seeks is signed whatever the odds, unless it means to attack.
   return offers.map((o) => ({ type: 'treaty.answer', country, from: o.from, accept: (seeks(o.from) && !wants(o.from)) || wouldSignTreaty(state, country, o.from, armies, wants) }) as Command);
 }

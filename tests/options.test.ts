@@ -44,20 +44,20 @@ describe('game rules chosen at set-up', () => {
   it('a standard game carries no options and ends in 2100', () => {
     const state = start();
     expect(state.options).toBeUndefined();
-    expect(optionsOf(state)).toEqual({ ironman: false, agendas: 'historical', endYear: 2100 });
+    expect(optionsOf(state)).toEqual({ ironman: false, agendas: 'historical', computer: 'historical', endYear: 2100 });
   });
 
   it('are set before the first hour, travel with the save and change the fingerprint', () => {
     const session = new GameSession(start(), rules, land);
     const plain = fingerprint(session.state);
     expect(session.issue({ type: 'game.setOptions', country: 'DEU', ironman: true, agendas: 'free', endYear: 1950 }).ok).toBe(true);
-    expect(optionsOf(session.state)).toEqual({ ironman: true, agendas: 'free', endYear: 1950 });
+    expect(optionsOf(session.state)).toEqual({ ironman: true, agendas: 'free', computer: 'historical', endYear: 1950 });
     expect(dateFromHour(session.state.endHour)).toMatchObject({ year: 1950, month: 1, day: 1 });
     expect(fingerprint(session.state)).not.toBe(plain);
-    expect(optionsOf(loadGame(saveGame(session.state)))).toEqual({ ironman: true, agendas: 'free', endYear: 1950 });
+    expect(optionsOf(loadGame(saveGame(session.state)))).toEqual({ ironman: true, agendas: 'free', computer: 'historical', endYear: 1950 });
     expect(checkInvariants(session.state, rules, land)).toEqual([]);
     // Setting everything back to the standard leaves no trace.
-    expect(session.issue({ type: 'game.setOptions', country: 'DEU', ironman: false, agendas: 'historical', endYear: 2100 }).ok).toBe(true);
+    expect(session.issue({ type: 'game.setOptions', country: 'DEU', ironman: false, agendas: 'historical', computer: 'historical', endYear: 2100 }).ok).toBe(true);
     expect(session.state.options).toBeUndefined();
     expect(fingerprint(session.state)).toBe(plain);
   });
@@ -73,7 +73,7 @@ describe('game rules chosen at set-up', () => {
   it('ironman refuses every cheat, in the rules themselves', () => {
     const session = new GameSession(start(), rules, land);
     expect(session.issue({ type: 'cheat.mandate', country: 'DEU', amount: 5 }).ok).toBe(true);
-    session.issue({ type: 'game.setOptions', country: 'DEU', ironman: true, agendas: 'historical', endYear: 2100 });
+    session.issue({ type: 'game.setOptions', country: 'DEU', ironman: true, agendas: 'historical', computer: 'historical', endYear: 2100 });
     const refused = session.issue({ type: 'cheat.mandate', country: 'DEU', amount: 5 });
     expect(refused.ok).toBe(false);
     expect(!refused.ok && refused.reason).toMatch(/ironman/);

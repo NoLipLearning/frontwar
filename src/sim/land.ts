@@ -9,6 +9,7 @@ import { admiralBonus, mineRaidMilli, type AdmiralRecord } from './missions';
 import { techBonus, withBonus } from './research';
 import type { PeaceRules } from './peace';
 import { modifierOf } from './agenda';
+import { campaignAttack } from './strategy';
 import { armyBonusMilli, armyOfUnits, experienceBonusMilli, generalLearns, generalLearnsLogistics, logisticsCuts, type ArmyState, type FoughtKind, type Commander, type OperationRules } from './operations';
 import { weatherAt, type RiverSize, type TerrainRules, type UnitType, type Weather } from './terrain';
 import { dateFromHour } from './calendar';
@@ -1382,6 +1383,7 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
       const rule = formationRule(state, land, u.formation);
       return withBonus(rule?.[value] ?? 0, techBonus(state, u.owner, `land.${rule?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
     };
+    const foeOwners = new Set(defenders.map((u) => u.owner));
     const attack = fillSide(state, land, supply, attackers, attackWidth, (u) => {
       const level = land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
@@ -1389,7 +1391,7 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
         base: researched(u, 'attack'),
         terrainMilli: ground.attackMilli + (own(u)?.[terrain]?.attackMilli ?? 0) + weatherAttack,
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
-        conditionMilli: modifierOf(state, u.owner, 'attackMilli'),
+        conditionMilli: modifierOf(state, u.owner, 'attackMilli') + campaignAttack(state, u.owner, foeOwners),
         nightMilli: nightAttack(u),
       };
     }, planOf(true, terrain), dry);

@@ -14,6 +14,7 @@ import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import { AGENDAS } from './agendaBook';
 import { activeMods, applyMods, type BookId, type Mod } from './mods';
 import { STRATEGIES } from './strategyBook';
+import anchorsJson from '../../data/ai/anchors.json';
 import {
   buildLandData,
   createInitialState,
@@ -37,6 +38,7 @@ import {
   type TerrainRules,
   type WorldMap,
 } from '../sim';
+import type { AnchorBook } from '../sim/anchors';
 
 /**
  * The whole game put together: every rule book, and how a new game starts from the 1936
@@ -74,7 +76,7 @@ export const MOD_TEXT: Record<string, string> = MODDED.text;
 export const RESEARCH_RULES = book<ResearchRules>('research');
 export const POLITICS_RULES = { ...book<object>('politics'), ai: book<unknown>('diplomacy-ai') } as unknown as PoliticsRules;
 /** Economy rules, with research, politics, people and the Agendas attached so the simulation can find them. */
-export const RULES: EconomyRules = { ...book<EconomyRules>('economy'), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: book<EconomyRules['agendas']>('agendas'), strategy: book<EconomyRules['strategy']>('strategy'), population: book<PopulationRules>('population'), difficulty: book<DifficultyRules>('difficulty') };
+export const RULES: EconomyRules = { ...book<EconomyRules>('economy'), research: RESEARCH_RULES, politics: POLITICS_RULES, agendas: book<EconomyRules['agendas']>('agendas'), strategy: book<EconomyRules['strategy']>('strategy'), anchors: anchorsJson as unknown as AnchorBook, population: book<PopulationRules>('population'), difficulty: book<DifficultyRules>('difficulty') };
 export const LAND_RULES = book<LandRules>('land');
 export const NAVY_RULES = book<NavyRules>('navy');
 export const AIR_RULES = book<AirRules>('air');

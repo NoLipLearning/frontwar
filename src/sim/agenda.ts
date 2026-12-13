@@ -618,7 +618,7 @@ export function planAgendaPick(state: GameState, book: AgendaBook | undefined, c
   const ahead = new Set([...agenda.done, agenda.current]);
   let best = '';
   let bestWeight = 0;
-  const free = state.options?.agendas === 'free' ? book.rules.free : undefined;
+  const free = state.options?.agendas === 'free' || state.options?.computer === 'free' ? book.rules.free : undefined;
   for (const goal of tree.goals) {
     const weight = free && goal.ai > 0 ? Math.floor((Math.max(goal.ai, free.floor) * (MILLI + aiLuck(state, country, `goal:${goal.id}`, free.luckMilli + 1))) / MILLI) : goal.ai;
     if (weight <= bestWeight || ahead.has(goal.id)) continue;

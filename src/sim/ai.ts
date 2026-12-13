@@ -1,4 +1,4 @@
-import { aiLuck, arsenalSites, coolingDown, mixOrders, offensiveOf, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
+import { aiLuck, arsenalSites, coolingDown, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
@@ -1789,7 +1789,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const inArmy = ownArmyOf(state, country);
   const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
   const guards = new Set(portGuards(state, land, country, inArmy, round).values());
-  const style = offensiveOf(strategy);
+  const style = steeredOffensive(strategy);
   // Armies of a handy size, so that formations can be shared between theatres finely enough:
   // one too big gives back its last formations to form a new army (while there is room for one).
   const size = Math.max(1, Math.min(ops.maxUnitsPerArmy, style.armyUnits));
@@ -2223,10 +2223,11 @@ const HOLD_DEPTH = 4;
 function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false): void {
   const held = round.held;
   const ops = land.rules.operations!;
-  const style = offensiveOf(strategy);
   const country = army.owner;
   // The arrow points at the enemy with the longest border here; odds count every enemy of the theatre.
   const enemy = enemies[0]!;
+  // Behind history's schedule against this enemy, the army is bolder (src/sim/anchors.ts).
+  const style = steeredOffensive(strategy, enemy);
   const foes = new Set(enemies);
   const waiting = (p: ProvinceId) => coolingDown(state, country, land.state[p] ?? '');
   if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target))) {
@@ -2291,6 +2292,9 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (into !== undefined) attack += estimatePower(state, land, [u], into, true, armies);
   }
   if (attack === 0) return;
+  // The Timeline layer's last resort counts in the army's own reckoning of its strength.
+  const support = campaignAttack(state, country, foes);
+  if (support > 0) attack = Math.trunc((attack * (MILLI + support)) / MILLI);
   let odds = style.oddsMilli;
   if (land.air && round.wings) {
     // Our share of the sky over the target's state, against everyone we fight.

@@ -1,5 +1,6 @@
 import { tally } from './ledger';
 import type { StrategyBook } from './strategy';
+import type { AnchorBook } from './anchors';
 import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
 import { atWarAtAll, civilianNeedsFor, conscriptionOutputMilli, constructionBonusFor, stabilityEffect, type PoliticsRules } from './politics';
@@ -104,6 +105,8 @@ export interface EconomyRules {
   agendas?: AgendaBook;
   /** The computer's strategy files (data/ai/). Without them the computer plays its old, plain way. */
   strategy?: StrategyBook;
+  /** The Timeline layer: dated historical anchors that steer the computer in Historical play (data/ai/anchors.json). Without it the computer is not steered. */
+  anchors?: AnchorBook;
   /** Trade, shortages, shipyards and fuel (src/sim/trade.ts). Without them none of these apply. */
   trade?: TradeRules;
   /** Difficulty levels (data/rules/difficulty.json). Without them there is one difficulty. */

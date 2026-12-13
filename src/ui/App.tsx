@@ -908,9 +908,9 @@ export function App() {
               setLocalPlayer(country);
               game.setWatching(watch);
               // The rules first: an ironman game refuses nothing here, since none of these is a cheat.
-              const standard = !setup.ironman && setup.agendas === 'historical' && setup.endYear === optionsOf(game.state).endYear;
+              const standard = !setup.ironman && setup.agendas === 'historical' && setup.play === 'historical' && setup.endYear === optionsOf(game.state).endYear;
               // Free Agendas get fresh luck for the computer, so no two such games go the same way.
-              if (!standard) game.issue({ type: 'game.setOptions', country, ironman: setup.ironman, agendas: setup.agendas, endYear: setup.endYear, ...(setup.agendas === 'free' ? { luck: Date.now() % 1_000_000_000 } : {}) });
+              if (!standard) game.issue({ type: 'game.setOptions', country, ironman: setup.ironman, agendas: setup.agendas, computer: setup.play, endYear: setup.endYear, ...(setup.agendas === 'free' || setup.play === 'free' ? { luck: Date.now() % 1_000_000_000 } : {}) });
               const { difficulty, computer } = setup;
               if (difficulty !== 'normal' && !watch) game.issue({ type: 'game.setDifficulty', country, level: difficulty });
               // The computer's strength goes to every great power it plays.
