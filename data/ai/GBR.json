@@ -2,9 +2,9 @@
  "note": "United Kingdom: rearmament late and in the air first (fighters and bombers), a large navy and merchant fleet, a small mechanised army.",
  "production": {
   "peace": {
-   "infantry_kit": 35,
+   "infantry_kit": 30,
    "artillery": 12,
-   "support_kit": 8,
+   "support_kit": 13,
    "motor_transport": 8,
    "light_tank": 3,
    "medium_tank": 4,
@@ -12,9 +12,9 @@
    "bomber": 12
   },
   "war": {
-   "infantry_kit": 36,
+   "infantry_kit": 31,
    "artillery": 12,
-   "support_kit": 8,
+   "support_kit": 13,
    "motor_transport": 8,
    "light_tank": 3,
    "medium_tank": 5,
