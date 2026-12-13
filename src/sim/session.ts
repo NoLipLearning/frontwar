@@ -3,7 +3,7 @@ import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, p
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
 import { planOccupationOrders, planVolunteerOrders } from './resistance';
-import { planOfferAnswers, planPoliticsOrders, planTreatyAnswers } from './politics-ai';
+import { planOfferAnswers, planPoliticsOrders, savingForConscription, planTreatyAnswers } from './politics-ai';
 import { arsenalTotals, workshopTotals } from './economy';
 import { formationRule } from './formations';
 import { HOURS_PER_DAY, dateFromHour } from './calendar';
@@ -286,7 +286,7 @@ export class GameSession {
             if (this.rules.politics?.treaty) {
               for (const command of treatyOfferOrders(this.state, strategy, country, strength)) if (validateCommand(this.state, command, this.rules, this.land).ok) put(command);
             }
-            if (this.land) for (const command of decisionOrders(this.state, this.land, strategy, country, this.rules.politics?.ai?.mandateReserveMilli ?? 0)) put(command);
+            if (this.land) for (const command of decisionOrders(this.state, this.land, strategy, country, (this.rules.politics?.ai?.mandateReserveMilli ?? 0) + (this.rules.politics && savingForConscription(this.state, this.rules.politics, country, strategy.habits?.levySavingMilli) ? this.rules.politics.lawChangeCostMilli : 0))) put(command);
             end('computer: treaties and decisions');
           }
           // A country at peace only calls its fleets home and rests its aircraft; one at war is handled in the daily round below.

@@ -59,6 +59,9 @@
    "from": "1936-01-01"
   }
  ],
+ "habits": {
+  "levySavingMilli": 100
+ },
  "decisionsPerMonth": 2,
  "offensive": {
   "holdMilli": 350
