@@ -1,6 +1,19 @@
 import { fill, localise } from './language';
 /** English text for the war room, the high command, wartime diplomacy, alerts, achievements and settings. */
 export const warText: Record<string, string> = {
+  'alarmLog.title': 'Alarm history',
+  'alarmLog.open': 'Open the Alarm history: how Alarm has moved, and why',
+  'alarmLog.now': 'Alarm now: {n}%',
+  'alarmLog.nowWhy': 'Alarm is how close the world feels to a general war. It rises when war goals are prepared, when wars are declared and while wars go on, and when treaties are broken. It falls slowly every day in peace: 0.1 points every 14 days. Democracies need high Alarm to prepare wars, found factions or raise wartime laws.',
+  'alarmLog.chart': 'Alarm since the game began, from 0% to 100%',
+  'alarmLog.chartWhy': 'Each point is Alarm on one day. Long games are thinned: older stretches show fewer points.',
+  'alarmLog.recent': 'Recent changes',
+  'alarmLog.recentWhy': 'Days in the last 120 when Alarm moved by half a point or more, newest first, with the world news of that day.',
+  'alarmLog.none': 'Alarm has not moved by half a point or more in the last 120 days.',
+  'alarmLog.noNews': 'No news is recorded for this day.',
+  'alarmLog.rose': 'Alarm rose {n} points to {to}%',
+  'alarmLog.fell': 'Alarm fell {n} points to {to}%',
+  'alarmLog.close': 'Close',
   'war.open': 'War room',
   'war.openWhy': 'Alerts, the high command, shipping, occupied land, volunteers, military access, the battle log and achievements (key {key})',
   'war.title': 'War room',

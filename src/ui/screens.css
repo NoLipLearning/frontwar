@@ -598,3 +598,52 @@ html .trade-table .row-buy button { padding: 0 3px !important; min-width: 0 !imp
 /* A file picker that looks like a button. */
 label.button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 11px; cursor: pointer; }
 label.button:hover { border-color: var(--accent); background: var(--raised-hover); }
+
+/* Research: years running down the side, one line of development per column */
+.research .research-tree.vertical { gap: 8px 10px; align-items: start; }
+.research .research-tree.vertical .tree-year { position: sticky; left: 0; top: auto; z-index: 3; align-self: stretch; display: flex; align-items: center; justify-content: center; padding: 0 4px; border-bottom: 0; border-right: 2px solid var(--line); }
+.research .research-tree.vertical .tree-year.past { border-right-color: var(--accent); }
+.research .research-tree.vertical .tree-line-name { position: sticky; top: 0; left: auto; align-self: end; justify-content: center; text-align: center; padding: 6px 4px; border-bottom: 2px solid var(--line); z-index: 2; }
+.research .research-tree.vertical .tree-corner { z-index: 4; }
+.research .research-tree.vertical .tree-link { justify-self: center; align-self: stretch; width: 3px; height: auto; margin: 2.2rem 0; }
+.research .research-tree.vertical .tree-cell { display: flex; flex-direction: column; }
+
+/* Research: the doctrine page, one framed panel per doctrine group with its paths side by side */
+.doctrine-page { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; padding-right: 4px; }
+.doctrine-group { border: 1px solid rgba(200,170,110,.5); background: rgba(10,13,17,.4); }
+.doctrine-group > header { display: flex; align-items: center; gap: 12px; padding: 5px 10px; background: linear-gradient(#4a4330, #34301f); }
+.doctrine-group > header strong { font-family: var(--font-display); letter-spacing: .05em; color: #f0dc9c; text-transform: uppercase; }
+.doctrine-group > header small { margin-left: auto; }
+.doctrine-group > header .art-icon { width: 18px; height: 18px; vertical-align: middle; }
+.doctrine-paths { display: grid; gap: 8px; padding: 8px; }
+.doctrine-path { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 6px; border: 1px solid rgba(200,170,110,.25); background: rgba(0,0,0,.25); }
+.doctrine-path.chosen { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.doctrine-path.closed { opacity: .55; }
+.doctrine-path-name { text-align: center; font-weight: 700; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); padding-bottom: 6px; }
+.doctrine-step { display: flex; flex-direction: column; align-items: stretch; }
+.doctrine-link { align-self: center; width: 3px; height: 12px; background: var(--line); }
+.research.panel .doctrine-page button.tech { width: 100%; }
+.research .research-tree.doctrine-page { display: flex; flex-direction: column; gap: 10px; border: 0; background: none; padding: 0 4px 8px 0; }
+
+/* Alarm history window (opened from the Alarm dial). */
+.alarm.clickable { cursor: pointer; }
+.alarm.clickable:hover .alarm-label, .alarm.clickable:focus-visible .alarm-label { color: var(--accent); }
+.alarm-history { width: min(520px, 94vw); max-height: 84vh; overflow-y: auto; padding: 14px 18px 16px; scrollbar-width: thin; }
+.alarm-history-head { display: flex; align-items: baseline; gap: 12px; }
+.alarm-history-head h2 { margin: 0; flex: 1; }
+.alarm-now { font-weight: 600; color: var(--accent); cursor: help; border-bottom: 1px dotted var(--muted); }
+.alarm-chart { width: 100%; height: auto; margin: 8px 0 4px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.alarm-chart text { fill: var(--muted); font-size: 9px; }
+.alarm-chart .grid { stroke: var(--line-soft); stroke-width: 1; }
+.alarm-chart .line { stroke: var(--bad); stroke-width: 1.6; stroke-linejoin: round; }
+.alarm-chart .area { fill: rgba(224, 138, 122, 0.14); }
+.alarm-chart .dot { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
+.alarm-history h3 { margin: 10px 0 4px; cursor: help; }
+.alarm-changes { list-style: none; margin: 0 0 12px; padding: 0; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
+.alarm-changes li { display: flex; flex-direction: column; gap: 1px; padding: 5px 2px; border-top: 1px solid var(--line-soft); }
+.alarm-change-head { display: flex; justify-content: space-between; gap: 10px; }
+.alarm-date { color: var(--muted); }
+.alarm-changes .rise { color: var(--bad); }
+.alarm-changes .fall { color: var(--good); }
+.alarm-changes small { line-height: 1.3; }
+.research .research-tree.doctrine-page { align-items: stretch; } .doctrine-group { width: 100%; box-sizing: border-box; flex: none; }
