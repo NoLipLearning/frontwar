@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import type { ReactNode } from 'react';
-import { MILLI, equipmentLedger, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { ArtIcon, EquipmentPicture } from './Art';
@@ -9,6 +9,7 @@ import { PeacePanel } from './PeacePanel';
 import { DiplomacyPanel } from './DiplomacyPanel';
 import { PoliticsPanel } from './PoliticsPanel';
 import { ProductionScreen } from './ProductionScreen';
+import { EquipmentScreen } from './EquipmentScreen';
 import { opinionWhy } from './tradeOpinion';
 import { ConstructionScreen } from './ConstructionScreen';
 import { TradeScreen } from './TradeScreen';
@@ -73,27 +74,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
       {tab === 'politics' && <PoliticsPanel state={state} player={player} issue={issue} />}
       {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} colourOf={colourOf} land={land} stateName={stateName} />}
       {tab === 'armies' && armies}
-      {tab === 'equipment' && (
-        <>
-          <table className="resources" data-testid="equipment">
-            <thead>
-              <tr><th>{t('equipment.kind')}</th><th className="num">{t('equipment.stock')}</th><th className="num">{t('equipment.made')}</th><th className="num">{t('equipment.inUse')}</th><th className="num">{t('equipment.missing')}</th></tr>
-            </thead>
-            <tbody>
-              {equipmentLedger(state, RULES, land, player).map((e) => (
-                <tr key={e.equipment} data-testid={`equipment-${e.equipment}`} title={t('equipment.why', { arsenals: e.arsenals, shortfall: e.shortfall.toLocaleString(locale()) })}>
-                  <td><EquipmentPicture id={e.equipment} small />{equipmentName(e.equipment)}</td>
-                  <td className="num">{e.stock.toLocaleString(locale())}</td>
-                  <td className="num">{(e.madeDailyMilli / MILLI).toFixed(2)}</td>
-                  <td className="num">{e.inUse.toLocaleString(locale())}</td>
-                  <td className={`num ${e.shortfall > 0 ? 'bad' : e.missing > 0 ? '' : 'good'}`}>{e.missing.toLocaleString(locale())}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="hint">{t('equipment.note')}</p>
-        </>
-      )}
+      {tab === 'equipment' && <EquipmentScreen state={state} land={land} player={player} />}
       {tab === 'army' && <FormationsPanel state={state} player={player} issue={issue} land={land} selectedProvince={selectedProvince} placeName={placeName} />}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
