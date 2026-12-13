@@ -478,7 +478,8 @@
    "y": 0,
    "days": 70,
    "exclusive": [
-    "sun_path_trotsky"
+    "sun_path_trotsky",
+    "sun_path_centre"
    ],
    "effects": [
     {
@@ -505,7 +506,8 @@
    "y": 2,
    "days": 70,
    "exclusive": [
-    "sun_path_tukhachevsky"
+    "sun_path_tukhachevsky",
+    "sun_path_centre"
    ],
    "effects": [
     {
@@ -525,6 +527,570 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "sun_machine_tools",
+   "x": 0,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "sun_magnitka"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 600,
+     "states": [
+      "SUN-095"
+     ]
+    }
+   ],
+   "ai": 28
+  },
+  {
+   "id": "sun_donbas_coal",
+   "x": 0,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "sun_machine_tools"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "coal",
+     "amount": 2500,
+     "states": [
+      "SUN-096"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 1,
+     "states": [
+      "SUN-096"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "sun_kuzbass",
+   "x": 2,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "sun_double_track"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "coal",
+     "amount": 2000,
+     "states": [
+      "SUN-073"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1,
+     "states": [
+      "SUN-073"
+     ]
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "sun_fourth_plan",
+   "x": 2,
+   "y": 4,
+   "days": 105,
+   "requires": [
+    [
+     "sun_third_plan"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "sun_fourth_plan",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 2
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "sun_academy",
+   "x": 3,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "researchSlot",
+     "count": 1
+    },
+    {
+     "type": "researchBonus",
+     "branch": "electronics",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "sun_polytechnic",
+   "x": 3,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "sun_academy"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
+    },
+    {
+     "type": "researchBonus",
+     "branch": "land",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "sun_atomic_project",
+   "x": 3,
+   "y": 2,
+   "days": 105,
+   "requires": [
+    [
+     "sun_polytechnic"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    }
+   ],
+   "effects": [
+    {
+     "type": "researchBonus",
+     "branch": "electronics",
+     "milli": 500,
+     "uses": 2
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "sun_air_industry",
+   "x": 6,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1,
+     "states": [
+      "SUN-062"
+     ]
+    },
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 100
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "sun_long_range_air",
+   "x": 6,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "sun_air_modernisation"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "bomber",
+     "amount": 150
+    },
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "sun_red_fleet",
+   "x": 9,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "sun_northern_sea_route"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 3,
+     "states": [
+      "SUN-030",
+      "SUN-080",
+      "SUN-092"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "sun_submarine_fleet",
+   "x": 9,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "sun_red_fleet"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "states": [
+      "SUN-027"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "sun_naval_bases",
+   "x": 9,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "sun_red_fleet"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 2,
+     "states": [
+      "SUN-030",
+      "SUN-080"
+     ],
+     "fallback": "none"
+    },
+    {
+     "type": "build",
+     "building": "radar",
+     "count": 1,
+     "states": [
+      "SUN-030"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 14
+  },
+  {
+   "id": "sun_far_east_forts",
+   "x": 8,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "sun_fortified_districts"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 2,
+     "states": [
+      "SUN-080",
+      "SUN-079"
+     ],
+     "fallback": "none"
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "sun_mobilisation_plan",
+   "x": 8,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "sun_reserve_armies"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 4000
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "sun_comintern",
+   "x": 11,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 75
+    },
+    {
+     "type": "alarm",
+     "milli": 20
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "sun_collective_security",
+   "x": 12,
+   "y": 0,
+   "days": 35,
+   "effects": [
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "alarm",
+     "milli": -20
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "sun_aid_to_the_east",
+   "x": 11,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "sun_comintern"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1937
+    }
+   ],
+   "effects": [
+    {
+     "type": "give",
+     "to": "CHN",
+     "amount": 100,
+     "equipment": "artillery"
+    },
+    {
+     "type": "give",
+     "to": "CHN",
+     "amount": 40,
+     "equipment": "fighter"
+    },
+    {
+     "type": "alarm",
+     "milli": 10
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "sun_claim_poland",
+   "x": 11,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "sun_comintern"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "POL"
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "sun_claim_finland",
+   "x": 12,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "sun_comintern"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "FIN"
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "sun_claim_bessarabia",
+   "x": 13,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "sun_comintern"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "ROU"
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "sun_path_centre",
+   "x": 10,
+   "y": 1,
+   "days": 28,
+   "exclusive": [
+    "sun_path_tukhachevsky",
+    "sun_path_trotsky"
+   ],
+   "effects": [
+    {
+     "type": "stability",
+     "milli": 50
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "condition",
+     "condition": "sun_centre",
+     "days": 0
+    }
+   ],
+   "ai": 44
   }
  ]
 }
