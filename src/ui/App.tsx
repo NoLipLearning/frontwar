@@ -1,3 +1,4 @@
+import { brief3Url } from './brief3';
 import type { MusicMood } from './audio/playlist';
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
@@ -882,6 +883,11 @@ export function App() {
 
       {game.state.outcome && game.state.outcome.hour !== outcomeSeen && (
         <div className="outcome panel" data-testid="outcome">
+          {(() => {
+            const o = game.state.outcome!;
+            const url = brief3Url(o.kind === 'domination' ? (o.country === player ? 'end-victory' : 'end-defeat') : 'end-the-long-game-ends-in-2100');
+            return url ? <img className="outcome-picture" src={url} alt="" /> : null;
+          })()}
           <h1>
             {game.state.outcome.kind === 'domination'
               ? t('outcome.domination', { name: game.state.countries[game.state.outcome.country]?.name ?? '' })

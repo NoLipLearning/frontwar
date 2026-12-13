@@ -426,3 +426,4 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
 .equipment-picture.small { width: 48px; height: 30px; }
 .build button .equipment-picture { display: block; margin: 0 auto 4px; }
 .resources td:has(> .equipment-picture) { display: flex; align-items: center; }
+.outcome-picture { display: block; width: 100%; max-width: 480px; margin: 0 auto 10px; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); }

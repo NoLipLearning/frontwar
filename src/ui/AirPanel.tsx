@@ -1,3 +1,4 @@
+import { Brief3Icon } from './Brief3Icon';
 import { locale } from './lang/language';
 import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, rebaseHours, dateFromHour, formatDate, acesOf, planeTotals, sortedIds, wingSkill, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
 import { t, type TextKey } from './lang/en';
@@ -170,10 +171,10 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
             <div className="build">
               {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
                 <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={target === '' ? t('air.pickState') : inRange(wing) ? t(`air.missionWhy.${mission}` as TextKey) : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
-                  {t(`air.mission.${mission}` as TextKey)}
+                  <Brief3Icon id={`airmission-${mission.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`} />{t(`air.mission.${mission}` as TextKey)}
                 </button>
               ))}
-              <button disabled={wing.mission === 'rest'} onClick={() => fly(wing, 'rest')}>{t('air.rest')}</button>
+              <button disabled={wing.mission === 'rest'} onClick={() => fly(wing, 'rest')}><Brief3Icon id="airmission-rest" />{t('air.rest')}</button>
               {atomic && land && bombs > 0 && atomic.carriers.includes(wing.type) && (() => {
                 const why = target === '' ? t('air.pickState') : checkAtomicStrike(state, land, player, wing.id, target);
                 const chance = why === '' ? atomicInterceptMilli(state, land, player, wing, target) / 10 : 0;

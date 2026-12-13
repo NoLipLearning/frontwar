@@ -27,7 +27,8 @@ import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { POLITICS_RULES, RULES } from './useGame';
 import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
-import { conditionBadge, conditionBadgeUrl, goalBadge, goalBadgeUrl } from './badges';
+import { Brief3Icon } from './Brief3Icon';
+import { conditionPictureUrl, goalPictureUrl } from './badges';
 import { at } from './lang/agendas.en';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
@@ -139,7 +140,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
         </div>
         <div className="gov-side">
           <button className="gov-agenda" data-testid="gov-agenda" title={t('gov.agendaWhy')} onClick={() => go('agenda')}>
-            {goal ? <img className="gov-goal" src={goalBadgeUrl(goalBadge(goal))} alt="" aria-hidden="true" /> : <span className="gov-goal empty">?</span>}
+            {goal ? <img className="gov-goal" src={goalPictureUrl(goal)} alt="" aria-hidden="true" /> : <span className="gov-goal empty">?</span>}
             <span className="gov-agenda-text">
               <strong>{goal ? at(`goal.${goal.id}`) : t('gov.pickGoal')}</strong>
               {goal && <span className="bar" title={t('gov.goalDays', { done: agenda.daysDone, days: goal.days })}><span style={{ width: `${Math.min(100, (agenda.daysDone * 100) / Math.max(1, goal.days))}%` }} /></span>}
@@ -149,7 +150,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <div className="gov-conditions" data-testid="gov-conditions">
             {conditions.length === 0 && <small className="muted">{t('gov.noConditions')}</small>}
             {conditions.map((c) => (
-              <img key={c.id} className="condition-badge" src={conditionBadgeUrl(conditionBadge(c.id, c.modifiers))} alt={at(`condition.${c.id}`)} title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '\u2212', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')} />
+              <img key={c.id} className="condition-badge" src={conditionPictureUrl(c.id, c.modifiers)} alt={at(`condition.${c.id}`)} title={[at(`condition.${c.id}`), ...Object.entries(c.modifiers).map(([key, milli]) => at(`modifier.${key}`, { sign: milli! >= 0 ? '+' : '\u2212', n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }))].join('\n')} />
             ))}
           </div>
           <button className="gov-faction" data-testid="gov-faction" title={t('gov.factionWhy')} onClick={() => go('diplomacy')}>{faction ? faction.name : t('gov.foundFaction')}</button>
@@ -160,7 +161,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
         <div className="gov-ideo-box" title={say(`ideology.${p.ideology}.why`)}>
           <span className="gov-ideo-mark" style={{ background: `rgb(${IDEOLOGY_COLOURS[p.ideology]?.join(',')})` }} />
           <span>
-            <strong data-testid="ideology">{ideologyName(p.ideology)}</strong>
+            <strong data-testid="ideology"><Brief3Icon id={`ideology-${p.ideology}`} /> {ideologyName(p.ideology)}</strong>
             {p.party && <small className="leader-party">{p.party}</small>}
             <small className="muted">{election ? `${t('politics.nextElection')}: ${election.day}.${election.month}.${election.year}` : t('gov.noElections')}</small>
           </span>
@@ -208,7 +209,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           const law = p.laws[group] ?? '';
           return (
             <button key={group} className={`gov-slot round${open === `law:${group}` ? ' active' : ''}`} data-testid={`law-slot-${group}`} title={`${say(`lawGroup.${group}`)}: ${lawName(law)}\n${lawEffects(rules.laws[group].find((l) => l.id === law) ?? rules.laws[group][0]!)}`} onClick={() => setOpen(open === `law:${group}` ? '' : `law:${group}`)}>
-              <ArtIcon id={lawIcon[group] ?? 'mandate'} big />
+              <Brief3Icon id={`law-${group}-${law}`} big fallback={<ArtIcon id={lawIcon[group] ?? 'mandate'} big />} />
               <small>{lawName(law)}</small>
             </button>
           );
@@ -238,7 +239,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
         {Array.from({ length: Math.max(rules.maxAdvisors, p.advisors.length) }, (_, i) => p.advisors[i] ?? '').map((id, i) => id ? (
           <div key={id} className="gov-slot card" title={advisorEffects(rules.advisors.find((a) => a.id === id)!)}>
             <Portrait name={advisorName(id)} small role="politician" />
-            {advisorIcon[id] && <span className="gov-card-icon"><ArtIcon id={advisorIcon[id]!} /></span>}
+            {advisorIcon[id] && <span className="gov-card-icon"><Brief3Icon id={`advisor-${id}`} fallback={<ArtIcon id={advisorIcon[id]!} />} /></span>}
             <small>{advisorName(id)}</small>
             <button className="link" onClick={() => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id })}>{t('politics.dismiss')}</button>
           </div>
@@ -256,7 +257,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
             return (
               <button key={a.id} className="gov-option with-face" disabled={!result.ok} title={[advisorEffects(a), result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={`hire-${a.id}`}
                 onClick={() => { issue({ type: 'politics.hireAdvisor', country: player, advisor: a.id }); setOpen(''); }}>
-                <Portrait name={advisorName(a.id)} small role="politician" />
+                <Portrait name={advisorName(a.id)} small role="politician" /><Brief3Icon id={`advisor-${a.id}`} />
                 <span><strong>{advisorName(a.id)}</strong><small className="muted">{advisorEffects(a)}</small></span>
                 <span className="gov-cost"><ArtIcon id="mandate" /> {num(a.costMilli)}</span>
               </button>
