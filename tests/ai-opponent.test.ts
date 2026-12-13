@@ -298,6 +298,16 @@ describe('the computer keeps blockers out of its armies', () => {
   });
 });
 
+describe('the computer redraws a stale sector', () => {
+  it('gives an army facing one enemy a fresh front when its old sector no longer belongs to the border, keeping the plan', () => {
+    const { state, army } = offensiveReady();
+    army.sector = ['NLD-001'];
+    army.planningMilli = 200;
+    const commands = planOperations(state, land, 'DEU', undefined, strategy);
+    expect(commands.some((c) => c.type === 'army.front' && c.army === army.id)).toBe(true);
+  });
+});
+
 describe('the computer releases surplus blockers', () => {
   it('keeps only as many formations at a block as it asks for and frees the rest for the armies', () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });

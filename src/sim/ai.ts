@@ -2129,10 +2129,16 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[i]!, cuts[i + 1]!);
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
+      // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):
+      // redraw it so the army faces where the enemy is now. The same enemy keeps the plan built,
+      // so the army goes on with its offensive.
+      const fresh = [...sector].sort();
+      const stale = army.sector.length > 0 && (army.sector.length !== fresh.length || army.sector.some((id, k) => id !== fresh[k]));
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         return;
       }
+      if (stale) commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
