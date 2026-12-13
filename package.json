@@ -18,6 +18,7 @@
     "speed": "node tools/run-ts.mjs tools/observe.ts speed",
     "save-library": "node tools/run-ts.mjs tools/save-library.ts",
     "league": "node tools/run-ts.mjs tools/league.ts",
+    "quick": "node tools/run-ts.mjs tools/quick.ts",
     "battle": "node tools/run-ts.mjs tools/battle.ts",
     "metrics": "node tools/run-ts.mjs tools/metrics.ts",
     "balance": "node tools/run-ts.mjs tools/balance.ts"

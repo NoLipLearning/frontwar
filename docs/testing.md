@@ -18,6 +18,7 @@ find out why.
 | Who wins this battle, and why? | `npm run battle` | seconds |
 | Where does a country's strength come from, month by month? | `npm run metrics` | a few minutes |
 | Does the computer follow history? | `npm run league` | several minutes |
+| Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
@@ -109,3 +110,7 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 - A new yardstick from history: one entry in `data/ai/league.json`.
 - A new column in the metrics: `STOCK_COLUMNS` or `FLOW_COLUMNS` in `tools/lib/metrics.ts`.
 - Shared code for the tools is in `tools/lib/`; `tests/testtools.test.ts` checks the tools themselves.
+
+## The quick war test
+
+`npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
