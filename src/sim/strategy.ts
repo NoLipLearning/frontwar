@@ -105,6 +105,8 @@ export interface Habits {
    * Absent or 0: never.
    */
   levySavingMilli?: number;
+  /** True: armour and motorised formations gather in one army of the main effort, so it can lead a spearhead. */
+  armourSpearhead?: boolean;
   /** An army that brings this many times (thousandths) the odds it needs attacks without waiting for its plan; 0 never. */
   rushOddsMilli: number;
   /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */
