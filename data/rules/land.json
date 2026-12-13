@@ -735,10 +735,14 @@
     "mobileNote": "The computer raises armoured and then motorised formations ahead of infantry whenever its store holds every piece of equipment one needs (after what formations already in training are waiting for), up to two of each a month and within the same limits on the size of its army. A country whose strategy file builds tanks and lorries so gets the mobile formations they are for."
   },
   "manpower": {
-    "note": "Men a country can call up: recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
+    "note": "Men a country can call up (atWarGrowthByLawMilli: in a full war, not a border war, a harsher conscription law brings the unmobilised men forward faster than atWarGrowthYearlyMilli): recruitableShareMilli thousandths of its 1936 population, less the army already serving. The pool grows each year by growthYearlyMilli thousandths of the recruitable total as young men come of age. Politics (laws) will change the share later.",
     "recruitableShareMilli": 30,
     "growthYearlyMilli": 20,
-    "atWarGrowthYearlyMilli": 40
+    "atWarGrowthYearlyMilli": 40,
+    "atWarGrowthByLawMilli": {
+      "extended": 150,
+      "total_levy": 300
+    }
   },
   "combat": {
     "note": "Each hour both sides lose organisation: the base loss times the other side's strength over their own. Strength (men and equipment) goes with it: a formation loses strengthLossShareMilli (10%) of the organisation it loses, so the side that is losing the battle also takes the heavier casualties, about ten times the winner's at three to one. A formation at zero organisation breaks: an attacker halts, a defender retreats. Armour (with soft and hard attack, see attackTypesNote): a side's losses fall by its hardness times the share of it the enemy cannot pierce, times armourCutMilli, so tanks break through infantry that has no anti-tank weapons. Forts add fortDefencePerLevelMilli to the defence of the state owner's formations per level; anti-aircraft guns cut the air support the owner's enemies get over the state by antiAirPerLevelMilli per level.",

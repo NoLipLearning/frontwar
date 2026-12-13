@@ -197,7 +197,7 @@
     {
       "country": "DEU",
       "target": "NLD",
-      "notBefore": "1940-01-01",
+      "notBefore": "1939-11-15",
       "onlyIfAtWarWith": "FRA",
       "whileAtWar": true,
       "minRatioMilli": 0
@@ -205,7 +205,7 @@
     {
       "country": "DEU",
       "target": "BEL",
-      "notBefore": "1940-01-01",
+      "notBefore": "1939-11-15",
       "onlyIfAtWarWith": "FRA",
       "whileAtWar": true,
       "minRatioMilli": 0
@@ -213,7 +213,7 @@
     {
       "country": "DEU",
       "target": "LUX",
-      "notBefore": "1940-01-01",
+      "notBefore": "1939-11-15",
       "onlyIfAtWarWith": "FRA",
       "whileAtWar": true,
       "minRatioMilli": 0
