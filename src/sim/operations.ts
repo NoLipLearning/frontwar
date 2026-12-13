@@ -652,7 +652,7 @@ export function runOperations(state: GameState, land: LandData): void {
           if (load >= crowdAt(c.foe)) continue;
           const key = army.style === 'spearhead'
             ? [far(targetHops, c.foe), defendersAt(c.foe).length, c.foe]
-            : [defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];
+            : [state.states[land.state[c.foe] ?? '']?.forts ?? 0, defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];
           if (best === 0 || lexLess(key, bestKey)) { best = c.foe; bestKey = key; }
         }
         if (best === 0) continue;

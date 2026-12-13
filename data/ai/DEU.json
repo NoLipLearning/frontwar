@@ -1,24 +1,24 @@
 {
- "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41. Support equipment raised and rifles and guns lowered 2026-12-11 to match what its infantry division (four support companies) is made of: about 62% rifles, 13% guns and 25% support equipment by work; with 8% support equipment its army stopped growing in 1939.",
+ "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41. Rifles lowered and support equipment and medium tanks raised again 2026-12-13 (28,000 spare rifle kits sat in store while support equipment ran out). Support equipment raised and rifles and guns lowered 2026-12-11 to match what its infantry division (four support companies) is made of: about 62% rifles, 13% guns and 25% support equipment by work; with 8% support equipment its army stopped growing in 1939.",
  "production": {
   "peace": {
-   "infantry_kit": 31,
+   "infantry_kit": 23,
    "artillery": 13,
-   "support_kit": 14,
+   "support_kit": 19,
    "motor_transport": 7,
    "light_tank": 4,
-   "medium_tank": 13,
+   "medium_tank": 16,
    "fighter": 10,
    "close_support": 6,
    "bomber": 2
   },
   "war": {
-   "infantry_kit": 29,
+   "infantry_kit": 19,
    "artillery": 13,
-   "support_kit": 14,
+   "support_kit": 19,
    "motor_transport": 8,
    "light_tank": 3,
-   "medium_tank": 14,
+   "medium_tank": 19,
    "heavy_tank": 1,
    "fighter": 7,
    "heavy_fighter": 2,
@@ -60,7 +60,8 @@
   }
  ],
  "habits": {
-  "levySavingMilli": 300
+  "levySavingMilli": 300,
+  "armourSpearhead": true
  },
  "decisionsPerMonth": 2,
  "offensive": {

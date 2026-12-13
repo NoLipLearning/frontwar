@@ -971,6 +971,38 @@
       "historical": 0
     },
     {
+      "id": "deu_reserves_called",
+      "country": "DEU",
+      "date": "1940-03-01",
+      "atWar": [
+        [
+          "DEU",
+          "FRA"
+        ]
+      ],
+      "options": [
+        {
+          "id": "call_up_reserves",
+          "effects": [
+            {
+              "type": "manpower",
+              "amount": 1000000
+            }
+          ]
+        },
+        {
+          "id": "keep_reserves_home",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 30
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "fra_phoney_war",
       "country": "FRA",
       "date": "1939-09-03",
@@ -5482,8 +5514,7 @@
       "attackMilli": -100
     },
     "fra_phoney_war": {
-      "defenceMilli": -150,
-      "surrenderLineMilli": -300
+      "defenceMilli": -150
     },
     "esp_republic_resolve": {
       "surrenderLineMilli": 300
