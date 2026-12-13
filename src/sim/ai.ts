@@ -1993,7 +1993,26 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     free.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
     pick.armies.push(free.shift()!);
   }
-  assignLoose(list.length > 1 ? main.armies : []);
+  // Armour gathers in one army of the main effort (the one with most of it already), so that a
+  // spearhead has enough fast formations to break through (habit `armourSpearhead`).
+  const gather = strategy?.habits?.armourSpearhead === true && main.armies.length > 1;
+  const fastIn = (a: ArmyState) => a.units.filter((u) => isFast(state, land, u));
+  const spear = gather ? [...main.armies].sort((a, b) => fastIn(b).length - fastIn(a).length || (a.id < b.id ? -1 : 1))[0] : undefined;
+  assignLoose(spear ? [spear, ...main.armies.filter((a) => a !== spear)] : list.length > 1 ? main.armies : []);
+  if (spear) {
+    let room = size - spear.units.length;
+    const slow = spear.units.filter((u) => !isFast(state, land, u));
+    for (const a of main.armies) {
+      if (a === spear) continue;
+      const fast = fastIn(a).slice(0, FAST_SWAPS_A_DAY);
+      const n = Math.min(fast.length, room + slow.length);
+      if (n === 0) continue;
+      const swap = Math.max(0, n - room);
+      room = Math.max(0, room - n + swap);
+      commands.push({ type: 'army.release', country, units: fast.slice(0, n) });
+      if (swap > 0) commands.push({ type: 'army.release', country, units: slow.splice(-swap, swap) });
+    }
+  }
   // Armour goes to the main effort. An army that only holds gives its fast formations back,
   // and an army of the main effort gives back as many infantry to make room for them; next day
   // the loose formations join armies again, the fast ones those of the main effort first.

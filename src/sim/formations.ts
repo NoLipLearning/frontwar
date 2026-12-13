@@ -120,6 +120,8 @@ export interface ManpowerRules {
   growthYearlyMilli: number;
   /** At war, the yearly growth of the pool, in thousandths of the unmobilised part of the recruitable men (recruitable less manpower less formations serving and training). Absent: growthYearlyMilli only. */
   atWarGrowthYearlyMilli?: number;
+  /** In a full war (not a border war), the yearly growth by conscription law (a law's ID), where it beats `atWarGrowthYearlyMilli`. */
+  atWarGrowthByLawMilli?: Record<string, number>;
 }
 
 /** A country's own Formation design. */
@@ -381,7 +383,9 @@ export function dailyTraining(state: GameState, land: LandData, ids: string[] = 
     const country = state.countries[id]!;
     if (firstOfMonth && country.recruitable > 0) {
       country.manpower += Math.floor((country.recruitable * land.rules.manpower.growthYearlyMilli) / (12 * MILLI));
-      const atWar = land.rules.manpower.atWarGrowthYearlyMilli;
+      const byLaw = land.rules.manpower.atWarGrowthByLawMilli?.[state.politics[id]?.laws.conscription ?? ''] ?? 0;
+      const fullWar = byLaw > 0 && state.conflicts.some((c) => !c.limited && (c.attackers.includes(id) || c.defenders.includes(id)));
+      const atWar = Math.max(land.rules.manpower.atWarGrowthYearlyMilli ?? 0, fullWar ? byLaw : 0);
       if (atWar && state.wars.some((w) => w.startsWith(`${id}|`) || w.endsWith(`|${id}`))) {
         // At war, men come forward from those not yet mobilised: never more than are left of the recruitable total.
         let serving = country.manpower;

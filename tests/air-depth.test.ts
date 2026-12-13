@@ -94,7 +94,8 @@ describe('heavy fighters and jet fighters', () => {
     expect(before.jet_fighter).toBeUndefined();
     const withHeavy = productionTargets(strategy, 'war', 100, (k) => k !== 'jet_fighter');
     expect(withHeavy.heavy_fighter).toBeGreaterThan(0);
-    expect(withHeavy.fighter! + withHeavy.heavy_fighter!).toBe(before.fighter);
+    // Shares are rounded to whole Arsenals, so the two kinds together may differ from the plain fighters by one.
+    expect(Math.abs(withHeavy.fighter! + withHeavy.heavy_fighter! - before.fighter!)).toBeLessThanOrEqual(1);
     const all = productionTargets(strategy, 'war', 1000, () => true);
     expect(all.jet_fighter).toBeGreaterThan(0);
   });

@@ -4,6 +4,7 @@ import {
   GameSession,
   createInitialState,
   dayFromDate,
+  hourOfYear,
   dateFromHour,
   economyLedger,
   loadGame,
@@ -198,6 +199,8 @@ describe('factions', () => {
     s.state.diplomacy.alarmMilli = 500;
     s.issue({ type: 'diplomacy.createFaction', country: 'DEU', name: 'Axis' });
     s.issue({ type: 'diplomacy.invite', country: 'DEU', target: 'ITA' });
+    // Italy keeps out of commitments until June 1940 (commitmentsNotBefore); the question here is only its leaning.
+    s.state.hour = hourOfYear(1941);
     s.issue({ type: 'diplomacy.invite', country: 'DEU', target: 'GBR' });
     const ita = s.state.diplomacy.offers.find((o) => o.to === 'ITA')!;
     const gbr = s.state.diplomacy.offers.find((o) => o.to === 'GBR')!;
