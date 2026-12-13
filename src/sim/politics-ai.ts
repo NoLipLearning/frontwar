@@ -165,6 +165,23 @@ export function planOfferAnswers(state: GameState, rules: PoliticsRules, country
   return out;
 }
 
+/**
+ * Whether a country at war is short of men and could pass a harsher conscription law if it had the
+ * Mandate: the computer then holds back its decisions so the Mandate can build up (Germany sat at
+ * 80-90 Mandate in 1940 with an empty pool, because decisions always spent it before a law's cost
+ * of 150 came in).
+ */
+export function savingForConscription(state: GameState, rules: PoliticsRules, country: CountryId, shortMilli: number | undefined): boolean {
+  if (!shortMilli) return false;
+  const p = state.politics[country];
+  const c = state.countries[country];
+  if (!p || !c || c.recruitable <= 0 || !atWarAtAll(state, country)) return false;
+  if (c.manpower * MILLI >= c.recruitable * shortMilli) return false;
+  const ladder = rules.laws.conscription;
+  const next = ladder[ladder.findIndex((l) => l.id === p.laws.conscription) + 1];
+  return !!next && lawAllowed(state, rules, country, next).ok;
+}
+
 /** The computer's monthly look at its government and the world. */
 export function planPoliticsOrders(state: GameState, rules: PoliticsRules, country: CountryId, workshopsNow?: () => Record<CountryId, number>): Command[] {
   const ai = rules.ai;

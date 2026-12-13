@@ -99,6 +99,12 @@ export interface Habits {
    * Absent or 0: no limit.
    */
   storeGlutMilli?: number;
+  /**
+   * Levy saving: at war, with fewer men in the pool than this share (thousandths) of its recruitable
+   * men, the computer holds back decisions until it has the Mandate for a harsher conscription law.
+   * Absent or 0: never.
+   */
+  levySavingMilli?: number;
   /** An army that brings this many times (thousandths) the odds it needs attacks without waiting for its plan; 0 never. */
   rushOddsMilli: number;
   /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */
