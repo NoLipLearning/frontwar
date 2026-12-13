@@ -70,7 +70,8 @@ interface Tip { tech: TechRule; style: CSSProperties }
 
 /**
  * The research screen: fields of research down the left, the slots on top, and one field's tree
- * laid out with years across and one line of development per row. Hovering a technology shows
+ * laid out with years running down the side and one line of development per column (Doctrines
+ * instead as framed panels, one per doctrine group with its paths side by side). Hovering a technology shows
  * everything about it: every bonus and drawback, what it needs, what it leads to and how long it takes.
  */
 export function ResearchScreen({ state, player, rules, pools, issue, head, equipmentName, flash }: Props) {
@@ -86,7 +87,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
   const name = (id: string) => rt(`tech.${id}`);
   const lines = branchColumns(rules, branch);
   const years = [...new Set(lines.flat().map((t) => t.year))].sort((a, b) => a - b);
-  const yearColumn = (year: number) => years.indexOf(year) + 2;
+  const yearRow = (year: number) => years.indexOf(year) + 2;
 
   const start = (tech: TechRule) => {
     const result = issue({ type: 'research.start', country: player, tech: tech.id });
@@ -297,23 +298,52 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
               );
             })}
           </div>
-          <div className="research-tree" style={{ gridTemplateColumns: `8.5rem repeat(${years.length}, minmax(13.5rem, 1fr))` }} onScroll={() => setTip(null)}>
+          {branch === 'doctrine' ? (
+            <div className="research-tree doctrine-page" data-testid="doctrine-page" onScroll={() => setTip(null)}>
+              {[...new Set(rules.techs.filter((t) => t.branch === branch && t.path).map((t) => t.path!.group))].map((group) => {
+                const techs = rules.techs.filter((t) => t.branch === branch && t.path?.group === group);
+                const paths = [...new Set(techs.map((t) => t.path!.name))];
+                const pool = pools ? doctrinePool(pools, rules, techs[0]!.id) : undefined;
+                const picked = paths.find((p) => techs.some((t) => t.path!.name === p && (research.done.includes(t.id) || research.active.some((a) => a.tech === t.id))));
+                return (
+                  <section key={group} className="doctrine-group" data-testid={`doctrine-${group}`}>
+                    <header>
+                      <strong>{rt(`research.group.${group}`)}</strong>
+                      {pool && pools && <span className="muted" title={rt('research.xpWhy', { cost: pools.doctrine.cost, share: pools.doctrine.shareMilli / 10, max: pools.max })}><ArtIcon id={`experience${pool[0]!.toUpperCase()}${pool.slice(1)}`} /> {Math.floor(poolMilli(state, pools, player, pool) / MILLI)}</span>}
+                      <small className="muted">{picked ? rt('research.pathChosen', { name: rt(`path.${picked}`) }) : rt('research.pathOpen')}</small>
+                    </header>
+                    <div className="doctrine-paths" style={{ gridTemplateColumns: `repeat(${paths.length}, minmax(0, 1fr))` }}>
+                      {paths.map((path) => (
+                        <div key={path} className={`doctrine-path${picked === path ? ' chosen' : picked ? ' closed' : ''}`}>
+                          <div className="doctrine-path-name">{rt(`path.${path}`)}</div>
+                          {techs.filter((t) => t.path!.name === path).sort((a, b) => a.year - b.year || (a.id < b.id ? -1 : 1)).map((t, i) => (
+                            <div key={t.id} className="doctrine-step">{i > 0 && <span className="doctrine-link" aria-hidden="true" />}{card(t)}</div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+          <div className="research-tree vertical" style={{ gridTemplateColumns: `4.2rem repeat(${lines.length}, minmax(10.5rem, 1fr))` }} onScroll={() => setTip(null)}>
             <div className="tree-corner" style={{ gridRow: 1, gridColumn: 1 }} />
             {years.map((year) => (
-              <div key={year} className={`tree-year${year <= dateFromHour(state.hour).year ? ' past' : ''}`} style={{ gridRow: 1, gridColumn: yearColumn(year) }}>{year}</div>
+              <div key={year} className={`tree-year${year <= dateFromHour(state.hour).year ? ' past' : ''}`} style={{ gridRow: yearRow(year), gridColumn: 1 }}>{year}</div>
             ))}
-            {lines.map((line, r) => {
-              const from = yearColumn(line[0]!.year);
-              const to = yearColumn(line[line.length - 1]!.year);
+            {lines.map((line, c) => {
+              const from = yearRow(line[0]!.year);
+              const to = yearRow(line[line.length - 1]!.year);
               const label = lineName(line);
               return [
-                <div key={`label-${r}`} className="tree-line-name" style={{ gridRow: r + 2, gridColumn: 1 }}>{label}</div>,
-                to > from ? <div key={`link-${r}`} className="tree-link" style={{ gridRow: r + 2, gridColumn: `${from} / ${to + 1}` }} aria-hidden="true" /> : null,
+                <div key={`label-${c}`} className="tree-line-name" style={{ gridRow: 1, gridColumn: c + 2 }}>{label}</div>,
+                to > from ? <div key={`link-${c}`} className="tree-link" style={{ gridColumn: c + 2, gridRow: `${from} / ${to + 1}` }} aria-hidden="true" /> : null,
                 ...years.map((year) => {
                   const here = line.filter((t) => t.year === year);
                   if (here.length === 0) return null;
                   return (
-                    <div key={`${r}-${year}`} className="tree-cell" style={{ gridRow: r + 2, gridColumn: yearColumn(year) }}>
+                    <div key={`${c}-${year}`} className="tree-cell" style={{ gridRow: yearRow(year), gridColumn: c + 2 }}>
                       {here.map(card)}
                     </div>
                   );
@@ -321,6 +351,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
               ];
             })}
           </div>
+          )}
           <div className="research-summary">
             <div title={rt('research.modelsWhy')}>
               <h2>{rt('research.models')}</h2>
