@@ -6,6 +6,7 @@ import { loadWorld } from './lib/world';
 import { playWatchedGame, type WatchedGameParams } from './lib/game-run';
 import { fightMany, type LabScenario } from './lib/battle-lab';
 import { play } from './observe';
+import { playQuick, type QuickParams } from './lib/quick';
 
 export async function main(args: string[]): Promise<number> {
   const [input, output] = args;
@@ -17,6 +18,8 @@ export async function main(args: string[]): Promise<number> {
   else if (job.kind === 'soak') {
     const p = job.params as { seed: number; years: number };
     result = play(world, p.seed, p.years, 5, console.log);
+  } else if (job.kind === 'quick') {
+    result = playQuick(world, job.params as QuickParams);
   } else if (job.kind === 'battles') {
     const p = job.params as { scenarios: LabScenario[]; runs: number; seed: number };
     result = p.scenarios.map((s) => { const r = fightMany(world, s, p.runs, p.seed); return { ...r, runs: [] }; });
