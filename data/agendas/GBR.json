@@ -813,6 +813,432 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "gbr_war_on_germany",
+   "x": 10,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_guarantees",
+     "gbr_continental_pledge"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "DEU"
+    },
+    {
+     "type": "alarmAtLeast",
+     "milli": 400
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "DEU"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "DEU"
+    },
+    {
+     "type": "warSupport",
+     "milli": 50
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 48
+  },
+  {
+   "id": "gbr_war_on_italy",
+   "x": 10,
+   "y": 4,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_war_on_germany"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    },
+    {
+     "type": "exists",
+     "country": "ITA"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "ITA"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "ITA"
+    },
+    {
+     "type": "warSupport",
+     "milli": 20
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "gbr_war_on_japan",
+   "x": 10,
+   "y": 5,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_war_on_italy"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1941
+    },
+    {
+     "type": "exists",
+     "country": "JPN"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "JPN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "JPN"
+    },
+    {
+     "type": "warSupport",
+     "milli": 20
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "gbr_low_countries_pledge",
+   "x": 11,
+   "y": 3,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_guarantees",
+     "gbr_continental_pledge"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    }
+   ],
+   "effects": [
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "BEL"
+    },
+    {
+     "type": "guarantee",
+     "by": "@",
+     "of": "NLD"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "gbr_northern_expedition",
+   "x": 11,
+   "y": 4,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_low_countries_pledge"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    },
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "condition",
+     "condition": "gbr_norway_campaign",
+     "days": 365
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1000
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    },
+    {
+     "type": "warSupport",
+     "milli": 20
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "gbr_indian_army",
+   "x": 12,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_imperial_resources"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_imperial_levies",
+     "days": 730
+    },
+    {
+     "type": "mandate",
+     "amount": 20
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "gbr_indian_industry",
+   "x": 12,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_indian_army"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 600,
+     "fallback": "capital"
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "gbr_far_east_defence",
+   "x": 13,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_naval_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 2,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "convoys",
+     "amount": 15
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_far_east_watch",
+     "days": 0
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "gbr_suez_garrison",
+   "x": 13,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "gbr_far_east_defence"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1500
+    },
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 1,
+     "fallback": "roomiest"
+    }
+   ],
+   "ai": 16
+  },
+  {
+   "id": "gbr_tank_programme",
+   "x": 14,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_mechanise_cavalry"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 300
+    },
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1,
+     "fallback": "roomiest"
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "gbr_carrier_fleet",
+   "x": 15,
+   "y": 1,
+   "days": 105,
+   "requires": [
+    [
+     "gbr_naval_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "states": [
+      "GBR-009"
+     ],
+     "fallback": "roomiest"
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    },
+    {
+     "type": "equipment",
+     "equipment": "naval_bomber",
+     "amount": 60
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "gbr_escort_flotillas",
+   "x": 15,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_convoy_system"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "convoys",
+     "amount": 20
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "gbr_empire_workshops",
+   "x": 16,
+   "y": 5,
+   "days": 70,
+   "requires": [
+    [
+     "gbr_indian_industry"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 2,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "condition",
+     "condition": "gbr_imperial_levies",
+     "days": 365
+    }
+   ],
+   "ai": 16
   }
  ]
 }
