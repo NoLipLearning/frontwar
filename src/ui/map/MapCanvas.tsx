@@ -12,7 +12,8 @@ interface Props {
   /** A province number, or a sea zone as a negative number, or 0. */
   onSelect: (province: number) => void;
   /** A double click on a province (selects a whole army's formations). */
-  onDouble?: (province: number) => void;
+  /** A double click on a province; `visible` says whether another province is inside the map window now. */
+  onDouble?: (province: number, visible: (province: number) => boolean) => void;
   onLoaded: (world: LoadedWorld) => void;
   /** Filled with the map's zoom (a factor above 1 zooms in), for the app's zoom buttons. */
   zoom?: { current: ((factor: number) => void) | null };
@@ -1010,7 +1011,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         const onDouble = (e: MouseEvent) => {
           const r = canvas.getBoundingClientRect();
           const id = provinceAt(e.clientX - r.left, e.clientY - r.top);
-          if (id !== 0) doubleRef.current?.(id);
+          if (id !== 0) doubleRef.current?.(id, (p) => { const at = toScreen(p, canvas.clientWidth, canvas.clientHeight); return at.x >= 0 && at.x <= canvas.clientWidth && at.y >= 0 && at.y <= canvas.clientHeight; });
         };
         const onLeave = () => { edge = null; hideTip(); if (hoverId !== 0) { hoverId = 0; dirty = true; } };
         const onWheel = (e: WheelEvent) => {

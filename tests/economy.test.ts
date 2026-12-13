@@ -119,6 +119,21 @@ describe('construction', () => {
     expect(session.state.countries.DEU!.construction.map((p) => p.state)).toEqual(['DEU-001']);
   });
 
+  it('moves production lines up and down the list', () => {
+    const state = newState();
+    const session = new GameSession(state, rules);
+    session.issue({ type: 'production.addLine', country: 'DEU', equipment: 'infantry_kit' });
+    session.issue({ type: 'production.addLine', country: 'DEU', equipment: 'artillery' });
+    session.advance(1);
+    const before = session.state.countries.DEU!.production.map((l) => l.equipment);
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    const last = before.length - 1;
+    expect(session.issue({ type: 'production.move', country: 'DEU', from: last, to: 0 }).ok).toBe(true);
+    session.advance(1);
+    expect(session.state.countries.DEU!.production.map((l) => l.equipment)).toEqual([before[last], ...before.slice(0, last)]);
+    expect(session.issue({ type: 'production.move', country: 'DEU', from: 0, to: 99 }).ok).toBe(false);
+  });
+
   it('caps the queue so it cannot grow without bound', () => {
     const state = newState();
     state.states['DEU-001']!.slots = 1000;

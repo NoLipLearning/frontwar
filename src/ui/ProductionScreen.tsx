@@ -81,6 +81,12 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                 <b className="prod-count" title={`${line.arsenals} ${t('production.arsenals')}`}>{line.arsenals}</b>
                 <button disabled={production.idle === 0} aria-label={t('production.more')} title={t('production.more')}
                   onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + 1 })}>+</button>
+                <button disabled={i === 0} aria-label={t('production.up')} title={t('production.up')}
+                  onClick={() => issue({ type: 'production.move', country: player, from: i, to: i - 1 })}>▲</button>
+                <button disabled={i === production.lines.length - 1} aria-label={t('production.down')} title={t('production.down')}
+                  onClick={() => issue({ type: 'production.move', country: player, from: i, to: i + 1 })}>▼</button>
+                <button aria-label={t('production.copy')} title={t('production.copyWhy')} data-testid="copy-line"
+                  onClick={() => { const at = production.lines.length; if (issue({ type: 'production.addLine', country: player, equipment: line.equipment }).ok) issue({ type: 'production.setArsenals', country: player, index: at, arsenals: Math.min(line.arsenals, production.idle) }); }}>⧉</button>
                 <button className="line-close danger" aria-label={t('production.remove')} title={t('production.remove')}
                   onClick={() => askConfirm(t('confirm.removeLine'), () => issue({ type: 'production.removeLine', country: player, index: i }))}>✕</button>
               </div>
