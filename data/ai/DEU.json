@@ -64,6 +64,7 @@
  },
  "decisionsPerMonth": 2,
  "offensive": {
-  "holdMilli": 350
+  "holdMilli": 350,
+  "minManpowerMilli": 20
  }
 }
