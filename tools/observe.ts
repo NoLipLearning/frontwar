@@ -15,6 +15,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
+import { SPEED_HOURS_PER_SECOND } from '../src/net/protocol';
 import { defaultJobs, runJobs } from './lib/parallel';
 import { GameSession, HOURS_PER_DAY, setProfiler, type Profiler, checkInvariants, dateFromHour, hourOfYearStart, loadGame, saveGame, sortedIds, warCensus, type Alarm, type GameState, type LandData, type WorldMap } from '../src/sim';
 
@@ -340,8 +341,8 @@ async function soak(options: Options, world: World, jobs: number): Promise<numbe
   return alarms === 0 ? 0 : 1;
 }
 
-/** Game days a second the fastest clock speed needs (480 game hours a second). */
-const TOP_SPEED_DAYS_PER_SECOND = 20;
+/** Game days a second the fastest clock speed needs: read from the clock table, so it cannot go stale again. */
+const TOP_SPEED_DAYS_PER_SECOND = Math.max(...SPEED_HOURS_PER_SECOND) / HOURS_PER_DAY;
 
 function stress(options: Options, world: World): number {
   const report = play(world, options.seed, options.years, 10, console.log);
@@ -503,7 +504,7 @@ function speed(options: Options, world: World, keep: boolean, strict: boolean): 
     const ok = run.msPerDay <= limit;
     if (!ok) over++;
     lines.push(`## ${run.name === 'peace' ? 'Peace' : 'World war'}: from ${run.from}, ${run.days} game days`, '');
-    lines.push(`**${run.msPerDay.toFixed(1)} ms a game day** against a budget of ${limit} ms${ok ? '.' : ': **over budget**.'}${old ? ` Last kept result: ${old.msPerDay.toFixed(1)} ms.` : ''} At top speed the game asks for ${TOP_SPEED_DAYS_PER_SECOND} days a second, which is ${(1000 / TOP_SPEED_DAYS_PER_SECOND).toFixed(0)} ms a day.`, '');
+    lines.push(`**${run.msPerDay.toFixed(1)} ms a game day** against a budget of ${limit} ms${ok ? '.' : ': **over budget**.'}${old ? ` Last kept result: ${old.msPerDay.toFixed(1)} ms.` : ''} At top speed the game asks for ${TOP_SPEED_DAYS_PER_SECOND} days a second, which is ${(1000 / TOP_SPEED_DAYS_PER_SECOND).toFixed(0)} ms a day, of which the budget lets the simulation have ${limit}.`, '');
     lines.push('| Part | ms a day | Share | Last kept | Change |', '|---|---|---|---|---|');
     const sorted = Object.keys(run.parts).sort((a, b) => run.parts[b]! - run.parts[a]! || (a < b ? -1 : 1));
     for (const part of sorted) {
