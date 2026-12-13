@@ -28,8 +28,8 @@ describe('the game screen', () => {
   it('uses each key once, and none of the fixed ones', () => {
     const codes = Object.values(DEFAULT_KEYS);
     expect(new Set(codes).size).toBe(codes.length);
-    // Ledger, outliner, help, map modes and Escape are fixed.
-    for (const fixed of ['KeyL', 'KeyO', 'KeyH', 'KeyM', 'Escape']) expect(codes).not.toContain(fixed);
+    // Escape, the digits, the arrows and the Page keys keep their fixed jobs.
+    for (const code of codes) expect(code).not.toMatch(/^(Escape|Digit|Arrow|Page)/);
   });
 
   it('has a picture for every screen button in the picture skin', () => {
