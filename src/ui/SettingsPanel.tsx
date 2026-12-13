@@ -3,12 +3,15 @@ import { wt } from './lang/war.en';
 import { LANGUAGES } from './lang/language';
 import { MODS_IN_USE } from '../game/setup';
 import { st } from './lang/setup.en';
+import { askConfirm } from './confirm';
+import { t } from './lang/en';
 import { DEFAULT_KEYS, KEY_ACTIONS, NEWS_GROUPS, NEWS_MODES, SKINS, TEXT_SIZES, UI_SCALES, type NewsMode, keyLabel, settings, useSettings, type KeyAction } from './settings';
 
 /** Keys, autosave and pausing on events. Kept in this browser, not in the save. */
 export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods: () => void }) {
   const s = useSettings();
   const [binding, setBinding] = useState<KeyAction | ''>('');
+  const [note, setNote] = useState('');
   useEffect(() => {
     if (binding === '') return;
     const onKey = (e: KeyboardEvent) => {
@@ -44,6 +47,27 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
           ))}
         </div>
         <button onClick={() => settings.update({ keys: DEFAULT_KEYS })}>{wt('settings.reset')}</button>
+        <h2>{wt('settings.all')}</h2>
+        <p className="hint">{wt('settings.allWhy')}</p>
+        <div className="build">
+          <button data-testid="settings-reset-all" onClick={() => askConfirm(wt('settings.resetAllAsk'), () => { settings.resetAll(); setNote(wt('settings.resetDone')); })}>{wt('settings.resetAll')}</button>
+          <button data-testid="settings-export" onClick={() => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([settings.exportText()], { type: 'application/json' }));
+            link.download = 'frontwar-settings.json';
+            link.click();
+            URL.revokeObjectURL(link.href);
+          }}>{wt('settings.export')}</button>
+          <label className="button" data-testid="settings-import-label">
+            {wt('settings.import')}
+            <input type="file" accept=".json,application/json" hidden data-testid="settings-import" onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void file.text().then((text) => setNote(settings.importText(text) ? wt('settings.imported') : wt('settings.importFailed')));
+            }} />
+          </label>
+        </div>
+        {note && <p className="hint" role="status">{note}</p>}
         <h2>{wt('settings.autosave')}</h2>
         <select value={s.autosaveDays} title={wt('settings.autosaveWhy')} data-testid="autosave" onChange={(e) => settings.update({ autosaveDays: Number(e.target.value) })}>
           {[0, 30, 90, 365].map((n) => <option key={n} value={n}>{wt(`settings.autosave.${n}`)}</option>)}

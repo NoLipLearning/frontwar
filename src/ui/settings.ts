@@ -65,10 +65,21 @@ const KEYS_VERSION = 2;
 const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: false, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
 const KEY = 'frontwar.settings';
 
+/** Settings from saved or imported text, every missing or odd part replaced by its default. Unknown names are dropped. */
+export function normalise(saved: Partial<Settings>): Settings {
+  const known: Partial<Settings> = {};
+  for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) {
+    if (k in saved && typeof saved[k] === typeof DEFAULTS[k]) (known as Record<string, unknown>)[k] = saved[k];
+  }
+  saved = known;
+  {
+    return { ...DEFAULTS, ...saved, uiScale: UI_SCALES.includes(saved.uiScale ?? 0) ? saved.uiScale! : 100, news: { ...DEFAULT_NEWS, ...(saved.news ?? {}) }, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
+  }
+}
+
 function read(): Settings {
   try {
-    const saved = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') as Partial<Settings>;
-    return { ...DEFAULTS, ...saved, uiScale: UI_SCALES.includes(saved.uiScale ?? 0) ? saved.uiScale! : 100, news: { ...DEFAULT_NEWS, ...(saved.news ?? {}) }, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
+    return normalise(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') as Partial<Settings>);
   } catch {
     return DEFAULTS;
   }
@@ -89,6 +100,23 @@ export const settings = {
     }
     applyLook(current);
     for (const l of listeners) l();
+  },
+  /** Everything back to how the game ships. */
+  resetAll(): void {
+    settings.update({ ...DEFAULTS, keys: { ...DEFAULT_KEYS }, news: { ...DEFAULT_NEWS } });
+  },
+  /** The settings as text for a file. */
+  exportText: (): string => JSON.stringify(current, null, 2),
+  /** Takes settings from text made by `exportText`. False when the text is not settings. */
+  importText(text: string): boolean {
+    try {
+      const data = JSON.parse(text) as unknown;
+      if (typeof data !== 'object' || data === null || Array.isArray(data)) return false;
+      settings.update(normalise(data as Partial<Settings>));
+      return true;
+    } catch {
+      return false;
+    }
   },
   subscribe(listener: () => void): () => void {
     listeners.add(listener);

@@ -73,6 +73,7 @@ export const en = {
   'army.nothingToUndo': 'No order to take back.',
   'army.undone': 'Order taken back for {n} formations.',
   'army.cannotUndo': 'That order cannot be taken back now.',
+  'saves.sortWhy': 'Press to order the list by this column; press again to turn it round.',
   'confirm.yes': 'Yes, do it',
   'confirm.no': 'Cancel',
   'confirm.war': 'Declare war on {name}? Allies on both sides may be dragged in.',

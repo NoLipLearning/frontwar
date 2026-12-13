@@ -29,6 +29,8 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
   const [saves, setSaves] = useState<Listed[] | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
+  /** The column the list is ordered by (a second press turns it round). The default is newest first. */
+  const [order, setOrder] = useState<{ by: 'name' | 'country' | 'hour' | 'savedAt' | 'game'; down: boolean }>({ by: 'savedAt', down: true });
   const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
   const refresh = () => listSaves().then(setSaves).catch(() => { setSaves([]); setProblem(t('saves.noLibrary')); });
   useEffect(() => { void refresh(); }, []);
@@ -47,10 +49,22 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
         {saves === null ? <p className="muted">{t('saves.loading')}</p> : saves.length === 0 ? <p className="muted">{t('saves.none')}</p> : (
           <table className="ledger plain" data-testid="save-list">
             <thead>
-              <tr><th>{t('saves.colName')}</th><th>{t('saves.colCountry')}</th><th>{t('saves.colGameDate')}</th><th>{t('saves.colSaved')}</th><th>{t('saves.colVersion')}</th><th /></tr>
+              <tr>
+                {([['name', 'saves.colName'], ['country', 'saves.colCountry'], ['hour', 'saves.colGameDate'], ['savedAt', 'saves.colSaved'], ['game', 'saves.colVersion']] as const).map(([by, key]) => (
+                  <th key={by} aria-sort={order.by === by ? (order.down ? 'descending' : 'ascending') : 'none'}>
+                    <button className={`link${order.by === by ? ' active' : ''}`} title={t('saves.sortWhy')} onClick={() => setOrder({ by, down: order.by === by ? !order.down : by !== 'name' && by !== 'country' })}>{t(key)}</button>
+                  </th>
+                ))}
+                <th />
+              </tr>
             </thead>
             <tbody>
-              {saves.map((s) => {
+              {[...saves].sort((a, b) => {
+                const x = order.by === 'name' ? a.name : order.by === 'country' ? (names[a.country] ?? a.country) : a[order.by];
+                const y = order.by === 'name' ? b.name : order.by === 'country' ? (names[b.country] ?? b.country) : b[order.by];
+                const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en');
+                return (order.down ? -c : c) || (a.id < b.id ? -1 : 1);
+              }).map((s) => {
                 const other = s.game !== GAME_VERSION ? t('saves.otherVersion', { version: s.game, now: GAME_VERSION }) : s.rules !== RULES_FINGERPRINT ? t('saves.otherRules') : '';
                 return (
                   <tr key={s.id}>
