@@ -2,7 +2,7 @@ import { setLanguage } from './lang/language';
 import { useSyncExternalStore } from 'react';
 
 /** Things a key can do. The names are also the text keys (`key.<action>` in war.en.ts). */
-export const KEY_ACTIONS = ['pause', 'faster', 'slower', 'charts', 'console', 'warRoom', 'research', 'agenda', 'decisions', 'save', 'politics', 'diplomacy', 'trade', 'construction', 'production', 'recruit', 'navy', 'air', 'intel'] as const;
+export const KEY_ACTIONS = ['pause', 'faster', 'slower', 'charts', 'console', 'warRoom', 'research', 'agenda', 'decisions', 'save', 'politics', 'diplomacy', 'trade', 'construction', 'production', 'recruit', 'navy', 'air', 'intel', 'ledger', 'outliner', 'wiki', 'mapMode', 'find', 'home', 'idle', 'help'] as const;
 export type KeyAction = (typeof KEY_ACTIONS)[number];
 
 export interface Settings {
@@ -59,7 +59,7 @@ export const NEWS_MODES = ['headline', 'log', 'off'] as const;
 export type NewsMode = (typeof NEWS_MODES)[number];
 const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'headline', treaties: 'headline', threats: 'headline', other: 'headline' };
 
-export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG' };
+export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG', ledger: 'KeyL', outliner: 'KeyO', wiki: 'KeyH', mapMode: 'KeyM', find: 'Slash', home: 'Home', idle: 'Period', help: 'F1' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
 const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: false, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };

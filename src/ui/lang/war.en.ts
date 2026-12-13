@@ -315,6 +315,8 @@ export const warText: Record<string, string> = {
   'hud.alertClick': 'Click to deal with it.',
   'help.title': 'Keys',
   'help.close': 'Close',
+  'help.undo': 'Take back your last march order',
+  'help.same': 'Pick every formation of the same kind on screen',
   'help.arrows': 'Move the map',
   'help.zoom': 'Zoom the map',
   'help.home': 'Go to your capital',
@@ -352,6 +354,14 @@ export const warText: Record<string, string> = {
   'key.navy': 'Navy',
   'key.air': 'Air',
   'key.intel': 'Intelligence',
+  'key.ledger': 'Ledger',
+  'key.outliner': 'Outliner',
+  'key.wiki': 'Encyclopaedia',
+  'key.mapMode': 'Next map mode',
+  'key.find': 'Find',
+  'key.home': 'Go to your capital',
+  'key.idle': 'Next idle formation',
+  'key.help': 'List of keys',
 };
 
 export type WarKey = string;

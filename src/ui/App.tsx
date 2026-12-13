@@ -162,7 +162,11 @@ export function App() {
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       // Holding a key down does not flick a toggle back and forth.
       if (e.repeat && e.code !== keys.faster && e.code !== keys.slower && e.code !== 'NumpadAdd' && e.code !== 'NumpadSubtract') return;
-      if (e.code === 'KeyS' && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        // Ctrl+Z puts back the marches the last order replaced.
+        e.preventDefault();
+        undoOrder.current();
+      } else if (e.code === 'KeyS' && (e.ctrlKey || e.metaKey) && !e.altKey) {
         // Ctrl+S saves, as in any other program.
         e.preventDefault();
         void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
@@ -189,24 +193,24 @@ export function App() {
         game.setSpeed(Math.min(SPEED_HOURS_PER_SECOND.length - 1, game.speed + 1));
       } else if (e.code === keys.slower || e.code === 'NumpadSubtract') {
         game.setSpeed(Math.max(1, game.speed - 1));
-      } else if ((e.code === 'F1' || (e.code === 'Slash' && e.shiftKey)) && plain) {
+      } else if ((e.code === keys.help || (e.code === 'Slash' && e.shiftKey)) && plain) {
         e.preventDefault();
         setHelpOpen((open) => !open);
-      } else if (e.code === 'Period' && plain) {
+      } else if (e.code === keys.idle && plain) {
         nextIdle.current();
-      } else if (e.code === 'Home' && plain) {
+      } else if (e.code === keys.home && plain) {
         // Home jumps to your capital.
         e.preventDefault();
         goHome.current();
-      } else if (e.code === 'KeyL' && plain) {
+      } else if (e.code === keys.ledger && plain) {
         toggleScreen('ledger');
-      } else if (e.code === 'KeyO' && plain) {
+      } else if (e.code === keys.outliner && plain) {
         setOutlinerOpen((open) => !open);
-      } else if (e.code === 'KeyH' && plain) {
+      } else if (e.code === keys.wiki && plain) {
         toggleScreen('wiki');
-      } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      } else if (e.code === keys.mapMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
         setMode((m) => MODES[(MODES.indexOf(m) + (e.shiftKey ? MODES.length - 1 : 1)) % MODES.length]!);
-      } else if ((e.code === 'KeyF' && (e.ctrlKey || e.metaKey)) || (e.code === 'Slash' && plain && !e.shiftKey)) {
+      } else if ((e.code === 'KeyF' && (e.ctrlKey || e.metaKey)) || (e.code === keys.find && plain && !e.shiftKey)) {
         // Ctrl+F or / goes to the Find box of the map tools.
         const box = document.querySelector<HTMLInputElement>('.map-tools .search input');
         if (box) { e.preventDefault(); box.focus(); box.select(); }
@@ -267,6 +271,24 @@ export function App() {
     sound.play('select');
     showPlace(game.state.units[id]!.province);
     setSelected(0);
+  };
+  const undoOrder = useRef<() => void>(() => {});
+  undoOrder.current = () => {
+    const old = lastOrder.current;
+    lastOrder.current = [];
+    if (old.length === 0) { flash(t('army.nothingToUndo')); return; }
+    let back = 0;
+    for (const o of old) {
+      const u = game.state.units[o.unit];
+      if (!u || u.owner !== player) continue;
+      // Steps already marched are gone from the old route.
+      const path = [...o.path];
+      while (path.length > 0 && path[0] === u.province) path.shift();
+      const result = path.length > 0 ? game.issue({ type: 'unit.move', country: player, unit: o.unit, path }) : game.issue({ type: 'unit.stop', country: player, unit: o.unit });
+      if (result.ok) back++;
+    }
+    sound.play(back > 0 ? 'order' : 'error');
+    flash(back > 0 ? t('army.undone', { n: back }) : t('army.cannotUndo'));
   };
   const goHome = useRef<() => void>(() => {});
   goHome.current = () => showPlace(game.state.countries[player]?.capital ?? 0);
@@ -455,6 +477,8 @@ export function App() {
     if (!selectedAlready) setSelected(id);
     setScreen('diplomacy');
   };
+  /** The marches the last order replaced, so Ctrl+Z can put them back. Interface only; the order itself stays a command. */
+  const lastOrder = useRef<{ unit: string; path: number[] }[]>([]);
   const march = (target: number) => {
     // A right-click on the sea is an order for the selected fleet; on a naval base of its country, to enter port there.
     if (target < 0) return sail(-target);
@@ -467,6 +491,7 @@ export function App() {
     }
     // A box of formations: every one of them marches to the place clicked.
     if (group.length > 1 && game.land) {
+      lastOrder.current = group.map((u) => ({ unit: u.id, path: [...u.path] }));
       let sent = 0, why = '';
       for (const u of group) {
         if (u.province === target) continue;
@@ -482,6 +507,7 @@ export function App() {
     if (unit.owner !== player) return (sound.play('error'), flash(t('army.notYours')));
     const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
     if (!path) return (sound.play('error'), flash(t('army.noRoute')));
+    lastOrder.current = [{ unit: unit.id, path: [...unit.path] }];
     const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
     sound.play(result.ok ? 'order' : 'error');
     flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit, game.state)) }) : result.reason);
@@ -597,11 +623,12 @@ export function App() {
     if (!fleet && (!screen || screen === 'diplomacy')) openCountryAt(id, true);
   };
   /** A double click on a counter picks every formation of its army, or all of yours in that place when it has none. */
-  const pickArmy = (id: number) => {
+  /** A double click: every formation of yours of the same kind as the one clicked, wherever it stands on the screen. */
+  const pickSameKind = (id: number, visible: (province: number) => boolean) => {
     const first = sortedIds(game.state.units).find((u) => game.state.units[u]!.owner === player && game.state.units[u]!.province === id);
     if (!first) return;
-    const armyOf = armyOfUnits(game.state).get(first);
-    const all = armyOf ? armyOf.units.filter((u: string) => game.state.units[u]) ?? [] : sortedIds(game.state.units).filter((u) => game.state.units[u]!.owner === player && game.state.units[u]!.province === id);
+    const kind = game.state.units[first]!.formation;
+    const all = sortedIds(game.state.units).filter((u) => { const x = game.state.units[u]!; return x.owner === player && x.formation === kind && visible(x.province); });
     setPicked(all);
     setUnitId(all[0] ?? '');
     setFleetId('');
@@ -906,7 +933,7 @@ export function App() {
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickArmy} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">

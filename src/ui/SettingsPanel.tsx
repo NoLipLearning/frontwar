@@ -14,6 +14,8 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      // Digits, arrows, Page keys and Escape keep their fixed jobs (speed, map, groups).
+      if (/^(Digit|Arrow|Page|Numpad)|^Escape$/.test(e.code)) { setBinding(''); return; }
       if (e.code !== 'Escape') {
         // A key does one thing: whatever had it before swaps with this action.
         const keys = { ...s.keys };

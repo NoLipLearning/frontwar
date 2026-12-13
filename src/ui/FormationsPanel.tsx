@@ -43,6 +43,8 @@ function causes(land: LandData, c: Composition, field: 'men' | 'width' | 'attack
 export function FormationsPanel({ state, player, issue, land, selectedProvince, placeName }: Props) {
   const [editing, setEditing] = useState<{ id: string; name: string; c: Composition } | null>(null);
   const [count, setCount] = useState(1);
+  /** A design whose name is being changed on its card. */
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [notice, setNotice] = useState('');
   const country = state.countries[player];
   if (!land || !country) return <p className="muted">{t('map.loading')}</p>;
@@ -108,7 +110,19 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
               <UnitPicture id={pictureOf(id)} />
               <div className="line-body">
                 <div className="line-head">
-                  <strong>{designName(state, id)}</strong>
+                  {renaming?.id === id ? (
+                    <input autoFocus value={renaming.name} maxLength={rules.designs.maxNameLength} aria-label={t('design.rename')} data-testid="design-rename"
+                      onChange={(e) => setRenaming({ id, name: e.target.value })}
+                      onBlur={() => setRenaming(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setRenaming(null);
+                        else if (e.key === 'Enter') {
+                          const tpl = state.templates[id]!;
+                          report(issue({ type: 'template.edit', country: player, template: id, name: renaming.name, battalions: tpl.battalions, support: tpl.support }));
+                          setRenaming(null);
+                        }
+                      }} />
+                  ) : <strong>{designName(state, id)}</strong>}
                   <small className="muted">{state.templates[id] ? t('design.own') : t('design.standard')}</small>
                 </div>
                 <div className="chips" title={t('design.summary', { width: rule.width, men: rule.men.toLocaleString(locale()), attack: rule.attack, hard: rule.hardAttack ?? 0, defence: rule.defence, speed: rule.speedKmPerDay })}>
@@ -126,6 +140,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                     {t('recruit.train')} {t('recruit.times', { n: count })}
                   </button>
                   <button onClick={() => open(id)} data-testid="design-open">{state.templates[id] ? t('design.edit') : t('design.copy')}</button>
+                  {state.templates[id] && <button title={t('design.rename')} data-testid="design-rename-open" onClick={() => setRenaming({ id, name: state.templates[id]!.name })}>✎</button>}
                   {state.templates[id] && (
                     <button disabled={use.field + use.training > 0} title={t('design.deleteWhy')} onClick={() => report(issue({ type: 'template.delete', country: player, template: id }))}>✕</button>
                   )}

@@ -38,6 +38,8 @@ export type Command =
   | { type: 'production.addLine'; country: CountryId; equipment: EquipmentId }
   | { type: 'production.setArsenals'; country: CountryId; index: number; arsenals: number }
   | { type: 'production.removeLine'; country: CountryId; index: number }
+  /** Moves a production line to another place in the list: earlier lines are served first. */
+  | { type: 'production.move'; country: CountryId; from: number; to: number }
   /** The line's Arsenals turn to other equipment, keeping part of their efficiency (EconomyRules.lineSwitch). */
   | { type: 'production.switchLine'; country: CountryId; index: number; equipment: EquipmentId }
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
@@ -259,6 +261,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'construction.move':
       if (!Number.isInteger(command.from) || !Number.isInteger(command.to) || !country.construction[command.from] || !country.construction[command.to]) {
         return { ok: false, reason: 'No such building site' };
+      }
+      return { ok: true };
+    case 'production.move':
+      if (!Number.isInteger(command.from) || !Number.isInteger(command.to) || !country.production[command.from] || !country.production[command.to]) {
+        return { ok: false, reason: 'No such production line' };
       }
       return { ok: true };
     case 'production.addLine':
@@ -711,6 +718,11 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'construction.move': {
       const [project] = country.construction.splice(command.from, 1);
       country.construction.splice(command.to, 0, project!);
+      break;
+    }
+    case 'production.move': {
+      const [line] = country.production.splice(command.from, 1);
+      country.production.splice(command.to, 0, line!);
       break;
     }
     case 'production.addLine':
