@@ -22,6 +22,7 @@ find out why.
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
+| I want to run experiments on my own computer, without the repository | the offline lab (below) | download, then your choice |
 
 Games are played several at once, one per processor (`--jobs 4` sets how many; `--jobs 1` plays
 them one after another). A game's result never depends on what runs beside it.
@@ -114,3 +115,16 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 ## The quick war test
 
 `npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
+
+## The offline lab: `npm run lab:pack`
+
+The lab is a folder anyone can run with only Node.js 22 or 24 installed: no repository, no `npm install`, no server. A menu (or `node run.mjs ...`) runs 1,000 battles, the West test (France 1940), the East test (Russia 1941), the Winter War, a China run, a whole campaign or a continuation from saved worlds, with a handful of rule numbers changed per setting (attack, breakthrough, fort strength, organisation recovery, manpower refill, German attack odds, and a few more). It writes a results page, CSV tables and a short brief, and fits a simple model that suggests the next numbers to try. `Plan-Builder.html` makes a plan file in the browser.
+
+It stays current because it is built from the repository, never edited by hand:
+
+- `tools/lib/lab-engine.ts` is the lab's `simulate` function (the settings and the scenarios) over the real simulation.
+- `tools/lib/lab-worlds.ts` plays nine histories from 1936 and saves each at 1 September 1939, 1 March 1940 and 1 June 1941 (these are the lab's starting points).
+- `tools/lab-pack.ts` (`npm run lab:pack`, about ten minutes) makes the saved worlds, bundles the engine with Vite into `engine.mjs`, copies the runner files from `tools/lab/static/`, fills in the guide (`tools/lab/START-HERE.md.tpl`) and the version, runs the lab's own opening check and writes `reports/lab/FrontWar-Lab.zip`. `-- --reuse-worlds` skips the worlds when only the runner files changed.
+- `.github/workflows/lab.yml` runs this after every merge to `main` and replaces the one download at https://github.com/noliplearning/frontwar/releases/tag/lab-latest. The game version, commit and build date are printed in the menu, in `START-HERE.md` and in every report.
+- A new setting for the lab: add it to `knobs` in `lab-engine.ts` and to `ranges` in `tools/lab/static/config.mjs` and `specs` in `Plan-Builder.html`.
+- `sample.json` and `Saved-Results-OLD-STUDY.html` are a frozen study from an older version, kept only so the demo (menu 1) has something to show.
