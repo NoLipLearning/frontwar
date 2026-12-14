@@ -25,6 +25,7 @@ import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
 import { eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
+import { countryNeighbours } from './freeplay';
 import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, type Strategy } from './strategy';
 
 /**
@@ -251,7 +252,7 @@ export class GameSession {
           begin('computer: planStrategy');
           for (const country of [...this.aiCountries].sort()) {
             if (!this.state.countries[country]) continue;
-            for (const command of planStrategyOrders(this.state, book, country, strength, this.rules.politics)) this.record(command, this.aiSeq++);
+            for (const command of planStrategyOrders(this.state, book, country, strength, this.rules.politics, this.land ? countryNeighbours(this.state, this.land) : undefined)) this.record(command, this.aiSeq++);
           }
           end('computer: planStrategy');
         }
