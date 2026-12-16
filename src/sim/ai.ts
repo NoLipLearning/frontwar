@@ -2073,7 +2073,10 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const units = (t: Theatre) => t.armies.reduce((n, a) => n + a.units.length, 0);
     let wanted = Math.min(MAIN_MOVES_A_DAY, Math.ceil((main.strength * style.mainWantMilli) / MILLI) - units(main));
     const moved = new Set(commands.flatMap((c) => (c.type === 'army.release' ? c.units : [])));
-    const room = new Map(main.armies.map((a) => [a.id, size - a.units.length]));
+    // Formations the loose pass already sent to an army this round take up room there too.
+    const pending = new Map<string, number>();
+    for (const c of commands) if (c.type === 'army.assign') pending.set(c.army, (pending.get(c.army) ?? 0) + c.units.length);
+    const room = new Map(main.armies.map((a) => [a.id, size - a.units.length - (pending.get(a.id) ?? 0)]));
     const sent = new Map<string, UnitId[]>();
     for (const t of list) {
       if (t === main || wanted <= 0) continue;
