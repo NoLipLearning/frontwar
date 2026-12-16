@@ -1,0 +1,48 @@
+name: Offline test lab
+
+# Rebuilds the offline test lab from the code on main after every merge and keeps it as the one
+# download at https://github.com/noliplearning/frontwar/releases/tag/lab-latest (the same link every time).
+# Also attached to the run as an artifact. Can be started by hand (Actions, Offline test lab, Run workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lab
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the lab
+        run: npm run lab:pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrontWar-Lab
+          path: reports/lab/FrontWar-Lab.zip
+          retention-days: 14
+      - name: Publish as the latest lab
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT=$(git rev-parse --short HEAD)
+          NOTES="Offline test lab built from commit $SHORT on $(date -u +%Y-%m-%d). Download FrontWar-Lab.zip, unzip it, read START-HERE.md. This release is replaced after every merge to main."
+          if gh release view lab-latest >/dev/null 2>&1; then
+            gh release edit lab-latest --notes "$NOTES" --target "$GITHUB_SHA"
+          else
+            gh release create lab-latest --title "Offline test lab (latest)" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          gh release upload lab-latest reports/lab/FrontWar-Lab.zip --clobber
