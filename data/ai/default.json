@@ -10,15 +10,15 @@
  ],
  "production": {
   "peace": {
-   "infantry_kit": 60,
+   "infantry_kit": 55,
    "artillery": 20,
-   "support_kit": 10,
+   "support_kit": 15,
    "fighter": 10
   },
   "war": {
-   "infantry_kit": 55,
+   "infantry_kit": 50,
    "artillery": 20,
-   "support_kit": 10,
+   "support_kit": 15,
    "fighter": 10,
    "close_support": 5
   }

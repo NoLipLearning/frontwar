@@ -21,7 +21,8 @@
     "quick": "node tools/run-ts.mjs tools/quick.ts",
     "battle": "node tools/run-ts.mjs tools/battle.ts",
     "metrics": "node tools/run-ts.mjs tools/metrics.ts",
-    "balance": "node tools/run-ts.mjs tools/balance.ts"
+    "balance": "node tools/run-ts.mjs tools/balance.ts",
+    "lab:pack": "node tools/run-ts.mjs tools/lab-pack.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

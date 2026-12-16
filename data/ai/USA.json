@@ -2,9 +2,9 @@
  "note": "United States: neutral and barely armed until 1940, then the arsenal of democracy: aircraft, trucks, carriers and merchant ships.",
  "production": {
   "peace": {
-   "infantry_kit": 35,
+   "infantry_kit": 30,
    "artillery": 10,
-   "support_kit": 8,
+   "support_kit": 13,
    "motor_transport": 10,
    "light_tank": 3,
    "medium_tank": 5,
@@ -12,9 +12,9 @@
    "bomber": 14
   },
   "war": {
-   "infantry_kit": 32,
+   "infantry_kit": 27,
    "artillery": 10,
-   "support_kit": 8,
+   "support_kit": 13,
    "motor_transport": 12,
    "light_tank": 3,
    "medium_tank": 7,

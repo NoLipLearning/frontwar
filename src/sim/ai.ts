@@ -517,7 +517,9 @@ export function leanToScarce(targets: Record<string, number>, stockpile: Record<
   // A glut (a line whose store is worth more than glutMilli divisions) gives up Arsenals to a kind that is short, however far apart the two are.
   const glut = glutMilli > 0 && rich !== '' && worth(rich) >= glutMilli && worth(scarce) < glutMilli && worth(rich) > worth(scarce);
   if (rich === '' || (!glut && worth(rich) < 2 * worth(scarce) + 2 * MILLI)) return;
-  const move = Math.min(Math.max(1, Math.floor(total / 10)), targets[rich]! - 1);
+  // The shift grows with the gap (a tenth of the Arsenals as a floor, a third of the gap's share at most): the mix is worked out afresh every month, so a flat tenth could never close a gap of ten divisions' worth.
+  const gap = Math.floor(((worth(rich) - worth(scarce)) * MILLI) / Math.max(1, worth(rich) + worth(scarce)));
+  const move = Math.min(Math.max(1, Math.floor(total / 10), Math.floor((total * gap) / (3 * MILLI))), targets[rich]! - 1);
   targets[rich] = targets[rich]! - move;
   targets[scarce] = (targets[scarce] ?? 0) + move;
 }
