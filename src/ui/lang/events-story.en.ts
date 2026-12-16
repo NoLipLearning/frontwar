@@ -11,6 +11,8 @@ export const eventStory: Record<string, string> = {
   "event.deu_reserves_called.call_up_reserves": "Call up the reserve classes",
   "event.deu_reserves_called.keep_reserves_home": "Keep the reserves at their jobs",
   "condition.fra_phoney_war": "The phoney war",
+  "condition.sun_winter_war": "Winter War: frozen roads and a broken line of march",
+  "condition.fin_winter_war": "The Winter War: snow, forest and the Mannerheim Line",
   "event.fra_phoney_war.title": "The phoney war",
   "event.fra_phoney_war.text": "France is at war, but the army is told to sit behind the forts and wait for the blockade to work. Reserves drill, generals argue about doctrine, and the men grow bored. Mobilising fully now would cost money and goodwill, but it would leave France ready when the blow falls.",
   "event.fra_phoney_war.wait_behind_maginot": "Wait behind the Maginot Line",
