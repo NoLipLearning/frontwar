@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { genericFaces } from './brief3';
 import { t } from './lang/en';
 
 /** One portrait as listed in public/portraits/index.json (made by tools/art/portraits.py). */
@@ -40,14 +41,14 @@ export function usePortraits(): Record<string, PortraitEntry> {
 /** Who a portrait shows, for the stand-in picture when there is no archive photo. */
 export type PortraitRole = 'politician' | 'general' | 'admiral' | 'air';
 
-/** Fictional stand-in faces (public/portraits/generic), how many of each role. */
+/** Fictional stand-in faces (public/portraits/generic), how many of each role before art brief 3 (`genericFaces` counts the ones added since). */
 const GENERIC: Record<PortraitRole, number> = { politician: 4, general: 4, admiral: 2, air: 2 };
 
 /** The stand-in picture for a person without a photo: always the same one for the same name. */
 export function genericPortrait(name: string, role: PortraitRole): string {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return `generic/${role}-${(h % GENERIC[role]) + 1}.webp`;
+  return `generic/${role}-${(h % genericFaces(role, GENERIC[role])) + 1}.webp`;
 }
 
 /**

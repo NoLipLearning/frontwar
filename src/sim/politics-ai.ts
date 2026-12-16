@@ -1,4 +1,5 @@
 import { HOURS_PER_DAY, dayFromText } from './calendar';
+import { planWay } from './shipping';
 import type { Command } from './commands';
 import { workshopTotals } from './economy';
 import { ownsLand } from './effects';
@@ -261,6 +262,8 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       if (!state.countries[victim] || state.countries[victim]!.overlord !== '') continue;
       if (friend === '' || (works()[victim] ?? 0) > (works()[friend] ?? 0) || ((works()[victim] ?? 0) === (works()[friend] ?? 0) && victim < friend)) friend = victim;
     }
+    // Only a friend the arms can actually reach: the order is refused without a way to ship them.
+    if (friend !== '' && rules.lendLease?.stream && land && planWay(state, land, country, friend).link === 'none') friend = '';
     if (friend !== '') {
       let kinds = 0;
       for (const equipment of Object.keys(c.stockpile).sort()) {

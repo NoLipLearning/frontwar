@@ -2,9 +2,9 @@
  "note": "Italy: a Mediterranean navy, bombers and a large infantry army short of modern kit. Rivals France and Britain at sea. Lorries added 2026-12-11 so its tank divisions can be filled (3 of the infantry kit share).",
  "production": {
   "peace": {
-   "infantry_kit": 47,
+   "infantry_kit": 42,
    "artillery": 15,
-   "support_kit": 8,
+   "support_kit": 13,
    "light_tank": 4,
    "medium_tank": 3,
    "fighter": 12,
@@ -12,9 +12,9 @@
    "motor_transport": 3
   },
   "war": {
-   "infantry_kit": 47,
+   "infantry_kit": 42,
    "artillery": 15,
-   "support_kit": 8,
+   "support_kit": 13,
    "light_tank": 4,
    "medium_tank": 3,
    "fighter": 12,

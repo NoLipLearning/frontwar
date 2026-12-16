@@ -700,7 +700,10 @@
    "y": 0,
    "days": 70,
    "exclusive": [
-    "ita_path_togliatti"
+    "ita_path_togliatti",
+    "ita_path_crown",
+    "ita_path_christian",
+    "ita_path_social_republic"
    ],
    "effects": [
     {
@@ -727,7 +730,10 @@
    "y": 2,
    "days": 70,
    "exclusive": [
-    "ita_path_badoglio"
+    "ita_path_badoglio",
+    "ita_path_crown",
+    "ita_path_christian",
+    "ita_path_social_republic"
    ],
    "effects": [
     {
@@ -747,6 +753,576 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "ita_albanian_claims",
+   "x": 11,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "ALB"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "gone",
+     "country": "ALB"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "ALB"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    },
+    {
+     "type": "alarm",
+     "milli": 20
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "ita_greek_war",
+   "x": 11,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_albanian_claims"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    },
+    {
+     "type": "exists",
+     "country": "GRC"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "GRC"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "GRC"
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1500
+    },
+    {
+     "type": "mandate",
+     "amount": 30
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "ita_libyan_coast_road",
+   "x": 12,
+   "y": 0,
+   "days": 70,
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 2,
+     "fallback": "lowest"
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "ita_libyan_oil_search",
+   "x": 12,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_libyan_coast_road"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 300,
+     "fallback": "capital"
+    },
+    {
+     "type": "researchBonus",
+     "branch": "industry",
+     "milli": 500,
+     "uses": 1
+    }
+   ],
+   "ai": 14
+  },
+  {
+   "id": "ita_eritrea_port",
+   "x": 13,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "ita_proclaim_empire"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 1,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 14
+  },
+  {
+   "id": "ita_japan_friendship",
+   "x": 14,
+   "y": 1,
+   "days": 35,
+   "requires": [
+    [
+     "ita_axis"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1937
+    },
+    {
+     "type": "exists",
+     "country": "JPN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "JPN"
+    },
+    {
+     "type": "mandate",
+     "amount": 20
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "ita_spanish_alliance",
+   "x": 14,
+   "y": 2,
+   "days": 35,
+   "requires": [
+    [
+     "ita_spanish_intervention"
+    ]
+   ],
+   "available": [
+    {
+     "type": "exists",
+     "country": "ESP_R"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ESP_R"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 20
+  },
+  {
+   "id": "ita_war_on_france",
+   "x": 15,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "ita_steel_pact"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    },
+    {
+     "type": "exists",
+     "country": "FRA"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "FRA"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "FRA"
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "warSupport",
+     "milli": 40
+    },
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1500
+    }
+   ],
+   "ai": 40
+  },
+  {
+   "id": "ita_mediterranean_war",
+   "x": 15,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "ita_war_on_france"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1940
+    },
+    {
+     "type": "exists",
+     "country": "GBR"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "GBR"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "GBR"
+    },
+    {
+     "type": "condition",
+     "condition": "ita_mediterranean_war",
+     "days": 730
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 38
+  },
+  {
+   "id": "ita_rail_electrification",
+   "x": 16,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_autarky"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "infrastructure",
+     "count": 3,
+     "fallback": "lowest"
+    },
+    {
+     "type": "condition",
+     "condition": "ita_electric_rail",
+     "days": 0
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "ita_submarine_fleet",
+   "x": 16,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_big_ships"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "states": [
+      "ITA-006"
+     ],
+     "fallback": "roomiest"
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 1
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "ita_carrier_plan",
+   "x": 17,
+   "y": 3,
+   "days": 105,
+   "requires": [
+    [
+     "ita_submarine_fleet"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "fallback": "roomiest"
+    },
+    {
+     "type": "equipment",
+     "equipment": "naval_bomber",
+     "amount": 60
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "ita_alpine_troops",
+   "x": 18,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "ita_alpine_wall"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 1500
+    },
+    {
+     "type": "condition",
+     "condition": "ita_alpine_troops",
+     "days": 0
+    },
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 1,
+     "states": [
+      "ITA-002",
+      "ITA-007"
+     ]
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "ita_motor_pool",
+   "x": 18,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "ita_army_reform"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    },
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 100
+    }
+   ],
+   "ai": 16
+  },
+  {
+   "id": "ita_path_crown",
+   "x": 10,
+   "y": 1,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio",
+    "ita_path_togliatti",
+    "ita_path_christian",
+    "ita_path_social_republic"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Dino Grandi",
+     "party": "Royal cabinet",
+     "ideology": "authoritarian",
+     "state": "Victor Emmanuel III"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_path_christian",
+   "x": 10,
+   "y": 3,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio",
+    "ita_path_togliatti",
+    "ita_path_crown",
+    "ita_path_social_republic"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "democratic",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Alcide De Gasperi",
+     "party": "Christian Democracy",
+     "ideology": "democratic"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_path_social_republic",
+   "x": 10,
+   "y": 4,
+   "days": 70,
+   "exclusive": [
+    "ita_path_badoglio",
+    "ita_path_togliatti",
+    "ita_path_crown",
+    "ita_path_christian"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "fascist",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Alessandro Pavolini",
+     "party": "Republican Fascist Party",
+     "ideology": "fascist"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "ita_yugoslav_pact",
+   "x": 14,
+   "y": 3,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1937
+    },
+    {
+     "type": "exists",
+     "country": "YUG"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 8
   }
  ]
 }

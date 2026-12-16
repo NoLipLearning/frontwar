@@ -52,6 +52,8 @@ export interface AiRound {
   guarded: Map<CountryId, ProvinceId[]>;
   /** Enemies behind each country's lines, worked out when first asked (`rearThreats`). */
   rear: Map<CountryId, RearThreats>;
+  /** The formations kept on rear duty (no more than each post asks for), worked out when first asked. */
+  rearKept: Map<CountryId, Set<UnitId>>;
   /** Air wings on a mission, by the state they fly over (when there are air rules). */
   wings?: Map<string, WingState[]>;
 }
@@ -102,7 +104,7 @@ export function aiRound(state: GameState, land: LandData): AiRound {
     sa.add(b);
     sb.add(a);
   }
-  return { hour: state.hour, held, unitsOf, unitsAt, provincesOf, enemies, guarded: new Map(), rear: new Map(), wings: land.air ? wingsByTarget(state) : undefined };
+  return { hour: state.hour, held, unitsOf, unitsAt, provincesOf, enemies, guarded: new Map(), rear: new Map(), rearKept: new Map(), wings: land.air ? wingsByTarget(state) : undefined };
 }
 
 /** The round to use: the one given if it is for this hour, else a new one. */
@@ -272,8 +274,34 @@ export interface RearThreats {
 
 /** Whether a formation outside an army is on duty behind the lines (see `planRearOrders`). */
 export function onRearDuty(state: GameState, land: LandData, unit: UnitState, round: AiRound): boolean {
-  const at = unit.path.length > 0 ? unit.path[unit.path.length - 1]! : unit.province;
-  return rearThreats(state, land, unit.owner, round).posts.has(at);
+  return rearKept(state, land, unit.owner, round).has(unit.id);
+}
+
+/**
+ * The formations outside an army that stay on rear duty: at each post no more than it asks for
+ * (`need`), in ID order. The rest are released, so a capital the enemy is near does not hold the
+ * whole reserve for ever.
+ */
+function rearKept(state: GameState, land: LandData, country: CountryId, round: AiRound): Set<UnitId> {
+  const known = round.rearKept.get(country);
+  if (known) return known;
+  const kept = new Set<UnitId>();
+  const { posts, need } = rearThreats(state, land, country, round);
+  if (posts.size > 0) {
+    const inArmy = ownArmyOf(state, country);
+    const taken = new Map<ProvinceId, number>();
+    for (const u of ownUnits(state, round, country)) {
+      if (inArmy.has(u.id)) continue;
+      const at = u.path.length > 0 ? u.path[u.path.length - 1]! : u.province;
+      if (!posts.has(at)) continue;
+      const n = taken.get(at) ?? 0;
+      if (n >= (need.get(at) ?? 1)) continue;
+      taken.set(at, n + 1);
+      kept.add(u.id);
+    }
+  }
+  round.rearKept.set(country, kept);
+  return kept;
 }
 
 function rearThreats(state: GameState, land: LandData, country: CountryId, round: AiRound): RearThreats {
@@ -386,13 +414,15 @@ export function planRearOrders(state: GameState, land: LandData, country: Countr
   // Formations outside an army already bound for a post, or holding one, count and stay. Those in
   // an army do not count: its plan may send them elsewhere at any hour.
   const going = new Map<ProvinceId, number>();
+  const kept = rearKept(state, land, country, round);
   const busy = new Set<UnitId>(portGuards(state, land, country, inArmy, round).values());
   for (const l of state.landings ?? []) busy.add(l.unit);
   for (const u of mine) {
     if (inArmy.has(u.id) || busy.has(u.id)) continue;
     const goal = u.path[u.path.length - 1];
-    if (goal !== undefined) going.set(goal, (going.get(goal) ?? 0) + 1);
-    else if (blocks.includes(u.province)) {
+    if (goal !== undefined) {
+      if (kept.has(u.id) || !order.includes(goal)) going.set(goal, (going.get(goal) ?? 0) + 1);
+    } else if (blocks.includes(u.province) && kept.has(u.id)) {
       going.set(u.province, (going.get(u.province) ?? 0) + 1);
       busy.add(u.id);
     }
@@ -487,7 +517,9 @@ export function leanToScarce(targets: Record<string, number>, stockpile: Record<
   // A glut (a line whose store is worth more than glutMilli divisions) gives up Arsenals to a kind that is short, however far apart the two are.
   const glut = glutMilli > 0 && rich !== '' && worth(rich) >= glutMilli && worth(scarce) < glutMilli && worth(rich) > worth(scarce);
   if (rich === '' || (!glut && worth(rich) < 2 * worth(scarce) + 2 * MILLI)) return;
-  const move = Math.min(Math.max(1, Math.floor(total / 10)), targets[rich]! - 1);
+  // The shift grows with the gap (a tenth of the Arsenals as a floor, a third of the gap's share at most): the mix is worked out afresh every month, so a flat tenth could never close a gap of ten divisions' worth.
+  const gap = Math.floor(((worth(rich) - worth(scarce)) * MILLI) / Math.max(1, worth(rich) + worth(scarce)));
+  const move = Math.min(Math.max(1, Math.floor(total / 10), Math.floor((total * gap) / (3 * MILLI))), targets[rich]! - 1);
   targets[rich] = targets[rich]! - move;
   targets[scarce] = (targets[scarce] ?? 0) + move;
 }
@@ -2097,10 +2129,16 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[i]!, cuts[i + 1]!);
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
+      // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):
+      // redraw it so the army faces where the enemy is now. The same enemy keeps the plan built,
+      // so the army goes on with its offensive.
+      const fresh = [...sector].sort();
+      const stale = army.sector.length > 0 && (army.sector.length !== fresh.length || army.sector.some((id, k) => id !== fresh[k]));
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         return;
       }
+      if (stale) commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);

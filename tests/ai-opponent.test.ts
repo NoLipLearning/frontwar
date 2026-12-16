@@ -4,6 +4,7 @@ import {
   GameSession,
   MAX_COOLDOWNS,
   aiRound,
+  onRearDuty,
   buildLandData,
   coolingDown,
   createInitialState,
@@ -294,6 +295,35 @@ describe('the computer keeps blockers out of its armies', () => {
     const next = planOperations(state, land, 'DEU', aiRound(state, land));
     const taken = next.filter((c) => c.type === 'army.assign' || c.type === 'army.create').flatMap((c) => (c as { units: string[] }).units);
     for (const id of [...sent, ...released]) expect(taken).not.toContain(id);
+  });
+});
+
+describe('the computer redraws a stale sector', () => {
+  it('gives an army facing one enemy a fresh front when its old sector no longer belongs to the border, keeping the plan', () => {
+    const { state, army } = offensiveReady();
+    army.sector = ['NLD-001'];
+    army.planningMilli = 200;
+    const commands = planOperations(state, land, 'DEU', undefined, strategy);
+    expect(commands.some((c) => c.type === 'army.front' && c.army === army.id)).toBe(true);
+  });
+});
+
+describe('the computer releases surplus blockers', () => {
+  it('keeps only as many formations at a block as it asks for and frees the rest for the armies', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
+    new GameSession(state, rules, land).issue({ type: 'diplomacy.declareWar', country: 'LUX', target: 'DEU' });
+    const german = Object.values(state.units).find((u) => u.owner === 'DEU')!;
+    const near = land.neighbours[berlin]!.find((p) => state.states[land.state[p]!]!.owner === 'DEU' && land.neighbours[p]!.some((n) => n !== berlin && state.states[land.state[n]!]!.owner === 'DEU' && !land.neighbours[berlin]!.includes(n)))!;
+    const raidAt = land.neighbours[near]!.find((n) => n !== berlin && state.states[land.state[n]!]!.owner === 'DEU' && !land.neighbours[berlin]!.includes(n))!;
+    state.units['RAID0'] = { ...german, id: 'RAID0', owner: 'LUX', province: raidAt, path: [] };
+    state.control[raidAt] = 'LUX';
+    // Eight idle formations all stand in Berlin; the block asks for one.
+    const ids = Object.keys(state.units).filter((id) => state.units[id]!.owner === 'DEU').sort().slice(0, 8);
+    for (const id of ids) { state.units[id]!.province = berlin; state.units[id]!.path = []; }
+    const round = aiRound(state, land);
+    const kept = ids.filter((id) => onRearDuty(state, land, state.units[id]!, round));
+    expect(kept.length).toBeLessThanOrEqual(2);
+    expect(kept.length).toBeLessThan(ids.length);
   });
 });
 

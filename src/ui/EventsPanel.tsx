@@ -2,7 +2,7 @@ import type { Command, CommandResult, DecisionRule, EventsData, GameState, LandD
 import { decisionCheck, eventRuleOf } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
-import { eventPictureUrl } from './eventPictures';
+import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
@@ -82,7 +82,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
                     const left = last !== undefined && d.cooldownDays > 0 ? last + d.cooldownDays * 24 - state.hour : 0;
                     return (
                       <div key={d.id} className={`decision${check.ok ? '' : ' blocked'}`} title={check.ok ? effects : `${check.reason}\n${effects}`}>
-                        <img className="decision-icon" src={eventPictureUrl(d.id)} alt="" loading="lazy" />
+                        <img className="decision-icon" src={decisionPictureUrl(d.id)} alt="" loading="lazy" />
                         <div className="decision-body">
                           <div className="decision-top">
                             <strong>{et(`decision.${d.id}.title`)}</strong>
