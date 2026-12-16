@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { MILLI, POOLS, allyResearchMilli, checkDoctrineBoost, doctrinePool, poolMilli, type ExperiencePoolRules, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
 import { ArtIcon } from './Art';
+import { brief3Or } from './brief3';
 import { branchPicture, pictureFile, techPicture, type TechPicture } from './techPictures';
 
 interface Props {
@@ -57,10 +58,10 @@ export function branchColumns(rules: ResearchRules, branch: string): TechRule[][
 
 const ART = `${import.meta.env.BASE_URL}art/`;
 
-function TechArt({ picture, big = false }: { picture: TechPicture; big?: boolean }) {
+function TechArt({ picture, big = false, id }: { picture: TechPicture; big?: boolean; id?: string }) {
   return (
     <span className={`tech-pic ${picture.kind}${big ? ' big' : ''}`}>
-      <img src={`${ART}${pictureFile(picture)}`} alt="" aria-hidden="true" loading="lazy" />
+      <img src={brief3Or(id ? [`tech-${id}`] : [], `${ART}${pictureFile(picture)}`)} alt="" aria-hidden="true" loading="lazy" />
     </span>
   );
 }
@@ -151,7 +152,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
         onMouseLeave={() => setTip(null)}
         onBlur={() => setTip(null)}
       >
-        <TechArt picture={techPicture(tech)} />
+        <TechArt picture={techPicture(tech)} id={tech.id} />
         <span className="tech-body">
           <span className="tech-name">{name(tech.id)}</span>
           <span className="tech-foot">
@@ -178,7 +179,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
     return (
       <div id="tech-tip" className="tech-tip panel" role="tooltip" style={tip!.style} data-testid="tech-tip">
         <div className="tech-tip-head">
-          <TechArt picture={techPicture(tech)} big />
+          <TechArt picture={techPicture(tech)} id={tech.id} big />
           <div>
             <strong>{name(tech.id)}</strong>
             <div className="muted">{rt('research.tip.year', { year: tech.year })} · {rt(`research.branch.${tech.branch}`)}</div>
@@ -261,7 +262,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
             const pct = Math.min(100, Math.floor((project.progressMilli * 100) / pace.costMilli));
             return (
               <div key={i} className="slot" data-testid="research-slot" title={rt('research.progressWhy', { done: (project.progressMilli / MILLI).toFixed(0), cost: tech.days, daily: (pace.dailyMilli / MILLI).toFixed(2), why })}>
-                <TechArt picture={techPicture(tech)} />
+                <TechArt picture={techPicture(tech)} id={tech.id} />
                 <div className="slot-body">
                   <div className="queue-head">
                     <strong>{name(tech.id)}</strong>
@@ -361,7 +362,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
                   const tech = rules.techs.find((t) => t.model?.family === f && t.model.generation === g);
                   return (
                     <li key={f}>
-                      {tech && <TechArt picture={techPicture(tech)} />}
+                      {tech && <TechArt picture={techPicture(tech)} id={tech.id} />}
                       <span>{rt(`model.${f}`)}<br /><small className="muted">{tech ? name(tech.id) : '-'} ({rt('model.generation', { n: g })})</small></span>
                     </li>
                   );

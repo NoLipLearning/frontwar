@@ -2,6 +2,8 @@
  * The picture shown at the top of each event card (public/art/events/event-<kind>.webp).
  * Pictures are drawing only; an event not listed here shows the crisis picture.
  */
+import { brief3Or } from './brief3';
+
 export type EventPicture = 'air' | 'crisis' | 'diplomacy' | 'election' | 'industry' | 'navy' | 'peace' | 'research' | 'uprising' | 'war'
   | 'air-raid' | 'atomic' | 'desert-front' | 'evacuation' | 'landing' | 'mobilisation' | 'occupation' | 'pacific' | 'partisans' | 'purge' | 'surrender' | 'winter-front';
 
@@ -37,5 +39,10 @@ export function eventPicture(event: string): EventPicture {
 }
 
 export function eventPictureUrl(event: string): string {
-  return `${import.meta.env.BASE_URL}art/events/event-${eventPicture(event)}.webp`;
+  return brief3Or([`event-${event}`], `${import.meta.env.BASE_URL}art/events/event-${eventPicture(event)}.webp`);
+}
+
+/** A decision's icon: its own picture when it has been made, else the event picture of its kind. */
+export function decisionPictureUrl(id: string): string {
+  return brief3Or([`decision-${id}`], `${import.meta.env.BASE_URL}art/events/event-${eventPicture(id)}.webp`);
 }

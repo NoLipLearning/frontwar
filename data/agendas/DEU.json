@@ -576,7 +576,9 @@
    "y": 0,
    "days": 70,
    "exclusive": [
-    "deu_path_papen"
+    "deu_path_papen",
+    "deu_path_kaiser",
+    "deu_path_resistance"
    ],
    "effects": [
     {
@@ -603,7 +605,9 @@
    "y": 2,
    "days": 70,
    "exclusive": [
-    "deu_path_thaelmann"
+    "deu_path_thaelmann",
+    "deu_path_kaiser",
+    "deu_path_resistance"
    ],
    "effects": [
     {
@@ -623,6 +627,803 @@
     }
    ],
    "ai": 0
+  },
+  {
+   "id": "deu_naval_rearmament",
+   "x": 10,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_open_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 2,
+     "states": [
+      "DEU-004",
+      "DEU-008"
+     ]
+    },
+    {
+     "type": "researchBonus",
+     "branch": "naval",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "deu_u_boat_programme",
+   "x": 10,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_naval_rearmament"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "shipyard",
+     "count": 1,
+     "states": [
+      "DEU-008"
+     ],
+     "fallback": "roomiest"
+    },
+    {
+     "type": "condition",
+     "condition": "deu_u_boat_arm",
+     "days": 0
+    },
+    {
+     "type": "convoys",
+     "amount": 10
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "deu_naval_air_arm",
+   "x": 10,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "deu_u_boat_programme"
+    ],
+    [
+     "deu_air_expansion"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "naval_bomber",
+     "amount": 60
+    },
+    {
+     "type": "equipment",
+     "equipment": "fighter",
+     "amount": 60
+    },
+    {
+     "type": "build",
+     "building": "airfield",
+     "count": 1,
+     "fallback": "roomiest"
+    }
+   ],
+   "ai": 16
+  },
+  {
+   "id": "deu_goering_works",
+   "x": 11,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_state_steelworks"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "arsenal",
+     "count": 1,
+     "states": [
+      "DEU-004"
+     ]
+    },
+    {
+     "type": "resource",
+     "resource": "steel",
+     "amount": 800,
+     "states": [
+      "DEU-004"
+     ]
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "deu_synthetic_rubber",
+   "x": 11,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_synthetic_fuel"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "resource",
+     "resource": "rubber",
+     "amount": 150,
+     "states": [
+      "DEU-006"
+     ]
+    },
+    {
+     "type": "build",
+     "building": "workshop",
+     "count": 1,
+     "states": [
+      "DEU-006"
+     ]
+    }
+   ],
+   "ai": 18
+  },
+  {
+   "id": "deu_research_pool",
+   "x": 12,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_four_year_plan"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "researchBonus",
+     "branch": "electronics",
+     "milli": 500,
+     "uses": 2
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "deu_rocketry",
+   "x": 12,
+   "y": 3,
+   "days": 105,
+   "requires": [
+    [
+     "deu_research_pool"
+    ],
+    [
+     "deu_air_expansion"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "researchBonus",
+     "branch": "air",
+     "milli": 500,
+     "uses": 2
+    },
+    {
+     "type": "researchSlot",
+     "count": 1
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "deu_westwall",
+   "x": 13,
+   "y": 1,
+   "days": 70,
+   "requires": [
+    [
+     "deu_rhineland"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 3,
+     "states": [
+      "DEU-001",
+      "DEU-002",
+      "DEU-003"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "deu_fortified_west",
+     "days": 0
+    }
+   ],
+   "ai": 34
+  },
+  {
+   "id": "deu_reserve_army",
+   "x": 14,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_army_expansion"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "infantry_kit",
+     "amount": 3000
+    },
+    {
+     "type": "equipment",
+     "equipment": "support_kit",
+     "amount": 200
+    }
+   ],
+   "ai": 24
+  },
+  {
+   "id": "deu_armour_production",
+   "x": 14,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "deu_armoured_divisions"
+    ]
+   ],
+   "effects": [
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 400
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 200
+    }
+   ],
+   "ai": 22
+  },
+  {
+   "id": "deu_anti_comintern",
+   "x": 15,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "JPN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "JPN"
+    },
+    {
+     "type": "mandate",
+     "amount": 30
+    },
+    {
+     "type": "alarm",
+     "milli": 20
+    }
+   ],
+   "ai": 42
+  },
+  {
+   "id": "deu_italy_alignment",
+   "x": 16,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "ITA"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ITA"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    },
+    {
+     "type": "alarm",
+     "milli": 20
+    }
+   ],
+   "ai": 36
+  },
+  {
+   "id": "deu_soviet_pact",
+   "x": 17,
+   "y": 0,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "SUN"
+    },
+    {
+     "type": "atPeace"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "SUN"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "SUN",
+     "days": 700
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    },
+    {
+     "type": "alarm",
+     "milli": 30
+    }
+   ],
+   "ai": 52
+  },
+  {
+   "id": "deu_danubian_ties",
+   "x": 16,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_union_with_austria"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "HUN"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ROU"
+    },
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "BGR"
+    },
+    {
+     "type": "resource",
+     "resource": "oil",
+     "amount": 300,
+     "fallback": "capital"
+    }
+   ],
+   "ai": 26
+  },
+  {
+   "id": "deu_danzig_or_war",
+   "x": 17,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_bohemia_moravia"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "POL"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "POL"
+    }
+   ],
+   "effects": [
+    {
+     "type": "alarm",
+     "milli": 40
+    },
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "POL"
+    },
+    {
+     "type": "mandate",
+     "amount": 40
+    }
+   ],
+   "ai": 62
+  },
+  {
+   "id": "deu_eastern_plan",
+   "x": 17,
+   "y": 4,
+   "days": 70,
+   "requires": [
+    [
+     "deu_danzig_or_war"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "POL"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "POL"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "POL"
+    },
+    {
+     "type": "condition",
+     "condition": "deu_eastern_plan",
+     "days": 365
+    },
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 150
+    },
+    {
+     "type": "equipment",
+     "equipment": "artillery",
+     "amount": 150
+    }
+   ],
+   "ai": 58
+  },
+  {
+   "id": "deu_alsace_lorraine",
+   "x": 15,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_westwall"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "FRA"
+    }
+   ],
+   "bypass": [
+    {
+     "type": "atWarWith",
+     "country": "FRA"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "FRA"
+    },
+    {
+     "type": "alarm",
+     "milli": 30
+    },
+    {
+     "type": "warSupport",
+     "milli": 30
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_western_plan",
+   "x": 16,
+   "y": 5,
+   "days": 105,
+   "requires": [
+    [
+     "deu_eastern_plan"
+    ],
+    [
+     "deu_alsace_lorraine"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1939
+    },
+    {
+     "type": "exists",
+     "country": "FRA"
+    }
+   ],
+   "effects": [
+    {
+     "type": "warGoal",
+     "by": "@",
+     "on": "FRA"
+    },
+    {
+     "type": "condition",
+     "condition": "deu_western_offensive",
+     "days": 365
+    },
+    {
+     "type": "equipment",
+     "equipment": "light_tank",
+     "amount": 200
+    },
+    {
+     "type": "equipment",
+     "equipment": "motor_transport",
+     "amount": 300
+    },
+    {
+     "type": "mandate",
+     "amount": 50
+    }
+   ],
+   "ai": 50
+  },
+  {
+   "id": "deu_path_kaiser",
+   "x": 9,
+   "y": 1,
+   "days": 70,
+   "exclusive": [
+    "deu_path_thaelmann",
+    "deu_path_papen",
+    "deu_path_resistance"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "authoritarian",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Heinrich Brüning",
+     "party": "Imperial restoration cabinet",
+     "ideology": "authoritarian",
+     "state": "Crown Prince Wilhelm"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "deu_path_resistance",
+   "x": 9,
+   "y": 3,
+   "days": 70,
+   "exclusive": [
+    "deu_path_thaelmann",
+    "deu_path_papen",
+    "deu_path_kaiser"
+   ],
+   "effects": [
+    {
+     "type": "popularity",
+     "ideology": "democratic",
+     "milli": 200
+    },
+    {
+     "type": "leader",
+     "government": "Carl Goerdeler",
+     "party": "Resistance cabinet",
+     "ideology": "democratic"
+    },
+    {
+     "type": "stability",
+     "milli": -80
+    }
+   ],
+   "ai": 0
+  },
+  {
+   "id": "deu_atlantic_wall",
+   "x": 13,
+   "y": 2,
+   "days": 70,
+   "requires": [
+    [
+     "deu_westwall"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1942
+    },
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "coastalFort",
+     "count": 3,
+     "states": [
+      "DEU-001",
+      "DEU-004",
+      "DEU-008"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "deu_atlantic_wall",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_eastern_wall",
+   "x": 13,
+   "y": 3,
+   "days": 70,
+   "requires": [
+    [
+     "deu_westwall"
+    ]
+   ],
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1943
+    },
+    {
+     "type": "atWar"
+    }
+   ],
+   "effects": [
+    {
+     "type": "build",
+     "building": "fort",
+     "count": 3,
+     "states": [
+      "DEU-009",
+      "DEU-010",
+      "DEU-011"
+     ]
+    },
+    {
+     "type": "condition",
+     "condition": "deu_eastern_wall",
+     "days": 0
+    }
+   ],
+   "ai": 30
+  },
+  {
+   "id": "deu_spanish_alignment",
+   "x": 15,
+   "y": 1,
+   "days": 35,
+   "available": [
+    {
+     "type": "exists",
+     "country": "ESP_R"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "ESP_R"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 12
+  },
+  {
+   "id": "deu_yugoslav_friendship",
+   "x": 16,
+   "y": 1,
+   "days": 35,
+   "available": [
+    {
+     "type": "fromYear",
+     "year": 1938
+    },
+    {
+     "type": "exists",
+     "country": "YUG"
+    }
+   ],
+   "effects": [
+    {
+     "type": "treaty",
+     "a": "@",
+     "b": "YUG"
+    },
+    {
+     "type": "mandate",
+     "amount": 25
+    }
+   ],
+   "ai": 8
   }
  ]
 }

@@ -1,3 +1,4 @@
+import { Brief3Icon } from './Brief3Icon';
 import { FormationOverview } from './FormationOverview';
 import { askConfirm } from './confirm';
 import { locale } from './lang/language';
@@ -126,7 +127,7 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
               <div className="chips" data-testid="army-traits">
                 {(army.general.traits ?? []).length === 0
                   ? <small className="muted">{t('ops.noTraits')}</small>
-                  : (army.general.traits ?? []).map((id) => <span key={id} className="chip" title={traitWhy(id)}>{t(`ops.trait.${id}` as TextKey)}</span>)}
+                  : (army.general.traits ?? []).map((id) => <span key={id} className="chip" title={traitWhy(id)}><Brief3Icon id={`trait-${id}`} />{t(`ops.trait.${id}` as TextKey)}</span>)}
               </div>
               {earning.length > 0 && (
                 <small className="muted" data-testid="army-traits-next">

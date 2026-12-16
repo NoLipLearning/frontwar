@@ -5,6 +5,8 @@
  * name, else by the modifier it moves most.
  */
 
+import { brief3Or } from './brief3';
+
 const ART = `${import.meta.env.BASE_URL}art/`;
 
 export const GOAL_BADGES = [
@@ -172,3 +174,8 @@ export function conditionBadge(id: string, modifiers: Record<string, number | un
 
 export const goalBadgeUrl = (b: GoalBadge) => `${ART}agenda/goal-${b}.webp`;
 export const conditionBadgeUrl = (b: ConditionBadge) => `${ART}conditions/cond-${b}.webp`;
+
+/** A goal's own picture (art brief 3) when it has been made, else the badge picked for it above. */
+export const goalPictureUrl = (goal: GoalLike) => brief3Or([`goal-${goal.id}`], goalBadgeUrl(goalBadge(goal)));
+/** A Condition's own picture when it has been made, else its badge. */
+export const conditionPictureUrl = (id: string, modifiers: Record<string, number | undefined>) => brief3Or([`cond-${id}`], conditionBadgeUrl(conditionBadge(id, modifiers)));

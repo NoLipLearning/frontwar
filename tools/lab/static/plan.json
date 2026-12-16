@@ -1,0 +1,12 @@
+{
+  "name":"France timing check",
+  "mode":"west",
+  "seed":1,
+  "count":8,
+  "settings":[
+    {"name":"Control","values":{}},
+    {"name":"Fort 100","values":{"forts":100}},
+    {"name":"Fort 125","values":{"forts":125}},
+    {"name":"Recovery 300","values":{"org":300}}
+  ]
+}

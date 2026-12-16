@@ -1,3 +1,4 @@
+import { brief3Or } from './brief3';
 import { useRef, useState } from 'react';
 import { STAT_KEYS, factionOf, measureCountries, type GameState } from '../sim';
 import { Flag } from './Flag';
@@ -95,6 +96,9 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
   );
 }
 
+/** The loading picture (art brief 3) of each great power's 1936 start. */
+const LOADING: Record<string, string> = { DEU: 'germany', GBR: 'united-kingdom', FRA: 'france', SUN: 'soviet-union', USA: 'united-states', ITA: 'italy', JPN: 'japan' };
+
 /** The first screen: pick a country and the rules and start, carry on a saved game, or open a save file. */
 export function StartScreen({ countries, state, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onMultiplayer }: Props) {
   const [country, setCountry] = useState('DEU');
@@ -115,7 +119,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
   const nameOf = (id: string) => countries.find((c) => c.id === id)?.name ?? id;
   const setup: GameSetup = { difficulty, computer, ironman, agendas, play, endYear };
   return (
-    <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${import.meta.env.BASE_URL}art/title/title.webp)` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
+    <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${brief3Or([year === 1939 ? 'loading-the-1939-start' : `loading-${LOADING[country] ?? ''}-1936`], `${import.meta.env.BASE_URL}art/title/title.webp`)})` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
       {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
       <section className="panel start-panel start-wide">
         <h1 className={skinned ? 'sr-only' : undefined}>{t('start.title')}</h1>

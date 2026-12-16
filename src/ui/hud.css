@@ -365,3 +365,5 @@ html[data-skin='plain'] {
 /* Wide screens keep a margin on the left, so lists and their bullets do not touch the frame. */
 .dock-screen.wide > .panel { padding-left: 14px; padding-right: 14px; }
 .dock-screen .agenda-side { padding-left: 4px; }
+.screen-head.has-banner { background-size: cover; background-position: center; }
+.modes .art-icon, .mission-buttons .art-icon, .gov-option .art-icon { width: 1.3rem; height: 1.3rem; margin: 0 4px 0 0; vertical-align: middle; }

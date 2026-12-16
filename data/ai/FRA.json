@@ -2,9 +2,9 @@
  "note": "France: a defensive army behind the fortified frontier, many guns and tanks spread among the infantry, an air force rebuilt too late. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41.",
  "production": {
   "peace": {
-   "infantry_kit": 43,
+   "infantry_kit": 38,
    "artillery": 20,
-   "support_kit": 8,
+   "support_kit": 13,
    "motor_transport": 5,
    "light_tank": 4,
    "medium_tank": 7,
@@ -12,9 +12,9 @@
    "fighter": 12
   },
   "war": {
-   "infantry_kit": 43,
+   "infantry_kit": 38,
    "artillery": 20,
-   "support_kit": 8,
+   "support_kit": 13,
    "motor_transport": 5,
    "light_tank": 4,
    "medium_tank": 7,

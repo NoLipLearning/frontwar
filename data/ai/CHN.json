@@ -2,15 +2,15 @@
  "note": "China: an infantry army with few guns and almost no industry; everything for the war with Japan.",
  "production": {
   "peace": {
-   "infantry_kit": 70,
+   "infantry_kit": 65,
    "artillery": 15,
-   "support_kit": 10,
+   "support_kit": 15,
    "fighter": 5
   },
   "war": {
-   "infantry_kit": 72,
+   "infantry_kit": 67,
    "artillery": 15,
-   "support_kit": 10,
+   "support_kit": 15,
    "fighter": 3
   }
  },

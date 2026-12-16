@@ -1,3 +1,4 @@
+import { Brief3Icon } from './Brief3Icon';
 import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaWeather, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
@@ -79,7 +80,7 @@ function AdmiralRow({ fleet }: { fleet: FleetState }) {
       <dt>{t('admiral.title')}</dt>
       <dd data-testid="fleet-admiral" title={why}>
         {admiral ? `${admiral.name} ${stars(admiral.skill)}` : t('admiral.none')}
-        {admiral?.traits?.length ? <span className="muted"> {admiral.traits.map((id) => t(`admiral.trait.${id}` as TextKey)).join(', ')}</span> : null}
+        {admiral?.traits?.length ? <span className="muted"> {admiral.traits.map((id, i) => <span key={id}>{i > 0 ? ', ' : ''}<Brief3Icon id={`trait-${id}`} />{t(`admiral.trait.${id}` as TextKey)}</span>)}</span> : null}
       </dd>
     </>
   );
@@ -130,7 +131,7 @@ function FleetOrders({ state, land, fleet, sea, onOrder }: { state: GameState; l
           <div className="build mission-buttons">
             {NAVAL_MISSIONS.filter(usable).map((k) => (
               <button key={k} className={k === mission ? 'active' : ''} disabled={k !== 'none' && startArea.length === 0} title={t(`mission.${k}.why` as TextKey)} onClick={() => order(k, startArea)} data-testid={`mission-${k}`}>
-                {t(`mission.${k}` as TextKey)}
+                <Brief3Icon id={`mission-${k}`} />{t(`mission.${k}` as TextKey)}
               </button>
             ))}
           </div>

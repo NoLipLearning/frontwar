@@ -93,3 +93,54 @@ describe('second art pack', () => {
     for (const kind of ['units', 'agenda', 'conditions', 'medals', 'portraits']) expect(sources).toMatch(new RegExp(`^${kind}\\s`, 'm'));
   });
 });
+
+import { brief3Or, brief3Url, genericFaces } from '../src/ui/brief3';
+import { decisionPictureUrl, eventPictureUrl } from '../src/ui/eventPictures';
+
+describe('art brief 3', () => {
+  const brief = readText('docs/art-brief-3.md', 'utf8');
+  const cells = [...brief.matchAll(/^\d+\. \*\*.+?\*\* \[([A-Za-z0-9_-]+)\]/gm)].map((m) => m[1]!);
+  const rule = (file: string) => JSON.parse(readText(`data/rules/${file}.json`, 'utf8'));
+
+  it('has a file for every picture the manifest lists', () => {
+    const files = JSON.parse(readText('public/art/brief3.json', 'utf8')).files as Record<string, string>;
+    for (const [id, file] of Object.entries(files)) {
+      expect(cells, id).toContain(id);
+      expect(existsSync(`public/${file}`), id).toBe(true);
+    }
+  });
+
+  it('names every picture once, with IDs that belong to something in the game', () => {
+    expect(new Set(cells).size).toBe(cells.length);
+    const ids = (prefix: string) => cells.filter((c) => c.startsWith(prefix)).map((c) => c.slice(prefix.length));
+    const inGame = (prefix: string, known: Iterable<string>) => {
+      const set = new Set(known);
+      for (const id of ids(prefix)) expect(set.has(id), `${prefix}${id}`).toBe(true);
+    };
+    inGame('tech-', rule('research').techs.map((t: { id: string }) => t.id));
+    inGame('event-', rule('events').events.map((e: { id: string }) => e.id));
+    inGame('decision-', rule('events').decisions.map((d: { id: string }) => d.id));
+    const politics = rule('politics');
+    inGame('advisor-', politics.advisors.map((a: { id: string }) => a.id));
+    inGame('ideology-', politics.ideologies);
+    inGame('law-', Object.entries(politics.laws as Record<string, { id: string }[]>).flatMap(([g, ls]) => ls.map((l) => `${g}-${l.id}`)));
+    const goals = readdirSync('data/agendas').filter((f) => f !== 'index.json').flatMap((f) => JSON.parse(readText(`data/agendas/${f}`, 'utf8')).goals.map((g: { id: string }) => g.id));
+    inGame('goal-', goals);
+    inGame('trait-', [...Object.keys(rule('land').operations.traits), ...Object.keys(rule('navy').admirals.traits)]);
+    inGame('mission-', ['patrol', 'strike', 'raid', 'escort', 'mines', 'sweep']);
+    inGame('airmission-', ['superiority', 'support', 'bombing', 'naval_strike', 'air_supply', 'interception', 'rest']);
+  });
+
+  it('keeps today\'s picture until a picture of the brief exists', () => {
+    const files = { 'event-munich': 'art/events/event-munich.webp', 'politician-5': 'portraits/generic/politician-5.webp' };
+    expect(brief3Url('event-munich', files)).toMatch(/art\/events\/event-munich\.webp$/);
+    expect(brief3Url('event-rhineland', files)).toBeUndefined();
+    expect(brief3Or(['event-rhineland'], 'old.webp', files)).toBe('old.webp');
+    expect(brief3Or(['event-rhineland', 'event-munich'], 'old.webp', files)).toMatch(/event-munich\.webp$/);
+    expect(genericFaces('politician', 4, files)).toBe(5);
+    expect(genericFaces('general', 4, files)).toBe(4);
+    // With nothing made yet the interface asks for exactly the pictures it always had.
+    expect(eventPictureUrl('munich')).toMatch(/event-diplomacy\.webp$/);
+    expect(decisionPictureUrl('war_bonds')).toMatch(/event-crisis\.webp$/);
+  });
+});
