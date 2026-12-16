@@ -348,7 +348,7 @@ const AMBITION_LEAD_DAYS = 365;
  * - At peace: `prepare` when the world is alarmed enough, a country holds a war goal on it, or it means to start a war within a year; otherwise `build`.
  *   The rival is the country with a war goal on it, else the target of its own coming war, else the rival it fears most (attitude times strength).
  */
-export function planStrategy(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules): StrategicPlan {
+export function planStrategy(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules, borders?: ReadonlyMap<CountryId, ReadonlySet<CountryId>>): StrategicPlan {
   const strategy = strategyOf(book, country);
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   const ids = sortedIds(state.countries);
@@ -360,7 +360,11 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
   if (enemies.length > 0) {
     const friends = factionOf(state, country)?.members ?? [country];
     const ours = friends.reduce((n, id) => n + (strength[id] ?? 0), 0);
-    const theirs = enemies.reduce((n, id) => n + (strength[id] ?? 0), 0);
+    // Only enemies that can reach the country or its friends overland count against it, unless it has no land neighbours (an island): a far-off colony's garrison is no threat to its homeland.
+    const near = new Set<CountryId>();
+    for (const id of friends) for (const n of borders?.get(id) ?? []) near.add(n);
+    const reach = borders && (borders.get(country)?.size ?? 0) > 0 ? enemies.filter((id) => near.has(id)) : enemies;
+    const theirs = reach.reduce((n, id) => n + (strength[id] ?? 0), 0);
     let rival = enemies[0]!;
     for (const id of enemies) if ((strength[id] ?? 0) > (strength[rival] ?? 0)) rival = id;
     return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI || shortOfMen(state, country, strategy) ? 'defend' : 'war', rival);
@@ -383,8 +387,8 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
 }
 
 /** The `ai.plan` command, if the plan has changed. */
-export function planStrategyOrders(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules): Command[] {
-  const plan = planStrategy(state, book, country, strength, politics);
+export function planStrategyOrders(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules, borders?: ReadonlyMap<CountryId, ReadonlySet<CountryId>>): Command[] {
+  const plan = planStrategy(state, book, country, strength, politics, borders);
   const now = state.strategy?.[country];
   if (now && now.posture === plan.posture && now.rival === plan.rival) return [];
   return [{ type: 'ai.plan', country, posture: plan.posture, rival: plan.rival }];
