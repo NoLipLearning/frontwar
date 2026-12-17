@@ -1578,8 +1578,15 @@ function captureShareMilli(state: GameState, land: LandData, side: BattleSide): 
   const base = land.rules.combat.capture?.shareMilli ?? 0;
   if (base <= 0 || side.engaged.length === 0) return 0;
   let extra = 0;
-  for (const id of side.engaged) extra += formationRule(state, land, state.units[id]!.formation)?.effects?.capture ?? 0;
-  return Math.min(MILLI, base + Math.floor(extra / side.engaged.length));
+  // (A formation that was disbanded or lost during the battle may still be listed as engaged.)
+  let present = 0;
+  for (const id of side.engaged) {
+    const unit = state.units[id];
+    if (!unit) continue;
+    present++;
+    extra += formationRule(state, land, unit.formation)?.effects?.capture ?? 0;
+  }
+  return Math.min(MILLI, base + (present > 0 ? Math.floor(extra / present) : 0));
 }
 
 /** Equipment taken, in thousandths of an item, by country and kind; paid out whole by `payCaptures`. */
