@@ -6,6 +6,8 @@
 export const eventStory: Record<string, string> = {
   "condition.jpn_young_officers": "The young officers",
   "condition.chn_space_for_time": "Space for time",
+  "condition.chn_unprepared": "Unprepared armies: the north was not mobilised",
+  "condition.jpn_summer_offensive": "Summer offensive: Japan's armies strike first",
   "event.deu_reserves_called.title": "The reserve classes are called up",
   "event.deu_reserves_called.text": "The divisions that took Poland are worn and the spring offensive in the west is near. The army asks for the reserve classes, a million men who have been drilling at depots, so that losses can be made good as the attack goes in. Calling them takes workers from the factories and farms.",
   "event.deu_reserves_called.call_up_reserves": "Call up the reserve classes",

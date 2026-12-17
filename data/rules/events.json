@@ -64,6 +64,17 @@
               "days": 0
             },
             {
+              "type": "condition",
+              "condition": "chn_unprepared",
+              "days": 240
+            },
+            {
+              "type": "condition",
+              "condition": "jpn_summer_offensive",
+              "country": "JPN",
+              "days": 240
+            },
+            {
               "type": "joinWarsOf",
               "country": "XCC",
               "of": "@"
@@ -5517,6 +5528,12 @@
     },
     "chn_space_for_time": {
       "surrenderLineMilli": 300
+    },
+    "chn_unprepared": {
+      "defenceMilli": -250
+    },
+    "jpn_summer_offensive": {
+      "attackMilli": 300
     },
     "esp_army_of_africa": {
       "attackMilli": 100
