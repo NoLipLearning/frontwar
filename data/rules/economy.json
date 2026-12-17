@@ -100,13 +100,13 @@
     "support_kit": {
       "costMilli": 3000,
       "materialsMilli": {
-        "tungsten": 100
+        "tungsten": 30
       }
     },
     "artillery": {
       "costMilli": 3200,
       "materialsMilli": {
-        "tungsten": 200
+        "tungsten": 60
       }
     },
     "motor_transport": {
