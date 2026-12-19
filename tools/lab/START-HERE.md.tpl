@@ -4,6 +4,10 @@
 
 **Run something first** (steps below). Each run writes its own results page. `Saved-Results-OLD-STUDY.html` is a frozen study from an older version of the game (56 measured continuations): useful to see what a results page looks like, not as a picture of the game today.
 
+## New: the Tuning Lab app
+
+Double-click `Tuning-Lab.command` (Mac), `Tuning-Lab.cmd` (Windows) or `tuning-lab.sh` (Linux). A page opens in your browser where you can start a **Study for Claude** with one click, or pick any rule numbers and ranges yourself, watch the results come in, and press **Export** to get one zip to give Claude.
+
 ## Run on your computer
 
 1. Extract the entire ZIP to a writable folder. Keep the 27 files in `worlds` together.

@@ -10,6 +10,29 @@ It is like a wind tunnel: you don't play, you set up the experiment and read the
 It runs on your own Mac, using all its processor cores but one, with no internet needed once it is
 installed.
 
+## The easy way: the Tuning Lab app
+
+The Tuning Lab is a small program with its own page in your browser. Nothing goes on the internet:
+it runs games on your own processor cores and keeps every run in a folder on your computer.
+
+- **Start it:** in the downloaded Offline Lab folder, double-click `Tuning-Lab.command` (Mac),
+  `Tuning-Lab.cmd` (Windows) or `tuning-lab.sh` (Linux). From the game's own folder,
+  `npm run tuning-lab` does the same. Your browser opens the lab page.
+- **Study for Claude** (top of the page): pick how many games (400 is a good start, about an hour
+  and a half on 3 cores), press Start, leave it. It plays France 1940, Russia 1941 and whole games
+  from 1939, each with the numbers that matter most mixed at random, plus the rules as they are.
+  When it is done press **Export study for Claude** and give Claude the zip.
+- **Make your own test:** choose a war, search for any of the 2,000+ rule numbers, give each a
+  range or a list, say how many mixes and games, and what a good result is. Start, and watch the
+  charts fill in as the games finish.
+- **Stop and Resume** any time; closing the window stops the lab and Resume carries on later
+  without replaying finished games.
+- **Export for analysis** gives one zip with every result, a story of every game, the black box of
+  the first games, the summary and `CONTEXT.md`: the history yardsticks, where each number lives
+  and what it does, how much luck moves each result, and what changed since the previous run.
+
+The rest of this page is the older command-line way, which still works.
+
 ## Running it on your Mac: double-click
 
 ### Once: get ready

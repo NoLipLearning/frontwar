@@ -23,7 +23,8 @@
     "metrics": "node tools/run-ts.mjs tools/metrics.ts",
     "balance": "node tools/run-ts.mjs tools/balance.ts",
     "sweep": "node tools/run-ts.mjs tools/sweep.ts",
-    "lab:pack": "node tools/run-ts.mjs tools/lab-pack.ts"
+    "lab:pack": "node tools/run-ts.mjs tools/lab-pack.ts",
+    "tuning-lab": "node tools/run-ts.mjs tools/tuning-lab.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

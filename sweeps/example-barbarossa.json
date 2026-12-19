@@ -30,16 +30,12 @@
   "repeats": 8,
   "seed": 1,
   "goals": {
+    "capitalHeld": {
+      "target": 1,
+      "weight": 2
+    },
     "held6": {
       "better": "higher"
-    },
-    "lost": {
-      "better": "lower",
-      "weight": 0.5
-    },
-    "defenderFormations": {
-      "better": "higher",
-      "weight": 0.5
     }
   }
 }

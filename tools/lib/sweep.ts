@@ -13,7 +13,11 @@ import { playLeagueGame, passed, type LeagueBook } from '../league';
 import { WARS, applySets, savedWorld, type QuickWar } from './quick';
 import { Telemetry, describeTelemetryOutcome, storyDigest } from './telemetry';
 import { isRange, type OutcomeInfo, type SweepCombo, type SweepPlan, type SweepRecord } from './sweep-types';
-import { computerGame, readJson, type World } from './world';
+import leagueJson from '../../data/ai/league.json';
+import { sweepReport } from './sweep-report';
+import { computerGame, type World } from './world';
+
+const LEAGUE = leagueJson as unknown as LeagueBook;
 
 /** The great powers whose black box is recorded in every game. */
 export const WATCHED = ['DEU', 'FRA', 'GBR', 'ITA', 'JPN', 'POL', 'SUN', 'USA'];
@@ -137,6 +141,7 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
     ? {
         fellDays: { label: `Days until ${war.defender}'s capital fell`, unit: 'days', note: 'counted from the cut date; empty when it held' },
         inWindow: { label: 'Capital fell in the history window', unit: 'yes=1', note: `${war.from} to ${war.to}` },
+        capitalHeld: { label: `${war.defender}'s capital never fell`, unit: 'yes=1', note: `held to the end of the test (${war.until})` },
         held3: { label: `${war.defender} provinces held by ${war.attacker} after 3 months`, unit: 'provinces' },
         held6: { label: `${war.defender} provinces held by ${war.attacker} after 6 months`, unit: 'provinces' },
         lost: { label: `${war.attacker} provinces held by ${war.defender} at the end`, unit: 'provinces' },
@@ -149,7 +154,7 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
         alarms: { label: 'Sanity alarms (bugs)', unit: 'alarms' },
       };
   const out: Record<string, OutcomeInfo> = {};
-  const book = plan.test.kind === 'game' ? (readJson('data/ai/league.json') as LeagueBook) : null;
+  const book = plan.test.kind === 'game' ? LEAGUE : null;
   for (const name of [...names].sort()) {
     if (fixed[name]) out[name] = fixed[name]!;
     else if (name.startsWith('ms.') && book) {
@@ -187,8 +192,16 @@ export function warSave(world: World, plan: SweepPlan, rep: number, fresh = fals
 
 export interface PlayedGame { record: SweepRecord; story: unknown; digest: string }
 
+/** Where a game starts when not from the repository's files (the Tuning Lab passes its own saved worlds). */
+export interface SweepSources {
+  /** The save text a war test's repeat starts from (default: warSave, kept in reports/quick/). */
+  warSave?: (plan: SweepPlan, rep: number) => string;
+  /** The save text of the 1939 start (default: public/scenario/1939.json read from the repository). */
+  start1939?: () => string;
+}
+
 /** Plays one game of a sweep in this process. Settings change the shared rule books, so one game per process. */
-export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame): PlayedGame {
+export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, sources: SweepSources = {}): PlayedGame {
   const began = Date.now();
   const outcomes: Record<string, number | null> = {};
   let session: GameSession;
@@ -196,7 +209,7 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame): P
   if (plan.test.kind === 'war') {
     const test = plan.test;
     const spec = WARS[test.war as QuickWar];
-    const save = warSave(world, plan, game.rep);
+    const save = sources.warSave ? sources.warSave(plan, game.rep) : warSave(world, plan, game.rep);
     applySets(world, Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`));
     const state = loadGame(save);
     reroll(state, game.seed);
@@ -224,6 +237,7 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame): P
     const heldNow = heldBy(s, world, spec.defender, spec.attacker);
     Object.assign(outcomes, {
       fellDays: fell,
+      capitalHeld: fell === null ? 1 : 0,
       inWindow: fellText !== '' && fellText >= spec.from && fellText <= spec.to ? 1 : 0,
       held3: held3 ?? heldNow, held6: held6 ?? heldNow,
       lost: heldBy(s, world, spec.attacker, spec.defender),
@@ -232,8 +246,14 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame): P
   } else {
     const test = plan.test;
     applySets(world, Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`));
-    const book = readJson('data/ai/league.json') as LeagueBook;
-    session = computerGame(world, game.seed, test.start ?? '1936');
+    const book = LEAGUE;
+    if (test.start === '1939' && sources.start1939) {
+      // As computerGame does for the 1939 start, from the save text given.
+      const state = loadGame(sources.start1939());
+      state.rngState = (state.rngState ^ Math.imul(game.seed, 0x9e3779b1)) >>> 0;
+      session = new GameSession(state, RULES, world.land);
+      session.aiCountries = sortedIds(session.state.countries);
+    } else session = computerGame(world, game.seed, test.start ?? '1936');
     if (test.mode === 'free') session.state.options = { computer: 'free' };
     telemetry = new Telemetry(session, world.land, { countries: WATCHED });
     const years = test.years + (test.start === '1939' ? 3 : 0);
@@ -278,4 +298,22 @@ export function keepGame(dir: string, resultsFile: string, played: PlayedGame): 
   appendFileSync(join(dir, resultsFile), JSON.stringify(played.record) + '\n');
   writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.md`), played.digest);
   if (played.record.rep < STORY_REPEATS) writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.json.gz`), gzipSync(JSON.stringify(played.story)));
+}
+
+/** The report of a sweep folder: summary.md, dashboard.html and results.csv, from its plan and records. */
+export function writeSweepReport(dir: string, plan: SweepPlan, records: SweepRecord[] = readResults(dir)): void {
+  const names = new Set<string>();
+  for (const r of records) for (const k in r.outcomes) names.add(k);
+  const errors = records.filter((r) => r.error);
+  // Point Claude at the games worth reading: the baseline's first games and every crash.
+  const links = records.filter((r) => (r.combo === 0 && r.rep < 2) || r.error).slice(0, 20)
+    .map((r) => ({ label: `${r.error ? 'Crashed game' : 'Baseline game'} ${r.run}`, path: `stories/${runFile(r.run)}.md` }));
+  const notes = [
+    'Every game has a short digest in stories/<combo>-r<repeat>.md (events, alarms, each great power\'s arc, refused orders); the first repeats of each combination also keep the full black box as stories/*.json.gz (monthly vitals, battles, the computer\'s orders, alarms).',
+    ...(errors.length ? [`${errors.length} game(s) crashed: ${errors.slice(0, 5).map((r) => `${r.run} (${r.error!.split('\n')[0]!.slice(0, 120)})`).join('; ')}.`] : []),
+  ];
+  const { summary, html, csv } = sweepReport(plan, outcomeInfo(plan, names), records, { links, notes });
+  writeFileSync(join(dir, 'summary.md'), summary);
+  writeFileSync(join(dir, 'dashboard.html'), html);
+  writeFileSync(join(dir, 'results.csv'), csv);
 }

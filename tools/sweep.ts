@@ -12,8 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defaultJobs, runJobs } from './lib/parallel';
-import { checkPlan, checkPaths, games, outcomeInfo, readResults, runFile, shardOf, DEFAULT_SAVES } from './lib/sweep';
-import { sweepReport } from './lib/sweep-report';
+import { checkPlan, checkPaths, games, readResults, shardOf, writeSweepReport, DEFAULT_SAVES } from './lib/sweep';
 import type { SweepPlan } from './lib/sweep-types';
 import { Args, ROOT, loadWorld } from './lib/world';
 
@@ -26,21 +25,7 @@ function readPlan(path: string): SweepPlan {
 /** Writes summary.md, dashboard.html and results.csv for the results in `dir`. */
 export function writeReport(dir: string, plan?: SweepPlan): string {
   plan ??= JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8')) as SweepPlan;
-  const records = readResults(dir);
-  const names = new Set<string>();
-  for (const r of records) for (const k in r.outcomes) names.add(k);
-  const errors = records.filter((r) => r.error);
-  // Point Claude at the games worth reading: the baseline's first games and every crash.
-  const links = records.filter((r) => (r.combo === 0 && r.rep < 2) || r.error).slice(0, 20)
-    .map((r) => ({ label: `${r.error ? 'Crashed game' : 'Baseline game'} ${r.run}`, path: `stories/${runFile(r.run)}.md` }));
-  const notes = [
-    'Every game has a short digest in stories/<combo>-r<repeat>.md (events, alarms, each great power\'s arc, refused orders); the first repeats of each combination also keep the full black box as stories/*.json.gz (monthly vitals, battles, the computer\'s orders, alarms).',
-    ...(errors.length ? [`${errors.length} game(s) crashed: ${errors.slice(0, 5).map((r) => `${r.run} (${r.error!.split('\n')[0]!.slice(0, 120)})`).join('; ')}.`] : []),
-  ];
-  const { summary, html, csv } = sweepReport(plan, outcomeInfo(plan, names), records, { links, notes });
-  writeFileSync(join(dir, 'summary.md'), summary);
-  writeFileSync(join(dir, 'dashboard.html'), html);
-  writeFileSync(join(dir, 'results.csv'), csv);
+  writeSweepReport(dir, plan, readResults(dir));
   return dir;
 }
 
