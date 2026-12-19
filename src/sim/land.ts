@@ -1,4 +1,5 @@
 import { tally } from './ledger';
+import { note, noting } from './diary';
 import { randomInt } from './rng';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { warSupportEffect, type PoliticsRules } from './politics';
@@ -1857,6 +1858,13 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
   }
   if (!rebuilding) return;
   // In ID order, so that when the stockpile runs short every machine gives it to the same formations.
+  // For the diary: what held each country's rebuilding back today, formations by cause.
+  const held = noting() ? new Map<CountryId, Map<string, number>>() : undefined;
+  const blame = (country: CountryId, cause: string) => {
+    let m = held!.get(country);
+    if (!m) held!.set(country, (m = new Map()));
+    m.set(cause, (m.get(cause) ?? 0) + 1);
+  };
   for (const id of rebuilding.sort()) {
     const unit = state.units[id]!;
     const country = state.countries[unit.owner];
@@ -1866,13 +1874,24 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     if (!country || !stock || !needs) continue;
     const reinforce = withBonus(rules.reinforceDailyMilli, techBonus(state, unit.owner, 'land.reinforce'));
     let gain = Math.min(MILLI - unit.strengthMilli, Math.floor((reinforce * supplyOf(table, land, unit)) / MILLI));
+    const full = held ? Math.min(MILLI - unit.strengthMilli, reinforce) : 0;
+    let cause = held && gain < full ? 'supply' : '';
     // Men come from the manpower pool, like equipment from the stockpile.
-    if (rule.men > 0) gain = Math.min(gain, Math.floor((country.manpower * MILLI) / rule.men));
+    if (rule.men > 0) {
+      const men = Math.floor((country.manpower * MILLI) / rule.men);
+      if (held && men < gain) cause = 'men';
+      gain = Math.min(gain, men);
+    }
     // Cut the day's rebuilding back to what the scarcest kind of equipment allows.
     for (const kind of Object.keys(needs).sort()) {
       const perPoint = needs[kind]!;
-      if (perPoint > 0) gain = Math.min(gain, Math.floor(((stock[kind] ?? 0) * MILLI) / perPoint));
+      if (perPoint > 0) {
+        const can = Math.floor(((stock[kind] ?? 0) * MILLI) / perPoint);
+        if (held && can < gain) cause = kind;
+        gain = Math.min(gain, can);
+      }
     }
+    if (held && cause !== '' && gain * 2 < full) blame(unit.owner, cause);
     if (gain <= 0) continue;
     for (const kind of Object.keys(needs).sort()) {
       const used = Math.ceil((needs[kind]! * gain) / MILLI);
@@ -1884,6 +1903,12 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     // Replacements are green: they thin out the formation's experience.
     if (unit.experienceMilli) unit.experienceMilli = Math.floor((unit.experienceMilli * unit.strengthMilli) / (unit.strengthMilli + gain));
     unit.strengthMilli += gain;
+  }
+  if (held) for (const [country, causes] of [...held].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    let units = 0;
+    const parts: string[] = [];
+    for (const [cause, n] of [...causes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) { units += n; parts.push(`${cause} ${n}`); }
+    note(state.hour, country, '', 'refill.limit', { units, byKind: parts.join(', ') });
   }
 }
 

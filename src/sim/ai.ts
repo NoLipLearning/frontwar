@@ -15,6 +15,7 @@ import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
 import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
+import { note, noting } from './diary';
 import { intelCostMilli } from './intel';
 
 /**
@@ -1983,6 +1984,18 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   }
   main.share += spare;
   spare = 0;
+  if (noting()) {
+    const worthySet = new Set(worthy), chosenSet = new Set(chosen);
+    const listed = list.map((t) => {
+      const tags = [`${t.strength} formations, ${near(t)} near the border`, `${t.share} armies`];
+      if (!walk.size || !t.contacts.some((c) => walk.has(c.own))) tags.push('not reachable on foot');
+      else if (!worthySet.has(t)) tags.push('too small to be worth it');
+      else if (!chosenSet.has(t)) tags.push('not a named foe');
+      return `${[...t.enemies].sort().join('+')} (${tags.join(', ')})`;
+    });
+    const why = chosen.length > 0 ? (worthy.some(foe) ? 'weakest named foe worth fighting' : 'weakest enemy worth fighting') : 'no enemy worth fighting: the strongest';
+    note(state.hour, country, '', 'plan.theatres', { list: listed.join('; '), main: [...main.enemies].sort().join('+'), why });
+  }
   const centre = (army: ArmyState) => {
     let sum = 0;
     for (const u of army.units) sum += lonOf(state.units[u]!.province);
@@ -2139,11 +2152,16 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       const stale = army.sector.length > 0 && (army.sector.length !== fresh.length || army.sector.some((id, k) => id !== fresh[k]));
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
+        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: army.plan !== 'front' ? 'it had no front' : army.enemy !== enemy ? `its enemy changed from ${army.enemy || 'all'} to ${enemy || 'all'}` : 'it had no sector', sector: sector.join(' ') });
         return;
       }
-      if (stale) commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
+      if (stale) {
+        commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
+        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: 'its sector moved', sector: sector.join(' ') });
+      }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
+      if (noting()) note(state.hour, country, army.id, 'army.theatre', { theatre: [...t.enemies].sort().join('+'), role: t === main ? ' (main effort)' : holding ? ' (holds)' : ' (may attack)', units: army.units.length, sector: sector.join(' ') });
       planOffensive(state, land, army, t.enemies, round, commands, strategy, holding);
       planFallback(land, army, t.contacts, round.held, commands);
     });
@@ -2286,6 +2304,11 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
         if (industry > best) { best = industry; target = first; }
       }
     }
+    if (noting()) {
+      const capital = state.countries[enemy]?.capital ?? 0;
+      if (target === 0) note(state.hour, country, army.id, 'off.noTarget', { enemy });
+      else note(state.hour, country, army.id, 'off.target', { target, why: target === capital ? `capital of ${enemy}` : `most industrial state of ${enemy} left` });
+    }
     if (target === 0 || target === army.target) return;
     const fast = army.units.filter((u) => isFast(state, land, u)).length;
     commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= 3 ? 'spearhead' : 'broad' });
@@ -2295,19 +2318,45 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   for (const u of army.units) organisation += state.units[u]!.organisationMilli;
   organisation = army.units.length > 0 ? Math.floor(organisation / army.units.length) : 0;
   const short = shortOfMen(state, country, strategy);
+  // For the diary: the pool and the least it wants before attacking.
+  const men = () => {
+    const own = state.countries[country]!;
+    return { manpower: own.manpower, needed: Math.floor((own.recruitable * (strategy ? offensiveOf(strategy).minManpowerMilli : 0)) / MILLI) };
+  };
+  const facingHere = () => {
+    let n = 0;
+    const seen = new Set<ProvinceId>();
+    for (const id of army.units) for (const p of land.neighbours[state.units[id]!.province]!) {
+      if (seen.has(p)) continue;
+      seen.add(p);
+      for (const u of round.unitsAt.get(p) ?? []) if (foes.has(state.units[u]?.owner ?? '')) n++;
+    }
+    return n;
+  };
   if (army.executing) {
     // Worn out: halt, rest and plan again, and leave that target alone for a while.
     if (organisation < 300) {
       commands.push({ type: 'army.execute', country, army: army.id, on: false });
       if (land.state[army.target]) commands.push({ type: 'ai.cooldown', country, target: land.state[army.target]!, days: style.cooldownDays });
-    } else if (short || holding) commands.push({ type: 'army.execute', country, army: army.id, on: false });
+      if (noting()) note(state.hour, country, army.id, 'off.halt.worn', { orgMilli: organisation, state: land.state[army.target] ?? '', days: style.cooldownDays });
+    } else if (short || holding) {
+      commands.push({ type: 'army.execute', country, army: army.id, on: false });
+      if (noting()) note(state.hour, country, army.id, short ? 'off.halt.short' : 'off.halt.holding', short ? men() : {});
+    } else if (noting()) note(state.hour, country, army.id, 'off.running', { orgMilli: organisation, target: army.target });
     return;
   }
   // A front that only holds is careful: its formations go in only at good odds.
   const stance = (aggression: Aggression) => { if (army.aggression !== aggression) commands.push({ type: 'army.aggression', country, army: army.id, aggression }); };
   if (short || holding) stance('careful');
   // Too few men left to replace losses, or a front that only holds: hold the line.
-  if (short || holding || organisation < 700) return;
+  if (short || holding || organisation < 700) {
+    if (noting()) {
+      if (short) note(state.hour, country, army.id, 'off.hold.short', men());
+      else if (holding) note(state.hour, country, army.id, 'off.hold.holding', { own: army.units.length, facing: facingHere() });
+      else note(state.hour, country, army.id, 'off.hold.org', { orgMilli: organisation });
+    }
+    return;
+  }
   // Wait for the plan to be built far enough (two-thirds by default), unless the odds are so
   // good that waiting only gives the enemy time (a rush, checked below).
   const planned = army.planningMilli * MILLI >= planningMaxMilli(ops, army) * style.planningMilli;
@@ -2332,7 +2381,10 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     const into = facing.get(u.province);
     if (into !== undefined) attack += estimatePower(state, land, [u], into, true, armies);
   }
-  if (attack === 0) return;
+  if (attack === 0) {
+    if (noting()) note(state.hour, country, army.id, 'off.wait.contact', { target: army.target });
+    return;
+  }
   // The Timeline layer's last resort counts in the army's own reckoning of its strength.
   const support = campaignAttack(state, country, foes);
   if (support > 0) attack = Math.trunc((attack * (MILLI + support)) / MILLI);
@@ -2356,7 +2408,14 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // going in everywhere whatever the odds, was tried for armies far stronger than their enemy and
   // dropped: they bled on forts and rivers, Japan's army wasted away in China and Helsinki fell.)
   stance('balanced');
-  if ((planned || rush) && attack * MILLI >= defence * odds) commands.push({ type: 'army.execute', country, army: army.id, on: true });
+  const good = attack * MILLI >= defence * odds;
+  if ((planned || rush) && good) commands.push({ type: 'army.execute', country, army: army.id, on: true });
+  if (noting()) {
+    const figures = { attack, defence, oddsMilli: odds, target: army.target };
+    if ((planned || rush) && good) note(state.hour, country, army.id, 'off.go', { ...figures, rush: rush && !planned ? ' (rush)' : '' });
+    else if (!good) note(state.hour, country, army.id, 'off.wait.odds', figures);
+    else note(state.hour, country, army.id, 'off.wait.plan', { ...figures, planMilli: army.planningMilli, needMilli: Math.floor((planningMaxMilli(ops, army) * style.planningMilli) / MILLI) });
+  }
 }
 
 /**

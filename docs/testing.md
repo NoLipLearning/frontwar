@@ -19,6 +19,7 @@ find out why.
 | Where does a country's strength come from, month by month? | `npm run metrics` | a few minutes |
 | Does the computer follow history? | `npm run league` | several minutes |
 | Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
+| **Why** did a war go wrong? What was each army doing, and why? | `npm run why -- --war soviet --seeds 2` | about a minute |
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
@@ -115,6 +116,19 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 ## The quick war test
 
 `npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
+
+## Why a game went wrong: `npm run why`
+
+Outcome numbers (the league, the quick war test) say *that* something went wrong; this says *why*. The computer tells a diary (`src/sim/diary.ts`) its reason at each decision: which theatre is the main effort and why, what each army aims at, whether it goes, waits (odds, plan, not touching the enemy) or holds (short of men, resting, not the main effort), what its formations did when ordered to attack (started an attack, still attacking, held back by odds, crowded out, marching on own ground, behind the spearhead, no enemy toward the target), when its front was redrawn, what held rebuilding back (men, supply, which equipment) and which factory lines lacked which raw material. Like the ledger, the diary never changes the game (`tests/diary.test.ts`).
+
+`npm run why -- --war france|soviet [--seed N | --seeds N] [--fresh] [--set path=value]` plays the quick war with the diary open; `npm run why -- --start 1936 --attacker JPN --defender CHN --objective CHN-017 --until 1938-07-01` plays a whole game to one objective (a state ID; the defender's capital when left out). Each game writes `reports/why/<war>-<attacker>-<defender>-seed<N>.md`:
+
+- **The chain**: at war, main effort on the defender, armies facing it, those armies attacking, formations going in when ordered, fronts staying put, formations at strength, factories with their materials. The first broken link is where to look; the console prints it per seed.
+- **The war plan** of each side over time (theatres, their strength, which is the main effort and why).
+- **Each army, day by day**: its reasons as spans of days (`1941-07-08 to 1941-09-05 (60 d): Waits: plan 0.23 of 0.24 built ...`).
+- **Forces, monthly**.
+
+Add a note wherever the computer decides something new: a code and its words in `DIARY_CODES`, then `if (noting()) note(...)` at the decision, with every `{name}` of the words among its figures (the test checks this).
 
 ## The offline lab: `npm run lab:pack`
 

@@ -1,4 +1,5 @@
 import { tally } from './ledger';
+import { note, noting } from './diary';
 import type { StrategyBook } from './strategy';
 import type { AnchorBook } from './anchors';
 import type { DifficultyRules } from './wartime';
@@ -578,7 +579,14 @@ export function lineMaterials(state: GameState, rules: EconomyRules, countryId: 
       lineShare = working;
     }
     if (lineShare >= MILLI) { if (line.materialMilli !== undefined) delete line.materialMilli; }
-    else line.materialMilli = lineShare;
+    else {
+      line.materialMilli = lineShare;
+      if (noting() && per) {
+        let worst = '';
+        for (const r of Object.keys(per).sort()) if (per[r]! > 0 && (worst === '' || share[r]! < share[worst]!)) worst = r;
+        note(state.hour, countryId, line.equipment, 'line.short', { equipment: line.equipment, arsenals: line.arsenals, shareMilli: lineShare, resource: worst, store: country.resourceStock[worst] ?? 0 });
+      }
+    }
   }
   for (const r of Object.keys(used).sort()) {
     const tonnes = Math.ceil(used[r]! / 1000);

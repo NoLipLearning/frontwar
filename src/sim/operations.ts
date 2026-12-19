@@ -1,4 +1,5 @@
 import type { Terrain } from './world';
+import { note, noting } from './diary';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, holdersOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
@@ -640,22 +641,27 @@ export function runOperations(state: GameState, land: LandData): void {
         const extra = Math.min(flank.maxExtraProvinces, Math.max(0, (sides.get(p) ?? 1) - 1));
         return free + Math.floor((free * flank.perProvinceMilli * extra) / MILLI);
       };
+      // For the diary: what became of each formation of the army this round.
+      const tell = noting();
+      let fighting = 0, moving = 0, notReady = 0, behind = 0, crowded = 0, noWay = 0, refused = 0, attacked = 0;
       for (const u of units) {
-        if (u.path.length > 0 || u.organisationMilli < rules.readyOrganisationMilli) continue;
-        if (from && !from.has(u.province)) continue;
+        if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
+        if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
+        if (from && !from.has(u.province)) { if (tell) behind++; continue; }
+        let full = false;
         // Never attack away from the target. A spearhead drives straight at it; a broad
         // front leans on the weakest point that is no further away.
         let best = 0, bestKey: number[] = [];
         for (const c of contactsAt.get(u.province) ?? []) {
           if (far(targetHops, c.foe) > far(targetHops, u.province) || !canEnter(state, land, u.owner, c.foe)) continue;
           const load = (plans.get(c.foe)?.length ?? 0) + (committed.get(c.foe) ?? 0);
-          if (load >= crowdAt(c.foe)) continue;
+          if (load >= crowdAt(c.foe)) { full = true; continue; }
           const key = army.style === 'spearhead'
             ? [far(targetHops, c.foe), defendersAt(c.foe).length, c.foe]
             : [state.states[land.state[c.foe] ?? '']?.forts ?? 0, defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];
           if (best === 0 || lexLess(key, bestKey)) { best = c.foe; bestKey = key; }
         }
-        if (best === 0) continue;
+        if (best === 0) { if (tell) { if (full) crowded++; else noWay++; } continue; }
         const list = plans.get(best);
         if (list) list.push(u);
         else plans.set(best, [u]);
@@ -669,8 +675,9 @@ export function runOperations(state: GameState, land: LandData): void {
           const coming = [...onTheWay, ...group];
           const attack = estimatePower(state, land, coming, target, true, armies, new Set(coming.map((m) => m.province)).size);
           const defence = estimatePower(state, land, defenders, target, false, armies);
-          if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) continue;
+          if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) { if (tell) refused += group.length; continue; }
         }
+        if (tell) attacked += group.length;
         for (const u of group) {
           u.path = [target];
           u.progressMilli = 0;
@@ -679,6 +686,7 @@ export function runOperations(state: GameState, land: LandData): void {
           committed.set(target, (committed.get(target) ?? 0) + 1);
         }
       }
+      if (tell) note(state.hour, army.owner, army.id, 'exec.round', { units: units.length, attacked, fighting, refused, crowded, moving, notReady, behind, noWay, target: army.target });
     }
     // Then fill the line. Places taken by formations already there or on their way count first;
     // idle formations left over go to the nearest place still open.

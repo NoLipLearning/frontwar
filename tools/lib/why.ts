@@ -1,0 +1,341 @@
+// The "why" report: one computer-only war played with the computer's diary (src/sim/diary.ts) open,
+// boiled down to what each side's armies tried to do day by day and why, and the first link in the
+// chain from "armies exist" to "the objective falls" that broke.
+//
+// The diary is told a reason at every decision; this file keeps them as spans (the same reason on
+// days in a row is one line) and words them for a person. Read only: the game plays out exactly as
+// it would without the diary (tests/diary.test.ts checks this).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RULES } from '../../src/game/setup';
+import {
+  DIARY_CODES,
+  GameSession,
+  HOURS_PER_DAY,
+  atWar,
+  dateFromHour,
+  dayFromText,
+  loadGame,
+  setDiary,
+  sortedIds,
+  type DiaryData,
+  type GameState,
+} from '../../src/sim';
+import { applySets, savedWorld, WARS, type QuickWar } from './quick';
+import { computerGame, type World } from './world';
+
+const dateOf = (hour: number) => {
+  const d = dateFromHour(hour);
+  return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+};
+
+/** One reason held over days in a row. */
+export interface Span {
+  country: string;
+  subject: string;
+  code: string;
+  from: number;
+  to: number;
+  days: number;
+  /** Figures on the first and the last day. */
+  first: DiaryData;
+  last: DiaryData;
+}
+
+/** Per army and day, what its formations did when ordered to attack (summed over the day's rounds). */
+interface ExecDay { units: number; attacked: number; fighting: number; refused: number; crowded: number; moving: number; notReady: number; behind: number; noWay: number; rounds: number }
+
+const OFFENSIVE = (code: string) => code.startsWith('off.');
+
+/** Collects the diary as spans. Notes the tool does not care about (other countries) are dropped. */
+export class DiaryKeeper {
+  spans: Span[] = [];
+  private open = new Map<string, Span>();
+  /** army -> day -> what its formations did. */
+  exec = new Map<string, Map<number, ExecDay>>();
+  /** country -> cause -> formation-days held back. */
+  refill = new Map<string, Map<string, number>>();
+  refillDays = new Map<string, number>();
+  /** army -> times its front was redrawn, by reason. */
+  redraws = new Map<string, Map<string, number>>();
+  constructor(private watched: ReadonlySet<string>) {}
+
+  note(hour: number, country: string, subject: string, code: string, data: DiaryData): void {
+    if (!this.watched.has(country)) return;
+    const day = Math.floor(hour / HOURS_PER_DAY);
+    if (code === 'exec.round') {
+      let byDay = this.exec.get(subject);
+      if (!byDay) this.exec.set(subject, (byDay = new Map()));
+      const e = byDay.get(day) ?? { units: 0, attacked: 0, fighting: 0, refused: 0, crowded: 0, moving: 0, notReady: 0, behind: 0, noWay: 0, rounds: 0 };
+      e.units = Math.max(e.units, Number(data.units));
+      for (const k of ['attacked', 'fighting', 'refused', 'crowded', 'moving', 'notReady', 'behind', 'noWay'] as const) e[k] += Number(data[k]);
+      e.rounds++;
+      byDay.set(day, e);
+      return;
+    }
+    if (code === 'army.redraw') {
+      let m = this.redraws.get(subject);
+      if (!m) this.redraws.set(subject, (m = new Map()));
+      const why = String(data.why).startsWith('its enemy changed') ? 'its enemy changed' : String(data.why);
+      m.set(why, (m.get(why) ?? 0) + 1);
+    }
+    if (code === 'refill.limit') {
+      let m = this.refill.get(country);
+      if (!m) this.refill.set(country, (m = new Map()));
+      for (const part of String(data.byKind).split(', ')) {
+        const at = part.lastIndexOf(' ');
+        m.set(part.slice(0, at), (m.get(part.slice(0, at)) ?? 0) + Number(part.slice(at + 1)));
+      }
+      this.refillDays.set(country, (this.refillDays.get(country) ?? 0) + 1);
+      return;
+    }
+    // A span is one subject's run of the same reason. An army's offensive notes share one slot
+    // (one of them a day); the plan of theatres is the same span while the main effort stays.
+    const slot = `${country}|${subject}|${OFFENSIVE(code) ? 'off' : code}`;
+    const sameAs = code === 'plan.theatres' ? String(data.main) : code === 'army.theatre' ? `${data.theatre}${data.role}` : code === 'line.short' ? String(data.resource) : '';
+    const was = this.open.get(slot);
+    if (was && was.code === code && (sameAs === '' || sameKey(was, code) === sameAs) && day - Math.floor(was.to / HOURS_PER_DAY) <= 1) {
+      if (day !== Math.floor(was.to / HOURS_PER_DAY)) was.days++;
+      was.to = hour;
+      was.last = data;
+      return;
+    }
+    const span: Span = { country, subject, code, from: hour, to: hour, days: 1, first: data, last: data };
+    this.spans.push(span);
+    this.open.set(slot, span);
+  }
+}
+
+function sameKey(s: Span, code: string): string {
+  const d = s.first;
+  return code === 'plan.theatres' ? String(d.main) : code === 'army.theatre' ? `${d.theatre}${d.role}` : code === 'line.short' ? String(d.resource) : '';
+}
+
+export interface WhyParams {
+  /** A quick war's saved world, or a whole game from a start. */
+  war?: QuickWar;
+  start?: '1936' | '1939';
+  seed: number;
+  fresh?: boolean;
+  sets: string[];
+  attacker: string;
+  defender: string;
+  /** The objective: a state ID (the defender's capital's state when absent). */
+  objective?: string;
+  until?: string;
+}
+
+export interface WhyResult { file: string; headline: string }
+
+/** Plays the war with the diary open and writes reports/why/<name>.md. */
+export function playWhy(world: World, p: WhyParams): WhyResult {
+  let session: GameSession;
+  if (p.war) {
+    const spec = WARS[p.war];
+    const save = savedWorld(world, spec, p.war, p.seed, p.fresh === true);
+    applySets(world, p.sets);
+    session = new GameSession(loadGame(save), RULES, world.land);
+    session.aiCountries = sortedIds(session.state.countries);
+  } else {
+    applySets(world, p.sets);
+    session = computerGame(world, p.seed, p.start ?? '1936');
+  }
+  const until = p.until ?? (p.war ? WARS[p.war].until : '1942-01-01');
+  const end = dayFromText(until) * HOURS_PER_DAY;
+  const keeper = new DiaryKeeper(new Set([p.attacker, p.defender]));
+  const land = world.land;
+  const stateName = (id: string) => world.map.states.find((s) => s.id === id)?.name ?? id;
+  const provinceName = (prov: number) => { const s = land.state[prov]; return s ? `${stateName(s)} (${s})` : `province ${prov}`; };
+  const objectiveOf = (s: GameState) => p.objective ?? (land.state[s.countries[p.defender]?.capital ?? 0] ?? '');
+  const objective = objectiveOf(session.state);
+  const objectiveProvinces = land.provincesOfState[objective] ?? [];
+  // Daily picture kept beside the diary: who holds the objective, war or not, formations on each side.
+  const daily: { hour: number; atWar: boolean; held: number; total: number; att: number; def: number; attStrength: number }[] = [];
+  let fell = '';
+  setDiary(keeper);
+  try {
+    while (session.state.hour < end) {
+      session.advance(HOURS_PER_DAY);
+      const s = session.state;
+      const war = !!s.countries[p.defender] && !!s.countries[p.attacker] && atWar(s, p.attacker, p.defender);
+      let heldBy = 0;
+      for (const prov of objectiveProvinces) if (s.control[prov] === p.attacker) heldBy++;
+      let att = 0, def = 0, sum = 0;
+      for (const u of Object.values(s.units)) {
+        if (u.owner === p.attacker) { att++; sum += u.strengthMilli; } else if (u.owner === p.defender) def++;
+      }
+      daily.push({ hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0 });
+      if (!s.countries[p.defender] || (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length)) { fell = dateOf(s.hour); break; }
+    }
+  } finally {
+    setDiary(null);
+  }
+  const name = `${p.war ?? p.start ?? '1936'}-${p.attacker}-${p.defender}-seed${p.seed}`;
+  const text = writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, until, provinceName, stateName });
+  const dir = join(process.cwd(), 'reports', 'why');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${name}.md`);
+  writeFileSync(file, text.body);
+  return { file, headline: text.headline };
+}
+
+// ---- Wording -------------------------------------------------------------------------------------
+
+function fill(code: string, data: DiaryData, extra: Record<string, string> = {}): string {
+  const template = DIARY_CODES[code] ?? code;
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => {
+    if (extra[k] !== undefined) return extra[k]!;
+    const v = data[k];
+    if (v === undefined) return '?';
+    if (k.endsWith('Milli') && typeof v === 'number') return (v / 1000).toFixed(2);
+    return String(v);
+  });
+}
+
+/** Plain words for the offensive reason codes, grouped as the summary counts them. */
+const BUCKET: Record<string, string> = {
+  'off.go': 'attacking', 'off.running': 'attacking',
+  'off.wait.odds': 'waiting: odds too poor', 'off.wait.plan': 'waiting: plan not ready', 'off.wait.contact': 'waiting: not touching the enemy toward its target',
+  'off.hold.short': 'holding: short of men', 'off.halt.short': 'holding: short of men',
+  'off.hold.holding': 'holding: not the main effort', 'off.halt.holding': 'holding: not the main effort',
+  'off.hold.org': 'holding: resting', 'off.halt.worn': 'holding: worn out',
+  'off.target': 'choosing a target', 'off.noTarget': 'no target left',
+};
+
+interface Ctx { objective: string; objectiveName: string; fell: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
+
+function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: { hour: number; atWar: boolean; held: number; total: number; att: number; def: number; attStrength: number }[], p: WhyParams, ctx: Ctx): { body: string; headline: string } {
+  const A = p.attacker, D = p.defender;
+  const lines: string[] = [];
+  const warDays = daily.filter((d) => d.atWar);
+  const firstWar = warDays[0];
+  const extra = (data: DiaryData): Record<string, string> => ({
+    target: typeof data.target === 'number' && data.target > 0 ? ctx.provinceName(data.target) : String(data.target ?? ''),
+    state: data.state ? ctx.stateName(String(data.state)) : '',
+  });
+  const inWar = (s: Span) => !firstWar || s.to >= firstWar.hour;
+  const spansOf = (country: string) => keeper.spans.filter((s) => s.country === country && inWar(s));
+  const objectiveWords = `${ctx.objectiveName} (${ctx.objective})`;
+  lines.push(`# Why: ${world.names[A] ?? A} against ${world.names[D] ?? D}, seed ${p.seed}`);
+  lines.push('');
+  lines.push(`Objective: ${objectiveWords}. ${ctx.fell ? `**Fell ${ctx.fell}.**` : `**Not taken by ${ctx.until}.**`} ${firstWar ? `War from ${dateOf(firstWar.hour)}, ${warDays.length} days.` : '**The two were never at war.**'}`);
+  if (p.sets.length) lines.push(`Settings: ${p.sets.join(', ')}`);
+  lines.push('');
+
+  // ---- The chain: armies -> main effort -> aim -> go -> attack -> full strength ------------------------
+  const chain: { link: string; ok: boolean; detail: string }[] = [];
+  const atk = spansOf(A);
+  chain.push({ link: 'At war', ok: !!firstWar, detail: firstWar ? `from ${dateOf(firstWar.hour)}` : 'never' });
+  // Main effort.
+  const theatreSpans = atk.filter((s) => s.code === 'plan.theatres');
+  let mainDays = 0, otherDays = 0;
+  const mainElsewhere = new Map<string, number>();
+  for (const s of theatreSpans) {
+    const main = String(s.first.main);
+    if (main.split('+').includes(D)) mainDays += s.days;
+    else { otherDays += s.days; mainElsewhere.set(main, (mainElsewhere.get(main) ?? 0) + s.days); }
+  }
+  const elsewhere = [...mainElsewhere].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([m, d]) => `${m} ${d} days`).join(', ');
+  chain.push({ link: `Main effort against ${D}`, ok: mainDays >= otherDays, detail: `${mainDays} of ${mainDays + otherDays} days${elsewhere ? `; elsewhere: ${elsewhere}` : ''}` });
+  // Armies facing the defender and what they did.
+  const facing = new Map<string, number>();
+  for (const s of atk.filter((s) => s.code === 'army.theatre' && String(s.first.theatre).split('+').includes(D))) facing.set(s.subject, (facing.get(s.subject) ?? 0) + s.days);
+  const armyIds = [...facing.keys()].sort();
+  const buckets = new Map<string, number>();
+  let armyDays = 0;
+  for (const s of atk.filter((s) => OFFENSIVE(s.code) && facing.has(s.subject))) {
+    const b = BUCKET[s.code] ?? s.code;
+    buckets.set(b, (buckets.get(b) ?? 0) + s.days);
+    armyDays += s.days;
+  }
+  const attacking = buckets.get('attacking') ?? 0;
+  const bucketText = [...buckets].sort((a, b) => b[1] - a[1]).map(([b, d]) => `${b} ${pct(d, armyDays)}`).join(', ');
+  chain.push({ link: `Armies facing ${D}`, ok: armyIds.length > 0, detail: `${armyIds.length} armies (${armyIds.join(', ') || 'none'})` });
+  chain.push({ link: 'Those armies attack', ok: attacking * 3 >= armyDays, detail: `army-days: ${bucketText || 'none recorded'}` });
+  // When ordered to attack, did formations go in?
+  let units = 0, attacked = 0, fighting = 0, refused = 0, crowded = 0, moving = 0, notReady = 0, behind = 0, noWay = 0;
+  for (const id of armyIds) for (const e of keeper.exec.get(id)?.values() ?? []) {
+    units += e.units * e.rounds; attacked += e.attacked; fighting += e.fighting; refused += e.refused; crowded += e.crowded; moving += e.moving; notReady += e.notReady; behind += e.behind; noWay += e.noWay;
+  }
+  chain.push({
+    link: 'Formations go in when ordered',
+    ok: units === 0 ? false : (attacked + fighting) * 4 >= units,
+    detail: units === 0 ? 'never ordered' : `of ${units} formation-rounds: started an attack ${pct(attacked, units)}, still in an attack ${pct(fighting, units)}, held back by odds ${pct(refused, units)}, crowded out ${pct(crowded, units)}, marching on own ground ${pct(moving, units)}, not rested ${pct(notReady, units)}, behind the spearhead ${pct(behind, units)}, no enemy toward the target ${pct(noWay, units)}`,
+  });
+  // Fronts that stay put: every redraw sends formations walking to new places.
+  let redraws = 0;
+  const redrawWhy = new Map<string, number>();
+  for (const id of armyIds) for (const [why, n] of keeper.redraws.get(id) ?? []) { redraws += n; redrawWhy.set(why, (redrawWhy.get(why) ?? 0) + n); }
+  const armyMonths = Math.max(1, (armyIds.length * warDays.length) / 30);
+  chain.push({ link: 'Fronts stay put', ok: redraws <= armyMonths * 2, detail: `${redraws} redraws over ${Math.round(armyMonths)} army-months (${[...redrawWhy].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`).join(', ') || 'none'})` });
+  // Strength.
+  const avgStrength = warDays.length ? Math.round(warDays.reduce((n, d) => n + d.attStrength, 0) / warDays.length) : 0;
+  const refill = keeper.refill.get(A);
+  const refillText = refill ? [...refill].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${c} ${n}`).join(', ') : '';
+  chain.push({ link: 'Formations at strength', ok: avgStrength >= 800, detail: `average ${(avgStrength / 10).toFixed(0)}% during the war${refillText ? `; formation-days held back from rebuilding by: ${refillText}` : ''}` });
+  const starved = atk.filter((s) => s.code === 'line.short');
+  if (starved.length) {
+    const byLine = new Map<string, { days: number; resource: string; share: number }>();
+    for (const s of starved) {
+      const k = String(s.first.equipment), was = byLine.get(k);
+      byLine.set(k, { days: (was?.days ?? 0) + s.days, resource: String(s.last.resource), share: Number(s.last.shareMilli) });
+    }
+    chain.push({ link: 'Factories have their materials', ok: false, detail: [...byLine].sort((a, b) => b[1].days - a[1].days).slice(0, 5).map(([e, v]) => `${e} short of ${v.resource} ${v.days} days (at ${(v.share / 10).toFixed(0)}%)`).join('; ') });
+  } else chain.push({ link: 'Factories have their materials', ok: true, detail: 'no line short' });
+  const broken = chain.find((c) => !c.ok);
+  const headline = ctx.fell ? `${ctx.objectiveName} fell ${ctx.fell}` : broken ? `${ctx.objectiveName} held: first broken link "${broken.link}" (${broken.detail.slice(0, 160)})` : `${ctx.objectiveName} held, every link looks sound: look at the battles`;
+  lines.push('## The chain from armies to the objective');
+  lines.push('');
+  lines.push('Each link must hold for the objective to fall. The first broken one is where to look.');
+  lines.push('');
+  lines.push('| | Link | What happened |');
+  lines.push('|---|---|---|');
+  for (const c of chain) lines.push(`| ${c.ok ? 'ok' : '**broken**'} | ${c.link} | ${c.detail} |`);
+  lines.push('');
+  lines.push(`**${headline}.**`);
+  lines.push('');
+
+  // ---- Main effort over time ---------------------------------------------------------------------
+  for (const [who, side] of [[A, 'attacker'], [D, 'defender']] as const) {
+    const sp = spansOf(who);
+    lines.push(`## ${world.names[who] ?? who} (${side}): war plan`);
+    lines.push('');
+    for (const s of sp.filter((s) => s.code === 'plan.theatres').slice(0, 40)) {
+      lines.push(`- ${dateOf(s.from)} to ${dateOf(s.to)} (${s.days} d): ${fill(s.code, s.last)}`);
+    }
+    lines.push('');
+    lines.push(`## ${world.names[who] ?? who}: each army, day by day`);
+    lines.push('');
+    const armies = [...new Set(sp.filter((s) => s.subject !== '' && (OFFENSIVE(s.code) || s.code === 'army.theatre')).map((s) => s.subject))].sort();
+    for (const id of armies) {
+      const mine = sp.filter((s) => s.subject === id && (OFFENSIVE(s.code) || s.code === 'army.theatre' || s.code === 'army.redraw')).sort((a, b) => a.from - b.from);
+      const ex = keeper.exec.get(id);
+      let eu = 0, ea = 0;
+      for (const e of ex?.values() ?? []) { eu += e.units * e.rounds; ea += e.attacked; }
+      const rd = [...(keeper.redraws.get(id) ?? [])].reduce((n, [, k]) => n + k, 0);
+      lines.push(`### ${id}${ex ? ` (when ordered to attack: ${pct(ea, eu)} of formation-rounds started an attack)` : ''}${rd ? `, front redrawn ${rd} times` : ''}`);
+      lines.push('');
+      for (const s of mine.slice(0, 60)) lines.push(`- ${dateOf(s.from)}${s.days > 1 ? ` to ${dateOf(s.to)} (${s.days} d)` : ''}: ${fill(s.code, s.last, extra(s.last))}`);
+      if (mine.length > 60) lines.push(`- ... ${mine.length - 60} more`);
+      lines.push('');
+    }
+  }
+  // ---- Objective and forces over time ---------------------------------------------------------------
+  lines.push('## Forces, monthly');
+  lines.push('');
+  lines.push(`| Date | At war | ${A} formations | ${A} avg strength | ${D} formations | objective provinces held by ${A} |`);
+  lines.push('|---|---|---|---|---|---|');
+  for (let i = 0; i < daily.length; i += 30) {
+    const d = daily[i]!;
+    lines.push(`| ${dateOf(d.hour)} | ${d.atWar ? 'yes' : 'no'} | ${d.att} | ${(d.attStrength / 10).toFixed(0)}% | ${d.def} | ${d.held} of ${d.total} |`);
+  }
+  lines.push('');
+  lines.push('Diary codes and their words: `src/sim/diary.ts` (DIARY_CODES). Made by `npm run why`.');
+  return { body: lines.join('\n') + '\n', headline };
+}
+
+function pct(n: number, of: number): string {
+  if (of <= 0 || n === 0) return '0%';
+  const v = (n * 100) / of;
+  return v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`;
+}
