@@ -3,7 +3,8 @@ import type { MusicMood } from './audio/playlist';
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
 import { atWarAtAll, optionsOf } from '../sim';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { note } from './perf';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
 import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
@@ -69,6 +70,9 @@ const RELATION_COLOURS: Record<'you' | 'faction' | 'friend' | 'enemy' | 'threat'
 };
 
 export function App() {
+  // How long each redraw of the screens takes, from here to the end of the commit (window.frontwarPerf()).
+  const renderStarted = performance.now();
+  useLayoutEffect(() => note('screens', performance.now() - renderStarted));
   const game = useGame();
   // A change of language, text size or contrast redraws every screen.
   useSettings();
