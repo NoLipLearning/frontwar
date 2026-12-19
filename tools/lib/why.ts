@@ -16,6 +16,7 @@ import {
   dateFromHour,
   dayFromText,
   loadGame,
+  holdersOf,
   setDiary,
   sortedIds,
   type DiaryData,
@@ -129,6 +130,11 @@ export interface WhyParams {
 export interface WhyResult { file: string; headline: string }
 
 /** Plays the war with the diary open and writes reports/why/<name>.md. */
+/** What the report keeps of each day. */
+interface Day { hour: number; atWar: boolean; held: number; total: number; att: number; def: number; attStrength: number; near: number; away: Map<string, number>; loose: number; strays: Map<string, number>; others: string[] }
+/** "At the border": within this many provinces of the defender's ground. */
+const NEAR_HOPS = 2;
+
 export function playWhy(world: World, p: WhyParams): WhyResult {
   let session: GameSession;
   if (p.war) {
@@ -151,7 +157,7 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
   const objective = objectiveOf(session.state);
   const objectiveProvinces = land.provincesOfState[objective] ?? [];
   // Daily picture kept beside the diary: who holds the objective, war or not, formations on each side.
-  const daily: { hour: number; atWar: boolean; held: number; total: number; att: number; def: number; attStrength: number }[] = [];
+  const daily: Day[] = [];
   let fell = '';
   setDiary(keeper);
   try {
@@ -165,7 +171,35 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
       for (const u of Object.values(s.units)) {
         if (u.owner === p.attacker) { att++; sum += u.strengthMilli; } else if (u.owner === p.defender) def++;
       }
-      daily.push({ hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0 });
+      // Where the attacker's formations stand: within two provinces of the defender's ground, or
+      // elsewhere (by the country whose state they stand in); and enemy formations loose on its own ground.
+      const H = holdersOf(s, land);
+      const hops = new Int8Array(land.neighbours.length).fill(-1);
+      let ring: number[] = [];
+      for (let q = 1; q < H.length; q++) if (H[q] === p.defender) { hops[q] = 0; ring.push(q); }
+      for (let d = 1; d <= NEAR_HOPS && ring.length > 0; d++) {
+        const next: number[] = [];
+        for (const q of ring) for (const n of land.neighbours[q]!) if (hops[n] === -1) { hops[n] = d; next.push(n); }
+        ring = next;
+      }
+      let near = 0, loose = 0;
+      const away = new Map<string, number>();
+      const strays = new Map<string, number>();
+      for (const u of Object.values(s.units)) {
+        const st = land.state[u.province] ?? '';
+        if (u.owner === p.attacker) {
+          if (hops[u.province]! >= 0) near++;
+          else { const k = st.split('-')[0]!; away.set(k, (away.get(k) ?? 0) + 1); }
+        } else if (s.states[st]?.owner === p.attacker && atWar(s, p.attacker, u.owner)) { loose++; strays.set(st, (strays.get(st) ?? 0) + 1); }
+      }
+      // Other enemies whose ground touches the attacker's: the wars that can hold its formations.
+      const touching = new Map<string, number>();
+      for (let q = 1; q < H.length; q++) {
+        if (H[q] !== p.attacker) continue;
+        for (const n of land.neighbours[q]!) { const h = H[n]!; if (h !== '' && h !== p.attacker && h !== p.defender && atWar(s, p.attacker, h)) touching.set(h, (touching.get(h) ?? 0) + 1); }
+      }
+      const others = [...touching].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([c]) => c);
+      daily.push({ hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0, near, away, loose, strays, others });
       if (!s.countries[p.defender] || (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length)) { fell = dateOf(s.hour); break; }
     }
   } finally {
@@ -196,7 +230,7 @@ function fill(code: string, data: DiaryData, extra: Record<string, string> = {})
 /** Plain words for the offensive reason codes, grouped as the summary counts them. */
 const BUCKET: Record<string, string> = {
   'off.go': 'attacking', 'off.running': 'attacking',
-  'off.wait.odds': 'waiting: odds too poor', 'off.wait.plan': 'waiting: plan not ready', 'off.wait.contact': 'waiting: not touching the enemy toward its target',
+  'off.wait.odds': 'waiting: odds too poor', 'off.wait.plan': 'waiting: plan not ready', 'off.wait.contact': 'waiting: not touching the enemy toward its target', 'off.wait.war': 'waiting on the border: war not begun',
   'off.hold.short': 'holding: short of men', 'off.halt.short': 'holding: short of men',
   'off.hold.holding': 'holding: not the main effort', 'off.halt.holding': 'holding: not the main effort',
   'off.hold.org': 'holding: resting', 'off.halt.worn': 'holding: worn out',
@@ -205,7 +239,7 @@ const BUCKET: Record<string, string> = {
 
 interface Ctx { objective: string; objectiveName: string; fell: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
 
-function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: { hour: number; atWar: boolean; held: number; total: number; att: number; def: number; attStrength: number }[], p: WhyParams, ctx: Ctx): { body: string; headline: string } {
+function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: Day[], p: WhyParams, ctx: Ctx): { body: string; headline: string } {
   const A = p.attacker, D = p.defender;
   const lines: string[] = [];
   const warDays = daily.filter((d) => d.atWar);
@@ -227,6 +261,24 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
   const chain: { link: string; ok: boolean; detail: string }[] = [];
   const atk = spansOf(A);
   chain.push({ link: 'At war', ok: !!firstWar, detail: firstWar ? `from ${dateOf(firstWar.hour)}` : 'never' });
+  // Deployment: an offensive starts from the border. Formations far from it on the first day are
+  // weeks of marching away (a province takes days on foot), or held by another war.
+  if (firstWar) {
+    const month = warDays[Math.min(warDays.length - 1, 30)]!;
+    const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${world.names[k] ?? k} ${n}`).join(', ');
+    const othersText = firstWar.others.length ? `; other enemies touching its ground: ${firstWar.others.slice(0, 6).map((c) => world.names[c] ?? c).join(', ')}` : '';
+    chain.push({
+      link: 'Formations at the border when war began',
+      ok: firstWar.near * 2 >= firstWar.att,
+      detail: `${firstWar.near} of ${firstWar.att} within ${NEAR_HOPS} provinces of ${D}'s ground on ${dateOf(firstWar.hour)} (a month on: ${month.near} of ${month.att}); the rest stood in ${top(firstWar.away) || 'nowhere'}${othersText}`,
+    });
+    const avgLoose = Math.round(warDays.reduce((n, d) => n + d.loose, 0) / warDays.length);
+    chain.push({
+      link: 'Own ground clear of enemy formations',
+      ok: firstWar.loose <= 2 && avgLoose <= 2,
+      detail: `${firstWar.loose} enemy formations stood on ${A}'s own ground when war began (average ${avgLoose} during it)${firstWar.strays.size ? `: ${[...firstWar.strays].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([st, n]) => `${ctx.stateName(st)} ${n}`).join(', ')}` : ''}`,
+    });
+  }
   // Main effort.
   const theatreSpans = atk.filter((s) => s.code === 'plan.theatres');
   let mainDays = 0, otherDays = 0;

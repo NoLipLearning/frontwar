@@ -123,7 +123,7 @@ Outcome numbers (the league, the quick war test) say *that* something went wrong
 
 `npm run why -- --war france|soviet [--seed N | --seeds N] [--fresh] [--set path=value]` plays the quick war with the diary open; `npm run why -- --start 1936 --attacker JPN --defender CHN --objective CHN-017 --until 1938-07-01` plays a whole game to one objective (a state ID; the defender's capital when left out). Each game writes `reports/why/<war>-<attacker>-<defender>-seed<N>.md`:
 
-- **The chain**: at war, main effort on the defender, armies facing it, those armies attacking, formations going in when ordered, fronts staying put, formations at strength, factories with their materials. The first broken link is where to look; the console prints it per seed.
+- **The chain**: at war, formations at the border when the war began (within two provinces of the defender's ground, and where the rest stood), own ground clear of enemy formations, main effort on the defender, armies facing it, those armies attacking, formations going in when ordered, fronts staying put, formations at strength, factories with their materials. The first broken link is where to look; the console prints it per seed.
 - **The war plan** of each side over time (theatres, their strength, which is the main effort and why).
 - **Each army, day by day**: its reasons as spans of days (`1941-07-08 to 1941-09-05 (60 d): Waits: plan 0.23 of 0.24 built ...`).
 - **Forces, monthly**.
