@@ -102,6 +102,8 @@ float fbm(vec2 p, float zoom, bool ridged) {
   for (int i = 0; i < 5; i++) {
     float period = zoom / freq;           // screen pixels per noise cell
     float fade = smoothstep(1.5, 4.0, period);
+    // Each layer is finer than the last, so once one is too fine to show, so are the rest.
+    if (fade <= 0.0) break;
     float n = vnoise(p * freq + float(i) * 19.7);
     if (ridged) n = 1.0 - abs(2.0 * n - 1.0);
     sum += n * amp * fade;
@@ -269,6 +271,8 @@ void main() {
     // a glance as a bigger obstacle than a stream.
     float dGreat = 9.0, dSmall = 9.0;
     vec2 cell = floor(p);
+    // Too far out for any river to show (see greatInk below): skip the search.
+    if (zoom >= 0.30) {
     float rv[25];
     for (int i = 0; i < 25; i++) rv[i] = riverAt(cell + vec2(float(i % 5 - 2), float(i / 5 - 2)));
     // Each river cell joins its river neighbours with a straight stroke.
@@ -294,6 +298,7 @@ void main() {
       }
       dGreat = min(dGreat, dg);
       dSmall = min(dSmall, ds);
+    }
     }
     float aa = 1.2 * px * u_dpr;
     float wGreat = max(1.1, 1.3 * px * u_dpr);
@@ -527,10 +532,15 @@ export class MapRenderer {
     }
   }
 
-  draw(view: MapView, selected: number, hover: number): void {
+  /**
+   * Draws the ground. `detail` (0.5 to 1) draws it with fewer pixels, stretched to fill the screen: the
+   * map uses it while being dragged or zoomed on a machine whose graphics card cannot keep up, and draws
+   * it sharp again once the view stops.
+   */
+  draw(view: MapView, selected: number, hover: number, detail = 1): void {
     const gl = this.gl;
     const canvas = this.canvas;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, 2) * detail);
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {

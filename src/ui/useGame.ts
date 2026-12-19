@@ -46,8 +46,14 @@ function readTokens(): Record<string, string> {
     return {};
   }
 }
+import { lastTook, note } from './perf';
 import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
+
+/** While the clock runs, the screens are redrawn at most this often (milliseconds)... */
+const MIN_REDRAW_MS = 150;
+/** ...and the screens may take at most a sixth of the time between redraws. */
+const REDRAW_COST_FACTOR = 6;
 
 const SAVE_KEY = 'frontwar.save';
 /** The Charts history is saved beside the game, not inside it, so it never changes the save format. */
@@ -122,10 +128,15 @@ export function useGame() {
       return;
     }
     const framesPerSecond = 20;
-    // At most this much of each frame goes to the game, so the map and buttons never freeze.
-    const budgetMs = 35;
+    // At most this much of each frame goes to the game, so the map and buttons never freeze. A game day's
+    // end (the daily rules and the computer's plans) is one piece of work and may still run past it.
+    const budgetMs = 14;
     let carry = 0;
     let behind = 0;
+    // The screens are redrawn less often than the game moves: often enough for the clock and the counters to
+    // look alive, never so often that redrawing them takes the time the map needs to pan smoothly. A slow
+    // machine (redraws that take long) redraws less often still.
+    let lastDraw = 0;
     const timer = setInterval(() => {
       carry += hoursPerSecond / framesPerSecond;
       const whole = Math.floor(carry);
@@ -137,11 +148,16 @@ export function useGame() {
         sessionRef.current!.advance(step);
         done += step;
       }
+      note('simulation', performance.now() - started);
       // Hours this frame had no time for are let go rather than piled up, so the clock never races to catch up.
       carry -= whole;
       behind = done < whole ? Math.min(framesPerSecond, behind + 1) : Math.max(0, behind - 1);
       setLagging(behind >= framesPerSecond / 2);
-      redraw();
+      const now = performance.now();
+      if (now - lastDraw >= Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) {
+        lastDraw = now;
+        redraw();
+      }
     }, 1000 / framesPerSecond);
     return () => clearInterval(timer);
   }, [speed]);
