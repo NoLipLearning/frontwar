@@ -1,0 +1,17 @@
+{
+  "name": "example-history",
+  "description": "Whole games from the 1939 start, four years each, scored against the history yardsticks: does a different breakthrough strength for armour, or a bolder or more careful computer everywhere, make the war follow history more closely?",
+  "test": { "kind": "game", "years": 4, "start": "1939" },
+  "settings": {
+    "land.rules.combat.breakthrough.maxCutMilli": [150, 250, 350],
+    "rules.strategy.default.offensive.oddsMilli": [250, 350, 450]
+  },
+  "design": "grid",
+  "baseline": true,
+  "repeats": 6,
+  "seed": 1,
+  "goals": {
+    "score": { "better": "higher", "weight": 3 },
+    "alarms": { "better": "lower" }
+  }
+}

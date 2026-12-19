@@ -19,6 +19,7 @@ find out why.
 | Where does a country's strength come from, month by month? | `npm run metrics` | a few minutes |
 | Does the computer follow history? | `npm run league` | several minutes |
 | Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
+| Which of several rule numbers works best, over many games? | `npm run sweep -- sweeps/example-france.json` | tens of minutes to hours; GitHub can split it |
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
@@ -115,6 +116,18 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 ## The quick war test
 
 `npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
+
+## Tuning Lab: `npm run tuning-lab`
+
+A local app over the sweep (`tools/lab/app/`: `server.mjs` on 127.0.0.1:4317, `index.html`, one game per worker thread through the bundled `tools/lib/tuning-engine.ts`). It picks numbers from the rule catalog (`tools/lib/sweep-context.ts`, notes in `tools/lab/rule-notes.json`), runs and resumes plans, shows live charts and exports a zip per run (`README-FIRST.md`, `CONTEXT.md` with history yardsticks, noise and the comparison with the previous run) or per study (`STUDY.md`). "Study for Claude" splits a games budget over France 1940, Russia 1941 and the whole game from 1939 with random mixes of each war's key numbers. The HTTP API is in `tools/lab/app/API.md`; `npm run lab:pack` puts the app in the Offline Lab download (`Tuning-Lab.command`/`.cmd`). Runs live in `reports/tuning-lab/` in the repository.
+
+## Tuning sweeps: `npm run sweep`
+
+A sweep tries many rule numbers at once. A plan file in `sweeps/` (shape: `SweepPlan` in `tools/lib/sweep-types.ts`) names a test (one war from its saved world, as in the quick war test, or whole games from a start scored against `data/ai/league.json`), the rule paths and values to try (paths as for `--set`), how many games each combination plays and what a good result is (`goals`). Game number r uses the same dice in every combination, so differences come from the rules, not luck. The rules as they are always play too, as the baseline.
+
+`npm run sweep -- sweeps/<plan>.json [--jobs N] [--limit N] [--fresh]` plays the games one process each and appends one line per game to `reports/sweeps/<plan>/results.jsonl`; running it again continues where it stopped. At the end it writes, in the same folder, `summary.md` (the combinations ranked against the goals, with the spread over the games: read this first), `dashboard.html` (charts, opens in any browser) and `results.csv`. Each game also leaves a short story of what happened; only a selection is kept. `--prepare` only builds the saved worlds of a war test (`--fresh` rebuilds them after a change before the cut date). `--shard K/N` plays one share of the games into `results-shard-K.jsonl`, and `npm run sweep -- --report DIR` merges every results file in a folder into one report. On GitHub, Actions, Tuning sweep, Run workflow splits a plan over up to 20 runners and leaves the merged report as the `sweep-results` artifact.
+
+A sweep only tunes numbers. In a war test the settings act from the cut date, so they cannot show what a rule does to the years before; a game test can. It cannot fix the computer's logic, only show where it breaks. Confirm the best combination with `npm run balance` and `npm run league` before changing the data files. On a Mac, double-clicking `sweeps/run-sweep.command` does all of this from a menu. `sweeps/README.md` is the guide in plain language.
 
 ## The offline lab: `npm run lab:pack`
 

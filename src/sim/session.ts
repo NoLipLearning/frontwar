@@ -125,9 +125,10 @@ export class GameSession {
   logBattles = false;
   /**
    * A test tool may watch every command as it is applied: the command, whether it was accepted, and
-   * whether the computer gave it. Only for counting and logging: it must never change the game.
+   * whether the computer gave it, and the reason when it was refused. Only for counting and logging:
+   * it must never change the game.
    */
-  onCommand?: (command: Command, ok: boolean, byComputer: boolean) => void;
+  onCommand?: (command: Command, ok: boolean, byComputer: boolean, reason?: string) => void;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -149,7 +150,7 @@ export class GameSession {
 
   private record(command: Command, seq: number): CommandResult {
     const result = applyCommand(this.state, command, this.rules, this.land);
-    this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE);
+    this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE, result.ok ? undefined : (result as { reason?: string }).reason);
     if (result.ok) this.history.push({ hour: this.state.hour, seq, command });
     return result;
   }

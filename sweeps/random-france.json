@@ -1,0 +1,19 @@
+{
+  "name": "random-france",
+  "description": "Random mixes of four German attack numbers for the 1940 war with France: each number is drawn anew for every mix from its low-to-high range, so the dashboard shows which numbers matter and where the good region is.",
+  "test": { "kind": "war", "war": "france" },
+  "settings": {
+    "rules.strategy.countries.DEU.offensive.holdMilli": { "min": 200, "max": 500 },
+    "rules.strategy.countries.DEU.offensive.oddsMilli": { "min": 200, "max": 500 },
+    "rules.strategy.countries.DEU.offensive.mainWantMilli": { "min": 1200, "max": 3500 },
+    "land.rules.combat.breakthrough.maxCutMilli": { "min": 100, "max": 400 }
+  },
+  "design": { "random": 40, "seed": 1 },
+  "baseline": true,
+  "repeats": 6,
+  "seed": 1,
+  "goals": {
+    "inWindow": { "target": 1, "weight": 2 },
+    "fellDays": { "target": 60, "tolerance": 45 }
+  }
+}
