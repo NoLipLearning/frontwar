@@ -1902,16 +1902,44 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const a = root(seen), b = root(c.enemy);
     if (a !== b) theatreOf.set(a < b ? b : a, a < b ? a : b);
   }
-  interface Theatre { id: CountryId; enemies: CountryId[]; contacts: Contact[]; strength: number; armies: ArmyState[]; share: number }
-  const theatres = new Map<CountryId, Theatre>();
+  interface Theatre { id: string; enemies: CountryId[]; contacts: Contact[]; strength: number; armies: ArmyState[]; share: number }
+  const grouped = new Map<CountryId, Contact[]>();
   for (const e of fronts) {
     const id = root(e);
-    let t = theatres.get(id);
-    if (!t) theatres.set(id, (t = { id, enemies: [], contacts: [], strength: 0, armies: [], share: 0 }));
-    t.enemies.push(e);
-    for (const c of byEnemy.get(e)!) t.contacts.push(c);
+    const g = grouped.get(id);
+    if (g) g.push(...byEnemy.get(e)!);
+    else grouped.set(id, [...byEnemy.get(e)!]);
   }
-  for (const e of fronts) theatres.get(root(e))!.strength += round.unitsOf.get(e)?.length ?? 0;
+  // A theatre is one stretch of border: the enemies grouped above split where their stretches of
+  // our border do not join (France in the west and Poland in the east are two theatres, even when
+  // a few British formations standing between them make their ground touch). Contacts join when
+  // our provinces, or theirs, are the same or neighbours.
+  const theatres = new Map<string, Theatre>();
+  for (const [group, cs] of grouped) {
+    const parent = cs.map((_, i) => i);
+    const find = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
+    const join = (i: number, j: number) => { const a = find(i), b = find(j); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
+    const at = new Map<ProvinceId, number>();
+    cs.forEach((c, i) => {
+      for (const p of [c.own, c.foe]) { const k = at.get(p); if (k === undefined) at.set(p, i); else join(i, k); }
+    });
+    cs.forEach((c, i) => {
+      for (const p of [c.own, c.foe]) for (const n of land.neighbours[p]!) { const k = at.get(n); if (k !== undefined) join(i, k); }
+    });
+    const parts = new Map<number, Contact[]>();
+    cs.forEach((c, i) => { const r = find(i); const list = parts.get(r); if (list) list.push(c); else parts.set(r, [c]); });
+    const pieces = [...parts.values()].map((list) => ({ list, first: Math.min(...list.map((c) => c.own)) })).sort((a, b) => a.first - b.first);
+    pieces.forEach((piece, k) => {
+      const id = pieces.length === 1 ? group : `${group}#${k}`;
+      const count = new Map<CountryId, number>();
+      for (const c of piece.list) count.set(c.enemy, (count.get(c.enemy) ?? 0) + 1);
+      // Enemies with the longest border in this stretch first (the arrow points at the first).
+      const enemies = [...count.keys()].sort((x, y) => count.get(y)! - count.get(x)! || (x < y ? -1 : 1));
+      let strength = 0;
+      for (const e of enemies) strength += round.unitsOf.get(e)?.length ?? 0;
+      theatres.set(id, { id, enemies, contacts: piece.list, strength, armies: [], share: 0 });
+    });
+  }
   const list = [...theatres.values()].sort((a, b) => b.contacts.length - a.contacts.length || (a.id < b.id ? -1 : 1));
   // Armies per theatre: one each while armies last, longest border first. Then every theatre but
   // the main effort gets enough to hold (its `holdMilli` share of the enemy strength there), and
@@ -2014,11 +2042,12 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   for (const army of armies) {
     let mine: Theatre | undefined;
     if (army.plan === 'front') {
-      if (army.enemy !== '') mine = theatreOf.has(army.enemy) ? theatres.get(root(army.enemy)) : undefined;
-      else if (army.sector.length > 0) {
-        const sector = new Set(army.sector);
-        mine = list.find((t) => t.contacts.some((c) => sector.has(land.state[c.own]!) || sector.has(land.state[c.foe]!)));
-      }
+      // The stretch of border its sector lies on (one with its enemy, when it faces one by name).
+      const sector = new Set(army.sector);
+      const fits = (t: Theatre) => army.enemy === '' || t.enemies.includes(army.enemy);
+      const overlaps = (t: Theatre) => t.contacts.some((c) => sector.has(land.state[c.own]!) || sector.has(land.state[c.foe]!));
+      if (army.sector.length > 0) mine = list.find((t) => fits(t) && overlaps(t));
+      if (!mine && army.enemy !== '') mine = list.find(fits);
     }
     if (mine) mine.armies.push(army);
     else free.push(army);
