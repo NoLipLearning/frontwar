@@ -5,6 +5,7 @@ import { titleFontReady } from '../fonts';
 import { effectiveSkin, settings, skinFolder } from '../settings';
 import { loadWorld, type LoadedWorld } from './loadWorld';
 import { MapRenderer, type MapMode, type MapView } from './renderer';
+import { timed } from '../perf';
 
 interface Props {
   mode: MapMode;
@@ -124,6 +125,13 @@ const SYMBOLS = ['infantry', 'mountain-infantry', 'cavalry', 'motorised', 'armou
 
 /** Where the map opens: central Europe. */
 const START = { lon: 14, lat: 50, zoom: 1.5 };
+/** Frames slower than this while the map moves lower its detail; faster than FAST_FRAME_MS raise it again. */
+const SLOW_FRAME_MS = 24;
+const FAST_FRAME_MS = 18;
+/** The least detail the moving map is drawn with (a share of the screen's pixels across). */
+const MIN_DETAIL = 0.5;
+/** The map is drawn sharp again this long (milliseconds) after it stops moving, or three slow frames if longer. */
+const SHARP_AFTER_MS = 180;
 
 export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
@@ -155,7 +163,10 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         const { world, ids, seas } = data;
         const W = world.width, H = world.height;
         const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
-        let selectedId = 0, hoverId = 0, dirty = true, frame = 0;
+        // Two kinds of redraw. `dirty`: the ground itself (moved, zoomed, recoloured, hovered), which runs the
+        // whole map shader on the graphics card. `counters`: only the layer drawn over it (formations, fleets,
+        // arrows, the selection box), which is far cheaper. Most changes while the clock runs are counters only.
+        let selectedId = 0, hoverId = 0, dirty = true, counters = false, frame = 0;
         void renderer.loadTextures(import.meta.env.BASE_URL).then((ok) => { if (ok && !cancelled) dirty = true; });
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [], mapOdds: number[] = [];
         let mapBases: MapBase[] = [];
@@ -232,14 +243,14 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           renderer.setNight(night);
           dirty = true;
         });
-        void titleFontReady.then(() => { dirty = true; });
+        void titleFontReady.then(() => { counters = true; });
         // Pictures for the unit symbols and the counter plate from the interface skin, when one is on.
         const skin = effectiveSkin(settings.get());
         const symbols: Record<string, HTMLImageElement> = {};
         if (skin !== 'plain' && typeof Image !== 'undefined') {
           for (const kind of SYMBOLS) {
             const img = new Image();
-            img.onload = () => { dirty = true; };
+            img.onload = () => { counters = true; };
             img.src = `${skinFolder(skin)}ui-sym-${kind}.png`;
             symbols[kind] = img;
           }
@@ -883,6 +894,12 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         // Edge scrolling: the pointer rests within a few pixels of the map's edge and nothing is held down.
         let edge: { x: number; y: number } | null = null;
         const EDGE = 6;
+        // Dragging or zooming redraws the whole ground every frame. When frames come slower than the screen
+        // wants them (a weak graphics card, a large or sharp screen), the ground is drawn with fewer pixels
+        // while the view moves, and sharp again a moment after it stops. The detail found is kept for the
+        // next drag.
+        let movingDetail = 1, detail = 1, lastMoveAt = -1e9, lastGroundAt = 0, slow = 16;
+        const drawn = { cx: NaN, cy: NaN, zoom: NaN };
         const loop = () => {
           if (edge && settings.get().edgeScroll && pointers.size === 0 && !right && document.hasFocus()) {
             const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -890,11 +907,36 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
             const dy = edge.y < EDGE ? -1 : edge.y > h - EDGE ? 1 : 0;
             if (dx || dy) { const step = 12 / view.zoom; view.cx += dx * step; view.cy += dy * step; dirty = true; }
           }
+          const now = performance.now();
+          if (!dirty && detail < 1 && now - lastMoveAt > Math.max(SHARP_AFTER_MS, 3 * slow)) {
+            // The view has stopped: draw it sharp again.
+            detail = 1;
+            dirty = true;
+          }
           if (dirty) {
             dirty = false;
+            counters = false;
             clamp();
-            renderer.draw(view, selectedId, hoverId);
-            drawLabels();
+            if (view.cx !== drawn.cx || view.cy !== drawn.cy || view.zoom !== drawn.zoom) {
+              if (now - lastMoveAt < 1000) {
+                // A frame in the middle of a movement: how long since the last one? A very slow frame lowers
+                // the detail at once; a few slow ones lower it step by step.
+                const gap = now - lastGroundAt;
+                slow = slow * 0.75 + gap * 0.25;
+                if (gap > 3 * SLOW_FRAME_MS) movingDetail = MIN_DETAIL;
+                else if (slow > SLOW_FRAME_MS && movingDetail > MIN_DETAIL) { movingDetail = Math.max(MIN_DETAIL, movingDetail * 0.8); slow = 16; }
+                else if (slow < FAST_FRAME_MS && movingDetail < 1) movingDetail = Math.min(1, movingDetail * 1.05);
+              } else slow = 16;
+              lastMoveAt = now;
+              detail = movingDetail;
+              drawn.cx = view.cx; drawn.cy = view.cy; drawn.zoom = view.zoom;
+            }
+            lastGroundAt = now;
+            timed('map ground', () => renderer.draw(view, selectedId, hoverId, detail));
+            timed('map counters', drawLabels);
+          } else if (counters) {
+            counters = false;
+            timed('map counters', drawLabels);
           }
           frame = requestAnimationFrame(loop);
         };
@@ -963,7 +1005,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
             boxing.y1 = now.y;
             moved += Math.abs(now.x - before.x) + Math.abs(now.y - before.y);
             boxing.moved = moved >= 5;
-            dirty = true;
+            counters = true;
             return;
           }
           if (pointers.size === 1) {
@@ -995,7 +1037,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           const box = boxing;
           boxing = null;
           if (had && box && box.moved) {
-            dirty = true;
+            counters = true;
             if (e.type !== 'pointerup') return;
             // Every counter whose middle lies in the box.
             const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -1068,17 +1110,18 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
           setPeople: (v) => { renderer.setPeople(v); dirty = true; },
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
-          setUnits: (u, r, b, o) => { mapUnits = u; mapRoute = r; mapBattles = b; mapOdds = o ?? []; dirty = true; },
-          setBases: (b) => { mapBases = b; dirty = true; },
-          setPlans: (p, m) => { mapPlans = p; mapMarks = m; dirty = true; },
-          setSkies: (v) => { mapSkies = v; dirty = true; },
-          setLights: (v) => { mapLights = v; dirty = true; },
-          setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; dirty = true; },
+          setUnits: (u, r, b, o) => { mapUnits = u; mapRoute = r; mapBattles = b; mapOdds = o ?? []; counters = true; },
+          setBases: (b) => { mapBases = b; counters = true; },
+          setPlans: (p, m) => { mapPlans = p; mapMarks = m; counters = true; },
+          setSkies: (v) => { mapSkies = v; counters = true; },
+          setLights: (v) => { mapLights = v; counters = true; },
+          setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; counters = true; },
           setControl: (c) => {
             const index: Record<number, number> = {};
+            const where = new Map(world.countries.map((x, i) => [x.id, i]));
             for (const id in c) {
-              const i = world.countries.findIndex((x) => x.id === c[id]);
-              if (i >= 0) index[id] = i;
+              const i = where.get(c[id]!);
+              if (i !== undefined) index[id] = i;
             }
             renderer.setControl(index);
             dirty = true;
