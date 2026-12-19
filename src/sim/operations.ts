@@ -1,7 +1,7 @@
 import type { Terrain } from './world';
 import { note, noting } from './diary';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { atWar, canEnter, findPath, holdersOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, findPath, holdersOf, railStepsOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import { checkLanding, orderLanding } from './landings';
@@ -547,13 +547,22 @@ function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, fro
 }
 
 /** Sends a formation to a place on the line by the quickest way over its own country's ground. */
-function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId): boolean {
+function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId, held?: readonly CountryId[], standing?: Map<ProvinceId, UnitState[]>): boolean {
   // A formation preparing a landing waits at its port.
   if (to === unit.province || state.landings?.some((l) => l.unit === unit.id)) return false;
   const path = findPath(state, land, unit.owner, unit.formation, unit.province, to, true);
   if (!path || path.length === 0) return false;
+  // Carrying on towards the same next province keeps the ground already covered.
+  if (unit.path[0] !== path[0]) unit.progressMilli = 0;
   unit.path = path;
-  unit.progressMilli = 0;
+  unit.planned = true;
+  // A long way over its own ground goes by train, as far as the train runs (src/sim/land.ts).
+  const rail = land.rules.redeploy && path.length >= land.rules.redeploy.minSteps ? railStepsOf(state, land, unit.owner, path, held, standing) : 0;
+  if (rail >= (land.rules.redeploy?.minSteps ?? 1)) {
+    if ((unit.railSteps ?? 0) === 0 && unit.progressMilli > 0) unit.progressMilli = 0;
+    unit.railSteps = rail;
+  }
+  else delete unit.railSteps;
   setMarching(state, unit.id, true);
   return true;
 }
@@ -681,6 +690,8 @@ export function runOperations(state: GameState, land: LandData): void {
         for (const u of group) {
           u.path = [target];
           u.progressMilli = 0;
+          u.planned = true;
+          delete u.railSteps;
           setMarching(state, u.id, true);
           attacking.add(u.id);
           committed.set(target, (committed.get(target) ?? 0) + 1);
@@ -698,13 +709,21 @@ export function runOperations(state: GameState, land: LandData): void {
       open.set(p, room - 1);
       return true;
     };
-    for (const u of units) if (!attacking.has(u.id) && u.path.length > 0) take(u.path[u.path.length - 1]!);
     const spare: UnitState[] = [];
+    for (const u of units) {
+      if (attacking.has(u.id) || u.path.length === 0) continue;
+      const to = u.path[u.path.length - 1]!;
+      // Sent by the plan to a place on its own side that is no longer part of this front (the army
+      // was given another theatre, or the line moved): sent again from where it is, rather than
+      // walking on for weeks to the old place. A march ordered by hand is left alone.
+      if (u.planned && held[to] === army.owner && !open.has(to)) { spare.push(u); continue; }
+      take(to);
+    }
     for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && !take(u.province)) spare.push(u);
     let left: UnitState[] = [];
     for (const u of spare) {
       const to = nearestOpening(land, held, army.owner, u.province, open, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
-      if (to !== 0 && march(state, land, u, to)) take(to);
+      if (to !== 0 && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) take(to);
       else left.push(u);
     }
     // Places out of reach (across the sea, or beyond enemy ground) leave formations over:
@@ -714,7 +733,7 @@ export function runOperations(state: GameState, land: LandData): void {
       const still: UnitState[] = [];
       for (const u of left) {
         const to = nearestOpening(land, held, army.owner, u.province, anywhere, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
-        if (to !== 0 && (to === u.province || march(state, land, u, to))) anywhere.set(to, anywhere.get(to)! - 1);
+        if (to !== 0 && (to === u.province || march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined))) anywhere.set(to, anywhere.get(to)! - 1);
         else still.push(u);
       }
       left = still;

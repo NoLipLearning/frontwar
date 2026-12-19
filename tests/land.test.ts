@@ -94,6 +94,26 @@ describe('marching', () => {
     expect(session.state.marching).toEqual([]);
   });
 
+  it('goes by train over its own ground, many times faster, and stops being on the train on arrival', () => {
+    const walk = new GameSession(start(), rules, land), ride = new GameSession(start(), rules, land);
+    const a = german(walk.state), b = german(ride.state);
+    const target = farGermanProvince(a.province);
+    const path = findPath(walk.state, land, 'DEU', a.formation, a.province, target)!;
+    expect(walk.issue({ type: 'unit.move', country: 'DEU', unit: a.id, path }).ok).toBe(true);
+    expect(ride.issue({ type: 'unit.move', country: 'DEU', unit: b.id, path, rail: true }).ok).toBe(true);
+    // At peace every step is its own ground with no enemy near: all of it by train.
+    expect(b.railSteps).toBe(path.length);
+    const hours = hoursToArrive(land, a);
+    let rode = 0;
+    while (b.path.length > 0 && rode < hours) { ride.advance(1); rode++; }
+    expect(b.province).toBe(target);
+    expect(rode * 3).toBeLessThan(hours);
+    expect(b.railSteps).toBeUndefined();
+    // Not across a border: the train runs only on its own ground.
+    const foreign = land.neighbours[target]!.find((n) => ownerOf(n) !== 'DEU');
+    if (foreign !== undefined) expect(ride.issue({ type: 'unit.move', country: 'DEU', unit: b.id, path: [foreign], rail: true }).ok).toBe(false);
+  });
+
   it('is faster for motorised and armoured formations', () => {
     const state = start();
     const infantry = german(state), armour = german(state, 'armour');

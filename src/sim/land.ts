@@ -195,11 +195,39 @@ export function cappedBonusMilli(combat: CombatRules, multiplierMilli: number): 
   return multiplierMilli > most ? { milli: most, cutMilli: multiplierMilli - most } : { milli: multiplierMilli, cutMilli: 0 };
 }
 
+/** Strategic redeployment: formations ride the train across their own country. */
+export interface RedeployRules {
+  /** Kilometres a day by train, whatever the ground or the weather. */
+  kmPerDay: number;
+  /** A march the armies' plans send by train only when it is at least this many provinces long. */
+  minSteps: number;
+}
+
+/**
+ * How many of the first steps of a path a formation may take by train: steps into provinces its
+ * country holds with no enemy formation in them or next door (the train stops short of the
+ * fighting; the rest is walked). `standing` is every formation by province, when the caller has it.
+ */
+export function railStepsOf(state: GameState, land: LandData, owner: CountryId, path: readonly ProvinceId[], held?: readonly CountryId[], standing?: ReadonlyMap<ProvinceId, readonly UnitState[]>): number {
+  if (!land.rules.redeploy || path.length === 0) return 0;
+  const holder = (p: ProvinceId) => (held ? held[p] : controllerOf(state, land, p));
+  const at = standing ?? unitsByProvince(state);
+  const enemyAt = (p: ProvinceId) => at.get(p)?.some((u) => u.owner !== owner && atWar(state, owner, u.owner)) ?? false;
+  let n = 0;
+  for (const p of path) {
+    if (holder(p) !== owner || enemyAt(p) || land.neighbours[p]!.some(enemyAt)) break;
+    n++;
+  }
+  return n;
+}
+
 /** Balance numbers for armies, loaded from data/rules/land.json. */
 export interface LandRules {
   maxUnitsPerCountry: number;
   /** Longest march, in provinces, one order may hold. Keeps saved games bounded. */
   maxPathLength: number;
+  /** Moving by train over its own ground, away from the enemy. Absent = no trains. */
+  redeploy?: RedeployRules;
   /** The standard designs' numbers. Not in land.json: worked out by `buildLandData` from `standardFormations`. */
   formations: Record<FormationId, FormationRule>;
   battalions: Record<string, PartRule>;
@@ -244,6 +272,10 @@ export interface UnitState {
   experienceMilli?: number;
   /** Defence gained by standing still, in thousandths (see `combat.digIn`). Gone when the formation moves. Absent = none. */
   dugInMilli?: number;
+  /** The first steps of its path, this many, go by train (`redeploy`). Absent = all on foot. */
+  railSteps?: number;
+  /** Its march was ordered by its army's plan, not by hand: the plan may send it elsewhere. */
+  planned?: true;
   /** The country that sent this formation to fight for its owner. It goes home when the owner's wars end. */
   volunteerOf?: CountryId;
   /** With `volunteerOf`: lent by an ally at war as an expeditionary force (src/sim/relations.ts), not a volunteer. */
@@ -518,6 +550,8 @@ export function setMarching(state: GameState, id: UnitId, marching: boolean): vo
   const present = list[lo] === id;
   if (marching && !present) list.splice(lo, 0, id);
   else if (!marching && present) list.splice(lo, 1);
+  // Off the march: off the train too.
+  if (!marching && state.units[id]?.railSteps !== undefined) delete state.units[id]!.railSteps;
 }
 
 /** How well one country's formations in one state are fed, with the causes. */
@@ -1932,11 +1966,15 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
     const unit = state.units[id];
     const next = unit?.path[0];
     if (!unit || next === undefined) { (arrived ??= []).push(id); continue; }
+    // By train while the way ahead is still its own ground away from the enemy; else on foot from here.
+    let rail = (unit.railSteps ?? 0) > 0 ? land.rules.redeploy : undefined;
+    if (rail && controllerOf(state, land, next) !== unit.owner) { rail = undefined; delete unit.railSteps; }
     const step = stepCost(land, formationRule(state, land, unit.formation), unit.province, next);
     // The way ahead was lost, for example when peace was made: halt where it stands.
     if (!step || !canEnter(state, land, unit.owner, next)) {
       unit.path = [];
       unit.progressMilli = 0;
+      delete unit.railSteps;
       (arrived ??= []).push(id);
       continue;
     }
@@ -1945,10 +1983,12 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
       standing ??= unitsByProvince(state, nextSteps(state));
       if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) continue;
     }
-    // Mud and snow on the ground ahead slow the march.
-    const ahead = weather ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';
+    // Mud and snow on the ground ahead slow the march (not the train).
+    const ahead = weather && !rail ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';
     unit.progressMilli += ahead === 'clear' ? MILLI : Math.floor((MILLI * MILLI) / (MILLI + weather!.effects[ahead].movementCostMilli));
-    if (unit.progressMilli >= step.hoursMilli) {
+    // By train: the distance at the train's speed, whatever the ground.
+    const hoursMilli = rail ? Math.max(MILLI, Math.floor((step.km * 24 * MILLI) / rail.kmPerDay)) : step.hoursMilli;
+    if (unit.progressMilli >= hoursMilli) {
       // Kept up to date as formations move, rather than built again after every arrival.
       if (standing) {
         const left = standing.get(unit.province);
@@ -1961,6 +2001,9 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
       delete unit.dugInMilli;
       unit.path.shift();
       unit.progressMilli = 0;
+      if (unit.path.length === 0) delete unit.planned;
+      if (unit.railSteps !== undefined && (unit.railSteps <= 1 || unit.path.length === 0)) delete unit.railSteps;
+      else if (unit.railSteps !== undefined) unit.railSteps--;
       if (state.wars.length > 0) takeControl(state, land, unit);
       if (unit.path.length === 0) (arrived ??= []).push(id);
     }
