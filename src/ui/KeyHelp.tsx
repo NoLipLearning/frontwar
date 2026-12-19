@@ -5,7 +5,7 @@ import { wt } from './lang/war.en';
 const FIXED: [string, string][] = [
   ['Arrows', 'help.arrows'], ['Page Up / Down', 'help.zoom'], ['1 to 5', 'help.speed'],
   ['Ctrl+S', 'help.save'], ['Ctrl+Z', 'help.undo'], ['Double click', 'help.same'], ['Ctrl+F', 'help.find'], ['Ctrl+1 to 9', 'help.groupSave'], ['Shift+1 to 9', 'help.groupRecall'],
-  ['Shift+drag', 'help.box'], ['Right click', 'help.order'], ['Escape', 'help.escape'], ['?', 'help.help'],
+  ['Drag', 'help.box'], ['Shift+click', 'help.addPick'], ['Right click', 'help.order'], ['Right drag', 'help.pan'], ['Shift+click army', 'help.putIn'], ['Escape', 'help.escape'], ['?', 'help.help'],
 ];
 
 /** Every key in one list: the rebindable ones as set now, then the fixed ones. */

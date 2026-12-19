@@ -8,6 +8,7 @@ import { unitName } from './ArmyPanel';
 import { Portrait } from './Portrait';
 import { operationOdds } from './operationOdds';
 import { wt } from './lang/war.en';
+import { fitIntoArmy } from './selection';
 
 export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing' | 'fallback';
 
@@ -17,6 +18,8 @@ const stars = (skill: number) => '★'.repeat(skill) + '☆'.repeat(Math.max(0, 
 const pct = (milli: number) => Math.round(milli / 10);
 
 interface Props {
+  /** Formations picked on the map (by box, Shift-click or control group), beside the one in `unit`. */
+  picked?: string[];
   state: GameState;
   land: LandData;
   player: string;
@@ -39,7 +42,7 @@ interface Props {
 }
 
 /** The player's armies and their Operations: fronts, defensive lines and offensives. */
-export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, placeName, onPickUnit }: Props) {
+export function ArmiesPanel({ picked = [], state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, placeName, onPickUnit }: Props) {
   const ops = land.rules.operations;
   if (!ops) return null;
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
@@ -173,7 +176,12 @@ export function ArmiesPanel({ state, land, player, issue, flash, armyId, onPickA
           </ul>
           </details>
           <div className="build">
-            <button disabled={!unit || unit.owner !== player || army.units.includes(unit.id)} onClick={() => unit && run({ type: 'army.assign', country: player, army: army.id, units: [unit.id] }, t('ops.added'))}>{t('ops.addSelected')}</button>
+            {picked.length > 1 ? (() => {
+              const fit = fitIntoArmy(state, land, army.id, picked);
+              return <button disabled={fit.units.length === 0} data-testid="army-add-picked" title={fit.left > 0 ? wt('select.putInWhy', { army: armyName(army), n: fit.units.length, left: fit.left }) : wt('select.putInAllWhy', { army: armyName(army), n: fit.units.length })} onClick={() => run({ type: 'army.assign', country: player, army: army.id, units: fit.units }, t('ops.added'))}>{wt('ops.addPicked', { n: fit.units.length })}</button>;
+            })() : (
+              <button disabled={!unit || unit.owner !== player || army.units.includes(unit.id)} onClick={() => unit && run({ type: 'army.assign', country: player, army: army.id, units: [unit.id] }, t('ops.added'))}>{t('ops.addSelected')}</button>
+            )}
             <button disabled={mineHere.filter((id) => !army.units.includes(id)).length === 0} onClick={() => run({ type: 'army.assign', country: player, army: army.id, units: mineHere.filter((id) => !army.units.includes(id)) }, t('ops.added'))}>{t('ops.addHere')}</button>
             <button disabled={!unit || !army.units.includes(unit.id)} onClick={() => unit && run({ type: 'army.release', country: player, units: [unit.id] }, t('ops.removed'))}>{t('ops.removeSelected')}</button>
           </div>
