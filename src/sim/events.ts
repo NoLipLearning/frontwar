@@ -78,8 +78,9 @@ export type DecisionEffect =
   | { type: 'shipyard' }
   /** One more level of infrastructure in the capital's state. */
   | { type: 'infrastructure' }
-  /** One more level of forts in the capital's state, up to 5. */
-  | { type: 'forts' }
+  /** One more level of forts, up to 5, in each named state the country holds (a line along a
+   * border), or in the capital's state when none is named or held. */
+  | { type: 'forts'; states?: string[] }
   /** One more level of anti-air, radar, coastal forts or refineries in the capital's state, up to 5. */
   | { type: 'level'; building: 'antiAir' | 'radar' | 'coastalForts' | 'refineries' }
 
@@ -329,9 +330,11 @@ export function takeDecision(state: GameState, land: LandData, country: CountryI
       case 'infrastructure':
         region.infrastructure = Math.min(5, region.infrastructure + 1);
         break;
-      case 'forts':
-        region.forts = Math.min(5, (region.forts ?? 0) + 1);
+      case 'forts': {
+        const named = (effect.states ?? []).filter((id) => state.states[id]?.owner === country).sort();
+        for (const r of named.length > 0 ? named.map((id) => state.states[id]!) : [region]) r.forts = Math.min(5, (r.forts ?? 0) + 1);
         break;
+      }
       case 'level':
         region[effect.building] = Math.min(5, (region[effect.building] ?? 0) + 1);
         break;

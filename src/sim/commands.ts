@@ -302,7 +302,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (state.landings?.some((l) => l.unit === command.unit)) return { ok: false, reason: 'It is preparing a landing: call that off first' };
       if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
       if (command.rail !== undefined && typeof command.rail !== 'boolean') return { ok: false, reason: 'Bad order' };
-      if (command.rail === true && railStepsOf(state, land, command.country, command.path) === 0) return { ok: false, reason: land.rules.redeploy ? 'Trains run only over your own ground, away from the enemy' : 'There are no trains' };
+      if (command.rail === true && railStepsOf(state, land, command.country, command.path) === 0) return { ok: false, reason: land.rules.redeploy ? 'Trains run only over your own or allied ground with railways, away from the enemy' : 'There are no trains' };
       let at = unit.province;
       for (const next of command.path) {
         if (!Number.isInteger(next) || !stepCost(land, formationRule(state, land, unit.formation), at, next)) return { ok: false, reason: 'The route is broken' };
@@ -752,7 +752,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       // A new first step starts from scratch; carrying on towards the same province keeps the ground covered.
       if (unit.path[0] !== command.path[0] || (command.rail === true) !== ((unit.railSteps ?? 0) > 0)) unit.progressMilli = 0;
       unit.path = [...command.path];
-      // By train: as far as the way runs over its own ground away from the enemy, then on foot.
+      // By train: as far as the way runs over its own or allied ground away from the enemy, then on foot.
       const rail = command.rail === true && land ? railStepsOf(state, land, unit.owner, unit.path) : 0;
       if (rail > 0) unit.railSteps = rail;
       else delete unit.railSteps;

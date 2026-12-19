@@ -9,6 +9,8 @@ import {
   findPath,
   hoursToArrive,
   loadGame,
+  railKmPerDay,
+  railStepsOf,
   saveGame,
   stepCost,
   type EconomyRules,
@@ -112,6 +114,21 @@ describe('marching', () => {
     // Not across a border: the train runs only on its own ground.
     const foreign = land.neighbours[target]!.find((n) => ownerOf(n) !== 'DEU');
     if (foreign !== undefined) expect(ride.issue({ type: 'unit.move', country: 'DEU', unit: b.id, path: [foreign], rail: true }).ok).toBe(false);
+  });
+
+  it('rides as fast as the railways of each state allow, and not where there are none', () => {
+    const state = start();
+    const unit = german(state);
+    const path = findPath(state, land, 'DEU', unit.formation, unit.province, farGermanProvince(unit.province))!;
+    const rail = land.rules.redeploy!;
+    const first = state.states[land.state[path[0]!]!]!;
+    first.infrastructure = 4;
+    expect(railKmPerDay(state, land, rail, path[0]!)).toBe(Math.min(rail.kmPerDay, 4 * rail.kmPerInfrastructure!));
+    first.infrastructure = 1;
+    expect(railKmPerDay(state, land, rail, path[0]!)).toBe(rail.kmPerInfrastructure);
+    // A state with no infrastructure has no railway: the march starts on foot.
+    first.infrastructure = 0;
+    expect(railStepsOf(state, land, 'DEU', path)).toBe(0);
   });
 
   it('is faster for motorised and armoured formations', () => {

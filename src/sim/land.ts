@@ -197,25 +197,39 @@ export function cappedBonusMilli(combat: CombatRules, multiplierMilli: number): 
 
 /** Strategic redeployment: formations ride the train across their own country. */
 export interface RedeployRules {
-  /** Kilometres a day by train, whatever the ground or the weather. */
+  /** Kilometres a day by train, whatever the ground or the weather: the fastest it goes. */
   kmPerDay: number;
+  /** When set, the train goes this many km a day for each level of infrastructure of the state it
+   * runs into, up to kmPerDay; a state with none has no railway to ride. */
+  kmPerInfrastructure?: number;
   /** A march the armies' plans send by train only when it is at least this many provinces long. */
   minSteps: number;
 }
 
+/** Whether a formation of `owner` may ride the train on ground held by `holder`: its own, or an ally's or subject's it may march through (HoI4 lets strategic redeployment run on allied ground). */
+export const railGround = (state: GameState, owner: CountryId, holder: CountryId | undefined) => holder !== undefined && (holder === owner || state.diplomacy?.access?.[`${owner}>${holder}`] === 1);
+
+/** How fast the train runs into province `p` (km a day; 0: no railway there). */
+export function railKmPerDay(state: GameState, land: LandData, rail: RedeployRules, p: ProvinceId): number {
+  if (rail.kmPerInfrastructure === undefined) return rail.kmPerDay;
+  const region = state.states[land.state[p] ?? ''];
+  return Math.min(rail.kmPerDay, rail.kmPerInfrastructure * (region?.infrastructure ?? 0));
+}
+
 /**
  * How many of the first steps of a path a formation may take by train: steps into provinces its
- * country holds with no enemy formation in them or next door (the train stops short of the
+ * country or an ally holds (`railGround`), with railways, and with no enemy formation in them or next door (the train stops short of the
  * fighting; the rest is walked). `standing` is every formation by province, when the caller has it.
  */
 export function railStepsOf(state: GameState, land: LandData, owner: CountryId, path: readonly ProvinceId[], held?: readonly CountryId[], standing?: ReadonlyMap<ProvinceId, readonly UnitState[]>): number {
-  if (!land.rules.redeploy || path.length === 0) return 0;
+  const rail = land.rules.redeploy;
+  if (!rail || path.length === 0) return 0;
   const holder = (p: ProvinceId) => (held ? held[p] : controllerOf(state, land, p));
   const at = standing ?? unitsByProvince(state);
   const enemyAt = (p: ProvinceId) => at.get(p)?.some((u) => u.owner !== owner && atWar(state, owner, u.owner)) ?? false;
   let n = 0;
   for (const p of path) {
-    if (holder(p) !== owner || enemyAt(p) || land.neighbours[p]!.some(enemyAt)) break;
+    if (!railGround(state, owner, holder(p)) || railKmPerDay(state, land, rail, p) <= 0 || enemyAt(p) || land.neighbours[p]!.some(enemyAt)) break;
     n++;
   }
   return n;
@@ -1968,7 +1982,8 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
     if (!unit || next === undefined) { (arrived ??= []).push(id); continue; }
     // By train while the way ahead is still its own ground away from the enemy; else on foot from here.
     let rail = (unit.railSteps ?? 0) > 0 ? land.rules.redeploy : undefined;
-    if (rail && controllerOf(state, land, next) !== unit.owner) { rail = undefined; delete unit.railSteps; }
+    const railKm = rail && railGround(state, unit.owner, controllerOf(state, land, next)) ? railKmPerDay(state, land, rail, next) : 0;
+    if (rail && railKm <= 0) { rail = undefined; delete unit.railSteps; }
     const step = stepCost(land, formationRule(state, land, unit.formation), unit.province, next);
     // The way ahead was lost, for example when peace was made: halt where it stands.
     if (!step || !canEnter(state, land, unit.owner, next)) {
@@ -1987,7 +2002,7 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
     const ahead = weather && !rail ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';
     unit.progressMilli += ahead === 'clear' ? MILLI : Math.floor((MILLI * MILLI) / (MILLI + weather!.effects[ahead].movementCostMilli));
     // By train: the distance at the train's speed, whatever the ground.
-    const hoursMilli = rail ? Math.max(MILLI, Math.floor((step.km * 24 * MILLI) / rail.kmPerDay)) : step.hoursMilli;
+    const hoursMilli = rail ? Math.max(MILLI, Math.floor((step.km * 24 * MILLI) / railKm)) : step.hoursMilli;
     if (unit.progressMilli >= hoursMilli) {
       // Kept up to date as formations move, rather than built again after every arrival.
       if (standing) {

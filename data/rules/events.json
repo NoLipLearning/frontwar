@@ -5161,7 +5161,8 @@
       "ai": 6,
       "effects": [
         {
-          "type": "forts"
+          "type": "forts",
+          "states": ["DEU-001", "DEU-002", "DEU-003"]
         },
         {
           "type": "condition",
@@ -5181,7 +5182,8 @@
       "ai": 6,
       "effects": [
         {
-          "type": "forts"
+          "type": "forts",
+          "states": ["FRA-007", "FRA-012"]
         },
         {
           "type": "condition",

@@ -43,5 +43,10 @@
   "POL": 40,
   "CSK": 40
  },
- "treaties": []
+ "treaties": [],
+ "offensiveNote": "France's doctrine of the methodical battle (1939-40): its armies attack only at two to one (800, where 400 is equal infantry on open ground; 1100 under an enemy sky). With the even odds every other army uses, the computer's France marched 40-60 formations into Baden and Bavaria in autumn 1939 while Germany fought Poland, and Germany then broke itself on them in its own hills (why reports, 2026-12-19). Historically the Saar offensive went 8 km and turned back.",
+ "offensive": {
+  "oddsMilli": 800,
+  "oddsUnderEnemySkyMilli": 1100
+ }
 }

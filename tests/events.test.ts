@@ -134,6 +134,21 @@ describe('decisions', () => {
   });
 });
 
+describe('a line of forts', () => {
+  it('goes into the border states it names, not the capital', () => {
+    const session = new GameSession(start(), rules, land);
+    const fra = session.state.countries.FRA!;
+    fra.mandateMilli = 200_000;
+    const forts = (id: string) => session.state.states[id]!.forts ?? 0;
+    const capital = land.state[fra.capital]!;
+    const before = { capital: forts(capital), marne: forts('FRA-007'), calais: forts('FRA-012') };
+    expect(session.issue({ type: 'decision.take', country: 'FRA', decision: 'maginot_extension' })).toEqual({ ok: true });
+    expect(forts('FRA-007')).toBe(before.marne + 1);
+    expect(forts('FRA-012')).toBe(before.calais + 1);
+    if (capital !== 'FRA-007' && capital !== 'FRA-012') expect(forts(capital)).toBe(before.capital);
+  });
+});
+
 describe('the United States enters the war', () => {
   it('Japan strikes, Germany declares war, and America joins Britain and its wars', () => {
     const state = start();
