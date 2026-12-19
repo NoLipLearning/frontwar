@@ -1,0 +1,8 @@
+FrontWar Tuning Lab (Windows)
+
+1. Unzip this folder anywhere (for example your Desktop).
+2. Double-click "Start Tuning Lab". The lab opens in your web browser. Nothing needs installing.
+   If Windows shows "Windows protected your PC", click "More info" then "Run anyway" (only once).
+3. Keep the black window open while games play. To stop, close it or click "Close the lab" on the page.
+
+Your runs and exports are kept in Documents\FrontWar Tuning Lab, so a newer version keeps them.

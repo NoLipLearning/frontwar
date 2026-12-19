@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - name: Build the lab
         run: npm run lab:pack
+      - name: Build the Tuning Lab desktop downloads (Mac app, Windows folder)
+        run: LAB=reports/lab/FrontWar-Lab bash tools/lab/desktop/build.sh reports/lab
       - uses: actions/upload-artifact@v4
         with:
           name: FrontWar-Lab
@@ -39,10 +41,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           SHORT=$(git rev-parse --short HEAD)
-          NOTES="Offline test lab built from commit $SHORT on $(date -u +%Y-%m-%d). Download FrontWar-Lab.zip, unzip it, read START-HERE.md. This release is replaced after every merge to main."
+          NOTES="Offline test lab built from commit $SHORT on $(date -u +%Y-%m-%d). Tuning Lab: FrontWar-Tuning-Lab-Mac.zip (an app, nothing to install) or FrontWar-Tuning-Lab-Windows.zip. Older command-line lab: FrontWar-Lab.zip, read START-HERE.md. This release is replaced after every merge to main."
           if gh release view lab-latest >/dev/null 2>&1; then
             gh release edit lab-latest --notes "$NOTES" --target "$GITHUB_SHA"
           else
             gh release create lab-latest --title "Offline test lab (latest)" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
-          gh release upload lab-latest reports/lab/FrontWar-Lab.zip --clobber
+          gh release upload lab-latest reports/lab/FrontWar-Lab.zip reports/lab/FrontWar-Tuning-Lab-Mac.zip reports/lab/FrontWar-Tuning-Lab-Windows.zip --clobber

@@ -456,6 +456,7 @@ async function handle(req, res) {
     return send(res, 200, readFileSync(page), 'text/html; charset=utf-8');
   }
   if (method === 'GET' && p === '/api/info') return send(res, 200, INFO);
+  if (method === 'POST' && p === '/api/quit') { send(res, 200, { status: 'closing' }); setTimeout(() => shutdown(), 200); return; }
   if (method === 'GET' && p === '/api/catalog') return send(res, 200, catalog());
   if (method === 'POST' && p === '/api/check') return send(res, 200, check(await readBody(req)));
 
