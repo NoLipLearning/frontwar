@@ -121,12 +121,12 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 
 Outcome numbers (the league, the quick war test) say *that* something went wrong; this says *why*. The computer tells a diary (`src/sim/diary.ts`) its reason at each decision: which theatre is the main effort and why, what each army aims at, whether it goes, waits (odds, plan, not touching the enemy) or holds (short of men, resting, not the main effort), what its formations did when ordered to attack (started an attack, still attacking, held back by odds, crowded out, marching on own ground, behind the spearhead, no enemy toward the target), when its front was redrawn, what held rebuilding back (men, supply, which equipment) and which factory lines lacked which raw material. Like the ledger, the diary never changes the game (`tests/diary.test.ts`).
 
-`npm run why -- --war france|soviet [--seed N | --seeds N] [--fresh] [--set path=value]` plays the quick war with the diary open; `npm run why -- --start 1936 --attacker JPN --defender CHN --objective CHN-017 --until 1938-07-01` plays a whole game to one objective (a state ID; the defender's capital when left out). Each game writes `reports/why/<war>-<attacker>-<defender>-seed<N>.md`:
+`npm run why -- --war france|soviet [--seed N | --seeds N] [--fresh] [--through] [--set path=value]` plays the quick war with the diary open; `npm run why -- --start 1936 --attacker JPN --defender CHN --objective CHN-017 --until 1938-07-01` plays a whole game to one objective (a state ID; the defender's capital when left out). Each game writes `reports/why/<war>-<attacker>-<defender>-seed<N>.md`:
 
 - **The chain**: at war, formations at the border when the war began (within two provinces of the defender's ground, and where the rest stood), own ground clear of enemy formations, main effort on the defender, armies facing it, those armies attacking, formations going in when ordered, fronts staying put, formations at strength, factories with their materials. The first broken link is where to look; the console prints it per seed.
 - **The war plan** of each side over time (theatres, their strength, which is the main effort and why).
 - **Each army, day by day**: its reasons as spans of days (`1941-07-08 to 1941-09-05 (60 d): Waits: plan 0.23 of 0.24 built ...`).
-- **Forces, monthly**.
+- **Forces, monthly**: formations on each side, the attacker's average strength, the objective, and the defender's will to fight: its war support (with whatever lowers it) and its surrender pressure against its surrender line. With `--through` the game plays on after the objective falls, until the defender gives up (leaves the war) or the window ends, to see why a beaten country fights on.
 
 Add a note wherever the computer decides something new: a code and its words in `DIARY_CODES`, then `if (noting()) note(...)` at the decision, with every `{name}` of the words among its figures (the test checks this).
 

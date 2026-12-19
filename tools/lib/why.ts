@@ -7,7 +7,9 @@
 // it would without the diary (tests/diary.test.ts checks this).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RULES } from '../../src/game/setup';
+import { PEACE_RULES, RULES } from '../../src/game/setup';
+import { surrenderTable } from '../../src/sim/peace';
+import { warSupportOf } from '../../src/sim/politics';
 import {
   DIARY_CODES,
   GameSession,
@@ -125,13 +127,15 @@ export interface WhyParams {
   /** The objective: a state ID (the defender's capital's state when absent). */
   objective?: string;
   until?: string;
+  /** Play on after the objective falls, to see whether the defender gives up. */
+  through?: boolean;
 }
 
 export interface WhyResult { file: string; headline: string }
 
 /** Plays the war with the diary open and writes reports/why/<name>.md. */
 /** What the report keeps of each day. */
-interface Day { hour: number; atWar: boolean; held: number; total: number; att: number; def: number; attStrength: number; near: number; away: Map<string, number>; loose: number; strays: Map<string, number>; others: string[] }
+interface Day { hour: number; atWar: boolean; will?: { support: number; parts: string; pressure: number; line: number }; held: number; total: number; att: number; def: number; attStrength: number; near: number; away: Map<string, number>; loose: number; strays: Map<string, number>; others: string[] }
 /** "At the border": within this many provinces of the defender's ground. */
 const NEAR_HOPS = 2;
 
@@ -158,7 +162,7 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
   const objectiveProvinces = land.provincesOfState[objective] ?? [];
   // Daily picture kept beside the diary: who holds the objective, war or not, formations on each side.
   const daily: Day[] = [];
-  let fell = '';
+  let fell = '', gaveUp = '';
   setDiary(keeper);
   try {
     while (session.state.hour < end) {
@@ -199,14 +203,20 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
         for (const n of land.neighbours[q]!) { const h = H[n]!; if (h !== '' && h !== p.attacker && h !== p.defender && atWar(s, p.attacker, h)) touching.set(h, (touching.get(h) ?? 0) + 1); }
       }
       const others = [...touching].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([c]) => c);
-      daily.push({ hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0, near, away, loose, strays, others });
-      if (!s.countries[p.defender] || (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length)) { fell = dateOf(s.hour); break; }
+      // The defender's will to fight: war support (and what moves it) and how near it is to giving up.
+      const support = land.politicsRules && s.politics[p.defender] ? warSupportOf(s, land.politicsRules, p.defender) : undefined;
+      const give = war ? surrenderTable(s, land, PEACE_RULES).get(p.defender) : undefined;
+      const will = support && give ? { support: support.totalMilli, parts: support.parts.filter((x) => x.milli < 0).map((x) => `${x.key} ${(x.milli / 10).toFixed(0)}%`).join(', '), pressure: give.pressureMilli, line: give.limitMilli } : undefined;
+      daily.push({ will, hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0, near, away, loose, strays, others });
+      // Gone, or out of the war once it was in it (a surrender ends the war; the country lives on as a puppet or rump).
+      if (!s.countries[p.defender] || (!war && daily.some((d) => d.atWar))) { gaveUp = dateOf(s.hour); if (!s.countries[p.defender]) fell ||= gaveUp; break; }
+      if (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length) { fell ||= dateOf(s.hour); if (!p.through) break; }
     }
   } finally {
     setDiary(null);
   }
   const name = `${p.war ?? p.start ?? '1936'}-${p.attacker}-${p.defender}-seed${p.seed}`;
-  const text = writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, until, provinceName, stateName });
+  const text = writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName });
   const dir = join(process.cwd(), 'reports', 'why');
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${name}.md`);
@@ -237,7 +247,7 @@ const BUCKET: Record<string, string> = {
   'off.target': 'choosing a target', 'off.noTarget': 'no target left',
 };
 
-interface Ctx { objective: string; objectiveName: string; fell: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
+interface Ctx { objective: string; objectiveName: string; fell: string; gaveUp: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
 
 function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: Day[], p: WhyParams, ctx: Ctx): { body: string; headline: string } {
   const A = p.attacker, D = p.defender;
@@ -253,7 +263,7 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
   const objectiveWords = `${ctx.objectiveName} (${ctx.objective})`;
   lines.push(`# Why: ${world.names[A] ?? A} against ${world.names[D] ?? D}, seed ${p.seed}`);
   lines.push('');
-  lines.push(`Objective: ${objectiveWords}. ${ctx.fell ? `**Fell ${ctx.fell}.**` : `**Not taken by ${ctx.until}.**`} ${firstWar ? `War from ${dateOf(firstWar.hour)}, ${warDays.length} days.` : '**The two were never at war.**'}`);
+  lines.push(`Objective: ${objectiveWords}. ${ctx.fell ? `**Fell ${ctx.fell}.**` : `**Not taken by ${ctx.until}.**`}${p.through ? (ctx.gaveUp ? ` **${p.defender} gave up ${ctx.gaveUp}.**` : ` **${p.defender} still fighting on ${ctx.until}.**`) : ''} ${firstWar ? `War from ${dateOf(firstWar.hour)}, ${warDays.length} days.` : '**The two were never at war.**'}`);
   if (p.sets.length) lines.push(`Settings: ${p.sets.join(', ')}`);
   lines.push('');
 
@@ -336,7 +346,7 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
     chain.push({ link: 'Factories have their materials', ok: false, detail: [...byLine].sort((a, b) => b[1].days - a[1].days).slice(0, 5).map(([e, v]) => `${e} short of ${v.resource} ${v.days} days (at ${(v.share / 10).toFixed(0)}%)`).join('; ') });
   } else chain.push({ link: 'Factories have their materials', ok: true, detail: 'no line short' });
   const broken = chain.find((c) => !c.ok);
-  const headline = ctx.fell ? `${ctx.objectiveName} fell ${ctx.fell}` : broken ? `${ctx.objectiveName} held: first broken link "${broken.link}" (${broken.detail.slice(0, 160)})` : `${ctx.objectiveName} held, every link looks sound: look at the battles`;
+  const headline = ctx.fell ? `${ctx.objectiveName} fell ${ctx.fell}${p.through ? (ctx.gaveUp ? `; ${p.defender} gave up ${ctx.gaveUp}` : `; ${p.defender} still fighting`) : ''}` : broken ? `${ctx.objectiveName} held: first broken link "${broken.link}" (${broken.detail.slice(0, 160)})` : `${ctx.objectiveName} held, every link looks sound: look at the battles`;
   lines.push('## The chain from armies to the objective');
   lines.push('');
   lines.push('Each link must hold for the objective to fall. The first broken one is where to look.');
@@ -376,11 +386,12 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
   // ---- Objective and forces over time ---------------------------------------------------------------
   lines.push('## Forces, monthly');
   lines.push('');
-  lines.push(`| Date | At war | ${A} formations | ${A} avg strength | ${D} formations | objective provinces held by ${A} |`);
-  lines.push('|---|---|---|---|---|---|');
+  lines.push(`| Date | At war | ${A} formations | ${A} avg strength | ${D} formations | objective provinces held by ${A} | ${D} war support (what lowers it) | ${D} surrender: pressure / line |`);
+  lines.push('|---|---|---|---|---|---|---|---|');
   for (let i = 0; i < daily.length; i += 30) {
     const d = daily[i]!;
-    lines.push(`| ${dateOf(d.hour)} | ${d.atWar ? 'yes' : 'no'} | ${d.att} | ${(d.attStrength / 10).toFixed(0)}% | ${d.def} | ${d.held} of ${d.total} |`);
+    const will = d.will ? [`${(d.will.support / 10).toFixed(0)}%${d.will.parts ? ` (${d.will.parts})` : ''}`, `${(d.will.pressure / 10).toFixed(0)}% / ${(d.will.line / 10).toFixed(0)}%`] : ['', ''];
+    lines.push(`| ${dateOf(d.hour)} | ${d.atWar ? 'yes' : 'no'} | ${d.att} | ${(d.attStrength / 10).toFixed(0)}% | ${d.def} | ${d.held} of ${d.total} | ${will[0]} | ${will[1]} |`);
   }
   lines.push('');
   lines.push('Diary codes and their words: `src/sim/diary.ts` (DIARY_CODES). Made by `npm run why`.');

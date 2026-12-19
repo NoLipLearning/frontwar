@@ -23,7 +23,7 @@ export async function main(args: string[]): Promise<number> {
   const seeds = Number(value('seeds', '1')), first = Number(value('seed', '1'));
   const sets = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]!] : []));
   const jobs = Array.from({ length: seeds }, (_, i) => {
-    const params: WhyParams = { war, start, seed: first + i, fresh: args.includes('--fresh'), sets, attacker, defender, objective: value('objective'), until: value('until') };
+    const params: WhyParams = { war, start, seed: first + i, fresh: args.includes('--fresh'), sets, attacker, defender, objective: value('objective'), until: value('until'), through: args.includes('--through') };
     return { kind: 'why', label: `seed ${first + i}`, params };
   });
   const results = await runJobs<WhyResult>(jobs, defaultJobs(), () => {});
