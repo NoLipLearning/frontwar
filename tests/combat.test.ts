@@ -118,6 +118,42 @@ describe('battles', () => {
     expect(controllerOf(state, land, french)).toBe('DEU');
   });
 
+  it('a broken defender chased and broken again before it can rally is routed; without the rule it only falls back', () => {
+    const chase = (rout: { hours: number } | undefined) => {
+      const kept = land.rules.combat.rout;
+      land.rules.combat.rout = rout;
+      try {
+        const { german, french } = border('plains');
+        const { session, state, units } = setup([
+          { owner: 'DEU', formation: 'armour', province: german },
+          { owner: 'DEU', formation: 'armour', province: german },
+          { owner: 'DEU', formation: 'armour', province: german },
+          { owner: 'FRA', formation: 'infantry', province: french },
+        ]);
+        session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+        for (const u of units.slice(0, 3)) attack(session, u, french);
+        const defender = units[3]!;
+        let guard = 0;
+        while (defender.province === french && guard++ < 24 * 10) session.advance(1);
+        const refuge = defender.province;
+        expect(refuge).not.toBe(french);
+        expect(defender.brokenHour).toBe(rout ? state.hour - 1 : undefined);
+        // The armour follows at once, from wherever each one stands.
+        for (const u of units.slice(0, 3)) {
+          const path = findPath(state, land, 'DEU', 'armour', u.province, refuge);
+          if (path && path.length > 0) session.issue({ type: 'unit.move', country: 'DEU', unit: u.id, path });
+        }
+        guard = 0;
+        while (state.units[defender.id] && defender.province === refuge && guard++ < 24 * 4) session.advance(1);
+        return state.units[defender.id] !== undefined;
+      } finally {
+        land.rules.combat.rout = kept;
+      }
+    };
+    expect(chase({ hours: 24 * 4 })).toBe(false);
+    expect(chase(undefined)).toBe(true);
+  });
+
   it('a single attacker breaks first against an equal defender, and recovers after a quiet day', () => {
     const { german, french } = border('plains');
     const { session, state, units } = setup([

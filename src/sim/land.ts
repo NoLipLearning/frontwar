@@ -118,6 +118,11 @@ export interface CombatRules {
    * so a close battle can go either way while a lopsided one cannot.
    */
   fortune?: { hours: number; milli: number };
+  /**
+   * A beaten formation chased down: a defender that breaks again within `hours` of falling back,
+   * before it could rally, is routed and surrenders like one cut off. Absent = it always falls back.
+   */
+  rout?: { hours: number };
   /** Strength lost for each point of organisation lost, in thousandths. */
   strengthLossShareMilli: number;
   /** Organisation regained each day out of battle. */
@@ -286,6 +291,8 @@ export interface UnitState {
   experienceMilli?: number;
   /** Defence gained by standing still, in thousandths (see `combat.digIn`). Gone when the formation moves. Absent = none. */
   dugInMilli?: number;
+  /** The hour it last broke in battle and fell back (see `combat.rout`). Absent = never. */
+  brokenHour?: number;
   /** The first steps of its path, this many, go by train (`redeploy`). Absent = all on foot. */
   railSteps?: number;
   /** Its march was ordered by its army's plan, not by hand: the plan may send it elsewhere. */
@@ -1750,8 +1757,10 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
     for (const id of [...battle.defenders.engaged, ...battle.defenders.reserve]) {
       const unit = state.units[id];
       if (!unit || unit.organisationMilli > 0 || unit.province !== battle.province) continue;
-      const refuge = refugeFor(state, land, unit.owner, battle, contested);
-      if (noting()) note(state.hour, unit.owner, unit.id, refuge === 0 ? 'battle.cutOff' : 'battle.fellBack', { province: battle.province, to: refuge });
+      const rout = land.rules.combat.rout;
+      const routed = !!rout && unit.brokenHour !== undefined && state.hour - unit.brokenHour <= rout.hours;
+      const refuge = routed ? 0 : refugeFor(state, land, unit.owner, battle, contested);
+      if (noting()) note(state.hour, unit.owner, unit.id, routed ? 'battle.routed' : refuge === 0 ? 'battle.cutOff' : 'battle.fellBack', { province: battle.province, to: refuge });
       if (refuge === 0) {
         // A formation that surrenders leaves its equipment behind.
         const left: Captures = {};
@@ -1767,6 +1776,7 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
           else standing.set(refuge, [unit]);
         }
         unit.province = refuge;
+        if (land.rules.combat.rout) unit.brokenHour = state.hour;
         delete unit.dugInMilli;
         unit.path = [];
         unit.progressMilli = 0;

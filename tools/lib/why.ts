@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { PEACE_RULES, RULES } from '../../src/game/setup';
 import { surrenderTable } from '../../src/sim/peace';
 import { warSupportOf } from '../../src/sim/politics';
+import { supplyTable } from '../../src/sim/land';
 import {
   DIARY_CODES,
   GameSession,
@@ -62,7 +63,8 @@ export class DiaryKeeper {
   /** army -> times its front was redrawn, by reason. */
   redraws = new Map<string, Map<string, number>>();
   /** country -> its formations broken in battle: fell back, or cut off and surrendered. */
-  broken = new Map<string, { fellBack: number; cutOff: number }>();
+  broken = new Map<string, { fellBack: number; cutOff: number; routed: number; again1: number; again3: number; again7: number; units: Set<string> }>();
+  private lastBreak = new Map<string, number>();
   constructor(private watched: ReadonlySet<string>) {}
 
   note(hour: number, country: string, subject: string, code: string, data: DiaryData): void {
@@ -78,10 +80,20 @@ export class DiaryKeeper {
       byDay.set(day, e);
       return;
     }
-    if (code === 'battle.fellBack' || code === 'battle.cutOff') {
-      const b = this.broken.get(country) ?? { fellBack: 0, cutOff: 0 };
+    if (code === 'battle.fellBack' || code === 'battle.cutOff' || code === 'battle.routed') {
+      const b = this.broken.get(country) ?? { fellBack: 0, cutOff: 0, routed: 0, again1: 0, again3: 0, again7: 0, units: new Set<string>() };
       if (code === 'battle.fellBack') b.fellBack++;
+      else if (code === 'battle.routed') b.routed++;
       else b.cutOff++;
+      // Broken again soon after the last time: a formation chased and broken while still reeling.
+      const last = this.lastBreak.get(subject);
+      if (last !== undefined) {
+        if (hour - last <= 24) b.again1++;
+        if (hour - last <= 72) b.again3++;
+        if (hour - last <= 168) b.again7++;
+      }
+      this.lastBreak.set(subject, hour);
+      b.units.add(subject);
       this.broken.set(country, b);
       return;
     }
@@ -144,7 +156,7 @@ export interface WhyResult { file: string; headline: string }
 
 /** Plays the war with the diary open and writes reports/why/<name>.md. */
 /** What the report keeps of each day. */
-interface Day { hour: number; atWar: boolean; will?: { support: number; parts: string; pressure: number; line: number }; held: number; total: number; att: number; def: number; attStrength: number; near: number; away: Map<string, number>; loose: number; strays: Map<string, number>; others: string[] }
+interface Day { hour: number; atWar: boolean; pocketed: number; pockets: number; cut?: Cut; will?: { support: number; parts: string; pressure: number; line: number }; held: number; total: number; att: number; def: number; attStrength: number; near: number; away: Map<string, number>; loose: number; strays: Map<string, number>; others: string[] }
 /** "At the border": within this many provinces of the defender's ground. */
 const NEAR_HOPS = 2;
 
@@ -216,7 +228,12 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
       const support = land.politicsRules && s.politics[p.defender] ? warSupportOf(s, land.politicsRules, p.defender) : undefined;
       const give = war ? surrenderTable(s, land, PEACE_RULES).get(p.defender) : undefined;
       const will = support && give ? { support: support.totalMilli, parts: support.parts.filter((x) => x.milli < 0).map((x) => `${x.key} ${(x.milli / 10).toFixed(0)}%`).join(', '), pressure: give.pressureMilli, line: give.limitMilli } : undefined;
-      daily.push({ will, hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0, near, away, loose, strays, others });
+      // The defender's formations cut off from their capital (in a pocket), and in how many pockets.
+      let pocketed = 0, pockets = 0;
+      if (war) for (const line of supplyTable(s, land, new Set([p.defender])).values()) if (line.pocket && line.formations > 0) { pocketed += line.formations; pockets++; }
+      // Once a month: the deepest cut to be had, to see whether pockets were there for the taking.
+      const cut = war && daily.length % 30 === 0 ? bestCut(s, land, H, p.attacker, p.defender, 6) : undefined;
+      daily.push({ cut, pocketed, pockets, will, hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0, near, away, loose, strays, others });
       // Gone, or out of the war once it was in it (a surrender ends the war; the country lives on as a puppet or rump).
       if (!s.countries[p.defender] || (!war && daily.some((d) => d.atWar))) { gaveUp = dateOf(s.hour); if (!s.countries[p.defender]) fell ||= gaveUp; break; }
       if (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length) { fell ||= dateOf(s.hour); if (!p.through) break; }
@@ -335,13 +352,13 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
     detail: units === 0 ? 'never ordered' : `of ${units} formation-rounds: started an attack ${pct(attacked, units)}, still in an attack ${pct(fighting, units)}, held back by odds ${pct(refused, units)}, crowded out ${pct(crowded, units)}, marching on own ground ${pct(moving, units)}, not rested ${pct(notReady, units)}, behind the spearhead ${pct(behind, units)}, no enemy toward the target ${pct(noWay, units)}`,
   });
   // Beaten defenders destroyed: an army pushed back but never cut off is never beaten.
-  const broke = keeper.broken.get(D) ?? { fellBack: 0, cutOff: 0 };
-  const breaks = broke.fellBack + broke.cutOff;
+  const broke = keeper.broken.get(D) ?? { fellBack: 0, cutOff: 0, routed: 0, again1: 0, again3: 0, again7: 0, units: new Set<string>() };
+  const breaks = broke.fellBack + broke.cutOff + broke.routed;
   const defStart = warDays[0]?.def ?? 0, defEnd = warDays[warDays.length - 1]?.def ?? 0;
   chain.push({
     link: 'Beaten defenders are destroyed',
-    ok: breaks > 0 && broke.cutOff * 5 >= breaks,
-    detail: `${D}'s formations broke ${breaks} times: fell back ${broke.fellBack}, cut off and surrendered ${broke.cutOff} (${pct(broke.cutOff, Math.max(1, breaks))}); ${D} had ${defStart} formations when the war began and ${defEnd} at the end`,
+    ok: breaks > 0 && (broke.cutOff + broke.routed) * 5 >= breaks,
+    detail: `${D}'s formations broke ${breaks} times: fell back ${broke.fellBack}, cut off and surrendered ${broke.cutOff}, routed (broken again before it could rally) ${broke.routed}, destroyed in all ${pct(broke.cutOff + broke.routed, Math.max(1, breaks))}; ${broke.units.size} different formations broke; broken again within a day of the last time ${broke.again1}, within 3 days ${broke.again3}, within a week ${broke.again7}; ${D} had ${defStart} formations when the war began and ${defEnd} at the end; most ever cut off in pockets at once: ${Math.max(0, ...warDays.map((d) => d.pocketed))}`,
   });
   // Fronts that stay put: every redraw sends formations walking to new places.
   let redraws = 0;
@@ -404,13 +421,21 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
   // ---- Objective and forces over time ---------------------------------------------------------------
   lines.push('## Forces, monthly');
   lines.push('');
-  lines.push(`| Date | At war | ${A} formations | ${A} avg strength | ${D} formations | objective provinces held by ${A} | ${D} war support (what lowers it) | ${D} surrender: pressure / line |`);
-  lines.push('|---|---|---|---|---|---|---|---|');
+  lines.push(`| Date | At war | ${A} formations | ${A} avg strength | ${D} formations | objective provinces held by ${A} | ${D} formations in pockets | ${D} war support (what lowers it) | ${D} surrender: pressure / line |`);
+  lines.push('|---|---|---|---|---|---|---|---|---|');
   for (let i = 0; i < daily.length; i += 30) {
     const d = daily[i]!;
     const will = d.will ? [`${(d.will.support / 10).toFixed(0)}%${d.will.parts ? ` (${d.will.parts})` : ''}`, `${(d.will.pressure / 10).toFixed(0)}% / ${(d.will.line / 10).toFixed(0)}%`] : ['', ''];
-    lines.push(`| ${dateOf(d.hour)} | ${d.atWar ? 'yes' : 'no'} | ${d.att} | ${(d.attStrength / 10).toFixed(0)}% | ${d.def} | ${d.held} of ${d.total} | ${will[0]} | ${will[1]} |`);
+    lines.push(`| ${dateOf(d.hour)} | ${d.atWar ? 'yes' : 'no'} | ${d.att} | ${(d.attStrength / 10).toFixed(0)}% | ${d.def} | ${d.held} of ${d.total} | ${d.pocketed}${d.pockets ? ` in ${d.pockets}` : ''} | ${will[0]} | ${will[1]} |`);
   }
+  lines.push('');
+  lines.push('## Pockets to be had, monthly');
+  lines.push('');
+  lines.push(`The best single drive into ${D}'s ground (up to 6 provinces deep): taking the provinces on the way would leave this many of ${D}'s formations with no way overland to their capital. Measured only; the computer does not plan this way.`);
+  lines.push('');
+  lines.push(`| Date | Drive to | Provinces deep | ${D} formations it would cut off |`);
+  lines.push('|---|---|---|---|');
+  for (const d of daily) if (d.cut) lines.push(`| ${dateOf(d.hour)} | ${ctx.provinceName(d.cut.to)} | ${d.cut.depth} | ${d.cut.formations} of ${d.cut.of} |`);
   lines.push('');
   lines.push('Diary codes and their words: `src/sim/diary.ts` (DIARY_CODES). Made by `npm run why`.');
   return { body: lines.join('\n') + '\n', headline };
@@ -420,4 +445,47 @@ function pct(n: number, of: number): string {
   if (of <= 0 || n === 0) return '0%';
   const v = (n * 100) / of;
   return v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`;
+}
+
+/** A drive into enemy ground and the enemy formations it would cut off from their capital. */
+interface Cut { to: number; depth: number; formations: number; of: number }
+
+/**
+ * The best pocket to be had: for each enemy province within `maxDepth` of the front, the shortest
+ * drive to it from the attacker's ground; with the provinces of that drive taken, how many of the
+ * defender's formations would be left with no way overland to their capital. Measured only, for
+ * the report: the computer does not plan this way (yet).
+ */
+function bestCut(s: GameState, land: World['land'], H: readonly string[], A: string, D: string, maxDepth: number): Cut | undefined {
+  const capital = s.countries[D]?.capital ?? 0;
+  if (capital === 0 || H[capital] !== D) return undefined;
+  const enemy = (q: number) => { const h = H[q]; return h !== undefined && h !== '' && h !== A && (h === D || atWar(s, A, h)); };
+  const at = new Map<number, number>();
+  let of = 0;
+  for (const u of Object.values(s.units)) if (u.owner === D) { at.set(u.province, (at.get(u.province) ?? 0) + 1); of++; }
+  const parent = new Map<number, number>();
+  const depth = new Map<number, number>();
+  let ring: number[] = [];
+  for (let q = 1; q < H.length; q++) if (enemy(q) && land.neighbours[q]!.some((n) => H[n] === A)) { parent.set(q, 0); depth.set(q, 1); ring.push(q); }
+  for (let d = 2; d <= maxDepth && ring.length > 0; d++) {
+    const next: number[] = [];
+    for (const q of ring) for (const n of land.neighbours[q]!) if (enemy(n) && !depth.has(n)) { depth.set(n, d); parent.set(n, q); next.push(n); }
+    ring = next;
+  }
+  let best: Cut | undefined;
+  const seen = new Uint8Array(H.length);
+  for (const [to, d] of [...depth].sort((a, b) => a[0] - b[0])) {
+    if (to === capital) continue;
+    const corridor = new Set<number>();
+    for (let q = to; q !== 0; q = parent.get(q)!) corridor.add(q);
+    if (corridor.has(capital)) continue;
+    seen.fill(0);
+    const queue = [capital];
+    seen[capital] = 1;
+    for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) if (!seen[n] && !corridor.has(n) && enemy(n)) { seen[n] = 1; queue.push(n); }
+    let cutOff = 0;
+    for (const [q, n] of at) if (!seen[q] && !corridor.has(q) && enemy(q)) cutOff += n;
+    if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, of };
+  }
+  return best;
 }
