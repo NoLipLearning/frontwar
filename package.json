@@ -22,6 +22,7 @@
     "battle": "node tools/run-ts.mjs tools/battle.ts",
     "metrics": "node tools/run-ts.mjs tools/metrics.ts",
     "balance": "node tools/run-ts.mjs tools/balance.ts",
+    "sweep": "node tools/run-ts.mjs tools/sweep.ts",
     "lab:pack": "node tools/run-ts.mjs tools/lab-pack.ts"
   },
   "dependencies": {

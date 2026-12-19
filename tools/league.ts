@@ -134,6 +134,8 @@ function tally(state: GameState): Record<string, { states: number; factories: nu
 export interface GameObserver {
   begin?(session: GameSession): void;
   month?(session: GameSession): void;
+  /** When given, the game is played a day at a time and this is called after each day (same game, only slower to watch). */
+  day?(session: GameSession): void;
   end?(session: GameSession): void;
 }
 
@@ -157,7 +159,11 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
   let newsDay = -1;
   const collaborators = new Set<string>();
   while (state.hour < endHour) {
-    session.advance(Math.min(MONTH, endHour - state.hour));
+    const step = Math.min(MONTH, endHour - state.hour);
+    if (observer?.day) {
+      const until = state.hour + step;
+      while (state.hour < until) { session.advance(Math.min(HOURS_PER_DAY, until - state.hour)); observer.day(session); }
+    } else session.advance(step);
     const day = Math.floor(state.hour / HOURS_PER_DAY);
     // The news list is short, so count risings and collaboration governments month by month.
     for (const e of state.diplomacy.events) {

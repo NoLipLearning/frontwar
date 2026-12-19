@@ -1,0 +1,34 @@
+{
+  "name": "example-france",
+  "description": "Germany against France from 1 March 1940: how many troops Germany leaves holding quiet fronts, and how far armour's breakthrough keeps an attack going, decide whether Paris falls in the summer of 1940 as it did.",
+  "test": {
+    "kind": "war",
+    "war": "france"
+  },
+  "settings": {
+    "rules.strategy.countries.DEU.offensive.holdMilli": [
+      250,
+      350,
+      450
+    ],
+    "land.rules.combat.breakthrough.maxCutMilli": [
+      150,
+      250,
+      350
+    ]
+  },
+  "design": "grid",
+  "baseline": true,
+  "repeats": 12,
+  "seed": 1,
+  "goals": {
+    "inWindow": {
+      "target": 1,
+      "weight": 2
+    },
+    "fellDays": {
+      "target": 60,
+      "tolerance": 45
+    }
+  }
+}

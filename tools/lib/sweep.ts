@@ -1,0 +1,281 @@
+// The tuning sweep's runner: turns a plan into games (every combination of settings × repeats),
+// plays one game in this process, and keeps the results. tools/sweep.ts runs many of these at once.
+//
+// Same dice for every combination: game number r of every combination starts from the same saved
+// world and the same dice, so a difference between two combinations is the settings, not luck
+// ("common random numbers"). Repeats differ in their dice, so the spread over repeats shows luck.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { RULES } from '../../src/game/setup';
+import { GameSession, HOURS_PER_DAY, atWar, dateFromHour, dayFromText, loadGame, sortedIds, type GameState } from '../../src/sim';
+import { playLeagueGame, passed, type LeagueBook } from '../league';
+import { WARS, applySets, savedWorld, type QuickWar } from './quick';
+import { Telemetry, describeTelemetryOutcome, storyDigest } from './telemetry';
+import { isRange, type OutcomeInfo, type SweepCombo, type SweepPlan, type SweepRecord } from './sweep-types';
+import { computerGame, readJson, type World } from './world';
+
+/** The great powers whose black box is recorded in every game. */
+export const WATCHED = ['DEU', 'FRA', 'GBR', 'ITA', 'JPN', 'POL', 'SUN', 'USA'];
+/** Full black-box stories are kept for the first few repeats of each combination only (digests for every game). */
+export const STORY_REPEATS = 2;
+/** Default number of different saved worlds a war test starts from. */
+export const DEFAULT_SAVES = 4;
+
+export function checkPlan(plan: SweepPlan): void {
+  if (!plan.name || !/^[\w.-]+$/.test(plan.name)) throw new Error('The plan needs a "name" of letters, digits, - or _ (it names the results folder).');
+  if (!plan.test || (plan.test.kind !== 'war' && plan.test.kind !== 'game')) throw new Error('The plan needs a "test": {"kind": "war", "war": "france"} or {"kind": "game", "years": 4}.');
+  if (plan.test.kind === 'war' && !WARS[plan.test.war]) throw new Error('A war test needs "war": "france" or "soviet".');
+  if (plan.test.kind === 'game' && !(Number.isInteger(plan.test.years) && plan.test.years > 0)) throw new Error('A game test needs "years", a whole number above 0.');
+  if (!Number.isInteger(plan.repeats) || plan.repeats < 1) throw new Error('"repeats" must be a whole number of at least 1.');
+  for (const [path, values] of Object.entries(plan.settings ?? {})) {
+    if (!/^(rules|land)\./.test(path)) throw new Error(`Setting "${path}" must start with rules. or land.`);
+    if (isRange(values)) {
+      if (!(values.min < values.max)) throw new Error(`Setting "${path}": "min" must be below "max".`);
+      if ((plan.design ?? 'grid') === 'grid') throw new Error(`Setting "${path}" is a range, so the plan needs "design": {"random": N}.`);
+    } else if (!Array.isArray(values) || values.length === 0) throw new Error(`Setting "${path}" needs a list of values to try, or a range {"min": a, "max": b}.`);
+  }
+}
+
+/** Checks every setting path names a rule that exists, so a typo does not quietly play the same game a thousand times. */
+export function checkPaths(plan: SweepPlan, world: World): string[] {
+  const roots: Record<string, unknown> = { rules: RULES, land: world.land };
+  const problems: string[] = [];
+  for (const path of Object.keys(plan.settings ?? {})) {
+    const exists = (parts: string[]) => {
+      let at: unknown = roots[parts[0]!];
+      for (const key of parts.slice(1)) {
+        if (at === null || typeof at !== 'object' || !(key in (at as object))) return key;
+        at = (at as Record<string, unknown>)[key];
+      }
+      return null;
+    };
+    const parts = path.split('.');
+    const missing = exists(parts);
+    if (missing === null) continue;
+    // A country's strategy file only lists what differs from the default one; the rest is merged in
+    // (strategyFor), so rules.strategy.countries.DEU.x is a real rule when rules.strategy.default.x is.
+    if (parts[1] === 'strategy' && parts[2] === 'countries' && parts.length > 4 && exists(['rules', 'strategy', 'default', ...parts.slice(4)]) === null) continue;
+    problems.push(`${path}: there is no "${missing}" here, so this setting would add a new rule nobody reads`);
+  }
+  return problems;
+}
+
+/** Every combination to play, baseline first. */
+export function combos(plan: SweepPlan): SweepCombo[] {
+  const paths = Object.keys(plan.settings ?? {}).sort();
+  const design = plan.design ?? 'grid';
+  let picked: Record<string, unknown>[];
+  if (paths.length === 0) picked = [];
+  else if (design === 'grid') {
+    picked = [{}];
+    for (const path of paths) picked = picked.flatMap((g) => (plan.settings[path] as unknown[]).map((v) => ({ ...g, [path]: v })));
+  } else {
+    // A fixed random draw (the same plan always picks the same combinations).
+    let x = (design.seed ?? 1) >>> 0 || 1;
+    const next = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x; };
+    const shuffled = (n: number) => { const o = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = next() % (i + 1); [o[i], o[j]] = [o[j]!, o[i]!]; } return o; };
+    const n = design.random;
+    const lists = paths.filter((p) => !isRange(plan.settings[p]));
+    const gridSize = lists.reduce((m, p) => m * (plan.settings[p] as unknown[]).length, 1);
+    if (lists.length === paths.length) {
+      // Lists only: that many distinct combinations from the grid (or all of it).
+      if (n >= gridSize) return combos({ ...plan, design: 'grid' });
+      const grid = combos({ ...plan, design: 'grid', baseline: false }).map((c) => c.values);
+      picked = shuffled(grid.length).slice(0, n).sort((a, b) => a - b).map((i) => grid[i]!);
+      const out: SweepCombo[] = [];
+      if (plan.baseline !== false) out.push({ id: 0, values: {} });
+      for (const values of picked) out.push({ id: out.length, values });
+      return out;
+    }
+    // Latin hypercube: each setting's range (or list) is cut into n slices, every slice used once,
+    // the slices of different settings paired at random. Even coverage with few games.
+    picked = Array.from({ length: n }, () => ({}));
+    for (const path of paths) {
+      const spec = plan.settings[path]!;
+      const order = shuffled(n);
+      for (let k = 0; k < n; k++) {
+        const slice = order[k]!;
+        let value: unknown;
+        if (isRange(spec)) {
+          const u = (slice + (next() % 1000) / 1000) / n;
+          const raw = spec.min + u * (spec.max - spec.min);
+          value = spec.whole === false ? Math.round(raw * 1000) / 1000 : Math.round(raw);
+        } else value = spec[Math.floor((slice * spec.length) / n)];
+        picked[k]![path] = value;
+      }
+    }
+    // Lists alone can repeat a combination: keep each once.
+    const seen = new Set<string>();
+    picked = picked.filter((c) => { const key = JSON.stringify(c); if (seen.has(key)) return false; seen.add(key); return true; });
+  }
+  const out: SweepCombo[] = [];
+  if (plan.baseline !== false || picked.length === 0) out.push({ id: 0, values: {} });
+  for (const values of picked) out.push({ id: out.length, values });
+  return out;
+}
+
+export interface SweepGame { run: string; combo: number; values: Record<string, unknown>; rep: number; seed: number }
+
+export function games(plan: SweepPlan): SweepGame[] {
+  const first = plan.seed ?? 1;
+  return combos(plan).flatMap((c) => Array.from({ length: plan.repeats }, (_, rep) => ({ run: `${c.id}#${rep}`, combo: c.id, values: c.values, rep, seed: first + rep })));
+}
+
+/** Which of the games a shard "K/N" plays (K from 1). */
+export function shardOf(list: SweepGame[], shard: string | undefined): SweepGame[] {
+  if (!shard) return list;
+  const m = /^(\d+)\/(\d+)$/.exec(shard);
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > Number(m[2])) throw new Error('--shard must look like 3/10');
+  const k = Number(m[1]) - 1, n = Number(m[2]);
+  return list.filter((_, i) => i % n === k);
+}
+
+export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<string, OutcomeInfo> {
+  const war = plan.test.kind === 'war' ? WARS[plan.test.war] : null;
+  const fixed: Record<string, OutcomeInfo> = war
+    ? {
+        fellDays: { label: `Days until ${war.defender}'s capital fell`, unit: 'days', note: 'counted from the cut date; empty when it held' },
+        inWindow: { label: 'Capital fell in the history window', unit: 'yes=1', note: `${war.from} to ${war.to}` },
+        held3: { label: `${war.defender} provinces held by ${war.attacker} after 3 months`, unit: 'provinces' },
+        held6: { label: `${war.defender} provinces held by ${war.attacker} after 6 months`, unit: 'provinces' },
+        lost: { label: `${war.attacker} provinces held by ${war.defender} at the end`, unit: 'provinces' },
+        attackerFormations: { label: `${war.attacker} formations at the end`, unit: 'formations' },
+        defenderFormations: { label: `${war.defender} formations at the end`, unit: 'formations' },
+      }
+    : {
+        score: { label: 'History score', unit: '%', note: 'share of the yardsticks met that the game ran long enough to judge' },
+        majorsAlive: { label: 'Great powers still standing', unit: 'countries' },
+        alarms: { label: 'Sanity alarms (bugs)', unit: 'alarms' },
+      };
+  const out: Record<string, OutcomeInfo> = {};
+  const book = plan.test.kind === 'game' ? (readJson('data/ai/league.json') as LeagueBook) : null;
+  for (const name of [...names].sort()) {
+    if (fixed[name]) out[name] = fixed[name]!;
+    else if (name.startsWith('ms.') && book) {
+      const m = book.milestones.find((x) => `ms.${x.id}` === name);
+      out[name] = { label: m ? `${m.never ? 'Did not: ' : ''}${m.text}` : name, unit: 'yes=1', note: m ? `${m.from ? `${m.from} to ` : 'by '}${m.by}` : undefined };
+    } else if (/^[A-Z]{3}\.states$/.test(name)) out[name] = { label: `${name.slice(0, 3)} states owned at the end`, unit: 'states' };
+    else out[name] = describeTelemetryOutcome(name);
+  }
+  return out;
+}
+
+const dateText = (hour: number) => {
+  const d = dateFromHour(hour);
+  return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+};
+
+function heldBy(state: GameState, world: World, owner: string, by: string): number {
+  let n = 0;
+  for (const p in state.control) if (state.control[Number(p)] === by && state.states[world.land.state[Number(p)] ?? '']?.owner === owner) n++;
+  return n;
+}
+
+/** Gives a loaded world its own dice (the battle dice and the computer's luck) for repeat `seed`. */
+export function reroll(state: GameState, seed: number): void {
+  state.rngState = (state.rngState ^ Math.imul(seed, 0x9e3779b1)) >>> 0;
+  state.aiSeed = ((state.aiSeed ?? state.rngState) ^ Math.imul(seed, 0x85ebca6b)) >>> 0;
+}
+
+/** The saved world a war test's repeat starts from: one of `saves` worlds, made once and kept in reports/quick/. */
+export function warSave(world: World, plan: SweepPlan, rep: number, fresh = false): string {
+  if (plan.test.kind !== 'war') throw new Error('not a war test');
+  const saves = plan.test.saves ?? DEFAULT_SAVES;
+  return savedWorld(world, WARS[plan.test.war], plan.test.war, (plan.seed ?? 1) + (rep % saves), fresh);
+}
+
+export interface PlayedGame { record: SweepRecord; story: unknown; digest: string }
+
+/** Plays one game of a sweep in this process. Settings change the shared rule books, so one game per process. */
+export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame): PlayedGame {
+  const began = Date.now();
+  const outcomes: Record<string, number | null> = {};
+  let session: GameSession;
+  let telemetry: Telemetry;
+  if (plan.test.kind === 'war') {
+    const test = plan.test;
+    const spec = WARS[test.war as QuickWar];
+    const save = warSave(world, plan, game.rep);
+    applySets(world, Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`));
+    const state = loadGame(save);
+    reroll(state, game.seed);
+    session = new GameSession(state, RULES, world.land);
+    session.aiCountries = sortedIds(session.state.countries);
+    telemetry = new Telemetry(session, world.land, { countries: WATCHED });
+    const start = session.state.hour;
+    const end = dayFromText(test.until ?? spec.until) * HOURS_PER_DAY;
+    let fell: number | null = null, held3: number | null = null, held6: number | null = null;
+    while (session.state.hour < end) {
+      session.advance(HOURS_PER_DAY);
+      telemetry.day();
+      const s = session.state;
+      const cap = s.countries[spec.defender]?.capital ?? 0;
+      const holder = cap > 0 ? s.control[cap] : undefined;
+      const days = Math.round((s.hour - start) / HOURS_PER_DAY);
+      if (held3 === null && days >= 90) held3 = heldBy(s, world, spec.defender, spec.attacker);
+      if (held6 === null && days >= 180) held6 = heldBy(s, world, spec.defender, spec.attacker);
+      if (!s.countries[spec.defender] || (holder !== undefined && holder !== spec.defender && atWar(s, spec.defender, holder))) { fell = days; break; }
+    }
+    const s = session.state;
+    const fellText = fell === null ? '' : dateText(s.hour);
+    const count = (c: string) => Object.values(s.units).filter((u) => u.owner === c).length;
+    // A capital that fell early counts its later provinces as held at the fall.
+    const heldNow = heldBy(s, world, spec.defender, spec.attacker);
+    Object.assign(outcomes, {
+      fellDays: fell,
+      inWindow: fellText !== '' && fellText >= spec.from && fellText <= spec.to ? 1 : 0,
+      held3: held3 ?? heldNow, held6: held6 ?? heldNow,
+      lost: heldBy(s, world, spec.attacker, spec.defender),
+      attackerFormations: count(spec.attacker), defenderFormations: count(spec.defender),
+    });
+  } else {
+    const test = plan.test;
+    applySets(world, Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`));
+    const book = readJson('data/ai/league.json') as LeagueBook;
+    session = computerGame(world, game.seed, test.start ?? '1936');
+    if (test.mode === 'free') session.state.options = { computer: 'free' };
+    telemetry = new Telemetry(session, world.land, { countries: WATCHED });
+    const years = test.years + (test.start === '1939' ? 3 : 0);
+    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => telemetry.day() }, session);
+    // The history score as the league counts it: yardsticks met out of those the game ran long enough to judge.
+    const lastDay = dayFromText(`${1936 + years}-01-01`);
+    // A game from the 1939 start cannot be judged on what was due before it began.
+    const firstDay = test.start === '1939' ? dayFromText('1939-09-01') : 0;
+    const judged = book.milestones.filter((m) => dayFromText(m.by) <= lastDay && dayFromText(m.by) >= firstDay);
+    for (const m of judged) outcomes[`ms.${m.id}`] = passed(m, league.firstSeen[m.id] ?? null) ? 1 : 0;
+    outcomes.score = judged.length === 0 ? null : Math.round((judged.filter((m) => outcomes[`ms.${m.id}`] === 1).length * 100) / judged.length);
+    for (const id of book.majors) outcomes[`${id}.states`] = league.countries[id]?.statesAfter ?? 0;
+    outcomes.majorsAlive = league.health.majorsAlive;
+    outcomes.alarms = league.alarms.length;
+  }
+  const { outcomes: extra, story } = telemetry.finish();
+  for (const [k, v] of Object.entries(extra)) if (!(k in outcomes)) outcomes[k] = v;
+  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10 };
+  const head = `# Game ${game.run}\n\nSettings: ${Object.keys(game.values).length ? Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ') : 'the rules as they are (baseline)'}. Seed ${game.seed}.\n\nOutcomes: ${Object.entries(outcomes).filter(([k]) => !k.includes('.')).slice(0, 12).map(([k, v]) => `${k} ${v ?? '-'}`).join(', ')}.\n\n`;
+  return { record, story, digest: head + storyDigest(story as Parameters<typeof storyDigest>[0]) };
+}
+
+/** File-safe name of a run. */
+export const runFile = (run: string) => run.replace('#', '-r');
+
+/** Reads every results*.jsonl in a folder; a game recorded twice (a re-run) counts once, the last line winning. */
+export function readResults(dir: string): SweepRecord[] {
+  const byRun = new Map<string, SweepRecord>();
+  if (!existsSync(dir)) return [];
+  for (const file of readdirSync(dir).filter((f: string) => /^results.*\.jsonl$/.test(f)).sort()) {
+    for (const line of readFileSync(join(dir, file), 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try { const r = JSON.parse(line) as SweepRecord; byRun.set(r.run, r); } catch { /* a line cut off by a stopped run */ }
+    }
+  }
+  return [...byRun.values()].sort((a, b) => a.combo - b.combo || a.rep - b.rep);
+}
+
+/** Keeps one finished game: its line in the results, its digest, and (for the first repeats) its full black box. */
+export function keepGame(dir: string, resultsFile: string, played: PlayedGame): void {
+  mkdirSync(join(dir, 'stories'), { recursive: true });
+  appendFileSync(join(dir, resultsFile), JSON.stringify(played.record) + '\n');
+  writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.md`), played.digest);
+  if (played.record.rep < STORY_REPEATS) writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.json.gz`), gzipSync(JSON.stringify(played.story)));
+}

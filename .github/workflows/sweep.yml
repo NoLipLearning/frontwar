@@ -1,0 +1,130 @@
+name: Tuning sweep
+
+# Plays every combination of a sweep plan (sweeps/*.json) many times, split over several runners,
+# and merges the results into one report. Started by hand from the Actions tab (Run workflow).
+# The results (summary.md, dashboard.html, results.csv, the raw results and stories) are the
+# sweep-results artifact of the run. See sweeps/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: "The plan file to play, e.g. sweeps/example-france.json"
+        default: sweeps/example-france.json
+      shards:
+        description: "How many runners share the games (1 to 20)"
+        type: choice
+        options: ["1", "2", "4", "5", "8", "10", "12", "16", "20"]
+        default: "10"
+      jobs-per-runner:
+        description: "Games at once on each runner"
+        default: "4"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      shards: ${{ steps.shards.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the inputs
+        id: shards
+        env:
+          PLAN: ${{ inputs.plan }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          case "$PLAN" in
+            *..*|/*) echo "::error::The plan must be a file inside the repository, such as sweeps/example-france.json"; exit 1 ;;
+          esac
+          if [ ! -f "$PLAN" ]; then echo "::error::No plan file at $PLAN"; exit 1; fi
+          if ! [[ "$SHARDS" =~ ^[0-9]+$ ]] || [ "$SHARDS" -lt 1 ] || [ "$SHARDS" -gt 20 ]; then
+            echo "::error::shards must be a whole number from 1 to 20"; exit 1
+          fi
+          echo "list=$(node -e 'const n = Number(process.argv[1]); console.log(JSON.stringify(Array.from({ length: n }, (_, i) => i + 1)))' "$SHARDS")" >> "$GITHUB_OUTPUT"
+      - name: Build the saved worlds
+        env:
+          PLAN: ${{ inputs.plan }}
+        run: |
+          mkdir -p reports/quick
+          npm run sweep -- "$PLAN" --prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sweep-saves
+          path: reports/quick
+          retention-days: 1
+          if-no-files-found: ignore
+
+  play:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.prepare.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: sweep-saves
+          path: reports/quick
+      - name: Play this runner's share
+        env:
+          PLAN: ${{ inputs.plan }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ inputs.shards }}
+          JOBS: ${{ inputs['jobs-per-runner'] }}
+        run: |
+          if ! [[ "$JOBS" =~ ^[0-9]+$ ]] || [ "$JOBS" -lt 1 ]; then echo "::error::jobs must be a whole number"; exit 1; fi
+          npm run sweep -- "$PLAN" --shard "$SHARD/$SHARDS" --jobs "$JOBS" --out reports/sweep
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sweep-shard-${{ matrix.shard }}
+          path: reports/sweep
+          retention-days: 7
+          if-no-files-found: warn
+
+  report:
+    needs: [prepare, play]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sweep-shard-*
+          path: reports/sweep-results
+          merge-multiple: true
+      - name: Write the report
+        run: npm run sweep -- --report reports/sweep-results
+      - name: Show the report
+        if: always()
+        run: |
+          if [ -f reports/sweep-results/summary.md ]; then cat reports/sweep-results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sweep-results
+          path: reports/sweep-results
+          retention-days: 30
