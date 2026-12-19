@@ -76,7 +76,8 @@ export class DiaryKeeper {
     if (code === 'army.redraw') {
       let m = this.redraws.get(subject);
       if (!m) this.redraws.set(subject, (m = new Map()));
-      const why = String(data.why).startsWith('its enemy changed') ? 'its enemy changed' : String(data.why);
+      const w = String(data.why);
+      const why = w.startsWith('its enemy changed') ? 'its enemy changed' : w.startsWith('it lacked') ? 'a drawn state was missing' : w.endsWith('no longer touches the enemy') ? 'a state no longer touched the enemy' : w;
       m.set(why, (m.get(why) ?? 0) + 1);
     }
     if (code === 'refill.limit') {

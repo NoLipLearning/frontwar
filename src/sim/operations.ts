@@ -815,8 +815,16 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
 function growSector(state: GameState, land: LandData, army: ArmyState, cap: number, contacts: readonly Contact[]): void {
   const sector = new Set(army.sector);
   const add = new Set<string>();
+  // An army facing several enemies grows only toward those it already faces in its sector: a
+  // border with a neutral, an ally or an enemy of another theatre is no part of its front
+  // (counting them made the sector and the computer's plan for it differ every day, and the
+  // formations walked between the two).
+  const facing = new Set<CountryId>();
+  if (army.enemy === '') {
+    for (const c of contacts) if ((sector.has(land.state[c.own]!) || sector.has(land.state[c.foe]!)) && atWar(state, army.owner, c.enemy)) facing.add(c.enemy);
+  }
   for (const c of contacts) {
-    if (army.enemy !== '' && c.enemy !== army.enemy) continue;
+    if (army.enemy !== '' ? c.enemy !== army.enemy : !facing.has(c.enemy)) continue;
     const own = land.state[c.own]!, foe = land.state[c.foe]!;
     // Only ground taken from someone else joins: the army's own country's states stay as the sector was drawn.
     if (sector.has(own) || state.states[own]?.owner === army.owner) continue;

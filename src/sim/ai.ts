@@ -2148,8 +2148,14 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):
       // redraw it so the army faces where the enemy is now. The same enemy keeps the plan built,
       // so the army goes on with its offensive.
-      const fresh = [...sector].sort();
-      const stale = army.sector.length > 0 && (army.sector.length !== fresh.length || army.sector.some((id, k) => id !== fresh[k]));
+      // Ground the army took grows its sector as it advances (growSector in operations.ts): that is
+      // not stale while it still touches the enemy. Stale is a drawn state missing from the sector,
+      // or a sector state that no longer touches the enemy here; else the two fight every day and
+      // the army's formations walk back and forth between the old places and the new.
+      const kept = new Set(army.sector);
+      const live = new Set<string>();
+      for (const c of t.contacts) { live.add(land.state[c.own]!); live.add(land.state[c.foe]!); }
+      const stale = army.sector.length > 0 && (sector.some((id) => !kept.has(id)) || army.sector.some((id) => !live.has(id)));
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: army.plan !== 'front' ? 'it had no front' : army.enemy !== enemy ? `its enemy changed from ${army.enemy || 'all'} to ${enemy || 'all'}` : 'it had no sector', sector: sector.join(' ') });
@@ -2157,7 +2163,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       }
       if (stale) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
-        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: 'its sector moved', sector: sector.join(' ') });
+        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: sector.some((id) => !kept.has(id)) ? `it lacked ${sector.filter((id) => !kept.has(id)).join(' ')}` : `${army.sector.filter((id) => !live.has(id)).join(' ')} no longer touches the enemy`, sector: sector.join(' ') });
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
