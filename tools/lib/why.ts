@@ -11,6 +11,7 @@ import { PEACE_RULES, RULES } from '../../src/game/setup';
 import { surrenderTable } from '../../src/sim/peace';
 import { warSupportOf } from '../../src/sim/politics';
 import { supplyTable } from '../../src/sim/land';
+import { bestCut, type Cut } from '../../src/sim/pockets';
 import {
   DIARY_CODES,
   GameSession,
@@ -447,45 +448,3 @@ function pct(n: number, of: number): string {
   return v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`;
 }
 
-/** A drive into enemy ground and the enemy formations it would cut off from their capital. */
-interface Cut { to: number; depth: number; formations: number; of: number }
-
-/**
- * The best pocket to be had: for each enemy province within `maxDepth` of the front, the shortest
- * drive to it from the attacker's ground; with the provinces of that drive taken, how many of the
- * defender's formations would be left with no way overland to their capital. Measured only, for
- * the report: the computer does not plan this way (yet).
- */
-function bestCut(s: GameState, land: World['land'], H: readonly string[], A: string, D: string, maxDepth: number): Cut | undefined {
-  const capital = s.countries[D]?.capital ?? 0;
-  if (capital === 0 || H[capital] !== D) return undefined;
-  const enemy = (q: number) => { const h = H[q]; return h !== undefined && h !== '' && h !== A && (h === D || atWar(s, A, h)); };
-  const at = new Map<number, number>();
-  let of = 0;
-  for (const u of Object.values(s.units)) if (u.owner === D) { at.set(u.province, (at.get(u.province) ?? 0) + 1); of++; }
-  const parent = new Map<number, number>();
-  const depth = new Map<number, number>();
-  let ring: number[] = [];
-  for (let q = 1; q < H.length; q++) if (enemy(q) && land.neighbours[q]!.some((n) => H[n] === A)) { parent.set(q, 0); depth.set(q, 1); ring.push(q); }
-  for (let d = 2; d <= maxDepth && ring.length > 0; d++) {
-    const next: number[] = [];
-    for (const q of ring) for (const n of land.neighbours[q]!) if (enemy(n) && !depth.has(n)) { depth.set(n, d); parent.set(n, q); next.push(n); }
-    ring = next;
-  }
-  let best: Cut | undefined;
-  const seen = new Uint8Array(H.length);
-  for (const [to, d] of [...depth].sort((a, b) => a[0] - b[0])) {
-    if (to === capital) continue;
-    const corridor = new Set<number>();
-    for (let q = to; q !== 0; q = parent.get(q)!) corridor.add(q);
-    if (corridor.has(capital)) continue;
-    seen.fill(0);
-    const queue = [capital];
-    seen[capital] = 1;
-    for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) if (!seen[n] && !corridor.has(n) && enemy(n)) { seen[n] = 1; queue.push(n); }
-    let cutOff = 0;
-    for (const [q, n] of at) if (!seen[q] && !corridor.has(q) && enemy(q)) cutOff += n;
-    if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, of };
-  }
-  return best;
-}

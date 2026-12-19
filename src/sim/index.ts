@@ -51,3 +51,4 @@ export * from './options';
 export * from './replay';
 export * from './anchors';
 export * from './freeplay';
+export * from './pockets';
