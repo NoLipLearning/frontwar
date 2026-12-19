@@ -11,7 +11,8 @@ interface Props {
   mode: MapMode;
   selected: number;
   /** A province number, or a sea zone as a negative number, or 0. */
-  onSelect: (province: number) => void;
+  /** A left click on the map; `add` when Shift (or Ctrl) was held, to add to what is picked. */
+  onSelect: (province: number, add?: boolean) => void;
   /** A double click on a province (selects a whole army's formations). */
   /** A double click on a province; `visible` says whether another province is inside the map window now. */
   onDouble?: (province: number, visible: (province: number) => boolean) => void;
@@ -961,12 +962,14 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           pointers.set(e.pointerId, local(e));
           moved = 0;
           pinch = 0;
-          // A box to pick formations: Shift and drag, or a plain drag when Settings says dragging selects
-          // (the middle button then moves the map, as do the arrow keys).
+          // A box to pick formations, as in the genre: a plain left drag when Settings says dragging selects (the
+          // default; the right or middle button then moves the map, as do the arrow keys and the screen edge), with
+          // Shift or Ctrl adding to what is picked. With that setting off, Shift and drag draws the box.
           const at = local(e);
-          // Ctrl and drag adds to what is picked, with or without Shift.
-          boxing = e.pointerType === 'mouse' && e.button === 0 && ((e.shiftKey !== settings.get().dragSelects) || e.ctrlKey || e.metaKey) && boxRef.current
-            ? { x0: at.x, y0: at.y, x1: at.x, y1: at.y, moved: false, add: e.ctrlKey || e.metaKey }
+          const boxes = settings.get().dragSelects || e.shiftKey || e.ctrlKey || e.metaKey;
+          const adds = e.ctrlKey || e.metaKey || (settings.get().dragSelects && e.shiftKey);
+          boxing = e.pointerType === 'mouse' && e.button === 0 && boxes && boxRef.current
+            ? { x0: at.x, y0: at.y, x1: at.x, y1: at.y, moved: false, add: adds }
             : null;
         };
         const onMove = (e: PointerEvent) => {
@@ -1045,7 +1048,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           }
           if (had && pointers.size === 0 && moved < 5 && e.type === 'pointerup') {
             const at = local(e);
-            selectRef.current(provinceAt(at.x, at.y));
+            selectRef.current(provinceAt(at.x, at.y), e.shiftKey || e.ctrlKey || e.metaKey);
           }
         };
         // The order is given when the right button comes up without a drag (onUp); the browser's menu never shows.

@@ -56,6 +56,7 @@ import { alertsFor } from './alerts';
 import { checkAchievements } from './achievements';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
+import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
 
 const MODES: MapMode[] = ALL_MODES;
 
@@ -591,7 +592,7 @@ export function App() {
     setDraw('none');
   };
   const toggle = (item: string | number) => setDraft((list) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]));
-  const pick = (id: number) => {
+  const pick = (id: number, add = false) => {
     if (draw !== 'none' && army && game.land && id > 0) {
       if (draw === 'sector') toggle(game.land.state[id]!);
       else if (draw === 'line' || draw === 'fallback') toggle(id);
@@ -620,6 +621,17 @@ export function App() {
     // A click on your own counters picks the formations there (the first of them for the side panel); a click
     // anywhere else lets go of the formations that were picked.
     const here = id > 0 ? sortedIds(game.state.units).filter((u) => game.state.units[u]!.owner === player && game.state.units[u]!.province === id) : [];
+    // Shift (or Ctrl) and a click adds the formations there to what is picked, or takes them out when all are in already.
+    if (add && here.length > 0) {
+      const now = picked.length > 0 ? picked.filter((u) => game.state.units[u]?.owner === player) : unitId && game.state.units[unitId]?.owner === player ? [unitId] : [];
+      const next = toggleGroup(now, here);
+      setPicked(next.length > 1 ? next : []);
+      setUnitId(next[0] ?? '');
+      setFleetId('');
+      sound.play(next.length > 0 ? 'select' : 'click');
+      if (next.length > 1) flash(t('select.count', { n: next.length }));
+      return;
+    }
     if (here.length > 0) {
       setPicked(here.length > 1 ? here : []);
       setUnitId(here[0]!);
@@ -631,6 +643,20 @@ export function App() {
     // With nothing picked, another country's land opens its diplomacy view (the country in hand), like the genre's
     // usual click on a foreign country. Only when no other screen is using map clicks.
     if (!fleet && (!screen || screen === 'diplomacy')) openCountryAt(id, true);
+  };
+  /** Puts formations of yours into an army, as many as it has room for, and says how it went. */
+  const putInArmy = (army: string, ids: string[]) => {
+    const a = game.state.armies[army];
+    if (!a || !game.land) return;
+    const fit = fitIntoArmy(game.state, game.land, army, ids);
+    if (fit.units.length === 0) {
+      sound.play('error');
+      return flash(fit.left > 0 ? wt('select.armyFull', { army: armyName(a) }) : wt('select.alreadyIn', { army: armyName(a) }));
+    }
+    const r = game.issue({ type: 'army.assign', country: player, army, units: fit.units });
+    sound.play(r.ok ? 'confirm' : 'error');
+    if (!r.ok) return flash(r.reason);
+    flash(fit.left > 0 ? wt('select.putSomeDone', { army: armyName(a), n: fit.units.length, left: fit.left }) : wt('select.putDone', { army: armyName(a), n: fit.units.length }));
   };
   /** A double click on a counter picks every formation of its army, or all of yours in that place when it has none. */
   /** A double click: every formation of yours of the same kind as the one clicked, wherever it stands on the screen. */
@@ -723,7 +749,7 @@ export function App() {
     setFleetId('');
     setSelected(0);
     sound.play(next.length > 0 ? 'select' : 'error');
-    flash(next.length > 0 ? t('select.count', { n: next.length }) : t('select.none'));
+    flash(next.length > 0 ? t('select.count', { n: next.length }) : wt('select.emptyBox'));
   };
   const skies = loaded && game.land?.terrainRules.weather ? loaded.world.states.map((s) => { const sky = skyOf(game.state, game.land, s.id); return sky === 'clear' ? '' : sky; }) : [];
   const onLoaded = (data: LoadedWorld) => {
@@ -976,6 +1002,7 @@ export function App() {
             <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={colourOf}
               armies={game.land && (
                 <ArmiesPanel
+                  picked={group.map((u) => u.id)}
                   state={game.state}
                   land={game.land}
                   player={player}
@@ -1020,7 +1047,7 @@ export function App() {
               }}
             />
           )}
-          {group.length > 1 && (
+          {group.length > 1 && !(screen === 'armies' && army && group.length === army.units.length && group.every((u) => army.units.includes(u.id))) && (
             <section className="panel army picked" data-testid="picked-panel">
               <div className="screen-head">
                 <h1>{t('select.count', { n: group.length })}</h1>
@@ -1051,7 +1078,29 @@ export function App() {
                     setScreen('armies');
                   }}>{t('select.army')}</button>
                 )}
+                {group.some((u) => armyOfUnits(game.state).has(u.id)) && (
+                  <button title={wt('select.releaseWhy')} data-testid="picked-release" onClick={() => {
+                    const r = game.issue({ type: 'army.release', country: player, units: group.map((u) => u.id) });
+                    sound.play(r.ok ? 'order' : 'error');
+                    flash(r.ok ? t('ops.removed') : r.reason);
+                  }}>{wt('select.release')}</button>
+                )}
               </div>
+              {game.land && sortedIds(game.state.armies).some((id) => game.state.armies[id]!.owner === player) && (
+                <>
+                  <p className="muted">{wt('select.putIn')}</p>
+                  <div className="build" data-testid="picked-armies">
+                    {sortedIds(game.state.armies).map((id) => game.state.armies[id]!).filter((a) => a.owner === player).map((a) => {
+                      const fit = fitIntoArmy(game.state, game.land!, a.id, group.map((u) => u.id));
+                      return (
+                        <button key={a.id} disabled={fit.units.length === 0} title={fit.left > 0 ? wt('select.putInWhy', { army: armyName(a), n: fit.units.length, left: fit.left }) : wt('select.putInAllWhy', { army: armyName(a), n: fit.units.length })} data-testid="picked-put" onClick={() => putInArmy(a.id, group.map((u) => u.id))}>
+                          {wt('select.putInArmy', { army: armyName(a), n: a.units.length })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </section>
           )}
           {group.length <= 1 && game.land && (unit || (selected > 0 && (here.length > 0 || foreignHere.length > 0 || battle))) && (
@@ -1266,9 +1315,36 @@ export function App() {
         )}
 
         {game.ready && started && game.state.countries[player] && game.land?.rules.operations && (
-          <ArmyBar state={game.state} player={player} armyId={armyId}
-            onArmy={(id) => { const same = id === armyId; setArmyId(same ? '' : id); setDraw('none'); if (!same) { setScreen('armies'); const first = game.state.units[game.state.armies[id]?.units[0] ?? '']; if (first) showPlace(first.province); } }}
-            onNew={() => setScreen('armies')} />
+          <ArmyBar state={game.state} player={player} armyId={armyId} picked={group.length > 0 ? group.length : unit && unit.owner === player ? 1 : 0}
+            onArmy={(id, add) => {
+              // Shift and a click on a card puts what is picked into that army, as dragging divisions onto an army does in the genre.
+              const mine = group.length > 0 ? group.map((u) => u.id) : unit && unit.owner === player ? [unit.id] : [];
+              if (add && mine.length > 0) return putInArmy(id, mine);
+              const same = id === armyId;
+              setArmyId(same ? '' : id);
+              setDraw('none');
+              setFleetId('');
+              setSelected(0);
+              if (same) { setPicked([]); setUnitId(''); return; }
+              // A click picks the whole army: a right-click on the map then sends every formation of it there.
+              const all = armyPick(game.state, id, player);
+              setPicked(all.length > 1 ? all : []);
+              setUnitId(all[0] ?? '');
+              setScreen('armies');
+              const first = game.state.units[all[0] ?? ''];
+              if (first) showPlace(first.province);
+            }}
+            onNew={() => {
+              // The loose card picks every formation outside an army, ready for "Form an army" or a march order.
+              const loose = looseFormations(game.state, player);
+              if (loose.length === 0) return setScreen('armies');
+              setPicked(loose.length > 1 ? loose : []);
+              setUnitId(loose[0]!);
+              setArmyId('');
+              setFleetId('');
+              setSelected(0);
+              flash(t('select.count', { n: loose.length }));
+            }} />
         )}
 
         <div className="map-dock" ref={mapDock}>

@@ -185,7 +185,7 @@ export function AlertRow({ alerts: all, onAlert }: { alerts: Alert[]; onAlert: (
 }
 
 /** The player's armies as a row of generals along the bottom. A click picks the army and opens its plans. */
-export function ArmyBar({ state, player, armyId, onArmy, onNew }: { state: GameState; player: string; armyId: string; onArmy: (id: string) => void; onNew: () => void }) {
+export function ArmyBar({ state, player, armyId, picked = 0, onArmy, onNew }: { state: GameState; player: string; armyId: string; picked?: number; onArmy: (id: string, add: boolean) => void; onNew: () => void }) {
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
   const inArmy = armyOfUnits(state);
   let loose = 0;
@@ -199,15 +199,15 @@ export function ArmyBar({ state, player, armyId, onArmy, onNew }: { state: GameS
         const fighting = units.some((u) => u.lastCombatHour >= 0 && u.lastCombatHour >= state.hour - 2);
         return (
           <button key={a.id} className={`army-card${a.id === armyId ? ' active' : ''}${fighting ? ' fighting' : ''}`} aria-pressed={a.id === armyId} data-testid="army-card"
-            title={wt('hud.armyWhy', { army: armyName(a), general: generalName(a), n: a.units.length, org, plan: (t as (k: TextKey) => string)(`outliner.plan.${a.plan}` as TextKey) })}
-            onClick={() => { sound.play('select'); onArmy(a.id); }}>
+            title={wt('hud.armyWhy', { army: armyName(a), general: generalName(a), n: a.units.length, org, plan: (t as (k: TextKey) => string)(`outliner.plan.${a.plan}` as TextKey) }) + (picked > 0 && a.id !== armyId ? `\n${wt('hud.armyPutWhy', { n: picked })}` : '')}
+            onClick={(e) => { sound.play('select'); onArmy(a.id, e.shiftKey || e.ctrlKey || e.metaKey); }}>
             <Portrait name={a.general.name} role="general" />
             <span className="army-card-name">{wt('hud.armyCard', { n: ordinal(a.number), units: a.units.length })}</span>
             <span className="bar"><span style={{ width: `${org}%` }} /></span>
           </button>
         );
       })}
-      <button className="army-card new" title={wt('hud.newArmyWhy', { n: loose })} data-testid="army-new" onClick={() => { sound.play('click'); onNew(); }}>
+      <button className="army-card new" title={loose > 0 ? wt('hud.looseWhy', { n: loose }) : wt('hud.newArmyWhy', { n: loose })} data-testid="army-new" onClick={() => { sound.play('click'); onNew(); }}>
         <span className="army-plus" aria-hidden="true">+</span>
         <span className="army-card-name">{loose > 0 ? wt('hud.loose', { n: loose }) : wt('hud.newArmy')}</span>
       </button>
