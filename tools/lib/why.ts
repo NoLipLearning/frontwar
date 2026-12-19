@@ -61,6 +61,8 @@ export class DiaryKeeper {
   refillDays = new Map<string, number>();
   /** army -> times its front was redrawn, by reason. */
   redraws = new Map<string, Map<string, number>>();
+  /** country -> its formations broken in battle: fell back, or cut off and surrendered. */
+  broken = new Map<string, { fellBack: number; cutOff: number }>();
   constructor(private watched: ReadonlySet<string>) {}
 
   note(hour: number, country: string, subject: string, code: string, data: DiaryData): void {
@@ -74,6 +76,13 @@ export class DiaryKeeper {
       for (const k of ['attacked', 'fighting', 'refused', 'crowded', 'moving', 'notReady', 'behind', 'noWay'] as const) e[k] += Number(data[k]);
       e.rounds++;
       byDay.set(day, e);
+      return;
+    }
+    if (code === 'battle.fellBack' || code === 'battle.cutOff') {
+      const b = this.broken.get(country) ?? { fellBack: 0, cutOff: 0 };
+      if (code === 'battle.fellBack') b.fellBack++;
+      else b.cutOff++;
+      this.broken.set(country, b);
       return;
     }
     if (code === 'army.redraw') {
@@ -324,6 +333,15 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
     link: 'Formations go in when ordered',
     ok: units === 0 ? false : (attacked + fighting) * 4 >= units,
     detail: units === 0 ? 'never ordered' : `of ${units} formation-rounds: started an attack ${pct(attacked, units)}, still in an attack ${pct(fighting, units)}, held back by odds ${pct(refused, units)}, crowded out ${pct(crowded, units)}, marching on own ground ${pct(moving, units)}, not rested ${pct(notReady, units)}, behind the spearhead ${pct(behind, units)}, no enemy toward the target ${pct(noWay, units)}`,
+  });
+  // Beaten defenders destroyed: an army pushed back but never cut off is never beaten.
+  const broke = keeper.broken.get(D) ?? { fellBack: 0, cutOff: 0 };
+  const breaks = broke.fellBack + broke.cutOff;
+  const defStart = warDays[0]?.def ?? 0, defEnd = warDays[warDays.length - 1]?.def ?? 0;
+  chain.push({
+    link: 'Beaten defenders are destroyed',
+    ok: breaks > 0 && broke.cutOff * 5 >= breaks,
+    detail: `${D}'s formations broke ${breaks} times: fell back ${broke.fellBack}, cut off and surrendered ${broke.cutOff} (${pct(broke.cutOff, Math.max(1, breaks))}); ${D} had ${defStart} formations when the war began and ${defEnd} at the end`,
   });
   // Fronts that stay put: every redraw sends formations walking to new places.
   let redraws = 0;

@@ -62,6 +62,9 @@ export const DIARY_CODES: Record<string, string> = {
   'off.go': 'Goes: {attack} against {defence} (needs {oddsMilli}){rush}',
   // An army carrying out its offensive (runOperations, every round of orders).
   'exec.round': 'Of {units}: {attacked} attacked, {fighting} still attacking, {refused} held back by odds, {crowded} crowded out, {moving} marching on own ground, {notReady} not rested, {behind} behind the spearhead, {noWay} had no enemy between them and {target}',
+  // A defender broken in battle (land.ts, hourly): it falls back to its own ground nearby, or with none within reach it surrenders.
+  'battle.fellBack': 'Broken at province {province}, fell back to {to}',
+  'battle.cutOff': 'Broken at province {province} with no way out: surrendered',
   // Rebuilding formations (dailyArmies in land.ts): what held it back, by country, daily.
   'refill.limit': '{units} formations could not rebuild: {byKind}',
   // Production lines short of their raw materials (daily).

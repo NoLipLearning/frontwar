@@ -1751,6 +1751,7 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
       const unit = state.units[id];
       if (!unit || unit.organisationMilli > 0 || unit.province !== battle.province) continue;
       const refuge = refugeFor(state, land, unit.owner, battle, contested);
+      if (noting()) note(state.hour, unit.owner, unit.id, refuge === 0 ? 'battle.cutOff' : 'battle.fellBack', { province: battle.province, to: refuge });
       if (refuge === 0) {
         // A formation that surrenders leaves its equipment behind.
         const left: Captures = {};
