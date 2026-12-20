@@ -841,6 +841,8 @@
     "lowSupplyMilli": 500,
     "attritionDailyMilli": 10,
     "attritionFloorMilli": 300,
+    "pocketNote": "A small pocket starves: formations encircled on a stretch of at most pocket.maxProvinces (12) provinces of their own side, fed under lowSupplyMilli (nothing landed by sea, too little flown in), lose pocket.strengthDailyMilli (6%) of their strength a day below the attrition floor and surrender under pocket.surrenderBelowMilli (30%): about twelve days for a full-strength formation, as encircled armies of 1941-44 lasted one to three weeks without an air bridge. A larger encircled stretch lives off its own ground. FrontWar's own estimate.",
+    "pocket": { "maxProvinces": 12, "strengthDailyMilli": 60, "surrenderBelowMilli": 300 },
     "attritionNote": "Under lowSupplyMilli (50%) supply a formation of a country at war loses 1% strength a day (at peace an army crowded onto one border waits in its camps and is fed, however slowly), but never falls below attritionFloorMilli (30%) from hunger alone: the core that is left lives off the country. capacityPerInfrastructure is 5, so a well-roaded state (level 4) feeds 23 formations and an army can mass on one border as the armies of 1939 did, while a state with poor roads (level 1) feeds 8.",
     "minCombatMilli": 500,
     "minDefenceMilli": 750,

@@ -68,6 +68,7 @@ export const DIARY_CODES: Record<string, string> = {
   'battle.routed': 'Broken again at province {province} before it could rally: routed and surrendered',
   'battle.overrun': 'Run down falling back from province {province} and too weak to go on: surrendered',
   'battle.cutOff': 'Broken at province {province} with no way out: surrendered',
+  'pocket.surrendered': 'Starved in a pocket at province {province} with nothing coming in: surrendered',
   // Rebuilding formations (dailyArmies in land.ts): what held it back, by country, daily.
   'refill.limit': '{units} formations could not rebuild: {byKind}',
   // Production lines short of their raw materials (daily).

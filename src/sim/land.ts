@@ -82,6 +82,12 @@ export interface SupplyRules {
   attritionDailyMilli: number;
   /** Short supply never wears a formation down below this strength: the core that is left lives off the country. Absent: down to nothing. */
   attritionFloorMilli?: number;
+  /**
+   * A small pocket starves: formations encircled on a stretch of at most `maxProvinces` provinces and
+   * fed under `lowSupplyMilli` lose `strengthDailyMilli` a day, below the attrition floor, and surrender
+   * under `surrenderBelowMilli`. Absent: pockets only waste down to the floor.
+   */
+  pocket?: { maxProvinces: number; strengthDailyMilli: number; surrenderBelowMilli: number };
   /** A formation with no supply at all attacks at this share of its strength. */
   minCombatMilli: number;
   /** ...and defends at this share: men dug in with what they carry hold better than they attack. Absent: minCombatMilli. */
@@ -629,6 +635,8 @@ export interface SupplyLine {
   convoys: number;
   /** True for formations encircled inside their state: no way back to the capital through ground their country holds. */
   pocket?: boolean;
+  /** For a pocket: how many provinces the encircled stretch of ground has. */
+  pocketProvinces?: number;
   /** True for formations cut off by the enemy on a stretch of coast with no port: fed over the beach at the no-port rate. */
   beachhead?: boolean;
   /** Supply flown in by transport aircraft, in thousandths of a standard formation's need: added to what the link carries. Absent: none. */
@@ -1065,6 +1073,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
   const bySea = (state.countries[country]?.convoys ?? 0) > 0 && !!land.navy;
   // Stretches cut off from the capital, marked as they are found.
   const marks = new Map<ProvinceId, number>();
+  const sizes = new Map<ProvinceId, number>();
   const cutOff = (from: ProvinceId): number => {
     const known = marks.get(from);
     if (known !== undefined) return known;
@@ -1080,7 +1089,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
       }
     }
     const mark = !touched ? 2 : coast && bySea ? 4 : 3;
-    if (mark !== 2) for (const p of patch) marks.set(p, mark);
+    if (mark !== 2) for (const p of patch) { marks.set(p, mark); sizes.set(p, patch.length); }
     return mark;
   };
   for (const id of index.unitIdsOf(country)) {
@@ -1098,7 +1107,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
     const pocket = table.get(key);
     if (pocket) { pocket.demandMilli += need; pocket.formations += 1; continue; }
     if (mark === 4) table.set(key, { ...home, route: [], homePort: 0, farPort: 0, convoys: 0, demandMilli: need, formations: 1, link: 'sea', linkMilli: land.rules.supply.noPortMilli, beachhead: true });
-    else table.set(key, { ...home, route: [], homePort: 0, farPort: 0, convoys: 0, demandMilli: need, formations: 1, link: 'none', linkMilli: land.rules.supply.cutOffMilli, pocket: true });
+    else table.set(key, { ...home, route: [], homePort: 0, farPort: 0, convoys: 0, demandMilli: need, formations: 1, link: 'none', linkMilli: land.rules.supply.cutOffMilli, pocket: true, pocketProvinces: sizes.get(unit.province) ?? 1 });
   }
 }
 
@@ -1920,9 +1929,11 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
   const combat = land.rules.combat, rules = land.rules.supply;
   let rebuilding: UnitId[] | undefined, fighting: Set<CountryId> | undefined, month: number | undefined;
   const moraleRecovery = new Map<CountryId, number>();
+  let starved: UnitId[] | undefined;
   for (const id in state.units) {
     const unit = state.units[id]!;
-    const supply = supplyOf(table, land, unit);
+    const line = supplyLineOf(table, land, unit);
+    const supply = line?.supplyMilli ?? MILLI;
     const rested = unit.lastCombatHour <= state.hour - 24;
     // A formation that stands still digs in; one on the march starts again.
     const dig = combat.digIn;
@@ -1950,6 +1961,14 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     if (supply < rules.lowSupplyMilli && atWarNow) {
       unit.strengthMilli = Math.max(floor, unit.strengthMilli - worn(rules.attritionDailyMilli));
       wasted = true;
+      // A small pocket with nothing coming in starves, floor or not, and gives up in the end.
+      const pocket = rules.pocket;
+      if (pocket && line?.pocket && (line.pocketProvinces ?? 1) <= pocket.maxProvinces) {
+        const lost = Math.min(unit.strengthMilli, pocket.strengthDailyMilli);
+        unit.strengthMilli -= lost;
+        tally('pocket.starved', unit.owner, lost);
+        if (unit.strengthMilli < pocket.surrenderBelowMilli) (starved ??= []).push(id);
+      }
     }
     if (atWarNow) {
       // Winter and mud wear down formations campaigning on foreign ground, far from barracks and depots:
@@ -1970,6 +1989,12 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       }
     }
     if (!wasted && rested && unit.strengthMilli < MILLI) (rebuilding ??= []).push(id);
+  }
+  for (const id of starved ?? []) {
+    const unit = state.units[id]!;
+    if (noting()) note(state.hour, unit.owner, id, 'pocket.surrendered', { province: unit.province });
+    tally('pocket.surrendered', unit.owner, 1);
+    removeUnit(state, id);
   }
   // Generals learn logistics from the days their formations go short.
   if (land.rules.operations?.logisticsDays) {
