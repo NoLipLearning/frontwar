@@ -17,6 +17,7 @@ import {
   currentBattles,
   dateFromHour,
   formationRule,
+  setLedger,
   sortedIds,
   stabilityOf,
   supplyOf,
@@ -27,7 +28,9 @@ import {
   type GameSession,
   type GameState,
   type LandData,
+  type Ledger,
 } from '../../src/sim';
+import { counting } from '../../src/sim/ledger';
 import type { OutcomeInfo } from './sweep-types';
 
 // ---- Thresholds (what counts as a problem) ---------------------------------------------------
@@ -110,6 +113,10 @@ export interface VitalsRow {
   stability: number | null;
   warSupport: number | null;
   enemies: number;
+  /** Aircraft fit to fly in all wings, warships in all fleets, and free merchant convoys. */
+  planes: number;
+  warships: number;
+  convoys: number;
   posture: string;
   rival: string;
 }
@@ -169,6 +176,18 @@ export interface StoryAlarm {
   ongoing: boolean;
 }
 
+/** What one watched country lost in the air and at sea (counted from the simulation's ledger). */
+export interface SeaAirStory {
+  planesLost: number;
+  shipsSunk: number;
+  convoysSunk: number;
+  minesLaid: number;
+  minesSwept: number;
+  /** Warships sunk by class and by cause (battle, air, port, mines); only kinds that happened. */
+  sunkByClass: Record<string, number>;
+  sunkByCause: Record<string, number>;
+}
+
 export interface GameStory {
   countries: string[];
   start: string;
@@ -201,6 +220,8 @@ export interface GameStory {
   };
   alarms: StoryAlarm[];
   alarmsDropped: number;
+  /** Air and sea losses per watched country. Empty when another tool already held the ledger. */
+  seaAir: Record<string, SeaAirStory>;
 }
 
 // ---- Outcomes ----------------------------------------------------------------------------------
@@ -211,6 +232,11 @@ const PER_COUNTRY: Record<string, OutcomeInfo> = {
   statesEnd: { label: 'states owned plus foreign states held in full at the end', unit: 'states' },
   idleArmyDays: { label: 'army-days idle while at war (no formation of the army marched or fought)', unit: 'army-days', note: 'lower is usually better' },
   supplyShortDays: { label: `days with ${SUPPLY_SHORT_SHARE_MILLI / 10}%+ of formations below ${OUT_OF_SUPPLY_MILLI / 10}% supply`, unit: 'days', note: 'lower is better' },
+  planesLost: { label: 'aircraft lost (shot down, worn out or destroyed on the ground)', unit: 'planes' },
+  shipsSunk: { label: 'warships sunk (battle, air strikes, port strikes, mines)', unit: 'ships' },
+  convoysSunk: { label: 'merchant convoys sunk', unit: 'convoys' },
+  planesEnd: { label: 'aircraft fit to fly at the end', unit: 'planes' },
+  warshipsEnd: { label: 'warships afloat at the end', unit: 'ships' },
   battlesWon: { label: 'land battles won (attacking and taking, or defending and holding)', unit: 'battles' },
 };
 
@@ -302,6 +328,9 @@ export class Telemetry {
   private landless = new Set<string>();
   private civilSeen = new Set<string>();
   private outcomeSeen = false;
+  // air and sea, counted from the simulation's ledger
+  private ledger: Ledger | null = null;
+  private seaAir: Record<string, SeaAirStory> = {};
   // battles
   private openBattles = new Map<string, OpenBattle>();
   private allBattles = 0;
@@ -353,6 +382,7 @@ export class Telemetry {
       },
       alarms: [],
       alarmsDropped: 0,
+      seaAir: {},
     };
     for (const c of state.conflicts) this.conflicts.set(c.id, new Set([...c.attackers, ...c.defenders]));
     this.peaceSeen = state.peaceLog.length > 0 ? state.peaceLog[state.peaceLog.length - 1]!.hour : -1;
@@ -366,12 +396,40 @@ export class Telemetry {
       this.onCommand(command, ok, reason);
     };
     session.onCommand = this.handler;
+    this.installLedger();
     this.sample(true);
   }
 
   /** Stops watching commands, handing `onCommand` back to whatever was there before. */
   detach(): void {
     if (this.session.onCommand === this.handler) this.session.onCommand = this.prevHandler;
+    // Hand the ledger back (there was none: it is only installed when nobody else is counting).
+    if (this.ledger) {
+      setLedger(null);
+      this.ledger = null;
+    }
+  }
+
+  /** Counts air and sea losses for watched countries. The simulation lets only one ledger be set and cannot hand back the old one, so if another tool is counting, this stays out of its way. */
+  private installLedger(): void {
+    if (counting()) return;
+    for (const c of this.watch) this.seaAir[c] = { planesLost: 0, shipsSunk: 0, convoysSunk: 0, minesLaid: 0, minesSwept: 0, sunkByClass: {}, sunkByCause: {} };
+    this.ledger = {
+      add: (key, country, amount) => {
+        const row = this.seaAir[country];
+        if (!row) return;
+        if (key === 'planes.lost') row.planesLost += amount;
+        else if (key === 'convoys.sunk') row.convoysSunk += amount;
+        else if (key === 'mines.laid') row.minesLaid += amount;
+        else if (key === 'mines.swept') row.minesSwept += amount;
+        else if (key.startsWith('ships.sunkBy.')) row.sunkByCause[key.slice(13)] = (row.sunkByCause[key.slice(13)] ?? 0) + amount;
+        else if (key.startsWith('ships.sunk.')) {
+          row.shipsSunk += amount;
+          row.sunkByClass[key.slice(11)] = (row.sunkByClass[key.slice(11)] ?? 0) + amount;
+        }
+      },
+    };
+    setLedger(this.ledger);
   }
 
   /** Call after every game day. */
@@ -402,6 +460,7 @@ export class Telemetry {
     story.end = dayText(state.hour);
     story.days = Math.round((state.hour - this.startHour) / HOURS_PER_DAY);
     story.battles.count = this.allBattles;
+    story.seaAir = this.seaAir;
     story.battles.biggest.sort((a, b) => weight(b) - weight(a) || a.start.localeCompare(b.start) || a.province - b.province);
     story.alarms.sort((a, b) => a.first.localeCompare(b.first) || a.code.localeCompare(b.code) || a.country.localeCompare(b.country));
     this.shrink();
@@ -415,6 +474,8 @@ export class Telemetry {
     }
     const formations = new Map<string, number>();
     for (const id in state.units) formations.set(state.units[id]!.owner, (formations.get(state.units[id]!.owner) ?? 0) + 1);
+    const planes = airStrength(state);
+    const warships = fleetStrength(state);
     for (const c of this.watch) {
       const country = state.countries[c];
       outcomes[`${c}.formations`] = formations.get(c) ?? 0;
@@ -423,6 +484,12 @@ export class Telemetry {
       outcomes[`${c}.idleArmyDays`] = this.idleArmyDays[c] ?? 0;
       outcomes[`${c}.supplyShortDays`] = this.supplyShortDays[c] ?? 0;
       outcomes[`${c}.battlesWon`] = story.battles.won[c] ?? 0;
+      const sa = this.seaAir[c];
+      outcomes[`${c}.planesLost`] = sa ? sa.planesLost : null;
+      outcomes[`${c}.shipsSunk`] = sa ? sa.shipsSunk : null;
+      outcomes[`${c}.convoysSunk`] = sa ? sa.convoysSunk : null;
+      outcomes[`${c}.planesEnd`] = planes.get(c) ?? 0;
+      outcomes[`${c}.warshipsEnd`] = warships.get(c) ?? 0;
     }
     outcomes['alarms.count'] = story.alarms.filter((a) => !a.code.startsWith('invariant.')).length + story.alarmsDropped;
     outcomes['invariants.count'] = this.invariantKinds.size;
@@ -786,6 +853,8 @@ export class Telemetry {
         a.short[k] = (a.short[k] ?? 0) + (full - have);
       }
     }
+    const planesNow = airStrength(state);
+    const shipsNow = fleetStrength(state);
     for (const c of this.watch) {
       const country = state.countries[c];
       if (!country) continue;
@@ -826,6 +895,9 @@ export class Telemetry {
         stability,
         warSupport,
         enemies: state.wars.filter((w) => w.startsWith(`${c}|`) || w.endsWith(`|${c}`)).length,
+        planes: planesNow.get(c) ?? 0,
+        warships: shipsNow.get(c) ?? 0,
+        convoys: country.convoys,
         posture: plan?.posture ?? '',
         rival: plan?.rival ?? '',
       };
@@ -943,6 +1015,28 @@ export class Telemetry {
   }
 }
 
+/** Aircraft fit to fly, by owner. */
+function airStrength(state: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const id in state.wings) {
+    const w = state.wings[id]!;
+    out.set(w.owner, (out.get(w.owner) ?? 0) + w.planes);
+  }
+  return out;
+}
+
+/** Warships afloat, by owner. */
+function fleetStrength(state: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const id in state.fleets) {
+    const f = state.fleets[id]!;
+    let n = 0;
+    for (const k in f.ships) n += f.ships[k]!;
+    out.set(f.owner, (out.get(f.owner) ?? 0) + n);
+  }
+  return out;
+}
+
 function strengthOf(state: GameState, ids: string[]): number {
   let s = 0;
   for (const id of ids) s += state.units[id]?.strengthMilli ?? 0;
@@ -991,6 +1085,21 @@ export function storyDigest(story: GameStory): string {
   out.push('### Biggest battles');
   for (const b of story.battles.biggest.slice(0, 5)) out.push(`- ${b.start} ${b.attacker}→${b.defender} at ${b.province} (${b.terrain}), ${b.days}d, ${b.attackers} v ${b.defenders} formations, ${b.winner} won`);
   if (story.battles.biggest.length === 0) out.push('- none');
+  out.push('');
+  out.push('### Air and sea');
+  const lost = story.countries.filter((c) => {
+    const s = story.seaAir?.[c];
+    return s && (s.planesLost > 0 || s.shipsSunk > 0 || s.convoysSunk > 0);
+  });
+  for (const c of lost) {
+    const s = story.seaAir[c]!;
+    const classes = Object.entries(s.sunkByClass).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([k, n]) => `${n} ${k}`).join(', ');
+    const causes = Object.entries(s.sunkByCause).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([k, n]) => `${k} ${n}`).join(', ');
+    const rows = story.vitals[c] ?? [];
+    const end = rows[rows.length - 1];
+    out.push(`- ${c}: ${s.planesLost} planes lost, ${s.shipsSunk} warships sunk${classes ? ` (${classes}; by ${causes})` : ''}, ${s.convoysSunk} convoys sunk${end ? `; ends with ${end.planes} planes, ${end.warships} warships` : ''}`);
+  }
+  if (lost.length === 0) out.push('- no losses in the air or at sea');
   out.push('');
   out.push('### Most refused orders');
   const refused: [string, number, number][] = [];
