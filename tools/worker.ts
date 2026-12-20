@@ -10,6 +10,7 @@ import { playQuick, type QuickParams } from './lib/quick';
 import { makeLabWorld, type LabWorldParams } from './lib/lab-worlds';
 import { keepGame, playSweepGame, warSave, type SweepGame } from './lib/sweep';
 import type { SweepPlan } from './lib/sweep-types';
+import { playWhy, type WhyParams } from './lib/why';
 
 export async function main(args: string[]): Promise<number> {
   const [input, output] = args;
@@ -23,6 +24,8 @@ export async function main(args: string[]): Promise<number> {
     result = play(world, p.seed, p.years, 5, console.log);
   } else if (job.kind === 'quick') {
     result = playQuick(world, job.params as QuickParams);
+  } else if (job.kind === 'why') {
+    result = playWhy(world, job.params as WhyParams);
   } else if (job.kind === 'labworld') {
     result = makeLabWorld(world, job.params as LabWorldParams, console.log);
   } else if (job.kind === 'battles') {

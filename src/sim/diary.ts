@@ -1,0 +1,73 @@
+/**
+ * The computer's diary: why it did what it did, for the test tools (`npm run why`).
+ *
+ * The computer weighs its reasons (which front matters, where to strike, whether the odds are good
+ * enough) and acts on them, but a game state only shows what it did. A test tool may hand the
+ * simulation a diary, which is told the reason at each decision. Like the ledger (`ledger.ts`), the
+ * diary never sees or changes the game: a game with a diary plays out exactly as one without, and
+ * nothing written in it may ever be read back by the rules. With no diary set, each note is one
+ * comparison, and callers check `noting()` before working out anything only the diary wants.
+ *
+ * A note is a country, a subject (an army's ID, a theatre, an equipment), a code from `DIARY_CODES`
+ * and a few figures. The tools join runs of the same note into spans and word them.
+ */
+export type DiaryData = Record<string, number | string>;
+
+export interface Diary {
+  note(hour: number, country: string, subject: string, code: string, data: DiaryData): void;
+}
+
+let active: Diary | null = null;
+
+/** Hands the simulation a diary, or takes it away with null. */
+export function setDiary(diary: Diary | null): void {
+  active = diary;
+}
+
+/** Whether anyone is listening: lets a caller skip working out a reason nobody wants. */
+export function noting(): boolean {
+  return active !== null;
+}
+
+/** Writes down a reason. `code` is a key of `DIARY_CODES`. */
+export function note(hour: number, country: string, subject: string, code: string, data: DiaryData = {}): void {
+  if (active) active.note(hour, country, subject, code, data);
+}
+
+/**
+ * What can be written down, and what each note means. `{name}` is filled from the note's figures.
+ * Figures ending in `Milli` are thousandths.
+ */
+export const DIARY_CODES: Record<string, string> = {
+  // The country's war plan (planOperations, daily at war).
+  'plan.theatres': 'Theatres: {list}. Main effort: {main} ({why})',
+  // An army's plan (planOperations, daily at war).
+  'army.theatre': 'Faces {theatre}{role}',
+  // A new front drawn for an army: its formations take new places along it (and walk there).
+  'army.redraw': 'Front redrawn ({why}): {sector}',
+  // An army's offensive (planOffensive, daily at war). Exactly one of these per army per day.
+  'off.target': 'Aims at {target} ({why})',
+  'off.noTarget': 'No target left in {enemy}',
+  'off.halt.worn': 'Halts: worn out (organisation {orgMilli}), leaves {state} alone {days} days',
+  'off.halt.short': 'Halts: short of men (pool {manpower} below {needed})',
+  'off.halt.holding': 'Halts: its front only holds',
+  'off.running': 'Attacking (organisation {orgMilli})',
+  'off.hold.short': 'Holds: short of men (pool {manpower} below {needed})',
+  'off.hold.holding': 'Holds: not the main effort and fewer than the enemy here ({own} against {facing})',
+  'off.hold.org': 'Holds: resting (organisation {orgMilli}, needs 700)',
+  'off.wait.war': 'Waits on the border: not at war with {enemy} yet',
+  'off.wait.contact': 'Waits: none of its formations touches the enemy toward {target}',
+  'off.wait.plan': 'Waits: plan {planMilli} of {needMilli} built (odds {attack} against {defence}, needs {oddsMilli})',
+  'off.wait.odds': 'Waits: odds too poor ({attack} against {defence}, needs {oddsMilli})',
+  'off.go': 'Goes: {attack} against {defence} (needs {oddsMilli}){rush}',
+  // An army carrying out its offensive (runOperations, every round of orders).
+  'exec.round': 'Of {units}: {attacked} attacked, {fighting} still attacking, {refused} held back by odds, {crowded} crowded out, {moving} marching on own ground, {notReady} not rested, {behind} behind the spearhead, {noWay} had no enemy between them and {target}',
+  // A defender broken in battle (land.ts, hourly): it falls back to its own ground nearby, or with none within reach it surrenders.
+  'battle.fellBack': 'Broken at province {province}, fell back to {to}',
+  'battle.routed': 'Broken again at province {province} before it could rally: routed and surrendered',
+  'battle.cutOff': 'Broken at province {province} with no way out: surrendered',
+  // Rebuilding formations (dailyArmies in land.ts): what held it back, by country, daily.
+  'refill.limit': '{units} formations could not rebuild: {byKind}',
+  // Production lines short of their raw materials (daily).
+  'line.short': '{equipment} line ({arsenals} Arsenals) works at {shareMilli}: short of {resource} (store {store})',
+};

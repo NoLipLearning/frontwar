@@ -20,6 +20,7 @@ find out why.
 | Does the computer follow history? | `npm run league` | several minutes |
 | Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
 | Which of several rule numbers works best, over many games? | `npm run sweep -- sweeps/example-france.json` | tens of minutes to hours; GitHub can split it |
+| **Why** did a war go wrong? What was each army doing, and why? | `npm run why -- --war soviet --seeds 2` | about a minute |
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
@@ -128,6 +129,19 @@ A sweep tries many rule numbers at once. A plan file in `sweeps/` (shape: `Sweep
 `npm run sweep -- sweeps/<plan>.json [--jobs N] [--limit N] [--fresh]` plays the games one process each and appends one line per game to `reports/sweeps/<plan>/results.jsonl`; running it again continues where it stopped. At the end it writes, in the same folder, `summary.md` (the combinations ranked against the goals, with the spread over the games: read this first), `dashboard.html` (charts, opens in any browser) and `results.csv`. Each game also leaves a short story of what happened; only a selection is kept. `--prepare` only builds the saved worlds of a war test (`--fresh` rebuilds them after a change before the cut date). `--shard K/N` plays one share of the games into `results-shard-K.jsonl`, and `npm run sweep -- --report DIR` merges every results file in a folder into one report. On GitHub, Actions, Tuning sweep, Run workflow splits a plan over up to 20 runners and leaves the merged report as the `sweep-results` artifact.
 
 A sweep only tunes numbers. In a war test the settings act from the cut date, so they cannot show what a rule does to the years before; a game test can. It cannot fix the computer's logic, only show where it breaks. Confirm the best combination with `npm run balance` and `npm run league` before changing the data files. On a Mac, double-clicking `sweeps/run-sweep.command` does all of this from a menu. `sweeps/README.md` is the guide in plain language.
+
+## Why a game went wrong: `npm run why`
+
+Outcome numbers (the league, the quick war test) say *that* something went wrong; this says *why*. The computer tells a diary (`src/sim/diary.ts`) its reason at each decision: which theatre is the main effort and why, what each army aims at, whether it goes, waits (odds, plan, not touching the enemy) or holds (short of men, resting, not the main effort), what its formations did when ordered to attack (started an attack, still attacking, held back by odds, crowded out, marching on own ground, behind the spearhead, no enemy toward the target), when its front was redrawn, what held rebuilding back (men, supply, which equipment) and which factory lines lacked which raw material. Like the ledger, the diary never changes the game (`tests/diary.test.ts`).
+
+`npm run why -- --war france|soviet [--seed N | --seeds N] [--fresh] [--through] [--set path=value]` plays the quick war with the diary open; `npm run why -- --start 1936 --attacker JPN --defender CHN --objective CHN-017 --until 1938-07-01` plays a whole game to one objective (a state ID; the defender's capital when left out). Each game writes `reports/why/<war>-<attacker>-<defender>-seed<N>.md`:
+
+- **The chain**: at war, formations at the border when the war began (within two provinces of the defender's ground, and where the rest stood), own ground clear of enemy formations, main effort on the defender, armies facing it, those armies attacking, formations going in when ordered, beaten defenders destroyed (how often the defender's broken formations fell back, were cut off and surrendered, or were routed; how often the same formation broke again within a day, three days or a week; the most ever cut off in pockets at once), fronts staying put, formations at strength, factories with their materials. The first broken link is where to look; the console prints it per seed. Other tools can make the same report from a game they already run: `whyOfSession(world, session, { attacker, defender, objective, until })` in `tools/lib/why.ts` plays the session on with the diary open and returns the Markdown. The monthly forces table also counts the defender's formations in pockets (cut off from their capital), and **Pockets to be had** lists, each month, the best single drive up to six provinces into the defender's ground and how many of its formations taking it would cut off from their capital: a measure of the chances the attacker had, not something the computer plans by.
+- **The war plan** of each side over time (theatres, their strength, which is the main effort and why).
+- **Each army, day by day**: its reasons as spans of days (`1941-07-08 to 1941-09-05 (60 d): Waits: plan 0.23 of 0.24 built ...`).
+- **Forces, monthly**: formations on each side, the attacker's average strength, the objective, and the defender's will to fight: its war support (with whatever lowers it) and its surrender pressure against its surrender line. With `--through` the game plays on after the objective falls, until the defender gives up (leaves the war) or the window ends, to see why a beaten country fights on.
+
+Add a note wherever the computer decides something new: a code and its words in `DIARY_CODES`, then `if (noting()) note(...)` at the decision, with every `{name}` of the words among its figures (the test checks this).
 
 ## The offline lab: `npm run lab:pack`
 

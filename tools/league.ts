@@ -28,6 +28,8 @@ export type MilestoneTest =
   | { type: 'controls'; country: string; state: string }
   /** The two were at war and no longer are. */
   | { type: 'warOver'; a: string; b: string }
+  /** The country controls the state (as `controls`) again after having lost it: a liberation or a city retaken. */
+  | { type: 'regained'; country: string; state: string }
   /** The country is ruled by one of these ideologies. */
   | { type: 'ideology'; country: string; ideologies: string[] };
 
@@ -79,6 +81,12 @@ export function milestoneHolds(state: GameState, test: MilestoneTest, ctx?: Mile
       const ours = (c: string | undefined) => c !== undefined && (c === test.country || state.countries[c]?.overlord === test.country);
       const held = provinces.filter((p) => ours(state.control[p] ?? state.states[test.state]?.owner)).length;
       return provinces.length > 0 && held * 2 >= provinces.length;
+    }
+    case 'regained': {
+      const key = `lost|${test.country}|${test.state}`;
+      const now = milestoneHolds(state, { type: 'controls', country: test.country, state: test.state }, ctx);
+      if (!now) ctx?.wasAtWar.add(key);
+      return now && !!ctx?.wasAtWar.has(key);
     }
     case 'warOver': {
       const key = `${test.a}|${test.b}`;

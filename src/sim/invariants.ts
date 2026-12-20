@@ -199,6 +199,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (u.volunteerOf && !state.countries[u.volunteerOf]) alarm('unknown-country', `formation ${id} volunteers for ${u.volunteerOf}, which does not exist`);
     const dugIn = land?.rules.combat.digIn?.maxMilli;
     if (u.dugInMilli !== undefined && (!Number.isInteger(u.dugInMilli) || u.dugInMilli < 0 || (dugIn !== undefined && u.dugInMilli > dugIn))) alarm('strength-out-of-range', `formation ${id} has ${u.dugInMilli / 10}% dug in`);
+    if (u.railSteps !== undefined && (!Number.isInteger(u.railSteps) || u.railSteps < 1 || u.railSteps > u.path.length)) alarm('strength-out-of-range', `formation ${id} rides the train ${u.railSteps} steps of a ${u.path.length}-step march`);
     if (u.exileOf && !state.countries[u.exileOf]) alarm('unknown-country', `formation ${id} is in exile from ${u.exileOf}, which does not exist`);
   }
 

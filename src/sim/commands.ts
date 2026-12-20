@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, navalBaseSite, queuedAt, siteLevel, switchedEfficiency, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
-import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
+import { addUnit, atWar, canEnter, railStepsOf, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, rebaseHours, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, checkRefit, enterPort, findSeaPath, fleetSea, refitCost, type FleetId } from './navy';
 import { applyFleetOrder, checkFleetOrder, endMission, type NavalMission } from './missions';
@@ -43,7 +43,7 @@ export type Command =
   /** The line's Arsenals turn to other equipment, keeping part of their efficiency (EconomyRules.lineSwitch). */
   | { type: 'production.switchLine'; country: CountryId; index: number; equipment: EquipmentId }
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
-  | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
+  | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[]; rail?: boolean }
   | { type: 'unit.stop'; country: CountryId; unit: UnitId }
   /**
    * Declare war. With politics loaded it needs a war goal (see `diplomacy.justify`) and calls in
@@ -301,6 +301,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!Array.isArray(command.path) || command.path.length === 0) return { ok: false, reason: 'No destination' };
       if (state.landings?.some((l) => l.unit === command.unit)) return { ok: false, reason: 'It is preparing a landing: call that off first' };
       if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
+      if (command.rail !== undefined && typeof command.rail !== 'boolean') return { ok: false, reason: 'Bad order' };
+      if (command.rail === true && railStepsOf(state, land, command.country, command.path) === 0) return { ok: false, reason: land.rules.redeploy ? 'Trains run only over your own or allied ground with railways, away from the enemy' : 'There are no trains' };
       let at = unit.province;
       for (const next of command.path) {
         if (!Number.isInteger(next) || !stepCost(land, formationRule(state, land, unit.formation), at, next)) return { ok: false, reason: 'The route is broken' };
@@ -748,8 +750,13 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'unit.move': {
       const unit = state.units[command.unit]!;
       // A new first step starts from scratch; carrying on towards the same province keeps the ground covered.
-      if (unit.path[0] !== command.path[0]) unit.progressMilli = 0;
+      if (unit.path[0] !== command.path[0] || (command.rail === true) !== ((unit.railSteps ?? 0) > 0)) unit.progressMilli = 0;
       unit.path = [...command.path];
+      // By train: as far as the way runs over its own or allied ground away from the enemy, then on foot.
+      const rail = command.rail === true && land ? railStepsOf(state, land, unit.owner, unit.path) : 0;
+      if (rail > 0) unit.railSteps = rail;
+      else delete unit.railSteps;
+      delete unit.planned;
       setMarching(state, unit.id, true);
       break;
     }
@@ -757,6 +764,8 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       const unit = state.units[command.unit]!;
       unit.path = [];
       unit.progressMilli = 0;
+      delete unit.railSteps;
+      delete unit.planned;
       setMarching(state, unit.id, false);
       break;
     }

@@ -1,6 +1,7 @@
 import type { Terrain } from './world';
+import { note, noting } from './diary';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { atWar, canEnter, findPath, holdersOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, findPath, holdersOf, railStepsOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import { checkLanding, orderLanding } from './landings';
@@ -546,13 +547,22 @@ function nearestOpening(land: LandData, held: CountryId[], owner: CountryId, fro
 }
 
 /** Sends a formation to a place on the line by the quickest way over its own country's ground. */
-function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId): boolean {
+function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId, held?: readonly CountryId[], standing?: Map<ProvinceId, UnitState[]>): boolean {
   // A formation preparing a landing waits at its port.
   if (to === unit.province || state.landings?.some((l) => l.unit === unit.id)) return false;
   const path = findPath(state, land, unit.owner, unit.formation, unit.province, to, true);
   if (!path || path.length === 0) return false;
+  // Carrying on towards the same next province keeps the ground already covered.
+  if (unit.path[0] !== path[0]) unit.progressMilli = 0;
   unit.path = path;
-  unit.progressMilli = 0;
+  unit.planned = true;
+  // A long way over its own ground goes by train, as far as the train runs (src/sim/land.ts).
+  const rail = land.rules.redeploy && path.length >= land.rules.redeploy.minSteps ? railStepsOf(state, land, unit.owner, path, held, standing) : 0;
+  if (rail >= (land.rules.redeploy?.minSteps ?? 1)) {
+    if ((unit.railSteps ?? 0) === 0 && unit.progressMilli > 0) unit.progressMilli = 0;
+    unit.railSteps = rail;
+  }
+  else delete unit.railSteps;
   setMarching(state, unit.id, true);
   return true;
 }
@@ -640,22 +650,27 @@ export function runOperations(state: GameState, land: LandData): void {
         const extra = Math.min(flank.maxExtraProvinces, Math.max(0, (sides.get(p) ?? 1) - 1));
         return free + Math.floor((free * flank.perProvinceMilli * extra) / MILLI);
       };
+      // For the diary: what became of each formation of the army this round.
+      const tell = noting();
+      let fighting = 0, moving = 0, notReady = 0, behind = 0, crowded = 0, noWay = 0, refused = 0, attacked = 0;
       for (const u of units) {
-        if (u.path.length > 0 || u.organisationMilli < rules.readyOrganisationMilli) continue;
-        if (from && !from.has(u.province)) continue;
+        if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
+        if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
+        if (from && !from.has(u.province)) { if (tell) behind++; continue; }
+        let full = false;
         // Never attack away from the target. A spearhead drives straight at it; a broad
         // front leans on the weakest point that is no further away.
         let best = 0, bestKey: number[] = [];
         for (const c of contactsAt.get(u.province) ?? []) {
           if (far(targetHops, c.foe) > far(targetHops, u.province) || !canEnter(state, land, u.owner, c.foe)) continue;
           const load = (plans.get(c.foe)?.length ?? 0) + (committed.get(c.foe) ?? 0);
-          if (load >= crowdAt(c.foe)) continue;
+          if (load >= crowdAt(c.foe)) { full = true; continue; }
           const key = army.style === 'spearhead'
             ? [far(targetHops, c.foe), defendersAt(c.foe).length, c.foe]
             : [state.states[land.state[c.foe] ?? '']?.forts ?? 0, defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];
           if (best === 0 || lexLess(key, bestKey)) { best = c.foe; bestKey = key; }
         }
-        if (best === 0) continue;
+        if (best === 0) { if (tell) { if (full) crowded++; else noWay++; } continue; }
         const list = plans.get(best);
         if (list) list.push(u);
         else plans.set(best, [u]);
@@ -669,16 +684,20 @@ export function runOperations(state: GameState, land: LandData): void {
           const coming = [...onTheWay, ...group];
           const attack = estimatePower(state, land, coming, target, true, armies, new Set(coming.map((m) => m.province)).size);
           const defence = estimatePower(state, land, defenders, target, false, armies);
-          if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) continue;
+          if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) { if (tell) refused += group.length; continue; }
         }
+        if (tell) attacked += group.length;
         for (const u of group) {
           u.path = [target];
           u.progressMilli = 0;
+          u.planned = true;
+          delete u.railSteps;
           setMarching(state, u.id, true);
           attacking.add(u.id);
           committed.set(target, (committed.get(target) ?? 0) + 1);
         }
       }
+      if (tell) note(state.hour, army.owner, army.id, 'exec.round', { units: units.length, attacked, fighting, refused, crowded, moving, notReady, behind, noWay, target: army.target });
     }
     // Then fill the line. Places taken by formations already there or on their way count first;
     // idle formations left over go to the nearest place still open.
@@ -690,13 +709,21 @@ export function runOperations(state: GameState, land: LandData): void {
       open.set(p, room - 1);
       return true;
     };
-    for (const u of units) if (!attacking.has(u.id) && u.path.length > 0) take(u.path[u.path.length - 1]!);
     const spare: UnitState[] = [];
+    for (const u of units) {
+      if (attacking.has(u.id) || u.path.length === 0) continue;
+      const to = u.path[u.path.length - 1]!;
+      // Sent by the plan to a place on its own side that is no longer part of this front (the army
+      // was given another theatre, or the line moved): sent again from where it is, rather than
+      // walking on for weeks to the old place. A march ordered by hand is left alone.
+      if (u.planned && held[to] === army.owner && !open.has(to)) { spare.push(u); continue; }
+      take(to);
+    }
     for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && !take(u.province)) spare.push(u);
     let left: UnitState[] = [];
     for (const u of spare) {
       const to = nearestOpening(land, held, army.owner, u.province, open, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
-      if (to !== 0 && march(state, land, u, to)) take(to);
+      if (to !== 0 && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) take(to);
       else left.push(u);
     }
     // Places out of reach (across the sea, or beyond enemy ground) leave formations over:
@@ -706,7 +733,7 @@ export function runOperations(state: GameState, land: LandData): void {
       const still: UnitState[] = [];
       for (const u of left) {
         const to = nearestOpening(land, held, army.owner, u.province, anywhere, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
-        if (to !== 0 && (to === u.province || march(state, land, u, to))) anywhere.set(to, anywhere.get(to)! - 1);
+        if (to !== 0 && (to === u.province || march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined))) anywhere.set(to, anywhere.get(to)! - 1);
         else still.push(u);
       }
       left = still;
@@ -807,8 +834,16 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
 function growSector(state: GameState, land: LandData, army: ArmyState, cap: number, contacts: readonly Contact[]): void {
   const sector = new Set(army.sector);
   const add = new Set<string>();
+  // An army facing several enemies grows only toward those it already faces in its sector: a
+  // border with a neutral, an ally or an enemy of another theatre is no part of its front
+  // (counting them made the sector and the computer's plan for it differ every day, and the
+  // formations walked between the two).
+  const facing = new Set<CountryId>();
+  if (army.enemy === '') {
+    for (const c of contacts) if ((sector.has(land.state[c.own]!) || sector.has(land.state[c.foe]!)) && atWar(state, army.owner, c.enemy)) facing.add(c.enemy);
+  }
   for (const c of contacts) {
-    if (army.enemy !== '' && c.enemy !== army.enemy) continue;
+    if (army.enemy !== '' ? c.enemy !== army.enemy : !facing.has(c.enemy)) continue;
     const own = land.state[c.own]!, foe = land.state[c.foe]!;
     // Only ground taken from someone else joins: the army's own country's states stay as the sector was drawn.
     if (sector.has(own) || state.states[own]?.owner === army.owner) continue;
