@@ -322,7 +322,7 @@ const describeFiles = `- \`summary.md\` — read this first: the ranking of the 
 - \`meta.json\` — when it ran, on which game version, how many games, how long each took.
 - \`results.jsonl\` / \`results.csv\` — one line per game: the numbers used and every outcome.
 - \`dashboard.html\` — the charts, for a person to open in a browser.
-- \`stories/<mix>-r<game>.md\` — a short story of each game (events, alarms, each great power's arc); \`stories/*.json.gz\` — the full black box of the first games of each mix (monthly vitals, battles, the computer's orders).`;
+- \`stories/<mix>-r<game>.md\` — a short story of each game (events, alarms, each great power's arc); \`stories/*.json.gz\` — the full black box of the first games of each mix (monthly vitals, battles, the computer's orders); \`stories/*.why.md\` — the why report of each war game: the computer's diary read back as the chain from armies to objective with its first broken link, each side's war plan, each army's reasons day by day, the defender's will to fight. summary.md tallies the verdicts under "Why it went the way it did".`;
 
 function runReadme(r) {
   const t = E.testOf(r.plan);

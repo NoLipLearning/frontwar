@@ -500,7 +500,10 @@ function newView() {
     const q = search.value.trim().toLowerCase();
     const terms = q.split(/\s+/).filter(Boolean);
     const g = groupSel.value;
-    const hits = CATALOG.filter((c) => (!g || (c.group || 'Other') === g) && terms.every((t) => `${c.label} ${c.path} ${c.group} ${c.note || ''} ${(c.usedIn || []).join(' ')}`.toLowerCase().includes(t)));
+    // Best first: words found in the number's name beat its path, its group, then its note.
+    const score = (c) => terms.reduce((sum, t) => sum + (String(c.label).toLowerCase().includes(t) ? 8 : c.path.toLowerCase().includes(t) ? 4 : String(c.group).toLowerCase().includes(t) ? 2 : 1), 0);
+    const hits = CATALOG.filter((c) => (!g || (c.group || 'Other') === g) && terms.every((t) => `${c.label} ${c.path} ${c.group} ${c.note || ''} ${(c.usedIn || []).join(' ')}`.toLowerCase().includes(t)))
+      .map((c, i) => ({ c, i, s: terms.length ? score(c) : 0 })).sort((a, b) => b.s - a.s || (terms.length ? String(a.c.label).length - String(b.c.label).length : 0) || a.i - b.i).map((x) => x.c);
     const shown = hits.slice(0, 250);
     const groups = new Map();
     for (const c of shown) { const k = c.group || 'Other'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
@@ -927,7 +930,7 @@ function runView(id) {
 
   // Sub-tabs.
   const TABS = [['summary', 'Summary'], ['dashboard', 'Dashboard'], ['context', 'Context'], ['games', 'Games'], ['files', 'Files']];
-  let story = null, reportStamp = Date.now();
+  let story = null, whyOpen = false, reportStamp = Date.now();
   const storyName = (r) => `stories/${r.combo}-r${r.rep}.md`;
   const fileUrl = (name) => `/api/runs/${enc(id)}/file/${name.split('/').map(enc).join('/')}`;
   function drawTabs() {
@@ -972,7 +975,17 @@ function runView(id) {
       const rec = sorted.find((r) => storyName(r) === story);
       if (rec?.error) { fill(view, h('h3', null, `Game ${rec.run} crashed`), h('p', { class: 'bad' }, rec.error), h('p', { class: 'muted' }, 'Crashed games have no story. The error is in results.jsonl and in the export, so Claude sees it too.')); return; }
       fill(view, h('p', { class: 'muted' }, 'Loading…'));
-      try { const t = await api(fileUrl(story)); view.innerHTML = md(String(t), (href) => fileUrl(href)); }
+      const why = rec?.why ? story.replace(/\.md$/, '.why.md') : null;
+      const file = whyOpen && why ? why : story;
+      try {
+        const t = await api(fileUrl(file));
+        const text = h('div');
+        text.innerHTML = md(String(t), (href) => fileUrl(href));
+        fill(view, why ? h('div', { class: 'row', style: 'margin-bottom:8px;gap:6px' },
+          h('button', { class: file === story ? 'active small' : 'small', onclick: () => { whyOpen = false; show(); } }, 'Story'),
+          h('button', { class: file === why ? 'active small' : 'small', title: 'The computer\'s diary read back: the chain from armies to objective and the first link that broke, each side\'s war plan, each army\'s reasons day by day.', onclick: () => { whyOpen = true; show(); } }, 'Why it went this way'),
+          h('span', { class: 'muted small-text grow' }, rec.why)) : null, text);
+      }
       catch (e) { if (e.down) throw e; fill(view, h('p', { class: 'muted' }, 'This game has no story file (it may have crashed or not be written yet).')); }
     };
     filterIn.addEventListener('input', drawL);

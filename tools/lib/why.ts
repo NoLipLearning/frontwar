@@ -193,8 +193,27 @@ export interface WhyWatch { sets?: string[]; attacker: string; defender: string;
  * plays out as it would have without it.
  */
 export function whyOfSession(world: World, session: GameSession, p: WhyWatch): { body: string; headline: string } {
+  const end = dayFromText(p.until) * HOURS_PER_DAY;
+  const watch = watchWhy(world, session, p);
+  try {
+    while (session.state.hour < end) {
+      session.advance(HOURS_PER_DAY);
+      if (watch.day()) break;
+    }
+  } finally {
+    watch.detach();
+  }
+  return watch.finish();
+}
+
+/**
+ * The why report for a game another tool plays day by day itself (the Tuning Lab): opens the
+ * diary, `day()` after each day played (true once the objective fell, without `through`, or the
+ * defender left the war: where whyOfSession stops), `finish()` for the report; `detach()` closes
+ * the diary (finish does too). The diary is never read by the rules, so the game is unchanged.
+ */
+export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day: () => boolean; finish: (seen?: { fell?: string }) => { body: string; headline: string }; detach: () => void } {
   const until = p.until;
-  const end = dayFromText(until) * HOURS_PER_DAY;
   const keeper = new DiaryKeeper(new Set([p.attacker, p.defender]));
   const land = world.land;
   const stateName = (id: string) => world.map.states.find((s) => s.id === id)?.name ?? id;
@@ -206,9 +225,10 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
   const daily: Day[] = [];
   let fell = '', gaveUp = '';
   setDiary(keeper);
-  try {
-    while (session.state.hour < end) {
-      session.advance(HOURS_PER_DAY);
+  let stopped = false;
+  const day = (): boolean => {
+    if (stopped) return true;
+    {
       const s = session.state;
       const war = !!s.countries[p.defender] && !!s.countries[p.attacker] && atWar(s, p.attacker, p.defender);
       let heldBy = 0;
@@ -256,13 +276,20 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
       const cut = war && daily.length % 30 === 0 ? bestCut(s, land, H, p.attacker, p.defender, 6) : undefined;
       daily.push({ cut, pocketed, pockets, will, hour: s.hour, atWar: war, held: heldBy, total: objectiveProvinces.length, att, def, attStrength: att ? Math.round(sum / att) : 0, near, away, loose, strays, others });
       // Gone, or out of the war once it was in it (a surrender ends the war; the country lives on as a puppet or rump).
-      if (!s.countries[p.defender] || (!war && daily.some((d) => d.atWar))) { gaveUp = dateOf(s.hour); if (!s.countries[p.defender]) fell ||= gaveUp; break; }
-      if (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length) { fell ||= dateOf(s.hour); if (!p.through) break; }
+      if (!s.countries[p.defender] || (!war && daily.some((d) => d.atWar))) { gaveUp = dateOf(s.hour); if (!s.countries[p.defender]) fell ||= gaveUp; stopped = true; return true; }
+      if (objectiveProvinces.length > 0 && heldBy * 2 > objectiveProvinces.length) { fell ||= dateOf(s.hour); if (!p.through) { stopped = true; return true; } }
     }
-  } finally {
-    setDiary(null);
-  }
-  return writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName });
+    return false;
+  };
+  let open = true;
+  const detach = () => { if (open) { open = false; setDiary(null); } };
+  // `seen.fell`: the caller judged the objective fallen itself (the Tuning Lab stops when the capital's province falls).
+  const finish = (seen: { fell?: string } = {}) => {
+    detach();
+    if (seen.fell) fell ||= seen.fell;
+    return writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName });
+  };
+  return { day, finish, detach };
 }
 
 // ---- Wording -------------------------------------------------------------------------------------

@@ -812,6 +812,19 @@ function buildSummary(plan: SweepPlan, outcomes: Record<string, OutcomeInfo>, a:
     L.push('');
   }
 
+  // Why: each game's verdict from the computer's diary (the first broken link from armies to objective).
+  const whys = records.filter((r) => !r.error && r.why);
+  if (whys.length) {
+    const kind = (w: string) => /first broken link "([^"]+)"/.exec(w)?.[1] ?? (/ fell /.test(w) ? 'objective fell' : /every link looks sound/.test(w) ? 'held, every link sound' : 'other');
+    const count = new Map<string, { all: number; base: number }>();
+    for (const r of whys) { const k = kind(r.why!); const c = count.get(k) ?? { all: 0, base: 0 }; c.all++; if (r.combo === 0) c.base++; count.set(k, c); }
+    const baseGames = whys.filter((r) => r.combo === 0).length;
+    L.push('## Why it went the way it did', '', `From the computer's diary of each game (stories/<game>.why.md): the objective fell, or the first link that broke on the way from armies to objective. Read a few of the why reports behind the biggest group before changing a number: a broken link is usually the computer's logic, which no number fixes.`, '');
+    L.push(`| Verdict | Games | Share | Rules as they are |`, `|---|---|---|---|`);
+    for (const [k, c] of [...count].sort((a, b) => b[1].all - a[1].all || (a[0] < b[0] ? -1 : 1))) L.push(`| ${k} | ${c.all} | ${pct(c.all / whys.length)} | ${baseGames ? `${c.base} of ${baseGames}` : '–'} |`);
+    L.push('');
+  }
+
   // Next steps.
   L.push('## Next steps', '');
   for (const s of nextSteps(a, outcomes, records)) L.push(`- ${s}`);

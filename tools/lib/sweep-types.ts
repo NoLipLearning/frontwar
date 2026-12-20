@@ -79,4 +79,6 @@ export interface SweepRecord {
   seconds: number;
   /** Set when the game crashed; outcomes is then empty. */
   error?: string;
+  /** The why report's one-line verdict (the objective fell, or the first broken link from armies to objective). */
+  why?: string;
 }

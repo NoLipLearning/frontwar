@@ -16,6 +16,7 @@ import { isRange, type OutcomeInfo, type SweepCombo, type SweepPlan, type SweepR
 import leagueJson from '../../data/ai/league.json';
 import { sweepReport } from './sweep-report';
 import { computerGame, type World } from './world';
+import { watchWhy } from './why';
 
 const LEAGUE = leagueJson as unknown as LeagueBook;
 
@@ -190,7 +191,7 @@ export function warSave(world: World, plan: SweepPlan, rep: number, fresh = fals
   return savedWorld(world, WARS[plan.test.war], plan.test.war, (plan.seed ?? 1) + (rep % saves), fresh);
 }
 
-export interface PlayedGame { record: SweepRecord; story: unknown; digest: string }
+export interface PlayedGame { record: SweepRecord; story: unknown; digest: string; /** The why report (the computer's diary read back as the chain from armies to objective), Markdown. */ why?: string }
 
 /** Where a game starts when not from the repository's files (the Tuning Lab passes its own saved worlds). */
 export interface SweepSources {
@@ -206,6 +207,7 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
   const outcomes: Record<string, number | null> = {};
   let session: GameSession;
   let telemetry: Telemetry;
+  let watch: ReturnType<typeof watchWhy> | undefined;
   if (plan.test.kind === 'war') {
     const test = plan.test;
     const spec = WARS[test.war as QuickWar];
@@ -216,12 +218,15 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     session = new GameSession(state, RULES, world.land);
     session.aiCountries = sortedIds(session.state.countries);
     telemetry = new Telemetry(session, world.land, { countries: WATCHED });
+    const until = test.until ?? spec.until;
+    watch = watchWhy(world, session, { attacker: spec.attacker, defender: spec.defender, until, war: test.war as QuickWar, seed: game.seed, sets: Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`) });
     const start = session.state.hour;
-    const end = dayFromText(test.until ?? spec.until) * HOURS_PER_DAY;
+    const end = dayFromText(until) * HOURS_PER_DAY;
     let fell: number | null = null, held3: number | null = null, held6: number | null = null;
     while (session.state.hour < end) {
       session.advance(HOURS_PER_DAY);
       telemetry.day();
+      watch.day();
       const s = session.state;
       const cap = s.countries[spec.defender]?.capital ?? 0;
       const holder = cap > 0 ? s.control[cap] : undefined;
@@ -257,7 +262,10 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     if (test.mode === 'free') session.state.options = { computer: 'free' };
     telemetry = new Telemetry(session, world.land, { countries: WATCHED });
     const years = test.years + (test.start === '1939' ? 3 : 0);
-    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => telemetry.day() }, session);
+    // From the 1939 start, the why report follows Germany's war on France (Paris) until the game ends.
+    const w = test.start === '1939' ? watchWhy(world, session, { attacker: 'DEU', defender: 'FRA', objective: 'FRA-009', until: `${1936 + years}-01-01`, start: '1939', seed: game.seed }) : undefined;
+    watch = w;
+    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); } }, session);
     // The history score as the league counts it: yardsticks met out of those the game ran long enough to judge.
     const lastDay = dayFromText(`${1936 + years}-01-01`);
     // A game from the 1939 start cannot be judged on what was due before it began.
@@ -270,10 +278,12 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     outcomes.alarms = league.alarms.length;
   }
   const { outcomes: extra, story } = telemetry.finish();
+  const fellOn = plan.test.kind === 'war' && outcomes.fellDays != null ? dateText(session.state.hour) : undefined;
+  const why = watch?.finish({ fell: fellOn });
   for (const [k, v] of Object.entries(extra)) if (!(k in outcomes)) outcomes[k] = v;
-  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10 };
+  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10, ...(why ? { why: why.headline } : {}) };
   const head = `# Game ${game.run}\n\nSettings: ${Object.keys(game.values).length ? Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ') : 'the rules as they are (baseline)'}. Seed ${game.seed}.\n\nOutcomes: ${Object.entries(outcomes).filter(([k]) => !k.includes('.')).slice(0, 12).map(([k, v]) => `${k} ${v ?? '-'}`).join(', ')}.\n\n`;
-  return { record, story, digest: head + storyDigest(story as Parameters<typeof storyDigest>[0]) };
+  return { record, story, digest: head + (why ? `Why: ${why.headline}. The computer's diary and the chain from armies to objective are in the why report (stories/${runFile(game.run)}.why.md).\n\n` : '') + storyDigest(story as Parameters<typeof storyDigest>[0]), why: why?.body };
 }
 
 /** File-safe name of a run. */
@@ -297,6 +307,7 @@ export function keepGame(dir: string, resultsFile: string, played: PlayedGame): 
   mkdirSync(join(dir, 'stories'), { recursive: true });
   appendFileSync(join(dir, resultsFile), JSON.stringify(played.record) + '\n');
   writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.md`), played.digest);
+  if (played.why) writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.why.md`), played.why);
   if (played.record.rep < STORY_REPEATS) writeFileSync(join(dir, 'stories', `${runFile(played.record.run)}.json.gz`), gzipSync(JSON.stringify(played.story)));
 }
 
@@ -307,9 +318,10 @@ export function writeSweepReport(dir: string, plan: SweepPlan, records: SweepRec
   const errors = records.filter((r) => r.error);
   // Point Claude at the games worth reading: the baseline's first games and every crash.
   const links = records.filter((r) => (r.combo === 0 && r.rep < 2) || r.error).slice(0, 20)
-    .map((r) => ({ label: `${r.error ? 'Crashed game' : 'Baseline game'} ${r.run}`, path: `stories/${runFile(r.run)}.md` }));
+    .flatMap((r) => [{ label: `${r.error ? 'Crashed game' : 'Baseline game'} ${r.run}`, path: `stories/${runFile(r.run)}.md` }, ...(r.why ? [{ label: `Why report of ${r.run}`, path: `stories/${runFile(r.run)}.why.md` }] : [])]);
   const notes = [
     'Every game has a short digest in stories/<combo>-r<repeat>.md (events, alarms, each great power\'s arc, refused orders); the first repeats of each combination also keep the full black box as stories/*.json.gz (monthly vitals, battles, the computer\'s orders, alarms).',
+    ...(records.some((r) => r.why) ? ['Every war game also has a why report, stories/<combo>-r<repeat>.why.md: the computer\'s diary read back as the chain from armies to objective with its first broken link, each side\'s war plan, each army\'s reasons day by day and the defender\'s will to fight month by month.'] : []),
     ...(errors.length ? [`${errors.length} game(s) crashed: ${errors.slice(0, 5).map((r) => `${r.run} (${r.error!.split('\n')[0]!.slice(0, 120)})`).join('; ')}.`] : []),
   ];
   const { summary, html, csv } = sweepReport(plan, outcomeInfo(plan, names), records, { links, notes });
