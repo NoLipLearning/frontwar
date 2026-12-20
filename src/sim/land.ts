@@ -538,8 +538,14 @@ export function hoursToArrive(land: LandData, unit: UnitState, state?: GameState
   let at = unit.province;
   const weather = state ? land.terrainRules.weather : undefined;
   const month = weather && state ? dateFromHour(state.hour).month : 1;
+  // The first `railSteps` steps go by train, at the speed of each province's railways.
+  const rail = state && (unit.railSteps ?? 0) > 0 ? land.rules.redeploy : undefined;
+  let steps = 0;
   for (const next of unit.path) {
-    let cost = stepCost(land, rule, at, next)?.hoursMilli ?? 0;
+    const step = stepCost(land, rule, at, next);
+    const railKm = rail && steps++ < unit.railSteps! ? railKmPerDay(state!, land, rail, next) : 0;
+    if (railKm > 0) { hours += Math.ceil(Math.max(MILLI, Math.floor(((step?.km ?? 0) * 24 * MILLI) / railKm)) / MILLI); at = next; continue; }
+    let cost = step?.hoursMilli ?? 0;
     // With today's weather on the way; a long march may meet another season.
     const ahead = weather && state ? weatherOf(state, land, next, month) : 'clear';
     if (ahead !== 'clear') cost = Math.floor((cost * (MILLI + weather!.effects[ahead].movementCostMilli)) / MILLI);

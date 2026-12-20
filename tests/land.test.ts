@@ -131,6 +131,16 @@ describe('marching', () => {
     expect(railStepsOf(state, land, 'DEU', path)).toBe(0);
   });
 
+  it('tells the time to arrive by train as well as on foot', () => {
+    const state = start();
+    const unit = german(state);
+    unit.path = findPath(state, land, 'DEU', unit.formation, unit.province, farGermanProvince(unit.province))!;
+    const walking = hoursToArrive(land, unit, state);
+    unit.railSteps = railStepsOf(state, land, 'DEU', unit.path);
+    expect(unit.railSteps).toBeGreaterThan(0);
+    expect(hoursToArrive(land, unit, state)).toBeLessThan(walking);
+  });
+
   it('is faster for motorised and armoured formations', () => {
     const state = start();
     const infantry = german(state), armour = german(state, 'armour');

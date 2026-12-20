@@ -6,7 +6,7 @@ import { atWarAtAll, optionsOf } from '../sim';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
-import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
+import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -109,6 +109,8 @@ export function App() {
   const setPlayer = online ? (id: string) => game.net!.pick(id) : setLocalPlayer;
   const [debugOpen, setDebugOpen] = useState(false);
   const [unitId, setUnitId] = useState('');
+  /** Orders to march go by train where the way allows (`unit.move` with `rail`). */
+  const [byTrain, setByTrain] = useState(false);
   const [fleetId, setFleetId] = useState('');
   /** Formations boxed on the map: orders go to all of them. Empty when one or none is picked. */
   const [picked, setPicked] = useState<string[]>([]);
@@ -485,6 +487,11 @@ export function App() {
   };
   /** The marches the last order replaced, so Ctrl+Z can put them back. Interface only; the order itself stays a command. */
   const lastOrder = useRef<{ unit: string; path: number[] }[]>([]);
+  /** A march order, by train when that is chosen and the way allows; on foot otherwise. */
+  const moveOrder = (u: { id: string; owner: string }, path: number[]) => {
+    const rail = byTrain && game.land && game.land.rules.redeploy && railStepsOf(game.state, game.land, u.owner, path) > 0;
+    return game.issue({ type: 'unit.move', country: u.owner, unit: u.id, path, ...(rail ? { rail: true } : {}) });
+  };
   const march = (target: number) => {
     // A right-click on the sea is an order for the selected fleet; on a naval base of its country, to enter port there.
     if (target < 0) return sail(-target);
@@ -502,7 +509,7 @@ export function App() {
       for (const u of group) {
         if (u.province === target) continue;
         const path = findPath(game.state, game.land, u.owner, u.formation, u.province, target);
-        const result = path ? game.issue({ type: 'unit.move', country: u.owner, unit: u.id, path }) : { ok: false as const, reason: t('army.noRoute') };
+        const result = path ? moveOrder(u, path) : { ok: false as const, reason: t('army.noRoute') };
         if (result.ok) sent++;
         else why ||= result.reason;
       }
@@ -514,9 +521,10 @@ export function App() {
     const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
     if (!path) return (sound.play('error'), flash(t('army.noRoute')));
     lastOrder.current = [{ unit: unit.id, path: [...unit.path] }];
-    const result = game.issue({ type: 'unit.move', country: unit.owner, unit: unit.id, path });
+    const result = moveOrder(unit, path);
     sound.play(result.ok ? 'order' : 'error');
-    flash(result.ok ? t('army.ordered', { time: duration(hoursToArrive(game.land, unit, game.state)) }) : result.reason);
+    const onFoot = byTrain && (unit.railSteps ?? 0) === 0;
+    flash(result.ok ? t(onFoot ? 'army.orderedOnFoot' : 'army.ordered', { time: duration(hoursToArrive(game.land, unit, game.state)) }) : result.reason);
   };
   // Naval bases, each in the colour of whoever holds it, with the ships in port.
   const shipsAt = new Map<number, number>();
@@ -1065,6 +1073,8 @@ export function App() {
               placeName={placeName}
               onPick={(id) => { sound.play('select'); setUnitId(id === unitId ? '' : id); setPicked([]); setFleetId(''); }}
               onMarch={march}
+              byTrain={byTrain}
+              onByTrain={() => { sound.play('select'); setByTrain((b) => !b); }}
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
               onLand={(by) => {
                 if (!unit) return;

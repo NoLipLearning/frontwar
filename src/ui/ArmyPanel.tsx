@@ -24,6 +24,9 @@ interface Props {
   placeName: (province: number) => string;
   onPick: (id: string) => void;
   onMarch: (province: number) => void;
+  /** Whether march orders go by train where they can, and the switch for it. */
+  byTrain?: boolean;
+  onByTrain?: () => void;
   onStop: () => void;
   /** Orders a landing on the selected province, from the sea or by parachute. */
   onLand: (by: 'sea' | 'air') => void;
@@ -41,7 +44,7 @@ interface Props {
 }
 
 /** Formations in the selected province, and the details and orders of the selected formation. */
-export function ArmyPanel({ state, land, player, here, foreign = [], unit, selectedProvince, placeName, onPick, onMarch, onStop, onLand, onCancelLanding, onDesign, battle, supply, portName, armyLabel }: Props) {
+export function ArmyPanel({ state, land, player, here, foreign = [], unit, selectedProvince, placeName, onPick, onMarch, byTrain = false, onByTrain, onStop, onLand, onCancelLanding, onDesign, battle, supply, portName, armyLabel }: Props) {
   const rule = unit ? formationRule(state, land, unit.formation) : undefined;
   const experience = land.rules.combat.experience;
   const next = unit?.path[0];
@@ -189,7 +192,13 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                   {t('army.marchHere')}
                 </button>
                 <button disabled={unit.path.length === 0} onClick={onStop}>{t('army.stop')}</button>
+                {land.rules.redeploy && onByTrain && (
+                  <button className={byTrain ? 'active' : ''} aria-pressed={byTrain} onClick={onByTrain} title={t('army.byTrainTip', { perLevel: land.rules.redeploy.kmPerInfrastructure ?? land.rules.redeploy.kmPerDay, max: land.rules.redeploy.kmPerDay })} data-testid="unit-by-train">
+                    {t(byTrain ? 'army.byTrainOn' : 'army.byTrainOff')}
+                  </button>
+                )}
               </div>
+              {(unit.railSteps ?? 0) > 0 && <p className="note" data-testid="unit-on-train">{t('army.onTrain', { steps: unit.railSteps! })}</p>}
               {land.rules.landings && (
                 <div className="build">
                   {landing ? (
