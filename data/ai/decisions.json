@@ -15,7 +15,7 @@
     ]
   },
   "wars": {
-    "note": "Planned wars: each should start inside its window (Historical play). borderDayOne: on the war's first day, the share of the attacker's formations within hops provinces of the enemy's ground; passes at minMilli or more. Only wars the attacker declared count for the border check.",
+    "note": "Planned wars: each should start inside its window (Historical play). borderDayOne: on the war's first day, the share of the attacker's formations within hops provinces of the enemy's ground; passes at minMilli or more. Wars across the sea (border false) have no border check: their test is the crossings check.",
     "hops": 3,
     "minMilli": 600,
     "list": [
@@ -25,9 +25,9 @@
       { "attacker": "SUN", "defender": "FIN", "from": "1939-11-01", "to": "1940-03-01" },
       { "attacker": "ITA", "defender": "FRA", "from": "1940-06-01", "to": "1940-07-01" },
       { "attacker": "DEU", "defender": "SUN", "from": "1941-05-15", "to": "1941-08-01" },
-      { "attacker": "JPN", "defender": "USA", "from": "1941-11-15", "to": "1942-01-15" },
+      { "attacker": "JPN", "defender": "USA", "from": "1941-11-15", "to": "1942-01-15", "border": false },
       { "attacker": "JPN", "defender": "GBR", "from": "1941-11-15", "to": "1942-01-15" },
-      { "attacker": "JPN", "defender": "NLD", "from": "1941-11-15", "to": "1942-02-15" }
+      { "attacker": "JPN", "defender": "NLD", "from": "1941-11-15", "to": "1942-02-15", "border": false }
     ]
   },
   "objectives": {
