@@ -8,9 +8,9 @@
    "fighter": 5
   },
   "war": {
-   "infantry_kit": 67,
-   "artillery": 15,
-   "support_kit": 15,
+   "infantry_kit": 72,
+   "artillery": 20,
+   "support_kit": 5,
    "fighter": 3
   }
  },
@@ -28,5 +28,27 @@
  "attitudes": {
   "JPN": -90
  },
- "treaties": []
+ "treaties": [],
+ "designsNote": "China's divisions were riflemen with few guns: in 1937 most of some 180 divisions had no artillery battalion and no engineers or signals. With the standard design (two artillery battalions, engineers and recon) China, which makes almost no support equipment, kept 20,000 rifles and tens of millions of men idle and stood at 6 to 12 formations from 1938 against Japan's 50 to 80.",
+ "designs": [
+  {
+   "name": "Chinese Infantry Division",
+   "replaces": "infantry",
+   "battalions": {
+    "infantry": 9,
+    "artillery": 1
+   },
+   "support": {}
+  },
+  {
+   "name": "Chinese Infantry Division (anti-tank)",
+   "replaces": "infantry_at",
+   "battalions": {
+    "infantry": 8,
+    "artillery": 1,
+    "anti_tank": 1
+   },
+   "support": {}
+  }
+ ]
 }
