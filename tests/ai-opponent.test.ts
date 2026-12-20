@@ -24,6 +24,8 @@ import {
   runOperations,
   shortOfMen,
   strategyOf,
+  withLeadersHold,
+  heldBack,
   type AirRules,
   type Command,
   type EconomyRules,
@@ -442,5 +444,17 @@ describe('the computer waits as history did', () => {
     expect(executes(planOperations(state, land, 'DEU', undefined, { ...strategy, holdUntil: { POL: '1936-01-02' } }), army.id)).toBe(true);
     state.options = { ...state.options, computer: 'free' };
     expect(executes(planOperations(state, land, 'DEU', undefined, waits), army.id)).toBe(true);
+  });
+});
+
+describe('allies wait with their leader', () => {
+  it('a faction member or subject takes on its leader\'s waiting years under its own', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [] });
+    state.diplomacy.factions['1'] = { id: '1', name: 'Allies', leader: 'GBR', members: ['GBR', 'IND'] };
+    const india = withLeadersHold(state, STRATEGIES, 'IND', strategyOf(STRATEGIES, 'IND'));
+    expect(india.holdUntil?.DEU).toBe(strategyOf(STRATEGIES, 'GBR').holdUntil!.DEU);
+    expect(heldBack(state, india, 'DEU')).toBe(true);
+    // Its own date wins over the leader's.
+    expect(withLeadersHold(state, STRATEGIES, 'IND', { ...strategy, holdUntil: { DEU: '1936-01-01' } }).holdUntil!.DEU).toBe('1936-01-01');
   });
 });
