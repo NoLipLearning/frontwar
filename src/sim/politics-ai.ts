@@ -372,6 +372,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target) || !ownsLand(state, target)) continue;
     if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;
     if (amb.onlyIfAtWarWith && !isAtWar(state, country, amb.onlyIfAtWarWith)) continue;
+    if (amb.notWhileFighting?.some((c) => isAtWar(state, country, c) && stillStanding(state, c))) continue;
     // Only one new war at a time: finish what is under way first, unless it is going well.
     if (war && !amb.whileAtWar && !hasWarGoal(state, country, target)) continue;
     if (hasWarGoal(state, country, target)) {
@@ -402,6 +403,13 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     }
   }
   return out;
+}
+
+/** True while a country holds its own capital (no enemy stands in it). */
+function stillStanding(state: GameState, country: CountryId): boolean {
+  const capital = state.countries[country]?.capital ?? 0;
+  const holder = capital > 0 ? state.control[capital] : undefined;
+  return holder === undefined || holder === country || !isAtWar(state, country, holder);
 }
 
 /** Answers to treaty offers waiting for this country. Run daily, like faction answers. */
