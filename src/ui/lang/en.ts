@@ -1117,7 +1117,7 @@ export const en = {
   'trade.opinion.guarantee': 'they guarantee you',
   'trade.opinion.ideology': 'governments',
   'trade.opinion.rival': 'you are their rival',
-  'trade.opinion.enemyOfFriend': 'at war with their friend',
+  'trade.opinion.enemyOfFriend': 'at war with their ally',
   'production.new': 'Start a new line',
   'production.lack': 'Forces lack {n}',
   'production.enough': 'Forces have all they need',
