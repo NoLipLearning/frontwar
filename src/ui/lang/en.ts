@@ -1042,6 +1042,7 @@ export const en = {
   'resources.balance': 'Balance',
   'resources.stock': 'In store',
   'resources.why': '{factories} Workshops and Arsenals x {each} tonnes a day each = {need} thousand tonnes used. Output comes from the states you hold.',
+  'resources.whyMilitary': '{factories} Arsenals and Shipyards x {each} tonnes a day each = {need} thousand tonnes used. Output comes from the states you hold.',
   'resources.linesWhy': 'Your production lines and shipyards use another {need} thousand tonnes a day.',
   'resources.linesOnlyWhy': 'Only the production lines that need it use this, and yards building warships: {need} thousand tonnes a day now. Aircraft need aluminium and rubber, lorries rubber, tanks chromium, rubber and tungsten, guns tungsten, warships chromium. Output comes from the states you hold.',
   'resources.note': 'Short of coal or steel, all your Arsenals slow down. Short of aluminium, chromium, rubber or tungsten, only the lines that use it slow down, to the share in store (never below a quarter). Buy what you lack below, or take the land that has it.',

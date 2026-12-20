@@ -1,6 +1,6 @@
 import { nextShip, strategyOf } from './strategy';
 import { HOURS_PER_DAY } from './calendar';
-import { afterBombing, materialNeeds, resourceLedger, resourceTotals, tonnesPerUnit, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
+import { afterBombing, materialNeeds, resourcePlants, resourceLedger, resourceTotals, tonnesPerUnit, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
 import { warKey, type LandData } from './land';
 import { addShips, baseHolder, finishRefit, fleetFuel, fleetId, newFleet, shipFit } from './navy';
@@ -92,7 +92,7 @@ export function spareTable(state: GameState, rules: EconomyRules): Record<Countr
   const yards: Record<CountryId, number> = {};
   for (const id in state.states) {
     const s = state.states[id]!;
-    factories[s.owner] = (factories[s.owner] ?? 0) + s.workshops + s.arsenals;
+    factories[s.owner] = (factories[s.owner] ?? 0) + resourcePlants(s, rules.resourceUsers);
     if (s.shipyards) yards[s.owner] = (yards[s.owner] ?? 0) + afterBombing(s.shipyards, s.bombedMilli);
     for (const r of resources) if (s.resources[r]) (output[s.owner] ??= {})[r] = (output[s.owner]![r] ?? 0) + s.resources[r]!;
   }
@@ -198,7 +198,7 @@ export function dailyShortages(state: GameState, rules: EconomyRules, ids: strin
   // every evening still feeds it every morning. Without this a country mining three quarters of
   // its need ran at the floor (a quarter), not at three quarters.
   const all = Object.keys(rules.resources).sort();
-  const totals = resourceTotals(state, all, rules.buildings.refinery?.yieldsYearly);
+  const totals = resourceTotals(state, all, rules.buildings.refinery?.yieldsYearly, rules.resourceUsers);
   const daily = (id: CountryId, r: ResourceId): number => {
     const yearly = totals.output.get(id)?.[all.indexOf(r)] ?? 0;
     if (!yearly) return 0;
@@ -207,7 +207,7 @@ export function dailyShortages(state: GameState, rules: EconomyRules, ids: strin
   const factories = new Map<CountryId, number>();
   for (const id in state.states) {
     const s = state.states[id]!;
-    factories.set(s.owner, (factories.get(s.owner) ?? 0) + s.workshops + s.arsenals);
+    factories.set(s.owner, (factories.get(s.owner) ?? 0) + resourcePlants(s, rules.resourceUsers));
   }
   for (const id of ids) {
     const country = state.countries[id]!;
@@ -434,7 +434,7 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     if (ok === undefined) ways.set(seller, (ok = planWay(state, land, seller, country).link !== 'none'));
     return ok;
   } : undefined;
-  round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly);
+  round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly, rules.resourceUsers);
   for (const line of resourceLedger(state, rules, country, round.totals)) {
     if (deals >= trade.maxDealsPerCountry) break;
     const per = trade.tonnesPerWorkshop[line.resource] ?? 0;

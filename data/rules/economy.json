@@ -190,6 +190,8 @@
       }
     }
   },
+  "resourceUsersNote": "Coal and steel are burnt by the plants a shortage slows: Arsenals and Shipyards ('military'). needPerFactoryDailyTonnes is set from 1939 output per Arsenal and Shipyard in the 1939 start: the United States made about 1,800 tonnes of steel and 16,000 tonnes of coal a day for each, Germany about 560 and 5,800, Britain 670 and 12,700, the Soviet Union 730 and 5,500, Japan 390 and 3,100, Italy 175 and 80 (resources_1936.csv). At 5,000 and 500 the great industrial powers work in full in 1939 and fall short only as they add Arsenals faster than mines and steelworks, Italy and Japan run short at once, as they did. Before, every Workshop also counted at 6,000 and 600, and by 1941 every great power ran at a third to a half of its Arsenals.",
+  "resourceUsers": "military",
   "resources": {
     "aluminium": {
       "needPerFactoryDailyTonnes": 0
@@ -198,7 +200,7 @@
       "needPerFactoryDailyTonnes": 0
     },
     "coal": {
-      "needPerFactoryDailyTonnes": 6000
+      "needPerFactoryDailyTonnes": 5000
     },
     "oil": {
       "needPerFactoryDailyTonnes": 0
@@ -207,7 +209,7 @@
       "needPerFactoryDailyTonnes": 0
     },
     "steel": {
-      "needPerFactoryDailyTonnes": 600
+      "needPerFactoryDailyTonnes": 500
     },
     "tungsten": {
       "needPerFactoryDailyTonnes": 0,

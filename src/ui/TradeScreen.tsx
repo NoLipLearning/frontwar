@@ -92,7 +92,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                   const days = r.balanceDaily < 0 ? Math.floor(r.stock / -r.balanceDaily) : -1;
                   const why = row === 'used'
                     ? (RULES.resources[r.resource]!.needPerFactoryDailyTonnes > 0
-                      ? t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
+                      ? t(RULES.resourceUsers === 'military' ? 'resources.whyMilitary' : 'resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
                       : t('resources.linesOnlyWhy', { need: kt(r.linesDaily) }))
                     : row === 'store' && days >= 0 ? (r.stock === 0 ? t('resources.out') : t('resources.days', { n: days }))
                       : `${resourceName(r.resource)}: ${t(`tradeScreen.${row}Why` as TextKey)}`;
