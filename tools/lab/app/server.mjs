@@ -381,6 +381,8 @@ Hand this whole zip to Claude. It holds ${s.runIds.length} runs, ${p.done} games
 - "Read STUDY.md, then each run's summary.md and CONTEXT.md. Which numbers matter most in each war, and in which direction?"
 - "Which mix comes closest to history in France 1940 and in Russia 1941 at the same time? Is the difference bigger than luck?"
 - "What would you change in the rule files, and what should the next, smaller run test to confirm it?"
+- "Read each summary's 'Why it went the way it did' and 'What the computer did, across all games'. Which habits of the computer's play show up whatever the numbers, and what in its logic would you change?"
+- "In the road to war 1936-39, does the build-up (factories, formations, Alarm) and the pre-war history track history? In the ten-year games, how does 1942-45 go?"
 
 ## In each run folder
 

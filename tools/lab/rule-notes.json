@@ -3,17 +3,17 @@
  "usage": {
   "rules.civilianNeedsMilli": [
    "src/sim/economy.ts:219",
-   "src/sim/politics.ts:648"
+   "src/sim/politics.ts:650"
   ],
   "rules.peaceSlowdown.USA.constructionMilli": [
    "src/sim/economy.ts:226",
-   "src/sim/politics.ts:663",
-   "src/sim/politics.ts:666"
+   "src/sim/politics.ts:665",
+   "src/sim/politics.ts:668"
   ],
   "rules.peaceSlowdown.DEU.constructionMilli": [
    "src/sim/economy.ts:226",
-   "src/sim/politics.ts:663",
-   "src/sim/politics.ts:666"
+   "src/sim/politics.ts:665",
+   "src/sim/politics.ts:668"
   ],
   "rules.workshopOutputDailyMilli": [
    "src/sim/economy.ts:237"
@@ -149,8 +149,8 @@
   ],
   "rules.buildings.refinery.yieldsYearly.oil": [
    "src/sim/ai.ts:652",
-   "src/sim/land.ts:1411",
-   "src/sim/land.ts:1501"
+   "src/sim/land.ts:1419",
+   "src/sim/land.ts:1509"
   ],
   "rules.buildings.refinery.yieldsYearly.rubber": [],
   "rules.buildings.airfield.costMilli": [
@@ -347,7 +347,7 @@
   "rules.trade.tonnesPerWorkshop.oil": [
    "src/sim/trade.ts:454",
    "src/sim/ai.ts:652",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "rules.trade.tonnesPerWorkshop.rubber": [],
   "rules.trade.tonnesPerWorkshop.steel": [],
@@ -424,8 +424,8 @@
   ],
   "rules.trade.yardEfficiency.capMilli": [
    "src/sim/trade.ts:301",
-   "src/sim/land.ts:1319",
-   "src/sim/politics.ts:1238"
+   "src/sim/land.ts:1327",
+   "src/sim/politics.ts:1240"
   ],
   "rules.trade.yardEfficiency.gainMilli": [
    "src/sim/trade.ts:312"
@@ -530,63 +530,63 @@
    "src/sim/research.ts:264"
   ],
   "rules.politics.mandate.baseDailyMilli": [
-   "src/sim/politics.ts:614",
-   "src/sim/politics.ts:615",
-   "src/sim/politics.ts:1238"
+   "src/sim/politics.ts:616",
+   "src/sim/politics.ts:617",
+   "src/sim/politics.ts:1240"
   ],
   "rules.politics.mandate.capMilli": [
    "src/sim/relations.ts:670",
-   "src/sim/politics.ts:1238",
-   "src/sim/politics.ts:1241"
+   "src/sim/politics.ts:1240",
+   "src/sim/politics.ts:1243"
   ],
   "rules.politics.mandate.stabilityPivotMilli": [
-   "src/sim/politics.ts:622"
+   "src/sim/politics.ts:624"
   ],
   "rules.politics.mandate.lowStabilityLossMilli": [
-   "src/sim/politics.ts:625"
+   "src/sim/politics.ts:627"
   ],
   "rules.politics.mandate.highStabilityGainMilli": [
-   "src/sim/politics.ts:626"
+   "src/sim/politics.ts:628"
   ],
   "rules.politics.stability.atWarMilli": [
-   "src/sim/politics.ts:585",
-   "src/sim/politics.ts:602"
-  ],
-  "rules.politics.stability.defendingMilli": [
-   "src/sim/politics.ts:586",
-   "src/sim/politics.ts:605"
-  ],
-  "rules.politics.stability.subjectDefaultMilli": [
-   "src/sim/politics.ts:574"
-  ],
-  "rules.politics.warSupport.fromAlarmMilli": [
-   "src/sim/politics.ts:595"
-  ],
-  "rules.politics.warSupport.atWarMilli": [
-   "src/sim/politics.ts:602",
-   "src/sim/politics.ts:585"
-  ],
-  "rules.politics.warSupport.defendingMilli": [
-   "src/sim/politics.ts:605",
-   "src/sim/politics.ts:586"
-  ],
-  "rules.politics.warSupport.attackingMilli": [
-   "src/sim/politics.ts:606"
-  ],
-  "rules.politics.warSupport.civilWarMilli": [
+   "src/sim/politics.ts:587",
    "src/sim/politics.ts:604"
   ],
+  "rules.politics.stability.defendingMilli": [
+   "src/sim/politics.ts:588",
+   "src/sim/politics.ts:607"
+  ],
+  "rules.politics.stability.subjectDefaultMilli": [
+   "src/sim/politics.ts:576"
+  ],
+  "rules.politics.warSupport.fromAlarmMilli": [
+   "src/sim/politics.ts:597"
+  ],
+  "rules.politics.warSupport.atWarMilli": [
+   "src/sim/politics.ts:604",
+   "src/sim/politics.ts:587"
+  ],
+  "rules.politics.warSupport.defendingMilli": [
+   "src/sim/politics.ts:607",
+   "src/sim/politics.ts:588"
+  ],
+  "rules.politics.warSupport.attackingMilli": [
+   "src/sim/politics.ts:608"
+  ],
+  "rules.politics.warSupport.civilWarMilli": [
+   "src/sim/politics.ts:606"
+  ],
   "rules.politics.effects.stability.pivotMilli": [
-   "src/sim/politics.ts:140"
+   "src/sim/politics.ts:142"
   ],
   "rules.politics.effects.stability.atZero.outputMilli": [
-   "src/sim/politics.ts:654"
+   "src/sim/politics.ts:656"
   ],
   "rules.politics.effects.stability.atFull.outputMilli": [
-   "src/sim/politics.ts:654"
+   "src/sim/politics.ts:656"
   ],
   "rules.politics.effects.warSupport.pivotMilli": [
-   "src/sim/politics.ts:140"
+   "src/sim/politics.ts:142"
   ],
   "rules.politics.effects.warSupport.atZero.orgRecoveryMilli": [],
   "rules.politics.effects.warSupport.atZero.commandMilli": [
@@ -606,71 +606,71 @@
    "src/sim/politics-ai.ts:221"
   ],
   "rules.politics.laws.conscription.#.recruitableMilli": [
-   "src/sim/politics.ts:635",
+   "src/sim/politics.ts:637",
    "src/sim/tick.ts:156",
    "src/sim/population.ts:64"
   ],
   "rules.politics.laws.conscription.#.stabilityMilli": [
-   "src/sim/politics.ts:402",
-   "src/sim/politics.ts:578",
-   "src/sim/politics.ts:582"
+   "src/sim/politics.ts:404",
+   "src/sim/politics.ts:580",
+   "src/sim/politics.ts:584"
   ],
   "rules.politics.laws.conscription.#.outputMilli": [
-   "src/sim/politics.ts:654"
+   "src/sim/politics.ts:656"
   ],
   "rules.politics.laws.conscription.#.needs.warSupportMilli": [
-   "src/sim/politics.ts:914",
-   "src/sim/politics.ts:915",
+   "src/sim/politics.ts:916",
+   "src/sim/politics.ts:917",
    "src/sim/peace.ts:410"
   ],
   "rules.politics.laws.conscription.#.needs.democracyAlarmMilli": [
-   "src/sim/politics.ts:917",
-   "src/sim/politics.ts:918"
+   "src/sim/politics.ts:919",
+   "src/sim/politics.ts:920"
   ],
   "rules.politics.laws.conscription.#.needs.atWar": [
-   "src/sim/politics.ts:913",
-   "src/sim/politics.ts:914",
+   "src/sim/politics.ts:915",
+   "src/sim/politics.ts:916",
    "src/sim/events.ts:190"
   ],
   "rules.politics.laws.economy.#.civilianNeedsMilli": [
-   "src/sim/politics.ts:648",
+   "src/sim/politics.ts:650",
    "src/sim/economy.ts:219"
   ],
   "rules.politics.laws.economy.#.stabilityMilli": [
-   "src/sim/politics.ts:402",
-   "src/sim/politics.ts:578",
-   "src/sim/politics.ts:582"
+   "src/sim/politics.ts:404",
+   "src/sim/politics.ts:580",
+   "src/sim/politics.ts:584"
   ],
   "rules.politics.laws.economy.#.needs.warSupportMilli": [
-   "src/sim/politics.ts:914",
-   "src/sim/politics.ts:915",
+   "src/sim/politics.ts:916",
+   "src/sim/politics.ts:917",
    "src/sim/peace.ts:410"
   ],
   "rules.politics.laws.economy.#.needs.democracyAlarmMilli": [
-   "src/sim/politics.ts:917",
-   "src/sim/politics.ts:918"
+   "src/sim/politics.ts:919",
+   "src/sim/politics.ts:920"
   ],
   "rules.politics.laws.economy.#.needs.atWar": [
-   "src/sim/politics.ts:913",
-   "src/sim/politics.ts:914",
+   "src/sim/politics.ts:915",
+   "src/sim/politics.ts:916",
    "src/sim/events.ts:190"
   ],
   "rules.politics.laws.trade.#.constructionMilli": [
    "src/sim/economy.ts:226",
-   "src/sim/politics.ts:663",
-   "src/sim/politics.ts:666"
+   "src/sim/politics.ts:665",
+   "src/sim/politics.ts:668"
   ],
   "rules.politics.laws.trade.#.exportMilli": [
    "src/sim/traderelations.ts:73"
   ],
   "rules.politics.laws.trade.#.stabilityMilli": [
-   "src/sim/politics.ts:402",
-   "src/sim/politics.ts:578",
-   "src/sim/politics.ts:582"
+   "src/sim/politics.ts:404",
+   "src/sim/politics.ts:580",
+   "src/sim/politics.ts:584"
   ],
   "rules.politics.maxAdvisors": [
    "src/sim/politics-ai.ts:227",
-   "src/sim/politics.ts:961"
+   "src/sim/politics.ts:963"
   ],
   "rules.politics.advisors.#.costMilli": [
    "src/sim/politics-ai.ts:240",
@@ -678,87 +678,87 @@
    "src/sim/ai.ts:2530"
   ],
   "rules.politics.advisors.#.mandateDailyMilli": [
-   "src/sim/politics.ts:618"
+   "src/sim/politics.ts:620"
   ],
   "rules.politics.advisors.#.stabilityMilli": [
-   "src/sim/politics.ts:402",
-   "src/sim/politics.ts:578",
-   "src/sim/politics.ts:582"
+   "src/sim/politics.ts:404",
+   "src/sim/politics.ts:580",
+   "src/sim/politics.ts:584"
   ],
   "rules.politics.advisors.#.warSupportMilli": [
    "src/sim/peace.ts:410",
-   "src/sim/politics.ts:403",
-   "src/sim/politics.ts:599"
+   "src/sim/politics.ts:405",
+   "src/sim/politics.ts:601"
   ],
   "rules.politics.advisors.#.constructionMilli": [
    "src/sim/economy.ts:226",
-   "src/sim/politics.ts:663",
-   "src/sim/politics.ts:666"
+   "src/sim/politics.ts:665",
+   "src/sim/politics.ts:668"
   ],
   "rules.politics.advisors.#.justifyDaysMilli": [
-   "src/sim/politics.ts:685"
+   "src/sim/politics.ts:687"
   ],
   "rules.politics.popularity.promoteMonthlyMilli": [
-   "src/sim/politics.ts:1269"
-  ],
-  "rules.politics.popularity.rulingMonthlyMilli": [
    "src/sim/politics.ts:1271"
   ],
+  "rules.politics.popularity.rulingMonthlyMilli": [
+   "src/sim/politics.ts:1273"
+  ],
   "rules.politics.popularity.electionWinMilli": [
-   "src/sim/politics.ts:1262"
+   "src/sim/politics.ts:1264"
   ],
   "rules.politics.popularity.takeoverMinPopularityMilli": [
-   "src/sim/politics.ts:1276"
+   "src/sim/politics.ts:1278"
   ],
   "rules.politics.popularity.takeoverMaxStabilityMilli": [
-   "src/sim/politics.ts:1277"
+   "src/sim/politics.ts:1279"
   ],
   "rules.politics.alarm.justifyBaseMilli": [
-   "src/sim/politics.ts:677"
+   "src/sim/politics.ts:679"
   ],
   "rules.politics.alarm.justifyPerTenWorkshopsMilli": [
-   "src/sim/politics.ts:677"
+   "src/sim/politics.ts:679"
   ],
   "rules.politics.alarm.justifyMaxMilli": [
-   "src/sim/politics.ts:677"
+   "src/sim/politics.ts:679"
   ],
   "rules.politics.alarm.declareMultiplier": [
-   "src/sim/politics.ts:872"
+   "src/sim/politics.ts:874"
   ],
   "rules.politics.alarm.declareWithoutGoalMilli": [
-   "src/sim/politics.ts:872"
+   "src/sim/politics.ts:874"
   ],
   "rules.politics.alarm.warMonthlyMilli": [
-   "src/sim/politics.ts:1289"
+   "src/sim/politics.ts:1291"
   ],
   "rules.politics.alarm.decayEveryDays": [
-   "src/sim/politics.ts:1290"
+   "src/sim/politics.ts:1292"
   ],
   "rules.politics.alarm.decayMilli": [
-   "src/sim/politics.ts:1291"
+   "src/sim/politics.ts:1293"
   ],
   "rules.politics.justify.costMilli": [
    "src/sim/politics-ai.ts:364",
-   "src/sim/politics-ai.ts:398",
-   "src/sim/politics-ai.ts:400"
+   "src/sim/politics-ai.ts:399",
+   "src/sim/politics-ai.ts:401"
   ],
   "rules.politics.justify.baseDays": [
-   "src/sim/politics.ts:683"
+   "src/sim/politics.ts:685"
   ],
   "rules.politics.justify.daysPerTenWorkshops": [
-   "src/sim/politics.ts:683"
+   "src/sim/politics.ts:685"
   ],
   "rules.politics.justify.maxDays": [
-   "src/sim/politics.ts:683"
+   "src/sim/politics.ts:685"
   ],
   "rules.politics.justify.maxAtOnce": [
-   "src/sim/politics.ts:975",
+   "src/sim/politics.ts:977",
    "src/sim/ai.ts:1153",
    "src/sim/relations-ai.ts:161"
   ],
   "rules.politics.justify.warGoalDays": [
    "src/sim/effects.ts:174",
-   "src/sim/politics.ts:1251"
+   "src/sim/politics.ts:1253"
   ],
   "rules.politics.justify.minAlarmMilli.democratic": [],
   "rules.politics.justify.minAlarmMilli.authoritarian": [],
@@ -767,20 +767,20 @@
   "rules.politics.guarantee.costMilli": [
    "src/sim/politics-ai.ts:328",
    "src/sim/politics-ai.ts:330",
-   "src/sim/politics.ts:993"
+   "src/sim/politics.ts:995"
   ],
   "rules.politics.guarantee.max": [
-   "src/sim/politics.ts:991",
+   "src/sim/politics.ts:993",
    "src/sim/civilwar.ts:206",
    "src/sim/economy.ts:219"
   ],
   "rules.politics.callToArms.offerDays": [
-   "src/sim/politics.ts:830",
-   "src/sim/politics.ts:1142",
-   "src/sim/politics.ts:1147"
+   "src/sim/politics.ts:832",
+   "src/sim/politics.ts:1144",
+   "src/sim/politics.ts:1149"
   ],
   "rules.politics.callToArms.declineCostMilli": [
-   "src/sim/politics.ts:1158"
+   "src/sim/politics.ts:1160"
   ],
   "rules.politics.callToArms.quietLeaveDays": [
    "src/sim/tick.ts:118"
@@ -788,29 +788,29 @@
   "rules.politics.faction.createCostMilli": [
    "src/sim/politics-ai.ts:306",
    "src/sim/politics-ai.ts:308",
-   "src/sim/politics.ts:1005"
+   "src/sim/politics.ts:1007"
   ],
   "rules.politics.faction.maxMembers": [
-   "src/sim/politics.ts:936"
+   "src/sim/politics.ts:938"
   ],
   "rules.politics.faction.offerDays": [
-   "src/sim/politics.ts:830",
-   "src/sim/politics.ts:1142",
-   "src/sim/politics.ts:1147"
+   "src/sim/politics.ts:832",
+   "src/sim/politics.ts:1144",
+   "src/sim/politics.ts:1149"
   ],
   "rules.politics.faction.maxOffers": [
-   "src/sim/politics.ts:829",
-   "src/sim/politics.ts:1013",
-   "src/sim/politics.ts:1020"
+   "src/sim/politics.ts:831",
+   "src/sim/politics.ts:1015",
+   "src/sim/politics.ts:1022"
   ],
   "rules.politics.faction.maxNameLength": [
-   "src/sim/politics.ts:1002",
+   "src/sim/politics.ts:1004",
    "src/sim/formations.ts:250"
   ],
   "rules.politics.faction.rejoinWaitDays": [
-   "src/sim/politics.ts:926",
-   "src/sim/politics.ts:927",
-   "src/sim/politics.ts:1296"
+   "src/sim/politics.ts:928",
+   "src/sim/politics.ts:929",
+   "src/sim/politics.ts:1298"
   ],
   "rules.politics.faction.minAlarmToCreateMilli.democratic": [],
   "rules.politics.faction.minAlarmToCreateMilli.authoritarian": [],
@@ -820,7 +820,7 @@
   "rules.politics.lendLease.ai.minAlarmMilli": [
    "src/sim/freeplay.ts:105",
    "src/sim/politics-ai.ts:254",
-   "src/sim/politics.ts:976"
+   "src/sim/politics.ts:978"
   ],
   "rules.politics.lendLease.ai.keep": [
    "src/sim/experience.ts:142",
@@ -829,8 +829,8 @@
   ],
   "rules.politics.lendLease.ai.shareMilli": [
    "src/sim/ai.ts:2488",
-   "src/sim/land.ts:1519",
-   "src/sim/land.ts:1520"
+   "src/sim/land.ts:1527",
+   "src/sim/land.ts:1528"
   ],
   "rules.politics.lendLease.ai.maxKinds": [
    "src/sim/politics-ai.ts:273",
@@ -862,13 +862,13 @@
   ],
   "rules.politics.treaty.offerDays": [
    "src/sim/treaties.ts:165",
-   "src/sim/politics.ts:830",
-   "src/sim/politics.ts:1142"
+   "src/sim/politics.ts:832",
+   "src/sim/politics.ts:1144"
   ],
   "rules.politics.treaty.maxOffers": [
-   "src/sim/politics.ts:829",
-   "src/sim/politics.ts:1013",
-   "src/sim/politics.ts:1020"
+   "src/sim/politics.ts:831",
+   "src/sim/politics.ts:1015",
+   "src/sim/politics.ts:1022"
   ],
   "rules.politics.treaty.offerCostMilli": [
    "src/sim/treaties.ts:142",
@@ -915,7 +915,7 @@
   "rules.politics.relations.causes.atWar": [
    "src/sim/intel.ts:133",
    "src/sim/events.ts:190",
-   "src/sim/politics.ts:913"
+   "src/sim/politics.ts:915"
   ],
   "rules.politics.relations.causes.threatens": [
    "src/sim/relations.ts:234"
@@ -1000,7 +1000,7 @@
   "rules.politics.relations.demand.alarmMilli": [
    "src/sim/relations.ts:414",
    "src/sim/relations.ts:508",
-   "src/sim/politics.ts:917"
+   "src/sim/politics.ts:919"
   ],
   "rules.politics.relations.demand.maxStates": [
    "src/sim/relations.ts:417"
@@ -1011,13 +1011,13 @@
   "rules.politics.relations.demand.minAlarmMilli.communist": [],
   "rules.politics.relations.peace.offerDays": [
    "src/sim/relations.ts:514",
-   "src/sim/politics.ts:830",
-   "src/sim/politics.ts:1142"
+   "src/sim/politics.ts:832",
+   "src/sim/politics.ts:1144"
   ],
   "rules.politics.relations.peace.maxOffers": [
    "src/sim/relations.ts:430",
-   "src/sim/politics.ts:829",
-   "src/sim/politics.ts:1013"
+   "src/sim/politics.ts:831",
+   "src/sim/politics.ts:1015"
   ],
   "rules.politics.relations.peace.minWarDays": [
    "src/sim/relations.ts:356",
@@ -1144,7 +1144,7 @@
    "src/sim/politics-ai.ts:303"
   ],
   "rules.politics.ai.strengthRatioMilli": [
-   "src/sim/politics-ai.ts:384"
+   "src/sim/politics-ai.ts:385"
   ],
   "rules.politics.ai.callToArms.acceptMilli": [
    "src/sim/politics-ai.ts:149"
@@ -1176,10 +1176,10 @@
   "rules.politics.ai.free.minAlarmMilli": [
    "src/sim/freeplay.ts:105",
    "src/sim/politics-ai.ts:254",
-   "src/sim/politics.ts:976"
+   "src/sim/politics.ts:978"
   ],
   "rules.politics.ai.free.minRatioMilli": [
-   "src/sim/politics-ai.ts:384",
+   "src/sim/politics-ai.ts:385",
    "src/sim/freeplay.ts:124",
    "src/sim/freeplay.ts:136"
   ],
@@ -1380,7 +1380,7 @@
    "src/sim/population.ts:113"
   ],
   "rules.population.recruitableMilli": [
-   "src/sim/politics.ts:635",
+   "src/sim/politics.ts:637",
    "src/sim/population.ts:64",
    "src/sim/tick.ts:156"
   ],
@@ -1403,8 +1403,8 @@
   "rules.population.worth.perKiloTonne.steel": [],
   "rules.population.worth.perKiloTonne.oil": [
    "src/sim/ai.ts:652",
-   "src/sim/land.ts:1411",
-   "src/sim/land.ts:1501"
+   "src/sim/land.ts:1419",
+   "src/sim/land.ts:1509"
   ],
   "rules.population.worth.perKiloTonne.aluminium": [],
   "rules.population.worth.perKiloTonne.chromium": [],
@@ -1418,9 +1418,9 @@
    "src/sim/air.ts:359"
   ],
   "rules.difficulty.levels.easy.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "rules.difficulty.levels.easy.dailyMandateMilli": [],
   "rules.difficulty.levels.hard.productionOutputMilli": [],
@@ -1431,9 +1431,9 @@
    "src/sim/air.ts:359"
   ],
   "rules.difficulty.levels.hard.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "rules.difficulty.levels.very_hard.productionOutputMilli": [],
   "rules.difficulty.levels.very_hard.constructionSpeedMilli": [],
@@ -1443,9 +1443,9 @@
    "src/sim/air.ts:359"
   ],
   "rules.difficulty.levels.very_hard.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "rules.difficulty.levels.very_hard.dailyMandateMilli": [],
   "rules.difficulty.computer.hard.productionOutputMilli": [],
@@ -1456,9 +1456,9 @@
    "src/sim/air.ts:359"
   ],
   "rules.difficulty.computer.hard.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "rules.difficulty.computer.very_hard.productionOutputMilli": [],
   "rules.difficulty.computer.very_hard.constructionSpeedMilli": [],
@@ -1468,9 +1468,9 @@
    "src/sim/air.ts:359"
   ],
   "rules.difficulty.computer.very_hard.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "rules.difficulty.computer.very_hard.dailyMandateMilli": [],
   "rules.anchors.levers.oddsCutMilli": [
@@ -1567,7 +1567,7 @@
   ],
   "rules.strategy.default.offensive.oddsMilli": [
    "src/sim/ai.ts:2485",
-   "src/sim/operations.ts:687"
+   "src/sim/operations.ts:693"
   ],
   "rules.strategy.default.offensive.oddsUnderEnemySkyMilli": [
    "src/sim/ai.ts:2489"
@@ -1826,16 +1826,16 @@
   ],
   "land.rules.redeploy.kmPerDay": [
    "src/sim/air.ts:255",
-   "src/sim/land.ts:219",
-   "src/sim/land.ts:221"
+   "src/sim/land.ts:227",
+   "src/sim/land.ts:229"
   ],
   "land.rules.redeploy.kmPerInfrastructure": [
-   "src/sim/land.ts:219",
-   "src/sim/land.ts:221"
+   "src/sim/land.ts:227",
+   "src/sim/land.ts:229"
   ],
   "land.rules.redeploy.minSteps": [
-   "src/sim/operations.ts:560",
-   "src/sim/operations.ts:561"
+   "src/sim/operations.ts:566",
+   "src/sim/operations.ts:567"
   ],
   "land.rules.battalions.infantry.men": [
    "src/sim/ai.ts:877",
@@ -1844,8 +1844,8 @@
   ],
   "land.rules.battalions.infantry.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.infantry.attack": [
    "src/sim/ai.ts:1346",
@@ -1855,26 +1855,26 @@
   "land.rules.battalions.infantry.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.infantry.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.infantry.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.infantry.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.infantry.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.infantry.trainingDays": [
    "src/sim/formations.ts:183",
@@ -1888,7 +1888,7 @@
   "land.rules.battalions.infantry.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.infantry.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -1898,12 +1898,12 @@
   "land.rules.battalions.infantry.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.infantry.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.mountaineers.men": [
    "src/sim/ai.ts:877",
@@ -1912,8 +1912,8 @@
   ],
   "land.rules.battalions.mountaineers.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.mountaineers.attack": [
    "src/sim/ai.ts:1346",
@@ -1923,26 +1923,26 @@
   "land.rules.battalions.mountaineers.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.mountaineers.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.mountaineers.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.mountaineers.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.mountaineers.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.mountaineers.trainingDays": [
    "src/sim/formations.ts:183",
@@ -1961,7 +1961,7 @@
   "land.rules.battalions.mountaineers.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.mountaineers.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -1971,12 +1971,12 @@
   "land.rules.battalions.mountaineers.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.mountaineers.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.cavalry.men": [
    "src/sim/ai.ts:877",
@@ -1985,8 +1985,8 @@
   ],
   "land.rules.battalions.cavalry.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.cavalry.attack": [
    "src/sim/ai.ts:1346",
@@ -1996,26 +1996,26 @@
   "land.rules.battalions.cavalry.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.cavalry.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.cavalry.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.cavalry.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.cavalry.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.cavalry.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2029,7 +2029,7 @@
   "land.rules.battalions.cavalry.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.cavalry.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2039,12 +2039,12 @@
   "land.rules.battalions.cavalry.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.cavalry.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.motorised.men": [
    "src/sim/ai.ts:877",
@@ -2053,8 +2053,8 @@
   ],
   "land.rules.battalions.motorised.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.motorised.attack": [
    "src/sim/ai.ts:1346",
@@ -2064,26 +2064,26 @@
   "land.rules.battalions.motorised.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.motorised.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.motorised.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.motorised.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.motorised.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.motorised.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2102,7 +2102,7 @@
   "land.rules.battalions.motorised.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.motorised.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2112,17 +2112,17 @@
   "land.rules.battalions.motorised.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.motorised.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.motorised.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.artillery.men": [
    "src/sim/ai.ts:877",
@@ -2131,8 +2131,8 @@
   ],
   "land.rules.battalions.artillery.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.artillery.attack": [
    "src/sim/ai.ts:1346",
@@ -2142,26 +2142,26 @@
   "land.rules.battalions.artillery.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.artillery.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.artillery.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.artillery.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.artillery.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.artillery.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2176,7 +2176,7 @@
   "land.rules.battalions.artillery.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.artillery.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2186,12 +2186,12 @@
   "land.rules.battalions.artillery.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.artillery.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.motorised_artillery.men": [
    "src/sim/ai.ts:877",
@@ -2200,8 +2200,8 @@
   ],
   "land.rules.battalions.motorised_artillery.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.motorised_artillery.attack": [
    "src/sim/ai.ts:1346",
@@ -2211,26 +2211,26 @@
   "land.rules.battalions.motorised_artillery.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.motorised_artillery.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.motorised_artillery.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.motorised_artillery.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.motorised_artillery.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.motorised_artillery.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2250,7 +2250,7 @@
   "land.rules.battalions.motorised_artillery.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.motorised_artillery.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2260,17 +2260,17 @@
   "land.rules.battalions.motorised_artillery.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.motorised_artillery.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.motorised_artillery.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.light_armour.men": [
    "src/sim/ai.ts:877",
@@ -2279,8 +2279,8 @@
   ],
   "land.rules.battalions.light_armour.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.light_armour.attack": [
    "src/sim/ai.ts:1346",
@@ -2290,26 +2290,26 @@
   "land.rules.battalions.light_armour.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.light_armour.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.light_armour.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.light_armour.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.light_armour.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.light_armour.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2328,7 +2328,7 @@
   "land.rules.battalions.light_armour.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.light_armour.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2338,17 +2338,17 @@
   "land.rules.battalions.light_armour.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.light_armour.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.light_armour.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.anti_tank.men": [
    "src/sim/ai.ts:877",
@@ -2357,8 +2357,8 @@
   ],
   "land.rules.battalions.anti_tank.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.anti_tank.attack": [
    "src/sim/ai.ts:1346",
@@ -2368,26 +2368,26 @@
   "land.rules.battalions.anti_tank.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.anti_tank.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.anti_tank.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.anti_tank.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.anti_tank.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.anti_tank.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2402,7 +2402,7 @@
   "land.rules.battalions.anti_tank.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.anti_tank.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2412,12 +2412,12 @@
   "land.rules.battalions.anti_tank.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.anti_tank.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.paratroopers.men": [
    "src/sim/ai.ts:877",
@@ -2426,8 +2426,8 @@
   ],
   "land.rules.battalions.paratroopers.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.paratroopers.attack": [
    "src/sim/ai.ts:1346",
@@ -2437,26 +2437,26 @@
   "land.rules.battalions.paratroopers.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.paratroopers.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.paratroopers.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.paratroopers.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.paratroopers.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.paratroopers.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2470,7 +2470,7 @@
   "land.rules.battalions.paratroopers.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.paratroopers.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2480,12 +2480,12 @@
   "land.rules.battalions.paratroopers.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.paratroopers.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.medium_armour.men": [
    "src/sim/ai.ts:877",
@@ -2494,8 +2494,8 @@
   ],
   "land.rules.battalions.medium_armour.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.medium_armour.attack": [
    "src/sim/ai.ts:1346",
@@ -2505,26 +2505,26 @@
   "land.rules.battalions.medium_armour.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.medium_armour.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.medium_armour.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.medium_armour.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.medium_armour.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.medium_armour.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2543,7 +2543,7 @@
   "land.rules.battalions.medium_armour.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.medium_armour.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2553,17 +2553,17 @@
   "land.rules.battalions.medium_armour.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.medium_armour.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.medium_armour.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.heavy_armour.men": [
    "src/sim/ai.ts:877",
@@ -2572,8 +2572,8 @@
   ],
   "land.rules.battalions.heavy_armour.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.heavy_armour.attack": [
    "src/sim/ai.ts:1346",
@@ -2583,26 +2583,26 @@
   "land.rules.battalions.heavy_armour.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.heavy_armour.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.heavy_armour.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.heavy_armour.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.heavy_armour.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.heavy_armour.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2621,7 +2621,7 @@
   "land.rules.battalions.heavy_armour.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.heavy_armour.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2631,17 +2631,17 @@
   "land.rules.battalions.heavy_armour.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.heavy_armour.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.heavy_armour.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.tank_destroyer.men": [
    "src/sim/ai.ts:877",
@@ -2650,8 +2650,8 @@
   ],
   "land.rules.battalions.tank_destroyer.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.tank_destroyer.attack": [
    "src/sim/ai.ts:1346",
@@ -2661,26 +2661,26 @@
   "land.rules.battalions.tank_destroyer.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.tank_destroyer.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.tank_destroyer.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.tank_destroyer.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.tank_destroyer.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.tank_destroyer.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2700,7 +2700,7 @@
   "land.rules.battalions.tank_destroyer.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.tank_destroyer.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2710,17 +2710,17 @@
   "land.rules.battalions.tank_destroyer.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.tank_destroyer.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.tank_destroyer.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.self_propelled_artillery.men": [
    "src/sim/ai.ts:877",
@@ -2729,8 +2729,8 @@
   ],
   "land.rules.battalions.self_propelled_artillery.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.self_propelled_artillery.attack": [
    "src/sim/ai.ts:1346",
@@ -2740,26 +2740,26 @@
   "land.rules.battalions.self_propelled_artillery.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.self_propelled_artillery.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.self_propelled_artillery.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.self_propelled_artillery.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.self_propelled_artillery.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.self_propelled_artillery.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2779,7 +2779,7 @@
   "land.rules.battalions.self_propelled_artillery.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.self_propelled_artillery.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2789,17 +2789,17 @@
   "land.rules.battalions.self_propelled_artillery.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.self_propelled_artillery.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.self_propelled_artillery.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.marines.men": [
    "src/sim/ai.ts:877",
@@ -2808,8 +2808,8 @@
   ],
   "land.rules.battalions.marines.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.marines.attack": [
    "src/sim/ai.ts:1346",
@@ -2819,26 +2819,26 @@
   "land.rules.battalions.marines.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.marines.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.marines.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.marines.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.marines.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.marines.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2857,7 +2857,7 @@
   "land.rules.battalions.marines.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.marines.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2867,12 +2867,12 @@
   "land.rules.battalions.marines.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.marines.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.anti_air_guns.men": [
    "src/sim/ai.ts:877",
@@ -2881,8 +2881,8 @@
   ],
   "land.rules.battalions.anti_air_guns.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.anti_air_guns.attack": [
    "src/sim/ai.ts:1346",
@@ -2892,26 +2892,26 @@
   "land.rules.battalions.anti_air_guns.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.anti_air_guns.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.anti_air_guns.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.anti_air_guns.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.anti_air_guns.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.anti_air_guns.trainingDays": [
    "src/sim/formations.ts:183",
@@ -2926,7 +2926,7 @@
   "land.rules.battalions.anti_air_guns.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.anti_air_guns.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -2936,15 +2936,15 @@
   "land.rules.battalions.anti_air_guns.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.anti_air_guns.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.anti_air_guns.effects.antiAir": [
-   "src/sim/land.ts:1315",
+   "src/sim/land.ts:1323",
    "src/sim/air.ts:520",
    "src/sim/air.ts:588"
   ],
@@ -2955,8 +2955,8 @@
   ],
   "land.rules.battalions.armoured_cars.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.armoured_cars.attack": [
    "src/sim/ai.ts:1346",
@@ -2966,26 +2966,26 @@
   "land.rules.battalions.armoured_cars.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.armoured_cars.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.armoured_cars.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.armoured_cars.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.armoured_cars.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.armoured_cars.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3009,7 +3009,7 @@
   "land.rules.battalions.armoured_cars.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.armoured_cars.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -3019,17 +3019,17 @@
   "land.rules.battalions.armoured_cars.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.armoured_cars.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.armoured_cars.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.rocket_artillery.men": [
    "src/sim/ai.ts:877",
@@ -3038,8 +3038,8 @@
   ],
   "land.rules.battalions.rocket_artillery.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.rocket_artillery.attack": [
    "src/sim/ai.ts:1346",
@@ -3049,26 +3049,26 @@
   "land.rules.battalions.rocket_artillery.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.rocket_artillery.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.rocket_artillery.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.rocket_artillery.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.rocket_artillery.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.rocket_artillery.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3088,7 +3088,7 @@
   "land.rules.battalions.rocket_artillery.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.rocket_artillery.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -3098,12 +3098,12 @@
   "land.rules.battalions.rocket_artillery.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.rocket_artillery.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.sp_anti_air.men": [
    "src/sim/ai.ts:877",
@@ -3112,8 +3112,8 @@
   ],
   "land.rules.battalions.sp_anti_air.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.battalions.sp_anti_air.attack": [
    "src/sim/ai.ts:1346",
@@ -3123,26 +3123,26 @@
   "land.rules.battalions.sp_anti_air.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.battalions.sp_anti_air.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.battalions.sp_anti_air.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.battalions.sp_anti_air.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.battalions.sp_anti_air.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.battalions.sp_anti_air.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3162,7 +3162,7 @@
   "land.rules.battalions.sp_anti_air.hardnessMilli": [
    "src/sim/formations.ts:176",
    "src/sim/formations.ts:193",
-   "src/sim/land.ts:1313"
+   "src/sim/land.ts:1321"
   ],
   "land.rules.battalions.sp_anti_air.piercingMilli": [
    "src/sim/formations.ts:194",
@@ -3172,20 +3172,20 @@
   "land.rules.battalions.sp_anti_air.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.battalions.sp_anti_air.breakthrough": [
    "src/sim/formations.ts:173",
    "src/sim/formations.ts:198",
-   "src/sim/land.ts:1314"
+   "src/sim/land.ts:1322"
   ],
   "land.rules.battalions.sp_anti_air.reliabilityMilli": [
    "src/sim/formations.ts:178",
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166"
+   "src/sim/land.ts:174"
   ],
   "land.rules.battalions.sp_anti_air.effects.antiAir": [
-   "src/sim/land.ts:1315",
+   "src/sim/land.ts:1323",
    "src/sim/air.ts:520",
    "src/sim/air.ts:588"
   ],
@@ -3196,8 +3196,8 @@
   ],
   "land.rules.support.engineers.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.engineers.attack": [
    "src/sim/ai.ts:1346",
@@ -3207,26 +3207,26 @@
   "land.rules.support.engineers.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.engineers.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.engineers.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.engineers.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.engineers.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.engineers.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3249,8 +3249,8 @@
   ],
   "land.rules.support.recon.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.recon.attack": [
    "src/sim/ai.ts:1346",
@@ -3260,26 +3260,26 @@
   "land.rules.support.recon.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.recon.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.recon.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.recon.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.recon.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.recon.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3302,8 +3302,8 @@
   ],
   "land.rules.support.support_artillery.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.support_artillery.attack": [
    "src/sim/ai.ts:1346",
@@ -3313,26 +3313,26 @@
   "land.rules.support.support_artillery.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.support_artillery.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.support_artillery.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.support_artillery.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.support_artillery.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.support_artillery.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3351,8 +3351,8 @@
   ],
   "land.rules.support.logistics.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.logistics.attack": [
    "src/sim/ai.ts:1346",
@@ -3362,26 +3362,26 @@
   "land.rules.support.logistics.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.logistics.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.logistics.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.logistics.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.logistics.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.logistics.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3400,7 +3400,7 @@
   "land.rules.support.logistics.fuelDailyTonnes": [
    "src/sim/formations.ts:172",
    "src/sim/formations.ts:196",
-   "src/sim/land.ts:1411"
+   "src/sim/land.ts:1419"
   ],
   "land.rules.support.anti_air.men": [
    "src/sim/ai.ts:877",
@@ -3409,8 +3409,8 @@
   ],
   "land.rules.support.anti_air.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.anti_air.attack": [
    "src/sim/ai.ts:1346",
@@ -3420,26 +3420,26 @@
   "land.rules.support.anti_air.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.anti_air.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.anti_air.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.anti_air.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.anti_air.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.anti_air.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3452,7 +3452,7 @@
    "src/sim/ai.ts:601"
   ],
   "land.rules.support.anti_air.effects.antiAir": [
-   "src/sim/land.ts:1315",
+   "src/sim/land.ts:1323",
    "src/sim/air.ts:520",
    "src/sim/air.ts:588"
   ],
@@ -3463,8 +3463,8 @@
   ],
   "land.rules.support.signals.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.signals.attack": [
    "src/sim/ai.ts:1346",
@@ -3474,26 +3474,26 @@
   "land.rules.support.signals.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.signals.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.signals.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.signals.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.signals.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.signals.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3510,12 +3510,12 @@
    "src/sim/ai.ts:601"
   ],
   "land.rules.support.signals.effects.orgRecovery": [
-   "src/sim/land.ts:1877"
+   "src/sim/land.ts:1911"
   ],
   "land.rules.support.signals.effects.digIn": [
    "src/sim/invariants.ts:200",
-   "src/sim/land.ts:1866",
-   "src/sim/land.ts:1871"
+   "src/sim/land.ts:1900",
+   "src/sim/land.ts:1905"
   ],
   "land.rules.support.maintenance.men": [
    "src/sim/ai.ts:877",
@@ -3524,8 +3524,8 @@
   ],
   "land.rules.support.maintenance.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.maintenance.attack": [
    "src/sim/ai.ts:1346",
@@ -3535,26 +3535,26 @@
   "land.rules.support.maintenance.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.maintenance.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.maintenance.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.maintenance.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.maintenance.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.maintenance.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3576,16 +3576,16 @@
    "src/sim/ai.ts:601"
   ],
   "land.rules.support.maintenance.effects.capture": [
-   "src/sim/land.ts:1649",
-   "src/sim/land.ts:1640"
+   "src/sim/land.ts:1657",
+   "src/sim/land.ts:1648"
   ],
   "land.rules.support.maintenance.effects.attritionCut": [
-   "src/sim/land.ts:1885"
+   "src/sim/land.ts:1919"
   ],
   "land.rules.support.maintenance.effects.reliability": [
    "src/sim/formations.ts:199",
-   "src/sim/land.ts:166",
-   "src/sim/land.ts:171"
+   "src/sim/land.ts:174",
+   "src/sim/land.ts:179"
   ],
   "land.rules.support.field_hospital.men": [
    "src/sim/ai.ts:877",
@@ -3594,8 +3594,8 @@
   ],
   "land.rules.support.field_hospital.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.field_hospital.attack": [
    "src/sim/ai.ts:1346",
@@ -3605,26 +3605,26 @@
   "land.rules.support.field_hospital.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.field_hospital.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.field_hospital.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.field_hospital.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.field_hospital.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.field_hospital.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3641,7 +3641,7 @@
    "src/sim/ai.ts:601"
   ],
   "land.rules.support.field_hospital.effects.casualtyCut": [
-   "src/sim/land.ts:1623"
+   "src/sim/land.ts:1631"
   ],
   "land.rules.support.support_anti_tank.men": [
    "src/sim/ai.ts:877",
@@ -3650,8 +3650,8 @@
   ],
   "land.rules.support.support_anti_tank.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.support_anti_tank.attack": [
    "src/sim/ai.ts:1346",
@@ -3661,26 +3661,26 @@
   "land.rules.support.support_anti_tank.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.support_anti_tank.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.support_anti_tank.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.support_anti_tank.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.support_anti_tank.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.support_anti_tank.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3704,8 +3704,8 @@
   ],
   "land.rules.support.military_police.width": [
    "src/sim/formations.ts:160",
-   "src/sim/land.ts:1309",
-   "src/sim/operations.ts:886"
+   "src/sim/land.ts:1317",
+   "src/sim/operations.ts:893"
   ],
   "land.rules.support.military_police.attack": [
    "src/sim/ai.ts:1346",
@@ -3715,26 +3715,26 @@
   "land.rules.support.military_police.hardAttack": [
    "src/sim/formations.ts:162",
    "src/sim/formations.ts:197",
-   "src/sim/land.ts:1339"
+   "src/sim/land.ts:1347"
   ],
   "land.rules.support.military_police.defence": [
    "src/sim/formations.ts:168",
-   "src/sim/operations.ts:883"
+   "src/sim/operations.ts:889"
   ],
   "land.rules.support.military_police.organisation": [
    "src/sim/formations.ts:170",
    "src/sim/formations.ts:200",
-   "src/sim/land.ts:1609"
+   "src/sim/land.ts:1617"
   ],
   "land.rules.support.military_police.speedKmPerDay": [
    "src/sim/formations.ts:182",
    "src/sim/formations.ts:201",
-   "src/sim/land.ts:439"
+   "src/sim/land.ts:447"
   ],
   "land.rules.support.military_police.supplyMilli": [
    "src/sim/formations.ts:169",
    "src/sim/formations.ts:203",
-   "src/sim/land.ts:619"
+   "src/sim/land.ts:627"
   ],
   "land.rules.support.military_police.trainingDays": [
    "src/sim/formations.ts:183",
@@ -3868,10 +3868,10 @@
   ],
   "land.rules.designs.maxNameLength": [
    "src/sim/formations.ts:250",
-   "src/sim/politics.ts:1002"
+   "src/sim/politics.ts:1004"
   ],
   "land.rules.designs.referenceOrganisation": [
-   "src/sim/land.ts:1611"
+   "src/sim/land.ts:1619"
   ],
   "land.rules.designs.relinkOrganisationMilli": [
    "src/sim/formations.ts:321"
@@ -3935,69 +3935,84 @@
    "src/sim/formations.ts:386"
   ],
   "land.rules.combat.experience.gainHourlyMilli": [
-   "src/sim/land.ts:1631"
+   "src/sim/land.ts:1639"
   ],
   "land.rules.combat.experience.maxBonusMilli": [
-   "src/sim/operations.ts:301",
-   "src/sim/land.ts:199"
+   "src/sim/operations.ts:307",
+   "src/sim/land.ts:207"
   ],
   "land.rules.combat.baseOrgLossMilli": [
-   "src/sim/land.ts:1559"
+   "src/sim/land.ts:1567"
   ],
   "land.rules.combat.maxOrgLossMilli": [
-   "src/sim/land.ts:1559"
+   "src/sim/land.ts:1567"
   ],
   "land.rules.combat.strengthLossShareMilli": [
-   "src/sim/land.ts:1624"
+   "src/sim/land.ts:1632"
   ],
   "land.rules.combat.orgRecoveryDailyMilli": [
-   "src/sim/land.ts:1877"
+   "src/sim/land.ts:1911"
   ],
   "land.rules.combat.minModifierMilli": [
-   "src/sim/land.ts:1295",
-   "src/sim/operations.ts:885"
+   "src/sim/land.ts:1303",
+   "src/sim/operations.ts:891"
   ],
   "land.rules.combat.armourCutMilli": [
-   "src/sim/land.ts:1556"
+   "src/sim/land.ts:1564"
   ],
   "land.rules.combat.luckMilli": [
-   "src/sim/land.ts:1693",
+   "src/sim/land.ts:1701",
    "src/sim/agenda.ts:623",
    "src/sim/ai.ts:2493"
   ],
+  "land.rules.combat.retreat.lossMilli": [
+   "src/sim/land.ts:1781"
+  ],
+  "land.rules.combat.retreat.caughtLossMilli": [
+   "src/sim/land.ts:1781"
+  ],
+  "land.rules.combat.retreat.fastKmPerDay": [
+   "src/sim/land.ts:1779"
+  ],
+  "land.rules.combat.retreat.fastShareMinMilli": [
+   "src/sim/land.ts:1781"
+  ],
+  "land.rules.combat.retreat.surrenderBelowMilli": [
+   "src/sim/land.ts:1801"
+  ],
   "land.rules.combat.fortune.hours": [
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.combat.fortune.milli": [
-   "src/sim/land.ts:1698",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1497"
+   "src/sim/land.ts:1706",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1505"
   ],
   "land.rules.combat.fortDefencePerLevelMilli": [
-   "src/sim/land.ts:1467"
+   "src/sim/land.ts:1475"
   ],
   "land.rules.combat.antiAirPerLevelMilli": [
-   "src/sim/land.ts:1504"
+   "src/sim/land.ts:1512"
   ],
   "land.rules.combat.digIn.dailyMilli": [
-   "src/sim/land.ts:1871",
+   "src/sim/land.ts:1905",
    "src/sim/economy.ts:287",
    "src/sim/navy.ts:624"
   ],
   "land.rules.combat.digIn.maxMilli": [
    "src/sim/invariants.ts:200",
-   "src/sim/land.ts:1871",
+   "src/sim/land.ts:1905",
    "src/sim/air.ts:802"
   ],
   "land.rules.combat.stacking.freeFormations": [
    "src/sim/ai.ts:426",
-   "src/sim/operations.ts:644",
-   "src/sim/land.ts:1282"
+   "src/sim/operations.ts:650",
+   "src/sim/land.ts:1290"
   ],
   "land.rules.combat.stacking.perFormationMilli": [
-   "src/sim/land.ts:1282",
+   "src/sim/land.ts:1290",
    "src/sim/peace.ts:671"
   ],
   "land.rules.combat.stacking.maxMilli": [
@@ -4006,78 +4021,78 @@
    "src/sim/effects.ts:237"
   ],
   "land.rules.combat.flanking.perProvinceMilli": [
-   "src/sim/operations.ts:878",
-   "src/sim/land.ts:1436",
-   "src/sim/operations.ts:651"
+   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1444",
+   "src/sim/operations.ts:657"
   ],
   "land.rules.combat.flanking.maxExtraProvinces": [
-   "src/sim/land.ts:1435",
-   "src/sim/operations.ts:650",
-   "src/sim/operations.ts:877"
+   "src/sim/land.ts:1443",
+   "src/sim/operations.ts:656",
+   "src/sim/operations.ts:883"
   ],
   "land.rules.combat.maxBonusMilli": [
-   "src/sim/land.ts:199",
-   "src/sim/operations.ts:301"
+   "src/sim/land.ts:207",
+   "src/sim/operations.ts:307"
   ],
   "land.rules.combat.lowAirShareBelowMilli": [
-   "src/sim/land.ts:1517"
+   "src/sim/land.ts:1525"
   ],
   "land.rules.combat.lowAirPowerLossMilli": [
-   "src/sim/land.ts:1517"
+   "src/sim/land.ts:1525"
   ],
   "land.rules.combat.capture.shareMilli": [
-   "src/sim/land.ts:1640",
+   "src/sim/land.ts:1648",
    "src/sim/ai.ts:2488",
    "src/sim/civilwar.ts:246"
   ],
   "land.rules.combat.breakthrough.referencePerWidthMilli": [
-   "src/sim/land.ts:1576"
+   "src/sim/land.ts:1584"
   ],
   "land.rules.combat.breakthrough.perPointMilli": [
-   "src/sim/land.ts:1576",
-   "src/sim/land.ts:1550"
+   "src/sim/land.ts:1584",
+   "src/sim/land.ts:1558"
   ],
   "land.rules.combat.breakthrough.maxCutMilli": [
-   "src/sim/land.ts:1576"
+   "src/sim/land.ts:1584"
   ],
   "land.rules.combat.night.startHour": [
-   "src/sim/land.ts:189",
+   "src/sim/land.ts:197",
    "src/sim/options.ts:36",
    "src/sim/wartime.ts:162"
   ],
   "land.rules.combat.night.endHour": [
-   "src/sim/land.ts:189",
+   "src/sim/land.ts:197",
    "src/sim/battlelog.ts:36",
    "src/sim/battlelog.ts:56"
   ],
   "land.rules.combat.night.attackMilli": [
-   "src/sim/land.ts:1443",
+   "src/sim/land.ts:1451",
    "src/sim/ai.ts:2529",
    "src/sim/air.ts:287"
   ],
   "land.rules.combat.night.airMilli": [
-   "src/sim/land.ts:1495",
-   "src/sim/land.ts:1496",
-   "src/sim/land.ts:1497"
+   "src/sim/land.ts:1503",
+   "src/sim/land.ts:1504",
+   "src/sim/land.ts:1505"
   ],
   "land.rules.combat.shoreBombardment.byClass.battleship": [
    "src/sim/ai.ts:1632"
   ],
   "land.rules.combat.shoreBombardment.byClass.heavy_cruiser": [
-   "src/sim/land.ts:1541"
+   "src/sim/land.ts:1549"
   ],
   "land.rules.combat.shoreBombardment.byClass.light_cruiser": [
-   "src/sim/land.ts:1541"
+   "src/sim/land.ts:1549"
   ],
   "land.rules.combat.shoreBombardment.byClass.destroyer": [
    "src/sim/ai.ts:1632"
   ],
   "land.rules.combat.shoreBombardment.otherPerAttackMilli": [
-   "src/sim/land.ts:1541"
+   "src/sim/land.ts:1549"
   ],
   "land.rules.combat.shoreBombardment.perPointMilli": [
-   "src/sim/land.ts:1550",
-   "src/sim/land.ts:1576"
+   "src/sim/land.ts:1558",
+   "src/sim/land.ts:1584"
   ],
   "land.rules.combat.shoreBombardment.maxMilli": [
    "src/sim/invariants.ts:200",
@@ -4085,88 +4100,88 @@
    "src/sim/effects.ts:237"
   ],
   "land.rules.combat.reliability.referenceMilli": [
-   "src/sim/land.ts:166",
-   "src/sim/land.ts:173"
+   "src/sim/land.ts:174",
+   "src/sim/land.ts:181"
   ],
   "land.rules.combat.reliability.attritionScaleMilli": [
-   "src/sim/land.ts:173"
+   "src/sim/land.ts:181"
   ],
   "land.rules.combat.reliability.breakdownPerMilli": [
-   "src/sim/land.ts:1903"
+   "src/sim/land.ts:1937"
   ],
   "land.rules.supply.baseCapacity": [
-   "src/sim/land.ts:651"
+   "src/sim/land.ts:659"
   ],
   "land.rules.supply.capacityPerInfrastructure": [
-   "src/sim/land.ts:650"
+   "src/sim/land.ts:658"
   ],
   "land.rules.supply.portCapacity": [
-   "src/sim/land.ts:626"
+   "src/sim/land.ts:634"
   ],
   "land.rules.supply.foreignGroundMilli": [
-   "src/sim/land.ts:652"
+   "src/sim/land.ts:660"
   ],
   "land.rules.supply.lowSupplyMilli": [
-   "src/sim/land.ts:1888"
+   "src/sim/land.ts:1922"
   ],
   "land.rules.supply.attritionDailyMilli": [
-   "src/sim/land.ts:1889"
+   "src/sim/land.ts:1923"
   ],
   "land.rules.supply.attritionFloorMilli": [
-   "src/sim/land.ts:1883"
+   "src/sim/land.ts:1917"
   ],
   "land.rules.supply.minCombatMilli": [
-   "src/sim/land.ts:1173"
+   "src/sim/land.ts:1181"
   ],
   "land.rules.supply.minDefenceMilli": [
-   "src/sim/land.ts:1173"
+   "src/sim/land.ts:1181"
   ],
   "land.rules.supply.reinforceDailyMilli": [
    "src/sim/air.ts:771",
-   "src/sim/land.ts:1940"
+   "src/sim/land.ts:1974"
   ],
   "land.rules.supply.cutOffMilli": [
-   "src/sim/land.ts:1068",
-   "src/sim/land.ts:893"
+   "src/sim/land.ts:1076",
+   "src/sim/land.ts:901"
   ],
   "land.rules.supply.noPortMilli": [
-   "src/sim/land.ts:1067",
-   "src/sim/land.ts:916"
+   "src/sim/land.ts:1075",
+   "src/sim/land.ts:924"
   ],
   "land.rules.supply.convoysPerFormation": [
-   "src/sim/land.ts:917"
+   "src/sim/land.ts:925"
   ],
   "land.rules.supply.convoysPer1000Km": [
-   "src/sim/land.ts:626",
-   "src/sim/land.ts:647",
-   "src/sim/land.ts:875"
+   "src/sim/land.ts:634",
+   "src/sim/land.ts:655",
+   "src/sim/land.ts:883"
   ],
   "land.rules.supply.outOfFuelMilli": [
-   "src/sim/land.ts:1299",
+   "src/sim/land.ts:1307",
    "src/sim/navy.ts:228",
    "src/sim/navy.ts:250"
   ],
   "land.rules.supply.wingFuelDailyTonnes": [
-   "src/sim/land.ts:1501",
+   "src/sim/land.ts:1509",
    "src/sim/trade.ts:390"
   ],
   "land.rules.supply.weatherAttrition.snowDailyMilli": [
-   "src/sim/land.ts:1899"
+   "src/sim/land.ts:1933"
   ],
   "land.rules.supply.weatherAttrition.mudVehicleDailyMilli": [
-   "src/sim/land.ts:1900"
+   "src/sim/land.ts:1934"
   ],
   "land.rules.supply.weatherAttrition.unitTypeCutMilli.mountain_infantry": [
-   "src/sim/land.ts:1899"
+   "src/sim/land.ts:1933"
   ],
   "land.rules.convoys.raidPerSubmarineMilli": [
-   "src/sim/land.ts:1111"
+   "src/sim/land.ts:1119"
   ],
   "land.rules.convoys.raidPerShipMilli": [
-   "src/sim/land.ts:1111"
+   "src/sim/land.ts:1119"
   ],
   "land.rules.convoys.escortPerScreenMilli": [
-   "src/sim/land.ts:1116"
+   "src/sim/land.ts:1124"
   ],
   "land.rules.operations.maxArmiesPerCountry": [
    "src/sim/ai.ts:1864",
@@ -4181,7 +4196,7 @@
   "land.rules.operations.maxSectorStates": [
    "src/sim/ai.ts:2228",
    "src/sim/commands.ts:527",
-   "src/sim/operations.ts:614"
+   "src/sim/operations.ts:620"
   ],
   "land.rules.operations.maxLineProvinces": [
    "src/sim/invariants.ts:167",
@@ -4192,175 +4207,178 @@
    "src/sim/tick.ts:47"
   ],
   "land.rules.operations.planningDailyMilli": [
-   "src/sim/operations.ts:309"
+   "src/sim/operations.ts:315"
   ],
   "land.rules.operations.planningMaxMilli": [
-   "src/sim/operations.ts:305"
+   "src/sim/operations.ts:311"
   ],
   "land.rules.operations.planningDailyPerSkillMilli": [
-   "src/sim/operations.ts:309"
+   "src/sim/operations.ts:315"
   ],
   "land.rules.operations.planningMaxPerSkillMilli": [
-   "src/sim/operations.ts:305"
+   "src/sim/operations.ts:311"
   ],
   "land.rules.operations.planningDecayDailyMilli": [
-   "src/sim/operations.ts:926"
+   "src/sim/operations.ts:933"
   ],
   "land.rules.operations.planningDefenceShareMilli": [
-   "src/sim/operations.ts:246"
+   "src/sim/operations.ts:252"
   ],
   "land.rules.operations.skillAttackMilli": [
    "src/sim/missions.ts:172",
-   "src/sim/operations.ts:245"
+   "src/sim/operations.ts:251"
   ],
   "land.rules.operations.skillDefenceMilli": [
    "src/sim/missions.ts:173",
-   "src/sim/operations.ts:245"
+   "src/sim/operations.ts:251"
   ],
   "land.rules.operations.oddsMilli.careful": [],
   "land.rules.operations.oddsMilli.balanced": [],
   "land.rules.operations.oddsMilli.bold": [],
   "land.rules.operations.readyOrganisationMilli": [
-   "src/sim/operations.ts:658"
+   "src/sim/operations.ts:664"
   ],
   "land.rules.operations.spearheadProvinces": [
-   "src/sim/operations.ts:464"
+   "src/sim/operations.ts:470"
   ],
   "land.rules.operations.spearheadWeight": [
-   "src/sim/operations.ts:465"
+   "src/sim/operations.ts:471"
   ],
   "land.rules.operations.targetSearchDepth": [
-   "src/sim/operations.ts:615"
+   "src/sim/operations.ts:621"
+  ],
+  "land.rules.operations.estimateOrgFloorMilli": [
+   "src/sim/operations.ts:892"
   ],
   "land.rules.operations.traits.attacker.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.attacker.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.defender.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.defender.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.breakthrough.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.breakthrough.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.last_ditch.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.last_ditch.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.mountaineer.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.mountaineer.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.mountaineer.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.street_fighter.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.street_fighter.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.street_fighter.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.desert_hand.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.desert_hand.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.desert_hand.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.marsh_hand.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.marsh_hand.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.marsh_hand.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.winter_soldier.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.winter_soldier.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.traits.winter_soldier.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.rules.operations.traits.armour_leader.hours": [
-   "src/sim/land.ts:1628",
-   "src/sim/land.ts:1703",
-   "src/sim/land.ts:1736"
+   "src/sim/land.ts:1636",
+   "src/sim/land.ts:1711",
+   "src/sim/land.ts:1744"
   ],
   "land.rules.operations.traits.armour_leader.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.rules.operations.command.dailyMilli": [
    "src/sim/wartime.ts:361",
    "src/sim/economy.ts:287",
-   "src/sim/land.ts:1871"
+   "src/sim/land.ts:1905"
   ],
   "land.rules.operations.command.maxMilli": [
    "src/sim/effects.ts:237",
@@ -4373,10 +4391,10 @@
    "src/sim/ai.ts:2522"
   ],
   "land.rules.operations.command.marshalAttackMilli": [
-   "src/sim/operations.ts:253"
+   "src/sim/operations.ts:259"
   ],
   "land.rules.operations.command.marshalDefenceMilli": [
-   "src/sim/operations.ts:253"
+   "src/sim/operations.ts:259"
   ],
   "land.rules.operations.command.marshalUnitsFactor": [
    "src/sim/wartime.ts:103"
@@ -4392,7 +4410,7 @@
   "land.rules.operations.command.orders.all_out_attack.costMilli": [
    "src/sim/ai.ts:2522",
    "src/sim/ai.ts:2530",
-   "src/sim/politics.ts:1105"
+   "src/sim/politics.ts:1107"
   ],
   "land.rules.operations.command.orders.all_out_attack.days": [
    "src/sim/strategy.ts:294",
@@ -4401,13 +4419,13 @@
   ],
   "land.rules.operations.command.orders.all_out_attack.attackMilli": [
    "src/sim/ai.ts:2529",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:260",
    "src/sim/strategy.ts:289"
   ],
   "land.rules.operations.command.orders.hold_fast.costMilli": [
    "src/sim/ai.ts:2522",
    "src/sim/ai.ts:2530",
-   "src/sim/politics.ts:1105"
+   "src/sim/politics.ts:1107"
   ],
   "land.rules.operations.command.orders.hold_fast.days": [
    "src/sim/strategy.ts:294",
@@ -4415,14 +4433,14 @@
    "src/sim/treaties.ts:170"
   ],
   "land.rules.operations.command.orders.hold_fast.defenceMilli": [
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177"
   ],
   "land.rules.operations.command.orders.staff_planning.costMilli": [
    "src/sim/ai.ts:2522",
    "src/sim/ai.ts:2530",
-   "src/sim/politics.ts:1105"
+   "src/sim/politics.ts:1107"
   ],
   "land.rules.operations.command.orders.staff_planning.days": [
    "src/sim/strategy.ts:294",
@@ -4430,23 +4448,23 @@
    "src/sim/treaties.ts:170"
   ],
   "land.rules.operations.command.orders.staff_planning.planningSpeedMilli": [
-   "src/sim/operations.ts:935"
+   "src/sim/operations.ts:942"
   ],
   "land.rules.operations.logisticsCutMilli": [
-   "src/sim/operations.ts:192",
-   "src/sim/operations.ts:198"
+   "src/sim/operations.ts:198",
+   "src/sim/operations.ts:204"
   ],
   "land.rules.operations.fallback.wornBelowMilli": [
-   "src/sim/operations.ts:757"
+   "src/sim/operations.ts:763"
   ],
   "land.rules.operations.fallback.returnAboveMilli": [
-   "src/sim/operations.ts:757",
-   "src/sim/operations.ts:759"
+   "src/sim/operations.ts:763",
+   "src/sim/operations.ts:765"
   ],
   "land.rules.landings.seaPrepDays": [
    "src/sim/ai.ts:1208",
    "src/sim/landings.ts:132",
-   "src/sim/operations.ts:799"
+   "src/sim/operations.ts:805"
   ],
   "land.rules.landings.airPrepDays": [
    "src/sim/landings.ts:132"
@@ -4484,7 +4502,7 @@
   "land.rules.landings.ai.maxAtOnce": [
    "src/sim/ai.ts:1153",
    "src/sim/relations-ai.ts:161",
-   "src/sim/politics.ts:975"
+   "src/sim/politics.ts:977"
   ],
   "land.rules.landings.ai.minStrengthMilli": [
    "src/sim/ai.ts:1180",
@@ -4507,10 +4525,10 @@
    "src/sim/landings.ts:194"
   ],
   "land.rules.landings.armyPlan.spreadProvinces": [
-   "src/sim/operations.ts:798"
+   "src/sim/operations.ts:804"
   ],
   "land.rules.landings.armyPlan.minPrepDays": [
-   "src/sim/operations.ts:814"
+   "src/sim/operations.ts:820"
   ],
   "land.rules.wartime.volunteers.maxFormations": [
    "src/sim/peace.ts:671",
@@ -4582,7 +4600,7 @@
    "src/sim/ai.ts:724"
   ],
   "land.rules.experiencePools.perFormationHourMilli": [
-   "src/sim/land.ts:1634"
+   "src/sim/land.ts:1642"
   ],
   "land.rules.experiencePools.perShipDayMilli": [
    "src/sim/experience.ts:125"
@@ -4625,511 +4643,511 @@
    "src/sim/ai.ts:724"
   ],
   "land.terrainRules.terrain.plains.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.plains.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.plains.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.plains.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.plains.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.plains.attritionMilli": [],
   "land.terrainRules.terrain.hills.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.hills.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.hills.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.hills.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.hills.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.hills.attritionMilli": [],
   "land.terrainRules.terrain.mountain.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.mountain.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.mountain.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.mountain.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.mountain.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.mountain.attritionMilli": [],
   "land.terrainRules.terrain.desert.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.desert.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.desert.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.desert.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.desert.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.desert.attritionMilli": [],
   "land.terrainRules.terrain.tundra.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.tundra.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.tundra.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.tundra.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.tundra.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.tundra.attritionMilli": [],
   "land.terrainRules.terrain.marsh.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.marsh.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.marsh.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.marsh.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.marsh.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.marsh.attritionMilli": [],
   "land.terrainRules.terrain.ice.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.ice.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.ice.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.ice.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.ice.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.ice.attritionMilli": [],
   "land.terrainRules.terrain.urban.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.urban.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.urban.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.urban.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.urban.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.urban.attritionMilli": [],
   "land.terrainRules.terrain.forest.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.forest.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.forest.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.forest.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.forest.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.forest.attritionMilli": [],
   "land.terrainRules.terrain.jungle.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.terrain.jungle.attackMilli": [
-   "src/sim/land.ts:1455",
-   "src/sim/land.ts:1454",
-   "src/sim/operations.ts:884"
+   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1462",
+   "src/sim/operations.ts:890"
   ],
   "land.terrainRules.terrain.jungle.defenceMilli": [
-   "src/sim/land.ts:1463",
-   "src/sim/operations.ts:884",
+   "src/sim/land.ts:1471",
+   "src/sim/operations.ts:890",
    "src/sim/missions.ts:177"
   ],
   "land.terrainRules.terrain.jungle.combatWidth": [
-   "src/sim/land.ts:1432",
-   "src/sim/operations.ts:878"
+   "src/sim/land.ts:1440",
+   "src/sim/operations.ts:884"
   ],
   "land.terrainRules.terrain.jungle.supplyMilli": [
-   "src/sim/land.ts:619",
-   "src/sim/land.ts:1319",
+   "src/sim/land.ts:627",
+   "src/sim/land.ts:1327",
    "src/sim/formations.ts:169"
   ],
   "land.terrainRules.terrain.jungle.attritionMilli": [],
   "land.terrainRules.rivers.river.attackMilli": [
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/terrain.ts:76",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.rivers.river.movementCostMilli": [
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.rivers.greatRiver.attackMilli": [
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/terrain.ts:76",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.rivers.greatRiver.movementCostMilli": [
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.mountain_infantry.mountain.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.mountain_infantry.mountain.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "land.terrainRules.unitTypes.mountain_infantry.mountain.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.mountain_infantry.hills.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.mountain_infantry.hills.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "land.terrainRules.unitTypes.mountain_infantry.hills.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.cavalry.plains.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.cavalry.desert.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.cavalry.mountain.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.cavalry.marsh.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.cavalry.urban.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.cavalry.forest.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.cavalry.jungle.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.motorised.mountain.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.motorised.marsh.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.motorised.marsh.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.motorised.forest.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.motorised.jungle.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.motorised.jungle.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.motorised.desert.attritionMilli": [],
   "land.terrainRules.unitTypes.armour.plains.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.desert.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.desert.attritionMilli": [],
   "land.terrainRules.unitTypes.armour.hills.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.mountain.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.mountain.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.armour.marsh.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.marsh.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.armour.urban.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.forest.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.forest.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.armour.jungle.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.armour.jungle.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.armour.river.attackMilli": [
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/terrain.ts:76",
    "src/sim/terrain.ts:75"
   ],
   "land.terrainRules.unitTypes.armour.greatRiver.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.engineers.river.attackMilli": [
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/terrain.ts:76",
    "src/sim/terrain.ts:75"
   ],
   "land.terrainRules.unitTypes.engineers.greatRiver.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.engineers.urban.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.engineers.urban.defenceMilli": [
-   "src/sim/land.ts:1463",
+   "src/sim/land.ts:1471",
    "src/sim/missions.ts:177",
-   "src/sim/operations.ts:250"
+   "src/sim/operations.ts:256"
   ],
   "land.terrainRules.unitTypes.engineers.marsh.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.marine.river.attackMilli": [
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/terrain.ts:76",
    "src/sim/terrain.ts:75"
   ],
   "land.terrainRules.unitTypes.marine.greatRiver.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.marine.marsh.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.unitTypes.marine.marsh.movementCostMilli": [
-   "src/sim/land.ts:435",
-   "src/sim/land.ts:438",
-   "src/sim/land.ts:551"
+   "src/sim/land.ts:443",
+   "src/sim/land.ts:446",
+   "src/sim/land.ts:559"
   ],
   "land.terrainRules.unitTypes.marine.jungle.attackMilli": [
    "src/sim/terrain.ts:75",
-   "src/sim/land.ts:1455",
+   "src/sim/land.ts:1463",
    "src/sim/ai.ts:2529"
   ],
   "land.terrainRules.weather.effects.mud.movementCostMilli": [
-   "src/sim/land.ts:551",
-   "src/sim/land.ts:2020",
-   "src/sim/land.ts:435"
+   "src/sim/land.ts:559",
+   "src/sim/land.ts:2054",
+   "src/sim/land.ts:443"
   ],
   "land.terrainRules.weather.effects.mud.attackMilli": [
-   "src/sim/land.ts:1440",
-   "src/sim/land.ts:1454",
-   "src/sim/land.ts:1455"
+   "src/sim/land.ts:1448",
+   "src/sim/land.ts:1462",
+   "src/sim/land.ts:1463"
   ],
   "land.terrainRules.weather.effects.snow.movementCostMilli": [
-   "src/sim/land.ts:551",
-   "src/sim/land.ts:2020",
-   "src/sim/land.ts:435"
+   "src/sim/land.ts:559",
+   "src/sim/land.ts:2054",
+   "src/sim/land.ts:443"
   ],
   "land.terrainRules.weather.effects.snow.attackMilli": [
-   "src/sim/land.ts:1440",
-   "src/sim/land.ts:1454",
-   "src/sim/land.ts:1455"
+   "src/sim/land.ts:1448",
+   "src/sim/land.ts:1462",
+   "src/sim/land.ts:1463"
   ],
   "land.navy.maxFleetsPerCountry": [
    "src/sim/trade.ts:369",
@@ -5138,11 +5156,11 @@
   ],
   "land.navy.outOfFuelMilli": [
    "src/sim/navy.ts:486",
-   "src/sim/land.ts:1299",
+   "src/sim/land.ts:1307",
    "src/sim/navy.ts:228"
   ],
   "land.navy.carrierAir.supportPoints": [
-   "src/sim/land.ts:1491"
+   "src/sim/land.ts:1499"
   ],
   "land.navy.carrierAir.airAttack": [
    "src/sim/air.ts:585",
@@ -5364,7 +5382,7 @@
   "land.navy.battle.contact.dailyMilli": [
    "src/sim/navy.ts:624",
    "src/sim/economy.ts:287",
-   "src/sim/land.ts:1871"
+   "src/sim/land.ts:1905"
   ],
   "land.navy.battle.contact.huntingMilli": [
    "src/sim/navy.ts:624"
@@ -5389,11 +5407,11 @@
    "src/sim/ai.ts:1555"
   ],
   "land.navy.missions.raidMilli": [
-   "src/sim/land.ts:1110",
+   "src/sim/land.ts:1118",
    "src/sim/missions.ts:177"
   ],
   "land.navy.missions.escortMilli": [
-   "src/sim/land.ts:1110",
+   "src/sim/land.ts:1118",
    "src/sim/missions.ts:177"
   ],
   "land.navy.missions.strikeOddsMilli": [
@@ -5468,22 +5486,22 @@
   ],
   "land.navy.weather.effects.rough.gunneryMilli": [],
   "land.navy.weather.effects.rough.airMilli": [
-   "src/sim/land.ts:973",
-   "src/sim/land.ts:996",
-   "src/sim/land.ts:1495"
+   "src/sim/land.ts:981",
+   "src/sim/land.ts:1004",
+   "src/sim/land.ts:1503"
   ],
   "land.navy.weather.effects.rough.raidMilli": [
-   "src/sim/land.ts:1110",
+   "src/sim/land.ts:1118",
    "src/sim/missions.ts:177"
   ],
   "land.navy.weather.effects.storm.gunneryMilli": [],
   "land.navy.weather.effects.storm.airMilli": [
-   "src/sim/land.ts:973",
-   "src/sim/land.ts:996",
-   "src/sim/land.ts:1495"
+   "src/sim/land.ts:981",
+   "src/sim/land.ts:1004",
+   "src/sim/land.ts:1503"
   ],
   "land.navy.weather.effects.storm.raidMilli": [
-   "src/sim/land.ts:1110",
+   "src/sim/land.ts:1118",
    "src/sim/missions.ts:177"
   ],
   "land.navy.weather.landingDelayHours": [
@@ -5502,11 +5520,11 @@
   ],
   "land.navy.admirals.skillAttackMilli": [
    "src/sim/missions.ts:172",
-   "src/sim/operations.ts:245"
+   "src/sim/operations.ts:251"
   ],
   "land.navy.admirals.skillDefenceMilli": [
    "src/sim/missions.ts:173",
-   "src/sim/operations.ts:245"
+   "src/sim/operations.ts:251"
   ],
   "land.navy.admirals.skillConvoyMilli": [
    "src/sim/missions.ts:174"
@@ -5521,8 +5539,8 @@
    "src/sim/agenda.ts:544"
   ],
   "land.navy.admirals.traits.gunnery_master.attackMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
    "src/sim/ai.ts:2529"
   ],
   "land.navy.admirals.traits.damage_control.days": [
@@ -5531,9 +5549,9 @@
    "src/sim/agenda.ts:544"
   ],
   "land.navy.admirals.traits.damage_control.defenceMilli": [
-   "src/sim/operations.ts:250",
-   "src/sim/operations.ts:254",
-   "src/sim/land.ts:1463"
+   "src/sim/operations.ts:256",
+   "src/sim/operations.ts:260",
+   "src/sim/land.ts:1471"
   ],
   "land.navy.admirals.traits.wolf_pack.days": [
    "src/sim/missions.ts:195",
@@ -5541,7 +5559,7 @@
    "src/sim/agenda.ts:544"
   ],
   "land.navy.admirals.traits.wolf_pack.raidMilli": [
-   "src/sim/land.ts:1110",
+   "src/sim/land.ts:1118",
    "src/sim/missions.ts:177"
   ],
   "land.navy.admirals.traits.convoy_shepherd.days": [
@@ -5550,7 +5568,7 @@
    "src/sim/agenda.ts:544"
   ],
   "land.navy.admirals.traits.convoy_shepherd.escortMilli": [
-   "src/sim/land.ts:1110",
+   "src/sim/land.ts:1118",
    "src/sim/missions.ts:177"
   ],
   "land.navy.admirals.traits.convoy_shepherd.spotMilli": [
@@ -5590,7 +5608,7 @@
   "land.air.maxAirfieldLevel": [],
   "land.air.reinforceDailyMilli": [
    "src/sim/air.ts:771",
-   "src/sim/land.ts:1940"
+   "src/sim/land.ts:1974"
   ],
   "land.air.deployDays": [
    "src/sim/air.ts:943"
@@ -5600,8 +5618,8 @@
   ],
   "land.air.rebase.kmPerDay": [
    "src/sim/air.ts:255",
-   "src/sim/land.ts:219",
-   "src/sim/land.ts:221"
+   "src/sim/land.ts:227",
+   "src/sim/land.ts:229"
   ],
   "land.air.planes.fighter.airAttack": [
    "src/sim/air.ts:359",
@@ -6025,9 +6043,9 @@
   ],
   "land.intel.contactBlurBelow": [],
   "land.intel.codesBrokenCombatMilli": [
-   "src/sim/land.ts:1560",
-   "src/sim/land.ts:1565",
-   "src/sim/land.ts:1566"
+   "src/sim/land.ts:1568",
+   "src/sim/land.ts:1573",
+   "src/sim/land.ts:1574"
   ],
   "land.peace.worth.baseWeight": [
    "src/sim/peace.ts:275"
@@ -6160,7 +6178,7 @@
    "src/sim/peace.ts:670"
   ],
   "land.peace.occupation.target.perFormationMilli": [
-   "src/sim/land.ts:1282",
+   "src/sim/land.ts:1290",
    "src/sim/peace.ts:671"
   ],
   "land.peace.occupation.target.maxFormations": [
@@ -6946,6 +6964,7 @@
   "land.rules.operations.spearheadProvinces": "For a spearhead: how many front provinces nearest the target attack.",
   "land.rules.operations.spearheadWeight": "Extra weight a spearhead province gets when spreading formations.",
   "land.rules.operations.targetSearchDepth": "How many provinces from the target the offensive looks. Further than this counts as far.",
+  "land.rules.operations.estimateOrgFloorMilli": "When a commander weighs the odds, a formation counts by its readiness to fight: power times its organisation, but never less than this share (a beaten formation still holds ground). Absent = by strength alone, however worn.",
   "land.rules.operations.traits.attacker.hours": "Game hour of each sample, oldest first.",
   "land.rules.operations.traits.defender.hours": "Game hour of each sample, oldest first.",
   "land.rules.operations.traits.breakthrough.hours": "Game hour of each sample, oldest first.",
