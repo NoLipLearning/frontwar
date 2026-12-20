@@ -118,7 +118,7 @@
     "light_tank": {
       "costMilli": 9000,
       "materialsMilli": {
-        "chromium": 20000,
+        "chromium": 7000,
         "rubber": 4000,
         "tungsten": 100
       }
@@ -127,7 +127,7 @@
       "costMilli": 12000,
       "requires": "medium_tank_1",
       "materialsMilli": {
-        "chromium": 30000,
+        "chromium": 10000,
         "rubber": 5000,
         "tungsten": 200
       }
@@ -136,7 +136,7 @@
       "costMilli": 20000,
       "requires": "heavy_tank_1",
       "materialsMilli": {
-        "chromium": 45000,
+        "chromium": 15000,
         "rubber": 6000,
         "tungsten": 300
       }
@@ -321,5 +321,5 @@
   },
   "aiArsenalsFromDay": 731,
   "buildingsNote": "Coastal forts (states with a coast) leave troops landing from the sea more disorganised, per level. Radar makes the owner's aircraft hit harder in air battles over the state, per level (data/rules/air.json). Each refinery level makes yieldsYearly thousand tonnes of oil and of synthetic rubber a year from coal, as the hydrogenation and Buna plants of the 1930s did (Germany's first Buna works at Schkopau made some 20,000 tonnes in 1939).",
-  "equipmentNote": "materialsMilli: raw materials each Arsenal on a line of that equipment uses a day, in thousandths of a tonne (kilograms): aircraft need aluminium and rubber, lorries rubber, tanks chromium (armour plate), rubber and tungsten (hard tool steel and armour-piercing shot), guns and anti-tank weapons tungsten. Every material is shared evenly over the lines that use it; a line short of one works at the share of it in store, never below the trade shortage floor. Set so that the 1936 arsenals of a great power use about what it really used for arms and the importers (Germany, Italy, Japan) must buy: Germany's 25 Arsenals on a typical mix use some 70 t of aluminium, 55 t of rubber, 3 t of tungsten ore and 60 t of chromite a day, against its own bauxite worth some 40 t of aluminium and no rubber, tungsten or chromite. FrontWar's own values."
+  "equipmentNote": "materialsMilli: raw materials each Arsenal on a line of that equipment uses a day, in thousandths of a tonne (kilograms): aircraft need aluminium and rubber, lorries rubber, tanks chromium (armour plate), rubber and tungsten (hard tool steel and armour-piercing shot), guns and anti-tank weapons tungsten. Every material is shared evenly over the lines that use it; a line short of one works at the share of it in store, never below the trade shortage floor. Set so that the 1936 arsenals of a great power use about what it really used for arms and the importers (Germany, Italy, Japan) must buy: Germany's 25 Arsenals on a typical mix use some 70 t of aluminium, 55 t of rubber, 3 t of tungsten ore and 20 t of chromite a day, against its own bauxite worth some 40 t of aluminium and no rubber, tungsten or chromite. FrontWar's own values. Tanks' chromite was cut to a third on 2026-12-20: at 30 t a day for each Arsenal on medium tanks (some 120 t of ore a tank, against well under a tonne in a tank's armour plate), Germany's 1940 tank lines used 640 t a day, more than all of Germany's chromite imports for every use (some 150 to 200 thousand tonnes a year), and its tank factories stood at a quarter for 131 of the first 212 days of the war with France. Germany's real chromium crisis came in 1943-44 (Speer's November 1943 warning of five to six months' stock; Turkey's deliveries ended in April 1944), not in 1940."
 }
