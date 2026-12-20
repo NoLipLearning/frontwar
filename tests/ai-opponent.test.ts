@@ -408,3 +408,20 @@ describe('the computer fights beside allies', () => {
     expect(fronts(strategy)).toContain('CHN');
   });
 });
+
+describe('the computer takes back its own ground', () => {
+  it('before it strikes on into the enemy\'s', () => {
+    const { state, army } = offensiveReady();
+    army.planningMilli = planningMaxMilli(ops, army);
+    // Poland holds a German province: the army's arrow turns from Warsaw to it.
+    const german = Object.keys(land.provincesOfState).filter((s) => state.states[s]?.owner === 'DEU').sort().flatMap((s) => land.provincesOfState[s]!);
+    const lost = german.find((p) => p !== berlin)!;
+    state.control[lost] = 'POL';
+    const arrow = planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id);
+    expect(arrow).toMatchObject({ target: lost });
+    // Taken back, it goes on to Warsaw.
+    delete state.control[lost];
+    army.target = lost;
+    expect(planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id)).toMatchObject({ target: warsaw });
+  });
+});

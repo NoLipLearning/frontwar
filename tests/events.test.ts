@@ -5,6 +5,7 @@ import {
   conflictsOf,
   joinWar,
   openWar,
+  makePeaceBetween,
   buildLandData,
   createInitialState,
   hourOfDate,
@@ -194,5 +195,18 @@ describe('the United States enters the war', () => {
     expect(session.issue({ type: 'event.answer', country: 'ITA', event: 'italy_armistice', option: 0 }).ok).toBe(true);
     expect(state.wars.some((w) => w.split('|').includes('ITA'))).toBe(false);
     expect(state.diplomacy.factions['1']!.members).not.toContain('ITA');
+  });
+
+  it('Germany turns on the Soviet Union only once its war with France is over', () => {
+    const state = start();
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
+    openWar(state, 'DEU', 'FRA');
+    state.hour = day('1941-06-22');
+    state.events = { pending: [], done: ['pact:sign'], decisions: {} };
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(false);
+    makePeaceBetween(state, new Set(['DEU']), new Set(['FRA']));
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(true);
   });
 });
