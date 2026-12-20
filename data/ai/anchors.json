@@ -1,5 +1,5 @@
 {
- "note": "The Timeline layer: dated historical anchors the computer steers towards. An anchor with an 'enemy' is steered: once its ideal day has passed without the test holding, the country's armies against that enemy get more willing to attack, rising to 'strength' (thousandths) at 'by'; an anchor without one is only measured (the held-out yardsticks). 'requires' must all hold or the anchor lapses because the world went another way. 'levers' are the most each kind of steering does at full pressure. FrontWar's own list; see src/sim/anchors.ts. Beijing, Nanking and Paris are measured only for now: in 4-game league runs (seeds 11-14, six years) steering Japan's armies against China made Beijing and Nanking later (lower odds lost battles), and steering Germany against France changed nothing because the German armies never attack there (their front is frozen, a rule problem the pressure report shows). Give them an 'enemy' again once the rules let those armies attack. The Soviet 1943-45 anchors (Kyiv back, Warsaw, Berlin) steer the Red Army's counter-offensive once Germany's has spent itself; they lapse if the two are not at war.",
+ "note": "The Timeline layer: dated historical anchors the computer steers towards. An anchor with an 'enemy' is steered: once its ideal day has passed without the test holding, the country's armies against that enemy get more willing to attack, rising to 'strength' (thousandths) at 'by'; an anchor without one is only measured (the held-out yardsticks). 'requires' must all hold or the anchor lapses because the world went another way. 'levers' are the most each kind of steering does at full pressure. FrontWar's own list; see src/sim/anchors.ts. Beijing and Nanking are measured only for now: in 4-game league runs (seeds 11-14, six years) steering Japan's armies against China made Beijing and Nanking later (lower odds lost battles). Paris was measured only while the German front in the west stood frozen (redrawn every few days); it is steered again since armies keep their sectors. The Soviet 1943-45 anchors (Kyiv back, Warsaw, Berlin) steer the Red Army's counter-offensive once Germany's has spent itself; they lapse if the two are not at war.",
  "levers": {
   "oddsCutMilli": 200,
   "planningCutMilli": 200,
@@ -76,6 +76,7 @@
    "id": "paris",
    "text": "Paris falls",
    "country": "DEU",
+   "enemy": "FRA",
    "test": {
     "type": "capitalLost",
     "country": "FRA"
@@ -83,7 +84,7 @@
    "from": "1940-04-01",
    "ideal": "1940-06-14",
    "by": "1940-10-01",
-   "strength": 0
+   "strength": 900
   },
   {
    "id": "kyiv",
