@@ -2041,6 +2041,17 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     if (!m) held!.set(country, (m = new Map()));
     m.set(cause, (m.get(cause) ?? 0) + 1);
   };
+  // A day's refill is small (2% of a formation), so a division's 24 guns come to half a gun a day:
+  // rounded up formation by formation, guns and support equipment were drawn two to four times
+  // faster than rifles, and ran out first everywhere. What each country draws today is added up in
+  // thousandths of an item, by kind, and whole items leave the store as the sum passes each one.
+  const drawn = new Map<string, number>();
+  const spare = (owner: CountryId, kind: string) => { const d = drawn.get(`${owner}|${kind}`) ?? 0; return Math.ceil(d / MILLI) * MILLI - d; };
+  const draw = (owner: CountryId, kind: string, milli: number) => {
+    const key = `${owner}|${kind}`, before = drawn.get(key) ?? 0;
+    drawn.set(key, before + milli);
+    return Math.ceil((before + milli) / MILLI) - Math.ceil(before / MILLI);
+  };
   for (const id of rebuilding.sort()) {
     const unit = state.units[id]!;
     const country = state.countries[unit.owner];
@@ -2058,11 +2069,12 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       if (held && men < gain) cause = 'men';
       gain = Math.min(gain, men);
     }
-    // Cut the day's rebuilding back to what the scarcest kind of equipment allows.
+    // Cut the day's rebuilding back to what the scarcest kind of equipment allows (with what is
+    // left of an item already taken from store today).
     for (const kind of Object.keys(needs).sort()) {
       const perPoint = needs[kind]!;
       if (perPoint > 0) {
-        const can = Math.floor(((stock[kind] ?? 0) * MILLI) / perPoint);
+        const can = Math.floor(((stock[kind] ?? 0) * MILLI + spare(unit.owner, kind)) / perPoint);
         if (held && can < gain) cause = kind;
         gain = Math.min(gain, can);
       }
@@ -2070,7 +2082,7 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     if (held && cause !== '' && gain * 2 < full) blame(unit.owner, cause);
     if (gain <= 0) continue;
     for (const kind of Object.keys(needs).sort()) {
-      const used = Math.ceil((needs[kind]! * gain) / MILLI);
+      const used = draw(unit.owner, kind, needs[kind]! * gain);
       stock[kind] = Math.max(0, (stock[kind] ?? 0) - used);
       tally(`replaced.${kind}`, unit.owner, used);
     }
