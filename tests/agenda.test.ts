@@ -316,7 +316,9 @@ describe('the long run', () => {
     session.aiCountries = scenario.countries.map((c: { id: string }) => c.id);
     const began = performance.now();
     session.advance(365 * 30 * 24);
-    expect(performance.now() - began).toBeLessThan(30000);
+    // About 20 s on its own (2026-12, with Arsenals alone burning coal and steel the world economy grows
+    // more); the bound leaves room for a shared CI runner busy with the other test files.
+    expect(performance.now() - began).toBeLessThan(40000);
     // Everything the trees hold is bounded: done lists never outgrow their tree.
     for (const [id, agenda] of Object.entries(session.state.agendas)) {
       const size = (book.trees[book.countries[id] ?? 'generic']!).goals.length;

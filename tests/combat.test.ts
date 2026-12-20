@@ -90,6 +90,22 @@ describe('war', () => {
     expect(state.states[stateId]!.owner).toBe('FRA');
     expect(rest.every((p) => state.control[p] === 'DEU')).toBe(true);
   });
+
+  it('hands ground won back for an ally that still fights to that ally, not to the liberator', () => {
+    const { french } = border('plains');
+    const behind = world.provinces.find((p) => p.id === french)!.neighbours.find((n) => ownerOf(n) === 'FRA' && land.state[n] !== undefined)!;
+    const { session, state, units } = setup([{ owner: 'GBR', formation: 'armour', province: behind }]);
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' }).ok).toBe(true);
+    if (!atWar(state, 'GBR', 'DEU')) expect(session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' }).ok).toBe(true);
+    state.control[french] = 'DEU';
+    const unit = units[0]!;
+    expect(session.issue({ type: 'unit.move', country: 'GBR', unit: unit.id, path: [french] }).ok).toBe(true);
+    let guard = 0;
+    while (unit.path.length > 0 && guard++ < 5000) session.advance(1);
+    expect(unit.province).toBe(french);
+    expect(state.control[french]).toBeUndefined();
+    expect(controllerOf(state, land, french)).toBe('FRA');
+  });
 });
 
 describe('battles', () => {
@@ -116,6 +132,26 @@ describe('battles', () => {
     expect(defender.strengthMilli).toBeLessThan(1000);
     expect(units[0]!.province).toBe(french);
     expect(controllerOf(state, land, french)).toBe('DEU');
+  });
+
+  it('a British formation broken on French ground falls back over it instead of surrendering', () => {
+    const { german, french } = border('plains');
+    const { session, state, units } = setup([
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'GBR', formation: 'infantry', province: french },
+    ]);
+    state.diplomacy.accessGrants = ['GBR>FRA'];
+    state.diplomacy.access = { 'GBR>FRA': 1 };
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
+    attack(session, units[0]!, french);
+    attack(session, units[1]!, french);
+    session.advance(24 * 10);
+    const briton = units[2]!;
+    expect(state.units[briton.id]).toBeDefined();
+    expect(briton.province).not.toBe(french);
+    expect(ownerOf(briton.province)).toBe('FRA');
   });
 
   it('a broken defender chased and broken again before it can rally is routed; without the rule it only falls back', () => {

@@ -115,8 +115,8 @@ export interface DiplomacyAiRules {
     minSideRatioMilli: number;
     /** An attacking side already this many times stronger (army count, thousandths) gets no help. */
     unneededRatioMilli?: number;
-    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940). */
-    notBefore: Record<CountryId, string>;
+    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940); a key "DEU>CHN" only calls against that enemy. */
+    notBefore: Record<string, string>;
   };
 }
 
@@ -216,7 +216,7 @@ export interface PoliticsRules {
      * materials of which it holds more than `rawOverMilli` thousandths of what the friend holds and
      * none is already on its way there (absent: none).
      */
-    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number; rawKinds?: string[] };
+    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number; rawKinds?: string[]; atWar?: { shareMilli: number; keep: number } };
     /** Shipments leave the sender's store over days and travel by convoy (src/sim/shipping.ts). Absent = they arrive at once. */
     stream?: LendLeaseStreamRules;
   };

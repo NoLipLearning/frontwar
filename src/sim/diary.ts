@@ -39,12 +39,23 @@ export function note(hour: number, country: string, subject: string, code: strin
  * Figures ending in `Milli` are thousandths.
  */
 export const DIARY_CODES: Record<string, string> = {
+  // The country's posture and rival (planStrategyOrders, monthly; only when they change).
+  'plan.aims': 'Posture {posture} against {rival}, was {was} ({why})',
+  // Declaring war (planPoliticsOrders, monthly), and an ambition it is not yet strong enough for.
+  'plan.war': 'Declares war on {target} ({why}; {ours} formations against {theirs}, needs {needMilli})',
+  'plan.warWait': 'Holds off a war on {target}: {why} ({ours} formations against {theirs}, needs {needMilli})',
+  // Landings from the sea (planLandingOrders, weekly at war).
+  'plan.landing': 'Sends formation {unit} to land at province {target} ({state}, held by {enemy})',
+  'plan.crossing': 'No landing this week: {why}',
+  // Peace by the stalemate rule (planPeaceOrders, monthly).
+  'plan.peace': 'Offers peace to {target} after {days} days: {why}',
   // The country's war plan (planOperations, daily at war).
   'plan.theatres': 'Theatres: {list}. Main effort: {main} ({why})',
   // An army's plan (planOperations, daily at war).
   'army.theatre': 'Faces {theatre}{role}',
   // A new front drawn for an army: its formations take new places along it (and walk there).
   'army.redraw': 'Front redrawn ({why}): {sector}',
+  'army.sail': '{units} formations put to sea from province {from} for province {to} ({days} days): the line cannot be reached on foot',
   // An army's offensive (planOffensive, daily at war). Exactly one of these per army per day.
   'off.target': 'Aims at {target} ({why})',
   'off.noTarget': 'No target left in {enemy}',
@@ -54,6 +65,7 @@ export const DIARY_CODES: Record<string, string> = {
   'off.running': 'Attacking (organisation {orgMilli})',
   'off.hold.short': 'Holds: short of men (pool {manpower} below {needed})',
   'off.hold.holding': 'Holds: not the main effort and fewer than the enemy here ({own} against {facing})',
+  'off.hold.doctrine': 'Holds: its strategy waits before striking into {enemy} (holdUntil)',
   'off.hold.org': 'Holds: resting (organisation {orgMilli}, needs 700)',
   'off.wait.war': 'Waits on the border: not at war with {enemy} yet',
   'off.wait.contact': 'Waits: none of its formations touches the enemy toward {target}',
@@ -67,6 +79,7 @@ export const DIARY_CODES: Record<string, string> = {
   'battle.routed': 'Broken again at province {province} before it could rally: routed and surrendered',
   'battle.overrun': 'Run down falling back from province {province} and too weak to go on: surrendered',
   'battle.cutOff': 'Broken at province {province} with no way out: surrendered',
+  'pocket.surrendered': 'Starved in a pocket at province {province} with nothing coming in: surrendered',
   // Rebuilding formations (dailyArmies in land.ts): what held it back, by country, daily.
   'refill.limit': '{units} formations could not rebuild: {byKind}',
   // Production lines short of their raw materials (daily).

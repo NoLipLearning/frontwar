@@ -5,9 +5,11 @@ import {
   conflictsOf,
   joinWar,
   openWar,
+  makePeaceBetween,
   buildLandData,
   createInitialState,
   hourOfDate,
+  shareLost,
   type EconomyRules,
   type EventsData,
   type LandRules,
@@ -172,5 +174,53 @@ describe('the United States enters the war', () => {
     expect(call).toBeDefined();
     expect(session.issue({ type: 'diplomacy.answer', country: 'GBR', offer: call.id, accept: true }).ok).toBe(true);
     expect(state.wars).toContain('GBR|JPN');
+  });
+
+  it('Italy asks for an armistice only once the enemy holds Italian ground', () => {
+    const state = start();
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
+    state.diplomacy.factions['1'] = { id: '1', name: 'Axis', leader: 'DEU', members: ['DEU', 'ITA'] };
+    openWar(state, 'ITA', 'GBR');
+    state.hour = day('1943-07-01');
+    state.events = { pending: [], done: [], decisions: {} };
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'italy_armistice')).toBe(false);
+    // Britain lands: a tenth of Italy's provinces in British hands.
+    const italian: number[] = [];
+    for (let p = 1; p < land.state.length; p++) if (state.states[land.state[p]!]?.owner === 'ITA') italian.push(p);
+    for (const p of italian.slice(0, Math.ceil(italian.length / 10))) state.control[p] = 'GBR';
+    expect(shareLost(state, land, 'ITA')).toBeGreaterThanOrEqual(100);
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'italy_armistice')).toBe(true);
+    expect(session.issue({ type: 'event.answer', country: 'ITA', event: 'italy_armistice', option: 0 }).ok).toBe(true);
+    expect(state.wars.some((w) => w.split('|').includes('ITA'))).toBe(false);
+    expect(state.diplomacy.factions['1']!.members).not.toContain('ITA');
+  });
+
+  it('Germany turns on the Soviet Union only once its war with France is over', () => {
+    const state = start();
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
+    openWar(state, 'DEU', 'FRA');
+    state.hour = day('1941-06-22');
+    state.events = { pending: [], done: ['pact:sign'], decisions: {} };
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(false);
+    makePeaceBetween(state, new Set(['DEU']), new Set(['FRA']));
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(true);
+  });
+
+  it('or once France is beaten, holding out or not', () => {
+    const state = start();
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
+    openWar(state, 'DEU', 'FRA');
+    state.hour = day('1941-06-22');
+    state.events = { pending: [], done: ['pact:sign'], decisions: {} };
+    // Germany stands on half of France.
+    const french: number[] = [];
+    for (const id of Object.keys(state.states).sort()) if (state.states[id]!.owner === 'FRA') french.push(...land.provincesOfState[id]!);
+    for (const p of french.slice(0, Math.ceil(french.length / 2))) state.control[p] = 'DEU';
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(true);
   });
 });

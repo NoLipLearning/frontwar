@@ -21,6 +21,7 @@ find out why.
 | Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
 | Which of several rule numbers works best, over many games? | `npm run sweep -- sweeps/example-france.json` | tens of minutes to hours; GitHub can split it |
 | **Why** did a war go wrong? What was each army doing, and why? | `npm run why -- --war soviet --seeds 2` | about a minute |
+| Did the computer **decide** the right things (main effort, army at the border, objectives, landings, wars on time)? | `npm run decisions -- --games 4` | about 10 minutes for whole 1939-45 games |
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
@@ -142,6 +143,12 @@ Outcome numbers (the league, the quick war test) say *that* something went wrong
 - **Forces, monthly**: formations on each side, the attacker's average strength, the objective, and the defender's will to fight: its war support (with whatever lowers it) and its surrender pressure against its surrender line. With `--through` the game plays on after the objective falls, until the defender gives up (leaves the war) or the window ends, to see why a beaten country fights on.
 
 Add a note wherever the computer decides something new: a code and its words in `DIARY_CODES`, then `if (noting()) note(...)` at the decision, with every `{name}` of the words among its figures (the test checks this).
+
+## Decision checks: `npm run decisions`
+
+The league asks what happened; this asks what the computer decided, so a failed outcome points at the first decision that went wrong. `tools/lib/decisions.ts` (`DecisionWatch`) listens to the diary, watches the computer's orders and looks at the map daily, and scores the checks in `data/ai/decisions.json` (the bars are data, beside the yardsticks in `data/ai/league.json`): main effort on the enemy history named in each window; planned wars starting in their window; the attacker's army within three provinces of the enemy on the war's first day; each objective chain (Kyiv, Leningrad, Moscow; Beijing, Nanking) aimed at by its day; plans staying put (main-effort changes, fronts redrawn, releases per month at war); formations idle far from any enemy; armies attacking when told to go; landings ordered for the overseas wars; no stalemate peace between great powers before May 1945. Dated checks are for Historical play. Defence, fighting power and air are not measured yet: each comes with its build step.
+
+`npm run decisions -- --games 4 --seed 1 --start 1939|1936 --until 1945-05-01` writes `reports/decisions/summary.md` (how often each check passed), `seed-N.md` (each game's scorecard with its figures) and `results.json`. Another tool can score its own games: make a `DecisionWatch(land)`, call `begin(session)`, hand it to the simulation as the diary (or forward notes to it), pass `GameSession.onCommand` to `command`, call `day(session)` after each game day and `finish(state)` at the end; `values` are plain numbers (`dec.<C>.<check>[.<enemy>]` = 1 or 0, `.value` the figure, `dec.<check>.threshold` the bar).
 
 ## The offline lab: `npm run lab:pack`
 

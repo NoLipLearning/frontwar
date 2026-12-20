@@ -57,6 +57,11 @@ export function queuedAt(state: GameState, stateId: StateId, building: Building,
 
 /** Balance numbers, loaded from data/rules/economy.json. */
 export interface EconomyRules {
+  /**
+   * Which plants burn the coal and steel of `resources.needPerFactoryDailyTonnes`: 'all' Workshops
+   * and Arsenals, or 'military' Arsenals and Shipyards, the plants a shortage slows. Absent: 'all'.
+   */
+  resourceUsers?: 'all' | 'military';
   /** Share of Workshops kept busy serving the population, in thousandths. */
   civilianNeedsMilli: number;
   /** Construction work one Workshop does per day, in thousandths. */
@@ -259,11 +264,22 @@ export function queuedCount(state: GameState, stateId: StateId, building: Buildi
   return count;
 }
 
+/**
+ * Building slots in a state: its own, plus its owner's industry research (`industry.slots`,
+ * thousandths of the state's own, at most as many again).
+ */
+export function stateSlots(state: GameState, stateId: StateId): number {
+  const s = state.states[stateId];
+  if (!s) return 0;
+  const bonus = Math.min(MILLI, Math.max(0, techBonus(state, s.owner, 'industry.slots')));
+  return s.slots + Math.floor((s.slots * bonus) / MILLI);
+}
+
 /** Free building slots in a state, counting what is already queued. */
 export function freeSlots(state: GameState, stateId: StateId): number {
   const s = state.states[stateId];
   if (!s) return 0;
-  return s.slots - s.workshops - s.arsenals - (s.shipyards ?? 0) - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal') - queuedCount(state, stateId, 'shipyard');
+  return stateSlots(state, stateId) - s.workshops - s.arsenals - (s.shipyards ?? 0) - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal') - queuedCount(state, stateId, 'shipyard');
 }
 
 /** Runs one day of construction for every country. */
@@ -614,8 +630,13 @@ export interface ResourceTotals {
   output: Map<CountryId, number[]>;
 }
 
+/** The plants in a state that use coal and steel (`EconomyRules.resourceUsers`). */
+export function resourcePlants(s: RegionState, users: EconomyRules['resourceUsers']): number {
+  return users === 'military' ? s.arsenals + (s.shipyards ?? 0) : s.workshops + s.arsenals;
+}
+
 /** One pass over every state. Order does not matter for a sum. */
-export function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>, refined?: Record<ResourceId, number>): ResourceTotals {
+export function resourceTotals(state: GameState, resources: ReadonlyArray<ResourceId>, refined?: Record<ResourceId, number>, users?: EconomyRules['resourceUsers']): ResourceTotals {
   const factories: Record<CountryId, number> = {};
   const output = new Map<CountryId, number[]>();
   const count = resources.length;
@@ -625,7 +646,7 @@ export function resourceTotals(state: GameState, resources: ReadonlyArray<Resour
     // An occupied state works for the occupier, at the share its occupation yields.
     const occ = state.occupation[id];
     const user = occ ? occ.occupier : s.owner;
-    const plants = s.workshops + s.arsenals;
+    const plants = resourcePlants(s, users);
     factories[user] = (factories[user] ?? 0) + (occ ? Math.floor((plants * occ.yieldMilli) / MILLI) : plants);
     const ground = s.resources;
     const refineries = refined ? s.refineries ?? 0 : 0;
@@ -668,7 +689,7 @@ function dailyShare(yearlyUnits: number, day: number, unit: number): number {
 /** A country's raw materials: what comes in, what its industry uses, and what is in store. */
 export function resourceLedger(state: GameState, rules: EconomyRules, countryId: CountryId, shared?: ResourceTotals): LedgerResource[] {
   const resources = Object.keys(rules.resources).sort();
-  const totals = shared ?? resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly);
+  const totals = shared ?? resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly, rules.resourceUsers);
   const factories = totals.factories[countryId] ?? 0;
   const country = state.countries[countryId];
   const lines = materialNeeds(state, rules, countryId);
@@ -690,7 +711,7 @@ export function dailyResources(state: GameState, rules: EconomyRules, day: numbe
   const resources = Object.keys(rules.resources).sort();
   const needs = resources.map((resource) => rules.resources[resource]!.needPerFactoryDailyTonnes);
   const units = resources.map((resource) => tonnesPerUnit(rules, resource));
-  const totals = resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly);
+  const totals = resourceTotals(state, resources, rules.buildings.refinery?.yieldsYearly, rules.resourceUsers);
   const bonusKeys = resources.map((resource) => `industry.resource.${resource}`);
   for (const countryId of ids) {
     const country = state.countries[countryId]!;

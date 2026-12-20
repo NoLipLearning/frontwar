@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { EconomyRules, EquipmentId } from './economy';
 import { warKey } from './land';
-import { areAllied, guarantees, lawRule, sameFaction } from './politics';
+import { areAllied, guarantees, lawRule, overlordOf, sameFaction } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { postureOf, strategyOf, type StrategyBook } from './strategy';
 
@@ -11,7 +11,9 @@ import { postureOf, strategyOf, type StrategyBook } from './strategy';
  * - Export share. The trade law says what share of its raw materials a country lets others buy
  *   (`exportMilli` on each trade law; a closed economy sells nothing).
  * - Trade opinion. How willing a seller is to deal with a buyer: friends and like-minded
- *   governments first, a rival or a country at war with its friends not at all. A seller turns
+ *   governments first, a rival or a country at war with its close friends (faction, overlord or
+ *   subject) not at all. A neutral with only a treaty or a guarantee still trades with both sides,
+ *   as Portugal, Sweden, Turkey and the Soviet Union sold to Germany in 1939-41. A seller turns
  *   down deals and licences below the rule's minimum, and the computer buys from the best-liked
  *   seller that has enough.
  * - Embargoes. A country can refuse to sell anything to another ("BY>TARGET" in
@@ -89,13 +91,18 @@ export function tradeOpinion(state: GameState, rules: EconomyRules, seller: Coun
   const ideology = Math.trunc((affinity * r.ideologyShareMilli) / MILLI);
   if (ideology !== 0) parts.push({ key: 'ideology', milli: ideology });
   if (state.strategy?.[seller]?.rival === buyer) parts.push({ key: 'rival', milli: r.rivalMilli });
-  // At war with one of the seller's friends.
+  // At war with one of the seller's close friends.
   for (const war of state.wars) {
     const [x, y] = war.split('|') as [string, string];
     const foe = x === buyer ? y : y === buyer ? x : '';
-    if (foe && foe !== seller && areAllied(state, seller, foe)) { parts.push({ key: 'enemyOfFriend', milli: r.enemyOfFriendMilli }); break; }
+    if (foe && foe !== seller && closeFriends(state, seller, foe)) { parts.push({ key: 'enemyOfFriend', milli: r.enemyOfFriendMilli }); break; }
   }
   return { totalMilli: parts.reduce((s, p) => s + p.milli, 0), parts };
+}
+
+/** Bound closely enough to cut trade with each other's enemies: one faction, or overlord and subject. */
+export function closeFriends(state: GameState, a: CountryId, b: CountryId): boolean {
+  return sameFaction(state, a, b) || overlordOf(state, a) === b || overlordOf(state, b) === a;
 }
 
 /** Why `seller` will not sell to `buyer`, or '' when it will. */
@@ -186,8 +193,9 @@ export function liftEmbargo(state: GameState, by: CountryId, target: CountryId):
 /**
  * The computer's trade diplomacy, once a month:
  * - Licences for equipment its strategy wants and it cannot make, from the best-liked country that can.
- * - Embargoes from history once their date comes, and on any country at war with one of its friends
- *   (lifted when that war ends).
+ * - Embargoes from history once their date comes, and on any country at war with one of its close
+ *   friends, faction or overlord or subject (lifted when that war ends). A pact or a guarantee alone
+ *   does not: neutrals sold to both sides.
  */
 export function planTradeRelationsOrders(state: GameState, rules: EconomyRules, country: CountryId, today: string): Command[] {
   const relations = rules.trade?.relations;
@@ -217,8 +225,8 @@ export function planTradeRelationsOrders(state: GameState, rules: EconomyRules, 
   for (const war of state.wars) {
     const [a, b] = war.split('|') as [string, string];
     if (a === country || b === country) continue;
-    // A friend's enemy: the side that is not the friend, when only one side is a friend.
-    const fa = areAllied(state, country, a), fb = areAllied(state, country, b);
+    // A close friend's enemy: the side that is not the friend, when only one side is a friend.
+    const fa = closeFriends(state, country, a), fb = closeFriends(state, country, b);
     if (fa && !fb) wanted.add(b);
     if (fb && !fa) wanted.add(a);
   }
