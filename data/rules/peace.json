@@ -9,14 +9,14 @@
   "borderWarNote": "A limited war (a border war, such as the Winter War) ends at the table once the defender is halfway to its surrender line after at least 30 days: it gives up the states the attacker holds in full, never the capital's, and keeps the rest. Finland signed the Moscow Peace on 13 March 1940 once the Mannerheim Line broke, ceding Karelia while Helsinki held.",
   "borderWar": { "settleAtLineShareMilli": 500, "minDays": 30 },
   "surrender": {
-    "note": "A country at war gives up when the worth of its ground held by enemies, as a share of all it owns, reaches surrenderAtMilli. Losing the capital province adds capitalLostMilli on top.",
+    "note": "A country at war gives up when the worth of its ground held by enemies, as a share of all it owns, reaches surrenderAtMilli. Losing the capital province adds capitalLostMilli on top: most countries of the war gave up when their capital fell (Warsaw, Paris, Belgrade, Athens, Berlin).",
     "surrenderAtMilli": 800,
-    "capitalLostMilli": 150,
+    "capitalLostMilli": 200,
     "byWarSupportNote": "With politics in play the line moves with war support, as a people's will to fight decides how much it endures: 65% of its worth lost at 20% war support or less, 90% at 80% or more, straight between. A war in its first minWarDays days brings no surrender (a capital taken in the first hours is not yet defeat).",
     "byWarSupport": { "supportLowMilli": 200, "lineLowMilli": 650, "supportHighMilli": 800, "lineHighMilli": 900 },
     "minWarDays": 7,
-    "wearinessNote": "War weariness, on the surrender line only: the war support the line is read from falls by perShareLostMilli thousandths for each whole share of the country's worth in enemy hands and by capitalMilli while its capital is held. With half its worth and its capital lost a country at full war support stands at 30% for this, so its line is about 69% instead of 90%: France 1940 gave up with Paris and about half the country taken. Civil-war sides keep their own rule. FrontWar's own values.",
-    "weariness": { "perShareLostMilli": 1000, "capitalMilli": 200 }
+    "wearinessNote": "War weariness, on the surrender line only: the war support the line is read from falls by perShareLostMilli thousandths for each whole share of the country's worth in enemy hands and by capitalMilli while its capital is held. With half its worth and its capital lost a country at full war support stands at 20% for this, so its line falls to 65% instead of 90%, and half its worth plus the capital (20 points) is past it: France 1940 gave up with Paris and about half the country taken. China's Condition from 1937 (space for time) keeps it fighting. Civil-war sides keep their own rule. FrontWar's own values.",
+    "weariness": { "perShareLostMilli": 1000, "capitalMilli": 300 }
   },
   "conference": {
     "note": "Each winner gets points: joinShareMilli of the loser's whole worth for taking part, plus heldValueMilli times the worth it holds. Demands cost worth: a state the winner holds in full costs heldDiscountMilli of its worth. Winners pick one demand at a time, most points first. Anything left goes back to the loser. Winners who have not chosen when the deadline passes have their advisers choose for them.",

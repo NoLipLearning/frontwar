@@ -5721,7 +5721,7 @@
       "attackMilli": 25
     },
     "chn_space_for_time": {
-      "surrenderLineMilli": 300
+      "surrenderLineMilli": 500
     },
     "chn_unprepared": {
       "defenceMilli": -250
