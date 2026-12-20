@@ -57,6 +57,11 @@ export interface Strategy {
   decisionsPerMonth: number;
   /** How its armies go on the attack. */
   offensive: OffensiveStyle;
+  /**
+   * Historical play only: the day (YYYY-MM-DD) before which it takes no offensive into an enemy's ground, by enemy (France
+   * and Britain waited behind their lines in 1939-40). It still takes back its own ground and defends. Free play ignores it.
+   */
+  holdUntil?: Record<CountryId, string>;
   /** Fewest warships (any ship that fights) a fleet must have to put to sea in wartime. */
   minFleetWarships: number;
   /** Smaller habits of the computer's play. Absent in a hand-made strategy: none of them apply. */
@@ -240,6 +245,14 @@ export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => s
  * the country's own, made bolder by the pressure from anchors that are behind schedule. No pressure:
  * the style unchanged.
  */
+/** Whether the strategy's `holdUntil` still keeps the country from striking into `enemy`'s ground today. */
+export function heldBack(state: GameState, strategy: Strategy | undefined, enemy: CountryId): boolean {
+  const until = strategy?.holdUntil?.[enemy];
+  if (!until || state.options?.computer === 'free') return false;
+  const day = dayFromText(until);
+  return day >= 0 && Math.floor(state.hour / HOURS_PER_DAY) < day;
+}
+
 export function steeredOffensive(strategy: Strategy | undefined, enemy?: CountryId): OffensiveStyle {
   const style = offensiveOf(strategy);
   const steer = strategy?.steer;

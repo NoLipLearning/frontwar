@@ -48,5 +48,9 @@
  "offensive": {
   "oddsMilli": 800,
   "oddsUnderEnemySkyMilli": 1100
+ },
+ "holdUntilNote": "France's armies waited behind the Maginot Line from September 1939 (the Saar offensive went 8 km and turned back) and never struck into Germany before its fall. Historical play only: until this day it takes back its own ground but takes no offensive into Germany. Without it the computer's France marched 30 to 60 formations into Baden while Germany fought Poland (why reports and probes, 2026-12-20).",
+ "holdUntil": {
+  "DEU": "1941-01-01"
  }
 }

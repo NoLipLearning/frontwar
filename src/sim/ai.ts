@@ -1,4 +1,4 @@
-import { aiLuck, arsenalSites, coolingDown, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
+import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
@@ -1169,9 +1169,11 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   // Enemy ports with nobody in them, then the rest of the enemy's empty coast: a country that
   // guards every port can still be landed on beside one.
   const defended = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).some((id) => foes.has(state.units[id]?.owner ?? ''));
-  const open = [...state.ports].sort((a, b) => a - b).filter((p) => foes.has(round.held[p]!) && !defended(p) && land.seaOf[p] !== 0);
+  // Not yet on an enemy its strategy waits to strike (holdUntil): Britain landed nowhere in Germany before 1944.
+  const fair = (foe: CountryId) => foes.has(foe) && !heldBack(state, strategy, foe);
+  const open = [...state.ports].sort((a, b) => a - b).filter((p) => fair(round.held[p]!) && !defended(p) && land.seaOf[p] !== 0);
   const coast: ProvinceId[] = [];
-  for (const foe of [...foes].sort()) for (const p of round.provincesOf.get(foe) ?? []) if (land.seaOf[p] !== 0 && !ports.has(p) && !defended(p)) coast.push(p);
+  for (const foe of [...foes].sort()) if (fair(foe)) for (const p of round.provincesOf.get(foe) ?? []) if (land.seaOf[p] !== 0 && !ports.has(p) && !defended(p)) coast.push(p);
   open.push(...coast.sort((a, b) => a - b));
   if (open.length === 0) return [];
   const sent = new Map<ProvinceId, number>();
@@ -2476,6 +2478,12 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   for (const u of army.units) organisation += state.units[u]!.organisationMilli;
   organisation = army.units.length > 0 ? Math.floor(organisation / army.units.length) : 0;
   const short = shortOfMen(state, country, strategy);
+  // History's waiting years (holdUntil in the strategy file): no offensive into the enemy's ground yet, only to take back its own.
+  let doctrine = false;
+  if (!holding && !(army.target > 0 && state.states[land.state[army.target] ?? '']?.owner === country) && enemies.some((e) => heldBack(state, strategy, e))) {
+    holding = doctrine = true;
+    if (noting()) note(state.hour, country, army.id, 'off.hold.doctrine', { enemy });
+  }
   // For the diary: the pool and the least it wants before attacking.
   const men = () => {
     const own = state.countries[country]!;
@@ -2510,7 +2518,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   if (short || holding || organisation < 700) {
     if (noting()) {
       if (short) note(state.hour, country, army.id, 'off.hold.short', men());
-      else if (holding) note(state.hour, country, army.id, 'off.hold.holding', { own: army.units.length, facing: facingHere() });
+      else if (holding && !doctrine) note(state.hour, country, army.id, 'off.hold.holding', { own: army.units.length, facing: facingHere() });
       else note(state.hour, country, army.id, 'off.hold.org', { orgMilli: organisation });
     }
     return;

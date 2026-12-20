@@ -55,6 +55,7 @@ export const DIARY_CODES: Record<string, string> = {
   'off.running': 'Attacking (organisation {orgMilli})',
   'off.hold.short': 'Holds: short of men (pool {manpower} below {needed})',
   'off.hold.holding': 'Holds: not the main effort and fewer than the enemy here ({own} against {facing})',
+  'off.hold.doctrine': 'Holds: its strategy waits before striking into {enemy} (holdUntil)',
   'off.hold.org': 'Holds: resting (organisation {orgMilli}, needs 700)',
   'off.wait.war': 'Waits on the border: not at war with {enemy} yet',
   'off.wait.contact': 'Waits: none of its formations touches the enemy toward {target}',

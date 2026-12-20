@@ -432,3 +432,15 @@ describe('the computer takes back its own ground', () => {
     expect(planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id)).toMatchObject({ target: warsaw });
   });
 });
+
+describe('the computer waits as history did', () => {
+  it('takes no offensive into an enemy its strategy holds back from until a day, except in Free play', () => {
+    const { state, army } = offensiveReady();
+    army.planningMilli = planningMaxMilli(ops, army);
+    const waits: Strategy = { ...strategy, holdUntil: { POL: '1950-01-01' } };
+    expect(executes(planOperations(state, land, 'DEU', undefined, waits), army.id)).toBe(false);
+    expect(executes(planOperations(state, land, 'DEU', undefined, { ...strategy, holdUntil: { POL: '1936-01-02' } }), army.id)).toBe(true);
+    state.options = { ...state.options, computer: 'free' };
+    expect(executes(planOperations(state, land, 'DEU', undefined, waits), army.id)).toBe(true);
+  });
+});
