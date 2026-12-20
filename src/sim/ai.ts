@@ -2381,6 +2381,28 @@ function planFallback(land: LandData, army: ArmyState, contacts: readonly Contac
   commands.push({ type: 'army.fallback', country: army.owner, army: army.id, provinces: wanted });
 }
 
+/**
+ * The province of the army's own country's states, held by one of `foes`, nearest the army's formations (0 when none):
+ * the computer takes its own ground back before it strikes into the enemy's.
+ */
+function ownGroundLost(state: GameState, land: LandData, army: ArmyState, foes: ReadonlySet<CountryId>, held: readonly CountryId[], waiting: (p: ProvinceId) => boolean): ProvinceId {
+  if (army.units.length === 0) return 0;
+  const at = (p: ProvinceId) => land.stateIndex[land.state[p]!]!;
+  let lon = 0, lat = 0;
+  for (const id of army.units) { const i = at(state.units[id]!.province); lon += land.stateLon[i] ?? 0; lat += land.stateLat[i] ?? 0; }
+  lon = Math.floor(lon / army.units.length);
+  lat = Math.floor(lat / army.units.length);
+  let best = 0, bestKm = Number.MAX_SAFE_INTEGER;
+  for (const p in state.control) {
+    const province = Number(p);
+    if (!foes.has(held[province]!) || state.states[land.state[province] ?? '']?.owner !== army.owner || waiting(province)) continue;
+    const i = at(province), dx = (land.stateLon[i] ?? 0) - lon, dy = (land.stateLat[i] ?? 0) - lat;
+    const far = dx * dx + dy * dy;
+    if (far < bestKm || (far === bestKm && province < best)) { best = province; bestKm = far; }
+  }
+  return best;
+}
+
 /** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
 const HOLD_DEPTH = 4;
 
@@ -2394,10 +2416,14 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   const style = steeredOffensive(strategy, enemy);
   const foes = new Set(enemies);
   const waiting = (p: ProvinceId) => coolingDown(state, country, land.state[p] ?? '');
-  if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target))) {
+  // Its own ground that this theatre's enemies hold (a landing, or a push over the border) is taken back first, nearest the army first:
+  // without this, Germany's armies aimed at Paris while British, Indian and French formations sat in Lower Saxony and Baden for years.
+  const homeLost = ownGroundLost(state, land, army, foes, held, waiting);
+  const ownTarget = army.target > 0 && state.states[land.state[army.target] ?? '']?.owner === country;
+  if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target)) || (homeLost > 0 && !ownTarget)) {
     // The capital, unless an attack on it broke down lately; else the enemy's most industrial state it still holds that is not waited on.
-    let target = state.countries[enemy]?.capital ?? 0;
-    if (target === 0 || held[target] !== enemy || waiting(target)) {
+    let target = homeLost > 0 ? homeLost : state.countries[enemy]?.capital ?? 0;
+    if (homeLost === 0 && (target === 0 || held[target] !== enemy || waiting(target))) {
       target = 0;
       let best = -1;
       for (const id of sortedIds(state.states)) {
@@ -2412,7 +2438,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (noting()) {
       const capital = state.countries[enemy]?.capital ?? 0;
       if (target === 0) note(state.hour, country, army.id, 'off.noTarget', { enemy });
-      else note(state.hour, country, army.id, 'off.target', { target, why: target === capital ? `capital of ${enemy}` : `most industrial state of ${enemy} left` });
+      else note(state.hour, country, army.id, 'off.target', { target, why: target === homeLost ? `own ground held by ${held[target]}` : target === capital ? `capital of ${enemy}` : `most industrial state of ${enemy} left` });
     }
     if (target === 0 || target === army.target) return;
     const fast = army.units.filter((u) => isFast(state, land, u)).length;
