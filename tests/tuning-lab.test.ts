@@ -36,14 +36,14 @@ describe('Tuning Lab engine', () => {
     expect(peace.outcomes['ms.anschluss']).toBeUndefined(); // milestones appear once a game records them
     expect(peace.goals.score).toEqual({ better: 'higher', weight: 3 });
     expect(testOf({ name: 'x', test: { kind: 'game', years: 4, start: '1936', until: '1939-09-01' }, settings: {}, repeats: 1 })?.id).toBe('peace1936');
-    expect(testOf({ name: 'x', test: { kind: 'game', years: 6, start: '1936' }, settings: {}, repeats: 1 })?.id).toBe('game1936');
+    expect(testOf({ name: 'x', test: { kind: 'game', years: 10, start: '1936' }, settings: {}, repeats: 1 })?.id).toBe('game1936');
     const claude = studies(400).find((s) => s.id === 'claude')!;
-    const run = claude.runs.find((r) => r.test === 'peace1936')!;
+    const run = claude.runs.find((r) => r.test === 'game1936')!;
     expect(run).toBeDefined();
+    expect(run.plan.test).toEqual({ kind: 'game', years: 10, start: '1936' });
     expect(checkPlan(run.plan)).toEqual([]);
     expect(Object.keys(run.plan.settings)).toHaveLength(8);
-    expect(run.plan.test).toMatchObject({ until: '1939-09-01' });
-    expect(Object.keys(outcomes(run.plan, [])).length).toBeGreaterThan(20);
+    expect(outcomes(run.plan, [{ run: '0#0', combo: 0, values: {}, rep: 0, seed: 1, seconds: 1, outcomes: { 'FRA.capitalFell': 1940.45, 'DEU.arsenals39': 70 } }])['FRA.capitalFell']!.unit).toBe('year');
   });
 
   it('checks plans, including settings that name no rule', () => {
@@ -67,8 +67,8 @@ describe('Tuning Lab engine', () => {
       }
     }
     const big = studyPlans('claude', 400);
-    expect(big.map((p) => p.name)).toEqual(['study-france', 'study-soviet', 'study-game1939', 'study-peace1936', 'study-game1936']);
-    expect(big[0]!.repeats).toBe(4);
+    expect(big.map((p) => p.name)).toEqual(['study-game1936', 'study-france', 'study-soviet']);
+    expect(big[1]!.repeats).toBe(4);
     expect(() => studyPlans('nope')).toThrow();
   });
 

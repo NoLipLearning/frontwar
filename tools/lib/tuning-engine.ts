@@ -88,11 +88,11 @@ const TESTS: TestInfo[] = [
     minutesPerGame: 4,
   },
   {
-    id: 'game1936', label: 'Whole game from 1936',
-    description: 'The whole world from 1 January 1936, six years, every country played by the computer, scored against the history yardsticks. The slowest test: use it last.',
-    test: { kind: 'game', years: 6, start: '1936' }, outcomes: {},
+    id: 'game1936', label: 'Whole game 1936-45',
+    description: 'The whole world from 1 January 1936 to the end of 1945, every country played by the computer, scored against every history yardstick. Also records the build-up on 1 September 1939 and the year each capital fell. About 5 minutes a game.',
+    test: { kind: 'game', years: 10, start: '1936' }, outcomes: {},
     goals: { score: { better: 'higher', weight: 3 }, alarms: { better: 'lower' } },
-    minutesPerGame: 3.2,
+    minutesPerGame: 5.3,
   },
   {
     id: 'peace1936', label: 'Road to war 1936-39',
@@ -279,6 +279,8 @@ const STUDY_PATHS: Record<string, string[]> = {
     'land.rules.combat.orgRecoveryDailyMilli',
     'land.rules.supply.foreignGroundMilli',
     'rules.strategy.default.arsenalShareMilli.war',
+    'rules.strategy.default.arsenalShareMilli.prepare',
+    'rules.strategy.default.prepareAtAlarmMilli',
   ],
   game1939: [
     'rules.strategy.default.offensive.oddsMilli',
@@ -332,7 +334,7 @@ function studyRange(path: string, entries: Map<string, RuleEntry>): { min: numbe
 }
 
 const STUDIES = [
-  { id: 'claude', label: 'Study for Claude', description: 'Hundreds of different games across France 1940, Russia 1941, whole games from 1939, the road to war 1936-39 and ten-year games from 1936 (to see 1942-45), each mixing the numbers that matter most for that war at random (plus the rules as they are), exported as one bundle for Claude to analyse.', share: { france: 0.32, soviet: 0.32, game1939: 0.12, peace1936: 0.14, game1936: 0.1 } },
+  { id: 'claude', label: 'Study for Claude', description: 'Mostly whole games from 1936 to the end of 1945, every country played by the computer, each mixing the numbers that matter most at random (plus the rules as they are): the build-up, the road to war, how each war goes and how it ends. A share of quick France 1940 and Russia 1941 games, started from saved worlds just before each war, pin down what decides those two wars. Exported as one bundle for Claude to analyse.', share: { game1936: 0.7, france: 0.15, soviet: 0.15 } },
   { id: 'wars', label: 'Wars only (faster)', description: 'France 1940 and Russia 1941 only, each with random mixes of the numbers that matter most for that war. A good first study: no whole games, so it finishes in a fraction of the time.', share: { france: 0.5, soviet: 0.5 } },
 ] as const;
 
@@ -350,7 +352,7 @@ export function studyPlans(id: string, budget = DEFAULT_BUDGET): SweepPlan[] {
     const info = TESTS.find((t) => t.id === testId)!;
     const games = Math.max(2, Math.round(budget * share));
     const big = budget >= 60;
-    const repeats = info.test.kind === 'game' ? (big ? 3 : 1) : big ? 4 : 2;
+    const repeats = info.test.kind === 'game' ? (big ? 3 : 1) : big ? 4 : games >= 4 ? 2 : 1;
     const mixes = Math.max(1, Math.floor(games / repeats) - 1);
     const settings: SweepPlan['settings'] = {};
     for (const path of STUDY_PATHS[testId] ?? []) {
