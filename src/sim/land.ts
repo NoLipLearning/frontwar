@@ -1894,7 +1894,9 @@ function refugeFor(state: GameState, land: LandData, owner: CountryId, battle: B
 
 /**
  * A formation takes hold of the province it has just entered. The state stays its owner's
- * however much of it is held: only a peace hands land over (see peace.ts).
+ * however much of it is held: only a peace hands land over (see peace.ts). Ground won back for
+ * an ally that is still fighting the enemy who held it goes back to that ally, as an army
+ * freeing a friend's province hands it over rather than ruling it.
  */
 export function takeControl(state: GameState, land: LandData, unit: UnitState): void {
   const province = unit.province;
@@ -1902,7 +1904,8 @@ export function takeControl(state: GameState, land: LandData, unit: UnitState): 
   if (holder === undefined || holder === unit.owner || !atWar(state, unit.owner, holder)) return;
   const stateId = land.state[province]!;
   const region = state.states[stateId]!;
-  if (region.owner === unit.owner) delete state.control[province];
+  const freed = region.owner !== unit.owner && atWar(state, region.owner, holder) && !atWar(state, region.owner, unit.owner);
+  if (region.owner === unit.owner || freed) delete state.control[province];
   else state.control[province] = unit.owner;
   tally('provinces.taken', unit.owner, 1);
 }

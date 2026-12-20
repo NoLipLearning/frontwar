@@ -90,6 +90,22 @@ describe('war', () => {
     expect(state.states[stateId]!.owner).toBe('FRA');
     expect(rest.every((p) => state.control[p] === 'DEU')).toBe(true);
   });
+
+  it('hands ground won back for an ally that still fights to that ally, not to the liberator', () => {
+    const { french } = border('plains');
+    const behind = world.provinces.find((p) => p.id === french)!.neighbours.find((n) => ownerOf(n) === 'FRA' && land.state[n] !== undefined)!;
+    const { session, state, units } = setup([{ owner: 'GBR', formation: 'armour', province: behind }]);
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' }).ok).toBe(true);
+    if (!atWar(state, 'GBR', 'DEU')) expect(session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' }).ok).toBe(true);
+    state.control[french] = 'DEU';
+    const unit = units[0]!;
+    expect(session.issue({ type: 'unit.move', country: 'GBR', unit: unit.id, path: [french] }).ok).toBe(true);
+    let guard = 0;
+    while (unit.path.length > 0 && guard++ < 5000) session.advance(1);
+    expect(unit.province).toBe(french);
+    expect(state.control[french]).toBeUndefined();
+    expect(controllerOf(state, land, french)).toBe('FRA');
+  });
 });
 
 describe('battles', () => {
