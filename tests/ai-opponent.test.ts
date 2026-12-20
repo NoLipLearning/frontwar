@@ -326,6 +326,34 @@ describe('the computer keeps its fronts steady', () => {
   });
 });
 
+describe('the computer\'s main effort', () => {
+  it('gives the sector where the enemy line is thinnest to the army with the armour', () => {
+    const { state } = offensiveReady();
+    const [a, b] = Object.values(state.armies).filter((x) => x.owner === 'DEU').sort((x, y) => (x.id < y.id ? -1 : 1));
+    // The second army has the armour.
+    for (const id of a!.units) if (state.units[id]!.formation === 'armour') state.units[id]!.formation = 'infantry';
+    for (const id of b!.units.slice(0, 4)) state.units[id]!.formation = 'armour';
+    const draw = () => {
+      a!.plan = 'none'; b!.plan = 'none';
+      const fronts = planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front') as { army: string; sector: string[] }[];
+      return { a: fronts.find((c) => c.army === a!.id)?.sector ?? [], b: fronts.find((c) => c.army === b!.id)?.sector ?? [] };
+    };
+    const first = draw();
+    expect(first.a.length * first.b.length).toBeGreaterThan(0);
+    // Poland masses everything opposite the armour army's stretch.
+    const facing = new Set<number>();
+    for (const st of first.b) for (const p of land.provincesOfState[st] ?? []) for (const n of land.neighbours[p]!) if (state.states[land.state[n]!]!.owner === 'POL') facing.add(n);
+    const template = state.units[a!.units[0]!]!;
+    [...facing].sort((x, y) => x - y).forEach((p, i) => {
+      for (let k = 0; k < 6; k++) state.units[`POLX${i}-${k}`] = { ...template, id: `POLX${i}-${k}`, owner: 'POL', province: p, path: [] };
+    });
+    // Drawn afresh, the armour army takes the thinly held stretch, the other army the crowded one.
+    const second = draw();
+    expect(second.b).toEqual(first.a);
+    expect(second.a).toEqual(first.b);
+  });
+});
+
 describe('the computer releases surplus blockers', () => {
   it('keeps only as many formations at a block as it asks for and frees the rest for the armies', () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });

@@ -2257,9 +2257,60 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       cuts.push(at);
     }
     cuts.push(states.length);
+    // The main effort: the army with the most fast formations takes the sector where the enemy's
+    // line is weakest (its thinnest held province, weighed by forts and ground), changing places
+    // with the army whose sector that was. Without this the armour went wherever its army stood on
+    // the map: in 1940 the German armour faced the Maginot Line, never the Ardennes.
+    // Chosen when the theatre's sectors are drawn afresh (a new front or a new enemy); after that the
+    // army keeps the stretch it already holds most of, so the armies do not change places back and
+    // forth as the enemy shifts formations along the line.
+    const slot = mine.map((_, i) => i);
+    if (t === main && mine.length > 1 && ops.spearheadHopFormations !== undefined) {
+      const fastCount = mine.map((a) => a.units.filter((u) => isFast(state, land, u)).length);
+      let punch = 0;
+      for (let i = 1; i < mine.length; i++) if (fastCount[i]! > fastCount[punch]!) punch = i;
+      if (fastCount[punch]! >= SPEARHEAD_FAST) {
+        const foes = new Set(t.enemies);
+        const fort = land.rules.combat.fortDefencePerLevelMilli ?? 0;
+        const held = new Map<ProvinceId, number>();
+        const heldAt = (p: ProvinceId) => {
+          let n = held.get(p);
+          if (n !== undefined) return n;
+          const region = state.states[land.state[p] ?? ''];
+          const ground = land.terrainRules.terrain[land.terrain[p]!]?.defenceMilli ?? 0;
+          n = 0;
+          for (const id of round.unitsAt.get(p) ?? []) {
+            const u = state.units[id];
+            if (u && foes.has(u.owner)) n += Math.floor((u.strengthMilli * Math.max(0, MILLI + ground + (region?.owner === u.owner ? (region.forts ?? 0) * fort : 0))) / MILLI);
+          }
+          held.set(p, n);
+          return n;
+        };
+        const weakest = (i: number) => {
+          const part = new Set(states.slice(cuts[i]!, cuts[i + 1]!));
+          let low = Number.MAX_SAFE_INTEGER;
+          for (const c of t.contacts) if (part.has(land.state[c.own]!) && foes.has(c.enemy)) low = Math.min(low, heldAt(c.foe));
+          return low;
+        };
+        const army = mine[punch]!;
+        const fresh = army.plan !== 'front' || army.enemy !== enemy || army.sector.length === 0;
+        const own = new Set(army.sector);
+        const overlap = (i: number) => states.slice(cuts[i]!, cuts[i + 1]!).reduce((n, id) => n + (own.has(id) ? 1 : 0), 0);
+        let best = 0;
+        for (let i = 1; i < mine.length; i++) if (fresh ? weakest(i) < weakest(best) : overlap(i) > overlap(best)) best = i;
+        // A stretch held far more thinly than its own (by a third) draws it away even so.
+        if (!fresh) {
+          let thin = 0;
+          for (let i = 1; i < mine.length; i++) if (weakest(i) < weakest(thin)) thin = i;
+          if (weakest(thin) * 3 < weakest(best) * 2) best = thin;
+        }
+        slot[punch] = best;
+        slot[best] = punch;
+      }
+    }
     mine.forEach((army, i) => {
       // One army takes the whole border; several split it into sectors of roughly equal length.
-      let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[i]!, cuts[i + 1]!);
+      let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[slot[i]!]!, cuts[slot[i]! + 1]!);
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
       // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):
@@ -2368,6 +2419,9 @@ export function planBorderWatchOrders(state: GameState, land: LandData, country:
 }
 
 /** Armour and motorised formations: the ones that break through and drive deep. */
+/** Fast formations an army needs to drive a spearhead rather than press on a broad front. */
+const SPEARHEAD_FAST = 3;
+
 function isFast(state: GameState, land: LandData, id: UnitId): boolean {
   const unit = state.units[id];
   const type = unit ? formationRule(state, land, unit.formation)?.unitType : undefined;
@@ -2485,7 +2539,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     }
     if (target === 0 || target === army.target) return;
     const fast = army.units.filter((u) => isFast(state, land, u)).length;
-    commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= 3 ? 'spearhead' : 'broad' });
+    commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= SPEARHEAD_FAST ? 'spearhead' : 'broad' });
     return;
   }
   // A war to come: the army stands on the border and builds its plan until the war begins.

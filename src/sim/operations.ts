@@ -810,7 +810,9 @@ export function runOperations(state: GameState, land: LandData): void {
       mine.set(at, (mine.get(at) ?? 0) + 1);
     }
     const countryLoad = load;
-    const room = land.rules.supply ? (id: string) => feeds(id) - ((countryLoad.get(id) ?? 0) - (mine.get(id) ?? 0)) : undefined;
+    // Only on the country's own ground: an army that waits massed at home starves for nothing, while
+    // one advancing on enemy ground outruns its supply for a while, as armies did (Japan in China).
+    const room = land.rules.supply ? (id: string) => state.states[id]?.owner !== army.owner ? Number.MAX_SAFE_INTEGER : feeds(id) - ((countryLoad.get(id) ?? 0) - (mine.get(id) ?? 0)) : undefined;
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held, side), foreign, room);
     if (picture.front.length === 0) {
       // The whole line is across the water from the army: it goes by ship.
@@ -939,7 +941,7 @@ export function runOperations(state: GameState, land: LandData): void {
       for (const u of left) {
         if (u.path.length > 0) continue;
         const here = land.state[u.province]!;
-        if ((countryLoad.get(here) ?? 0) <= feeds(here)) continue;
+        if (state.states[here]?.owner !== army.owner || (countryLoad.get(here) ?? 0) <= feeds(here)) continue;
         const to = noRoom.has(army.owner) ? 0 : nearestRoom(land, held, army.owner, u.province, (id) => !lineStates.has(id) && (countryLoad.get(id) ?? 0) < feeds(id), (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
         if (to === 0) noRoom.add(army.owner);
         if (to !== 0 && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) {
