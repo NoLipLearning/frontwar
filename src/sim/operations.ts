@@ -1,7 +1,7 @@
 import type { Terrain } from './world';
 import { note, noting } from './diary';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { atWar, canEnter, controllerOf, findPath, friendsOf, holdersOf, railStepsOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, controllerOf, findPath, friendsOf, holdersOf, railStepsOf, setMarching, stackingMilli, supplyCapacityMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import { checkLanding, checkSail, convoysInLandings, orderLanding, orderSail, sailDays, sailKm } from './landings';
@@ -453,6 +453,8 @@ export interface OperationPicture {
   spearhead: ProvinceId[];
   /** Formations wanted on each front province, matching `front`. */
   wanted: number[];
+  /** Formations held back in reserve because the front's states cannot feed more (`runOperations`). */
+  reserve?: number;
 }
 
 /** Whether one list of numbers sorts before another, first difference deciding. */
@@ -483,7 +485,44 @@ export function reachOf(state: GameState, land: LandData, army: ArmyState, held:
 }
 
 /** `reach`, when given, leaves out parts of the line the army cannot get to. */
-export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: ProvinceCounts): OperationPicture {
+export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: ProvinceCounts, room?: (stateId: string) => number): OperationPicture {
+  const picture = linePicture(state, land, army, held, contacts, targetHops, reach, foreign);
+  if (room) capBySupply(land, picture, army.units.length, room);
+  return picture;
+}
+
+/**
+ * No more of the army's formations on a state's part of the line than the state can feed (`room`,
+ * after the country's other formations there), keeping at least one on each front province that
+ * had one: the rest stand back in reserve. Massed on one state of the border, an army starved and
+ * wasted away before it ever attacked (Germany's west front over the winter of 1939-40).
+ */
+function capBySupply(land: LandData, picture: OperationPicture, n: number, room: (stateId: string) => number): void {
+  const byState = new Map<string, number[]>();
+  picture.front.forEach((p, i) => {
+    const id = land.state[p]!;
+    const list = byState.get(id);
+    if (list) list.push(i);
+    else byState.set(id, [i]);
+  });
+  for (const id of [...byState.keys()].sort()) {
+    const list = byState.get(id)!;
+    const least = list.reduce((k, i) => k + (picture.wanted[i]! > 0 ? 1 : 0), 0);
+    let over = list.reduce((k, i) => k + picture.wanted[i]!, 0) - Math.max(least, room(id));
+    // Taken from the most crowded province first (ties: the lower province number), never below one.
+    while (over > 0) {
+      let at = -1;
+      for (const i of list) if (picture.wanted[i]! > 1 && (at < 0 || picture.wanted[i]! > picture.wanted[at]! || (picture.wanted[i] === picture.wanted[at] && picture.front[i]! < picture.front[at]!))) at = i;
+      if (at < 0) break;
+      picture.wanted[at]!--;
+      over--;
+    }
+  }
+  const placed = picture.wanted.reduce((a, b) => a + b, 0);
+  if (placed < n) picture.reserve = n - placed;
+}
+
+function linePicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: ProvinceCounts): OperationPicture {
   const rules = land.rules.operations;
   const picture: OperationPicture = { army: army.id, front: [], contacts: [], spearhead: [], wanted: [] };
   if (army.plan === 'front') {
@@ -594,6 +633,28 @@ function nearestOpening(land: LandData, held: CountryId[], side: ReadonlySet<Cou
   return 0;
 }
 
+/** The nearest province of the country's own, from `from`, in a state that `fits`; 0 when none is in reach. */
+function nearestRoom(land: LandData, held: CountryId[], country: CountryId, from: ProvinceId, fits: (stateId: string) => boolean, marks: SearchMarks): ProvinceId {
+  const round = ++marks.round;
+  marks.mark[from] = round;
+  let frontier = [from];
+  for (let d = 0; d < 20 && frontier.length > 0; d++) {
+    const next: ProvinceId[] = [];
+    let found = 0;
+    for (const at of frontier) {
+      for (const n of land.neighbours[at]!) {
+        if (marks.mark[n] === round || held[n] !== country) continue;
+        marks.mark[n] = round;
+        if (fits(land.state[n]!) && (found === 0 || n < found)) found = n;
+        next.push(n);
+      }
+    }
+    if (found) return found;
+    frontier = next;
+  }
+  return 0;
+}
+
 /** Sends a formation to a place on the line by the quickest way over its own side's ground. */
 function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId, held?: readonly CountryId[], standing?: Map<ProvinceId, UnitState[]>): boolean {
   // A formation preparing a landing waits at its port.
@@ -643,6 +704,11 @@ export function runOperations(state: GameState, land: LandData): void {
   let marks: SearchMarks | undefined;
   // Each country's side: itself and the allies and subjects whose ground its armies may use.
   const sides = new Map<CountryId, Set<CountryId>>();
+  // Formations of each country by the state they stand in or are bound for, and what each state can feed.
+  const loads = new Map<CountryId, Map<string, number>>();
+  const capacity = new Map<string, number>();
+  // Countries with no state left that has room this round: their reserve stops looking.
+  const noRoom = new Set<CountryId>();
   for (const id of ids) {
     const army = state.armies[id]!;
     if (army.invasion && runInvasion(state, land, army, held)) continue;
@@ -667,7 +733,34 @@ export function runOperations(state: GameState, land: LandData): void {
     if (!foreign) foreignByOwner.set(army.owner, (foreign = (foreignOf ??= foreignCounter(state))(army.owner)));
     let side = sides.get(army.owner);
     if (!side) sides.set(army.owner, (side = friendsOf(state, army.owner)));
-    const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held, side), foreign);
+    // What each state can feed: the country's formations there or on their way, against its supply capacity.
+    if (loads.size === 0) {
+      // Counted once for every country (a sum, so the order does not matter).
+      for (const id in state.units) {
+        const u = state.units[id]!;
+        let byState = loads.get(u.owner);
+        if (!byState) loads.set(u.owner, (byState = new Map()));
+        const at = land.state[u.path.length > 0 ? u.path[u.path.length - 1]! : u.province]!;
+        byState.set(at, (byState.get(at) ?? 0) + 1);
+      }
+    }
+    let load = loads.get(army.owner);
+    if (!load) loads.set(army.owner, (load = new Map()));
+    const feeds = (id: string) => {
+      const key = `${army.owner}|${id}`;
+      let n = capacity.get(key);
+      if (n === undefined) capacity.set(key, (n = Math.floor(supplyCapacityMilli(state, land, army.owner, id) / MILLI)));
+      return n;
+    };
+    const mine = new Map<string, number>();
+    for (const uid of army.units) {
+      const u = state.units[uid]!;
+      const at = land.state[u.path.length > 0 ? u.path[u.path.length - 1]! : u.province]!;
+      mine.set(at, (mine.get(at) ?? 0) + 1);
+    }
+    const countryLoad = load;
+    const room = land.rules.supply ? (id: string) => feeds(id) - ((countryLoad.get(id) ?? 0) - (mine.get(id) ?? 0)) : undefined;
+    const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held, side), foreign, room);
     if (picture.front.length === 0) {
       // The whole line is across the water from the army: it goes by ship.
       sailToLine(state, land, army, army.units.map((u) => state.units[u]!), wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
@@ -777,10 +870,32 @@ export function runOperations(state: GameState, land: LandData): void {
     }
     for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && !take(u.province)) spare.push(u);
     let left: UnitState[] = [];
+    // Once every place on the line is taken, the rest need not search for one (the reserve).
+    let openings = 0;
+    for (const n of open.values()) openings += n;
     for (const u of spare) {
+      if (openings <= 0) { left.push(u); continue; }
       const to = nearestOpening(land, held, side, u.province, open, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
-      if (to !== 0 && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) take(to);
+      if (to !== 0 && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) { take(to); openings--; }
       else left.push(u);
+    }
+    // The reserve: formations the line's states cannot feed wait where they are fed, or go back to
+    // the nearest state of their own that has room.
+    if (room && (picture.reserve ?? 0) > 0 && left.length > 0 && !noRoom.has(army.owner)) {
+      const lineStates = new Set(picture.front.map((p) => land.state[p]!));
+      const still: UnitState[] = [];
+      for (const u of left) {
+        if (u.path.length > 0) continue;
+        const here = land.state[u.province]!;
+        if ((countryLoad.get(here) ?? 0) <= feeds(here)) continue;
+        const to = noRoom.has(army.owner) ? 0 : nearestRoom(land, held, army.owner, u.province, (id) => !lineStates.has(id) && (countryLoad.get(id) ?? 0) < feeds(id), (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
+        if (to === 0) noRoom.add(army.owner);
+        if (to !== 0 && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) {
+          countryLoad.set(here, (countryLoad.get(here) ?? 0) - 1);
+          countryLoad.set(land.state[to]!, (countryLoad.get(land.state[to]!) ?? 0) + 1);
+        } else still.push(u);
+      }
+      left = still;
     }
     // Places out of reach (across the sea, or beyond enemy ground) leave formations over:
     // they join the nearest part of the line they can reach.
