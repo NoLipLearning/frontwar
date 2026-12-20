@@ -174,6 +174,26 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
     session = computerGame(world, p.seed, p.start ?? '1936');
   }
   const until = p.until ?? (p.war ? WARS[p.war].until : '1942-01-01');
+  const name = `${p.war ?? p.start ?? '1936'}-${p.attacker}-${p.defender}-seed${p.seed}`;
+  const text = whyOfSession(world, session, { ...p, until });
+  const dir = join(process.cwd(), 'reports', 'why');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${name}.md`);
+  writeFileSync(file, text.body);
+  return { file, headline: text.headline };
+}
+
+/** What `whyOfSession` needs: the two sides, the objective state (the defender's capital's when absent), the last day to play. */
+export interface WhyWatch { sets?: string[]; attacker: string; defender: string; objective?: string; until: string; through?: boolean; seed?: number; war?: QuickWar; start?: string }
+
+/**
+ * Plays an existing session on to `until` (or until the objective falls, or past it with
+ * `through` until the defender gives up) with the computer's diary open, and returns the why
+ * report as Markdown. The session is advanced; the rules never read the diary, so the game
+ * plays out as it would have without it.
+ */
+export function whyOfSession(world: World, session: GameSession, p: WhyWatch): { body: string; headline: string } {
+  const until = p.until;
   const end = dayFromText(until) * HOURS_PER_DAY;
   const keeper = new DiaryKeeper(new Set([p.attacker, p.defender]));
   const land = world.land;
@@ -242,13 +262,7 @@ export function playWhy(world: World, p: WhyParams): WhyResult {
   } finally {
     setDiary(null);
   }
-  const name = `${p.war ?? p.start ?? '1936'}-${p.attacker}-${p.defender}-seed${p.seed}`;
-  const text = writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName });
-  const dir = join(process.cwd(), 'reports', 'why');
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${name}.md`);
-  writeFileSync(file, text.body);
-  return { file, headline: text.headline };
+  return writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName });
 }
 
 // ---- Wording -------------------------------------------------------------------------------------
@@ -276,7 +290,7 @@ const BUCKET: Record<string, string> = {
 
 interface Ctx { objective: string; objectiveName: string; fell: string; gaveUp: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
 
-function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: Day[], p: WhyParams, ctx: Ctx): { body: string; headline: string } {
+function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: Day[], p: WhyWatch & { sets?: string[] }, ctx: Ctx): { body: string; headline: string } {
   const A = p.attacker, D = p.defender;
   const lines: string[] = [];
   const warDays = daily.filter((d) => d.atWar);
@@ -288,10 +302,10 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
   const inWar = (s: Span) => !firstWar || s.to >= firstWar.hour;
   const spansOf = (country: string) => keeper.spans.filter((s) => s.country === country && inWar(s));
   const objectiveWords = `${ctx.objectiveName} (${ctx.objective})`;
-  lines.push(`# Why: ${world.names[A] ?? A} against ${world.names[D] ?? D}, seed ${p.seed}`);
+  lines.push(`# Why: ${world.names[A] ?? A} against ${world.names[D] ?? D}${p.seed !== undefined ? `, seed ${p.seed}` : ''}`);
   lines.push('');
   lines.push(`Objective: ${objectiveWords}. ${ctx.fell ? `**Fell ${ctx.fell}.**` : `**Not taken by ${ctx.until}.**`}${p.through ? (ctx.gaveUp ? ` **${p.defender} gave up ${ctx.gaveUp}.**` : ` **${p.defender} still fighting on ${ctx.until}.**`) : ''} ${firstWar ? `War from ${dateOf(firstWar.hour)}, ${warDays.length} days.` : '**The two were never at war.**'}`);
-  if (p.sets.length) lines.push(`Settings: ${p.sets.join(', ')}`);
+  if (p.sets?.length) lines.push(`Settings: ${p.sets.join(', ')}`);
   lines.push('');
 
   // ---- The chain: armies -> main effort -> aim -> go -> attack -> full strength ------------------------
