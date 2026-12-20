@@ -25,6 +25,8 @@ export interface Settings {
   calm: boolean;
   /** Dragging on the map draws a box that picks formations (the middle button and the arrow keys then move the map). Off: dragging moves the map and Shift with a drag draws the box. */
   dragSelects: boolean;
+  /** Raised when the default way of picking formations changes, so old saved settings take the new default once (1: a plain drag boxes, as in the genre). */
+  selectVersion: number;
   /** Pushing the pointer against the edge of the map moves the map. */
   edgeScroll: boolean;
   /** Interface language (`LANGUAGES` in lang/language.ts). */
@@ -62,7 +64,9 @@ const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'he
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG', ledger: 'KeyL', outliner: 'KeyO', wiki: 'KeyH', mapMode: 'KeyM', find: 'Slash', home: 'Home', idle: 'Period', help: 'F1' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: false, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
+/** Raised when the default way of picking formations changes (1: a plain left drag boxes formations). */
+const SELECT_VERSION = 1;
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: true, selectVersion: SELECT_VERSION, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
 const KEY = 'frontwar.settings';
 
 /** Settings from saved or imported text, every missing or odd part replaced by its default. Unknown names are dropped. */
@@ -73,7 +77,7 @@ export function normalise(saved: Partial<Settings>): Settings {
   }
   saved = known;
   {
-    return { ...DEFAULTS, ...saved, uiScale: UI_SCALES.includes(saved.uiScale ?? 0) ? saved.uiScale! : 100, news: { ...DEFAULT_NEWS, ...(saved.news ?? {}) }, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
+    return { ...DEFAULTS, ...saved, uiScale: UI_SCALES.includes(saved.uiScale ?? 0) ? saved.uiScale! : 100, news: { ...DEFAULT_NEWS, ...(saved.news ?? {}) }, selectVersion: SELECT_VERSION, dragSelects: saved.selectVersion === SELECT_VERSION ? saved.dragSelects ?? DEFAULTS.dragSelects : DEFAULTS.dragSelects, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
   }
 }
 
