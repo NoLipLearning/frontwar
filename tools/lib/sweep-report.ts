@@ -825,6 +825,50 @@ function buildSummary(plan: SweepPlan, outcomes: Record<string, OutcomeInfo>, a:
     L.push('');
   }
 
+  // What the computer did: the diary as numbers, refused orders and alarms, over every game.
+  const ok = records.filter((r) => !r.error);
+  const diaryNames = a.outcomeNames.filter((o) => o.startsWith('diary.'));
+  const behaving = ok.filter((r) => r.behaviour);
+  if (diaryNames.length || behaving.length) {
+    L.push('## What the computer did, across all games', '', `Behaviour, not results: where the computer's armies spent their war days, what happened to their attack orders, which of its orders the rules refused and which design alarms rang. A habit that shows up in most games, whatever the settings, is the computer's logic to fix; one that moves with a setting is listed under "Settings that change behaviour".`, '');
+    const avg = (o: string, rs: SweepRecord[]) => { const xs = rs.map((r) => r.outcomes?.[o]).filter((v): v is number => typeof v === 'number'); return xs.length ? mean(xs) : null; };
+    const base = ok.filter((r) => r.combo === 0);
+    const sides = [...new Set(diaryNames.map((o) => o.split('.')[1]!))].sort();
+    for (const c of sides) {
+      for (const [part, title] of [['days', `${c}: where its armies' war days went (mean share)`], ['orders', `${c}: what happened to its attack orders (mean share)`]] as const) {
+        const names = diaryNames.filter((o) => o.startsWith(`diary.${c}.${part}.`)).map((o) => ({ o, m: avg(o, ok) ?? 0 })).filter((x) => x.m >= 1).sort((x, y) => y.m - x.m || (x.o < y.o ? -1 : 1));
+        if (!names.length) continue;
+        L.push(`**${title}**`, '', '| | All games | Rules as they are |', '|---|---|---|');
+        for (const { o, m } of names) L.push(`| ${mdCell(outcomeLabel(outcomes, o).replace(/^[A-Z_]{3,5}: /, ''))} | ${fmt(m)}% | ${base.length ? `${fmt(avg(o, base))}%` : '–'} |`);
+        L.push('');
+      }
+      const counts = diaryNames.filter((o) => o.startsWith(`diary.${c}.`) && !/\.(days|orders)\./.test(o));
+      if (counts.length) L.push(`${c}: ${counts.map((o) => `${outcomeLabel(outcomes, o).replace(/^[A-Z_]{3,5}: /, '')} ${fmt(avg(o, ok))} a game`).join('; ')}.`, '');
+    }
+    for (const [field, title, unit] of [['refused', 'Orders the rules refused (the computer asked for something it may not do)', 'times'], ['alarms', 'Design alarms', 'days']] as const) {
+      const tally = new Map<string, { games: number; total: number }>();
+      for (const r of behaving) for (const [k, n] of Object.entries(r.behaviour![field])) { const t = tally.get(k) ?? { games: 0, total: 0 }; t.games++; t.total += n; tally.set(k, t); }
+      if (!tally.size) continue;
+      L.push(`**${title}**`, '', `| | Games | Share of games | Mean ${unit} in those games |`, '|---|---|---|---|');
+      for (const [k, t] of [...tally].sort((x, y) => y[1].games - x[1].games || y[1].total - x[1].total || (x[0] < y[0] ? -1 : 1)).slice(0, 15)) L.push(`| ${mdCell(k)} | ${t.games} | ${pct(t.games / behaving.length)} | ${fmt(t.total / t.games)} |`);
+      L.push('');
+    }
+    const bpairs: { s: string; o: string; e: number }[] = [];
+    for (const o of diaryNames) for (const st of a.settings) bpairs.push({ s: st.path, o, e: a.eta[o]?.[st.path] ?? 0 });
+    bpairs.sort((x, y) => y.e - x.e || (x.s < y.s ? -1 : x.s > y.s ? 1 : x.o < y.o ? -1 : 1));
+    const strongB = bpairs.filter((p) => p.e >= 0.1).slice(0, 10);
+    if (strongB.length) {
+      L.push('**Settings that change behaviour** (share of the game-to-game spread the setting explains)', '');
+      for (const p of strongB) {
+        const st = a.settings.find((x) => x.path === p.s)!;
+        const g = groups(records, st, p.o);
+        const ends = [st.levels[0]!, st.levels[st.levels.length - 1]!].map((l) => `${l.label}: ${fmt(g.get(l.key)?.length ? mean(g.get(l.key)!) : null)}`);
+        L.push(`- ${p.s} → ${outcomeLabel(outcomes, p.o)}: share ${pct(p.e)} (${ends.join(' → ')})`);
+      }
+      L.push('');
+    }
+  }
+
   // Next steps.
   L.push('## Next steps', '');
   for (const s of nextSteps(a, outcomes, records)) L.push(`- ${s}`);

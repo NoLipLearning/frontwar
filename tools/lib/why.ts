@@ -66,10 +66,13 @@ export class DiaryKeeper {
   /** country -> its formations broken in battle: fell back, or cut off and surrendered. */
   broken = new Map<string, { fellBack: number; cutOff: number; routed: number; overrun: number; again1: number; again3: number; again7: number; units: Set<string> }>();
   private lastBreak = new Map<string, number>();
+  /** subject (an army, a formation) -> the country whose note named it. */
+  owner = new Map<string, string>();
   constructor(private watched: ReadonlySet<string>) {}
 
   note(hour: number, country: string, subject: string, code: string, data: DiaryData): void {
     if (!this.watched.has(country)) return;
+    this.owner.set(subject, country);
     const day = Math.floor(hour / HOURS_PER_DAY);
     if (code === 'exec.round') {
       let byDay = this.exec.get(subject);
@@ -213,7 +216,7 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
  * defender left the war: where whyOfSession stops), `finish()` for the report; `detach()` closes
  * the diary (finish does too). The diary is never read by the rules, so the game is unchanged.
  */
-export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day: () => boolean; finish: (seen?: { fell?: string }) => { body: string; headline: string }; detach: () => void } {
+export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day: () => boolean; finish: (seen?: { fell?: string }) => { body: string; headline: string; measures: Record<string, number> }; detach: () => void } {
   const until = p.until;
   const keeper = new DiaryKeeper(new Set([p.attacker, p.defender]));
   const land = world.land;
@@ -288,7 +291,8 @@ export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day
   const finish = (seen: { fell?: string } = {}) => {
     detach();
     if (seen.fell) fell ||= seen.fell;
-    return writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName });
+    const firstWar = daily.find((d) => d.atWar)?.hour;
+    return { ...writeReport(world, session.state, keeper, daily, p, { objective, objectiveName: stateName(objective), fell, gaveUp, until, provinceName, stateName }), measures: diaryMeasures(keeper, [p.attacker, p.defender], firstWar) };
   };
   return { day, finish, detach };
 }
@@ -315,6 +319,80 @@ const BUCKET: Record<string, string> = {
   'off.hold.org': 'holding: resting', 'off.halt.worn': 'holding: worn out',
   'off.target': 'choosing a target', 'off.noTarget': 'no target left',
 };
+
+/** Short names for the offensive reason groups, as measure names (`diary.DEU.days.waitOdds`). */
+const BUCKET_KEY: Record<string, string> = {
+  attacking: 'attacking', 'waiting: odds too poor': 'waitOdds', 'waiting: plan not ready': 'waitPlan', 'waiting: not touching the enemy toward its target': 'waitContact',
+  'waiting on the border: war not begun': 'waitWar', 'holding: short of men': 'holdShort', 'holding: not the main effort': 'holdNotMain', 'holding: resting': 'holdResting',
+  'holding: worn out': 'holdWorn', 'choosing a target': 'choosing', 'no target left': 'noTarget',
+};
+const EXEC_KEYS = ['attacked', 'fighting', 'refused', 'crowded', 'moving', 'notReady', 'behind', 'noWay'] as const;
+const EXEC_WORDS: Record<(typeof EXEC_KEYS)[number], string> = {
+  attacked: 'attacked', fighting: 'were still attacking', refused: 'were held back by odds', crowded: 'were crowded out', moving: 'were marching on own ground',
+  notReady: 'were not rested', behind: 'were behind the spearhead', noWay: 'had no enemy between them and the target',
+};
+
+/**
+ * The diary as numbers, for many games at once (the tuning sweep charts and correlates them with
+ * the settings). Per country: share of its armies' war days by offensive reason, share of attack
+ * orders by what each formation did, formations broken by how, days rebuilding was held back, and
+ * fronts redrawn. Shares are whole percent.
+ */
+export function diaryMeasures(keeper: DiaryKeeper, countries: string[], fromHour?: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of countries) {
+    const days: Record<string, number> = {};
+    let all = 0;
+    for (const s of keeper.spans) {
+      if (s.country !== c || !OFFENSIVE(s.code) || (fromHour !== undefined && s.to < fromHour)) continue;
+      const k = BUCKET_KEY[BUCKET[s.code] ?? ''] ?? 'other';
+      days[k] = (days[k] ?? 0) + s.days;
+      all += s.days;
+    }
+    for (const k of new Set(Object.values(BUCKET_KEY))) out[`diary.${c}.days.${k}`] = all === 0 ? 0 : Math.round(((days[k] ?? 0) * 100) / all);
+    const ex: Record<string, number> = {};
+    let orders = 0;
+    for (const [army, byDay] of keeper.exec) {
+      if (keeper.owner.get(army) !== c) continue;
+      for (const e of byDay.values()) for (const k of EXEC_KEYS) { ex[k] = (ex[k] ?? 0) + e[k]; orders += e[k]; }
+    }
+    for (const k of EXEC_KEYS) out[`diary.${c}.orders.${k}`] = orders === 0 ? 0 : Math.round(((ex[k] ?? 0) * 100) / orders);
+    const b = keeper.broken.get(c);
+    out[`diary.${c}.broken.fellBack`] = b?.fellBack ?? 0;
+    out[`diary.${c}.broken.surrendered`] = (b?.cutOff ?? 0) + (b?.routed ?? 0) + (b?.overrun ?? 0);
+    out[`diary.${c}.broken.again3`] = b?.again3 ?? 0;
+    out[`diary.${c}.refillHeldDays`] = keeper.refillDays.get(c) ?? 0;
+    let redraws = 0;
+    for (const [army, m] of keeper.redraws) if (keeper.owner.get(army) === c) for (const n of m.values()) redraws += n;
+    out[`diary.${c}.redraws`] = redraws;
+  }
+  return out;
+}
+
+/** Plain label and unit for a measure from diaryMeasures, or undefined. */
+export function describeDiaryMeasure(name: string): { label: string; unit: string; note?: string } | undefined {
+  const m = /^diary\.([A-Z]{3}(?:_R)?)\.(.+)$/.exec(name);
+  if (!m) return undefined;
+  const [, c, rest] = m;
+  if (rest!.startsWith('days.')) {
+    const k = rest!.slice(5);
+    const words = Object.entries(BUCKET_KEY).find(([, v]) => v === k)?.[0] ?? k;
+    return { label: `${c}: share of its armies' war days ${words}`, unit: '%', note: "from the computer's diary (off.* notes)" };
+  }
+  if (rest!.startsWith('orders.')) {
+    const k = rest!.slice(7) as (typeof EXEC_KEYS)[number];
+    return { label: `${c}: share of attack orders where formations ${EXEC_WORDS[k] ?? k}`, unit: '%', note: "from the computer's diary (exec.round)" };
+  }
+  const fixed: Record<string, { label: string; unit: string }> = {
+    'broken.fellBack': { label: 'formations broken in battle that fell back', unit: 'breaks' },
+    'broken.surrendered': { label: 'formations broken and surrendered (cut off, routed or run down)', unit: 'formations' },
+    'broken.again3': { label: 'formations broken again within 3 days of the last break', unit: 'breaks' },
+    refillHeldDays: { label: 'days rebuilding formations was held back (equipment or men short)', unit: 'days' },
+    redraws: { label: 'times its armies\' fronts were redrawn', unit: 'redraws' },
+  };
+  const f = fixed[rest!];
+  return f ? { label: `${c}: ${f.label}`, unit: f.unit, note: "from the computer's diary" } : { label: name, unit: '' };
+}
 
 interface Ctx { objective: string; objectiveName: string; fell: string; gaveUp: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
 

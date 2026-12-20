@@ -11,12 +11,12 @@ import { RULES } from '../../src/game/setup';
 import { GameSession, HOURS_PER_DAY, atWar, dateFromHour, dayFromText, loadGame, sortedIds, type GameState } from '../../src/sim';
 import { playLeagueGame, passed, type LeagueBook } from '../league';
 import { WARS, applySets, savedWorld, type QuickWar } from './quick';
-import { Telemetry, describeTelemetryOutcome, storyDigest } from './telemetry';
+import { Telemetry, describeTelemetryOutcome, storyDigest, type GameStory } from './telemetry';
 import { isRange, type OutcomeInfo, type SweepCombo, type SweepPlan, type SweepRecord } from './sweep-types';
 import leagueJson from '../../data/ai/league.json';
 import { sweepReport } from './sweep-report';
 import { computerGame, type World } from './world';
-import { watchWhy } from './why';
+import { describeDiaryMeasure, watchWhy } from './why';
 
 const LEAGUE = leagueJson as unknown as LeagueBook;
 
@@ -162,7 +162,7 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
       const m = book.milestones.find((x) => `ms.${x.id}` === name);
       out[name] = { label: m ? `${m.never ? 'Did not: ' : ''}${m.text}` : name, unit: 'yes=1', note: m ? `${m.from ? `${m.from} to ` : 'by '}${m.by}` : undefined };
     } else if (/^[A-Z]{3}\.states$/.test(name)) out[name] = { label: `${name.slice(0, 3)} states owned at the end`, unit: 'states' };
-    else out[name] = describeTelemetryOutcome(name);
+    else out[name] = describeDiaryMeasure(name) ?? describeTelemetryOutcome(name);
   }
   return out;
 }
@@ -176,6 +176,23 @@ function heldBy(state: GameState, world: World, owner: string, by: string): numb
   let n = 0;
   for (const p in state.control) if (state.control[Number(p)] === by && state.states[world.land.state[Number(p)] ?? '']?.owner === owner) n++;
   return n;
+}
+
+/** How many reasons and alarms of each kind a record keeps (the most frequent first). */
+export const BEHAVIOUR_CAP = 12;
+
+/**
+ * What the computer did in one game, as counted text keys, so a summary can say in how many
+ * games each thing happened: why the rules refused its orders ("DEU army.attack: <reason>") and
+ * the design alarms that rang ("DEU army.idle").
+ */
+export function behaviourOf(story: GameStory): NonNullable<SweepRecord['behaviour']> {
+  const top = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, BEHAVIOUR_CAP));
+  const refused: Record<string, number> = {};
+  for (const [who, reasons] of Object.entries(story.decisions.refusedWhy)) for (const [why, n] of Object.entries(reasons)) refused[`${who}: ${why}`] = n;
+  const alarms: Record<string, number> = {};
+  for (const a of story.alarms) { const k = `${a.country} ${a.code}`; alarms[k] = (alarms[k] ?? 0) + Math.max(1, a.days); }
+  return { refused: top(refused), alarms: top(alarms) };
 }
 
 /** Gives a loaded world its own dice (the battle dice and the computer's luck) for repeat `seed`. */
@@ -281,7 +298,8 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
   const fellOn = plan.test.kind === 'war' && outcomes.fellDays != null ? dateText(session.state.hour) : undefined;
   const why = watch?.finish({ fell: fellOn });
   for (const [k, v] of Object.entries(extra)) if (!(k in outcomes)) outcomes[k] = v;
-  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10, ...(why ? { why: why.headline } : {}) };
+  if (why) Object.assign(outcomes, why.measures);
+  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10, ...(why ? { why: why.headline } : {}), behaviour: behaviourOf(story) };
   const head = `# Game ${game.run}\n\nSettings: ${Object.keys(game.values).length ? Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ') : 'the rules as they are (baseline)'}. Seed ${game.seed}.\n\nOutcomes: ${Object.entries(outcomes).filter(([k]) => !k.includes('.')).slice(0, 12).map(([k, v]) => `${k} ${v ?? '-'}`).join(', ')}.\n\n`;
   return { record, story, digest: head + (why ? `Why: ${why.headline}. The computer's diary and the chain from armies to objective are in the why report (stories/${runFile(game.run)}.why.md).\n\n` : '') + storyDigest(story as Parameters<typeof storyDigest>[0]), why: why?.body };
 }
