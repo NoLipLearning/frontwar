@@ -89,10 +89,10 @@ const TESTS: TestInfo[] = [
   },
   {
     id: 'game1936', label: 'Whole game 1936-45',
-    description: 'The whole world from 1 January 1936 to the end of 1945, every country played by the computer, scored against every history yardstick. Also records the build-up on 1 September 1939 and the year each capital fell. About 5 minutes a game.',
+    description: 'The whole world from 1 January 1936 to the end of 1945, every country played by the computer, scored against every history yardstick. Also records the build-up on 1 September 1939 and the year each capital fell, and the computer\'s decision scorecard. About 10 minutes a game.',
     test: { kind: 'game', years: 10, start: '1936' }, outcomes: {},
     goals: { score: { better: 'higher', weight: 3 }, alarms: { better: 'lower' } },
-    minutesPerGame: 5.3,
+    minutesPerGame: 10,
   },
   {
     id: 'peace1936', label: 'Road to war 1936-39',
