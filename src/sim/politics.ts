@@ -115,8 +115,8 @@ export interface DiplomacyAiRules {
     minSideRatioMilli: number;
     /** An attacking side already this many times stronger (army count, thousandths) gets no help. */
     unneededRatioMilli?: number;
-    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940). */
-    notBefore: Record<CountryId, string>;
+    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940); a key "DEU>CHN" only calls against that enemy. */
+    notBefore: Record<string, string>;
   };
 }
 

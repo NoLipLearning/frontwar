@@ -123,7 +123,7 @@ function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, a
 /**
  * Would the country join a war it is called to? It weighs its government against the caller's,
  * faction ties and leanings, the world's Alarm and whether the side it would join is strong enough.
- * Isolated countries and those with a "not before" date refuse until then.
+ * Isolated countries and those with a "not before" date (for any war, or against one enemy) refuse until then.
  */
 export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country: CountryId, offer: Offer): boolean {
   const ai = rules.ai;
@@ -134,9 +134,9 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   if (!ai || !call || !me || !them || !conflict || !offer.side) return false;
   if (isolated(state, ai, country)) return false;
   const day = Math.floor(state.hour / HOURS_PER_DAY);
-  const wait = call.notBefore[country];
-  if (!isFree(state) && wait !== undefined && day < dayFromText(wait)) return false;
   const foe = leaderOf(conflict, otherSide(offer.side));
+  // "DEU>CHN" keeps a country out of one enemy's war only (Germany never fought China before December 1941).
+  for (const wait of [call.notBefore[country], call.notBefore[`${country}>${foe}`]]) if (!isFree(state) && wait !== undefined && day < dayFromText(wait)) return false;
   // Already fighting that enemy: of course.
   if (isAtWar(state, country, foe)) return true;
   if (state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0)) return false;

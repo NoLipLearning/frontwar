@@ -241,7 +241,7 @@
     }
   ],
   "callToArms": {
-    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. A guarantor of the caller adds guarantorBonusMilli (it is asked, not bound, only when already at war elsewhere; Britain and France were at peace in 1939, but a guarantee is a promise kept). An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941).",
+    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. A guarantor of the caller adds guarantorBonusMilli (it is asked, not bound, only when already at war elsewhere; Britain and France were at peace in 1939, but a guarantee is a promise kept). An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941). A key COUNTRY>ENEMY keeps it out of the war against that enemy only: Germany never joined Japan's war on China; China declared war on Germany on 9 December 1941.",
     "acceptMilli": 700,
     "factionLeaderBonusMilli": 500,
     "factionMemberBonusMilli": 200,
@@ -251,6 +251,7 @@
     "unneededRatioMilli": 3000,
     "notBefore": {
       "BGR": "1941-03-01",
+      "DEU>CHN": "1941-12-09",
       "HUN": "1940-11-20",
       "ITA": "1940-06-10",
       "JPN": "1941-12-07",
