@@ -892,6 +892,8 @@
     "readyOrganisationMilli": 600,
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
+    "spearheadHopFormationsNote": "A spearhead goes in where the enemy is weakest on the way to the target, as a staff picks its main effort: one province nearer the target is worth this many defending formations, each weighed by forts and ground. Without it every German spearhead drove into the Maginot Line (forts 4, 13 formations a province), the shortest way to Paris, and was refused by the odds for months.",
+    "spearheadHopFormations": 2,
     "targetSearchDepth": 200,
     "estimateOrgFloorMilliNote": "When a commander weighs the odds before attacking, each formation on both sides counts by its organisation (its readiness to fight), never below 30%: a broken formation that has just fallen back is not a full defender. Before this the computer counted formations by strength alone, so every beaten formation that fell back into the next province made that province look as strong as ever.",
     "estimateOrgFloorMilli": 300,

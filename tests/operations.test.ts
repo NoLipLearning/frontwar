@@ -12,6 +12,8 @@ import {
   portGuards,
   saveGame,
   supplyCapacityMilli,
+  operationPicture,
+  targetHopsOf,
   type EconomyRules,
   type GameState,
   type LandRules,
@@ -158,6 +160,34 @@ describe('offensives', () => {
       for (const b of currentBattles(session.state, land)) for (const line of b.attackers.lines) if (army.units.includes(line.unit)) found = line.planMilli;
     }
     expect(found).toBeGreaterThan(2 * ops.skillAttackMilli);
+  });
+
+  it('puts its spearhead where the enemy is weakest on the way, not into a fortified crowd', () => {
+    const { session, army } = withArmy(ops.maxUnitsPerArmy);
+    session.issue({ type: 'army.front', country: 'DEU', army: army.id, enemy: 'POL', sector: [] });
+    session.advance(24 * 20);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    session.issue({ type: 'army.arrow', country: 'DEU', army: army.id, target: warsaw, style: 'spearhead' });
+    const state = session.state;
+    const picture = () => {
+      const held = holders(state, land);
+      return operationPicture(state, land, state.armies[army.id]!, held, contactsOf(land, held, 'DEU'), targetHopsOf(land, warsaw, ops.targetSearchDepth));
+    };
+    const before = picture();
+    expect(before.spearhead.length).toBeGreaterThan(0);
+    // The ways nearest Warsaw: fill them with Polish formations behind forts.
+    const hops = targetHopsOf(land, warsaw, ops.targetSearchDepth);
+    const nearest = Math.min(...before.contacts.map((c) => hops[c.foe]!));
+    const blocked = new Set(before.contacts.filter((c) => hops[c.foe] === nearest).map((c) => c.foe));
+    const polish = Object.values(state.units).filter((u) => u.owner === 'POL').sort((a, b) => (a.id < b.id ? -1 : 1));
+    [...blocked].sort((a, b) => a - b).forEach((foe, i) => {
+      state.states[land.state[foe]!]!.forts = 4;
+      for (const u of polish.filter((_, k) => k % blocked.size === i)) u.province = foe;
+    });
+    const after = picture();
+    // It now goes in a province further round, where no fortified crowd stands in the way.
+    expect(after.spearhead).not.toEqual(before.spearhead);
+    for (const p of after.spearhead) expect(after.contacts.some((c) => c.own === p && !blocked.has(c.foe))).toBe(true);
   });
 
   it('cannot run without an arrow, and an arrow needs a front', () => {

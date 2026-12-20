@@ -155,6 +155,12 @@ export interface OperationRules {
   /** Extra weight a spearhead province gets when spreading formations. */
   spearheadWeight: number;
   /**
+   * A spearhead goes in where the enemy is weakest on the way to the target: one province nearer the
+   * target is worth this many defending formations (each weighed by forts and ground). Absent: the
+   * nearest way, however strongly held.
+   */
+  spearheadHopFormations?: number;
+  /**
    * When a commander weighs the odds, a formation counts by its readiness to fight: power times
    * its organisation, but never less than this share (a beaten formation still holds ground).
    * Absent = by strength alone, however worn.
@@ -487,7 +493,7 @@ export function reachOf(state: GameState, land: LandData, army: ArmyState, held:
 /** `reach`, when given, leaves out parts of the line the army cannot get to. */
 export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: ProvinceCounts, room?: (stateId: string) => number): OperationPicture {
   const picture = linePicture(state, land, army, held, contacts, targetHops, reach, foreign);
-  if (room) capBySupply(land, picture, army.units.length, room);
+  if (room) capBySupply(land, picture, army.units.length, room, army.executing === true);
   return picture;
 }
 
@@ -497,7 +503,7 @@ export function operationPicture(state: GameState, land: LandData, army: ArmySta
  * had one: the rest stand back in reserve. Massed on one state of the border, an army starved and
  * wasted away before it ever attacked (Germany's west front over the winter of 1939-40).
  */
-function capBySupply(land: LandData, picture: OperationPicture, n: number, room: (stateId: string) => number): void {
+function capBySupply(land: LandData, picture: OperationPicture, n: number, room: (stateId: string) => number, attacking: boolean): void {
   const byState = new Map<string, number[]>();
   picture.front.forEach((p, i) => {
     const id = land.state[p]!;
@@ -509,13 +515,19 @@ function capBySupply(land: LandData, picture: OperationPicture, n: number, room:
     const list = byState.get(id)!;
     const least = list.reduce((k, i) => k + (picture.wanted[i]! > 0 ? 1 : 0), 0);
     let over = list.reduce((k, i) => k + picture.wanted[i]!, 0) - Math.max(least, room(id));
-    // Taken from the most crowded province first (ties: the lower province number), never below one.
-    while (over > 0) {
-      let at = -1;
-      for (const i of list) if (picture.wanted[i]! > 1 && (at < 0 || picture.wanted[i]! > picture.wanted[at]! || (picture.wanted[i] === picture.wanted[at] && picture.front[i]! < picture.front[at]!))) at = i;
-      if (at < 0) break;
-      picture.wanted[at]!--;
-      over--;
+    // Taken from the most crowded province first (ties: the lower province number), never below one,
+    // and from the spearhead only once the rest of the line is down to one each: the main effort is
+    // the last to be thinned. While the army attacks, never: an attack is massed for a short time,
+    // whatever the roads behind it carry.
+    const head = new Set(picture.spearhead);
+    for (const fromHead of attacking ? [false] : [false, true]) {
+      while (over > 0) {
+        let at = -1;
+        for (const i of list) if (head.has(picture.front[i]!) === fromHead && picture.wanted[i]! > 1 && (at < 0 || picture.wanted[i]! > picture.wanted[at]! || (picture.wanted[i] === picture.wanted[at] && picture.front[i]! < picture.front[at]!))) at = i;
+        if (at < 0) break;
+        picture.wanted[at]!--;
+        over--;
+      }
     }
   }
   const placed = picture.wanted.reduce((a, b) => a + b, 0);
@@ -545,9 +557,11 @@ function linePicture(state: GameState, land: LandData, army: ArmyState, held: Co
   }
   let weights = front.map(() => 1);
   if (army.plan === 'front' && army.target > 0 && army.style === 'spearhead' && targetHops) {
-    // The front provinces whose way into enemy ground lies nearest the target.
+    // The front provinces whose way into enemy ground costs least: nearest the target, and (with
+    // `spearheadHopFormations`) least strongly held, so the main effort goes round a fortified line.
     const best = new Map<ProvinceId, number>();
-    for (const c of picture.contacts) best.set(c.own, Math.min(best.get(c.own) ?? 1 << 21, far(targetHops, c.foe)));
+    const cost = wayCost(state, land, army.owner, targetHops);
+    for (const c of picture.contacts) best.set(c.own, Math.min(best.get(c.own) ?? Number.MAX_SAFE_INTEGER, cost(c.foe)));
     picture.spearhead = [...front].sort((a, b) => best.get(a)! - best.get(b)! || a - b).slice(0, rules.spearheadProvinces).sort((a, b) => a - b);
     weights = front.map((p) => (picture.spearhead.includes(p) ? rules.spearheadWeight : 1));
   }
@@ -568,6 +582,43 @@ function linePicture(state: GameState, land: LandData, army: ArmyState, held: Co
   const order = front.map((p, i) => i).sort((a, b) => weights[b]! - weights[a]! || (enemiesNear.get(front[b]!) ?? 0) - (enemiesNear.get(front[a]!) ?? 0) || front[a]! - front[b]!);
   for (let k = 0; left > 0; k = (k + 1) % order.length, left--) picture.wanted[order[k]!]! += 1;
   return picture;
+}
+
+/**
+ * What it costs a spearhead to go in at an enemy province: its distance from the target in hops,
+ * each worth `spearheadHopFormations` formations, plus the formations holding it, each weighed by
+ * the state's forts and the ground (in thousandths of a formation). Without the rule: hops alone.
+ */
+function wayCost(state: GameState, land: LandData, owner: CountryId, targetHops: Int32Array): (foe: ProvinceId) => number {
+  const per = land.rules.operations?.spearheadHopFormations;
+  if (per === undefined) return (foe) => far(targetHops, foe);
+  const fort = land.rules.combat.fortDefencePerLevelMilli ?? 0;
+  const held = new Map<ProvinceId, number>();
+  let at: Map<ProvinceId, UnitState[]> | undefined;
+  return (foe) => {
+    let weight = held.get(foe);
+    if (weight === undefined) {
+      if (!at) {
+        // Formations by province, once (a sum below, so the order does not matter).
+        at = new Map();
+        for (const id in state.units) {
+          const u = state.units[id]!;
+          const list = at.get(u.province);
+          if (list) list.push(u);
+          else at.set(u.province, [u]);
+        }
+      }
+      const region = state.states[land.state[foe] ?? ''];
+      const ground = land.terrainRules.terrain[land.terrain[foe]!]?.defenceMilli ?? 0;
+      let n = 0;
+      for (const u of at.get(foe) ?? []) {
+        if (u.owner === owner || !atWar(state, owner, u.owner)) continue;
+        n += Math.floor((u.strengthMilli * Math.max(0, MILLI + ground + (region?.owner === u.owner ? (region.forts ?? 0) * fort : 0))) / MILLI);
+      }
+      held.set(foe, (weight = n));
+    }
+    return far(targetHops, foe) * per * MILLI + weight;
+  };
 }
 
 /** Counts by province: a `Map` or anything that answers `get` the same way. */
@@ -783,6 +834,7 @@ export function runOperations(state: GameState, land: LandData): void {
         else contactsAt.set(c.own, [c]);
       }
       const from = army.style === 'spearhead' ? new Set(picture.spearhead) : null;
+      let headCost: ((foe: ProvinceId) => number) | undefined;
       armies ??= armyOfUnits(state);
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
@@ -815,7 +867,7 @@ export function runOperations(state: GameState, land: LandData): void {
           const load = (plans.get(c.foe)?.length ?? 0) + (committed.get(c.foe) ?? 0);
           if (load >= crowdAt(c.foe)) { full = true; continue; }
           const key = army.style === 'spearhead'
-            ? [far(targetHops, c.foe), defendersAt(c.foe).length, c.foe]
+            ? [(headCost ??= wayCost(state, land, army.owner, targetHops))(c.foe), defendersAt(c.foe).length, c.foe]
             : [state.states[land.state[c.foe] ?? '']?.forts ?? 0, defendersAt(c.foe).length, load, far(targetHops, c.foe), c.foe];
           if (best === 0 || lexLess(key, bestKey)) { best = c.foe; bestKey = key; }
         }
@@ -1129,11 +1181,14 @@ export function estimatePower(state: GameState, land: LandData, units: readonly 
   const extra = attacking && flank ? Math.min(flank.maxExtraProvinces, Math.max(0, fromProvinces - 1)) : 0;
   const width = ground.combatWidth + (flank ? Math.floor((ground.combatWidth * flank.perProvinceMilli * extra) / MILLI) : 0);
   const crowding = stackingMilli(land.rules.combat, units.length);
+  // Forts help the state's own formations in defence, as in battle (src/sim/land.ts).
+  const region = attacking ? undefined : state.states[land.state[province] ?? ''];
+  const fort = (region?.forts ?? 0) * (land.rules.combat.fortDefencePerLevelMilli ?? 0);
   const each = units.map((u) => {
     const f = formationRule(state, land, u.formation);
     const own = land.terrainRules.unitTypes[f?.unitType ?? '']?.[land.terrain[province]!];
     const base = attacking ? f?.attack ?? 0 : f?.defence ?? 0;
-    const terrain = attacking ? ground.attackMilli + (own?.attackMilli ?? 0) : ground.defenceMilli + (own?.defenceMilli ?? 0);
+    const terrain = attacking ? ground.attackMilli + (own?.attackMilli ?? 0) : ground.defenceMilli + (own?.defenceMilli ?? 0) + (region?.owner === u.owner ? fort : 0);
     const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrain + crowding) + armyBonusMilli(rules, armies.get(u.id), attacking) + experienceBonusMilli(land.rules.combat, u);
     const ready = rules.estimateOrgFloorMilli === undefined ? MILLI : Math.max(rules.estimateOrgFloorMilli, Math.min(MILLI, u.organisationMilli));
     return { width: f?.width ?? 0, power: Math.floor((Math.floor((Math.floor((base * u.strengthMilli) / MILLI) * modifier) / MILLI) * ready) / MILLI), id: u.id };
