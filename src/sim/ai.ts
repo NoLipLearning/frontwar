@@ -1162,7 +1162,10 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   const foes = enemiesOf(round, country);
   const preparing = (state.landings ?? []).filter((l) => state.units[l.unit]?.owner === country);
   let free = Math.min(ai.maxAtOnce - preparing.filter((l) => l.by === 'sea').length, Math.floor((own.convoys - convoysInLandings(state, land, country)) / Math.max(1, rules.convoysPerLanding)));
-  if (free <= 0) return [];
+  if (free <= 0) {
+    if (noting() && foes.size > 0) note(state.hour, country, '', 'plan.crossing', { why: preparing.length >= ai.maxAtOnce ? `${preparing.length} landings already preparing` : `too few free convoys (${own.convoys})` });
+    return [];
+  }
   const ports = new Set(state.ports);
   const busy = new Set(preparing.map((l) => l.unit));
   for (const guard of portGuards(state, land, country, ownArmyOf(state, country), round).values()) busy.add(guard);
@@ -1175,7 +1178,10 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   const coast: ProvinceId[] = [];
   for (const foe of [...foes].sort()) if (fair(foe)) for (const p of round.provincesOf.get(foe) ?? []) if (land.seaOf[p] !== 0 && !ports.has(p) && !defended(p)) coast.push(p);
   open.push(...coast.sort((a, b) => a - b));
-  if (open.length === 0) return [];
+  if (open.length === 0) {
+    if (noting() && foes.size > 0) note(state.hour, country, '', 'plan.crossing', { why: 'no enemy coast left unguarded' });
+    return [];
+  }
   const sent = new Map<ProvinceId, number>();
   for (const l of preparing) sent.set(l.target, (sent.get(l.target) ?? 0) + 1);
   const clear = new Map<number, boolean>();
@@ -1217,6 +1223,7 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
     }
     if (!target) continue;
     commands.push({ type: 'unit.land', country, unit: id, target, by: 'sea' });
+    if (noting()) note(state.hour, country, id, 'plan.landing', { unit: id, target, state: land.state[target] ?? '', enemy: round.held[target] ?? '', from: unit.province });
     // Should it fail, it is not tried again at once: the wait runs from the day it goes in.
     commands.push({ type: 'ai.cooldown', country, target: land.state[target]!, days: rules.seaPrepDays + offensiveOf(strategy).cooldownDays });
     sent.set(target, (sent.get(target) ?? 0) + 1);
@@ -1295,6 +1302,7 @@ export function planPeaceOrders(state: GameState, land: LandData, country: Count
     if (first !== country || !computer.has(other) || state.countries[other]?.overlord !== '') continue;
     if (day - (since[key] ?? day) < days || held.has(key) || coalitionFighting(state, first, other, held)) continue;
     commands.push({ type: 'diplomacy.makePeace', country, target: other });
+    if (noting()) note(state.hour, country, other, 'plan.peace', { target: other, days: day - (since[key] ?? day), why: 'stalemate: neither holds ground of the other' });
   }
   return commands;
 }

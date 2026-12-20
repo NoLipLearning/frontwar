@@ -15,6 +15,7 @@ import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
 import { leverShare, type AnchorLevers } from './anchors';
 import type { LandData } from './land';
+import { note, noting, type DiaryData } from './diary';
 
 /** A design the computer draws up for itself: found again by its name, used in place of `replaces`. */
 export interface AiDesign {
@@ -383,7 +384,7 @@ const AMBITION_LEAD_DAYS = 365;
  * - At peace: `prepare` when the world is alarmed enough, a country holds a war goal on it, or it means to start a war within a year; otherwise `build`.
  *   The rival is the country with a war goal on it, else the target of its own coming war, else the rival it fears most (attitude times strength).
  */
-export function planStrategy(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules, borders?: ReadonlyMap<CountryId, ReadonlySet<CountryId>>): StrategicPlan {
+export function planStrategy(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules, borders?: ReadonlyMap<CountryId, ReadonlySet<CountryId>>, why?: DiaryData): StrategicPlan {
   const strategy = strategyOf(book, country);
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   const ids = sortedIds(state.countries);
@@ -402,14 +403,22 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
     const theirs = reach.reduce((n, id) => n + (strength[id] ?? 0), 0);
     let rival = enemies[0]!;
     for (const id of enemies) if ((strength[id] ?? 0) > (strength[rival] ?? 0)) rival = id;
-    return keep(theirs * 1000 >= ours * DEFEND_RATIO_MILLI || shortOfMen(state, country, strategy) ? 'defend' : 'war', rival);
+    const outnumbered = theirs * 1000 >= ours * DEFEND_RATIO_MILLI, short = shortOfMen(state, country, strategy);
+    if (why) Object.assign(why, { why: outnumbered ? 'outnumbered by enemies within reach' : short ? 'short of men' : 'at war', ours, theirs, enemies: enemies.join('+') });
+    return keep(outnumbered || short ? 'defend' : 'war', rival);
   }
   // Someone holds a war goal on us.
   const threat = ids.find((id) => id !== country && (state.politics[id]?.warGoals ?? []).some((g) => g.target === country));
-  if (threat) return keep('prepare', threat);
+  if (threat) {
+    if (why) Object.assign(why, { why: `${threat} holds a war goal on it` });
+    return keep('prepare', threat);
+  }
   // A war we mean to start within the year.
   const ambition = state.options?.computer === 'free' ? undefined : (politics?.ai?.ambitions ?? []).find((a) => a.country === country && state.countries[a.target] && day + AMBITION_LEAD_DAYS >= dayFromText(a.notBefore));
-  if (ambition) return keep('prepare', ambition.target);
+  if (ambition) {
+    if (why) Object.assign(why, { why: `means to start a war on ${ambition.target} (not before ${ambition.notBefore})` });
+    return keep('prepare', ambition.target);
+  }
   let rival: CountryId = '', worst = 0;
   for (const id of Object.keys(strategy.attitudes).sort()) {
     const attitude = strategy.attitudes[id]!;
@@ -418,14 +427,17 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
     if (fear > worst) { worst = fear; rival = id; }
   }
   const alarm = state.diplomacy?.alarmMilli ?? 0;
+  if (why) Object.assign(why, { why: alarm >= strategy.prepareAtAlarmMilli ? `world alarm ${alarm} at or above ${strategy.prepareAtAlarmMilli}` : 'at peace', rival: rival || 'nobody' });
   return keep(alarm >= strategy.prepareAtAlarmMilli ? 'prepare' : 'build', rival);
 }
 
 /** The `ai.plan` command, if the plan has changed. */
 export function planStrategyOrders(state: GameState, book: StrategyBook, country: CountryId, strength: Record<CountryId, number>, politics?: PoliticsRules, borders?: ReadonlyMap<CountryId, ReadonlySet<CountryId>>): Command[] {
-  const plan = planStrategy(state, book, country, strength, politics, borders);
+  const why: DiaryData | undefined = noting() ? {} : undefined;
+  const plan = planStrategy(state, book, country, strength, politics, borders, why);
   const now = state.strategy?.[country];
   if (now && now.posture === plan.posture && now.rival === plan.rival) return [];
+  if (why) note(state.hour, country, '', 'plan.aims', { posture: plan.posture, rival: plan.rival || 'nobody', was: now ? `${now.posture} against ${now.rival || 'nobody'}` : 'none', ...why });
   return [{ type: 'ai.plan', country, posture: plan.posture, rival: plan.rival }];
 }
 

@@ -20,6 +20,7 @@
     "league": "node tools/run-ts.mjs tools/league.ts",
     "quick": "node tools/run-ts.mjs tools/quick.ts",
     "why": "node tools/run-ts.mjs tools/why.ts",
+    "decisions": "node tools/run-ts.mjs tools/decisions.ts",
     "battle": "node tools/run-ts.mjs tools/battle.ts",
     "metrics": "node tools/run-ts.mjs tools/metrics.ts",
     "balance": "node tools/run-ts.mjs tools/balance.ts",

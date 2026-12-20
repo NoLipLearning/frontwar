@@ -39,6 +39,16 @@ export function note(hour: number, country: string, subject: string, code: strin
  * Figures ending in `Milli` are thousandths.
  */
 export const DIARY_CODES: Record<string, string> = {
+  // The country's posture and rival (planStrategyOrders, monthly; only when they change).
+  'plan.aims': 'Posture {posture} against {rival}, was {was} ({why})',
+  // Declaring war (planPoliticsOrders, monthly), and an ambition it is not yet strong enough for.
+  'plan.war': 'Declares war on {target} ({why}; {ours} formations against {theirs}, needs {needMilli})',
+  'plan.warWait': 'Holds off a war on {target}: {why} ({ours} formations against {theirs}, needs {needMilli})',
+  // Landings from the sea (planLandingOrders, weekly at war).
+  'plan.landing': 'Sends formation {unit} to land at province {target} ({state}, held by {enemy})',
+  'plan.crossing': 'No landing this week: {why}',
+  // Peace by the stalemate rule (planPeaceOrders, monthly).
+  'plan.peace': 'Offers peace to {target} after {days} days: {why}',
   // The country's war plan (planOperations, daily at war).
   'plan.theatres': 'Theatres: {list}. Main effort: {main} ({why})',
   // An army's plan (planOperations, daily at war).

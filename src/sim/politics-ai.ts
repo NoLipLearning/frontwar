@@ -28,6 +28,7 @@ import {
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
+import { note, noting } from './diary';
 import { earnedOpinion } from './relations';
 import { bestFreeWar, freeWarScores } from './freeplay';
 import type { LandData } from './land';
@@ -363,6 +364,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
         out.push({ type: 'treaty.break', country, target });
       } else if (canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
+        if (noting()) note(state.hour, country, target, 'plan.war', { target, why: 'free-play score', ours: armyOf(country), theirs: armyOf(target), needMilli: 0 });
       }
       return out;
     }
@@ -397,8 +399,10 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       }
       if (ours * 1000 >= theirs * ratio && canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
+        if (noting()) note(state.hour, country, target, 'plan.war', { target, why: `ambition from ${amb.notBefore}`, ours, theirs, needMilli: ratio });
         break;
       }
+      if (noting()) note(state.hour, country, target, 'plan.warWait', { target, ours, theirs, needMilli: ratio, why: ours * 1000 < theirs * ratio ? 'too weak' : (() => { const c = canDeclareWar(state, rules, country, target); return c.ok ? 'cannot declare' : c.reason; })() });
       continue;
     }
     const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
