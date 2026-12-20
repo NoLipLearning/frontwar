@@ -408,6 +408,8 @@
         }
       ],
       "driftDailyMilli": 1,
+      "tributeCapDailyMilli": 1000,
+      "tributeCapNote": "An overlord takes at most 1 Mandate a day from all its subjects together, about what Britain took from India, Burma and its other large colonies, so an empire of many small colonies (the 1936 map draws over a hundred) is not paid more for every island. FrontWar's own value.",
       "targetBaseMilli": 250,
       "targetIndustryScaleMilli": 750,
       "targetOverlordAtWarMilli": 100,
