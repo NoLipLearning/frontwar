@@ -81,8 +81,10 @@ export class DecisionWatch {
   private warDays = new Map<string, number>();
   // Planned wars: the day each started and its border share.
   private started = new Map<number, { day: number; near: number; of: number }>();
-  // Objectives: the first day each state was an army's target, per country.
-  private aimed = new Map<string, Map<string, number>>();
+  // Objectives: the days each state was an army's target, per country (runs of days kept by their first).
+  private aimed = new Map<string, Map<string, number[]>>();
+  // The days each pair of great powers went to war ("A|B", sorted), to judge aims within a war.
+  private warStarts = new Map<string, number[]>();
   // Idle formations at war: weekly samples per country.
   private idle = new Map<string, { far: number; all: number; samples: number }>();
   private landings = new Map<string, number[]>();
@@ -114,7 +116,11 @@ export class DecisionWatch {
         if (!st) return;
         let m = this.aimed.get(country);
         if (!m) this.aimed.set(country, (m = new Map()));
-        if (!m.has(st)) m.set(st, day);
+        // Each run of days aimed at it is kept as [first, last].
+        const runs = m.get(st) ?? [];
+        if (runs.length === 0 || runs[runs.length - 1]! < day - 1) runs.push(day, day);
+        else runs[runs.length - 1] = day;
+        m.set(st, runs);
         return;
       }
       case 'plan.landing': {
@@ -164,6 +170,12 @@ export class DecisionWatch {
     const at = (a: string, b: string) => !!s.countries[a] && !!s.countries[b] && atWar(s, a, b);
     const atAll = (c: string) => s.wars.some((w) => w.startsWith(`${c}|`) || w.endsWith(`|${c}`));
     for (const c of this.majors) if (s.countries[c] && atAll(c)) this.warDays.set(c, (this.warDays.get(c) ?? 0) + 1);
+    for (const w of s.wars) {
+      const runs = this.warStarts.get(w) ?? [];
+      if (runs.length === 0 || runs[runs.length - 1]! < day - 1) runs.push(day, day);
+      else runs[runs.length - 1] = day;
+      this.warStarts.set(w, runs);
+    }
 
     r.mainEffort.windows.forEach((w, i) => {
       if (day < dayFromText(w.from) || day > dayFromText(w.to) || !at(w.country, w.enemy)) return;
@@ -258,8 +270,16 @@ export class DecisionWatch {
     // Objective chains.
     for (const ch of r.objectives.list) {
       if (lastDay < dayFromText(ch.by) || dayFromText(ch.by) < this.day0) continue;
-      const m = this.aimed.get(ch.country) ?? new Map<string, number>();
-      const days = ch.states.map((id) => m.get(id));
+      const m = this.aimed.get(ch.country) ?? new Map<string, number[]>();
+      // The first day it was aimed at while the two were at war.
+      const key = ch.country < ch.enemy ? `${ch.country}|${ch.enemy}` : `${ch.enemy}|${ch.country}`;
+      const wars = this.warStarts.get(key) ?? [];
+      const inWar = (d: number) => { for (let k = 0; k < wars.length; k += 2) if (d >= wars[k]! && d <= wars[k + 1]!) return true; return false; };
+      const days = ch.states.map((id) => {
+        const runs = m.get(id) ?? [];
+        for (let k = 0; k < runs.length; k += 2) for (let d = runs[k]!; d <= runs[k + 1]!; d++) if (inWar(d)) return d;
+        return undefined;
+      });
       const hit = days.filter((d) => d !== undefined && d <= dayFromText(ch.by)).length;
       const ordered = days.every((d, k) => k === 0 || d === undefined || days[k - 1] === undefined || d >= days[k - 1]!);
       add('objectives', ch.country, ch.enemy, hit === ch.states.length, hit, `${ch.states.map((id, k) => `${id} ${days[k] !== undefined ? dateOf(days[k]! * HOURS_PER_DAY) : 'never'}`).join(', ')}${ordered ? '' : ' (out of order)'}`);
