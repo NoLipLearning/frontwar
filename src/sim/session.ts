@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -269,7 +269,9 @@ export class GameSession {
           const strategy = book ? strategyOf(book, country) : undefined;
           const plan = strategy ? { strategy, posture: postureOf(this.state, country) } : undefined;
           begin('computer: planEconomyOrders');
-          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, divisionNeeds, plan)) put(command);
+          // The lines follow what the country's own infantry design is made of, which is what it trains.
+          const ownNeeds = this.land && strategy?.designs ? formationRule(this.state, this.land, designFor(this.state, this.land, country, 'infantry', strategy.designs))?.equipment : undefined;
+          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, ownNeeds ?? divisionNeeds, plan)) put(command);
           end('computer: planEconomyOrders');
           begin('computer: planPoliticsOrders');
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country, workshopsNow, this.land)) put(command);
