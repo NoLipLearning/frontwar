@@ -108,6 +108,14 @@ export interface Habits {
    */
   storeGlutMilli?: number;
   /**
+   * Stockpiling raw materials it must import: in these postures the computer buys beyond its daily
+   * shortfall until it holds this many days of it in store, filling the gap over `stockpileFillDays`
+   * (Germany's Four Year Plan laid in ores before 1939). Absent: it buys only the shortfall, once
+   * under two months are left.
+   */
+  stockpileDays?: Partial<Record<Posture, number>>;
+  stockpileFillDays?: number;
+  /**
    * Levy saving: at war, with fewer men in the pool than this share (thousandths) of its recruitable
    * men, the computer holds back decisions until it has the Mandate for a harsher conscription law.
    * Absent or 0: never.

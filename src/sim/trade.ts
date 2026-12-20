@@ -1,4 +1,4 @@
-import { nextShip, strategyOf } from './strategy';
+import { nextShip, postureOf, strategyOf } from './strategy';
 import { HOURS_PER_DAY } from './calendar';
 import { afterBombing, materialNeeds, resourcePlants, resourceLedger, resourceTotals, tonnesPerUnit, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
 import type { Command } from './commands';
@@ -435,12 +435,27 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
     return ok;
   } : undefined;
   round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly, rules.resourceUsers);
-  for (const line of resourceLedger(state, rules, country, round.totals)) {
+  const habits = rules.strategy ? strategyOf(rules.strategy, country).habits : undefined;
+  const keepDays = habits?.stockpileDays?.[postureOf(state, country)] ?? 0;
+  const ledger = resourceLedger(state, rules, country, round.totals);
+  // A stockpile filled: the deal bought beyond the daily shortfall ends (one a month), so the store stops growing.
+  if (keepDays > 0) for (const line of ledger) {
+    const short = -line.balanceDaily;
+    const mine = (own.trades ?? []).map((d, index) => ({ d, index })).filter((x) => x.d.resource === line.resource);
+    const buying = mine.reduce((sum, x) => sum + x.d.tonnesDaily, 0);
+    if (mine.length === 0 || line.stock < Math.max(0, short) * keepDays || buying <= Math.max(0, short)) continue;
+    commands.push({ type: 'trade.cancel', country, index: mine[mine.length - 1]!.index });
+    deals--;
+    break;
+  }
+  for (const line of ledger) {
     if (deals >= trade.maxDealsPerCountry) break;
     const per = trade.tonnesPerWorkshop[line.resource] ?? 0;
-    // Short each day, with under two months in store.
-    if (per === 0 || line.balanceDaily >= 0 || line.stock > -line.balanceDaily * 60) continue;
-    const want = -line.balanceDaily - (own.trades ?? []).filter((d) => d.resource === line.resource).reduce((s, d) => s + d.tonnesDaily, 0);
+    // Short each day, with under two months in store (or under the stockpile its strategy keeps).
+    const short = -line.balanceDaily;
+    if (per === 0 || short <= 0 || line.stock > short * Math.max(60, keepDays)) continue;
+    const fill = keepDays > 0 ? Math.max(0, Math.ceil((short * keepDays - line.stock) / Math.max(1, habits?.stockpileFillDays ?? 365))) : 0;
+    const want = short + fill - (own.trades ?? []).filter((d) => d.resource === line.resource).reduce((s, d) => s + d.tonnesDaily, 0);
     if (want <= 0) continue;
     round.table ??= spareTable(state, rules);
     const { seller, spare } = bestSeller(state, rules, country, line.resource, round.table, (round.ids ??= sortedIds(state.countries)), reachable);
