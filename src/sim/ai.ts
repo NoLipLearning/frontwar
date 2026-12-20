@@ -2253,7 +2253,11 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       // not stale while it still touches the enemy. Stale is a drawn state missing from the sector,
       // or a sector state that no longer touches the enemy here; else the two fight every day and
       // the army's formations walk back and forth between the old places and the new.
+      // A drawn state that a neighbouring army of this theatre already holds is not missing: as the
+      // border shifts by a province, the cut between two armies moves back and forth, and redrawing
+      // on each move had their formations marching between the two for half the war.
       const kept = new Set(army.sector);
+      for (const other of mine) if (other !== army && other.plan === 'front' && other.enemy === enemy) for (const id of other.sector) kept.add(id);
       const live = new Set<string>();
       for (const c of t.contacts) { live.add(land.state[c.own]!); live.add(land.state[c.foe]!); }
       const stale = army.sector.length > 0 && (sector.some((id) => !kept.has(id)) || army.sector.some((id) => !live.has(id)));

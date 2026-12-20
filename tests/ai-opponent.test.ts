@@ -310,6 +310,22 @@ describe('the computer redraws a stale sector', () => {
   });
 });
 
+describe('the computer keeps its fronts steady', () => {
+  it('does not redraw a sector for a border state that a neighbouring army already holds', () => {
+    const { state, session } = offensiveReady();
+    for (let round = 0; round < 2; round++) for (const c of planOperations(state, land, 'DEU', undefined, strategy)) if (c.type === 'army.front') session.issue(c);
+    const [a, b] = Object.values(state.armies).filter((x) => x.owner === 'DEU').sort((x, y) => (x.id < y.id ? -1 : 1));
+    expect([a!.plan, b!.plan, a!.enemy, b!.enemy]).toEqual(['front', 'front', 'POL', 'POL']);
+    // The cut between the two armies has moved by a state, as it does when a province changes hands.
+    // Drawn afresh, the first army would take Silesia's two states; the second holds one of them.
+    a!.sector = ['DEU-010']; b!.sector = ['DEU-009', 'DEU-006', 'DEU-011'];
+    expect(planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front')).toEqual([]);
+    // A state that neither holds is still drawn in.
+    b!.sector = ['DEU-006', 'DEU-011'];
+    expect(planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front').map((c) => c.army)).toEqual([a!.id]);
+  });
+});
+
 describe('the computer releases surplus blockers', () => {
   it('keeps only as many formations at a block as it asks for and frees the rest for the armies', () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
