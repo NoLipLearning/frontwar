@@ -272,6 +272,14 @@ const STUDY_PATHS: Record<string, string[]> = {
     'land.rules.manpower.growthYearlyMilli',
     'land.rules.combat.fortDefencePerLevelMilli',
   ],
+  game1936: [
+    'rules.strategy.default.offensive.oddsMilli',
+    'rules.strategy.default.offensive.mainWantMilli',
+    'land.rules.combat.breakthrough.maxCutMilli',
+    'land.rules.combat.orgRecoveryDailyMilli',
+    'land.rules.supply.foreignGroundMilli',
+    'rules.strategy.default.arsenalShareMilli.war',
+  ],
   game1939: [
     'rules.strategy.default.offensive.oddsMilli',
     'rules.strategy.default.offensive.holdMilli',
@@ -324,7 +332,7 @@ function studyRange(path: string, entries: Map<string, RuleEntry>): { min: numbe
 }
 
 const STUDIES = [
-  { id: 'claude', label: 'Study for Claude', description: 'Hundreds of different games across France 1940, Russia 1941, whole games from 1939 and the road to war 1936-39, each mixing the numbers that matter most for that war at random (plus the rules as they are), exported as one bundle for Claude to analyse.', share: { france: 0.36, soviet: 0.36, game1939: 0.14, peace1936: 0.14 } },
+  { id: 'claude', label: 'Study for Claude', description: 'Hundreds of different games across France 1940, Russia 1941, whole games from 1939, the road to war 1936-39 and ten-year games from 1936 (to see 1942-45), each mixing the numbers that matter most for that war at random (plus the rules as they are), exported as one bundle for Claude to analyse.', share: { france: 0.32, soviet: 0.32, game1939: 0.12, peace1936: 0.14, game1936: 0.1 } },
   { id: 'wars', label: 'Wars only (faster)', description: 'France 1940 and Russia 1941 only, each with random mixes of the numbers that matter most for that war. A good first study: no whole games, so it finishes in a fraction of the time.', share: { france: 0.5, soviet: 0.5 } },
 ] as const;
 
@@ -349,7 +357,8 @@ export function studyPlans(id: string, budget = DEFAULT_BUDGET): SweepPlan[] {
       const r = studyRange(path, entries);
       if (r) settings[path] = r;
     }
-    const test: SweepTest = info.test.kind === 'game' && !big && !info.test.until ? { ...info.test, years: 1 } : structuredClone(info.test);
+    // Small studies keep whole games short; big ones play the 1936 game ten years, to 1946, to see how the war ends.
+    const test: SweepTest = info.test.kind === 'game' && !big && !info.test.until ? { ...info.test, years: 1 } : info.test.kind === 'game' && testId === 'game1936' ? { ...info.test, years: 10 } : structuredClone(info.test);
     plans.push({
       name: `study-${testId}`,
       description: `${study.label}: ${info.label}, ${mixes} random mixes of ${Object.keys(settings).length} numbers (each drawn from its range, spread evenly) and the rules as they are, ${repeats} game(s) each with the same dice.`,

@@ -286,8 +286,8 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     const years = test.years + (test.start === '1939' ? 3 : 0);
     // A game stopped on a date (the road to war) ends then, not at a year's end.
     const stopAt = test.until ? dayFromText(test.until) * HOURS_PER_DAY : undefined;
-    // From the 1939 start, the why report follows Germany's war on France (Paris) until the game ends.
-    const w = test.start === '1939' ? watchWhy(world, session, { attacker: 'DEU', defender: 'FRA', objective: 'FRA-009', until: `${1936 + years}-01-01`, start: '1939', seed: game.seed }) : undefined;
+    // A whole game's why report follows Germany's war on France (Paris) until the game ends; the road to war has none.
+    const w = !test.until ? watchWhy(world, session, { attacker: 'DEU', defender: 'FRA', objective: 'FRA-009', until: `${1936 + years}-01-01`, start: test.start ?? '1936', seed: game.seed }) : undefined;
     watch = w;
     const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); } }, session, stopAt);
     // The history score as the league counts it: yardsticks met out of those the game ran long enough to judge.

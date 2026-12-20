@@ -8,3 +8,5 @@ FrontWar Tuning Lab (Mac)
    Resume carries on next time.
 
 Your runs and exports are kept in Documents/FrontWar Tuning Lab, so a newer version of the app keeps them.
+
+Leaving it overnight: the lab keeps your Mac awake by itself while it runs (the screen may still turn off). Keep it plugged in. If it stops, press Resume on the study: finished games are kept.

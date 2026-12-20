@@ -67,7 +67,7 @@ describe('Tuning Lab engine', () => {
       }
     }
     const big = studyPlans('claude', 400);
-    expect(big.map((p) => p.name)).toEqual(['study-france', 'study-soviet', 'study-game1939', 'study-peace1936']);
+    expect(big.map((p) => p.name)).toEqual(['study-france', 'study-soviet', 'study-game1939', 'study-peace1936', 'study-game1936']);
     expect(big[0]!.repeats).toBe(4);
     expect(() => studyPlans('nope')).toThrow();
   });

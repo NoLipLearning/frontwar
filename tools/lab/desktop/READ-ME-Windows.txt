@@ -6,3 +6,5 @@ FrontWar Tuning Lab (Windows)
 3. Keep the black window open while games play. To stop, close it or click "Close the lab" on the page.
 
 Your runs and exports are kept in Documents\FrontWar Tuning Lab, so a newer version keeps them.
+
+Leaving it overnight: plug the computer in and set it not to sleep (Settings, System, Power, Screen and sleep: "Never" while plugged in). If it sleeps, press Resume on the study in the morning: finished games are kept.

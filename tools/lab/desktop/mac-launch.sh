@@ -15,5 +15,8 @@ mkdir -p "$LAB"
 case "$(/usr/bin/uname -m)" in arm64) NODE="$R/node/arm64/node" ;; *) NODE="$R/node/x86_64/node" ;; esac
 [ -x "$NODE" ] || NODE="$(command -v node || echo /usr/local/bin/node)"
 cd "$LAB" || exit 1
-nohup "$NODE" "$LAB/server.mjs" --dir "$LAB" > "$LAB/lab-log.txt" 2>&1 &
+# caffeinate keeps the Mac awake (no idle or system sleep) for as long as the lab runs, so an overnight study is not paused.
+if [ -x /usr/bin/caffeinate ]; then nohup /usr/bin/caffeinate -ims "$NODE" "$LAB/server.mjs" --dir "$LAB" > "$LAB/lab-log.txt" 2>&1 &
+else nohup "$NODE" "$LAB/server.mjs" --dir "$LAB" > "$LAB/lab-log.txt" 2>&1 &
+fi
 exit 0

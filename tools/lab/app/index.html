@@ -376,7 +376,7 @@ const draft = {
   testKey: null, numbers: [], design: 'random', mixes: 30, repeats: 6, jobs: null, baseline: true,
   name: '', note: '', goals: [], seed: 1, designSeed: 1, custom: null,
 };
-let studyBudget = 400, studyJobs = null;
+let studyBudget = 400, studyJobs = null, studyHours = '8';
 function currentTest() { return INFO?.tests?.find((t) => testKey(t) === draft.testKey) || null; }
 function suggested(entry, path) {
   const v = typeof entry?.value === 'number' ? entry.value : 0;
@@ -703,8 +703,20 @@ function studyCard() {
     return { games, minutes: games * (t ? testMinutes(t) ?? 5 : 5) };
   });
   const base = minutesPerRun.reduce((a, r) => ({ games: a.games + r.games, minutes: a.minutes + r.minutes }), { games: 0, minutes: 0 });
+  // The lab's own estimate (it knows ten-year games take longer) wins over the sum per test.
+  if (st.coreHours) base.minutes = st.coreHours * 60;
+  if (st.games) base.games = st.games;
   const figs = h('div', { class: 'figures' });
-  const slider = h('input', { type: 'range', class: 'slider', min: 100, max: 2000, step: 50, value: studyBudget, 'aria-label': 'Games budget' });
+  const slider = h('input', { type: 'range', class: 'slider', min: 100, max: 20000, step: 50, value: studyBudget, 'aria-label': 'Games budget' });
+  const hoursIn = h('select', { 'aria-label': 'How long to run' },
+    [['1', 'about 1 hour'], ['4', 'about 4 hours'], ['8', 'overnight, about 8 hours'], ['12', 'about 12 hours'], ['', 'my own number of games']].map(([v, t]) => h('option', { value: v, selected: v === studyHours ? true : undefined }, t)));
+  // Games that fill the chosen hours on the chosen cores.
+  const fit = () => {
+    if (!studyHours || !base.minutes) return;
+    const b = Math.round((defBudget * Number(studyHours) * 60 * Math.max(1, studyJobs)) / base.minutes / 50) * 50;
+    studyBudget = Math.max(100, Math.min(20000, b));
+    slider.value = String(studyBudget);
+  };
   const jobsIn = h('input', { type: 'number', min: 1, max: INFO?.cores || 64, value: studyJobs, 'aria-label': 'Cores to use' });
   const draw = () => {
     const scale = studyBudget / defBudget;
@@ -715,8 +727,10 @@ function studyCard() {
       h('div', { class: 'figure' }, h('b', null, minutes == null ? '–' : `≈ ${fmtMinutes(minutes)}`), h('span', null, `on ${studyJobs} core${studyJobs == 1 ? '' : 's'}`)),
       h('div', { class: 'figure' }, h('b', null, (st.runs || []).length || '–'), h('span', null, 'runs, one after another')));
   };
-  slider.addEventListener('input', () => { studyBudget = Number(slider.value); draw(); });
-  jobsIn.addEventListener('input', () => { studyJobs = Math.max(1, Number(jobsIn.value) || 1); draw(); });
+  slider.addEventListener('input', () => { studyBudget = Number(slider.value); studyHours = ''; hoursIn.value = ''; draw(); });
+  jobsIn.addEventListener('input', () => { studyJobs = Math.max(1, Number(jobsIn.value) || 1); fit(); draw(); });
+  hoursIn.addEventListener('change', () => { studyHours = hoursIn.value; fit(); draw(); });
+  fit();
   const btn = h('button', { class: 'primary big', onclick: async () => {
     btn.disabled = true; btn.textContent = 'Starting…';
     try { const r = await post('/api/studies', { id: st.id, budget: studyBudget, jobs: studyJobs }); go(`#study/${enc(r.studyId)}`); }
@@ -724,10 +738,11 @@ function studyCard() {
   } }, 'Start the study');
   draw();
   add(right,
-    h('label', { for: 'study-budget', style: 'display:flex;justify-content:space-between' }, h('span', null, 'Games budget'), h('span', { class: 'muted' }, '100 … 2,000')),
+    h('div', { class: 'row', style: 'margin-bottom:8px' }, h('label', null, 'Run for'), hoursIn),
+    h('label', { for: 'study-budget', style: 'display:flex;justify-content:space-between' }, h('span', null, 'Games budget'), h('span', { class: 'muted' }, '100 … 20,000')),
     slider, figs,
     h('div', { class: 'row' }, h('label', null, 'Cores to use'), jobsIn, h('span', { class: 'muted small-text grow' }, `of ${INFO?.cores ?? '?'}`), btn),
-    h('p', { class: 'muted small-text' }, 'More games take longer but tell Claude more. Your computer will be busy (and its fan may spin) while it runs.'));
+    h('p', { class: 'muted small-text' }, 'More games take longer but tell Claude more. Your computer will be busy (and its fan may spin) while it runs. Keep it plugged in and stop it from sleeping (on a Mac: System Settings, Battery or Energy, "Prevent automatic sleeping"). If it stops, press Resume on the study: finished games are kept.'));
   slider.id = 'study-budget';
   return card;
 }
