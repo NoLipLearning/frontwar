@@ -457,6 +457,21 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
       if (held > 0) heldMilli[c] = (heldMilli[c] ?? 0) + Math.floor((worth * MILLI * held) / (land.provincesOfState[id]?.length || 1));
     }
   }
+  // The winners occupy the whole country until the peace: what nobody held yet goes to whoever holds
+  // most of its state, or else most of the country. Belgium and the Netherlands surrendered in May 1940
+  // and stayed occupied; their ground did not turn neutral between the armies still fighting.
+  let occupier = '';
+  for (const c of winners) if ((heldMilli[c] ?? 0) > (heldMilli[occupier] ?? 0)) occupier = c;
+  if (occupier) {
+    for (const id of statesOf(state, loser)) {
+      let local = occupier, most = 0;
+      for (const c of winners) if ((counts[`${id}|${c}`] ?? 0) > most) { most = counts[`${id}|${c}`]!; local = c; }
+      for (const p of land.provincesOfState[id] ?? []) {
+        const holder = state.control[p];
+        if (holder === undefined || !winners.includes(holder)) state.control[p] = local;
+      }
+    }
+  }
   const conf = rules.conference;
   const seats: ConferenceSeat[] = winners.map((c) => ({
     country: c,

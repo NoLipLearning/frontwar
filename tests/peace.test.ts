@@ -85,6 +85,23 @@ describe('surrender', () => {
     expect(statesOf(state, 'AUT').length).toBe(2);
   });
 
+  it('a country that gives up is occupied in full until the peace, so its ground does not turn neutral', () => {
+    const { state, session } = setup([]);
+    startWar(state, undefined, 'DEU', 'POL');
+    startWar(state, undefined, 'DEU', 'FRA');
+    session.advance(week + day);
+    // Germany takes Poland's capital and all but three of its states.
+    const polish = statesOf(state, 'POL');
+    const capital = land.state[state.countries.POL!.capital]!;
+    const rest = polish.filter((id) => id !== capital);
+    overrun(state, 'POL', 'DEU', [capital, ...rest.slice(0, -3)]);
+    session.advance(day);
+    expect(state.wars.some((w) => w.split('|').includes('POL'))).toBe(false);
+    expect(state.conferences.some((c) => c.loser === 'POL')).toBe(true);
+    // The three states nobody reached are Germany's to hold too, while it fights France.
+    for (const id of rest.slice(-3)) for (const p of land.provincesOfState[id]!) expect(state.control[p]).toBe('DEU');
+  });
+
   it('a border war ends at the table: the defender cedes what is held and keeps its capital', () => {
     const { state, session } = setup([]);
     startWar(state, undefined, 'SUN', 'FIN', { limited: true });
