@@ -4,7 +4,7 @@ import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY } from './calendar';
-import { atWar, canEnter, controllerOf, findPath, supplyTable, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, controllerOf, findPath, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
@@ -1279,7 +1279,8 @@ export function planDropOrders(state: GameState, land: LandData, country: Countr
 
 /**
  * The computer's peace offers, once a month. A war that has run for the rules' stalemate time
- * with neither side holding any of the other's land ends in a peace that changes nothing.
+ * with neither side holding any of the other's land ends in a peace that changes nothing, unless
+ * it is part of a wider war whose other members still hold ground from each other.
  * Only wars between two computer countries end this way: a player decides for themselves.
  * `held` is `warsWithGroundHeld`, worked out once for the whole round.
  */
@@ -1292,10 +1293,25 @@ export function planPeaceOrders(state: GameState, land: LandData, country: Count
     // The first-named country of each war speaks for it, so an offer is made once.
     const [first, other] = key.split('|') as [string, string];
     if (first !== country || !computer.has(other) || state.countries[other]?.overlord !== '') continue;
-    if (day - (since[key] ?? day) < days || held.has(key)) continue;
+    if (day - (since[key] ?? day) < days || held.has(key) || coalitionFighting(state, first, other, held)) continue;
     commands.push({ type: 'diplomacy.makePeace', country, target: other });
   }
   return commands;
+}
+
+/**
+ * Two countries on opposite sides of a wider war whose other members still hold each other's
+ * ground: Britain and Italy fought on while Germany held France, though neither took much from
+ * the other for years. No stalemate peace between them.
+ */
+function coalitionFighting(state: GameState, a: CountryId, b: CountryId, held: ReadonlySet<string>): boolean {
+  const top = (c: CountryId) => state.countries[c]?.overlord || c;
+  for (const c of state.conflicts) {
+    const mine = c.attackers.includes(a) && c.defenders.includes(b) ? [c.attackers, c.defenders] : c.defenders.includes(a) && c.attackers.includes(b) ? [c.defenders, c.attackers] : null;
+    if (!mine) continue;
+    for (const x of mine[0]!) for (const y of mine[1]!) if (held.has(warKey(top(x), top(y)))) return true;
+  }
+  return false;
 }
 
 /** Fewest warships a fleet needs to put to sea in wartime, when the strategy does not say. */

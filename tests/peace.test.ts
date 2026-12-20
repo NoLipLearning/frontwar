@@ -385,6 +385,19 @@ describe('the computer and wars that go nowhere', () => {
     expect(planPeaceOrders(state, land, 'DEU', everyone, warsWithGroundHeld(state, land))).toEqual([]);
   });
 
+  it('no such peace inside a wider war whose other members still hold ground', () => {
+    const { state } = setup();
+    state.hour = peace.stalemate!.days * day;
+    state.conflicts = [{ id: 1, attackers: ['DEU', 'ITA'], defenders: ['FRA', 'GBR'], attackerLeader: 'DEU', defenderLeader: 'FRA', sinceDay: 0, joined: { DEU: 0, ITA: 0, FRA: 0, GBR: 0 }, why: {} } as never];
+    state.wars = ['DEU|FRA', 'DEU|GBR', 'FRA|ITA', 'GBR|ITA'];
+    state.diplomacy.warSince = { 'DEU|FRA': 0, 'DEU|GBR': 0, 'FRA|ITA': 0, 'GBR|ITA': 0 };
+    const italy = [{ type: 'diplomacy.makePeace', country: 'GBR', target: 'ITA' }];
+    expect(planPeaceOrders(state, land, 'GBR', everyone, warsWithGroundHeld(state, land))).toEqual(italy);
+    // Germany stands in France: Britain and Italy fight on.
+    state.control[land.provincesOfState[statesOf(state, 'FRA')[0]!]![0]!] = 'DEU';
+    expect(planPeaceOrders(state, land, 'GBR', everyone, warsWithGroundHeld(state, land))).toEqual([]);
+  });
+
   it('a peace is followed by a truce: no new war between the two until it runs out', () => {
     const { state, session } = setup();
     state.wars = ['DEU|GBR'];
