@@ -88,6 +88,21 @@ describe('encirclement', () => {
     const large = trap(0);
     expect(large.state.units[large.id]!.strengthMilli).toBeGreaterThanOrEqual(land.rules.supply.attritionFloorMilli!);
   });
+
+  it("does not cut off ground that touches a friend's ground it may march through", () => {
+    // As Japan's formations in north China next to Manchukuo: ringed by the enemy but for one
+    // province a friend holds, they are fed over the friend's ground and are no pocket.
+    const { pocket } = inland();
+    const { session, state, units } = setup([{ owner: 'FRA', formation: 'infantry', province: pocket }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    const [gate, ...rest] = land.neighbours[pocket]!;
+    for (const n of rest) state.control[n] = 'DEU';
+    state.control[gate!] = 'GBR';
+    // Without the right to march through, the friend's province is a wall like any other.
+    expect(supplyLineOf(supplyTable(state, land), land, units[0]!)!.pocket).toBe(true);
+    state.diplomacy!.access = { ...(state.diplomacy!.access ?? {}), 'FRA>GBR': 1 };
+    expect(supplyLineOf(supplyTable(state, land), land, units[0]!)!.pocket).toBeUndefined();
+  });
 });
 
 describe('armour', () => {

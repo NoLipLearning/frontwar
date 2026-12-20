@@ -1095,16 +1095,19 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
     if (known !== undefined) return known;
     const patch: ProvinceId[] = [from];
     marks.set(from, 2);
-    let touched = false, coast = false;
+    let touched = false, coast = false, friend = false;
     for (let i = 0; i < patch.length; i++) {
       if (land.seaOf[patch[i]!]! > 0) coast = true;
       for (const n of land.neighbours[patch[i]!]!) {
         const holder = held[n]!;
         if (holder === country) { if (!marks.has(n) && !joined.has(comp[n]!)) { marks.set(n, 2); patch.push(n); } }
         else if (holder !== undefined && holder !== '' && atWar(state, country, holder)) touched = true;
+        else if (friendlyGround(state, country, holder)) friend = true;
       }
     }
-    const mark = !touched ? 2 : coast && bySea ? 4 : 3;
+    // Ground that touches a friend's (an ally's or a subject's it may march through) is fed over
+    // it, as formations standing on a friend's ground are: Japan's in north China, through Manchukuo.
+    const mark = !touched || friend ? 2 : coast && bySea ? 4 : 3;
     if (mark !== 2) for (const p of patch) { marks.set(p, mark); sizes.set(p, patch.length); }
     return mark;
   };
