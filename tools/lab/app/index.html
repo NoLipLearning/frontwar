@@ -742,7 +742,7 @@ function studyCard() {
     h('label', { for: 'study-budget', style: 'display:flex;justify-content:space-between' }, h('span', null, 'Games budget'), h('span', { class: 'muted' }, '100 … 20,000')),
     slider, figs,
     h('div', { class: 'row' }, h('label', null, 'Cores to use'), jobsIn, h('span', { class: 'muted small-text grow' }, `of ${INFO?.cores ?? '?'}`), btn),
-    h('p', { class: 'muted small-text' }, 'More games take longer but tell Claude more. Your computer will be busy (and its fan may spin) while it runs. Keep it plugged in and stop it from sleeping (on a Mac: System Settings, Battery or Energy, "Prevent automatic sleeping"). If it stops, press Resume on the study: finished games are kept.'));
+    h('p', { class: 'muted small-text' }, 'More games take longer but tell Claude more. Your computer will be busy (and its fan may spin) while it runs. Keep it plugged in. The Mac app keeps the Mac awake by itself; on Windows set sleep to Never (Settings, System, Power). If it stops, press Resume on the study: finished games are kept.'));
   slider.id = 'study-budget';
   return card;
 }
