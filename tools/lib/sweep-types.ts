@@ -6,8 +6,8 @@
 export type SweepTest =
   /** One war from a saved world just before it (see tools/lib/quick.ts): fast, but settings only act from the cut date. */
   | { kind: 'war'; war: 'france' | 'soviet'; until?: string; saves?: number }
-  /** A whole game from a start, scored against the history yardsticks (data/ai/league.json). */
-  | { kind: 'game'; years: number; start?: '1936' | '1939'; mode?: 'historical' | 'free' };
+  /** A whole game from a start, scored against the history yardsticks (data/ai/league.json). `until` (YYYY-MM-DD) stops it on that day, and only the yardsticks due by then are judged (the pre-war ones, see PEACE_MILESTONES). */
+  | { kind: 'game'; years: number; start?: '1936' | '1939'; mode?: 'historical' | 'free'; until?: string };
 
 /** What a good result looks like for one outcome, so combinations can be ranked. */
 export interface SweepGoal {

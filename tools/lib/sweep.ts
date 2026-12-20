@@ -26,6 +26,8 @@ export const WATCHED = ['DEU', 'FRA', 'GBR', 'ITA', 'JPN', 'POL', 'SUN', 'USA'];
 export const STORY_REPEATS = 2;
 /** Default number of different saved worlds a war test starts from. */
 export const DEFAULT_SAVES = 4;
+/** The history yardsticks of the road to war (a game stopped by `until`): what had to happen between 1936 and 1 September 1939. */
+export const PEACE_MILESTONES = ['ethiopia', 'china_war', 'beijing', 'anschluss', 'nanking', 'no_early_world_war', 'bohemia', 'german_soviet_treaty', 'poland_war', 'spain_ends', 'spain_nationalists_win'];
 
 export function checkPlan(plan: SweepPlan): void {
   if (!plan.name || !/^[\w.-]+$/.test(plan.name)) throw new Error('The plan needs a "name" of letters, digits, - or _ (it names the results folder).');
@@ -153,6 +155,7 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
         score: { label: 'History score', unit: '%', note: 'share of the yardsticks met that the game ran long enough to judge' },
         majorsAlive: { label: 'Great powers still standing', unit: 'countries' },
         alarms: { label: 'Sanity alarms (bugs)', unit: 'alarms' },
+        worldAlarm: { label: 'World tension (Alarm) on the last day', unit: '%', note: '0 calm, 100 the brink of world war; history: high in 1939' },
       };
   const out: Record<string, OutcomeInfo> = {};
   const book = plan.test.kind === 'game' ? LEAGUE : null;
@@ -162,6 +165,8 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
       const m = book.milestones.find((x) => `ms.${x.id}` === name);
       out[name] = { label: m ? `${m.never ? 'Did not: ' : ''}${m.text}` : name, unit: 'yes=1', note: m ? `${m.from ? `${m.from} to ` : 'by '}${m.by}` : undefined };
     } else if (/^[A-Z]{3}\.states$/.test(name)) out[name] = { label: `${name.slice(0, 3)} states owned at the end`, unit: 'states' };
+    else if (/^[A-Z]{3}\.arsenals$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: arsenals (military factories) on the last day`, unit: 'arsenals', note: 'the re-armament snapshot' };
+    else if (/^[A-Z]{3}\.workshops$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: workshops (civilian factories) on the last day`, unit: 'workshops', note: 'the build-up snapshot' };
     else out[name] = describeDiaryMeasure(name) ?? describeTelemetryOutcome(name);
   }
   return out;
@@ -279,20 +284,33 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     if (test.mode === 'free') session.state.options = { computer: 'free' };
     telemetry = new Telemetry(session, world.land, { countries: WATCHED });
     const years = test.years + (test.start === '1939' ? 3 : 0);
+    // A game stopped on a date (the road to war) ends then, not at a year's end.
+    const stopAt = test.until ? dayFromText(test.until) * HOURS_PER_DAY : undefined;
     // From the 1939 start, the why report follows Germany's war on France (Paris) until the game ends.
     const w = test.start === '1939' ? watchWhy(world, session, { attacker: 'DEU', defender: 'FRA', objective: 'FRA-009', until: `${1936 + years}-01-01`, start: '1939', seed: game.seed }) : undefined;
     watch = w;
-    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); } }, session);
+    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); } }, session, stopAt);
     // The history score as the league counts it: yardsticks met out of those the game ran long enough to judge.
-    const lastDay = dayFromText(`${1936 + years}-01-01`);
+    const lastDay = test.until ? dayFromText(test.until) : dayFromText(`${1936 + years}-01-01`);
     // A game from the 1939 start cannot be judged on what was due before it began.
     const firstDay = test.start === '1939' ? dayFromText('1939-09-01') : 0;
-    const judged = book.milestones.filter((m) => dayFromText(m.by) <= lastDay && dayFromText(m.by) >= firstDay);
+    const judged = book.milestones.filter((m) => (test.until ? PEACE_MILESTONES.includes(m.id) : dayFromText(m.by) <= lastDay && dayFromText(m.by) >= firstDay));
     for (const m of judged) outcomes[`ms.${m.id}`] = passed(m, league.firstSeen[m.id] ?? null) ? 1 : 0;
     outcomes.score = judged.length === 0 ? null : Math.round((judged.filter((m) => outcomes[`ms.${m.id}`] === 1).length * 100) / judged.length);
     for (const id of book.majors) outcomes[`${id}.states`] = league.countries[id]?.statesAfter ?? 0;
     outcomes.majorsAlive = league.health.majorsAlive;
     outcomes.alarms = league.alarms.length;
+    if (test.until) {
+      // The build-up on the last day: factories by country (formations and the rest come from the black box) and the world's tension.
+      const s = session.state;
+      for (const id of WATCHED) {
+        let work = 0, arms = 0;
+        for (const sid in s.states) if (s.states[sid]!.owner === id) { work += s.states[sid]!.workshops; arms += s.states[sid]!.arsenals; }
+        outcomes[`${id}.workshops`] = work;
+        outcomes[`${id}.arsenals`] = arms;
+      }
+      outcomes.worldAlarm = Math.round(s.diplomacy.alarmMilli / 10);
+    }
   }
   const { outcomes: extra, story } = telemetry.finish();
   const fellOn = plan.test.kind === 'war' && outcomes.fellDays != null ? dateText(session.state.hour) : undefined;

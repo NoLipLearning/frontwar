@@ -147,7 +147,7 @@ export interface GameObserver {
   end?(session: GameSession): void;
 }
 
-export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<typeof buildLand>, seed: number, years: number, observer?: GameObserver, from?: GameSession): LeagueGame {
+export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<typeof buildLand>, seed: number, years: number, observer?: GameObserver, from?: GameSession, stopAtHour?: number): LeagueGame {
   const began = performance.now();
   const session = from ?? new GameSession(newGameState(scenario, seed), RULES, land);
   session.aiCountries = sortedIds(session.state.countries);
@@ -158,7 +158,7 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
   for (const m of book.milestones) firstSeen[m.id] = null;
   const ctx = milestoneContext(state, land);
   const alarms = new Set<string>();
-  const endHour = hourOfYearStart(1936 + years);
+  const endHour = stopAtHour ?? hourOfYearStart(1936 + years);
   const MONTH = 30 * HOURS_PER_DAY;
   const anchors: LeagueGame['anchors'] = {};
   for (const a of RULES.anchors?.anchors ?? []) anchors[a.id] = { first: null, pressureDays: 0 };
