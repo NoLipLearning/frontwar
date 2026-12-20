@@ -66,6 +66,11 @@ export interface EventRule {
    * of the provinces of the states the country owns is held by countries at war with it ('@': the event's country).
    */
   losing?: [CountryId, number][];
+  /**
+   * Enemies the country must be done with, as [country, thousandths]: at peace with it, or holding at
+   * least that share of its ground (Germany turned east once France was beaten, not before).
+   */
+  beaten?: [CountryId, number][];
   /** Once everything else holds, the chance each day that it fires, in thousandths. Absent: it fires at once. */
   chanceMilli?: number;
   options: { id: string; effects: EventEffect[] }[];
@@ -216,6 +221,7 @@ function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   if (rule.ideology && !rule.ideology.includes(state.politics[rule.country]?.ideology ?? '')) return false;
   if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return false;
   if (rule.losing && (!land || rule.losing.some(([c, milli]) => shareLost(state, land, c === '@' ? rule.country : c) < milli))) return false;
+  if (rule.beaten && (!land || rule.beaten.some(([c, milli]) => fighting(state, rule.country, c) && shareLost(state, land, c) < milli))) return false;
   if (rule.chanceMilli !== undefined && roll(rule.id, Math.floor(state.hour / HOURS_PER_DAY)) >= rule.chanceMilli) return false;
   return true;
 }

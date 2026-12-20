@@ -209,4 +209,18 @@ describe('the United States enters the war', () => {
     session.advance(24);
     expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(true);
   });
+
+  it('or once France is beaten, holding out or not', () => {
+    const state = start();
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
+    openWar(state, 'DEU', 'FRA');
+    state.hour = day('1941-06-22');
+    state.events = { pending: [], done: ['pact:sign'], decisions: {} };
+    // Germany stands on half of France.
+    const french: number[] = [];
+    for (const id of Object.keys(state.states).sort()) if (state.states[id]!.owner === 'FRA') french.push(...land.provincesOfState[id]!);
+    for (const p of french.slice(0, Math.ceil(french.length / 2))) state.control[p] = 'DEU';
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(true);
+  });
 });
