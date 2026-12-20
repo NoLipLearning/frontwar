@@ -11,6 +11,7 @@ import {
   planConstructionOrders,
   planCounterIntelOrders,
   planResearchOrders,
+  planTradeOrders,
   planTrainingOrders,
   strategyOf,
   threatAtPeace,
@@ -171,5 +172,29 @@ describe('the computer opponent habits', () => {
     expect(estimatePower(state, land, many(20), plains, false, none)).toBeLessThan(estimatePower(state, land, many(6), plains, false, none));
     // Twelve attacking from three sides bring more to bear than from one.
     expect(estimatePower(state, land, many(12), plains, true, none, 3)).toBeGreaterThan(estimatePower(state, land, many(12), plains, true, none, 1));
+  });
+});
+
+describe('the computer lays in ores before a war', () => {
+  const setup = (posture: 'build' | 'prepare', chromium: number) => {
+    const state = newGameState(scenario);
+    const de = state.countries.DEU!;
+    de.production = [{ equipment: 'medium_tank', arsenals: 2, efficiencyMilli: 500, progressMilli: 0 }];
+    de.trades = [];
+    de.resourceStock = { ...de.resourceStock, chromium };
+    state.strategy = { ...(state.strategy ?? {}), DEU: { ...(state.strategy?.DEU ?? {}), posture } as never };
+    return state;
+  };
+  const bought = (state: ReturnType<typeof setup>) => planTradeOrders(state, RULES, 'DEU').filter((c) => c.type === 'trade.buy' && c.resource === 'chromium').reduce((n, c) => n + (c as { tonnesDaily: number }).tonnesDaily, 0);
+  it('buys beyond the daily shortfall while preparing, and only the shortfall otherwise', () => {
+    const calm = bought(setup('build', 0));
+    expect(calm).toBeGreaterThan(0);
+    expect(bought(setup('prepare', 0))).toBeGreaterThan(calm);
+  });
+  it('ends the extra deal once the store is full', () => {
+    const state = setup('prepare', 10_000_000);
+    state.countries.DEU!.trades = [{ resource: 'chromium', seller: 'TUR', tonnesDaily: 100000 }];
+    const orders = planTradeOrders(state, RULES, 'DEU');
+    expect(orders.some((c) => c.type === 'trade.cancel' && c.index === 0)).toBe(true);
   });
 });

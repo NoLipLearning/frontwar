@@ -44,6 +44,14 @@ export interface PeaceRules {
     byWarSupport?: { supportLowMilli: number; lineLowMilli: number; supportHighMilli: number; lineHighMilli: number };
     /** No country gives up in its first days of war. */
     minWarDays?: number;
+    /**
+     * War weariness on the surrender line only: the war support the line is worked out from falls by
+     * `perShareLostMilli` thousandths for each whole share of the country's worth in enemy hands, and
+     * by `capitalMilli` while its capital is held, never below nothing. A people that sees half its
+     * land taken and its capital fall gives up sooner, whatever its newspapers say. Not for the sides
+     * of a civil war (they have their own rule). Absent: the line reads war support as it is.
+     */
+    weariness?: { perShareLostMilli: number; capitalMilli: number };
   };
   /**
    * A limited war (a border war) ends at the table before it becomes a war of survival: once the
@@ -403,10 +411,15 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
     line.capitalLost = holder !== undefined && atWar(state, line.country, holder);
     line.pressureMilli = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth) + (line.capitalLost ? rules.surrender.capitalLostMilli : 0) + (collaboratorOf(state, line.country) ? (rules.occupation.collaboration?.surrenderMilli ?? 0) : 0);
     const support = land.politicsRules && state.politics[line.country] ? warSupportOf(state, land.politicsRules, line.country).totalMilli : undefined;
+    const inCivilWar = state.civilWars?.some((w) => w.parent === line.country || w.rebel === line.country) ?? false;
+    // War weariness: land and capital lost wear down the will the line is worked out from.
+    const tired = rules.surrender.weariness;
+    const lostShare = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth);
+    const worn = support === undefined || !tired || inCivilWar ? support : Math.max(0, support - Math.floor((lostShare * tired.perShareLostMilli) / MILLI) - (line.capitalLost ? tired.capitalMilli : 0));
     // A people that will trade space for time (China's Condition from 1937) gives up later.
-    line.limitMilli = surrenderLine(rules, support) + modifierOf(state, line.country, 'surrenderLineMilli');
+    line.limitMilli = surrenderLine(rules, worn) + modifierOf(state, line.country, 'surrenderLineMilli');
     // A side in a civil war breaks sooner (below, once the war has run long enough).
-    if (civil !== undefined && state.civilWars?.some((w) => w.parent === line.country || w.rebel === line.country)) civilSides.push(line);
+    if (civil !== undefined && inCivilWar) civilSides.push(line);
     if (support !== undefined) line.warSupportMilli = support;
   }
   const today = Math.floor(state.hour / HOURS_PER_DAY);
@@ -442,6 +455,21 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
     for (const c of winners) {
       const held = counts[`${id}|${c}`] ?? 0;
       if (held > 0) heldMilli[c] = (heldMilli[c] ?? 0) + Math.floor((worth * MILLI * held) / (land.provincesOfState[id]?.length || 1));
+    }
+  }
+  // The winners occupy the whole country until the peace: what nobody held yet goes to whoever holds
+  // most of its state, or else most of the country. Belgium and the Netherlands surrendered in May 1940
+  // and stayed occupied; their ground did not turn neutral between the armies still fighting.
+  let occupier = '';
+  for (const c of winners) if ((heldMilli[c] ?? 0) > (heldMilli[occupier] ?? 0)) occupier = c;
+  if (occupier) {
+    for (const id of statesOf(state, loser)) {
+      let local = occupier, most = 0;
+      for (const c of winners) if ((counts[`${id}|${c}`] ?? 0) > most) { most = counts[`${id}|${c}`]!; local = c; }
+      for (const p of land.provincesOfState[id] ?? []) {
+        const holder = state.control[p];
+        if (holder === undefined || !winners.includes(holder)) state.control[p] = local;
+      }
     }
   }
   const conf = rules.conference;

@@ -85,6 +85,23 @@ describe('surrender', () => {
     expect(statesOf(state, 'AUT').length).toBe(2);
   });
 
+  it('a country that gives up is occupied in full until the peace, so its ground does not turn neutral', () => {
+    const { state, session } = setup([]);
+    startWar(state, undefined, 'DEU', 'POL');
+    startWar(state, undefined, 'DEU', 'FRA');
+    session.advance(week + day);
+    // Germany takes Poland's capital and all but three of its states.
+    const polish = statesOf(state, 'POL');
+    const capital = land.state[state.countries.POL!.capital]!;
+    const rest = polish.filter((id) => id !== capital);
+    overrun(state, 'POL', 'DEU', [capital, ...rest.slice(0, -3)]);
+    session.advance(day);
+    expect(state.wars.some((w) => w.split('|').includes('POL'))).toBe(false);
+    expect(state.conferences.some((c) => c.loser === 'POL')).toBe(true);
+    // The three states nobody reached are Germany's to hold too, while it fights France.
+    for (const id of rest.slice(-3)) for (const p of land.provincesOfState[id]!) expect(state.control[p]).toBe('DEU');
+  });
+
   it('a border war ends at the table: the defender cedes what is held and keeps its capital', () => {
     const { state, session } = setup([]);
     startWar(state, undefined, 'SUN', 'FIN', { limited: true });
@@ -124,6 +141,35 @@ describe('surrender', () => {
     const after = surrenderTable(state, land, peace).get('FRA')!;
     expect(after.capitalLost).toBe(true);
     expect(after.pressureMilli).toBeGreaterThanOrEqual(before + peace.surrender.capitalLostMilli);
+  });
+});
+
+describe('war weariness', () => {
+  it('lost land and a lost capital lower the surrender line, never for the sides of a civil war', () => {
+    const tired = peace.surrender.weariness!;
+    const withPolitics = { ...land, politicsRules: { ...read('data/rules/politics.json'), ai: read('data/rules/diplomacy-ai.json') } };
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    const fresh = surrenderTable(state, withPolitics, peace).get('FRA')!;
+    expect(fresh.warSupportMilli).toBeDefined();
+    expect(fresh.limitMilli).toBe(surrenderLine(peace, fresh.warSupportMilli));
+    // Half of France and Paris taken: the line is read from war support worn down by both.
+    const half = statesOf(state, 'FRA').slice(0, Math.ceil(statesOf(state, 'FRA').length / 2));
+    overrun(state, 'FRA', 'DEU', half);
+    state.control[state.countries.FRA!.capital] = 'DEU';
+    const beaten = surrenderTable(state, withPolitics, peace).get('FRA')!;
+    const lostShare = Math.floor(beaten.lostMilli / beaten.worth);
+    expect(lostShare).toBeGreaterThan(0);
+    const worn = Math.max(0, beaten.warSupportMilli! - Math.floor((lostShare * tired.perShareLostMilli) / 1000) - tired.capitalMilli);
+    expect(beaten.limitMilli).toBe(surrenderLine(peace, worn));
+    expect(beaten.limitMilli).toBeLessThan(surrenderLine(peace, beaten.warSupportMilli));
+    // Without the rule the line reads war support as it is.
+    const plain = { ...peace, surrender: { ...peace.surrender, weariness: undefined } };
+    expect(surrenderTable(state, withPolitics, plain).get('FRA')!.limitMilli).toBe(surrenderLine(peace, beaten.warSupportMilli));
+    // A side in a civil war keeps its own rule.
+    state.civilWars = [...(state.civilWars ?? []), { parent: 'FRA', rebel: 'FRA_R' } as never];
+    const civil = surrenderTable(state, withPolitics, peace).get('FRA')!;
+    expect(civil.limitMilli).toBe(surrenderLine(peace, civil.warSupportMilli));
   });
 });
 
@@ -383,6 +429,19 @@ describe('the computer and wars that go nowhere', () => {
     // Not while one side stands on the other's land.
     state.control[land.provincesOfState[statesOf(state, 'GBR')[0]!]![0]!] = 'DEU';
     expect(planPeaceOrders(state, land, 'DEU', everyone, warsWithGroundHeld(state, land))).toEqual([]);
+  });
+
+  it('no such peace inside a wider war whose other members still hold ground', () => {
+    const { state } = setup();
+    state.hour = peace.stalemate!.days * day;
+    state.conflicts = [{ id: 1, attackers: ['DEU', 'ITA'], defenders: ['FRA', 'GBR'], attackerLeader: 'DEU', defenderLeader: 'FRA', sinceDay: 0, joined: { DEU: 0, ITA: 0, FRA: 0, GBR: 0 }, why: {} } as never];
+    state.wars = ['DEU|FRA', 'DEU|GBR', 'FRA|ITA', 'GBR|ITA'];
+    state.diplomacy.warSince = { 'DEU|FRA': 0, 'DEU|GBR': 0, 'FRA|ITA': 0, 'GBR|ITA': 0 };
+    const italy = [{ type: 'diplomacy.makePeace', country: 'GBR', target: 'ITA' }];
+    expect(planPeaceOrders(state, land, 'GBR', everyone, warsWithGroundHeld(state, land))).toEqual(italy);
+    // Germany stands in France: Britain and Italy fight on.
+    state.control[land.provincesOfState[statesOf(state, 'FRA')[0]!]![0]!] = 'DEU';
+    expect(planPeaceOrders(state, land, 'GBR', everyone, warsWithGroundHeld(state, land))).toEqual([]);
   });
 
   it('a peace is followed by a truce: no new war between the two until it runs out', () => {

@@ -28,6 +28,8 @@ export type MilestoneTest =
   | { type: 'controls'; country: string; state: string }
   /** The two were at war and no longer are. */
   | { type: 'warOver'; a: string; b: string }
+  /** The country controls the state (as `controls`) again after having lost it: a liberation or a city retaken. */
+  | { type: 'regained'; country: string; state: string }
   /** The country is ruled by one of these ideologies. */
   | { type: 'ideology'; country: string; ideologies: string[] };
 
@@ -79,6 +81,12 @@ export function milestoneHolds(state: GameState, test: MilestoneTest, ctx?: Mile
       const ours = (c: string | undefined) => c !== undefined && (c === test.country || state.countries[c]?.overlord === test.country);
       const held = provinces.filter((p) => ours(state.control[p] ?? state.states[test.state]?.owner)).length;
       return provinces.length > 0 && held * 2 >= provinces.length;
+    }
+    case 'regained': {
+      const key = `lost|${test.country}|${test.state}`;
+      const now = milestoneHolds(state, { type: 'controls', country: test.country, state: test.state }, ctx);
+      if (!now) ctx?.wasAtWar.add(key);
+      return now && !!ctx?.wasAtWar.has(key);
     }
     case 'warOver': {
       const key = `${test.a}|${test.b}`;
@@ -134,10 +142,12 @@ function tally(state: GameState): Record<string, { states: number; factories: nu
 export interface GameObserver {
   begin?(session: GameSession): void;
   month?(session: GameSession): void;
+  /** When given, the game is played a day at a time and this is called after each day (same game, only slower to watch). */
+  day?(session: GameSession): void;
   end?(session: GameSession): void;
 }
 
-export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<typeof buildLand>, seed: number, years: number, observer?: GameObserver, from?: GameSession): LeagueGame {
+export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: ReturnType<typeof buildLand>, seed: number, years: number, observer?: GameObserver, from?: GameSession, stopAtHour?: number): LeagueGame {
   const began = performance.now();
   const session = from ?? new GameSession(newGameState(scenario, seed), RULES, land);
   session.aiCountries = sortedIds(session.state.countries);
@@ -148,7 +158,7 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
   for (const m of book.milestones) firstSeen[m.id] = null;
   const ctx = milestoneContext(state, land);
   const alarms = new Set<string>();
-  const endHour = hourOfYearStart(1936 + years);
+  const endHour = stopAtHour ?? hourOfYearStart(1936 + years);
   const MONTH = 30 * HOURS_PER_DAY;
   const anchors: LeagueGame['anchors'] = {};
   for (const a of RULES.anchors?.anchors ?? []) anchors[a.id] = { first: null, pressureDays: 0 };
@@ -157,7 +167,11 @@ export function playLeagueGame(book: LeagueBook, scenario: Scenario, land: Retur
   let newsDay = -1;
   const collaborators = new Set<string>();
   while (state.hour < endHour) {
-    session.advance(Math.min(MONTH, endHour - state.hour));
+    const step = Math.min(MONTH, endHour - state.hour);
+    if (observer?.day) {
+      const until = state.hour + step;
+      while (state.hour < until) { session.advance(Math.min(HOURS_PER_DAY, until - state.hour)); observer.day(session); }
+    } else session.advance(step);
     const day = Math.floor(state.hour / HOURS_PER_DAY);
     // The news list is short, so count risings and collaboration governments month by month.
     for (const e of state.diplomacy.events) {

@@ -134,9 +134,20 @@ describe('reinforcement', () => {
   it('rebuilds rested formations from the equipment stockpile', () => {
     const { session, state, units } = weakened(10_000);
     session.advance(24);
-    const perDay = Math.ceil((land.rules.formations.infantry!.equipment.infantry_kit! * supply.reinforceDailyMilli) / MILLI);
+    // Both formations' rifles for the day, in whole items.
+    const used = Math.ceil((2 * land.rules.formations.infantry!.equipment.infantry_kit! * supply.reinforceDailyMilli) / MILLI);
     expect(units.map((u) => u.strengthMilli)).toEqual([500 + supply.reinforceDailyMilli, 500 + supply.reinforceDailyMilli]);
-    expect(state.countries.DEU!.stockpile.infantry_kit).toBe(10_000 - 2 * perDay);
+    expect(state.countries.DEU!.stockpile.infantry_kit).toBe(10_000 - used);
+  });
+
+  it('draws guns in proportion to rifles: a small daily refill does not round each gun up', () => {
+    const { session, state, units } = weakened(10_000);
+    const guns = land.rules.formations.infantry!.equipment.artillery!;
+    session.advance(24 * 10);
+    // Two formations, ten days at 2% a day: 2 x 10 x 24 x 2% = 9.6 guns, so 10 leave the store
+    // (rounding each formation's half gun a day up to one took 20).
+    expect(units.map((u) => u.strengthMilli)).toEqual([500 + 10 * supply.reinforceDailyMilli, 500 + 10 * supply.reinforceDailyMilli]);
+    expect(10_000 - state.countries.DEU!.stockpile.artillery!).toBe(Math.ceil((2 * 10 * guns * supply.reinforceDailyMilli) / MILLI));
   });
 
   it('stops when the stockpile is empty, lowest ID first', () => {

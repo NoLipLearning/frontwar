@@ -1,4 +1,4 @@
-import { MILLI, armyOfUnits, atWar, contactsOf, estimatePower, frontContacts, holders, planningDailyMilli, planningMaxMilli, type ArmyState, type GameState, type LandData, type UnitState } from '../sim';
+import { MILLI, armyOfUnits, armyContacts, atWar, estimatePower, frontContacts, holders, planningDailyMilli, planningMaxMilli, type ArmyState, type GameState, type LandData, type UnitState } from '../sim';
 
 /** What an army's offensive would meet if it went in now, and how long its plan still needs. */
 export interface OperationOdds {
@@ -26,7 +26,7 @@ export function operationOdds(state: GameState, land: LandData, army: ArmyState)
   const ops = land.rules.operations;
   if (!ops || army.target === 0 || army.units.length === 0) return undefined;
   const held = holders(state, land);
-  const contacts = frontContacts(state, land, army, contactsOf(land, held, army.owner));
+  const contacts = frontContacts(state, land, army, armyContacts(state, land, held, army.owner));
   const armies = armyOfUnits(state);
   const mine = new Set(army.units);
   const needed = ops.oddsMilli[army.aggression];

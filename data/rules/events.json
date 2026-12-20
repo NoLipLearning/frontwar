@@ -802,6 +802,12 @@
           "SUN"
         ]
       ],
+      "beaten": [
+        [
+          "FRA",
+          400
+        ]
+      ],
       "after": [
         "pact:sign"
       ],
@@ -4773,6 +4779,185 @@
         }
       ],
       "historical": 0
+    },
+    {
+      "id": "italy_armistice",
+      "country": "ITA",
+      "date": "1943-07-01",
+      "until": "1945-12-31",
+      "atWarAtAll": true,
+      "losing": [
+        [
+          "@",
+          50
+        ]
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -150
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "romania_exit",
+      "country": "ROU",
+      "date": "1944-04-01",
+      "until": "1946-12-31",
+      "atWar": [
+        [
+          "ROU",
+          "SUN"
+        ]
+      ],
+      "losing": [
+        [
+          "@",
+          100
+        ]
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "finland_exit",
+      "country": "FIN",
+      "date": "1944-06-01",
+      "until": "1946-12-31",
+      "atWar": [
+        [
+          "FIN",
+          "SUN"
+        ]
+      ],
+      "losing": [
+        [
+          "@",
+          30
+        ]
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@",
+              "b": "SUN"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "bulgaria_exit",
+      "country": "BGR",
+      "date": "1944-08-01",
+      "until": "1946-12-31",
+      "after": [
+        "romania_exit:armistice"
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            }
+          ]
+        },
+        {
+          "id": "stay",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
     }
   ],
   "decisions": [
@@ -5161,7 +5346,12 @@
       "ai": 6,
       "effects": [
         {
-          "type": "forts"
+          "type": "forts",
+          "states": [
+            "DEU-001",
+            "DEU-002",
+            "DEU-003"
+          ]
         },
         {
           "type": "condition",
@@ -5181,7 +5371,11 @@
       "ai": 6,
       "effects": [
         {
-          "type": "forts"
+          "type": "forts",
+          "states": [
+            "FRA-007",
+            "FRA-012"
+          ]
         },
         {
           "type": "condition",
@@ -5527,7 +5721,7 @@
       "attackMilli": 25
     },
     "chn_space_for_time": {
-      "surrenderLineMilli": 300
+      "surrenderLineMilli": 500
     },
     "chn_unprepared": {
       "defenceMilli": -250

@@ -28,6 +28,7 @@ import {
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
+import { note, noting } from './diary';
 import { earnedOpinion } from './relations';
 import { bestFreeWar, freeWarScores } from './freeplay';
 import type { LandData } from './land';
@@ -123,7 +124,7 @@ function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, a
 /**
  * Would the country join a war it is called to? It weighs its government against the caller's,
  * faction ties and leanings, the world's Alarm and whether the side it would join is strong enough.
- * Isolated countries and those with a "not before" date refuse until then.
+ * Isolated countries and those with a "not before" date (for any war, or against one enemy) refuse until then.
  */
 export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country: CountryId, offer: Offer): boolean {
   const ai = rules.ai;
@@ -134,9 +135,9 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   if (!ai || !call || !me || !them || !conflict || !offer.side) return false;
   if (isolated(state, ai, country)) return false;
   const day = Math.floor(state.hour / HOURS_PER_DAY);
-  const wait = call.notBefore[country];
-  if (!isFree(state) && wait !== undefined && day < dayFromText(wait)) return false;
   const foe = leaderOf(conflict, otherSide(offer.side));
+  // "DEU>CHN" keeps a country out of one enemy's war only (Germany never fought China before December 1941).
+  for (const wait of [call.notBefore[country], call.notBefore[`${country}>${foe}`]]) if (!isFree(state) && wait !== undefined && day < dayFromText(wait)) return false;
   // Already fighting that enemy: of course.
   if (isAtWar(state, country, foe)) return true;
   if (state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0)) return false;
@@ -249,10 +250,14 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   let totals: Record<CountryId, number> | undefined;
   const works = () => (totals ??= workshopsNow ? workshopsNow() : workshopTotals(state));
 
-  // Arms for a country of the same ideology that was attacked, while this one is still at peace.
+  // Arms for a country of the same ideology that was attacked, while this one is still at peace;
+  // at war, for a partner fighting the same enemy, whatever its government (America and Britain
+  // to the Soviet Union from 1941), as long as no enemy stands on its own ground.
   const lend = rules.lendLease?.ai;
-  if (lend && !war && alarm >= lend.minAlarmMilli) {
-    let friend = '';
+  const wartime = lend?.atWar && war ? wartimeLendTarget(state, country, day, works, land) : '';
+  if (lend && ((!war && alarm >= lend.minAlarmMilli) || wartime !== '')) {
+    let friend = wartime;
+    if (friend === '') {
     for (const key of state.wars) {
       const starter = state.diplomacy.warStarters[key];
       if (!starter) continue;
@@ -262,12 +267,14 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       if (!state.countries[victim] || state.countries[victim]!.overlord !== '') continue;
       if (friend === '' || (works()[victim] ?? 0) > (works()[friend] ?? 0) || ((works()[victim] ?? 0) === (works()[friend] ?? 0) && victim < friend)) friend = victim;
     }
+    }
+    const share = wartime !== '' ? lend.atWar!.shareMilli : lend.shareMilli, keep = wartime !== '' ? lend.atWar!.keep : lend.keep;
     // Only a friend the arms can actually reach: the order is refused without a way to ship them.
     if (friend !== '' && rules.lendLease?.stream && land && planWay(state, land, country, friend).link === 'none') friend = '';
     if (friend !== '') {
       let kinds = 0;
       for (const equipment of Object.keys(c.stockpile).sort()) {
-        const amount = Math.floor((((c.stockpile[equipment] ?? 0) - lend.keep) * lend.shareMilli) / 1000);
+        const amount = Math.floor((((c.stockpile[equipment] ?? 0) - keep) * share) / 1000);
         if (amount <= 0) continue;
         out.push({ type: 'diplomacy.lendLease', country, target: friend, equipment, amount });
         if (++kinds >= lend.maxKinds) break;
@@ -357,6 +364,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
         out.push({ type: 'treaty.break', country, target });
       } else if (canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
+        if (noting()) note(state.hour, country, target, 'plan.war', { target, why: 'free-play score', ours: armyOf(country), theirs: armyOf(target), needMilli: 0 });
       }
       return out;
     }
@@ -372,6 +380,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     if (!state.countries[target] || isAtWar(state, country, target) || overlordOf(state, target) || !ownsLand(state, target)) continue;
     if (amb.onlyIfTargetAtWar && !atWarAtAll(state, target)) continue;
     if (amb.onlyIfAtWarWith && !isAtWar(state, country, amb.onlyIfAtWarWith)) continue;
+    if (amb.notWhileFighting?.some((c) => isAtWar(state, country, c) && stillStanding(state, c))) continue;
     // Only one new war at a time: finish what is under way first, unless it is going well.
     if (war && !amb.whileAtWar && !hasWarGoal(state, country, target)) continue;
     if (hasWarGoal(state, country, target)) {
@@ -390,8 +399,10 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       }
       if (ours * 1000 >= theirs * ratio && canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
+        if (noting()) note(state.hour, country, target, 'plan.war', { target, why: `ambition from ${amb.notBefore}`, ours, theirs, needMilli: ratio });
         break;
       }
+      if (noting()) note(state.hour, country, target, 'plan.warWait', { target, ours, theirs, needMilli: ratio, why: ours * 1000 < theirs * ratio ? 'too weak' : (() => { const c = canDeclareWar(state, rules, country, target); return c.ok ? 'cannot declare' : c.reason; })() });
       continue;
     }
     const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
@@ -402,6 +413,13 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     }
   }
   return out;
+}
+
+/** True while a country holds its own capital (no enemy stands in it). */
+function stillStanding(state: GameState, country: CountryId): boolean {
+  const capital = state.countries[country]?.capital ?? 0;
+  const holder = capital > 0 ? state.control[capital] : undefined;
+  return holder === undefined || holder === country || !isAtWar(state, country, holder);
 }
 
 /** Answers to treaty offers waiting for this country. Run daily, like faction answers. */
@@ -415,4 +433,39 @@ export function planTreatyAnswers(state: GameState, rules: PoliticsRules, countr
     hasWarGoal(state, country, target) || isJustifying(state, country, target) || (!isFree(state) && (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore)));
   // A treaty its own strategy seeks is signed whatever the odds, unless it means to attack.
   return offers.map((o) => ({ type: 'treaty.answer', country, from: o.from, accept: (seeks(o.from) && !wants(o.from)) || wouldSignTreaty(state, country, o.from, armies, wants) }) as Command);
+}
+
+/**
+ * Whom a country at war arms this month: a country at war with one of its enemies and not with it,
+ * that owns land and is no one's subject.
+ * The partners take turns month by month, largest industry first, so Britain, the Soviet Union and
+ * China each get a share. None while an enemy holds ground of the giver's own.
+ */
+function wartimeLendTarget(state: GameState, country: CountryId, day: number, works: () => Record<CountryId, number>, land?: LandData): CountryId {
+  const enemies = new Set<CountryId>();
+  for (const key of state.wars) {
+    const [a, b] = key.split('|') as [CountryId, CountryId];
+    if (a === country) enemies.add(b);
+    else if (b === country) enemies.add(a);
+  }
+  // Invaded itself: it keeps what it makes. (`control` lists only provinces held by someone other than their owner.)
+  if (land) {
+    for (const p in state.control) {
+      const holder = state.control[Number(p)]!;
+      if (enemies.has(holder) && state.states[land.state[Number(p)]!]?.owner === country) return '';
+    }
+  }
+  const partners: CountryId[] = [];
+  for (const key of state.wars) {
+    const [a, b] = key.split('|') as [CountryId, CountryId];
+    for (const [them, foe] of [[a, b], [b, a]] as const) {
+      if (them === country || !enemies.has(foe) || enemies.has(them) || partners.includes(them)) continue;
+      const other = state.countries[them];
+      if (!other || other.overlord !== '' || !ownsLand(state, them)) continue;
+      partners.push(them);
+    }
+  }
+  if (partners.length === 0) return '';
+  partners.sort((x, y) => (works()[y] ?? 0) - (works()[x] ?? 0) || (x < y ? -1 : 1));
+  return partners[Math.floor(day / 30) % partners.length]!;
 }

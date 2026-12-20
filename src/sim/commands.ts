@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, navalBaseSite, queuedAt, siteLevel, switchedEfficiency, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
-import { addUnit, atWar, canEnter, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
+import { addUnit, atWar, canEnter, railStepsOf, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, rebaseHours, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, checkRefit, enterPort, findSeaPath, fleetSea, refitCost, type FleetId } from './navy';
 import { applyFleetOrder, checkFleetOrder, endMission, type NavalMission } from './missions';
@@ -15,7 +15,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, 
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
 import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, liftEmbargo } from './traderelations';
-import { cancelLanding, checkLanding, orderLanding } from './landings';
+import { cancelLanding, checkLanding, checkSail, orderLanding, orderSail } from './landings';
 import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
@@ -43,7 +43,7 @@ export type Command =
   /** The line's Arsenals turn to other equipment, keeping part of their efficiency (EconomyRules.lineSwitch). */
   | { type: 'production.switchLine'; country: CountryId; index: number; equipment: EquipmentId }
   /** March along `path`: each province must touch the one before it. Use `findPath` to build it. */
-  | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[] }
+  | { type: 'unit.move'; country: CountryId; unit: UnitId; path: ProvinceId[]; rail?: boolean }
   | { type: 'unit.stop'; country: CountryId; unit: UnitId }
   /**
    * Declare war. With politics loaded it needs a war goal (see `diplomacy.justify`) and calls in
@@ -140,6 +140,8 @@ export type Command =
   | { type: 'shipyard.cancel'; country: CountryId; index: number }
   /** Prepare a landing on an enemy province: from the sea (from a port) or by parachute (paratroopers at an airfield). */
   | { type: 'unit.land'; country: CountryId; unit: UnitId; target: ProvinceId; by: 'sea' | 'air' }
+  /** Carry a formation by ship from the port it stands in to another port of its country's own. */
+  | { type: 'unit.sail'; country: CountryId; unit: UnitId; to: ProvinceId }
   | { type: 'unit.cancelLanding'; country: CountryId; unit: UnitId }
   /** Formation designs, recruiting and linking formations to designs: see formations.ts. */
   | FormationCommand
@@ -301,6 +303,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!Array.isArray(command.path) || command.path.length === 0) return { ok: false, reason: 'No destination' };
       if (state.landings?.some((l) => l.unit === command.unit)) return { ok: false, reason: 'It is preparing a landing: call that off first' };
       if (command.path.length > land.rules.maxPathLength) return { ok: false, reason: 'That march is too long for one order' };
+      if (command.rail !== undefined && typeof command.rail !== 'boolean') return { ok: false, reason: 'Bad order' };
+      if (command.rail === true && railStepsOf(state, land, command.country, command.path) === 0) return { ok: false, reason: land.rules.redeploy ? 'Trains run only over your own or allied ground with railways, away from the enemy' : 'There are no trains' };
       let at = unit.province;
       for (const next of command.path) {
         if (!Number.isInteger(next) || !stepCost(land, formationRule(state, land, unit.formation), at, next)) return { ok: false, reason: 'The route is broken' };
@@ -615,6 +619,10 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       const why = checkLanding(state, land, command.country, command.unit, command.target, command.by);
       return why ? { ok: false, reason: why } : { ok: true };
     }
+    case 'unit.sail': {
+      const why = checkSail(state, land, command.country, command.unit, command.to);
+      return why ? { ok: false, reason: why } : { ok: true };
+    }
     case 'experience.doctrine': {
       const why = checkDoctrineBoost(state, land?.rules.experiencePools, rules.research, command.country, command.tech);
       return why ? { ok: false, reason: why } : { ok: true };
@@ -748,8 +756,13 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'unit.move': {
       const unit = state.units[command.unit]!;
       // A new first step starts from scratch; carrying on towards the same province keeps the ground covered.
-      if (unit.path[0] !== command.path[0]) unit.progressMilli = 0;
+      if (unit.path[0] !== command.path[0] || (command.rail === true) !== ((unit.railSteps ?? 0) > 0)) unit.progressMilli = 0;
       unit.path = [...command.path];
+      // By train: as far as the way runs over its own or allied ground away from the enemy, then on foot.
+      const rail = command.rail === true && land ? railStepsOf(state, land, unit.owner, unit.path) : 0;
+      if (rail > 0) unit.railSteps = rail;
+      else delete unit.railSteps;
+      delete unit.planned;
       setMarching(state, unit.id, true);
       break;
     }
@@ -757,6 +770,8 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       const unit = state.units[command.unit]!;
       unit.path = [];
       unit.progressMilli = 0;
+      delete unit.railSteps;
+      delete unit.planned;
       setMarching(state, unit.id, false);
       break;
     }
@@ -999,6 +1014,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'unit.land':
       orderLanding(state, land!, command.unit, command.target, command.by);
+      break;
+    case 'unit.sail':
+      orderSail(state, land!, command.unit, command.to);
       break;
     case 'unit.cancelLanding':
       cancelLanding(state, command.unit);

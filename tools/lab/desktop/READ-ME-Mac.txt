@@ -1,0 +1,12 @@
+FrontWar Tuning Lab (Mac)
+
+1. Drag "FrontWar Tuning Lab" into your Applications folder (or leave it anywhere).
+2. Double-click it. The lab opens in your web browser. Nothing needs installing and nothing goes online.
+   The first time, macOS may say it can't check the app: open System Settings, Privacy & Security,
+   scroll down and click "Open Anyway" next to FrontWar Tuning Lab (only once).
+3. To stop it, click "Close the lab" at the top right of the page. Finished games are kept;
+   Resume carries on next time.
+
+Your runs and exports are kept in Documents/FrontWar Tuning Lab, so a newer version of the app keeps them.
+
+Leaving it overnight: the lab keeps your Mac awake by itself while it runs (the screen may still turn off). Keep it plugged in. If it stops, press Resume on the study: finished games are kept.

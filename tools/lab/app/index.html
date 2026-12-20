@@ -1,0 +1,1168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrontWar Tuning Lab</title>
+<style>
+/* Colours from src/ui/style.css (docs/ui-style.md): field-grey steel, brass for what is chosen. */
+:root {
+  --bg: #12161a; --panel: #1b2026; --raised: #252c34; --raised-hover: #2d3540;
+  --line: #333d48; --line-soft: #29313a; --text: #e3e1d9; --muted: #8f9aa5;
+  --accent: #d6a548; --accent-ink: #1c1407; --good: #8fc98a; --bad: #e08a7a; --danger: #a3382e; --paper: #efe8d6;
+  --radius: 5px; --shadow: 0 6px 20px rgba(0,0,0,.35);
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-title: 'Arial Narrow', 'Liberation Sans Narrow', 'Helvetica Neue', sans-serif;
+  font-family: var(--font-ui); color: var(--text); background: var(--bg); font-size: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: var(--text); }
+button {
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled) { background: var(--raised-hover); }
+button:disabled { opacity: .45; cursor: default; }
+a.button { display: block; text-align: center; text-decoration: none; border-radius: var(--radius); border: 1px solid; }
+button.primary, a.button.primary { background: var(--accent); color: var(--accent-ink); border-color: #8a6a2b; font-weight: 700; }
+button.primary:hover:not(:disabled) { background: #e3b55c; }
+button.big, a.button.big { padding: 10px 20px; font-size: 1.05rem; }
+button.danger { background: var(--danger); border-color: #6d241e; color: #fff; }
+button.link { background: none; border: none; color: var(--accent); padding: 2px 4px; text-decoration: underline; }
+button.small { padding: 3px 8px; font-size: .85rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], input[type=search], select, textarea {
+  background: #0e1114; border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 8px;
+}
+input[type=number] { width: 90px; }
+textarea { width: 100%; resize: vertical; min-height: 44px; }
+label { color: var(--muted); }
+.muted { color: var(--muted); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.small-text { font-size: .85rem; }
+code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+
+/* Top bar. */
+.topbar {
+  display: flex; align-items: center; gap: 18px; padding: 8px 20px; min-height: 54px;
+  background: linear-gradient(#20262d, #171b20); border-bottom: 1px solid #000;
+  box-shadow: inset 0 -1px 0 var(--line-soft), 0 2px 10px rgba(0,0,0,.4); position: sticky; top: 0; z-index: 5;
+}
+.brand { font-family: var(--font-display); font-weight: 700; letter-spacing: .22em; color: var(--accent); font-size: 1.05rem; }
+.brand small { letter-spacing: .1em; color: var(--muted); font-weight: 400; margin-left: 8px; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { background: transparent; border-color: transparent; color: var(--muted); font-family: var(--font-title); text-transform: uppercase; letter-spacing: .08em; }
+.tabs button.active { color: var(--accent); border-color: var(--line); background: var(--raised); box-shadow: inset 0 -2px 0 var(--accent); }
+.topbar .info { margin-left: auto; color: var(--muted); font-size: .85rem; text-align: right; }
+
+main { max-width: 1360px; margin: 0 auto; padding: 18px 20px 60px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); margin-bottom: 16px; }
+h1 { font-family: var(--font-display); font-size: 1.45rem; margin: 0 0 6px; font-weight: 600; }
+h2 { font-family: var(--font-title); text-transform: uppercase; letter-spacing: .1em; color: var(--accent); font-size: .95rem; margin: 0 0 10px; font-weight: 600; }
+h3 { font-size: 1rem; margin: 0 0 6px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.sticky { position: sticky; top: 72px; }
+
+/* The study card. */
+.study {
+  border: 1px solid #8a6a2b; background: linear-gradient(135deg, #2a2418, #1b2026 60%);
+  border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; box-shadow: var(--shadow);
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px;
+}
+.study h1 { color: var(--accent); font-size: 1.6rem; }
+.study .lead { font-size: 1.02rem; line-height: 1.5; margin: 4px 0 10px; }
+.study ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+.study .slider { width: 100%; accent-color: var(--accent); }
+.figures { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.figure { background: #0e1114; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-width: 92px; }
+.figure b { display: block; font-size: 1.25rem; font-family: var(--font-display); }
+.figure span { color: var(--muted); font-size: .8rem; }
+
+/* Test cards. */
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.card {
+  text-align: left; white-space: normal; padding: 10px 12px; border-radius: 7px; background: var(--raised);
+  display: flex; flex-direction: column; gap: 4px; min-height: 108px;
+}
+.card.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #2b2a24; }
+.card b { font-family: var(--font-display); font-size: 1.05rem; }
+.card .muted { font-size: .85rem; line-height: 1.35; }
+.card .time { margin-top: auto; color: var(--accent); font-size: .82rem; }
+
+/* Catalog browser and chosen numbers. */
+.numbers { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; }
+.catalog { border: 1px solid var(--line); border-radius: 6px; background: #151a1f; display: flex; flex-direction: column; max-height: 560px; }
+.catalog .search { padding: 8px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.catalog .search input { width: 100%; }
+.catalog .list { overflow: auto; padding: 4px 0; }
+.catalog .group { padding: 8px 10px 3px; color: var(--accent); font-family: var(--font-title); text-transform: uppercase; letter-spacing: .08em; font-size: .78rem; position: sticky; top: 0; background: #151a1f; }
+.catalog .item { display: block; width: 100%; text-align: left; white-space: normal; border: none; border-radius: 0; background: none; padding: 5px 10px; border-bottom: 1px solid var(--line-soft); }
+.catalog .item:hover, .catalog .item:focus { background: var(--raised); }
+.catalog .item.added { opacity: .5; }
+.catalog .item .p { color: var(--muted); font-size: .76rem; word-break: break-all; }
+.catalog .item .v { float: right; color: var(--muted); font-size: .8rem; margin-left: 6px; }
+.chosen { display: flex; flex-direction: column; gap: 8px; }
+.numcard { border: 1px solid var(--line); border-radius: 6px; background: var(--raised); padding: 9px 11px; }
+.numcard .head { display: flex; gap: 8px; align-items: baseline; }
+.numcard .head b { flex: 1; }
+.numcard .p { color: var(--muted); font-size: .78rem; word-break: break-all; }
+.numcard .note { color: var(--muted); font-size: .82rem; margin-top: 3px; }
+.numcard .edit { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 7px; }
+.numcard .edit input[type=text] { flex: 1; min-width: 160px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 4px 10px; background: #0e1114; color: var(--muted); }
+.seg button.active { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.words { color: var(--good); font-size: .82rem; }
+.empty { color: var(--muted); padding: 26px 10px; text-align: center; border: 1px dashed var(--line); border-radius: 6px; }
+
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field .hint { color: var(--muted); font-size: .8rem; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+.goal { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.goal select.out { min-width: 260px; }
+
+.warnings { margin: 8px 0 0; padding: 8px 10px 8px 26px; border: 1px solid #6d5a2a; background: rgba(224,190,110,.08); border-radius: 6px; color: #e0c27a; }
+.problems { margin: 8px 0 0; padding: 8px 10px 8px 26px; border: 1px solid #6d3a33; background: rgba(224,138,122,.08); border-radius: 6px; color: var(--bad); }
+.ok { color: var(--good); }
+.estimate .figure { flex: 1; }
+
+/* Tables. */
+table.ledger { border-collapse: collapse; width: 100%; }
+.ledger th, .ledger td { padding: 6px 9px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: middle; }
+.ledger th { color: var(--muted); font-weight: 600; font-size: .82rem; background: #171c21; }
+.ledger td.num, .ledger th.numcard { text-align: right; font-variant-numeric: tabular-nums; }
+.ledger tr.click { cursor: pointer; }
+.ledger tr.click:hover td { background: var(--raised); }
+.ledger tr.err td { color: var(--bad); }
+
+.bar { height: 10px; background: #0e1114; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 120px; }
+.bar > div { height: 100%; background: linear-gradient(90deg, #a77d2f, var(--accent)); transition: width .4s; }
+.bar.big { height: 18px; }
+.bar.fail > div { background: var(--bad); }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .78rem; border: 1px solid var(--line); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.chip.running { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.chip.done { color: var(--good); border-color: #4c6e49; }
+.chip.failed { color: var(--bad); border-color: #6d3a33; }
+
+/* Run view. */
+.runhead { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.export {
+  border: 1px solid #8a6a2b; background: linear-gradient(135deg, #2a2418, #1f2329); border-radius: 8px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 6px; max-width: 360px;
+}
+.export .muted { font-size: .85rem; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.chart svg { display: block; width: 100%; height: auto; background: #12161a; border: 1px solid var(--line-soft); border-radius: 6px; }
+.chart .cap { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.scatters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+svg text { fill: var(--muted); font: 11px var(--font-ui); }
+svg .axis { stroke: var(--line); }
+.subtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.subtabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
+.subtabs button.active { background: var(--raised); color: var(--accent); border-color: var(--line); }
+iframe.dash { width: 100%; height: 78vh; border: 1px solid var(--line); border-radius: 6px; background: #1b1d21; }
+.confirm { display: inline-flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid #6d241e; border-radius: 6px; background: rgba(163,56,46,.15); }
+.games { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 14px; }
+.games .list { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.games .list button { display: block; width: 100%; text-align: left; border: none; border-radius: 0; border-bottom: 1px solid var(--line-soft); background: none; }
+.games .list button.active { background: var(--raised); color: var(--accent); }
+
+/* Rendered Markdown. */
+.md { line-height: 1.55; max-width: 980px; }
+.md h1 { font-size: 1.4rem; } .md h2 { margin-top: 18px; } .md h3 { margin-top: 14px; }
+.md table { border-collapse: collapse; margin: 8px 0 12px; }
+.md th, .md td { border: 1px solid var(--line); padding: 4px 9px; }
+.md th { background: #171c21; color: var(--muted); }
+.md pre { background: #0e1114; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow: auto; }
+.md code { background: #0e1114; padding: 1px 4px; border-radius: 3px; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--accent); margin: 8px 0; padding: 2px 12px; color: var(--muted); }
+
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; box-shadow: var(--shadow); z-index: 20; }
+.toast.bad { border-color: #6d3a33; color: var(--bad); }
+.down {
+  position: fixed; inset: 0; background: rgba(10,12,14,.88); z-index: 50; display: flex; align-items: center; justify-content: center;
+}
+.down div { background: var(--panel); border: 1px solid var(--danger); border-radius: 10px; padding: 26px 32px; max-width: 520px; text-align: center; box-shadow: var(--shadow); }
+.down b { display: block; font-family: var(--font-display); font-size: 1.3rem; margin-bottom: 8px; }
+[hidden] { display: none !important; }
+.studygroup { border: 1px solid #5c4a26; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+.studygroup .gh { display: flex; gap: 12px; align-items: center; padding: 9px 12px; background: #221f18; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">FRONTWAR<small>TUNING LAB</small></div>
+  <nav class="tabs" role="tablist">
+    <button id="tab-new" role="tab" data-go="#new">New test</button>
+    <button id="tab-runs" role="tab" data-go="#runs">Runs</button>
+  </nav>
+  <div class="info" id="info">Starting…</div>
+</header>
+<main id="main"></main>
+<div class="down" id="down" hidden role="alert"><div><b>The lab is closed.</b>Open <b style="display:inline;font-size:1em">FrontWar Tuning Lab</b> again to carry on.<p class="muted small-text">This page will carry on by itself once it is running again.</p></div></div>
+<script>
+'use strict';
+// FrontWar Tuning Lab page. Talks to the local lab server (tools/lab/app/server.mjs) by the API in API.md.
+// Everything the server sends is data: it goes onto the page as text (h() below) or through md(), which escapes first.
+
+// ---------------------------------------------------------------- helpers
+const $ = (id) => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v;
+    else if (k === 'checked' || k === 'disabled' || k === 'selected' || k === 'hidden') e[k] = !!v;
+    else if (k === 'style') e.style.cssText = v;
+    else e.setAttribute(k, v === true ? '' : String(v));
+  }
+  add(e, kids);
+  return e;
+}
+function add(e, ...kids) {
+  for (const k of kids.flat(Infinity)) {
+    if (k == null || k === false) continue;
+    e.appendChild(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  return e;
+}
+const fill = (e, ...kids) => { e.replaceChildren(); return add(e, kids); };
+const SVG = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, String(v));
+  for (const k of kids.flat()) if (k != null) e.appendChild(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fmtNum = (v) => v == null ? '–' : typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString('en-GB') : (Math.round(v * 100) / 100).toLocaleString('en-GB')) : String(v);
+function fmtMinutes(m) {
+  if (m == null || !isFinite(m)) return '–';
+  m = Math.max(0, Math.round(m));
+  if (m < 1) return 'under a minute';
+  if (m < 60) return `${m} min`;
+  const hrs = Math.floor(m / 60), r = m % 60;
+  return r ? `${hrs} h ${r} min` : `${hrs} h`;
+}
+function fmtWhen(iso) {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  return (today ? 'today ' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ') + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+let toastTimer;
+function toast(text, bad) {
+  document.querySelector('.toast')?.remove();
+  const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: 'status' }, text);
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), bad ? 7000 : 3500);
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = h('a', { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const enc = encodeURIComponent;
+
+// ---------------------------------------------------------------- talking to the lab
+let down = false;
+async function api(path, opts = {}) {
+  let res;
+  try {
+    res = await fetch(path, { cache: 'no-store', ...opts, headers: opts.body ? { 'content-type': 'application/json' } : undefined });
+  } catch (e) {
+    setDown(true);
+    throw Object.assign(new Error('The lab has stopped.'), { down: true });
+  }
+  setDown(false);
+  const type = res.headers.get('content-type') || '';
+  const data = type.includes('json') ? await res.json().catch(() => null) : await res.text();
+  if (!res.ok) {
+    const msg = (data && typeof data === 'object' && (data.error || (data.problems && data.problems.join(' ')))) || (typeof data === 'string' && data.length < 300 ? data : '') || `The lab answered ${res.status}.`;
+    throw Object.assign(new Error(msg), { status: res.status });
+  }
+  return data;
+}
+const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
+function setDown(v) {
+  if (v === down) return;
+  down = v;
+  $('down').hidden = !v;
+  if (!v) refresh(true);
+}
+
+// ---------------------------------------------------------------- shared data
+let INFO = null, CATALOG = null, CATALOG_BY = new Map(), STUDIES = null;
+const isRange = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.min === 'number' && typeof v.max === 'number';
+// TestInfo fields are read tolerantly: the engine's exact names are not in API.md.
+const testKey = (t) => t.id ?? t.key ?? t.name ?? t.label;
+const testPlanPart = (t) => t.test ?? t.plan?.test ?? t.sweepTest;
+const testMinutes = (t) => t.minutesPerGame ?? t.minutes ?? t.minutesPer ?? null;
+const testGoals = (t) => t.goals ?? t.defaultGoals ?? {};
+const testOutcomes = (t) => t.outcomes ?? t.outcomeInfo ?? {};
+const sameTest = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === 'war' ? a.war === b.war : (a.years === b.years && (a.start || '1936') === (b.start || '1936') && (a.mode || 'historical') === (b.mode || 'historical')));
+const findTest = (t) => INFO?.tests?.find((x) => sameTest(testPlanPart(x), t));
+function testLabel(t) {
+  if (!t) return '–';
+  const known = findTest(t);
+  if (known) return known.label;
+  if (t.kind === 'war') return t.war === 'france' ? 'France 1940' : t.war === 'soviet' ? 'Russia 1941' : `War: ${t.war}`;
+  return `Whole game from ${t.start || '1936'}, ${t.years} years`;
+}
+function isMilli(entry, path) { return /thousandth/i.test(entry?.unit || '') || /Milli(\.|$)/.test(path || entry?.path || ''); }
+function words(entry, v, path) {
+  if (v == null || v === '') return '';
+  if (typeof v !== 'number') return String(v);
+  if (isMilli(entry, path)) return `${fmtNum(v)} thousandths = ${fmtNum(v / 10)}%`;
+  const unit = entry?.unit ? ` ${entry.unit}` : '';
+  return `${fmtNum(v)}${unit}`;
+}
+function shortWords(entry, v, path) {
+  if (typeof v !== 'number') return String(v);
+  return isMilli(entry, path) ? `${fmtNum(v / 10)}%` : `${fmtNum(v)}${entry?.unit ? ' ' + entry.unit : ''}`;
+}
+const lastPart = (p) => String(p).split('.').slice(-2).join('.');
+const labelOf = (path) => CATALOG_BY.get(path)?.label || lastPart(path);
+
+// ---------------------------------------------------------------- routing
+let route = { view: 'new' };
+let viewEl = null; // the element of the current view; its own refresh lives on it
+function parseHash() {
+  const [view, id] = location.hash.replace(/^#/, '').split('/');
+  return { view: ['new', 'runs', 'run', 'study'].includes(view) ? view : 'new', id: id ? decodeURIComponent(id) : undefined };
+}
+function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+window.addEventListener('hashchange', render);
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+function render() {
+  route = parseHash();
+  $('tab-new').classList.toggle('active', route.view === 'new');
+  $('tab-runs').classList.toggle('active', route.view !== 'new');
+  $('tab-new').setAttribute('aria-selected', route.view === 'new');
+  $('tab-runs').setAttribute('aria-selected', route.view !== 'new');
+  const main = $('main');
+  main.replaceChildren();
+  viewEl = route.view === 'new' ? newView() : route.view === 'runs' ? runsView() : route.view === 'run' ? runView(route.id) : studyView(route.id);
+  main.appendChild(viewEl);
+  window.scrollTo(0, 0);
+  if (viewEl.refresh) { busy = false; refresh(true); }
+}
+let busy = false;
+async function refresh(force) {
+  if (busy && !force) return;
+  busy = true;
+  try { if (viewEl?.refresh) await viewEl.refresh(); } catch (e) { if (!e.down) console.warn(e); } finally { busy = false; }
+}
+setInterval(() => { if (down) api('/api/info').catch(() => {}); else refresh(); }, 3000);
+document.addEventListener('keydown', (e) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+  if (e.key === '/' && !typing && route.view === 'new') { e.preventDefault(); $('cat-search')?.focus(); }
+  if (e.key === 'Escape') document.querySelectorAll('.confirm').forEach((c) => c.cancel?.());
+});
+
+// ---------------------------------------------------------------- New test
+const draft = {
+  testKey: null, numbers: [], design: 'random', mixes: 30, repeats: 6, jobs: null, baseline: true,
+  name: '', note: '', goals: [], seed: 1, designSeed: 1, custom: null,
+};
+let studyBudget = 400, studyJobs = null, studyHours = '8';
+function currentTest() { return INFO?.tests?.find((t) => testKey(t) === draft.testKey) || null; }
+function suggested(entry, path) {
+  const v = typeof entry?.value === 'number' ? entry.value : 0;
+  let min = entry?.min, max = entry?.max;
+  if (typeof min !== 'number') min = v === 0 ? 0 : Math.round(v * 0.5 * 1000) / 1000;
+  if (typeof max !== 'number') max = v === 0 ? (isMilli(entry, path) ? 500 : 10) : Math.round(v * 1.5 * 1000) / 1000;
+  if (min > max) [min, max] = [max, min];
+  const whole = [v, min, max].every(Number.isInteger);
+  const list = [...new Set([min, v, max])].sort((a, b) => a - b);
+  return { min, max, whole, list: list.join(', ') };
+}
+function addNumber(path) {
+  path = path.trim();
+  if (!path) return;
+  if (draft.numbers.some((n) => n.path === path)) { toast('That number is already in the test.'); return; }
+  const entry = CATALOG_BY.get(path);
+  const sug = suggested(entry, path);
+  draft.numbers.push({ path, mode: draft.design === 'grid' ? 'list' : 'range', min: sug.min, max: sug.max, whole: sug.whole, list: sug.list });
+}
+function parseList(text) {
+  return String(text).split(',').map((x) => x.trim()).filter((x) => x !== '').map((x) => {
+    if (/^-?\d+(\.\d+)?$/.test(x)) return Number(x);
+    if (x === 'true' || x === 'false') return x === 'true';
+    try { return JSON.parse(x); } catch { return x; }
+  });
+}
+function buildPlan() {
+  const t = currentTest();
+  const settings = {};
+  for (const n of draft.numbers) {
+    settings[n.path] = n.mode === 'range' ? (n.whole ? { min: Number(n.min), max: Number(n.max) } : { min: Number(n.min), max: Number(n.max), whole: false }) : parseList(n.list);
+  }
+  const goals = {};
+  for (const g of draft.goals) {
+    if (!g.name) continue;
+    const o = {};
+    if (g.kind === 'target') { o.target = Number(g.target) || 0; if (Number(g.tolerance)) o.tolerance = Number(g.tolerance); }
+    else o.better = g.kind;
+    if (Number(g.weight) && Number(g.weight) !== 1) o.weight = Number(g.weight);
+    goals[g.name] = o;
+  }
+  const plan = {
+    name: (draft.name || defaultName()).trim().replace(/\s+/g, '-'),
+    test: t ? testPlanPart(t) : draft.custom,
+    settings,
+    design: draft.design === 'grid' ? 'grid' : { random: Math.max(1, Math.round(Number(draft.mixes) || 1)), seed: draft.designSeed },
+    baseline: draft.baseline,
+    repeats: Math.max(1, Math.round(Number(draft.repeats) || 1)),
+    seed: draft.seed,
+    goals,
+  };
+  if (draft.note.trim()) plan.description = draft.note.trim();
+  return plan;
+}
+function defaultName() {
+  const t = currentTest();
+  const base = t ? String(testKey(t)).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'test';
+  return `${base}-${draft.design === 'grid' ? 'grid' : 'mix'}`;
+}
+function goalsFrom(obj) {
+  return Object.entries(obj || {}).map(([name, g]) => ({ name, kind: g.better || 'target', target: g.target ?? '', tolerance: g.tolerance ?? '', weight: g.weight ?? 1 }));
+}
+function chooseTest(t, keepGoals) {
+  draft.testKey = testKey(t);
+  draft.custom = null;
+  if (!keepGoals) draft.goals = goalsFrom(testGoals(t));
+}
+function loadPlan(plan, from) {
+  if (!plan || typeof plan !== 'object' || !plan.test) { toast('That is not a plan: it has no test in it.', true); return; }
+  const t = findTest(plan.test);
+  if (t) { draft.testKey = testKey(t); draft.custom = null; } else { draft.testKey = null; draft.custom = plan.test; }
+  draft.numbers = [];
+  for (const [path, v] of Object.entries(plan.settings || {})) {
+    const sug = suggested(CATALOG_BY.get(path), path);
+    if (isRange(v)) draft.numbers.push({ path, mode: 'range', min: v.min, max: v.max, whole: v.whole !== false, list: sug.list });
+    else draft.numbers.push({ path, mode: 'list', min: sug.min, max: sug.max, whole: sug.whole, list: (Array.isArray(v) ? v : [v]).map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(', ') });
+  }
+  if (plan.design === 'grid' || plan.design == null) draft.design = 'grid';
+  else { draft.design = 'random'; draft.mixes = plan.design.random ?? 30; draft.designSeed = plan.design.seed ?? 1; }
+  if (draft.design === 'grid' && draft.numbers.some((n) => n.mode === 'range')) draft.design = 'random';
+  draft.repeats = plan.repeats ?? 6;
+  draft.baseline = plan.baseline !== false;
+  draft.seed = plan.seed ?? 1;
+  draft.name = plan.name || '';
+  draft.note = plan.description || '';
+  draft.goals = goalsFrom(plan.goals || (t ? testGoals(t) : {}));
+  toast(`Loaded the plan${from ? ' from ' + from : ''}. Check it, then start.`);
+  render();
+}
+function newView() {
+  const root = h('div');
+  if (!INFO || !CATALOG) { root.appendChild(h('p', { class: 'muted' }, 'Asking the lab what it can do…')); root.refresh = async () => { if (INFO && CATALOG) render(); }; return root; }
+  if (!draft.testKey && !draft.custom && INFO.tests?.length) chooseTest(INFO.tests[0]);
+  if (draft.jobs == null) draft.jobs = INFO.defaultJobs || 1;
+  if (studyJobs == null) studyJobs = INFO.defaultJobs || 1;
+
+  root.appendChild(studyCard());
+
+  const left = h('div');
+  const right = h('div', { class: 'sticky' });
+  root.appendChild(h('h1', { style: 'margin:6px 0 12px' }, 'Or make your own test'));
+  root.appendChild(h('div', { class: 'cols' }, left, right));
+
+  // 1. The test.
+  const cards = h('div', { class: 'cards' });
+  const drawCards = () => fill(cards, (INFO.tests || []).map((t) => h('button', {
+    class: 'card' + (testKey(t) === draft.testKey ? ' active' : ''), 'aria-pressed': testKey(t) === draft.testKey,
+    onclick: () => { chooseTest(t); drawCards(); drawGoals(); schedule(); },
+  }, h('b', null, t.label), h('span', { class: 'muted' }, t.description || ''), h('span', { class: 'time' }, testMinutes(t) != null ? `about ${fmtNum(testMinutes(t))} min per game on one core` : ''))));
+  drawCards();
+  const customNote = draft.custom ? h('p', { class: 'muted' }, `This plan uses its own test (${testLabel(draft.custom)}); pick a card to replace it.`) : null;
+  left.appendChild(h('section', { class: 'panel' }, h('h2', null, '1. Choose a test'), cards, customNote));
+
+  // 2. Numbers to try.
+  const search = h('input', { type: 'search', id: 'cat-search', placeholder: 'Search numbers (press / )', 'aria-label': 'Search the numbers' });
+  const groupSel = h('select', { 'aria-label': 'Group' }, h('option', { value: '' }, 'All groups'), [...new Set(CATALOG.map((c) => c.group || 'Other'))].sort().map((g) => h('option', { value: g }, g)));
+  const list = h('div', { class: 'list', role: 'list' });
+  const chosen = h('div', { class: 'chosen' });
+  const byHand = h('input', { type: 'text', placeholder: 'or type a path, e.g. rules.strategy.default.offensive.oddsMilli', style: 'flex:1;min-width:0' });
+  const drawList = () => {
+    const q = search.value.trim().toLowerCase();
+    const terms = q.split(/\s+/).filter(Boolean);
+    const g = groupSel.value;
+    // Best first: words found in the number's name beat its path, its group, then its note.
+    const score = (c) => terms.reduce((sum, t) => sum + (String(c.label).toLowerCase().includes(t) ? 8 : c.path.toLowerCase().includes(t) ? 4 : String(c.group).toLowerCase().includes(t) ? 2 : 1), 0);
+    const hits = CATALOG.filter((c) => (!g || (c.group || 'Other') === g) && terms.every((t) => `${c.label} ${c.path} ${c.group} ${c.note || ''} ${(c.usedIn || []).join(' ')}`.toLowerCase().includes(t)))
+      .map((c, i) => ({ c, i, s: terms.length ? score(c) : 0 })).sort((a, b) => b.s - a.s || (terms.length ? String(a.c.label).length - String(b.c.label).length : 0) || a.i - b.i).map((x) => x.c);
+    const shown = hits.slice(0, 250);
+    const groups = new Map();
+    for (const c of shown) { const k = c.group || 'Other'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+    const have = new Set(draft.numbers.map((n) => n.path));
+    fill(list, hits.length === 0 ? h('div', { class: 'empty', style: 'margin:8px' }, 'No number matches. You can type its path below.') : null,
+      [...groups].map(([name, items]) => [h('div', { class: 'group' }, name), items.map((c) => h('button', {
+        class: 'item' + (have.has(c.path) ? ' added' : ''), role: 'listitem',
+        title: [c.label, c.path, c.note, c.usedIn?.length ? 'Used in: ' + c.usedIn.join(', ') : '', c.file ? 'File: ' + c.file : ''].filter(Boolean).join('\n'),
+        onclick: () => { addNumber(c.path); drawList(); drawChosen(); schedule(); },
+      }, h('span', { class: 'v' }, shortWords(c, c.value, c.path)), h('div', null, have.has(c.path) ? '✓ ' : '+ ', c.label), h('div', { class: 'p' }, c.path)))]),
+      hits.length > shown.length ? h('div', { class: 'muted small-text', style: 'padding:8px 10px' }, `…and ${hits.length - shown.length} more: type to narrow it down.`) : null);
+  };
+  search.addEventListener('input', drawList);
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { list.querySelector('.item:not(.added)')?.click(); } if (e.key === 'ArrowDown') { e.preventDefault(); list.querySelector('.item')?.focus(); } });
+  list.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = [...list.querySelectorAll('.item')];
+    const i = items.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && i === 0) search.focus(); else items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+  });
+  groupSel.addEventListener('change', drawList);
+  const addByHand = () => { if (byHand.value.trim()) { addNumber(byHand.value); byHand.value = ''; drawList(); drawChosen(); schedule(); } };
+  byHand.addEventListener('keydown', (e) => { if (e.key === 'Enter') addByHand(); });
+
+  const drawChosen = () => {
+    if (!draft.numbers.length) { fill(chosen, h('div', { class: 'empty' }, 'No numbers yet. Click a number on the left to try other values for it.', h('br'), 'With none, the test plays the rules as they are.')); return; }
+    fill(chosen, draft.numbers.map((n, i) => numberCard(n, i)));
+  };
+  const numberCard = (n, i) => {
+    const entry = CATALOG_BY.get(n.path);
+    const wordsEl = h('span', { class: 'words' });
+    const showWords = () => {
+      if (n.mode === 'range') wordsEl.textContent = n.min !== '' && n.max !== '' ? `${shortWords(entry, Number(n.min), n.path)} to ${shortWords(entry, Number(n.max), n.path)}` : '';
+      else wordsEl.textContent = parseList(n.list).map((v) => shortWords(entry, v, n.path)).join(' · ');
+    };
+    const inp = (key, attrs) => h('input', { ...attrs, value: n[key], 'aria-label': `${labelOf(n.path)}: ${key}`, oninput: (e) => { n[key] = e.target.value; showWords(); schedule(); } });
+    const edit = n.mode === 'range'
+      ? [h('label', null, 'from '), inp('min', { type: 'number', step: 'any' }), h('label', null, ' to '), inp('max', { type: 'number', step: 'any' }),
+        h('label', { class: 'check small-text' }, h('input', { type: 'checkbox', checked: n.whole, onchange: (e) => { n.whole = e.target.checked; schedule(); } }), 'whole numbers')]
+      : [inp('list', { type: 'text', placeholder: 'values, separated by commas' })];
+    showWords();
+    return h('div', { class: 'numcard' },
+      h('div', { class: 'head' },
+        h('b', null, entry ? entry.label : 'Typed by hand'),
+        h('span', { class: 'seg', role: 'group', 'aria-label': 'Kind of values' },
+          h('button', { class: n.mode === 'range' ? 'active' : '', 'aria-pressed': n.mode === 'range', title: 'Each mix draws a number at random between low and high', onclick: () => { n.mode = 'range'; if (draft.design === 'grid') { draft.design = 'random'; drawHow(); } drawChosen(); schedule(); } }, 'Range'),
+          h('button', { class: n.mode === 'list' ? 'active' : '', 'aria-pressed': n.mode === 'list', title: 'Try exactly these values', onclick: () => { n.mode = 'list'; drawChosen(); drawHow(); schedule(); } }, 'List')),
+        h('button', { class: 'small', title: 'Put back the suggested low, high and list', onclick: () => { const s = suggested(entry, n.path); Object.assign(n, { min: s.min, max: s.max, whole: s.whole, list: s.list }); drawChosen(); schedule(); } }, 'Reset to suggested'),
+        h('button', { class: 'small', 'aria-label': `Remove ${labelOf(n.path)}`, title: 'Remove this number', onclick: () => { draft.numbers.splice(i, 1); drawChosen(); drawList(); drawHow(); schedule(); } }, '✕')),
+      h('div', { class: 'p' }, n.path, entry?.file ? `  ·  ${entry.file}` : ''),
+      entry ? h('div', { class: 'note' }, 'Normally ', h('b', { style: 'color:var(--text)' }, words(entry, entry.value, n.path)), entry.note ? ` — ${entry.note}` : '', entry.usedIn?.length ? `. Used in: ${entry.usedIn.join(', ')}.` : '')
+        : h('div', { class: 'note bad' }, 'Not in the list of numbers the lab knows. The check below will say if the game has it.'),
+      h('div', { class: 'edit' }, edit, wordsEl));
+  };
+  drawList(); drawChosen();
+  left.appendChild(h('section', { class: 'panel' }, h('h2', null, '2. Numbers to try'),
+    h('div', { class: 'numbers' },
+      h('div', { class: 'catalog' }, h('div', { class: 'search' }, search, groupSel), list),
+      h('div', null, chosen, h('div', { class: 'row', style: 'margin-top:10px' }, byHand, h('button', { onclick: addByHand }, 'Add'))))));
+
+  // 3. How many.
+  const how = h('div');
+  const drawHow = () => {
+    const allLists = draft.numbers.length > 0 && draft.numbers.every((n) => n.mode === 'list');
+    if (!allLists && draft.design === 'grid') draft.design = 'random';
+    const num = (key, attrs, label, hint) => h('div', { class: 'field' }, h('label', { for: 'f-' + key }, label), h('input', { id: 'f-' + key, type: 'number', ...attrs, value: draft[key], oninput: (e) => { draft[key] = e.target.value; schedule(); } }), hint ? h('span', { class: 'hint' }, hint) : null);
+    fill(how,
+      h('div', { class: 'row', style: 'margin-bottom:12px' },
+        h('span', { class: 'seg', role: 'group', 'aria-label': 'How mixes are made' },
+          h('button', { class: draft.design === 'random' ? 'active' : '', 'aria-pressed': draft.design === 'random', onclick: () => { draft.design = 'random'; drawHow(); schedule(); } }, 'Random mixes'),
+          h('button', { class: draft.design === 'grid' ? 'active' : '', 'aria-pressed': draft.design === 'grid', disabled: !allLists, title: allLists ? 'Every combination of the listed values' : 'Only when every number is a list', onclick: () => { draft.design = 'grid'; drawHow(); schedule(); } }, 'Every combination')),
+        h('span', { class: 'muted small-text' }, draft.design === 'grid' ? 'Every combination of the values listed above is played.' : allLists ? 'Each mix picks values from the lists, spread evenly.' : 'Each mix draws every number afresh, spread evenly over each range. "Every combination" needs lists only.')),
+      h('div', { class: 'form-grid' },
+        draft.design === 'random' ? num('mixes', { min: 1, max: 2000 }, 'Random mixes', 'How many different mixes of the numbers') : h('div', { class: 'field' }, h('label', null, 'Mixes'), h('span', { class: 'hint', style: 'padding-top:6px' }, 'One per combination of the lists')),
+        num('repeats', { min: 1, max: 200 }, 'Games per mix', 'Each mix plays the same dice, so luck evens out'),
+        num('jobs', { min: 1, max: INFO.cores || 64 }, 'Cores to use', `This computer has ${INFO.cores ?? '?'}; leave one free to keep it usable`),
+        h('div', { class: 'field' }, h('label', { for: 'f-name' }, 'Name for the run'), h('input', { id: 'f-name', type: 'text', value: draft.name, placeholder: defaultName(), oninput: (e) => { draft.name = e.target.value; schedule(); } })),
+        h('div', { class: 'field', style: 'grid-column: span 2' }, h('label', { for: 'f-note' }, 'Note (optional): what you are trying and why'), h('textarea', { id: 'f-note', rows: 2, oninput: (e) => { draft.note = e.target.value; schedule(); } }, draft.note))),
+      h('label', { class: 'check', style: 'margin-top:12px' }, h('input', { type: 'checkbox', checked: draft.baseline, onchange: (e) => { draft.baseline = e.target.checked; schedule(); } }), 'Also play the rules as they are, to compare against'));
+  };
+  drawHow();
+  left.appendChild(h('section', { class: 'panel' }, h('h2', null, '3. How many games'), how));
+
+  // 4. Goals.
+  const goalsEl = h('div');
+  const drawGoals = () => {
+    const t = currentTest();
+    const outs = t ? testOutcomes(t) : {};
+    const names = [...new Set([...Object.keys(outs), ...draft.goals.map((g) => g.name).filter(Boolean)])];
+    fill(goalsEl,
+      draft.goals.length ? null : h('p', { class: 'muted' }, 'No goals: the report still shows everything, but cannot rank the mixes.'),
+      draft.goals.map((g, i) => h('div', { class: 'goal' },
+        h('select', { class: 'out', 'aria-label': 'Outcome', onchange: (e) => { g.name = e.target.value; schedule(); } }, names.map((n) => h('option', { value: n, selected: n === g.name }, outs[n] ? `${outs[n].label}${outs[n].unit ? ' (' + outs[n].unit + ')' : ''}` : n))),
+        h('select', { 'aria-label': 'What good looks like', onchange: (e) => { g.kind = e.target.value; drawGoals(); schedule(); } },
+          [['target', 'aim for'], ['higher', 'higher is better'], ['lower', 'lower is better']].map(([v, l]) => h('option', { value: v, selected: g.kind === v }, l))),
+        g.kind === 'target' ? [h('input', { type: 'number', step: 'any', value: g.target, 'aria-label': 'Target', oninput: (e) => { g.target = e.target.value; schedule(); } }),
+          h('label', null, 'give or take'), h('input', { type: 'number', step: 'any', min: 0, value: g.tolerance, 'aria-label': 'Tolerance', oninput: (e) => { g.tolerance = e.target.value; schedule(); } })] : null,
+        h('label', null, 'counts'), h('input', { type: 'number', step: 'any', min: 0, value: g.weight, style: 'width:64px', 'aria-label': 'Weight', oninput: (e) => { g.weight = e.target.value; schedule(); } }), h('label', null, '×'),
+        h('button', { class: 'small', 'aria-label': 'Remove goal', onclick: () => { draft.goals.splice(i, 1); drawGoals(); schedule(); } }, '✕'),
+        outs[g.name]?.note ? h('span', { class: 'muted small-text', style: 'flex-basis:100%' }, outs[g.name].note) : null)),
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('button', { disabled: !names.length, onclick: () => { draft.goals.push({ name: names.find((n) => !draft.goals.some((g) => g.name === n)) || names[0], kind: 'higher', target: '', tolerance: '', weight: 1 }); drawGoals(); schedule(); } }, '+ Add a goal'),
+        t ? h('button', { class: 'link', onclick: () => { draft.goals = goalsFrom(testGoals(t)); drawGoals(); schedule(); } }, 'Use this test\'s usual goals') : null));
+  };
+  drawGoals();
+  left.appendChild(h('section', { class: 'panel' }, h('h2', null, '4. Goals: what a good result looks like'), goalsEl));
+
+  // Right column: estimate, start, plan files.
+  const est = h('div', { class: 'estimate' }, h('p', { class: 'muted' }, 'Working out how long…'));
+  const startBtn = h('button', { class: 'primary big', style: 'width:100%', onclick: start }, 'Start the test');
+  const fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { loadPlan(JSON.parse(await f.text()), f.name); } catch { toast('That file is not a plan: it could not be read as JSON.', true); }
+  } });
+  const prevSel = h('select', { 'aria-label': 'Previous run', style: 'flex:1;min-width:0' }, h('option', { value: '' }, 'Start from a previous run…'));
+  api('/api/runs').then((runs) => add(prevSel, (runs || []).map((m) => h('option', { value: m.id }, `${m.name} · ${fmtWhen(m.created)}`)))).catch(() => {});
+  prevSel.addEventListener('change', async () => {
+    if (!prevSel.value) return;
+    try { const d = await api(`/api/runs/${enc(prevSel.value)}`); loadPlan(d.plan, 'that run'); } catch (e) { toast(e.message, true); }
+  });
+  add(right,
+    h('section', { class: 'panel' }, h('h2', null, 'Before you start'), est, h('div', { style: 'margin-top:12px' }, startBtn),
+      h('p', { class: 'muted small-text' }, 'It keeps running if you close this page. Closing the Tuning Lab window stops it; it can carry on later.')),
+    h('section', { class: 'panel' }, h('h2', null, 'Plan files'),
+      h('div', { class: 'row' }, h('button', { onclick: () => fileIn.click() }, 'Load a plan file'), h('button', { onclick: () => { const p = buildPlan(); download(`${p.name}.json`, JSON.stringify(p, null, 2) + '\n', 'application/json'); } }, 'Save plan file'), fileIn),
+      h('div', { class: 'row', style: 'margin-top:10px' }, prevSel),
+      h('p', { class: 'muted small-text' }, 'A plan file holds everything on this page. Claude can write one for you to load here.')));
+
+  // The live check.
+  let timer = null, seq = 0, lastCheck = null;
+  function localProblems(plan) {
+    const out = [];
+    if (!plan.test) out.push('Choose a test.');
+    for (const n of draft.numbers) {
+      const name = labelOf(n.path);
+      if (n.mode === 'range') {
+        if (n.min === '' || n.max === '' || isNaN(Number(n.min)) || isNaN(Number(n.max))) out.push(`${name}: give a low and a high number.`);
+        else if (Number(n.min) > Number(n.max)) out.push(`${name}: the low number is above the high one.`);
+      } else if (!parseList(n.list).length) out.push(`${name}: list at least one value.`);
+    }
+    return out;
+  }
+  async function check() {
+    const plan = buildPlan();
+    const mine = ++seq;
+    const local = localProblems(plan);
+    let r = null, err = null;
+    try { r = await post('/api/check', plan); } catch (e) { err = e; }
+    if (mine !== seq) return;
+    lastCheck = { plan, problems: local.length ? local : [...(r?.problems || []), ...(err && !err.down ? [err.message] : [])], r };
+    const jobs = Math.max(1, Number(draft.jobs) || 1);
+    const minutes = r ? r.minutes * (INFO.defaultJobs || jobs) / jobs : null;
+    fill(est,
+      h('div', { class: 'figures' },
+        h('div', { class: 'figure' }, h('b', null, r ? fmtNum(r.games) : '–'), h('span', null, 'games')),
+        h('div', { class: 'figure' }, h('b', null, r ? fmtNum(r.combinations + (plan.baseline ? 1 : 0)) : '–'), h('span', null, (r && r.combinations + (plan.baseline ? 1 : 0) === 1 ? 'mix' : 'mixes') + (plan.baseline ? ' (with the rules as they are)' : ''))),
+        h('div', { class: 'figure', style: 'flex-basis:100%' }, h('b', null, r ? fmtMinutes(minutes) : '–'), h('span', null, `about, on ${jobs} core${jobs === 1 ? '' : 's'}`))),
+      lastCheck.problems.length ? h('ul', { class: 'problems' }, lastCheck.problems.map((p) => h('li', null, p))) : h('p', { class: 'ok' }, '✓ The plan is ready to run.'),
+      r?.warnings?.length ? h('ul', { class: 'warnings' }, r.warnings.map((p) => h('li', null, p))) : null);
+    startBtn.disabled = lastCheck.problems.length > 0 || !r;
+  }
+  function schedule() { clearTimeout(timer); startBtn.disabled = true; timer = setTimeout(check, 350); }
+  async function start() {
+    if (!lastCheck || lastCheck.problems.length) return;
+    startBtn.disabled = true; startBtn.textContent = 'Starting…';
+    try {
+      const { id } = await post('/api/runs', { plan: buildPlan(), jobs: Math.max(1, Number(draft.jobs) || 1) });
+      go(`#run/${enc(id)}`);
+    } catch (e) { toast(e.message, true); startBtn.disabled = false; startBtn.textContent = 'Start the test'; }
+  }
+  check();
+  return root;
+}
+
+// The one-click study.
+function studyCard() {
+  const card = h('section', { class: 'study', 'aria-label': 'Study for Claude' });
+  const st = (STUDIES || [])[0];
+  const left = h('div', null,
+    h('h1', null, st?.label || 'Study for Claude'),
+    h('p', { class: 'lead' }, 'Hundreds of games across France 1940, Russia 1941 and whole games. Leave it running, then export one file for Claude.'),
+    st?.description ? h('p', { class: 'muted', style: 'margin:0' }, st.description) : null,
+    st?.runs?.length ? h('ul', null, st.runs.map((r) => h('li', null, `${testLabel(r.plan?.test)}: ${r.plan?.settings ? Object.keys(r.plan.settings).length : '?'} numbers, ${r.plan?.design?.random ?? '?'} random mixes × ${r.plan?.repeats ?? '?'} games`))) : null,
+    h('p', { class: 'muted small-text', style: 'margin-top:10px' }, 'The lab picks the numbers that matter most for each war and tries them over their whole sensible range. The rules as they are are played too, to compare against.'));
+  const right = h('div');
+  add(card, left, right);
+  if (!STUDIES) { add(right, h('p', { class: 'muted' }, 'Asking the lab which studies it has…')); return card; }
+  if (!st) { add(right, h('p', { class: 'muted' }, 'This version of the lab has no ready-made study.')); return card; }
+  const defBudget = st.budget || st.defaultBudget || 400;
+  const minutesPerRun = (st.runs || []).map((r) => {
+    const p = r.plan || {};
+    const mixes = (p.design === 'grid' || !p.design) ? Object.values(p.settings || {}).reduce((n, v) => n * (Array.isArray(v) ? v.length : 1), 1) : (p.design.random || 0);
+    const games = (mixes + (p.baseline === false ? 0 : 1)) * (p.repeats || 1);
+    const t = findTest(p.test);
+    return { games, minutes: games * (t ? testMinutes(t) ?? 5 : 5) };
+  });
+  const base = minutesPerRun.reduce((a, r) => ({ games: a.games + r.games, minutes: a.minutes + r.minutes }), { games: 0, minutes: 0 });
+  // The lab's own estimate (it knows ten-year games take longer) wins over the sum per test.
+  if (st.coreHours) base.minutes = st.coreHours * 60;
+  if (st.games) base.games = st.games;
+  const figs = h('div', { class: 'figures' });
+  const slider = h('input', { type: 'range', class: 'slider', min: 100, max: 20000, step: 50, value: studyBudget, 'aria-label': 'Games budget' });
+  const hoursIn = h('select', { 'aria-label': 'How long to run' },
+    [['1', 'about 1 hour'], ['4', 'about 4 hours'], ['8', 'overnight, about 8 hours'], ['12', 'about 12 hours'], ['', 'my own number of games']].map(([v, t]) => h('option', { value: v, selected: v === studyHours ? true : undefined }, t)));
+  // Games that fill the chosen hours on the chosen cores.
+  const fit = () => {
+    if (!studyHours || !base.minutes) return;
+    const b = Math.round((defBudget * Number(studyHours) * 60 * Math.max(1, studyJobs)) / base.minutes / 50) * 50;
+    studyBudget = Math.max(100, Math.min(20000, b));
+    slider.value = String(studyBudget);
+  };
+  const jobsIn = h('input', { type: 'number', min: 1, max: INFO?.cores || 64, value: studyJobs, 'aria-label': 'Cores to use' });
+  const draw = () => {
+    const scale = studyBudget / defBudget;
+    const games = base.games ? Math.round(base.games * scale) : studyBudget;
+    const minutes = base.minutes ? base.minutes * scale / Math.max(1, studyJobs) : null;
+    fill(figs,
+      h('div', { class: 'figure' }, h('b', null, `≈ ${fmtNum(games)}`), h('span', null, 'games')),
+      h('div', { class: 'figure' }, h('b', null, minutes == null ? '–' : `≈ ${fmtMinutes(minutes)}`), h('span', null, `on ${studyJobs} core${studyJobs == 1 ? '' : 's'}`)),
+      h('div', { class: 'figure' }, h('b', null, (st.runs || []).length || '–'), h('span', null, 'runs, one after another')));
+  };
+  slider.addEventListener('input', () => { studyBudget = Number(slider.value); studyHours = ''; hoursIn.value = ''; draw(); });
+  jobsIn.addEventListener('input', () => { studyJobs = Math.max(1, Number(jobsIn.value) || 1); fit(); draw(); });
+  hoursIn.addEventListener('change', () => { studyHours = hoursIn.value; fit(); draw(); });
+  fit();
+  const btn = h('button', { class: 'primary big', onclick: async () => {
+    btn.disabled = true; btn.textContent = 'Starting…';
+    try { const r = await post('/api/studies', { id: st.id, budget: studyBudget, jobs: studyJobs }); go(`#study/${enc(r.studyId)}`); }
+    catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = 'Start the study'; }
+  } }, 'Start the study');
+  draw();
+  add(right,
+    h('div', { class: 'row', style: 'margin-bottom:8px' }, h('label', null, 'Run for'), hoursIn),
+    h('label', { for: 'study-budget', style: 'display:flex;justify-content:space-between' }, h('span', null, 'Games budget'), h('span', { class: 'muted' }, '100 … 20,000')),
+    slider, figs,
+    h('div', { class: 'row' }, h('label', null, 'Cores to use'), jobsIn, h('span', { class: 'muted small-text grow' }, `of ${INFO?.cores ?? '?'}`), btn),
+    h('p', { class: 'muted small-text' }, 'More games take longer but tell Claude more. Your computer will be busy (and its fan may spin) while it runs. Keep it plugged in. The Mac app keeps the Mac awake by itself; on Windows set sleep to Never (Settings, System, Power). If it stops, press Resume on the study: finished games are kept.'));
+  slider.id = 'study-budget';
+  return card;
+}
+
+// ---------------------------------------------------------------- Runs
+function statusChip(st) { return h('span', { class: 'chip ' + (st || '') }, { queued: 'waiting', running: 'running', stopped: 'stopped', done: 'done', failed: 'failed' }[st] || st || '?'); }
+function progressBar(done, total, big) {
+  const pct = total ? Math.min(100, (100 * done) / total) : 0;
+  return h('div', { class: 'bar' + (big ? ' big' : ''), role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total || 0, 'aria-valuenow': done || 0 }, h('div', { style: `width:${pct}%` }));
+}
+function runsView() {
+  const root = h('div');
+  const studiesEl = h('div');
+  const tableEl = h('div');
+  add(root, studiesEl, h('section', { class: 'panel' }, h('h2', null, 'Runs'), tableEl));
+  const etas = new Map();
+  const row = (m) => h('tr', { class: 'click', tabindex: 0, onclick: () => go(`#run/${enc(m.id)}`), onkeydown: (e) => { if (e.key === 'Enter') go(`#run/${enc(m.id)}`); } },
+    h('td', null, h('a', { href: `#run/${enc(m.id)}` }, m.name || m.id)),
+    h('td', null, m.test ? testLabel(m.test) : (m._test || '')),
+    h('td', null, statusChip(m.status)),
+    h('td', { style: 'width:180px' }, progressBar(m.done, m.total)),
+    h('td', { class: 'num' }, `${fmtNum(m.done)} / ${fmtNum(m.total)}`),
+    h('td', { class: 'num' + (m.failed ? ' bad' : '') }, fmtNum(m.failed || 0)),
+    h('td', null, m.status === 'queued' && !m.started ? 'waiting' : fmtWhen(m.started || m.created)),
+    h('td', null, m.status === 'running' ? (etas.has(m.id) ? fmtMinutes(etas.get(m.id)) + ' left' : '…') : m.status === 'done' ? fmtWhen(m.finished) : '–'));
+  const head = () => h('tr', null, ['Name', 'Test', 'Status', 'Progress', 'Games', 'Failed', 'Started', 'Left / finished'].map((t, i) => h('th', { class: i === 4 || i === 5 ? 'num' : '' }, t)));
+  root.refresh = async () => {
+    const [runs, studies] = await Promise.all([api('/api/runs'), api('/api/studies').catch(() => null)]);
+    const started = studies && !Array.isArray(studies) ? (studies.started || []) : [];
+    // Test labels come from each run's plan, fetched once (Meta has no test).
+    for (const m of runs) if (m.status === 'running') { try { const d = await api(`/api/runs/${enc(m.id)}`); etas.set(m.id, d.progress?.etaMinutes); m.test = d.plan?.test; testCache.set(m.id, d.plan?.test); } catch {} }
+    for (const m of runs) {
+      if (!m.test && testCache.has(m.id)) m.test = testCache.get(m.id);
+      else if (!m.test && !testPending.has(m.id)) { testPending.add(m.id); api(`/api/runs/${enc(m.id)}`).then((d) => { testCache.set(m.id, d.plan?.test); }).catch(() => {}); }
+    }
+    const byStudy = new Map();
+    for (const m of runs) if (m.study) { if (!byStudy.has(m.study)) byStudy.set(m.study, []); byStudy.get(m.study).push(m); }
+    const studyIds = [...new Set([...started.map((x) => x.studyId), ...byStudy.keys()])];
+    fill(studiesEl, studyIds.length ? h('section', { class: 'panel' }, h('h2', null, 'Studies for Claude'), studyIds.map((sid) => {
+      const info = started.find((x) => x.studyId === sid) || {};
+      const order = info.runIds || [];
+      const its = (byStudy.get(sid) || []).slice().sort((a, b) => (order.indexOf(a.id) - order.indexOf(b.id)) || String(a.created).localeCompare(String(b.created)) || a.id.localeCompare(b.id));
+      const p = info.progress || its.reduce((a, m) => ({ done: a.done + (m.done || 0), total: a.total + (m.total || 0), failed: a.failed + (m.failed || 0) }), { done: 0, total: 0, failed: 0 });
+      return h('div', { class: 'studygroup' },
+        h('div', { class: 'gh' },
+          h('a', { href: `#study/${enc(sid)}`, style: 'font-weight:700' }, info.label || 'Study for Claude'), h('span', { class: 'muted small-text' }, sid),
+          h('div', { class: 'grow' }, progressBar(p.done, p.total)),
+          h('span', null, `${fmtNum(p.done)} / ${fmtNum(p.total)} games`), p.failed ? h('span', { class: 'bad' }, `${p.failed} failed`) : null,
+          p.etaMinutes ? h('span', { class: 'muted' }, `${fmtMinutes(p.etaMinutes)} left`) : null,
+          h('a', { href: `/api/studies/${enc(sid)}/export`, download: true }, 'Export study for Claude')),
+        its.length ? h('table', { class: 'ledger' }, head(), its.map(row)) : null);
+    })) : null);
+    const single = runs.filter((m) => !m.study);
+    fill(tableEl, single.length ? h('table', { class: 'ledger' }, head(), single.map(row))
+      : h('div', { class: 'empty' }, runs.length ? 'Every run belongs to a study above.' : 'No runs yet. ', runs.length ? null : h('button', { class: 'link', onclick: () => go('#new') }, 'Start a new test')));
+  };
+  return root;
+}
+const testCache = new Map(), testPending = new Set();
+
+// ---------------------------------------------------------------- One study
+function studyView(id) {
+  const root = h('div');
+  const head = h('section', { class: 'panel' }, h('p', { class: 'muted' }, 'Loading the study…'));
+  const runsEl = h('section', { class: 'panel' });
+  add(root, h('p', null, h('a', { href: '#runs' }, '← All runs')), head, runsEl);
+  root.refresh = async () => {
+    let st;
+    try { st = await api(`/api/studies/${enc(id)}`); } catch (e) { if (e.status === 404) { root.refresh = null; fill(head, h('h1', null, 'No such study'), h('p', { class: 'muted' }, 'It may have been deleted.')); return; } throw e; }
+    const p = st.progress || {};
+    const metas = await Promise.all((st.runIds || []).map((r) => api(`/api/runs/${enc(r)}`).catch(() => null)));
+    const finished = p.total && p.done >= p.total;
+    fill(head,
+      h('div', { class: 'runhead' },
+        h('div', { class: 'grow' },
+          h('h1', null, st.label || 'Study for Claude'), h('div', { class: 'muted small-text' }, id),
+          h('div', { style: 'margin:12px 0 6px' }, progressBar(p.done, p.total, true)),
+          h('div', { class: 'row' }, h('b', null, `${fmtNum(p.done)} of ${fmtNum(p.total)} games`), p.failed ? h('span', { class: 'bad' }, `${p.failed} failed`) : null,
+            h('span', { class: 'muted' }, finished ? 'All done.' : `About ${fmtMinutes(p.etaMinutes)} left.`))),
+        h('div', { class: 'export' },
+          h('a', { class: 'button primary big', href: `/api/studies/${enc(id)}/export`, download: true }, 'Export study for Claude'),
+          h('span', { class: 'muted' }, finished ? 'One zip with every run of the study and a STUDY.md on top: give it to Claude.' : 'You can export now; the zip then holds the games played so far. Best when it is done.'))));
+    fill(runsEl, h('h2', null, 'Its runs (they play one after another)'),
+      h('table', { class: 'ledger' }, h('tr', null, ['Run', 'Test', 'Status', 'Progress', 'Games', 'Failed', 'Left'].map((t) => h('th', null, t))),
+        metas.map((d, i) => d ? h('tr', { class: 'click', tabindex: 0, onclick: () => go(`#run/${enc(d.meta.id)}`), onkeydown: (e) => { if (e.key === 'Enter') go(`#run/${enc(d.meta.id)}`); } },
+          h('td', null, h('a', { href: `#run/${enc(d.meta.id)}` }, d.meta.name)), h('td', null, testLabel(d.plan?.test)), h('td', null, statusChip(d.meta.status)),
+          h('td', { style: 'width:200px' }, progressBar(d.progress?.done, d.progress?.total)), h('td', null, `${fmtNum(d.progress?.done)} / ${fmtNum(d.progress?.total)}`),
+          h('td', { class: d.progress?.failed ? 'bad' : '' }, fmtNum(d.progress?.failed || 0)), h('td', null, d.meta.status === 'done' ? 'done' : fmtMinutes(d.progress?.etaMinutes)))
+          : h('tr', null, h('td', { colspan: 7, class: 'muted' }, `${st.runIds[i]} (not found)`)))));
+  };
+  return root;
+}
+
+// ---------------------------------------------------------------- One run
+const PALETTE = ['#56b4e9', '#8fc98a', '#e08a7a', '#c39bd3', '#5fc7c0', '#e6c85c', '#e69f00', '#9fb4c9', '#d98cb3', '#b0c46a'];
+const comboColour = (c) => c === 0 ? '#efe8d6' : PALETTE[(c - 1) % PALETTE.length];
+function runView(id) {
+  const root = h('div');
+  const head = h('section', { class: 'panel' }, h('p', { class: 'muted' }, 'Loading the run…'));
+  const live = h('section', { class: 'panel' });
+  const latest = h('section', { class: 'panel' });
+  const tabsEl = h('div', { class: 'subtabs', role: 'tablist' });
+  const body = h('div');
+  add(root, h('p', null, h('a', { href: '#runs' }, '← All runs')), head, live, latest, h('section', { class: 'panel' }, tabsEl, body));
+  let detail = null, records = [], lastDone = -1, tab = 'summary', confirmOpen = false;
+  const goalKeys = () => Object.keys(detail?.plan?.goals || {});
+  let chartKey = null;
+  const outcomeKeys = () => { const k = new Set(goalKeys()); for (const r of records) if (!r.error) { for (const o of Object.keys(r.outcomes || {})) k.add(o); if (k.size > 60) break; } return [...k]; };
+  // The first goal that is a real figure (not only yes/no), else the first goal, else the first outcome.
+  const firstOutcome = () => {
+    if (chartKey) return chartKey;
+    const ok = records.filter((r) => !r.error);
+    const varied = (k) => ok.some((r) => typeof r.outcomes?.[k] === 'number' && r.outcomes[k] !== 0 && r.outcomes[k] !== 1);
+    return goalKeys().find(varied) || goalKeys()[0] || outcomeKeys()[0];
+  };
+  const outLabel = (k) => detail?.outcomes?.[k]?.label || k;
+
+  function drawHead() {
+    const m = detail.meta, p = detail.progress || {};
+    const running = m.status === 'running' || m.status === 'queued';
+    const startedMs = m.started ? Date.parse(m.started) : NaN;
+    const endMs = m.finished ? Date.parse(m.finished) : Date.now();
+    const perMin = isFinite(startedMs) && endMs > startedMs && p.done ? p.done / ((endMs - startedMs) / 60000) : null;
+    const actions = h('div', { class: 'row', style: 'margin-top:12px' },
+      running ? h('button', { onclick: () => act('stop', 'It will stop once the games under way finish.') }, 'Stop') : null,
+      (m.status === 'stopped' || m.status === 'failed') ? h('button', { class: 'primary', onclick: () => act('resume', 'Carrying on; games already played are kept.') }, 'Resume') : null,
+      h('button', { onclick: () => act('report', 'The report files were written again.') }, 'Rewrite report now'),
+      !running ? deleteControl() : null);
+    fill(head, h('div', { class: 'runhead' },
+      h('div', { class: 'grow', style: 'min-width:420px' },
+        h('div', { class: 'row' }, h('h1', { style: 'margin:0' }, m.name || m.id), statusChip(m.status)),
+        h('div', { class: 'muted small-text' }, `${testLabel(detail.plan?.test)} · ${m.id}${m.study ? ' · part of a study' : ''} · version ${m.version ?? '?'}${m.commit ? ' (' + m.commit + ')' : ''} · ${m.jobs ?? '?'} cores`),
+        detail.plan?.description ? h('p', { style: 'margin:6px 0 0' }, detail.plan.description) : null,
+        h('div', { style: 'margin:12px 0 6px' }, progressBar(p.done, p.total, true)),
+        h('div', { class: 'row' },
+          h('b', null, `${fmtNum(p.done)} of ${fmtNum(p.total)} games`),
+          p.failed ? h('span', { class: 'bad' }, `${fmtNum(p.failed)} failed`) : h('span', { class: 'muted' }, 'none failed'),
+          h('span', { class: 'muted' }, m.status === 'done' ? `finished ${fmtWhen(m.finished)}` : m.status === 'queued' ? 'waiting for the run before it' : m.status === 'running' ? `about ${fmtMinutes(p.etaMinutes)} left` : ''),
+          perMin ? h('span', { class: 'muted' }, `${fmtNum(Math.round(perMin * 10) / 10)} games a minute`) : null,
+          m.study ? h('a', { href: `#study/${enc(m.study)}` }, 'Open its study') : null),
+        actions),
+      m.study
+        // Part of a study: the study's zip carries every part (whole games and the quick wars), so offer it first.
+        ? h('div', { class: 'export' },
+          h('a', { class: 'button primary big', href: `/api/studies/${enc(m.study)}/export`, download: true }, 'Export the whole study for Claude'),
+          h('span', { class: 'muted' }, 'Every part of the study in one zip. ', h('a', { href: `/api/runs/${enc(id)}/export`, download: true }, 'Only this part'), '.'))
+        : h('div', { class: 'export' },
+          h('a', { class: 'button primary big', href: `/api/runs/${enc(id)}/export`, download: true }, 'Export for analysis'),
+          h('span', { class: 'muted' }, 'This zip has everything; give it to Claude.'))));
+  }
+  function deleteControl() {
+    if (!confirmOpen) return h('button', { class: 'danger', onclick: () => { confirmOpen = true; drawHead(); head.querySelector('.confirm button')?.focus(); } }, 'Delete run');
+    const box = h('span', { class: 'confirm', role: 'alertdialog', 'aria-label': 'Delete this run?' }, 'Delete this run and all its games for good?',
+      h('button', { class: 'danger', onclick: async () => {
+        try { await api(`/api/runs/${enc(id)}`, { method: 'DELETE' }); toast('The run was deleted.'); go('#runs'); } catch (e) { toast(e.message, true); }
+      } }, 'Yes, delete'),
+      h('button', { onclick: () => box.cancel() }, 'Keep it'));
+    box.cancel = () => { confirmOpen = false; drawHead(); };
+    return box;
+  }
+  async function act(what, ok) {
+    try { await post(`/api/runs/${enc(id)}/${what}`); toast(ok); if (what === 'report') { reportStamp = Date.now(); reportAsked = true; } await refresh(true); if (what === 'report') openTab(tab); } catch (e) { toast(e.message, true); }
+  }
+
+  function drawLive() {
+    const key = firstOutcome();
+    const ok = records.filter((r) => !r.error);
+    if (!ok.length) { fill(live, h('h2', null, 'As it plays'), h('div', { class: 'empty' }, detail.meta.status === 'queued' ? 'This run waits for the one before it to finish.' : 'The first games are under way. Charts appear as they finish.')); return; }
+    const pts = ok.map((r, i) => ({ x: i + 1, y: r.outcomes[key], c: r.combo, r }));
+    const missing = pts.filter((p) => p.y == null || typeof p.y !== 'number').length;
+    const a = h('div', { class: 'chart' }, h('h3', null, `${outLabel(key)}, game by game`),
+      scatter(pts.filter((p) => typeof p.y === 'number'), { w: 620, h: 250, xLabel: 'games in the order they finished', yLabel: detail.outcomes?.[key]?.unit || '', colour: (p) => comboColour(p.c), tip: (p) => `Game ${p.r.run}${p.c === 0 && detail.plan?.baseline !== false ? ' (rules as they are)' : ''}: ${fmtNum(p.y)}` }),
+      h('div', { class: 'cap' }, 'Each dot is one game, coloured by its mix', detail.plan?.baseline !== false ? '; pale dots play the rules as they are' : '', missing ? `. ${missing} game${missing === 1 ? '' : 's'} where it did not happen are left out.` : '.'));
+    // Which numbers move the first goal most: strength of the straight-line link, per number.
+    const paths = Object.keys(detail.plan?.settings || {});
+    const ranked = paths.map((p) => {
+      const xs = [], ys = [];
+      for (const r of ok) { const x = r.values?.[p], y = r.outcomes[key]; if (typeof x === 'number' && typeof y === 'number') { xs.push(x); ys.push(y); } }
+      return { p, xs, ys, r: corr(xs, ys) };
+    }).filter((x) => x.xs.length >= 3).sort((u, v) => Math.abs(v.r) - Math.abs(u.r) || u.p.localeCompare(v.p)).slice(0, 4);
+    const b = h('div', { class: 'chart' }, h('h3', null, `The numbers that move ${outLabel(key)} most`),
+      ranked.length ? h('div', { class: 'scatters' }, ranked.map((x) => h('div', null,
+        scatter(x.xs.map((v, i) => ({ x: v, y: x.ys[i] })), { w: 300, h: 150, small: true, xLabel: labelOf(x.p), colour: () => '#d6a548', tip: (pt) => `${labelOf(x.p)} ${fmtNum(pt.x)} → ${fmtNum(pt.y)}` }),
+        h('div', { class: 'cap', title: x.p }, `${labelOf(x.p)} · link ${x.r >= 0 ? '+' : ''}${fmtNum(Math.round(x.r * 100) / 100)}`))))
+        : h('div', { class: 'empty' }, paths.length ? 'Needs a few more games with different values.' : 'This run plays the rules as they are only.'),
+      ranked.length ? h('div', { class: 'cap' }, 'Link runs from −1 to +1: near 0 means this number makes little straight-line difference. The report weighs it properly against luck.') : null);
+    const pick = h('select', { 'aria-label': 'Result shown in the charts', onchange: (e) => { chartKey = e.target.value; drawLive(); } },
+      outcomeKeys().map((k) => h('option', { value: k, selected: k === key }, `${outLabel(k)}${goalKeys().includes(k) ? ' (goal)' : ''}`)));
+    fill(live, h('div', { class: 'row', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'As it plays'), h('span', { class: 'grow' }), h('label', null, 'Result shown'), pick), h('div', { class: 'charts' }, a, b));
+  }
+  function drawLatest() {
+    const recent = (detail.recent || []).slice(-8).reverse();
+    const keys = (goalKeys().length ? goalKeys() : Object.keys(recent.find((r) => !r.error)?.outcomes || {})).slice(0, 4);
+    fill(latest, h('h2', null, 'Latest games'), h('p', { class: 'muted small-text', style: 'margin:-4px 0 8px' }, 'The last few games to finish. Every game is under Games below, and in the export.'),
+      recent.length ? h('table', { class: 'ledger' },
+        h('tr', null, h('th', null, 'Game'), h('th', null, 'Settings'), keys.map((k) => h('th', { class: 'num', title: detail.outcomes?.[k]?.note || k }, outLabel(k))), h('th', { class: 'num' }, 'Seconds'), h('th', null, '')),
+        recent.map((r) => h('tr', { class: r.error ? 'err' : '' },
+          h('td', null, r.run, r.combo === 0 && detail.plan?.baseline !== false ? h('span', { class: 'muted' }, ' (as they are)') : null),
+          h('td', { class: 'small-text', style: 'max-width:520px' }, r.error ? `Crashed: ${r.error}` : Object.keys(r.values || {}).length ? Object.entries(r.values).map(([k, v]) => `${labelOf(k)} ${shortWords(CATALOG_BY.get(k), v, k)}`).join(' · ') : 'the rules as they are'),
+          keys.map((k) => h('td', { class: 'num' }, r.error ? '' : fmtNum(r.outcomes?.[k]))),
+          h('td', { class: 'num' }, fmtNum(r.seconds)),
+          h('td', null, r.error ? null : h('button', { class: 'link small', onclick: () => { story = storyName(r); openTab('games'); body.scrollIntoView({ behavior: 'smooth' }); } }, 'Story')))))
+        : h('div', { class: 'empty' }, 'No games finished yet.'));
+  }
+
+  // Sub-tabs.
+  const TABS = [['summary', 'Summary'], ['dashboard', 'Dashboard'], ['context', 'Context'], ['games', 'Games'], ['files', 'Files']];
+  let story = null, whyOpen = false, reportStamp = Date.now();
+  const storyName = (r) => `stories/${r.combo}-r${r.rep}.md`;
+  const fileUrl = (name) => `/api/runs/${enc(id)}/file/${name.split('/').map(enc).join('/')}`;
+  function drawTabs() {
+    fill(tabsEl, TABS.map(([k, l]) => h('button', { role: 'tab', class: tab === k ? 'active' : '', 'aria-selected': tab === k, onclick: () => openTab(k) }, l)));
+  }
+  const notYet = (what) => h('div', { class: 'empty' }, `${what} is written after the first 25 games, every 25 games after that, and at the end. `, h('button', { class: 'link', onclick: () => act('report', 'The report files were written again.') }, 'Write it now'));
+  // The report files exist once 25 games are in, at the end, or when asked for; asking earlier only finds nothing.
+  let reportAsked = false;
+  const mayHaveReport = () => reportAsked || (detail?.progress?.done ?? 0) >= 25 || ['done', 'stopped', 'failed'].includes(detail?.meta?.status);
+  async function openTab(k) {
+    tab = k; drawTabs();
+    if ((k === 'dashboard' || k === 'summary' || k === 'context') && !mayHaveReport()) { fill(body, notYet(k === 'dashboard' ? 'The dashboard' : k === 'summary' ? 'The summary' : 'The context')); return; }
+    if (k === 'dashboard') {
+      fill(body, h('p', { class: 'muted' }, 'Loading…'));
+      try { await api(fileUrl('dashboard.html')); } catch (e) { if (e.down) throw e; fill(body, notYet('The dashboard')); return; }
+      fill(body, h('div', { class: 'row', style: 'margin-bottom:8px' }, h('span', { class: 'muted grow' }, 'The full report with every chart. It is also in the export.'), h('a', { href: fileUrl('dashboard.html'), target: '_blank', rel: 'noopener' }, 'Open in its own tab')),
+        h('iframe', { class: 'dash', title: 'Dashboard', src: `${fileUrl('dashboard.html')}?t=${reportStamp}` }));
+    } else if (k === 'summary' || k === 'context') {
+      const name = k === 'summary' ? 'summary.md' : 'CONTEXT.md';
+      fill(body, h('p', { class: 'muted' }, 'Loading…'));
+      try {
+        const text = await api(fileUrl(name));
+        const div = h('div', { class: 'md' });
+        div.innerHTML = md(String(text), (href) => fileUrl(href));
+        fill(body, k === 'context' ? h('p', { class: 'muted small-text' }, 'What Claude needs that the games do not carry: the numbers tried and their normal values, the history yardsticks, how much luck moves each result.') : null, div);
+      } catch (e) { if (e.down) throw e; fill(body, notYet(k === 'summary' ? 'The summary' : 'The context')); }
+    } else if (k === 'games') drawGames();
+    else if (k === 'files') drawFiles();
+  }
+  function drawGames() {
+    const filterIn = h('input', { type: 'search', placeholder: 'Find a game, e.g. 3#1', 'aria-label': 'Find a game', style: 'width:100%;margin-bottom:6px' });
+    const listEl = h('div', { class: 'list' });
+    const view = h('div', { class: 'md' }, h('p', { class: 'muted' }, 'Pick a game on the left to read its story: what happened, week by week.'));
+    const sorted = records.slice().sort((a, b) => a.combo - b.combo || a.rep - b.rep);
+    const drawL = () => {
+      const q = filterIn.value.trim();
+      fill(listEl, sorted.filter((r) => !q || r.run.includes(q)).map((r) => h('button', { class: story === storyName(r) ? 'active' : '', onclick: () => { story = storyName(r); drawL(); show(); } },
+        `Game ${r.run}`, h('span', { class: r.error ? 'bad small-text' : 'muted small-text' }, r.error ? '  crashed' : r.combo === 0 && detail.plan?.baseline !== false ? '  rules as they are' : `  mix ${r.combo}`))));
+    };
+    const show = async () => {
+      if (!story) return;
+      const rec = sorted.find((r) => storyName(r) === story);
+      if (rec?.error) { fill(view, h('h3', null, `Game ${rec.run} crashed`), h('p', { class: 'bad' }, rec.error), h('p', { class: 'muted' }, 'Crashed games have no story. The error is in results.jsonl and in the export, so Claude sees it too.')); return; }
+      fill(view, h('p', { class: 'muted' }, 'Loading…'));
+      const why = rec?.why ? story.replace(/\.md$/, '.why.md') : null;
+      const file = whyOpen && why ? why : story;
+      try {
+        const t = await api(fileUrl(file));
+        const text = h('div');
+        text.innerHTML = md(String(t), (href) => fileUrl(href));
+        fill(view, why ? h('div', { class: 'row', style: 'margin-bottom:8px;gap:6px' },
+          h('button', { class: file === story ? 'active small' : 'small', onclick: () => { whyOpen = false; show(); } }, 'Story'),
+          h('button', { class: file === why ? 'active small' : 'small', title: 'The computer\'s diary read back: the chain from armies to objective and the first link that broke, each side\'s war plan, each army\'s reasons day by day.', onclick: () => { whyOpen = true; show(); } }, 'Why it went this way'),
+          h('span', { class: 'muted small-text grow' }, rec.why)) : null, text);
+      }
+      catch (e) { if (e.down) throw e; fill(view, h('p', { class: 'muted' }, 'This game has no story file (it may have crashed or not be written yet).')); }
+    };
+    filterIn.addEventListener('input', drawL);
+    drawL(); show();
+    fill(body, sorted.length ? h('div', { class: 'games' }, h('div', null, filterIn, listEl), view) : h('div', { class: 'empty' }, 'No games finished yet.'));
+  }
+  function drawFiles() {
+    const files = [
+      ['summary.md', 'The summary: read this first, and what Claude reads first.'],
+      ['dashboard.html', 'The charts, in your browser.'],
+      ['results.csv', 'Every game, one row each: opens in Numbers or Excel.'],
+      ['CONTEXT.md', 'Context the games do not carry (normal values, history, luck).'],
+      ['context.json', 'The same context for programs.'],
+      ['results.jsonl', 'Every game in full, one per line.'],
+      ['plan.json', 'The plan this run played.'],
+      ['meta.json', 'When it ran, on which version, how far it got.'],
+    ];
+    fill(body, h('table', { class: 'ledger' }, files.map(([f, why]) => h('tr', null, h('td', null, h('a', { href: fileUrl(f), target: '_blank', rel: 'noopener' }, f)), h('td', { class: 'muted' }, why)))),
+      h('p', { class: 'muted' }, `Plus one story per game in stories/ (see Games). `, h('a', { href: `/api/runs/${enc(id)}/export`, download: true }, 'Export for analysis'), ' puts all of it in one zip.'));
+  }
+
+  root.refresh = async () => {
+    try { detail = await api(`/api/runs/${enc(id)}`); }
+    catch (e) { if (e.status === 404) { root.refresh = null; fill(head, h('h1', null, 'No such run'), h('p', { class: 'muted' }, 'It may have been deleted. '), h('a', { href: '#runs' }, 'All runs')); return; } throw e; }
+    const changed = detail.progress?.done !== lastDone || !records.length;
+    if (changed) { records = await api(`/api/runs/${enc(id)}/records`); }
+    const first = lastDone === -1;
+    lastDone = detail.progress?.done;
+    if (!confirmOpen || first) drawHead(); else { /* keep the open question; refresh figures only on the next draw */ }
+    if (changed || first) { drawLive(); drawLatest(); }
+    if (first) { drawTabs(); openTab(tab); }
+    else if (changed && tab === 'games' && !body.querySelector('.games')) drawGames();
+  };
+  return root;
+}
+function corr(xs, ys) {
+  const n = xs.length; if (n < 3) return 0;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0;
+}
+function niceRange(vals) {
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.06;
+  return [lo - pad, hi + pad];
+}
+function scatter(pts, o) {
+  const W = o.w, H = o.h, L = o.small ? 40 : 48, R = 10, T = 10, B = o.small ? 26 : 34;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.xLabel || 'chart' });
+  if (!pts.length) { svg.appendChild(s('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, 'No numbers yet')); return svg; }
+  const [x0, x1] = niceRange(pts.map((p) => p.x)), [y0, y1] = niceRange(pts.map((p) => p.y));
+  const X = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R), Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  svg.appendChild(s('line', { class: 'axis', x1: L, y1: H - B, x2: W - R, y2: H - B }));
+  svg.appendChild(s('line', { class: 'axis', x1: L, y1: T, x2: L, y2: H - B }));
+  const tick = (v, span) => fmtNum(span > 20 ? Math.round(v) : Math.round(v * 10) / 10);
+  for (const f of [0, 0.5, 1]) {
+    const yv = y0 + (y1 - y0) * (0.06 / 1.12 + f * (1 / 1.12)), xv = x0 + (x1 - x0) * (0.06 / 1.12 + f * (1 / 1.12));
+    svg.appendChild(s('line', { x1: L, x2: W - R, y1: Y(yv), y2: Y(yv), stroke: '#222a32' }));
+    svg.appendChild(s('text', { x: L - 5, y: Y(yv) + 4, 'text-anchor': 'end' }, tick(yv, y1 - y0)));
+    svg.appendChild(s('text', { x: X(xv), y: H - B + 14, 'text-anchor': f === 0 ? 'start' : f === 1 ? 'end' : 'middle' }, tick(xv, x1 - x0)));
+  }
+  if (!o.small && o.xLabel) svg.appendChild(s('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle' }, o.xLabel));
+  if (o.yLabel) svg.appendChild(s('text', { x: 12, y: T + 2, transform: `rotate(-90 12 ${T + 2})`, 'text-anchor': 'end' }, o.yLabel));
+  for (const p of pts) svg.appendChild(s('circle', { cx: X(p.x).toFixed(1), cy: Y(p.y).toFixed(1), r: o.small ? 2.6 : 3.4, fill: o.colour(p), 'fill-opacity': 0.85, stroke: '#0e1114', 'stroke-width': 0.6 }, s('title', null, o.tip(p))));
+  return svg;
+}
+
+// ---------------------------------------------------------------- Markdown → HTML (escapes everything first)
+function md(src, linkFor) {
+  const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  const inline = (t) => {
+    const codes = [];
+    let x = esc(t).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+    x = x.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, text, href) => {
+      const raw = href.replace(/&amp;/g, '&');
+      if (/^https?:\/\//i.test(raw)) return `<a href="${esc(raw)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+      if (/^[\w.\-/]+$/.test(raw) && !raw.includes('..') && linkFor) return `<a href="${esc(linkFor(raw))}" target="_blank" rel="noopener">${text}</a>`;
+      return text;
+    });
+    x = x.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>').replace(/(^|[^_\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>');
+    return x.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+  };
+  const cells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^```/.test(l)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out.push(`<pre><code>${esc(buf.join('\n'))}</code></pre>`); continue;
+    }
+    if (/^\s*$/.test(l)) { i++; continue; }
+    let m;
+    if ((m = /^(#{1,6})\s+(.*)$/.exec(l))) { const n = Math.min(6, m[1].length + 0); out.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+    if (/^\s*\|/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const head = cells(l), aligns = cells(lines[i + 1]).map((c) => /:$/.test(c) ? 'right' : /^:/.test(c) ? 'left' : '');
+      i += 2;
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(cells(lines[i++]));
+      const td = (tag, c, j) => `<${tag}${aligns[j] ? ` style="text-align:${aligns[j]}"` : ''}>${inline(c)}</${tag}>`;
+      out.push(`<table><thead><tr>${head.map((c, j) => td('th', c, j)).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, j) => td('td', c, j)).join('')}</tr>`).join('')}</tbody></table>`);
+      continue;
+    }
+    if (/^>\s?/.test(l)) {
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+      out.push(`<blockquote>${md(buf.join('\n'), linkFor)}</blockquote>`); continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
+      // Lists, nested by indentation.
+      const stack = [];
+      let html = '';
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+        const mm = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]);
+        const ind = mm[1].replace(/\t/g, '  ').length, type = /\d/.test(mm[2]) ? 'ol' : 'ul';
+        while (stack.length && ind < stack[stack.length - 1].ind) html += `</li></${stack.pop().type}>`;
+        if (!stack.length || ind > stack[stack.length - 1].ind) { stack.push({ ind, type }); html += `<${type}><li>`; }
+        else html += '</li><li>';
+        html += inline(mm[3]);
+        i++;
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) html += ' ' + inline(lines[i++].trim());
+      }
+      while (stack.length) html += `</li></${stack.pop().type}>`;
+      out.push(html); continue;
+    }
+    const buf = [];
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^(#{1,6}\s|```|>|\s*\|)/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) buf.push(lines[i++]);
+    out.push(`<p>${buf.map(inline).join('<br>')}</p>`);
+  }
+  return out.join('\n');
+}
+
+// ---------------------------------------------------------------- start
+async function boot() {
+  try {
+    INFO = await api('/api/info');
+    fill($('info'), `Version ${INFO.version ?? '?'}${INFO.commit ? ' · ' + INFO.commit : ''}`, h('br'), `${INFO.cores ?? '?'} cores on this computer · `,
+      h('a', { href: '#', title: 'Stops the lab. Games under way stop too; finished games are kept and Resume carries on next time.', onclick: (e) => { e.preventDefault(); fetch('/api/quit', { method: 'POST' }).catch(() => {}); } }, 'Close the lab'));
+  } catch (e) { setTimeout(boot, 3000); return; }
+  render();
+  try {
+    const [cat, st] = await Promise.all([api('/api/catalog'), api('/api/studies').catch(() => null)]);
+    CATALOG = (cat || []).slice().sort((a, b) => String(a.group).localeCompare(String(b.group)) || String(a.label).localeCompare(String(b.label)) || a.path.localeCompare(b.path));
+    CATALOG_BY = new Map(CATALOG.map((c) => [c.path, c]));
+    STUDIES = st == null ? [] : Array.isArray(st) ? st : (st.studies || st.available || []);
+    if (STUDIES[0]?.budget) studyBudget = STUDIES[0].budget;
+  } catch (e) { CATALOG = CATALOG || []; STUDIES = STUDIES || []; }
+  if (route.view === 'new') render();
+}
+boot();
+</script>
+</body>
+</html>

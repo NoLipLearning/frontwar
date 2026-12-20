@@ -61,6 +61,16 @@ export interface EventRule {
   ideology?: string[];
   /** World Alarm must be at least this, in thousandths. */
   alarmAtLeast?: number;
+  /**
+   * Countries that must be losing on their own ground, as [country, thousandths]: at least that share
+   * of the provinces of the states the country owns is held by countries at war with it ('@': the event's country).
+   */
+  losing?: [CountryId, number][];
+  /**
+   * Enemies the country must be done with, as [country, thousandths]: at peace with it, or holding at
+   * least that share of its ground (Germany turned east once France was beaten, not before).
+   */
+  beaten?: [CountryId, number][];
   /** Once everything else holds, the chance each day that it fires, in thousandths. Absent: it fires at once. */
   chanceMilli?: number;
   options: { id: string; effects: EventEffect[] }[];
@@ -78,8 +88,9 @@ export type DecisionEffect =
   | { type: 'shipyard' }
   /** One more level of infrastructure in the capital's state. */
   | { type: 'infrastructure' }
-  /** One more level of forts in the capital's state, up to 5. */
-  | { type: 'forts' }
+  /** One more level of forts, up to 5, in each named state the country holds (a line along a
+   * border), or in the capital's state when none is named or held. */
+  | { type: 'forts'; states?: string[] }
   /** One more level of anti-air, radar, coastal forts or refineries in the capital's state, up to 5. */
   | { type: 'level'; building: 'antiAir' | 'radar' | 'coastalForts' | 'refineries' }
 
@@ -179,7 +190,20 @@ function roll(id: string, day: number): number {
   return ((h ^ (h >>> 15)) >>> 0) % 1000;
 }
 
-function ready(state: GameState, rule: EventRule): boolean {
+/** Thousandths of the provinces of a country's own states that countries at war with it hold. */
+export function shareLost(state: GameState, land: LandData, country: CountryId): number {
+  let own = 0, lost = 0;
+  for (let p = 1; p < land.state.length; p++) {
+    const sid = land.state[p];
+    if (!sid || state.states[sid]?.owner !== country) continue;
+    own++;
+    const holder = state.control[p];
+    if (holder !== undefined && holder !== country && fighting(state, holder, country)) lost++;
+  }
+  return own === 0 ? 0 : Math.floor((lost * MILLI) / own);
+}
+
+function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   const record = state.events!;
   if (!ownsLand(state, rule.country)) return false;
   if (rule.until && state.hour >= hourOfDate(rule.until) + HOURS_PER_DAY) return false;
@@ -196,6 +220,8 @@ function ready(state: GameState, rule: EventRule): boolean {
   if (rule.ownedBy?.some(([s, c]) => state.states[s]?.owner !== c)) return false;
   if (rule.ideology && !rule.ideology.includes(state.politics[rule.country]?.ideology ?? '')) return false;
   if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return false;
+  if (rule.losing && (!land || rule.losing.some(([c, milli]) => shareLost(state, land, c === '@' ? rule.country : c) < milli))) return false;
+  if (rule.beaten && (!land || rule.beaten.some(([c, milli]) => fighting(state, rule.country, c) && shareLost(state, land, c) < milli))) return false;
   if (rule.chanceMilli !== undefined && roll(rule.id, Math.floor(state.hour / HOURS_PER_DAY)) >= rule.chanceMilli) return false;
   return true;
 }
@@ -234,7 +260,7 @@ export function dailyEvents(state: GameState, land: LandData, rules?: EconomyRul
     const waiting = new Set(record.pending.map((p) => p.event));
     for (const rule of data.events) {
       if (answered.has(rule.id) || waiting.has(rule.id)) continue;
-      if (state.hour < hourOfDate(rule.date) || !ready(state, rule)) continue;
+      if (state.hour < hourOfDate(rule.date) || !ready(state, rule, land)) continue;
       record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
     }
   }
@@ -329,9 +355,11 @@ export function takeDecision(state: GameState, land: LandData, country: CountryI
       case 'infrastructure':
         region.infrastructure = Math.min(5, region.infrastructure + 1);
         break;
-      case 'forts':
-        region.forts = Math.min(5, (region.forts ?? 0) + 1);
+      case 'forts': {
+        const named = (effect.states ?? []).filter((id) => state.states[id]?.owner === country).sort();
+        for (const r of named.length > 0 ? named.map((id) => state.states[id]!) : [region]) r.forts = Math.min(5, (r.forts ?? 0) + 1);
         break;
+      }
       case 'level':
         region[effect.building] = Math.min(5, (region[effect.building] ?? 0) + 1);
         break;

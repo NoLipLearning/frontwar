@@ -110,6 +110,20 @@ describe('licensed production', () => {
   });
 });
 
+describe('neutrals trade with both sides', () => {
+  it('a treaty partner keeps selling to its partner\'s enemy; a faction member stops', () => {
+    const state = newGameState(scenario);
+    state.diplomacy.factions = {};
+    state.diplomacy.pacts = ['GBR|PRT'];
+    state.wars = ['DEU|GBR'];
+    expect(tradeOpinion(state, RULES, 'PRT', 'DEU').parts.some((p) => p.key === 'enemyOfFriend')).toBe(false);
+    expect(planTradeRelationsOrders(state, RULES, 'PRT', '1939-10-01').some((c) => c.type === 'trade.embargo' && c.target === 'DEU' && c.on)).toBe(false);
+    state.diplomacy.factions = { allies: { id: 'allies', name: 'Allies', leader: 'GBR', members: ['GBR', 'PRT'] } } as never;
+    expect(tradeOpinion(state, RULES, 'PRT', 'DEU').parts.some((p) => p.key === 'enemyOfFriend')).toBe(true);
+    expect(planTradeRelationsOrders(state, RULES, 'PRT', '1939-10-01').some((c) => c.type === 'trade.embargo' && c.target === 'DEU' && c.on)).toBe(true);
+  });
+});
+
 describe('trade opinion', () => {
   it('likes faction members and dislikes enemies of friends', () => {
     const state = newGameState(scenario);

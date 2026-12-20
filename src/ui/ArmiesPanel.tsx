@@ -2,7 +2,7 @@ import { Brief3Icon } from './Brief3Icon';
 import { FormationOverview } from './FormationOverview';
 import { askConfirm } from './confirm';
 import { locale } from './lang/language';
-import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, armyId as armyIdOf, contactsOf, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
+import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, armyId as armyIdOf, armyContacts, holders, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 import { Portrait } from './Portrait';
@@ -55,8 +55,8 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
   const armyOf = new Map<string, ArmyState>();
   for (const a of armies) for (const u of a.units) armyOf.set(u, a);
   const loose = sortedIds(state.units).filter((id) => state.units[id]!.owner === player && !armyOf.has(id));
-  // Countries the player's ground touches, for the front.
-  const neighbours = [...new Set(contactsOf(land, holders(state, land), player).map((c) => c.enemy))].sort((a, b) => (state.countries[a]?.name ?? a).localeCompare(state.countries[b]?.name ?? b, 'en'));
+  // Countries the player's ground touches (or an ally's, for an enemy it cannot reach from home), for the front.
+  const neighbours = [...new Set(armyContacts(state, land, holders(state, land), player).map((c) => c.enemy))].sort((a, b) => (state.countries[a]?.name ?? a).localeCompare(state.countries[b]?.name ?? b, 'en'));
   const mineHere = here.filter((u) => u.owner === player).map((u) => u.id);
   /** Why a general has, or will have, a trait: the hours it takes, the kind of fighting, and what it adds where. */
   const traitWhy = (id: string) => {

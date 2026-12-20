@@ -6,15 +6,19 @@
 //
 // The lab's `engine.mjs` is the game's own simulation (tools/lib/lab-engine.ts) bundled by Vite, and its
 // saved worlds are the 1936 start played on by the computer with the rules as they stand now, so a rebuild
-// always matches the current game. The runner files are in tools/lab/static/ and tools/lab/START-HERE.md.tpl.
+// always matches the current game. The runner files are in tools/lab/static/ and tools/lab/START-HERE.md.tpl;
+// the Tuning Lab app (tools/lab/app/, started with Tuning-Lab.command / .cmd / tuning-lab.sh) and its
+// engine (tools/lib/tuning-engine.ts, bundled as tuning-engine.mjs) ride along and use the same worlds.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { build } from 'vite';
 import pkg from '../package.json';
 import { currentDefaults } from './lib/lab-engine';
+import { writeRuleNotes } from './lib/sweep-context';
 import { LAB_DATES, LAB_HISTORIES, type LabWorldResult } from './lib/lab-worlds';
 import { defaultJobs, runJobs } from './lib/parallel';
+import { bundleTuningEngine, copyTuningApp } from './tuning-lab';
 import { Args, ROOT } from './lib/world';
 
 const LINK = 'https://github.com/noliplearning/frontwar/releases/tag/lab-latest';
@@ -68,6 +72,10 @@ export async function main(argv: string[]): Promise<number> {
       rollupOptions: { output: { format: 'es', entryFileNames: 'engine.mjs', codeSplitting: false } },
     },
   });
+  // The Tuning Lab app (tools/lab/app/: the page, its server and the double-click starters) and its engine.
+  console.log('Bundling the Tuning Lab...');
+  await bundleTuningEngine(dir);
+  copyTuningApp(dir);
 
   // 4. Version, defaults and the guide.
   const info = { game: pkg.version, commit: commit(), date: new Date().toISOString().slice(0, 10), text: '' };

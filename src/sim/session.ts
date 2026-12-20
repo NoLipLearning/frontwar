@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -26,7 +26,7 @@ import { eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
-import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, type Strategy } from './strategy';
+import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, withLeadersHold, type Strategy } from './strategy';
 
 /**
  * Sequence numbers for the computer's own commands start here, so within one hour every
@@ -125,9 +125,10 @@ export class GameSession {
   logBattles = false;
   /**
    * A test tool may watch every command as it is applied: the command, whether it was accepted, and
-   * whether the computer gave it. Only for counting and logging: it must never change the game.
+   * whether the computer gave it, and the reason when it was refused. Only for counting and logging:
+   * it must never change the game.
    */
-  onCommand?: (command: Command, ok: boolean, byComputer: boolean) => void;
+  onCommand?: (command: Command, ok: boolean, byComputer: boolean, reason?: string) => void;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -149,7 +150,7 @@ export class GameSession {
 
   private record(command: Command, seq: number): CommandResult {
     const result = applyCommand(this.state, command, this.rules, this.land);
-    this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE);
+    this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE, result.ok ? undefined : (result as { reason?: string }).reason);
     if (result.ok) this.history.push({ hour: this.state.hour, seq, command });
     return result;
   }
@@ -269,7 +270,9 @@ export class GameSession {
           const strategy = book ? strategyOf(book, country) : undefined;
           const plan = strategy ? { strategy, posture: postureOf(this.state, country) } : undefined;
           begin('computer: planEconomyOrders');
-          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, divisionNeeds, plan)) put(command);
+          // The lines follow what the country's own infantry design is made of, which is what it trains.
+          const ownNeeds = this.land && strategy?.designs ? formationRule(this.state, this.land, designFor(this.state, this.land, country, 'infantry', strategy.designs))?.equipment : undefined;
+          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, ownNeeds ?? divisionNeeds, plan)) put(command);
           end('computer: planEconomyOrders');
           begin('computer: planPoliticsOrders');
           if (this.rules.politics?.ai) for (const command of planPoliticsOrders(this.state, this.rules.politics, country, workshopsNow, this.land)) put(command);
@@ -429,7 +432,7 @@ export class GameSession {
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(strategyOf(book, country), country) : undefined)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined)) this.record(command, this.aiSeq++);
           for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');
@@ -443,7 +446,7 @@ export class GameSession {
             for (const command of planGuardOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
             end('computer: planGuardOrders');
             begin('computer: planLandingOrders');
-            for (const command of planLandingOrders(this.state, this.land, country, round, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
+            for (const command of planLandingOrders(this.state, this.land, country, round, book ? withLeadersHold(this.state, book, country, strategyOf(book, country)) : undefined)) this.record(command, this.aiSeq++);
             end('computer: planLandingOrders');
             begin('computer: planDropOrders');
             for (const command of planDropOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
