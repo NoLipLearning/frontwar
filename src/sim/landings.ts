@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
-import { atWar, controllerOf, setMarching, takeControl, type LandData, type UnitId } from './land';
+import { atWar, controllerOf, seaDistances, setMarching, takeControl, type LandData, type UnitId, type UnitState } from './land';
+import { tally } from './ledger';
 import { presence, withinKm, wingsByTarget } from './air';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import type { ProvinceId } from './world';
@@ -46,6 +47,14 @@ export interface LandingRules {
   airRepulsedStrengthLossMilli?: number;
   /** An army's sea-landing plan (army.invade): coastal provinces beside the target it spreads over, and days the last formation to reach port waits. Absent: no army plans. */
   armyPlan?: { spreadProvinces: number; minPrepDays: number };
+  /**
+   * Sailing between ports of the country's own: a formation boards in one port and comes ashore in
+   * another after `prepDays` of loading and the voyage at `kmPerDay`, tying up `convoys` while under
+   * way. It arrives with at most `arriveOrgMilli` organisation. If enemy warships hold the sea at
+   * either end when it sails in, it loses `sunkStrengthMilli` of its strength and stays where it was.
+   * Absent: formations cannot sail.
+   */
+  ship?: { prepDays: number; kmPerDay: number; convoys: number; arriveOrgMilli: number; sunkStrengthMilli: number };
   /** How the computer lands from the sea. Without it, it never does. */
   ai?: {
     /** Landings it prepares at once. */
@@ -67,13 +76,66 @@ export interface Landing {
   unit: UnitId;
   target: ProvinceId;
   readyHour: number;
-  by: 'sea' | 'air';
+  /** From the sea onto an enemy coast, by parachute, or by ship to a port of the country's own. */
+  by: 'sea' | 'air' | 'ship';
 }
 
-/** Convoys a country has tied up in landings being prepared. */
+/** Convoys a country has tied up in landings being prepared and formations under way by ship. */
 export function convoysInLandings(state: GameState, land: LandData, country: CountryId): number {
-  const per = land.rules.landings?.convoysPerLanding ?? 0;
-  return (state.landings ?? []).filter((l) => l.by === 'sea' && state.units[l.unit]?.owner === country).length * per;
+  const per = land.rules.landings?.convoysPerLanding ?? 0, ship = land.rules.landings?.ship?.convoys ?? 0;
+  let n = 0;
+  for (const l of state.landings ?? []) {
+    if (state.units[l.unit]?.owner !== country) continue;
+    n += l.by === 'sea' ? per : l.by === 'ship' ? ship : 0;
+  }
+  return n;
+}
+
+/** Ports a country holds that lie on the sea. */
+export function ownPorts(state: GameState, land: LandData, country: CountryId): ProvinceId[] {
+  return state.ports.filter((p) => (land.seaOf[p] ?? 0) > 0 && controllerOf(state, land, p) === country);
+}
+
+/** Kilometres by sea from one port to another, or -1 when no sea joins them. */
+export function sailKm(land: LandData, from: ProvinceId, to: ProvinceId): number {
+  const a = land.seaOf[from] ?? 0, b = land.seaOf[to] ?? 0;
+  if (a <= 0 || b <= 0) return -1;
+  return seaDistances(land, a).dist[b] ?? -1;
+}
+
+/** Days a voyage from one port to another takes, loading included. */
+export function sailDays(land: LandData, from: ProvinceId, to: ProvinceId): number {
+  const ship = land.rules.landings?.ship;
+  const km = sailKm(land, from, to);
+  if (!ship || km < 0) return -1;
+  return ship.prepDays + Math.ceil(km / Math.max(1, ship.kmPerDay));
+}
+
+/** Why a formation cannot sail to a port, or null if it can. */
+export function checkSail(state: GameState, land: LandData | undefined, country: CountryId, unitId: UnitId, to: ProvinceId): string | null {
+  const ship = land?.rules.landings?.ship;
+  if (!land || !ship || !land.navy) return 'Sailing is not in this game';
+  const unit = state.units[unitId];
+  if (!unit || unit.owner !== country) return 'No such formation';
+  if ((state.landings ?? []).some((l) => l.unit === unitId)) return 'Already preparing a landing or under way';
+  if (!state.ports.includes(unit.province) || controllerOf(state, land, unit.province) !== country) return 'Formations board ships in a port you hold';
+  if (!Number.isInteger(to) || to <= 0 || to >= land.neighbours.length) return 'No such province';
+  if (to === unit.province) return 'It is there already';
+  if (!state.ports.includes(to) || controllerOf(state, land, to) !== country) return 'Formations sail to a port you hold';
+  if (sailKm(land, unit.province, to) < 0) return 'No sea joins the two ports';
+  if (state.countries[country]!.convoys - convoysInLandings(state, land, country) < ship.convoys) return `Needs ${ship.convoys} free convoys as transports`;
+  return null;
+}
+
+/** Puts a formation the caller has checked on board, bound for a port of its own. */
+export function orderSail(state: GameState, land: LandData, unitId: UnitId, to: ProvinceId): void {
+  const unit = state.units[unitId]!;
+  const days = sailDays(land, unit.province, to);
+  unit.path = [];
+  unit.progressMilli = 0;
+  delete unit.railSteps;
+  setMarching(state, unitId, false);
+  (state.landings ??= []).push({ unit: unitId, target: to, readyHour: state.hour + days * HOURS_PER_DAY, by: 'ship' });
 }
 
 /** Whether `country` holds naval superiority in a sea zone: no enemy ships there, or its own power at least the rules' share of theirs. */
@@ -150,6 +212,25 @@ export function seaPower(state: GameState, land: LandData, sea: number, side: (o
   return power;
 }
 
+/**
+ * A formation under way by ship comes into port: if the port is still its country's and no enemy
+ * fleet holds the sea at either end. Turned back, it stays where it boarded.
+ */
+function arriveByShip(state: GameState, land: LandData, unit: UnitState, to: ProvinceId): void {
+  const ship = land.rules.landings!.ship;
+  if (!ship || controllerOf(state, land, to) !== unit.owner) return;
+  const from = land.seaOf[unit.province] ?? 0, there = land.seaOf[to] ?? 0;
+  if ((from > 0 && !hasNavalSuperiority(state, land, unit.owner, from)) || !hasNavalSuperiority(state, land, unit.owner, there)) {
+    tally('sail.sunk', unit.owner, Math.min(unit.strengthMilli - 1, ship.sunkStrengthMilli));
+    unit.strengthMilli = Math.max(1, unit.strengthMilli - ship.sunkStrengthMilli);
+    return;
+  }
+  unit.province = to;
+  delete unit.dugInMilli;
+  unit.organisationMilli = Math.min(unit.organisationMilli, ship.arriveOrgMilli);
+  tally('sail.voyages', unit.owner, 1);
+}
+
 /** Every hour: landings whose time has come go in. */
 export function hourlyLandings(state: GameState, land: LandData): void {
   const list = state.landings;
@@ -165,6 +246,7 @@ export function hourlyLandings(state: GameState, land: LandData): void {
   for (const landing of due) {
     const unit = state.units[landing.unit];
     if (!unit) continue;
+    if (landing.by === 'ship') { arriveByShip(state, land, unit, landing.target); continue; }
     const holder = controllerOf(state, land, landing.target);
     // Peace was made, or the target is already ours: nothing to do.
     if (!holder || !atWar(state, unit.owner, holder)) continue;

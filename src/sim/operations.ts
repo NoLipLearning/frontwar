@@ -4,7 +4,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, canEnter, findPath, holdersOf, railStepsOf, setMarching, stackingMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
-import { checkLanding, orderLanding } from './landings';
+import { checkLanding, checkSail, convoysInLandings, orderLanding, orderSail, ownPorts, sailDays, sailKm } from './landings';
 import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
 
@@ -622,7 +622,11 @@ export function runOperations(state: GameState, land: LandData): void {
     let foreign = foreignByOwner.get(army.owner);
     if (!foreign) foreignByOwner.set(army.owner, (foreign = (foreignOf ??= foreignCounter(state))(army.owner)));
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held), foreign);
-    if (picture.front.length === 0) continue;
+    if (picture.front.length === 0) {
+      // The whole line is across the water from the army: it goes by ship.
+      sailToLine(state, land, army, army.units.map((u) => state.units[u]!), wholeLine(state, land, army, held, contacts), held, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
+      continue;
+    }
     let units = army.units.map((u) => state.units[u]!);
     // Worn formations leave the front to rest on the fallback line, and come back once rested.
     if (army.fallback && rules.fallback) units = sendToFallback(state, land, army, units, held, rules.fallback);
@@ -744,7 +748,59 @@ export function runOperations(state: GameState, land: LandData): void {
       }
       left = still;
     }
+    // Formations that cannot walk to any part of the line sail to it.
+    if (left.length > 0) sailToLine(state, land, army, left, wholeLine(state, land, army, held, contacts), held, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
   }
+}
+
+/** Every province of an army's line, reachable on foot or not. */
+function wholeLine(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[]): ProvinceId[] {
+  if (army.plan === 'front') return [...new Set(frontContacts(state, land, army, contacts).map((c) => c.own))].sort((a, b) => a - b);
+  if (army.plan === 'line') return army.line.filter((p) => held[p] === army.owner);
+  return [];
+}
+
+/**
+ * Formations of an army that cannot walk to its line go by ship (`landings.ship`): each marches to
+ * the nearest port of its own, boards there and sails to the port of its own nearest the line that
+ * the sea reaches, as far as free convoys allow. Formations already on board or marching are left be.
+ */
+function sailToLine(state: GameState, land: LandData, army: ArmyState, units: UnitState[], line: readonly ProvinceId[], held: CountryId[], marks: SearchMarks): void {
+  const ship = land.rules.landings?.ship;
+  if (!ship || !land.navy || line.length === 0) return;
+  const boarding = new Set((state.landings ?? []).map((l) => l.unit));
+  const idle = units.filter((u) => u.path.length === 0 && !boarding.has(u.id)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (idle.length === 0) return;
+  const ports = ownPorts(state, land, army.owner);
+  if (ports.length === 0) return;
+  // Hops from the line over the army's own ground: the ports on the line's side of the water, nearest first.
+  const hops = new Map<ProvinceId, number>(line.map((p) => [p, 0]));
+  let ring = [...line];
+  for (let d = 1; ring.length > 0; d++) {
+    const next: ProvinceId[] = [];
+    for (const at of ring) for (const n of land.neighbours[at]!) if (!hops.has(n) && held[n] === army.owner) { hops.set(n, d); next.push(n); }
+    ring = next;
+  }
+  const landingPorts = ports.filter((p) => hops.has(p)).sort((a, b) => hops.get(a)! - hops.get(b)! || a - b);
+  if (landingPorts.length === 0) return;
+  let free = Math.floor((state.countries[army.owner]!.convoys - convoysInLandings(state, land, army.owner)) / Math.max(1, ship.convoys));
+  const open = new Map<ProvinceId, number>(ports.filter((p) => !hops.has(p)).map((p) => [p, 1 << 20]));
+  let sailed = 0, from = 0, to = 0;
+  for (const u of idle) {
+    if (hops.has(u.province)) continue;
+    const port = nearestOpening(land, held, army.owner, u.province, open, marks);
+    if (port === 0) continue;
+    const dest = landingPorts.find((p) => sailKm(land, port, p) >= 0);
+    if (dest === undefined) continue;
+    if (port !== u.province) { march(state, land, u, port); continue; }
+    if (free <= 0 || checkSail(state, land, army.owner, u.id, dest) !== null) continue;
+    orderSail(state, land, u.id, dest);
+    free--;
+    sailed++;
+    from = port;
+    to = dest;
+  }
+  if (sailed > 0 && noting()) note(state.hour, army.owner, army.id, 'army.sail', { units: sailed, from, to, days: sailDays(land, from, to) });
 }
 
 /**

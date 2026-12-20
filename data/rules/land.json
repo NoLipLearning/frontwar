@@ -1035,6 +1035,8 @@
     "dropArriveOrgMilli": 400,
     "orgLossPerFortMilli": 50,
     "repulsedStrengthLossMilli": 250,
+    "shipNote": "Sailing between ports of your own (unit.sail, and armies whose line cannot be reached on foot): prepDays to load, then the voyage at kmPerDay (troop convoys made about 10 knots), tying up convoys while under way. The formation comes ashore in good order but not ready to fight at once (arriveOrgMilli). If enemy warships hold the sea at either end it loses sunkStrengthMilli and stays where it boarded.",
+    "ship": { "prepDays": 3, "kmPerDay": 400, "convoys": 4, "arriveOrgMilli": 600, "sunkStrengthMilli": 300 },
     "aiNote": "The computer's landings, looked at once a week while at war. Formations with no enemy they can march to gather at a port. From there, with free convoys, each is sent to the nearest enemy port that has no defenders and no stronger enemy fleet offshore (nearest: the first searchKm ring that holds one).",
     "ai": {
       "maxAtOnce": 3,

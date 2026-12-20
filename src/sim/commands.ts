@@ -15,7 +15,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, 
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
 import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, liftEmbargo } from './traderelations';
-import { cancelLanding, checkLanding, orderLanding } from './landings';
+import { cancelLanding, checkLanding, checkSail, orderLanding, orderSail } from './landings';
 import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
@@ -140,6 +140,8 @@ export type Command =
   | { type: 'shipyard.cancel'; country: CountryId; index: number }
   /** Prepare a landing on an enemy province: from the sea (from a port) or by parachute (paratroopers at an airfield). */
   | { type: 'unit.land'; country: CountryId; unit: UnitId; target: ProvinceId; by: 'sea' | 'air' }
+  /** Carry a formation by ship from the port it stands in to another port of its country's own. */
+  | { type: 'unit.sail'; country: CountryId; unit: UnitId; to: ProvinceId }
   | { type: 'unit.cancelLanding'; country: CountryId; unit: UnitId }
   /** Formation designs, recruiting and linking formations to designs: see formations.ts. */
   | FormationCommand
@@ -617,6 +619,10 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       const why = checkLanding(state, land, command.country, command.unit, command.target, command.by);
       return why ? { ok: false, reason: why } : { ok: true };
     }
+    case 'unit.sail': {
+      const why = checkSail(state, land, command.country, command.unit, command.to);
+      return why ? { ok: false, reason: why } : { ok: true };
+    }
     case 'experience.doctrine': {
       const why = checkDoctrineBoost(state, land?.rules.experiencePools, rules.research, command.country, command.tech);
       return why ? { ok: false, reason: why } : { ok: true };
@@ -1008,6 +1014,9 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'unit.land':
       orderLanding(state, land!, command.unit, command.target, command.by);
+      break;
+    case 'unit.sail':
+      orderSail(state, land!, command.unit, command.to);
       break;
     case 'unit.cancelLanding':
       cancelLanding(state, command.unit);

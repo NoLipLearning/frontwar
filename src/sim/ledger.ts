@@ -38,6 +38,8 @@ export const LEDGER_KEYS: Record<string, string> = {
   'battle.hours': 'Hours formations spent fighting',
   'attrition.weather': 'Formation strength lost to winter, mud and breakdowns on campaign, in thousandths of a formation',
   'formations.raised': 'Formations put on the map',
+  'sail.voyages': 'Formations carried by ship to a port of their own',
+  'sail.sunk': 'Formation strength lost when transports were caught at sea, in thousandths of a formation',
   'formations.lost': 'Formations taken off the map (destroyed, disbanded or merged)',
   'provinces.taken': 'Provinces a formation took hold of',
   'planes.lost': 'Aircraft lost',

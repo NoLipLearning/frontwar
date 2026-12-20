@@ -1078,8 +1078,10 @@ export function App() {
               onStop={() => unit && game.issue({ type: 'unit.stop', country: unit.owner, unit: unit.id })}
               onLand={(by) => {
                 if (!unit) return;
-                const result = game.issue({ type: 'unit.land', country: unit.owner, unit: unit.id, target: selected, by });
-                flash(result.ok ? t('landing.ordered') : result.reason);
+                const result = by === 'ship'
+                  ? game.issue({ type: 'unit.sail', country: unit.owner, unit: unit.id, to: selected })
+                  : game.issue({ type: 'unit.land', country: unit.owner, unit: unit.id, target: selected, by });
+                flash(result.ok ? t(by === 'ship' ? 'landing.sailed' : 'landing.ordered') : result.reason);
               }}
               onCancelLanding={() => unit && game.issue({ type: 'unit.cancelLanding', country: unit.owner, unit: unit.id })}
               onDesign={(template) => { if (unit) { const r = game.issue({ type: 'unit.setTemplate', country: unit.owner, unit: unit.id, template }); if (!r.ok) flash(r.reason); } }}
