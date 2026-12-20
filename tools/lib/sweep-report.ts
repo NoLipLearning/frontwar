@@ -846,8 +846,24 @@ function buildSummary(plan: SweepPlan, outcomes: Record<string, OutcomeInfo>, a:
     if (wars.length) L.push(`The first table is Germany against France; each game's why report (stories/<game>.why.md) has a section per war.`, '');
   }
 
-  // What the computer did: the diary as numbers, refused orders and alarms, over every game.
+  // Did the computer decide the right things? The decision scorecard (data/ai/decisions.json) over every game.
   const ok = records.filter((r) => !r.error);
+  const checks = a.outcomeNames.filter((o) => o.startsWith('dec.') && !o.endsWith('.value') && !o.endsWith('.threshold'));
+  if (checks.length) {
+    const base = ok.filter((r) => r.combo === 0);
+    const rate = (o: string, rs: SweepRecord[]) => {
+      const xs = rs.map((r) => r.outcomes?.[o]).filter((v): v is number => typeof v === 'number');
+      return xs.length ? { pct: (100 * xs.filter((v) => v === 1).length) / xs.length, n: xs.length } : null;
+    };
+    const rows = checks.map((o) => ({ o, all: rate(o, ok), base: rate(o, base) })).filter((x) => x.all);
+    rows.sort((x, y) => x.all!.pct - y.all!.pct || (x.o < y.o ? -1 : 1));
+    L.push('## Decisions the computer made', '', `How often each of the computer's decisions passed its check (data/ai/decisions.json), worst first. These are the reasons behind the yardsticks: a missed capital usually traces to a failed decision here (no main effort against that enemy, no army at the border on day one, an army that would not attack). A check passed in few games whatever the settings is the computer's logic to fix, not a number to tune. Each game's story (stories/<game>.md) has its full scorecard and what the computer saw on five dates.`, '');
+    L.push('| Check | Passed (all games) | Games judged | Rules as they are |', '|---|---|---|---|');
+    for (const { o, all, base: b } of rows) L.push(`| ${mdCell(outcomes[o]?.label ?? o)} | ${fmt(all!.pct)}% | ${all!.n} | ${b ? `${fmt(b.pct)}%` : '–'} |`);
+    L.push('');
+  }
+
+  // What the computer did: the diary as numbers, refused orders and alarms, over every game.
   const diaryNames = a.outcomeNames.filter((o) => o.startsWith('diary.'));
   const behaving = ok.filter((r) => r.behaviour);
   if (diaryNames.length || behaving.length) {

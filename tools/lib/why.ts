@@ -23,6 +23,7 @@ import {
   holdersOf,
   setDiary,
   sortedIds,
+  type Diary,
   type DiaryData,
   type GameState,
 } from '../../src/sim';
@@ -217,7 +218,13 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
  * the diary (finish does too). The diary is never read by the rules, so the game is unchanged.
  */
 /** The diaries listening now: several wars of one game can be followed at once, each keeper taking its own countries' notes. */
-const listening = new Set<DiaryKeeper>();
+const listening = new Set<Diary>();
+/** Adds a diary (a decision scorecard, say) to the ones listening; the function returned takes it off again. */
+export function listen(diary: Diary): () => void {
+  listening.add(diary);
+  rewire();
+  return () => { listening.delete(diary); rewire(); };
+}
 function rewire(): void {
   if (listening.size === 0) setDiary(null);
   else if (listening.size === 1) setDiary([...listening][0]!);

@@ -8,7 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkPlan, histories, outcomes, studies, studyPlans, testOf, tests, warWorldFile, warnings } from '../tools/lib/tuning-engine';
-import { games, outcomeInfo } from '../tools/lib/sweep';
+import { describeDecision, games, outcomeInfo } from '../tools/lib/sweep';
+import { EYES_DATES, EYES_DAYS, eyesMarkdown, eyesSnapshot } from '../tools/lib/eyes';
 import type { SweepPlan } from '../tools/lib/sweep-types';
 
 const APP = resolve('tools/lab/app');
@@ -323,3 +324,29 @@ describe('Tuning Lab server', () => {
     for (const id of runIds) expect(text).toContain(`runs/${id}/summary.md`);
   }, 40000);
 });
+
+describe('decision scorecard and the computer\'s eyes in the lab', () => {
+  it('labels every scorecard outcome in plain words', () => {
+    expect(describeDecision('dec.DEU.mainEffort.FRA')).toMatchObject({ label: 'DEU: Main effort where history put it (against FRA)', unit: 'yes=1' });
+    expect(describeDecision('dec.GBR.idle').label).toBe('GBR: Nobody idle at war');
+    expect(describeDecision('dec.DEU.borderDayOne.SUN.value').label).toContain('the figure judged');
+  });
+  it('takes five snapshots on the review\'s dates', () => {
+    expect(EYES_DATES).toEqual(['1939-09-01', '1940-05-10', '1941-06-22', '1941-12-01', '1944-06-01']);
+    expect(EYES_DAYS).toHaveLength(5);
+    expect([...EYES_DAYS].sort((a, b) => a - b)).toEqual(EYES_DAYS);
+  });
+  it('reads what each great power meant to do from the 1939 start', async () => {
+    const { buildLand } = await import('../src/game/setup');
+    const { loadGame } = await import('../src/sim');
+    const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+    const land = buildLand(read('public/map/world.json'), read('public/scenario/1936.json'));
+    const state = loadGame((read('public/scenario/1939.json') as { save: string }).save);
+    const snap = eyesSnapshot(state, land, ['DEU', 'FRA', 'SUN'], '1939-08-31');
+    expect(snap.countries.map((c) => c.country)).toEqual(['DEU', 'FRA', 'SUN']);
+    const deu = snap.countries[0]!;
+    expect(deu.formations).toBeGreaterThan(50);
+    expect(eyesMarkdown([snap])).toContain('DEU');
+  });
+});
+

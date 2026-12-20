@@ -314,7 +314,7 @@ export class DecisionWatch {
   }
 }
 
-const CHECK_NAMES: Record<string, string> = {
+export const CHECK_NAMES: Record<string, string> = {
   mainEffort: 'Main effort where history put it',
   warOnTime: 'Planned war started in its window',
   borderDayOne: 'Army at the border on day one',

@@ -16,7 +16,13 @@ import { isRange, type OutcomeInfo, type SweepCombo, type SweepPlan, type SweepR
 import leagueJson from '../../data/ai/league.json';
 import { sweepReport } from './sweep-report';
 import { computerGame, type World } from './world';
-import { describeDiaryMeasure, watchWhy } from './why';
+import { describeDiaryMeasure, listen, watchWhy } from './why';
+import { CHECK_NAMES, DecisionWatch, scorecardMarkdown, type DecisionRules } from './decisions';
+import { EYES_DATES, EYES_DAYS, eyesMarkdown, eyesSnapshot, type EyesSnapshot } from './eyes';
+import decisionsJson from '../../data/ai/decisions.json';
+
+/** The decision checks, bundled with the lab (the lab runs outside the repository, so not read from disk). */
+const DECISION_RULES = decisionsJson as unknown as DecisionRules;
 
 const LEAGUE = leagueJson as unknown as LeagueBook;
 
@@ -195,9 +201,21 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
     else if (name === 'worldAlarm39') out[name] = { label: 'World tension (Alarm) on 1 September 1939', unit: '%' };
     else if (/^[A-Z]{3}\.arsenals$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: arsenals (military factories) on the last day`, unit: 'arsenals', note: 'the re-armament snapshot' };
     else if (/^[A-Z]{3}\.workshops$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: workshops (civilian factories) on the last day`, unit: 'workshops', note: 'the build-up snapshot' };
+    else if (name.startsWith('dec.')) out[name] = describeDecision(name);
     else out[name] = describeDiaryMeasure(name) ?? describeTelemetryOutcome(name);
   }
   return out;
+}
+
+/** A decision-scorecard outcome: dec.<C>.<check>[.<enemy>] passed (1) or failed (0); with .value, the figure judged. */
+export function describeDecision(name: string): OutcomeInfo {
+  const parts = name.split('.');
+  const figure = parts[parts.length - 1] === 'value';
+  const [, who, check, against] = figure ? parts.slice(0, -1) : parts;
+  const text = `${who}: ${CHECK_NAMES[check ?? ''] ?? check}${against ? ` (against ${against})` : ''}`;
+  return figure
+    ? { label: `${text}, the figure judged`, unit: 'figure', note: 'thousandths for shares; the bar is in data/ai/decisions.json' }
+    : { label: text, unit: 'yes=1', note: 'the computer\'s decision passed this check (data/ai/decisions.json)' };
 }
 
 const dateText = (hour: number) => {
@@ -310,6 +328,9 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
   let telemetry: Telemetry;
   let watch: ReturnType<typeof watchWhy> | undefined;
   const extraWatches: { war: string; w: ReturnType<typeof watchWhy> }[] = [];
+  let decisions: DecisionWatch | undefined;
+  let stopDecisions: (() => void) | undefined;
+  const eyes: EyesSnapshot[] = [];
   if (plan.test.kind === 'war') {
     const test = plan.test;
     const spec = WARS[test.war as QuickWar];
@@ -362,6 +383,12 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
       session.aiCountries = sortedIds(session.state.countries);
     } else session = computerGame(world, game.seed, test.start ?? '1936');
     if (test.mode === 'free') session.state.options = { computer: 'free' };
+    // The decision scorecard (tools/lib/decisions.ts) watches orders, so it takes onCommand before the black box chains onto it.
+    decisions = new DecisionWatch(world.land, DECISION_RULES);
+    const dw = decisions;
+    session.onCommand = (c, ok, byComputer) => dw.command(c, ok, byComputer);
+    dw.begin(session);
+    stopDecisions = listen(dw);
     telemetry = new Telemetry(session, world.land, { countries: WATCHED });
     const years = test.years + (test.start === '1939' ? 3 : 0);
     // A game stopped on a date (the road to war) ends then, not at a year's end.
@@ -383,6 +410,8 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
       const s = session.state;
       const day = Math.floor(s.hour / HOURS_PER_DAY);
       if (!test.until && day === warDay) { Object.assign(outcomes, buildUp(s, '39')); delete outcomes.worldAlarm39; }
+      const eyesAt = EYES_DAYS.indexOf(day);
+      if (eyesAt >= 0) eyes.push(eyesSnapshot(s, world.land, WATCHED, EYES_DATES[eyesAt]!));
       for (const level of ALARM_LEVELS) if (alarmOn[level] === undefined && s.diplomacy.alarmMilli >= level * 10) alarmOn[level] = day;
       if (!test.until) for (const x of snaps) if (day === x.day) {
         Object.assign(outcomes, lostShares(s, world, x.tag));
@@ -395,7 +424,7 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
         if (!s.countries[c] || (holder !== undefined && holder !== c && atWar(s, c, holder))) fellOn[c] = day;
       }
     };
-    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); for (const x of extraWatches) x.w.day(); timeline(); } }, session, stopAt);
+    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); for (const x of extraWatches) x.w.day(); decisions?.day(session); timeline(); } }, session, stopAt);
     if (!test.until) for (const c of CAPITALS) outcomes[`${c}.capitalFell`] = fellOn[c] === undefined ? null : yearOf(fellOn[c]!);
     for (const level of ALARM_LEVELS) outcomes[`alarmYear${level}`] = alarmOn[level] === undefined ? null : yearOf(alarmOn[level]!);
     // The history score as the league counts it: yardsticks met out of those the game ran long enough to judge.
@@ -415,6 +444,12 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     }
   }
   const { outcomes: extra, story } = telemetry.finish();
+  // The scorecard: each check passed (1) or failed (0), its figure and bar, as outcomes; its table and the computer's eyes go in the story.
+  stopDecisions?.();
+  const card = decisions?.finish(session.state);
+  // The bars (dec.<check>.threshold) are the same in every game: the summary reads them from data/ai/decisions.json instead.
+  if (card) for (const [k, v] of Object.entries(card.values)) if (!k.endsWith('.threshold')) outcomes[k] = v;
+  if (eyes.length) (story as { eyes?: EyesSnapshot[] }).eyes = eyes;
   const fellOn = plan.test.kind === 'war' && outcomes.fellDays != null ? dateText(session.state.hour) : undefined;
   const why = watch?.finish({ fell: fellOn });
   for (const [k, v] of Object.entries(extra)) if (!(k in outcomes)) outcomes[k] = v;
@@ -431,7 +466,7 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
   if (why && extraWatches.length) whys['DEU-FRA'] = why.headline;
   const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10, ...(why ? { why: why.headline } : {}), ...(Object.keys(whys).length ? { whys } : {}), behaviour: behaviourOf(story) };
   const head = `# Game ${game.run}\n\nSettings: ${Object.keys(game.values).length ? Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ') : 'the rules as they are (baseline)'}. Seed ${game.seed}.\n\nOutcomes: ${Object.entries(outcomes).filter(([k]) => !k.includes('.')).slice(0, 12).map(([k, v]) => `${k} ${v ?? '-'}`).join(', ')}.\n\n`;
-  return { record, story, digest: head + (why ? `Why: ${why.headline}. The computer's diary and the chain from armies to objective are in the why report (stories/${runFile(game.run)}.why.md).\n\n` : '') + storyDigest(story as Parameters<typeof storyDigest>[0]), why: whyBody };
+  return { record, story, digest: head + (why ? `Why: ${why.headline}. The computer's diary and the chain from armies to objective are in the why report (stories/${runFile(game.run)}.why.md).\n\n` : '') + storyDigest(story as Parameters<typeof storyDigest>[0]) + (card ? `\n### Decision scorecard\n\nDid the computer decide the right things (checks in data/ai/decisions.json)?\n\n${scorecardMarkdown(card, decisions!.rules)}\n` : '') + (eyes.length ? `\n${eyesMarkdown(eyes)}` : ''), why: whyBody };
 }
 
 /** File-safe name of a run. */

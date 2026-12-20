@@ -322,7 +322,7 @@ const describeFiles = `- \`summary.md\` — read this first: the ranking of the 
 - \`meta.json\` — when it ran, on which game version, how many games, how long each took.
 - \`results.jsonl\` / \`results.csv\` — one line per game: the numbers used and every outcome.
 - \`dashboard.html\` — the charts, for a person to open in a browser.
-- \`stories/<mix>-r<game>.md\` — a short story of each game (events, alarms, each great power's arc); \`stories/*.json.gz\` — the full black box of the first games of each mix (monthly vitals, battles, the computer's orders); \`stories/*.why.md\` — the why report of each war game: the computer's diary read back as the chain from armies to objective with its first broken link, each side's war plan, each army's reasons day by day, the defender's will to fight. summary.md tallies the verdicts under "Why it went the way it did".`;
+- \`stories/<mix>-r<game>.md\` — a short story of each game (events, alarms, each great power's arc); \`stories/*.json.gz\` — the full black box of the first games of each mix (monthly vitals, battles, the computer's orders); \`stories/*.why.md\` — the why report of each war game: the computer's diary read back as the chain from armies to objective with its first broken link, each side's war plan, each army's reasons day by day, the defender's will to fight. summary.md tallies the verdicts under "Why it went the way it did". In whole games each story also has the decision scorecard (did the computer's main effort, army at the border, objectives, wars on time and attacks match what history needs; checks in data/ai/decisions.json; outcomes \`dec.<country>.<check>\`) and "What the computer saw" on five dates (posture, rival, each army's plan and target, formations near each front); summary.md has the pass rate of every check under "Decisions the computer made".`;
 
 function runReadme(r) {
   const t = E.testOf(r.plan);
@@ -383,6 +383,7 @@ Hand this whole zip to Claude. It holds ${s.runIds.length} runs, ${p.done} games
 - "What would you change in the rule files, and what should the next, smaller run test to confirm it?"
 - "Read each summary's 'Why it went the way it did' and 'What the computer did, across all games'. Which habits of the computer's play show up whatever the numbers, and what in its logic would you change?"
 - "In the whole 1936-45 games, when did each capital fall (capitalFell), how much ground had each great power lost on 1 Dec 1941, 1 Jul 1943 and 1 May 1945 (lostPct41/43/45), and what do the why reports for Barbarossa, Japan in China and the Allies' way back to Berlin say broke first?"
+- "Read 'Decisions the computer made' in summary.md: which of the computer's decisions fail most often, and which failed decision explains each missed yardstick? Use the five 'What the computer saw' snapshots in the stories to show where its armies were."
 
 ## In each run folder
 

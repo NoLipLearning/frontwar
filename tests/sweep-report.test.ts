@@ -143,4 +143,20 @@ describe('sweep report', () => {
       expect(r.csv.split('\n')[0]).toContain('run,combo');
     }
   });
+
+  it('shows how often each decision check passed, worst first', () => {
+    const { plan, records } = fakeSweep(4);
+    for (const r of records) {
+      r.outcomes['dec.DEU.mainEffort.FRA'] = r.rep === 0 ? 0 : 1;
+      r.outcomes['dec.DEU.mainEffort.FRA.value'] = 700;
+      r.outcomes['dec.GBR.idle'] = 0;
+    }
+    const labels: Record<string, OutcomeInfo> = { ...outcomes, 'dec.DEU.mainEffort.FRA': { label: 'DEU: Main effort where history put it (against FRA)', unit: 'yes=1' }, 'dec.GBR.idle': { label: 'GBR: Nobody idle at war', unit: 'yes=1' } };
+    const { summary } = sweepReport(plan, labels, records);
+    const part = summary.slice(summary.indexOf('## Decisions the computer made'));
+    expect(part).toMatch(/\| GBR: Nobody idle at war \| 0(\.0)?% \|/);
+    expect(part).toMatch(/\| DEU: Main effort where history put it \(against FRA\) \| 75(\.0)?% \|/);
+    expect(part.indexOf('GBR: Nobody idle')).toBeLessThan(part.indexOf('DEU: Main effort'));
+    expect(part.split('\n## ')[0]).not.toContain('.value');
+  });
 });
