@@ -118,6 +118,26 @@ describe('battles', () => {
     expect(controllerOf(state, land, french)).toBe('DEU');
   });
 
+  it('a British formation broken on French ground falls back over it instead of surrendering', () => {
+    const { german, french } = border('plains');
+    const { session, state, units } = setup([
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'GBR', formation: 'infantry', province: french },
+    ]);
+    state.diplomacy.accessGrants = ['GBR>FRA'];
+    state.diplomacy.access = { 'GBR>FRA': 1 };
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
+    attack(session, units[0]!, french);
+    attack(session, units[1]!, french);
+    session.advance(24 * 10);
+    const briton = units[2]!;
+    expect(state.units[briton.id]).toBeDefined();
+    expect(briton.province).not.toBe(french);
+    expect(ownerOf(briton.province)).toBe('FRA');
+  });
+
   it('a broken defender chased and broken again before it can rally is routed; without the rule it only falls back', () => {
     const chase = (rout: { hours: number } | undefined) => {
       const kept = land.rules.combat.rout;

@@ -1855,11 +1855,14 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
 const REFUGE_DEPTH = 2;
 
 /**
- * Where a broken defender falls back to: the nearest province its side holds that is not being
+ * Where a broken defender falls back to: the nearest province its side (itself and friends whose
+ * ground it may enter) holds that is not being
  * fought over this hour, reached over its side's ground (the lowest ID among the nearest), or 0
  * when there is none within `REFUGE_DEPTH` and it must surrender.
  */
 function refugeFor(state: GameState, land: LandData, owner: CountryId, battle: Battle, contested: ReadonlySet<ProvinceId>): ProvinceId {
+  // A formation fighting on a friend's ground (Britain's in France) falls back over it as over its own.
+  const side = friendsOf(state, owner);
   const from = new Set<ProvinceId>();
   for (const a of battle.attackers.engaged) { const u = state.units[a]; if (u) from.add(u.province); }
   let ring = [battle.province];
@@ -1870,7 +1873,7 @@ function refugeFor(state: GameState, land: LandData, owner: CountryId, battle: B
     for (const p of ring) for (const n of land.neighbours[p]!) {
       if (seen.has(n)) continue;
       seen.add(n);
-      if (from.has(n) || controllerOf(state, land, n) !== owner) continue;
+      if (from.has(n) || !side.has(controllerOf(state, land, n) ?? '')) continue;
       next.push(n);
       if (!contested.has(n) && (best === 0 || n < best)) best = n;
     }
