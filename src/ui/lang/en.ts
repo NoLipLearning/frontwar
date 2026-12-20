@@ -351,6 +351,7 @@ export const en = {
   'people.millions': '{n} million',
   'state.slots': 'Building slots',
   'state.slotsValue': '{used} of {slots} used',
+  'state.slotsWhy': 'Building slots: {own} from the state itself, {research} more from its owner\'s industry research (Concentrated or Dispersed industry, +20% each).',
   'production.arsenals': 'Arsenals',
   'production.arsenalsWhy': 'Every Arsenal in every state your country holds.',
   'production.assigned': 'On production lines',

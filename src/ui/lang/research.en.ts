@@ -331,6 +331,7 @@ export const researchText: Record<string, string> = {
   'effect.industry.arsenalOutput': 'Arsenal output',
   'effect.industry.lineCap': 'Highest production efficiency',
   'effect.industry.lineGain': 'How fast production lines improve',
+  'effect.industry.slots': 'Building slots in every state',
   'effect.industry.resource': '{resource} output',
   'effect.research.speed': 'Research speed',
   'effect.cost': 'Work to build each {what}',

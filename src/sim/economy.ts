@@ -259,11 +259,22 @@ export function queuedCount(state: GameState, stateId: StateId, building: Buildi
   return count;
 }
 
+/**
+ * Building slots in a state: its own, plus its owner's industry research (`industry.slots`,
+ * thousandths of the state's own, at most as many again).
+ */
+export function stateSlots(state: GameState, stateId: StateId): number {
+  const s = state.states[stateId];
+  if (!s) return 0;
+  const bonus = Math.min(MILLI, Math.max(0, techBonus(state, s.owner, 'industry.slots')));
+  return s.slots + Math.floor((s.slots * bonus) / MILLI);
+}
+
 /** Free building slots in a state, counting what is already queued. */
 export function freeSlots(state: GameState, stateId: StateId): number {
   const s = state.states[stateId];
   if (!s) return 0;
-  return s.slots - s.workshops - s.arsenals - (s.shipyards ?? 0) - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal') - queuedCount(state, stateId, 'shipyard');
+  return stateSlots(state, stateId) - s.workshops - s.arsenals - (s.shipyards ?? 0) - queuedCount(state, stateId, 'workshop') - queuedCount(state, stateId, 'arsenal') - queuedCount(state, stateId, 'shipyard');
 }
 
 /** Runs one day of construction for every country. */

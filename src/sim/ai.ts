@@ -1,5 +1,5 @@
 import { aiLuck, arsenalSites, coolingDown, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
-import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingsByTarget, withinKm, type Mission, type WingState } from './air';
+import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
@@ -646,6 +646,17 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
     if (air && rules.buildings.airfield) {
       for (const id of sortedIds(state.airfields)) {
         if (state.states[id]?.owner === country && airfieldLoad(state, id) > airfieldCapacity(state, air, id)) tries.push({ state: id, building: 'airfield' });
+      }
+      // Aircraft wait in store for a wing that no airfield has room for (a wing is only formed where
+      // there is room, so no field ever overfills): the fullest field gets another level, or the
+      // capital's state when the country has none.
+      if (wingCount(state, country) < air.maxWingsPerCountry && Object.keys(air.planes).some((p) => (own.stockpile[p] ?? 0) >= air.wingSize)) {
+        const fields = sortedIds(state.airfields).filter((id) => state.states[id]?.owner === country && !state.occupation[id]);
+        if (!fields.some((id) => airfieldLoad(state, id) + air.wingSize <= airfieldCapacity(state, air, id))) {
+          const fullest = [...fields].sort((a, b) => airfieldLoad(state, b) - airfieldLoad(state, a) || (a < b ? -1 : 1));
+          const capital = round.land?.state[own.capital];
+          for (const id of fullest.length > 0 ? fullest : capital ? [capital] : []) tries.push({ state: id, building: 'airfield' });
+        }
       }
     }
     const byWorks = [...mine].sort((a, b) => state.states[b]!.workshops - state.states[a]!.workshops || (a < b ? -1 : 1));

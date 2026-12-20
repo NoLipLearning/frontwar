@@ -6,7 +6,7 @@ import { atWarAtAll, optionsOf } from '../sim';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
-import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
+import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, stateSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -1101,7 +1101,7 @@ export function App() {
                       ['fort', region.forts ?? 0, t('state.forts')], ['antiAir', region.antiAir ?? 0, t('state.antiAir')]] as [string, string | number, string][]).map(([id, value, label]) => (
                       <span key={id} className="chip" title={label}><ArtIcon id={id} />{value}</span>
                     ))}
-                    <span className="chip" title={t('state.slots')}>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</span>
+                    <span className="chip" title={t('state.slotsWhy', { own: region.slots, research: stateSlots(game.state, region.id) - region.slots })}>{t('state.slotsValue', { used: stateSlots(game.state, region.id) - freeSlots(game.state, region.id), slots: stateSlots(game.state, region.id) })}</span>
                   </div>
                 )}
                 <details className="more">
@@ -1151,7 +1151,7 @@ export function App() {
                       <dt>{t('state.arsenals')}</dt>
                       <dd data-testid="state-arsenals">{region.arsenals}</dd>
                       <dt>{t('state.slots')}</dt>
-                      <dd>{t('state.slotsValue', { used: region.slots - freeSlots(game.state, region.id), slots: region.slots })}</dd>
+                      <dd title={t('state.slotsWhy', { own: region.slots, research: stateSlots(game.state, region.id) - region.slots })}>{t('state.slotsValue', { used: stateSlots(game.state, region.id) - freeSlots(game.state, region.id), slots: stateSlots(game.state, region.id) })}</dd>
                       <dt>{t('state.infrastructure')}</dt>
                       <dd>{t('state.infrastructureValue', { n: region.infrastructure, max: RULES.buildings.infrastructure.maxLevel })}</dd>
                       <dt>{t('state.shipyards')}</dt>
