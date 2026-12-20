@@ -6,7 +6,7 @@ import { atWarAtAll, optionsOf } from '../sim';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
-import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, stateSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
+import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, armyContacts, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, stateSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -656,7 +656,7 @@ export function App() {
   if (game.land && ops && shownArmies.length > 0) {
     const land = game.land;
     const held = holders(game.state, land);
-    const contacts = contactsOf(land, held, player);
+    const contacts = armyContacts(game.state, land, held, player);
     for (const a of shownArmies) {
       const drafting = a.id === armyId && draw !== 'none' && draw !== 'arrow';
       const shown = drafting && draw === 'sector' ? { ...a, sector: draft as string[] } : drafting && draw === 'line' ? { ...a, plan: 'line' as const, line: draft as number[], target: 0 } : a;

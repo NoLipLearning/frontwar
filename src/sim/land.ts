@@ -222,6 +222,19 @@ export interface RedeployRules {
 /** Whether a formation of `owner` may ride the train on ground held by `holder`: its own, or an ally's or subject's it may march through (HoI4 lets strategic redeployment run on allied ground). */
 export const railGround = (state: GameState, owner: CountryId, holder: CountryId | undefined) => holder !== undefined && (holder === owner || state.diplomacy?.access?.[`${owner}>${holder}`] === 1);
 
+/** Whether ground held by `holder` is on a formation of `owner`'s side: its own, or an ally's or subject's it may march through and is not at war with. */
+export const friendlyGround = (state: GameState, owner: CountryId, holder: CountryId | undefined) => railGround(state, owner, holder) && (holder === owner || !atWar(state, owner, holder!));
+
+/** Every country on `country`'s side whose ground its formations may use, itself included. */
+export function friendsOf(state: GameState, country: CountryId): Set<CountryId> {
+  const out = new Set<CountryId>([country]);
+  const access = state.diplomacy?.access;
+  if (!access) return out;
+  const prefix = `${country}>`;
+  for (const key in access) if (key.startsWith(prefix)) { const host = key.slice(prefix.length); if (state.countries[host] && !atWar(state, country, host)) out.add(host); }
+  return out;
+}
+
 /** How fast the train runs into province `p` (km a day; 0: no railway there). */
 export function railKmPerDay(state: GameState, land: LandData, rail: RedeployRules, p: ProvinceId): number {
   if (rail.kmPerInfrastructure === undefined) return rail.kmPerDay;
@@ -472,13 +485,15 @@ const canEnterGround = (state: GameState, land: LandData, country: CountryId, pr
 /**
  * The quickest march from one province to another, as the list of provinces to pass
  * through (ending at the destination), or null when there is no way. With `ownGroundOnly`
- * it keeps to ground the country holds, as formations moving along their own line do. Equal routes are
+ * it keeps to ground the country holds, as formations moving along their own line do; with
+ * 'friendly' to ground on its side (`friendlyGround`), as an army on an ally's front does. Equal routes are
  * settled by province ID, so every machine picks the same one.
  */
-export function findPath(state: GameState, land: LandData, country: CountryId, formation: FormationId, from: ProvinceId, to: ProvinceId, ownGroundOnly = false): ProvinceId[] | null {
+export function findPath(state: GameState, land: LandData, country: CountryId, formation: FormationId, from: ProvinceId, to: ProvinceId, ownGroundOnly: boolean | 'friendly' = false): ProvinceId[] | null {
   const rule = formationRule(state, land, formation);
   if (from === to) return [];
-  const canEnter = ownGroundOnly ? (_s: GameState, _l: LandData, c: CountryId, p: ProvinceId) => controllerOf(state, land, p) === c : canEnterGround;
+  const canEnter = ownGroundOnly === 'friendly' ? (_s: GameState, _l: LandData, c: CountryId, p: ProvinceId) => friendlyGround(state, c, controllerOf(state, land, p))
+    : ownGroundOnly ? (_s: GameState, _l: LandData, c: CountryId, p: ProvinceId) => controllerOf(state, land, p) === c : canEnterGround;
   if (!land.neighbours[from] || !land.neighbours[to] || !canEnter(state, land, country, to)) return null;
   const size = land.neighbours.length;
   const best = new Array<number>(size).fill(-1);
@@ -673,6 +688,12 @@ function openStates(state: GameState, land: LandData, country: CountryId, lines:
   if (lost) for (const [i, n] of lost) if (n >= (land.provincesOfState[land.stateIds[i]!]?.length ?? 0)) open[i] = 0;
   for (const i of at.heldStates.get(country) ?? []) open[i] = 1;
   for (const line of lines) open[land.stateIndex[line.state]!] = 1;
+  // Allies' and subjects' ground carries supplies too, as long as they hold it.
+  for (const friend of friendsOf(state, country)) {
+    if (friend === country) continue;
+    const gone = at.lostProvinces.get(friend);
+    for (const i of at.ownedStates.get(friend) ?? []) if (!gone || (gone.get(i) ?? 0) < (land.provincesOfState[land.stateIds[i]!]?.length ?? 0)) open[i] = 1;
+  }
   return open;
 }
 
@@ -893,6 +914,9 @@ function linkToCapital(state: GameState, land: LandData, country: CountryId, lin
   // Ports the country holds, by which side of the water they are on. Without navy rules there is no sea to cross.
   const ports = land.navy ? state.ports.filter((p) => land.seaOf[p]! > 0 && controllerOf(state, land, p) === country) : [];
   const home = ports.filter((p) => seen[land.stateIndex[land.state[p]!]!] === 1);
+  // Supplies may come ashore in an ally's port on the far side.
+  const friends = friendsOf(state, country);
+  const landing = friends.size > 1 && land.navy ? state.ports.filter((p) => land.seaOf[p]! > 0 && friends.has(controllerOf(state, land, p) ?? '')) : ports;
   let needed = 0;
   let mark = 1;
   for (const line of cut) {
@@ -903,7 +927,7 @@ function linkToCapital(state: GameState, land: LandData, country: CountryId, lin
     if (!seen[at]) spread(land, open, seen, at, ++mark);
     const side = seen[at]!;
     // The far end: a port on this ground, else the first stretch of open coast the country holds there.
-    let far = ports.find((p) => seen[land.stateIndex[land.state[p]!]!] === side) ?? 0, beach = 0;
+    let far = landing.find((p) => seen[land.stateIndex[land.state[p]!]!] === side) ?? 0, beach = 0;
     if (far === 0) {
       for (const p of land.provincesOfState[line.state]!) if (land.seaOf[p]! > 0 && controllerOf(state, land, p) === country) { beach = p; break; }
       if (beach === 0) continue;
@@ -1061,7 +1085,8 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
   };
   for (const id of index.unitIdsOf(country)) {
     const unit = state.units[id]!;
-    if (unit.owner !== country || isJoined(unit.province) || !linked.has(land.state[unit.province]!)) continue;
+    // On an ally's ground a formation is fed through the ally's states (openStates), never pocketed alone.
+    if (unit.owner !== country || isJoined(unit.province) || !linked.has(land.state[unit.province]!) || (held[unit.province] !== country && friendlyGround(state, country, held[unit.province]))) continue;
     const mark = cutOff(unit.province);
     if (mark === 2) continue;
     const stateId = land.state[unit.province]!;

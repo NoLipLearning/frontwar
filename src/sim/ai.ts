@@ -10,7 +10,7 @@ import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } 
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
-import { armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
+import { alliedContacts, armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
 import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
@@ -1916,6 +1916,8 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   for (const p of round.provincesOf.get(country) ?? []) {
     for (const n of land.neighbours[p]!) if ((enemySet.has(held[n]!) || coming.has(held[n]!)) && !raided.has(n)) contacts.push({ own: p, foe: n, enemy: held[n]! });
   }
+  // An enemy it cannot face from home ground is fought beside an ally that can (the British in France).
+  contacts.push(...alliedContacts(state, land, held, country, contacts));
   if (contacts.length === 0) { assignLoose([]); return commands; }
   // The border with each enemy: our states along it, west to east (or north to south when it runs that way).
   const byEnemy = new Map<CountryId, Contact[]>();

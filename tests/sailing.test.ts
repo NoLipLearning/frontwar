@@ -6,6 +6,10 @@ import {
   createInitialState,
   newFleet,
   sailDays,
+  holders,
+  armyContacts,
+  supplyLineOf,
+  supplyTable,
   type AirRules,
   type EconomyRules,
   type LandRules,
@@ -105,5 +109,43 @@ describe('sailing between ports of your own', () => {
     }
     expect(sailed).toBe(true);
     expect(groundOf(eastPrussiaPort).has(unit.province)).toBe(true);
+  });
+
+  it('an army facing an enemy only an ally borders sails to the ally\'s port, takes its place on the ally\'s front and is supplied there', () => {
+    const london = scenario.countries.find((c: { id: string }) => c.id === 'GBR').capital as number;
+    const britain = groundOf(london);
+    const inland = [...britain].sort((a, b) => a - b).find((p) => !ports.includes(p))!;
+    const state = createInitialState({
+      seed: 3,
+      countries: scenario.countries,
+      states: scenario.states,
+      units: [{ owner: 'GBR', formation: 'infantry', province: inland }],
+      navalBases: scenario.navalBases,
+      ports: scenario.ports,
+    });
+    const session = new GameSession(state, rules, land);
+    const unit = Object.values(state.units)[0] as UnitState;
+    // France lets Britain through, as allies do.
+    state.diplomacy.accessGrants = ['GBR>FRA'];
+    state.diplomacy.access = { 'GBR>FRA': 1 };
+    session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' });
+    const contacts = armyContacts(state, land, holders(state, land), 'GBR').filter((c) => c.enemy === 'DEU');
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.every((c) => ownerOf(c.own) === 'FRA')).toBe(true);
+    expect(session.issue({ type: 'army.create', country: 'GBR', units: [unit.id] })).toEqual({ ok: true });
+    const army = Object.values(state.armies)[0]!;
+    expect(session.issue({ type: 'army.front', country: 'GBR', army: army.id, enemy: 'DEU', sector: [] })).toEqual({ ok: true });
+    const front = new Set(contacts.map((c) => c.own));
+    let sailed = false;
+    for (let day = 0; day < 60 && !front.has(unit.province); day++) {
+      session.advance(24);
+      if (state.landings?.some((l) => l.unit === unit.id && l.by === 'ship')) sailed = true;
+    }
+    expect(sailed).toBe(true);
+    expect(front.has(unit.province)).toBe(true);
+    // Fed by sea from home through a French port, not cut off.
+    const line = supplyLineOf(supplyTable(state, land), land, unit)!;
+    expect(line.link).toBe('sea');
+    expect(ownerOf(line.farPort)).toBe('FRA');
   });
 });
