@@ -154,6 +154,12 @@ export interface OperationRules {
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
   spearheadWeight: number;
+  /**
+   * When a commander weighs the odds, a formation counts by its readiness to fight: power times
+   * its organisation, but never less than this share (a beaten formation still holds ground).
+   * Absent = by strength alone, however worn.
+   */
+  estimateOrgFloorMilli?: number;
   /** How many provinces from the target the offensive looks. Further than this counts as far. */
   targetSearchDepth: number;
   /** Battle hours (attack and defence together) at which a general reaches skill 2, 3, 4 and 5. Absent: generals never improve. */
@@ -883,7 +889,8 @@ export function estimatePower(state: GameState, land: LandData, units: readonly 
     const base = attacking ? f?.attack ?? 0 : f?.defence ?? 0;
     const terrain = attacking ? ground.attackMilli + (own?.attackMilli ?? 0) : ground.defenceMilli + (own?.defenceMilli ?? 0);
     const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrain + crowding) + armyBonusMilli(rules, armies.get(u.id), attacking) + experienceBonusMilli(land.rules.combat, u);
-    return { width: f?.width ?? 0, power: Math.floor((Math.floor((base * u.strengthMilli) / MILLI) * modifier) / MILLI), id: u.id };
+    const ready = rules.estimateOrgFloorMilli === undefined ? MILLI : Math.max(rules.estimateOrgFloorMilli, Math.min(MILLI, u.organisationMilli));
+    return { width: f?.width ?? 0, power: Math.floor((Math.floor((Math.floor((base * u.strengthMilli) / MILLI) * modifier) / MILLI) * ready) / MILLI), id: u.id };
   }).sort((a, b) => b.power - a.power || (a.id < b.id ? -1 : 1));
   let used = 0, total = 0;
   for (const e of each) {

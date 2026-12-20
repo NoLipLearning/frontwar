@@ -154,6 +154,37 @@ describe('battles', () => {
     expect(chase(undefined)).toBe(true);
   });
 
+  it('a defender broken by armour loses more falling back than one broken by infantry, and nothing without the rule', () => {
+    const fallBack = (formation: string, retreat: boolean) => {
+      const kept = land.rules.combat.retreat;
+      if (!retreat) land.rules.combat.retreat = undefined;
+      try {
+        const { german, french } = border('plains');
+        const { session, units } = setup([
+          { owner: 'DEU', formation, province: german },
+          { owner: 'DEU', formation, province: german },
+          { owner: 'DEU', formation, province: german },
+          { owner: 'FRA', formation: 'infantry', province: french },
+        ]);
+        session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+        for (const u of units.slice(0, 3)) attack(session, u, french);
+        const defender = units[3]!;
+        let guard = 0, before = defender.strengthMilli;
+        while (defender.province === french && guard++ < 24 * 10) { before = defender.strengthMilli; session.advance(1); }
+        expect(defender.province).not.toBe(french);
+        return before - defender.strengthMilli;
+      } finally {
+        land.rules.combat.retreat = kept;
+      }
+    };
+    const rule = land.rules.combat.retreat!;
+    expect(rule).toBeDefined();
+    const byArmour = fallBack('armour', true), byInfantry = fallBack('infantry', true);
+    expect(byArmour).toBeGreaterThan(byInfantry);
+    expect(byInfantry).toBeGreaterThan(0);
+    expect(fallBack('armour', false)).toBeLessThan(byInfantry);
+  });
+
   it('a single attacker breaks first against an equal defender, and recovers after a quiet day', () => {
     const { german, french } = border('plains');
     const { session, state, units } = setup([

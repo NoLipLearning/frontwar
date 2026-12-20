@@ -761,6 +761,8 @@
     "armourCutMilli": 300,
     "luckNote": "Hourly luck: each hour each side's loss in each battle is multiplied by a seeded roll between 1 - luckMilli and 1 + luckMilli, so games from different seeds part ways and a close battle can go either way.",
     "luckMilli": 300,
+    "retreatNote": "A beaten formation that falls back loses 5% of its strength on the way, or 20% when a quarter or more of the attackers are fast (motorised or armoured, 60 km a day or more) and run it down; one left under 30% surrenders. Our estimate, so that a broken front costs the defender something and fast armies destroy what they break.",
+    "retreat": { "lossMilli": 50, "caughtLossMilli": 200, "fastKmPerDay": 60, "fastShareMinMilli": 250, "surrenderBelowMilli": 300 },
     "fortune": {
       "hours": 48,
       "milli": 400
@@ -889,6 +891,8 @@
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
     "targetSearchDepth": 200,
+    "estimateOrgFloorMilliNote": "When a commander weighs the odds before attacking, each formation on both sides counts by its organisation (its readiness to fight), never below 30%: a broken formation that has just fallen back is not a full defender. Before this the computer counted formations by strength alone, so every beaten formation that fell back into the next province made that province look as strong as ever.",
+    "estimateOrgFloorMilli": 300,
     "generalsNote": "Generals learn in battle. Each formation of the army that fights for an hour counts one hour, on the attack or in defence. skillHours: the hours (both kinds together) at which skill reaches 2, 3, 4 and 5. A trait is earned after its hours of its kind of fighting and adds its thousandths to the army's attack or defence.",
     "skillHours": [
       3000,

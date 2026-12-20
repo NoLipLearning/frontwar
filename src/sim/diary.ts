@@ -65,6 +65,7 @@ export const DIARY_CODES: Record<string, string> = {
   // A defender broken in battle (land.ts, hourly): it falls back to its own ground nearby, or with none within reach it surrenders.
   'battle.fellBack': 'Broken at province {province}, fell back to {to}',
   'battle.routed': 'Broken again at province {province} before it could rally: routed and surrendered',
+  'battle.overrun': 'Run down falling back from province {province} and too weak to go on: surrendered',
   'battle.cutOff': 'Broken at province {province} with no way out: surrendered',
   // Rebuilding formations (dailyArmies in land.ts): what held it back, by country, daily.
   'refill.limit': '{units} formations could not rebuild: {byKind}',
