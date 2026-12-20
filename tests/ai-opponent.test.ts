@@ -388,3 +388,23 @@ describe('the computer musters where it can fight', () => {
     expect(musterPoint(state, land, 'DEU')).toBe(berlin);
   });
 });
+
+describe('the computer fights beside allies', () => {
+  /** Germany and Manchukuo (Japan's puppet, which borders China) at war with China, Manchukuo letting German armies through; Germany's plans played for three rounds. */
+  const fronts = (strat: Strategy) => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'diplomacy.declareWar', country: 'XMC', target: 'CHN' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'CHN' });
+    state.diplomacy.accessGrants = ['DEU>XMC'];
+    state.diplomacy.access = { 'DEU>XMC': 1 };
+    for (let round = 0; round < 3; round++) for (const c of planOperations(state, land, 'DEU', undefined, strat)) session.issue(c);
+    return Object.values(state.armies).filter((a) => a.owner === 'DEU').map((a) => a.enemy);
+  };
+
+  it('only against its own rivals: Germany sends no army to Japan\'s war in China', () => {
+    expect(fronts(strategyOf(STRATEGIES, 'DEU'))).not.toContain('CHN');
+    // A country with no rivals of its own (a dominion) follows its allies anywhere.
+    expect(fronts(strategy)).toContain('CHN');
+  });
+});

@@ -1916,8 +1916,12 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   for (const p of round.provincesOf.get(country) ?? []) {
     for (const n of land.neighbours[p]!) if ((enemySet.has(held[n]!) || coming.has(held[n]!)) && !raided.has(n)) contacts.push({ own: p, foe: n, enemy: held[n]! });
   }
-  // An enemy it cannot face from home ground is fought beside an ally that can (the British in France).
-  contacts.push(...alliedContacts(state, land, held, country, contacts));
+  // An enemy it cannot face from home ground is fought beside an ally that can (the British in France),
+  // A great power with rivals in its strategy file goes only against those: Germany sends no army to Japan's war in China.
+  // A country without (a dominion) follows its allies anywhere.
+  const rivals = strategy?.attitudes ?? {};
+  const picky = Object.keys(rivals).length > 0;
+  contacts.push(...alliedContacts(state, land, held, country, contacts).filter((c) => !picky || (rivals[c.enemy] ?? 0) < 0));
   if (contacts.length === 0) { assignLoose([]); return commands; }
   // The border with each enemy: our states along it, west to east (or north to south when it runs that way).
   const byEnemy = new Map<CountryId, Contact[]>();
