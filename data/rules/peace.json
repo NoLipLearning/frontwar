@@ -14,7 +14,9 @@
     "capitalLostMilli": 150,
     "byWarSupportNote": "With politics in play the line moves with war support, as a people's will to fight decides how much it endures: 65% of its worth lost at 20% war support or less, 90% at 80% or more, straight between. A war in its first minWarDays days brings no surrender (a capital taken in the first hours is not yet defeat).",
     "byWarSupport": { "supportLowMilli": 200, "lineLowMilli": 650, "supportHighMilli": 800, "lineHighMilli": 900 },
-    "minWarDays": 7
+    "minWarDays": 7,
+    "wearinessNote": "War weariness, on the surrender line only: the war support the line is read from falls by perShareLostMilli thousandths for each whole share of the country's worth in enemy hands and by capitalMilli while its capital is held. With half its worth and its capital lost a country at full war support stands at 30% for this, so its line is about 69% instead of 90%: France 1940 gave up with Paris and about half the country taken. Civil-war sides keep their own rule. FrontWar's own values.",
+    "weariness": { "perShareLostMilli": 1000, "capitalMilli": 200 }
   },
   "conference": {
     "note": "Each winner gets points: joinShareMilli of the loser's whole worth for taking part, plus heldValueMilli times the worth it holds. Demands cost worth: a state the winner holds in full costs heldDiscountMilli of its worth. Winners pick one demand at a time, most points first. Anything left goes back to the loser. Winners who have not chosen when the deadline passes have their advisers choose for them.",
