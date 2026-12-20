@@ -245,6 +245,20 @@ export const offensiveOf = (strategy: Strategy | undefined): OffensiveStyle => s
  * the country's own, made bolder by the pressure from anchors that are behind schedule. No pressure:
  * the style unchanged.
  */
+/**
+ * The strategy with the waiting years (`holdUntil`) of the country's overlord and faction leader added under its own:
+ * India, Algeria or Canada strike into Germany no sooner than Britain or France does.
+ */
+export function withLeadersHold(state: GameState, book: StrategyBook, country: CountryId, strategy: Strategy): Strategy {
+  const leaders = [state.countries[country]?.overlord ?? '', factionOf(state, country)?.leader ?? ''].filter((c) => c !== '' && c !== country);
+  let hold: Record<CountryId, string> | undefined;
+  for (const leader of leaders) {
+    const theirs = strategyOf(book, leader).holdUntil;
+    if (theirs) hold = { ...theirs, ...hold };
+  }
+  return hold ? { ...strategy, holdUntil: { ...hold, ...strategy.holdUntil } } : strategy;
+}
+
 /** Whether the strategy's `holdUntil` still keeps the country from striking into `enemy`'s ground today. */
 export function heldBack(state: GameState, strategy: Strategy | undefined, enemy: CountryId): boolean {
   const until = strategy?.holdUntil?.[enemy];
