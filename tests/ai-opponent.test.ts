@@ -410,17 +410,24 @@ describe('the computer fights beside allies', () => {
 });
 
 describe('the computer takes back its own ground', () => {
-  it('before it strikes on into the enemy\'s', () => {
+  it('where the enemy landed, before it strikes on into the enemy\'s ground', () => {
     const { state, army } = offensiveReady();
     army.planningMilli = planningMaxMilli(ops, army);
-    // Poland holds a German province: the army's arrow turns from Warsaw to it.
+    // Poland lands on a German province inside Germany: the army's arrow turns from Warsaw to it.
+    const deu = (p: number) => state.states[land.state[p]!]?.owner === 'DEU';
     const german = Object.keys(land.provincesOfState).filter((s) => state.states[s]?.owner === 'DEU').sort().flatMap((s) => land.provincesOfState[s]!);
-    const lost = german.find((p) => p !== berlin)!;
+    const inside = german.filter((p) => p !== berlin && land.neighbours[p]!.every(deu));
+    const lost = inside[0]!;
+    // Ground Poland took over the border is not a landing: the front moves on over it.
+    const border = german.find((p) => land.neighbours[p]!.some((n) => state.states[land.state[n]!]?.owner === 'POL'))!;
+    state.control[border] = 'POL';
+    expect(planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id)).toBeUndefined();
     state.control[lost] = 'POL';
     const arrow = planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id);
     expect(arrow).toMatchObject({ target: lost });
     // Taken back, it goes on to Warsaw.
     delete state.control[lost];
+    delete state.control[border];
     army.target = lost;
     expect(planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id)).toMatchObject({ target: warsaw });
   });

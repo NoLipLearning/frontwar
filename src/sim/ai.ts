@@ -2382,8 +2382,9 @@ function planFallback(land: LandData, army: ArmyState, contacts: readonly Contac
 }
 
 /**
- * The province of the army's own country's states, held by one of `foes`, nearest the army's formations (0 when none):
- * the computer takes its own ground back before it strikes into the enemy's.
+ * The province of the army's own country's states that one of `foes` landed on (held, and cut off by land from any ground
+ * that is not the army's country's), nearest the army's formations (0 when none): the computer clears a landing on its
+ * coast before it strikes on into the enemy's ground.
  */
 function ownGroundLost(state: GameState, land: LandData, army: ArmyState, foes: ReadonlySet<CountryId>, held: readonly CountryId[], waiting: (p: ProvinceId) => boolean): ProvinceId {
   if (army.units.length === 0) return 0;
@@ -2392,10 +2393,30 @@ function ownGroundLost(state: GameState, land: LandData, army: ArmyState, foes: 
   for (const id of army.units) { const i = at(state.units[id]!.province); lon += land.stateLon[i] ?? 0; lat += land.stateLat[i] ?? 0; }
   lon = Math.floor(lon / army.units.length);
   lat = Math.floor(lat / army.units.length);
+  // Only ground cut off from the enemy's side by land (a landing): ground taken over the border goes back as the front moves on.
+  const ours = (q: ProvinceId) => state.states[land.state[q] ?? '']?.owner === army.owner;
+  const landed = new Map<ProvinceId, boolean>();
+  const cutOff = (start: ProvinceId) => {
+    const known = landed.get(start);
+    if (known !== undefined) return known;
+    const patch = [start], seen = new Set([start]);
+    let alone = true;
+    for (let i = 0; i < patch.length && alone; i++) {
+      for (const n of land.neighbours[patch[i]!]!) {
+        if (seen.has(n)) continue;
+        if (!ours(n)) { if (foes.has(held[n]!) || held[n] !== army.owner) { alone = false; break; } continue; }
+        if (!foes.has(held[n]!)) continue;
+        seen.add(n);
+        patch.push(n);
+      }
+    }
+    for (const q of seen) landed.set(q, alone);
+    return alone;
+  };
   let best = 0, bestKm = Number.MAX_SAFE_INTEGER;
   for (const p in state.control) {
     const province = Number(p);
-    if (!foes.has(held[province]!) || state.states[land.state[province] ?? '']?.owner !== army.owner || waiting(province)) continue;
+    if (!foes.has(held[province]!) || !ours(province) || waiting(province) || !cutOff(province)) continue;
     const i = at(province), dx = (land.stateLon[i] ?? 0) - lon, dy = (land.stateLat[i] ?? 0) - lat;
     const far = dx * dx + dy * dy;
     if (far < bestKm || (far === bestKm && province < best)) { best = province; bestKm = far; }
@@ -2416,8 +2437,8 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   const style = steeredOffensive(strategy, enemy);
   const foes = new Set(enemies);
   const waiting = (p: ProvinceId) => coolingDown(state, country, land.state[p] ?? '');
-  // Its own ground that this theatre's enemies hold (a landing, or a push over the border) is taken back first, nearest the army first:
-  // without this, Germany's armies aimed at Paris while British, Indian and French formations sat in Lower Saxony and Baden for years.
+  // Its own ground that this theatre's enemies landed on is taken back first, nearest the army first: without this, Germany's
+  // armies aimed at Paris while British and Indian formations landed in Lower Saxony and Mecklenburg stayed for years.
   const homeLost = ownGroundLost(state, land, army, foes, held, waiting);
   const ownTarget = army.target > 0 && state.states[land.state[army.target] ?? '']?.owner === country;
   if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target)) || (homeLost > 0 && !ownTarget)) {
