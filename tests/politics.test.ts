@@ -303,4 +303,24 @@ describe('sending arms', () => {
     expect(arms()).toEqual([{ type: 'diplomacy.lendLease', country: 'GBR', target: 'FRA', equipment: 'rifle', amount: Math.floor((1000 * lend.shareMilli) / 1000) }]);
     expect(planPoliticsOrders(state, politics, 'ITA').filter((o) => o.type === 'diplomacy.lendLease')).toEqual([]);
   });
+
+  it('is done by the computer at war for any partner fighting the same enemy, whatever its government', () => {
+    const state = small();
+    const war = politics.lendLease!.ai!.atWar!;
+    state.countries.GBR!.stockpile = { rifle: war.keep + 1000 };
+    state.wars = ['DEU|GBR', 'DEU|SUN'];
+    const arms = () => planPoliticsOrders(state, politics, 'GBR').filter((o) => o.type === 'diplomacy.lendLease');
+    // Britain is a democracy and the Soviet Union is not, but both fight Germany.
+    expect(arms()).toEqual([{ type: 'diplomacy.lendLease', country: 'GBR', target: 'SUN', equipment: 'rifle', amount: Math.floor((1000 * war.shareMilli) / 1000) }]);
+    // Germany's other partners are not Britain's.
+    expect(planPoliticsOrders(state, politics, 'SUN').filter((o) => o.type === 'diplomacy.lendLease' && o.target === 'DEU')).toEqual([]);
+    // With a second partner the two take turns month by month.
+    state.wars = ['DEU|FRA', 'DEU|GBR', 'DEU|SUN'];
+    const targets = new Set<string>();
+    for (let month = 0; month < 2; month++) {
+      state.hour = month * 30 * 24;
+      for (const o of arms()) if (o.type === 'diplomacy.lendLease') targets.add(o.target);
+    }
+    expect([...targets].sort()).toEqual(['FRA', 'SUN']);
+  });
 });
