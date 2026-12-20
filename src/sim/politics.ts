@@ -72,6 +72,8 @@ export interface Ambition {
   onlyIfAtWarWith?: CountryId;
   /** May be prepared and acted on while the country is already at war (otherwise one war at a time). */
   whileAtWar?: boolean;
+  /** Not while it is still at war with any of these and that one still holds its own capital: beat one great enemy before starting on the next. */
+  notWhileFighting?: CountryId[];
 }
 
 export interface DiplomacyAiRules {

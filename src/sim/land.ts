@@ -123,6 +123,14 @@ export interface CombatRules {
    * before it could rally, is routed and surrenders like one cut off. Absent = it always falls back.
    */
   rout?: { hours: number };
+  /**
+   * A beaten formation that falls back loses men and kit on the way: `lossMilli` of its strength,
+   * or `caughtLossMilli` when at least `fastShareMinMilli` of the attackers engaged move at
+   * `fastKmPerDay` or more and run it down. One left below `surrenderBelowMilli` of its strength
+   * gives up instead. The attackers take the usual share of what it leaves behind. Absent =
+   * falling back costs nothing.
+   */
+  retreat?: { lossMilli: number; caughtLossMilli: number; fastKmPerDay: number; fastShareMinMilli: number; surrenderBelowMilli: number };
   /** Strength lost for each point of organisation lost, in thousandths. */
   strengthLossShareMilli: number;
   /** Organisation regained each day out of battle. */
@@ -1760,13 +1768,39 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
       }
     }
     // Broken defenders fall back to the nearest ground their side holds, or surrender if there is none.
+    const retreat = land.rules.combat.retreat;
+    let retreatLossMilli = 0;
+    if (retreat) {
+      let fast = 0, all = 0;
+      for (const a of battle.attackers.engaged) {
+        const u = state.units[a];
+        if (!u) continue;
+        all++;
+        if ((formationRule(state, land, u.formation)?.speedKmPerDay ?? 0) >= retreat.fastKmPerDay) fast++;
+      }
+      retreatLossMilli = all > 0 && fast * MILLI >= retreat.fastShareMinMilli * all ? retreat.caughtLossMilli : retreat.lossMilli;
+    }
     for (const id of [...battle.defenders.engaged, ...battle.defenders.reserve]) {
       const unit = state.units[id];
       if (!unit || unit.organisationMilli > 0 || unit.province !== battle.province) continue;
       const rout = land.rules.combat.rout;
       const routed = !!rout && unit.brokenHour !== undefined && state.hour - unit.brokenHour <= rout.hours;
-      const refuge = routed ? 0 : refugeFor(state, land, unit.owner, battle, contested);
-      if (noting()) note(state.hour, unit.owner, unit.id, routed ? 'battle.routed' : refuge === 0 ? 'battle.cutOff' : 'battle.fellBack', { province: battle.province, to: refuge });
+      let refuge = routed ? 0 : refugeFor(state, land, unit.owner, battle, contested);
+      let overrun = false;
+      if (refuge !== 0 && retreat && retreatLossMilli > 0) {
+        // Falling back under fire costs men and kit; the attackers pick up their share of it.
+        const lost = Math.min(unit.strengthMilli - 1, Math.floor((unit.strengthMilli * retreatLossMilli) / MILLI));
+        if (lost > 0) {
+          const dropped: Captures = {};
+          noteCapture(state, land, dropped, leader(battle.attackers), unit, lost, captureShareMilli(state, land, battle.attackers));
+          for (const c in dropped) for (const kind in dropped[c]) dropped[c]![kind] = Math.floor(dropped[c]![kind]! / MILLI) * MILLI;
+          payCaptures(state, dropped);
+          unit.strengthMilli -= lost;
+          tally('battle.retreatLoss', unit.owner, lost);
+        }
+        if (unit.strengthMilli < retreat.surrenderBelowMilli) { refuge = 0; overrun = true; }
+      }
+      if (noting()) note(state.hour, unit.owner, unit.id, routed ? 'battle.routed' : overrun ? 'battle.overrun' : refuge === 0 ? 'battle.cutOff' : 'battle.fellBack', { province: battle.province, to: refuge });
       if (refuge === 0) {
         // A formation that surrenders leaves its equipment behind.
         const left: Captures = {};

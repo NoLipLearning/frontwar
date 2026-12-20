@@ -64,7 +64,7 @@ export class DiaryKeeper {
   /** army -> times its front was redrawn, by reason. */
   redraws = new Map<string, Map<string, number>>();
   /** country -> its formations broken in battle: fell back, or cut off and surrendered. */
-  broken = new Map<string, { fellBack: number; cutOff: number; routed: number; again1: number; again3: number; again7: number; units: Set<string> }>();
+  broken = new Map<string, { fellBack: number; cutOff: number; routed: number; overrun: number; again1: number; again3: number; again7: number; units: Set<string> }>();
   private lastBreak = new Map<string, number>();
   constructor(private watched: ReadonlySet<string>) {}
 
@@ -81,10 +81,11 @@ export class DiaryKeeper {
       byDay.set(day, e);
       return;
     }
-    if (code === 'battle.fellBack' || code === 'battle.cutOff' || code === 'battle.routed') {
-      const b = this.broken.get(country) ?? { fellBack: 0, cutOff: 0, routed: 0, again1: 0, again3: 0, again7: 0, units: new Set<string>() };
+    if (code === 'battle.fellBack' || code === 'battle.cutOff' || code === 'battle.routed' || code === 'battle.overrun') {
+      const b = this.broken.get(country) ?? { fellBack: 0, cutOff: 0, routed: 0, overrun: 0, again1: 0, again3: 0, again7: 0, units: new Set<string>() };
       if (code === 'battle.fellBack') b.fellBack++;
       else if (code === 'battle.routed') b.routed++;
+      else if (code === 'battle.overrun') b.overrun++;
       else b.cutOff++;
       // Broken again soon after the last time: a formation chased and broken while still reeling.
       const last = this.lastBreak.get(subject);
@@ -394,13 +395,13 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
     detail: units === 0 ? 'never ordered' : `of ${units} formation-rounds: started an attack ${pct(attacked, units)}, still in an attack ${pct(fighting, units)}, held back by odds ${pct(refused, units)}, crowded out ${pct(crowded, units)}, marching on own ground ${pct(moving, units)}, not rested ${pct(notReady, units)}, behind the spearhead ${pct(behind, units)}, no enemy toward the target ${pct(noWay, units)}`,
   });
   // Beaten defenders destroyed: an army pushed back but never cut off is never beaten.
-  const broke = keeper.broken.get(D) ?? { fellBack: 0, cutOff: 0, routed: 0, again1: 0, again3: 0, again7: 0, units: new Set<string>() };
-  const breaks = broke.fellBack + broke.cutOff + broke.routed;
+  const broke = keeper.broken.get(D) ?? { fellBack: 0, cutOff: 0, routed: 0, overrun: 0, again1: 0, again3: 0, again7: 0, units: new Set<string>() };
+  const breaks = broke.fellBack + broke.cutOff + broke.routed + broke.overrun;
   const defStart = warDays[0]?.def ?? 0, defEnd = warDays[warDays.length - 1]?.def ?? 0;
   chain.push({
     link: 'Beaten defenders are destroyed',
-    ok: breaks > 0 && (broke.cutOff + broke.routed) * 5 >= breaks,
-    detail: `${D}'s formations broke ${breaks} times: fell back ${broke.fellBack}, cut off and surrendered ${broke.cutOff}, routed (broken again before it could rally) ${broke.routed}, destroyed in all ${pct(broke.cutOff + broke.routed, Math.max(1, breaks))}; ${broke.units.size} different formations broke; broken again within a day of the last time ${broke.again1}, within 3 days ${broke.again3}, within a week ${broke.again7}; ${D} had ${defStart} formations when the war began and ${defEnd} at the end; most ever cut off in pockets at once: ${Math.max(0, ...warDays.map((d) => d.pocketed))}`,
+    ok: breaks > 0 && (broke.cutOff + broke.routed + broke.overrun) * 5 >= breaks,
+    detail: `${D}'s formations broke ${breaks} times: fell back ${broke.fellBack}, cut off and surrendered ${broke.cutOff}, routed (broken again before it could rally) ${broke.routed}, run down falling back ${broke.overrun}, destroyed in all ${pct(broke.cutOff + broke.routed + broke.overrun, Math.max(1, breaks))}; ${broke.units.size} different formations broke; broken again within a day of the last time ${broke.again1}, within 3 days ${broke.again3}, within a week ${broke.again7}; ${D} had ${defStart} formations when the war began and ${defEnd} at the end; most ever cut off in pockets at once: ${Math.max(0, ...warDays.map((d) => d.pocketed))}`,
   });
   // Fronts that stay put: every redraw sends formations walking to new places.
   let redraws = 0;
