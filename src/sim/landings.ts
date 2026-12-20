@@ -54,7 +54,7 @@ export interface LandingRules {
    * either end when it sails in, it loses `sunkStrengthMilli` of its strength and stays where it was.
    * Absent: formations cannot sail.
    */
-  ship?: { prepDays: number; kmPerDay: number; convoys: number; arriveOrgMilli: number; sunkStrengthMilli: number };
+  ship?: { prepDays: number; kmPerDay: number; convoys: number; arriveOrgMilli: number; sunkStrengthMilli: number; homeKeepMilli?: number; threatShips?: number };
   /** How the computer lands from the sea. Without it, it never does. */
   ai?: {
     /** Landings it prepares at once. */

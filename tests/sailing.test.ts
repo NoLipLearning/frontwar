@@ -148,4 +148,33 @@ describe('sailing between ports of your own', () => {
     expect(line.link).toBe('sea');
     expect(ownerOf(line.farPort)).toBe('FRA');
   });
+
+  it('keeps a home guard while the enemy has a fleet that could land an army', () => {
+    const london = scenario.countries.find((c: { id: string }) => c.id === 'GBR').capital as number;
+    const britain = [...groundOf(london)].sort((a, b) => a - b);
+    const inland = britain.filter((p) => !ports.includes(p)).slice(0, 10);
+    const state = createInitialState({
+      seed: 3,
+      countries: scenario.countries,
+      states: scenario.states,
+      units: inland.map((province) => ({ owner: 'GBR', formation: 'infantry', province })),
+      navalBases: scenario.navalBases,
+      ports: scenario.ports,
+    });
+    state.fleets['F-foe'] = newFleet('F-foe', 'DEU', scenario.navalBases.find((b: { country?: string; owner?: string; province: number }) => ownerOf(b.province) === 'DEU').province, { destroyer: ship.threatShips! });
+    const session = new GameSession(state, rules, land);
+    state.diplomacy.accessGrants = ['GBR>FRA'];
+    state.diplomacy.access = { 'GBR>FRA': 1 };
+    session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' });
+    const ids = Object.keys(state.units).sort();
+    expect(session.issue({ type: 'army.create', country: 'GBR', units: ids })).toEqual({ ok: true });
+    const army = Object.values(state.armies)[0]!;
+    expect(session.issue({ type: 'army.front', country: 'GBR', army: army.id, enemy: 'DEU', sector: [] })).toEqual({ ok: true });
+    session.advance(24 * 40);
+    const home = ids.filter((id) => state.units[id] && ownerOf(state.units[id]!.province) === 'GBR').length;
+    const abroad = ids.length - home;
+    // Some went to France, but four of the ten stayed home.
+    expect(abroad).toBeGreaterThan(0);
+    expect(home).toBeGreaterThanOrEqual(Math.ceil((ids.length * ship.homeKeepMilli!) / 1000));
+  });
 });

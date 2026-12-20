@@ -811,6 +811,19 @@ function wholeLine(state: GameState, land: LandData, army: ArmyState, held: Coun
  * the nearest port of its own, boards there and sails to the port of its own nearest the line that
  * the sea reaches, as far as free convoys allow. Formations already on board or marching are left be.
  */
+/** Whether an enemy of the country has at least `ships` warships: a fleet that could carry an army to its shores. */
+function seaThreat(state: GameState, country: CountryId, ships: number): boolean {
+  const count = new Map<CountryId, number>();
+  for (const id in state.fleets) {
+    const f = state.fleets[id]!;
+    let n = 0;
+    for (const k in f.ships) n += f.ships[k]!;
+    count.set(f.owner, (count.get(f.owner) ?? 0) + n);
+  }
+  for (const [owner, n] of count) if (n >= ships && atWar(state, owner, country)) return true;
+  return false;
+}
+
 function sailToLine(state: GameState, land: LandData, army: ArmyState, units: UnitState[], line: readonly ProvinceId[], held: CountryId[], side: ReadonlySet<CountryId>, marks: SearchMarks): void {
   const ship = land.rules.landings?.ship;
   if (!ship || !land.navy || line.length === 0) return;
@@ -831,6 +844,18 @@ function sailToLine(state: GameState, land: LandData, army: ArmyState, units: Un
   const landingPorts = ports.filter((p) => hops.has(p)).sort((a, b) => hops.get(a)! - hops.get(b)! || a - b);
   if (landingPorts.length === 0) return;
   let free = Math.floor((state.countries[army.owner]!.convoys - convoysInLandings(state, land, army.owner)) / Math.max(1, ship.convoys));
+  // A home guard: while an enemy fleet could carry an army across, a share of the formations stays home.
+  let spare = Number.MAX_SAFE_INTEGER;
+  if (ship.homeKeepMilli && seaThreat(state, army.owner, ship.threatShips ?? 1)) {
+    let all = 0, home = 0;
+    for (const id in state.units) {
+      const u = state.units[id]!;
+      if (u.owner !== army.owner) continue;
+      all++;
+      if (!boarding.has(u.id) && held[u.province] === army.owner && state.states[land.state[u.province]!]?.owner === army.owner) home++;
+    }
+    spare = home - Math.ceil((all * ship.homeKeepMilli) / MILLI);
+  }
   const open = new Map<ProvinceId, number>(ports.filter((p) => !hops.has(p)).map((p) => [p, 1 << 20]));
   let sailed = 0, from = 0, to = 0;
   for (const u of idle) {
@@ -839,10 +864,13 @@ function sailToLine(state: GameState, land: LandData, army: ArmyState, units: Un
     if (port === 0) continue;
     const dest = landingPorts.find((p) => sailKm(land, port, p) >= 0);
     if (dest === undefined) continue;
+    const atHome = held[u.province] === army.owner && state.states[land.state[u.province]!]?.owner === army.owner;
+    if (atHome && spare <= 0) continue;
     if (port !== u.province) { march(state, land, u, port); continue; }
     if (free <= 0 || checkSail(state, land, army.owner, u.id, dest) !== null) continue;
     orderSail(state, land, u.id, dest);
     free--;
+    if (atHome) spare--;
     sailed++;
     from = port;
     to = dest;
