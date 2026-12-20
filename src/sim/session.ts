@@ -26,6 +26,7 @@ import { eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
+import { powerByCountry } from './power';
 import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, withLeadersHold, type Strategy } from './strategy';
 
 /**
@@ -75,7 +76,7 @@ function countriesAtWar(state: GameState): Set<CountryId> {
  */
 /** Orders that cannot change any state's workshops, bombing damage, owner or occupation, so the industry totals stay as they were. */
 const KEEPS_WORKSHOPS: ReadonlySet<string> = new Set([
-  'ai.plan', 'ai.cooldown', 'ai.campaign', 'politics.hireAdvisor', 'politics.dismissAdvisor', 'politics.setLaw',
+  'ai.plan', 'ai.cooldown', 'ai.campaign', 'ai.main', 'politics.hireAdvisor', 'politics.dismissAdvisor', 'politics.setLaw',
   'diplomacy.askToJoin', 'diplomacy.createFaction', 'diplomacy.justify', 'diplomacy.cancelJustify', 'diplomacy.guarantee', 'diplomacy.endGuarantee', 'diplomacy.invite', 'diplomacy.leaveFaction', 'diplomacy.lendLease', 'diplomacy.stopLendLease',
   'intel.budget', 'intel.decrypt', 'intel.focus', 'research.start', 'research.stop', 'treaty.offer', 'template.create', 'training.add', 'training.deploy',
 ]);
@@ -247,7 +248,8 @@ export class GameSession {
         }
         // First the strategic plan: posture and rival, which the rest of the month's planning follows.
         const book = this.rules.strategy;
-        const strength = book ? formationCounts(this.state) : {};
+        // Fighting power, not head counts (src/sim/power.ts), when the map is known.
+        const strength = book ? (this.land ? powerByCountry(this.state, this.land) : formationCounts(this.state)) : {};
         if (book) {
           begin('computer: planStrategy');
           for (const country of [...this.aiCountries].sort()) {
@@ -428,10 +430,22 @@ export class GameSession {
         let round = aiRound(this.state, this.land);
         const book = this.rules.strategy;
         end('computer: round');
+        // At war the posture and rival are looked at daily, not monthly: a new war or a lost
+        // battle changes them at once (the Soviet rival is Germany the day Germany attacks).
+        if (book) {
+          begin('computer: planStrategy');
+          let strength: Record<string, number> | undefined;
+          const borders = countryNeighbours(this.state, this.land);
+          for (const country of [...this.aiCountries].sort()) {
+            if (!fighting.has(country)) continue;
+            for (const command of planStrategyOrders(this.state, book, country, (strength ??= powerByCountry(this.state, this.land)), this.rules.politics, borders)) this.record(command, this.aiSeq++);
+          }
+          end('computer: planStrategy');
+        }
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined, book?.theatres)) this.record(command, this.aiSeq++);
           for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');

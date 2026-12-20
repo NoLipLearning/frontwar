@@ -49,6 +49,8 @@ export const DIARY_CODES: Record<string, string> = {
   'plan.crossing': 'No landing this week: {why}',
   // Peace by the stalemate rule (planPeaceOrders, monthly).
   'plan.peace': 'Offers peace to {target} after {days} days: {why}',
+  // The main effort moved to another theatre (planOperations), and why.
+  'plan.change': 'Main effort moves from {from} to {to}: {why}',
   // The country's war plan (planOperations, daily at war).
   'plan.theatres': 'Theatres: {list}. Main effort: {main} ({why})',
   // An army's plan (planOperations, daily at war).

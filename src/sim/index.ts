@@ -40,6 +40,7 @@ export * from './battlelog';
 export * from './treaties';
 export * from './effects';
 export * from './strategy';
+export * from './power';
 export * from './experience';
 
 export { setProfiler, type Profiler } from './profile';

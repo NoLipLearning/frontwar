@@ -15,6 +15,7 @@ import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
 import { leverShare, type AnchorLevers } from './anchors';
 import type { LandData } from './land';
+import type { TheatreArea } from './ai';
 import { note, noting, type DiaryData } from './diary';
 
 /** A design the computer draws up for itself: found again by its name, used in place of `replaces`. */
@@ -195,6 +196,8 @@ export interface OffensiveStyle {
 export interface StrategyBook {
   default: Strategy;
   countries: Record<CountryId, Partial<Strategy>>;
+  /** Theatres of war drawn as map areas (`data/ai/theatres.json`); absent = theatres follow the border alone. */
+  theatres?: TheatreArea[];
 }
 
 /** The plan in force for a country the computer plays. */
@@ -215,6 +218,12 @@ export interface StrategicPlan {
    * Absent when there is none; at most `MAX_CAMPAIGNS` enemies.
    */
   campaign?: Record<CountryId, number>;
+  /**
+   * The theatre of the land war's main effort (a theatre ID from planOperations: an area of
+   * `data/ai/theatres.json`, or an enemy's ID), kept so the plan stays put until there is a reason
+   * to change it. Absent before the first war plan.
+   */
+  main?: string;
 }
 
 /** The most targets a country's computer remembers waiting on. */
@@ -224,10 +233,11 @@ export const MAX_CAMPAIGNS = 8;
 export type StrategyCommand =
   | { type: 'ai.plan'; country: CountryId; posture: Posture; rival: CountryId }
   | { type: 'ai.cooldown'; country: CountryId; target: string; days: number }
-  | { type: 'ai.campaign'; country: CountryId; enemy: CountryId; attackMilli: number };
+  | { type: 'ai.campaign'; country: CountryId; enemy: CountryId; attackMilli: number }
+  | { type: 'ai.main'; country: CountryId; theatre: string };
 
 export function isStrategyCommand(command: Command): command is StrategyCommand {
-  return command.type === 'ai.plan' || command.type === 'ai.cooldown' || command.type === 'ai.campaign';
+  return command.type === 'ai.plan' || command.type === 'ai.cooldown' || command.type === 'ai.campaign' || command.type === 'ai.main';
 }
 
 /** Whether the computer is still waiting before it tries this state again. */
@@ -325,6 +335,10 @@ export function validateStrategyCommand(state: GameState, command: StrategyComma
     if (!Number.isInteger(command.attackMilli) || command.attackMilli < 0 || command.attackMilli > 1000) return { ok: false, reason: 'Support is 0 to 1000' };
     return { ok: true };
   }
+  if (command.type === 'ai.main') {
+    if (typeof command.theatre !== 'string' || command.theatre.length === 0 || command.theatre.length > 40) return { ok: false, reason: 'A theatre is a name of 1 to 40 letters' };
+    return { ok: true };
+  }
   if (command.type === 'ai.cooldown') {
     if (!state.states[command.target]) return { ok: false, reason: 'Unknown state' };
     if (!Number.isInteger(command.days) || command.days < 1 || command.days > 365) return { ok: false, reason: 'A wait is 1 to 365 days' };
@@ -348,6 +362,11 @@ export function applyStrategyCommand(state: GameState, command: StrategyCommand)
     else plan.campaign = Object.fromEntries(kept.map((id) => [id, next[id]!]));
     return;
   }
+  if (command.type === 'ai.main') {
+    const plan = (plans[command.country] ??= { posture: 'build', rival: '', since: day });
+    plan.main = command.theatre;
+    return;
+  }
   if (command.type === 'ai.cooldown') {
     const plan = (plans[command.country] ??= { posture: 'build', rival: '', since: day });
     const waits: Record<string, number> = { ...(plan.cooldowns ?? {}), [command.target]: day + command.days };
@@ -357,7 +376,7 @@ export function applyStrategyCommand(state: GameState, command: StrategyCommand)
     else plan.cooldowns = Object.fromEntries(kept.sort().map((id) => [id, waits[id]!]));
     return;
   }
-  const keep = { ...(before?.cooldowns ? { cooldowns: before.cooldowns } : {}), ...(before?.campaign ? { campaign: before.campaign } : {}) };
+  const keep = { ...(before?.cooldowns ? { cooldowns: before.cooldowns } : {}), ...(before?.campaign ? { campaign: before.campaign } : {}), ...(before?.main ? { main: before.main } : {}) };
   plans[command.country] = { posture: command.posture, rival: command.rival, since: before && before.posture === command.posture ? before.since : day, ...keep };
   // Plans of countries that are gone are dropped, so the table never outgrows the living countries.
   for (const id of Object.keys(plans)) if (!state.countries[id]) delete plans[id];
@@ -375,6 +394,8 @@ export function formationCounts(state: GameState): Record<CountryId, number> {
 
 /** Thousandths: a side counts as losing when the enemy has this much of its strength or more. */
 const DEFEND_RATIO_MILLI = 1500;
+/** Thousandths: a side already defending goes on doing so until the enemy has less than this much of its strength. */
+const DEFEND_LEAVE_MILLI = 1200;
 /** Days ahead the computer looks for a war it means to start. */
 const AMBITION_LEAD_DAYS = 365;
 
@@ -403,7 +424,9 @@ export function planStrategy(state: GameState, book: StrategyBook, country: Coun
     const theirs = reach.reduce((n, id) => n + (strength[id] ?? 0), 0);
     let rival = enemies[0]!;
     for (const id of enemies) if ((strength[id] ?? 0) > (strength[rival] ?? 0)) rival = id;
-    const outnumbered = theirs * 1000 >= ours * DEFEND_RATIO_MILLI, short = shortOfMen(state, country, strategy);
+    // Once defending, it takes a clear turn before it goes back to war: the posture does not flip every look.
+    const bar = state.strategy?.[country]?.posture === 'defend' ? DEFEND_LEAVE_MILLI : DEFEND_RATIO_MILLI;
+    const outnumbered = theirs * 1000 >= ours * bar, short = shortOfMen(state, country, strategy);
     if (why) Object.assign(why, { why: outnumbered ? 'outnumbered by enemies within reach' : short ? 'short of men' : 'at war', ours, theirs, enemies: enemies.join('+') });
     return keep(outnumbered || short ? 'defend' : 'war', rival);
   }

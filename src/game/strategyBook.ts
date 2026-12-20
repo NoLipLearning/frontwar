@@ -9,7 +9,8 @@ import usa from '../../data/ai/USA.json';
 import chn from '../../data/ai/CHN.json';
 import pol from '../../data/ai/POL.json';
 import esp from '../../data/ai/ESP.json';
-import type { Strategy, StrategyBook } from '../sim';
+import theatres from '../../data/ai/theatres.json';
+import type { Strategy, StrategyBook, TheatreArea } from '../sim';
 
 /**
  * The computer's strategy files, put together once: `default.json` for everyone, and a country's
@@ -17,5 +18,6 @@ import type { Strategy, StrategyBook } from '../sim';
  */
 export const STRATEGIES: StrategyBook = {
   default: defaults as unknown as Strategy,
+  theatres: theatres.areas as unknown as TheatreArea[],
   countries: { DEU: deu, ITA: ita, JPN: jpn, SUN: sun, GBR: gbr, FRA: fra, USA: usa, CHN: chn, POL: pol, ESP: esp } as unknown as Record<string, Partial<Strategy>>,
 };

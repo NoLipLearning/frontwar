@@ -16,6 +16,7 @@ import { equippedMilli, formationRule, lackingTechnology, missingTechnology } fr
 import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 import { note, noting } from './diary';
+import { unitPower } from './power';
 import { intelCostMilli } from './intel';
 
 /**
@@ -57,6 +58,51 @@ export interface AiRound {
   rearKept: Map<CountryId, Set<UnitId>>;
   /** Air wings on a mission, by the state they fly over (when there are air rules). */
   wings?: Map<string, WingState[]>;
+  /** Each formation's fighting power, worked out when first asked. */
+  power?: Map<UnitId, number>;
+}
+
+/** A formation's fighting power this round (src/sim/power.ts). */
+function powerOf(state: GameState, land: LandData, round: AiRound, id: UnitId): number {
+  const cache = (round.power ??= new Map());
+  let n = cache.get(id);
+  if (n === undefined) {
+    const u = state.units[id];
+    cache.set(id, (n = u ? unitPower(state, land, u) : 0));
+  }
+  return n;
+}
+
+/**
+ * A theatre drawn in the data (`data/ai/theatres.json`): the states whose ID starts with one of its
+ * map-country prefixes and whose centre lies within its box (hundredths of a degree; either bound
+ * may be left out). The first area that fits a state takes it.
+ */
+export interface TheatreArea {
+  id: string;
+  prefixes: string[];
+  lat?: [number | null, number | null];
+  lon?: [number | null, number | null];
+}
+
+const AREA_INDEX = new WeakMap<LandData, WeakMap<readonly TheatreArea[], Map<string, string>>>();
+
+/** Which theatre area each state lies in. */
+export function areaIndex(land: LandData, areas: readonly TheatreArea[]): Map<string, string> {
+  let byAreas = AREA_INDEX.get(land);
+  if (!byAreas) AREA_INDEX.set(land, (byAreas = new WeakMap()));
+  let index = byAreas.get(areas);
+  if (index) return index;
+  index = new Map();
+  const within = (v: number, range?: [number | null, number | null]) => !range || ((range[0] === null || v >= range[0]) && (range[1] === null || v < range[1]));
+  for (const id of land.stateIds) {
+    const prefix = id.split('-')[0]!, at = land.stateIndex[id]!;
+    const lat = land.stateLat[at] ?? 0, lon = land.stateLon[at] ?? 0;
+    const area = areas.find((a) => a.prefixes.includes(prefix) && within(lat, a.lat) && within(lon, a.lon));
+    if (area) index.set(id, area.id);
+  }
+  byAreas.set(areas, index);
+  return index;
 }
 
 /** The IDs of a record's entries that pass `keep`, in ID order: sorts only the ones kept. */
@@ -1877,7 +1923,7 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
  * - An army attacks once its planning is well built and it at least matches the enemy facing it,
  *   and halts to rest when its formations are worn out.
  */
-export function planOperations(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy): Command[] {
+export function planOperations(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy, areas?: readonly TheatreArea[]): Command[] {
   const ops = land.rules.operations;
   if (!ops) return [];
   const round = roundFor(state, land, given);
@@ -1981,13 +2027,49 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     if (a !== b) theatreOf.set(a < b ? b : a, a < b ? a : b);
   }
   interface Theatre { id: string; enemies: CountryId[]; contacts: Contact[]; strength: number; armies: ArmyState[]; share: number; coming: boolean }
-  const grouped = new Map<CountryId, Contact[]>();
-  for (const e of fronts) {
-    const id = root(e);
-    const g = grouped.get(id);
-    if (g) g.push(...byEnemy.get(e)!);
-    else grouped.set(id, [...byEnemy.get(e)!]);
+  // With theatres drawn in the data (data/ai/theatres.json), a contact belongs to the area its enemy
+  // province lies in, whoever holds it today: the west, the eastern front's north, centre or south.
+  // Contacts in no area fall back to the enemies grouped above. A war to come is kept apart.
+  const areaOfState = areas && areas.length > 0 ? areaIndex(land, areas) : undefined;
+  const grouped = new Map<string, Contact[]>();
+  if (areaOfState) {
+    for (const e of fronts) for (const c of byEnemy.get(e)!) {
+      const id = `${coming.has(c.enemy) ? '+' : ''}${areaOfState.get(land.state[c.foe]!) ?? root(e)}`;
+      const g = grouped.get(id);
+      if (g) g.push(c);
+      else grouped.set(id, [c]);
+    }
+  } else {
+    for (const e of fronts) {
+      const id = root(e);
+      const g = grouped.get(id);
+      if (g) g.push(...byEnemy.get(e)!);
+      else grouped.set(id, [...byEnemy.get(e)!]);
+    }
   }
+  // Fighting power (src/sim/power.ts), not head counts: the enemy formations in and near each
+  // theatre, measured against this country's own.
+  const power = (id: UnitId) => powerOf(state, land, round, id);
+  const ownUnitsHere = round.unitsOf.get(country) ?? [];
+  let ownStrength = 0;
+  for (const id of ownUnitsHere) ownStrength += power(id);
+  // Power of an average formation of ours: what the enemy's power comes to in our formations.
+  const perFormation = Math.max(1, Math.floor(ownStrength / Math.max(1, ownUnitsHere.length)));
+  const formationsFor = (enemyPower: number, milli: number) => Math.ceil((enemyPower * milli) / (MILLI * perFormation));
+  const facingPower = (enemies: ReadonlySet<CountryId>, cs: readonly Contact[]) => {
+    let ring = [...new Set(cs.map((c) => c.foe))].sort((a, b) => a - b);
+    const seen = new Set<ProvinceId>(ring);
+    let n = 0;
+    for (let depth = 0; depth <= HOLD_DEPTH && ring.length > 0; depth++) {
+      const next: ProvinceId[] = [];
+      for (const p of ring) {
+        for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) n += power(id);
+        for (const q of land.neighbours[p]!) if (!seen.has(q) && enemies.has(held[q]!)) { seen.add(q); next.push(q); }
+      }
+      ring = next;
+    }
+    return n;
+  };
   // A theatre is one stretch of border: the enemies grouped above split where their stretches of
   // our border do not join (France in the west and Poland in the east are two theatres, even when
   // a few British formations standing between them make their ground touch). Contacts join when
@@ -2013,8 +2095,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       for (const c of piece.list) count.set(c.enemy, (count.get(c.enemy) ?? 0) + 1);
       // Enemies with the longest border in this stretch first (the arrow points at the first).
       const enemies = [...count.keys()].sort((x, y) => count.get(y)! - count.get(x)! || (x < y ? -1 : 1));
-      let strength = 0;
-      for (const e of enemies) strength += round.unitsOf.get(e)?.length ?? 0;
+      const strength = facingPower(new Set(enemies), piece.list);
       theatres.set(id, { id, enemies, contacts: piece.list, strength, armies: [], share: 0, coming: enemies.every((e) => coming.has(e)) });
     });
   }
@@ -2028,7 +2109,6 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   for (const t of list) if (spare > 0 && !t.coming) { t.share = 1; spare--; }
   const since = state.diplomacy?.warSince ?? {};
   const began = (t: Theatre) => Math.min(...t.enemies.map((e) => since[e < country ? `${e}|${country}` : `${country}|${e}`] ?? 0));
-  const ownStrength = round.unitsOf.get(country)?.length ?? 0;
   // A theatre its formations cannot walk to (a beachhead across the sea) is never the main effort
   // while one they can walk to is left: walking from the capital over ground it holds.
   const walk = new Set<ProvinceId>();
@@ -2043,13 +2123,13 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const near = (t: Theatre) => {
     const enemies = new Set(t.enemies);
     const seen = new Set<ProvinceId>();
-    let count = 0;
+    let sum = 0;
     for (const c of t.contacts) for (const p of [c.foe, ...land.neighbours[c.foe]!]) {
       if (seen.has(p)) continue;
       seen.add(p);
-      for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) count++;
+      for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) sum += power(id);
     }
-    return count;
+    return sum;
   };
   // A war to come is the main effort only when no enemy already at war is worth one: until then
   // its border gets enough to hold, and the armies of the main effort fight on where they are.
@@ -2066,32 +2146,30 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   let main = chosen.length > 0 ? chosen[0]! : list[0]!;
   for (const t of chosen) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
   if (chosen.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
-  // What a theatre that only holds must stand against: the enemy formations within a few
-  // provinces of the border there, not every formation its enemies have around the world (France's
-  // colonial troops and Britain's at home do not attack the Rhine).
-  const facingOf = new Map<Theatre, number>();
-  const facingStrength = (t: Theatre) => {
-    let n = facingOf.get(t);
-    if (n !== undefined) return n;
-    const enemies = new Set(t.enemies);
-    let ring = [...new Set(t.contacts.map((c) => c.foe))].sort((a, b) => a - b);
-    const seen = new Set<ProvinceId>(ring);
-    n = 0;
-    for (let depth = 0; depth <= HOLD_DEPTH && ring.length > 0; depth++) {
-      const next: ProvinceId[] = [];
-      for (const p of ring) {
-        for (const id of round.unitsAt.get(p) ?? []) if (enemies.has(state.units[id]?.owner ?? '')) n++;
-        for (const q of land.neighbours[p]!) if (!seen.has(q) && enemies.has(held[q]!)) { seen.add(q); next.push(q); }
-      }
-      ring = next;
+  // The main effort stays where the plan put it while that theatre is still worth fighting in and
+  // no named foe has come up beside one that is not: a plan is changed for a reason, not because
+  // the numbers moved a little (the chosen theatre is kept in the plan, `StrategicPlan.main`).
+  const stored = state.strategy?.[country]?.main;
+  let mainWhy = '';
+  if (stored && stored !== main.id) {
+    const was = list.find((t) => t.id === stored);
+    if (was && !was.coming && worthy.includes(was) && (foe(was) || !foe(main))) { main = was; mainWhy = 'kept: the plan stays'; }
+  }
+  if (main.id !== stored) {
+    commands.push({ type: 'ai.main', country, theatre: main.id });
+    if (noting()) {
+      const was = stored ? list.find((t) => t.id === stored) : undefined;
+      const reason = !stored ? 'first plan' : !was ? `${stored} is no longer a theatre` : was.coming ? `${stored} was a war to come` : !worthy.includes(was) ? `${stored} is no longer worth a main effort` : `${main.id} is a named foe`;
+      note(state.hour, country, '', 'plan.change', { from: stored || 'none', to: main.id, why: reason });
     }
-    n = Math.min(n, t.strength);
-    facingOf.set(t, n);
-    return n;
-  };
+  }
+  // What a theatre that only holds must stand against: the enemy's power within a few provinces of
+  // the border there (worked out with the theatre), not every formation its enemies have around the
+  // world (France's colonial troops and Britain's at home do not attack the Rhine).
+  const facingStrength = (t: Theatre) => t.strength;
   for (const t of list) {
     if (t === main || t.coming) continue;
-    const hold = Math.ceil((facingStrength(t) * style.holdMilli) / (MILLI * size));
+    const hold = Math.ceil(formationsFor(facingStrength(t), style.holdMilli) / size);
     while (spare > 0 && t.share < hold) { t.share++; spare--; }
   }
   main.share += spare;
@@ -2099,14 +2177,14 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   if (noting()) {
     const worthySet = new Set(worthy), chosenSet = new Set(chosen);
     const listed = list.map((t) => {
-      const tags = [`${t.strength} formations, ${near(t)} near the border`, `${t.share} armies`];
+      const tags = [`power ${t.strength} (ours ${ownStrength}), ${near(t)} at the border`, `${t.share} armies`];
       if (t.coming) tags.push('war to come');
       if (!walk.size || !t.contacts.some((c) => walk.has(c.own))) tags.push('not reachable on foot');
       else if (!worthySet.has(t)) tags.push('too small to be worth it');
       else if (!chosenSet.has(t)) tags.push('not a named foe');
       return `${[...t.enemies].sort().join('+')} (${tags.join(', ')})`;
     });
-    const why = chosen.length > 0 ? (worthy.some(foe) ? 'weakest named foe worth fighting' : 'weakest enemy worth fighting') : 'no enemy worth fighting: the strongest';
+    const why = mainWhy || (chosen.length > 0 ? (worthy.some(foe) ? 'weakest named foe worth fighting' : 'weakest enemy worth fighting') : 'no enemy worth fighting: the strongest');
     note(state.hour, country, '', 'plan.theatres', { list: listed.join('; '), main: [...main.enemies].sort().join('+'), why });
   }
   // A war to come that is not the main effort gets no armies: they are needed where the fighting is.
@@ -2200,7 +2278,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // they need to hold (HoI4's fronts ask for a least, a wanted and a most; this is the wanted).
   if (list.length > 1 && main.armies.length > 0 && style.mainWantMilli) {
     const units = (t: Theatre) => t.armies.reduce((n, a) => n + a.units.length, 0);
-    let wanted = Math.min(MAIN_MOVES_A_DAY, Math.ceil((main.strength * style.mainWantMilli) / MILLI) - units(main));
+    let wanted = Math.min(MAIN_MOVES_A_DAY, formationsFor(main.strength, style.mainWantMilli) - units(main));
     const moved = new Set(commands.flatMap((c) => (c.type === 'army.release' ? c.units : [])));
     // Formations the loose pass already sent to an army this round take up room there too.
     const pending = new Map<string, number>();
@@ -2209,7 +2287,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const sent = new Map<string, UnitId[]>();
     for (const t of list) {
       if (t === main || wanted <= 0) continue;
-      let spare = units(t) - Math.ceil((facingStrength(t) * style.holdMilli) / MILLI);
+      let spare = units(t) - formationsFor(facingStrength(t), style.holdMilli);
       for (const army of [...t.armies].sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1))) {
         for (const u of army.units) {
           if (spare <= 0 || wanted <= 0) break;
