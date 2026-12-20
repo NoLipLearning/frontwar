@@ -471,8 +471,24 @@ export function stepCost(land: LandData, formation: FormationId | FormationRule 
 /** The key under which a war between two countries is kept: the two IDs in order. */
 export const warKey = (a: CountryId, b: CountryId) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+/**
+ * The war list as a set, kept beside the state and rebuilt whenever the list is replaced
+ * (`syncWars` always makes a new one) or grows. With every colony in its ruler's wars a world
+ * war has several hundred pairs, and `atWar` is asked for every province a march looks at.
+ */
+const warSets = new WeakMap<readonly string[], { size: number; set: Set<string> }>();
+function warSet(state: GameState): Set<string> {
+  const list = state.wars;
+  let hit = warSets.get(list);
+  if (!hit || hit.size !== list.length) {
+    hit = { size: list.length, set: new Set(list) };
+    warSets.set(list, hit);
+  }
+  return hit.set;
+}
+
 export function atWar(state: GameState, a: CountryId, b: CountryId): boolean {
-  return a !== b && state.wars.includes(warKey(a, b));
+  return a !== b && warSet(state).has(warKey(a, b));
 }
 
 /** Who holds a province right now: an occupier if there is one, otherwise the owner of its state. */
@@ -1174,14 +1190,16 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
  * convoys sailing it.
  */
 export function routeLossMilli(state: GameState, raid: RaidTable, owner: CountryId, route: ReadonlyArray<number>, convoys: number): number {
+  const enemies: CountryId[] = [];
+  for (const war of state.wars) {
+    const [a, b] = war.split('|') as [string, string];
+    if (a === owner) enemies.push(b);
+    else if (b === owner) enemies.push(a);
+  }
   let loss = 0;
   for (const zone of route) {
     let attack = 0;
-    for (const war of state.wars) {
-      const [a, b] = war.split('|') as [string, string];
-      const enemy = a === owner ? b : b === owner ? a : '';
-      if (enemy) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
-    }
+    for (const enemy of enemies) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
     loss += Math.max(0, attack - (raid.get(`e|${owner}|${zone}`) ?? 0));
   }
   return Math.min(loss, convoys * MILLI);
