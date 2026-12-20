@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 import { RULES } from '../../src/game/setup';
 import { GameSession, HOURS_PER_DAY, atWar, dateFromHour, dayFromText, loadGame, sortedIds, type GameState } from '../../src/sim';
 import { playLeagueGame, passed, type LeagueBook } from '../league';
-import { WARS, applySets, savedWorld, type QuickWar } from './quick';
+import { SCALE_PREFIX, WARS, applySets, ownValueIn, savedWorld, type QuickWar } from './quick';
 import { Telemetry, describeTelemetryOutcome, storyDigest, type GameStory } from './telemetry';
 import { isRange, type OutcomeInfo, type SweepCombo, type SweepPlan, type SweepRecord } from './sweep-types';
 import leagueJson from '../../data/ai/league.json';
@@ -57,6 +57,10 @@ export function checkPaths(plan: SweepPlan, world: World): string[] {
       }
       return null;
     };
+    if (path.startsWith(SCALE_PREFIX)) {
+      if (exists(['rules', 'strategy', 'default', ...path.slice(SCALE_PREFIX.length).split('.')]) !== null) problems.push(`${path}: there is no strategy number "${path.slice(SCALE_PREFIX.length)}" to scale`);
+      continue;
+    }
     const parts = path.split('.');
     const missing = exists(parts);
     if (missing === null) continue;
@@ -66,6 +70,21 @@ export function checkPaths(plan: SweepPlan, world: World): string[] {
     problems.push(`${path}: there is no "${missing}" here, so this setting would add a new rule nobody reads`);
   }
   return problems;
+}
+
+/** The great powers whose own strategy file overrides a setting on the default strategy, so it never reaches them. */
+export const GREAT_POWERS = ['CHN', 'DEU', 'FRA', 'GBR', 'ITA', 'JPN', 'SUN', 'USA'];
+
+/** Warnings about a plan that does not stop it: settings that miss the great powers. */
+export function planWarnings(plan: SweepPlan): string[] {
+  const out: string[] = [];
+  for (const path of Object.keys(plan.settings ?? {}).sort()) {
+    if (!path.startsWith('rules.strategy.default.')) continue;
+    const rest = path.slice('rules.strategy.default.'.length).split('.');
+    const own = ownValueIn(rest).filter((c) => GREAT_POWERS.includes(c));
+    if (own.length) out.push(`${path} does not reach ${own.join(', ')}: their own strategy files set this number, so it only moves the other countries. To move every country's own value, use ${SCALE_PREFIX}${rest.join('.')} (in thousandths of each country's value: 1000 = as is).`);
+  }
+  return out;
 }
 
 /** Every combination to play, baseline first. */
@@ -167,6 +186,12 @@ export function outcomeInfo(plan: SweepPlan, names: Iterable<string>): Record<st
     } else if (/^[A-Z]{3}\.states$/.test(name)) out[name] = { label: `${name.slice(0, 3)} states owned at the end`, unit: 'states' };
     else if (/^[A-Z]{3}\.capitalFell$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: year its capital first fell to an enemy`, unit: 'year', note: 'two decimals: 1940.45 is mid-June 1940; empty = never fell. History: POL 1939.74, FRA 1940.45, CHN 1937.95; SUN, GBR never' };
     else if (/^[A-Z]{3}\.(arsenals|workshops|formations)39$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: ${name.slice(4, -2)} on 1 September 1939`, unit: name.slice(4, -2), note: 'the build-up when the war in Europe began' };
+    else if (/^[A-Z]{3}\.(arsenals|workshops|formations)43$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: ${name.slice(4, -2)} on 1 July 1943`, unit: name.slice(4, -2), note: 'mid-war strength, as the tide turned' };
+    else if (/^[A-Z]{3}\.lostPct(41|43|45)$/.test(name)) {
+      const when = { '41': '1 December 1941', '43': '1 July 1943', '45': '1 May 1945' }[name.slice(-2)]!;
+      const hist: Record<string, string> = { '41': 'history: SUN about 40 (the Germans at Moscow), FRA 60+, POL 100, CHN about 35, DEU 0', '43': 'history: SUN about 30, FRA 100, ITA 5 (Sicily), DEU 0', '45': 'history: DEU 100, ITA 100, JPN 20 (islands), SUN 0, FRA 0' };
+      out[name] = { label: `${name.slice(0, 3)}: share of its 1936 ground held by others on ${when}`, unit: '%', note: hist[name.slice(-2)] };
+    } else if (/^alarmYear\d+$/.test(name)) out[name] = { label: `Year world tension (Alarm) first reached ${name.slice(9)}%`, unit: 'year', note: 'two decimals: 1938.75 is October 1938; empty = never. History: tension built from 1936 (Rhineland) through Munich (1938) to war (1939)' };
     else if (name === 'worldAlarm39') out[name] = { label: 'World tension (Alarm) on 1 September 1939', unit: '%' };
     else if (/^[A-Z]{3}\.arsenals$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: arsenals (military factories) on the last day`, unit: 'arsenals', note: 'the re-armament snapshot' };
     else if (/^[A-Z]{3}\.workshops$/.test(name)) out[name] = { label: `${name.slice(0, 3)}: workshops (civilian factories) on the last day`, unit: 'workshops', note: 'the build-up snapshot' };
@@ -188,6 +213,37 @@ function heldBy(state: GameState, world: World, owner: string, by: string): numb
 
 /** The capitals whole games time: when each first fell to an enemy (history: Warsaw 1939, Paris 1940; Moscow and London never). */
 const CAPITALS = ['POL', 'FRA', 'SUN', 'GBR', 'CHN', 'DEU', 'ITA', 'JPN'];
+/** World tension levels whose first date a whole game records (alarmYear<level>). */
+const ALARM_LEVELS = [50, 75, 100];
+/** Turning points of the war at which a whole game records how much of each great power's ground its enemies held (and, with buildUp, its factories and formations). */
+const SNAPSHOTS = [
+  { date: '1941-12-01', tag: '41', buildUp: false }, // Barbarossa at its height, before Pearl Harbor
+  { date: '1943-07-01', tag: '43', buildUp: true }, // the tide turning: Kursk, Sicily
+  { date: '1945-05-01', tag: '45', buildUp: false }, // the end in Europe
+];
+/** The other wars a ten-year game follows with the computer's diary, beside Germany against France. */
+const EXTRA_WARS = [
+  { war: 'DEU-SUN', watch: { attacker: 'DEU', defender: 'SUN' } }, // Barbarossa, to Moscow
+  { war: 'JPN-CHN', watch: { attacker: 'JPN', defender: 'CHN', objective: 'CHN-007' } }, // Japan in China, to Nanking
+  { war: 'GBR-DEU', watch: { attacker: 'GBR', defender: 'DEU' } }, // the Western Allies' way back, to Berlin
+];
+
+/** For each great power: the share of its 1936 provinces (in %) held by another country (an enemy, or one it ceded them to). */
+function lostShares(s: GameState, world: World, tag: string): Record<string, number> {
+  const all: Record<string, number> = {}, lost: Record<string, number> = {};
+  const land = world.land;
+  for (let p = 1; p < land.state.length; p++) {
+    const st = s.states[land.state[p] ?? ''];
+    if (!st || !CAPITALS.includes(st.core)) continue;
+    all[st.core] = (all[st.core] ?? 0) + 1;
+    const holder = s.control[p] ?? st.owner;
+    // Held by anyone else: an enemy at war, or a winner it ceded the ground to at a peace.
+    if (holder !== st.core || !s.countries[st.core]) lost[st.core] = (lost[st.core] ?? 0) + 1;
+  }
+  const out: Record<string, number> = {};
+  for (const c of CAPITALS) out[`${c}.lostPct${tag}`] = all[c] ? Math.round(((lost[c] ?? 0) * 100) / all[c]!) : 0;
+  return out;
+}
 /** A game day as a year with two decimals (1940.45 is mid-June 1940). */
 const yearOf = (day: number) => Math.round((1936 + day / 365.25) * 100) / 100;
 
@@ -253,6 +309,7 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
   let session: GameSession;
   let telemetry: Telemetry;
   let watch: ReturnType<typeof watchWhy> | undefined;
+  const extraWatches: { war: string; w: ReturnType<typeof watchWhy> }[] = [];
   if (plan.test.kind === 'war') {
     const test = plan.test;
     const spec = WARS[test.war as QuickWar];
@@ -310,15 +367,27 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
     // A game stopped on a date (the road to war) ends then, not at a year's end.
     const stopAt = test.until ? dayFromText(test.until) * HOURS_PER_DAY : undefined;
     // A whole game's why report follows Germany's war on France (Paris) until the game ends; the road to war has none.
-    const w = !test.until ? watchWhy(world, session, { attacker: 'DEU', defender: 'FRA', objective: 'FRA-009', until: `${1936 + years}-01-01`, start: test.start ?? '1936', seed: game.seed }) : undefined;
+    const until = `${1936 + years}-01-01`;
+    const w = !test.until ? watchWhy(world, session, { attacker: 'DEU', defender: 'FRA', objective: 'FRA-009', until, start: test.start ?? '1936', seed: game.seed }) : undefined;
     watch = w;
-    // Through a whole game: the build-up on the day the war in Europe began, and when each capital fell.
+    // Ten-year games follow the other wars that decide 1941-45 too, each with its own why report.
+    if (!test.until && years >= 5) for (const x of EXTRA_WARS) extraWatches.push({ war: x.war, w: watchWhy(world, session, { ...x.watch, until, start: test.start ?? '1936', seed: game.seed }) });
+    // Through a whole game: the build-up on the day the war in Europe began, when each capital fell,
+    // when world tension first reached each level, and how much of each great power's 1936 ground its
+    // enemies held at three turning points.
     const warDay = dayFromText('1939-09-01');
     const fellOn: Record<string, number> = {};
+    const alarmOn: Record<number, number> = {};
+    const snaps = SNAPSHOTS.map((x) => ({ ...x, day: dayFromText(x.date) }));
     const timeline = () => {
       const s = session.state;
       const day = Math.floor(s.hour / HOURS_PER_DAY);
-      if (!test.until && day === warDay) Object.assign(outcomes, buildUp(s, '39'));
+      if (!test.until && day === warDay) { Object.assign(outcomes, buildUp(s, '39')); delete outcomes.worldAlarm39; }
+      for (const level of ALARM_LEVELS) if (alarmOn[level] === undefined && s.diplomacy.alarmMilli >= level * 10) alarmOn[level] = day;
+      if (!test.until) for (const x of snaps) if (day === x.day) {
+        Object.assign(outcomes, lostShares(s, world, x.tag));
+        if (x.buildUp) { Object.assign(outcomes, buildUp(s, x.tag)); delete outcomes[`worldAlarm${x.tag}`]; }
+      }
       for (const c of CAPITALS) {
         if (fellOn[c] !== undefined) continue;
         const cap = s.countries[c]?.capital ?? 0;
@@ -326,8 +395,9 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
         if (!s.countries[c] || (holder !== undefined && holder !== c && atWar(s, c, holder))) fellOn[c] = day;
       }
     };
-    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); timeline(); } }, session, stopAt);
+    const league = playLeagueGame(book, world.scenario, world.land, game.seed, years, { day: () => { telemetry.day(); w?.day(); for (const x of extraWatches) x.w.day(); timeline(); } }, session, stopAt);
     if (!test.until) for (const c of CAPITALS) outcomes[`${c}.capitalFell`] = fellOn[c] === undefined ? null : yearOf(fellOn[c]!);
+    for (const level of ALARM_LEVELS) outcomes[`alarmYear${level}`] = alarmOn[level] === undefined ? null : yearOf(alarmOn[level]!);
     // The history score as the league counts it: yardsticks met out of those the game ran long enough to judge.
     const lastDay = test.until ? dayFromText(test.until) : dayFromText(`${1936 + years}-01-01`);
     // A game from the 1939 start cannot be judged on what was due before it began.
@@ -349,9 +419,19 @@ export function playSweepGame(world: World, plan: SweepPlan, game: SweepGame, so
   const why = watch?.finish({ fell: fellOn });
   for (const [k, v] of Object.entries(extra)) if (!(k in outcomes)) outcomes[k] = v;
   if (why) Object.assign(outcomes, why.measures);
-  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10, ...(why ? { why: why.headline } : {}), behaviour: behaviourOf(story) };
+  // The other wars' reports follow the main one in the same file; their measures only add countries not yet counted.
+  const whys: Record<string, string> = {};
+  let whyBody = why?.body;
+  for (const x of extraWatches) {
+    const r = x.w.finish();
+    whys[x.war] = r.headline;
+    for (const [k, v] of Object.entries(r.measures)) if (!(k in outcomes)) outcomes[k] = v;
+    whyBody = `${whyBody ?? ''}\n\n---\n\n# ${x.war}: ${r.headline}\n\n${r.body}`;
+  }
+  if (why && extraWatches.length) whys['DEU-FRA'] = why.headline;
+  const record: SweepRecord = { run: game.run, combo: game.combo, values: game.values, rep: game.rep, seed: game.seed, outcomes, seconds: Math.round((Date.now() - began) / 100) / 10, ...(why ? { why: why.headline } : {}), ...(Object.keys(whys).length ? { whys } : {}), behaviour: behaviourOf(story) };
   const head = `# Game ${game.run}\n\nSettings: ${Object.keys(game.values).length ? Object.entries(game.values).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ') : 'the rules as they are (baseline)'}. Seed ${game.seed}.\n\nOutcomes: ${Object.entries(outcomes).filter(([k]) => !k.includes('.')).slice(0, 12).map(([k, v]) => `${k} ${v ?? '-'}`).join(', ')}.\n\n`;
-  return { record, story, digest: head + (why ? `Why: ${why.headline}. The computer's diary and the chain from armies to objective are in the why report (stories/${runFile(game.run)}.why.md).\n\n` : '') + storyDigest(story as Parameters<typeof storyDigest>[0]), why: why?.body };
+  return { record, story, digest: head + (why ? `Why: ${why.headline}. The computer's diary and the chain from armies to objective are in the why report (stories/${runFile(game.run)}.why.md).\n\n` : '') + storyDigest(story as Parameters<typeof storyDigest>[0]), why: whyBody };
 }
 
 /** File-safe name of a run. */
@@ -392,7 +472,7 @@ export function writeSweepReport(dir: string, plan: SweepPlan, records: SweepRec
     ...(records.some((r) => r.why) ? ['Every war game also has a why report, stories/<combo>-r<repeat>.why.md: the computer\'s diary read back as the chain from armies to objective with its first broken link, each side\'s war plan, each army\'s reasons day by day and the defender\'s will to fight month by month.'] : []),
     ...(errors.length ? [`${errors.length} game(s) crashed: ${errors.slice(0, 5).map((r) => `${r.run} (${r.error!.split('\n')[0]!.slice(0, 120)})`).join('; ')}.`] : []),
   ];
-  const { summary, html, csv } = sweepReport(plan, outcomeInfo(plan, names), records, { links, notes });
+  const { summary, html, csv } = sweepReport(plan, outcomeInfo(plan, names), records, { links, notes, warnings: planWarnings(plan) });
   writeFileSync(join(dir, 'summary.md'), summary);
   writeFileSync(join(dir, 'dashboard.html'), html);
   writeFileSync(join(dir, 'results.csv'), csv);

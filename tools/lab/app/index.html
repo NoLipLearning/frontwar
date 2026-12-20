@@ -127,6 +127,7 @@ h3 { font-size: 1rem; margin: 0 0 6px; }
 .goal { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .goal select.out { min-width: 260px; }
 
+.warnings { margin: 8px 0 0; padding: 8px 10px 8px 26px; border: 1px solid #6d5a2a; background: rgba(224,190,110,.08); border-radius: 6px; color: #e0c27a; }
 .problems { margin: 8px 0 0; padding: 8px 10px 8px 26px; border: 1px solid #6d3a33; background: rgba(224,138,122,.08); border-radius: 6px; color: var(--bad); }
 .ok { color: var(--good); }
 .estimate .figure { flex: 1; }
@@ -664,7 +665,8 @@ function newView() {
         h('div', { class: 'figure' }, h('b', null, r ? fmtNum(r.games) : '–'), h('span', null, 'games')),
         h('div', { class: 'figure' }, h('b', null, r ? fmtNum(r.combinations + (plan.baseline ? 1 : 0)) : '–'), h('span', null, (r && r.combinations + (plan.baseline ? 1 : 0) === 1 ? 'mix' : 'mixes') + (plan.baseline ? ' (with the rules as they are)' : ''))),
         h('div', { class: 'figure', style: 'flex-basis:100%' }, h('b', null, r ? fmtMinutes(minutes) : '–'), h('span', null, `about, on ${jobs} core${jobs === 1 ? '' : 's'}`))),
-      lastCheck.problems.length ? h('ul', { class: 'problems' }, lastCheck.problems.map((p) => h('li', null, p))) : h('p', { class: 'ok' }, '✓ The plan is ready to run.'));
+      lastCheck.problems.length ? h('ul', { class: 'problems' }, lastCheck.problems.map((p) => h('li', null, p))) : h('p', { class: 'ok' }, '✓ The plan is ready to run.'),
+      r?.warnings?.length ? h('ul', { class: 'warnings' }, r.warnings.map((p) => h('li', null, p))) : null);
     startBtn.disabled = lastCheck.problems.length > 0 || !r;
   }
   function schedule() { clearTimeout(timer); startBtn.disabled = true; timer = setTimeout(check, 350); }
@@ -884,9 +886,14 @@ function runView(id) {
           perMin ? h('span', { class: 'muted' }, `${fmtNum(Math.round(perMin * 10) / 10)} games a minute`) : null,
           m.study ? h('a', { href: `#study/${enc(m.study)}` }, 'Open its study') : null),
         actions),
-      h('div', { class: 'export' },
-        h('a', { class: 'button primary big', href: `/api/runs/${enc(id)}/export`, download: true }, 'Export for analysis'),
-        h('span', { class: 'muted' }, 'This zip has everything; give it to Claude.'))));
+      m.study
+        // Part of a study: the study's zip carries every part (whole games and the quick wars), so offer it first.
+        ? h('div', { class: 'export' },
+          h('a', { class: 'button primary big', href: `/api/studies/${enc(m.study)}/export`, download: true }, 'Export the whole study for Claude'),
+          h('span', { class: 'muted' }, 'Every part of the study in one zip. ', h('a', { href: `/api/runs/${enc(id)}/export`, download: true }, 'Only this part'), '.'))
+        : h('div', { class: 'export' },
+          h('a', { class: 'button primary big', href: `/api/runs/${enc(id)}/export`, download: true }, 'Export for analysis'),
+          h('span', { class: 'muted' }, 'This zip has everything; give it to Claude.'))));
   }
   function deleteControl() {
     if (!confirmOpen) return h('button', { class: 'danger', onclick: () => { confirmOpen = true; drawHead(); head.querySelector('.confirm button')?.focus(); } }, 'Delete run');

@@ -49,11 +49,57 @@ const text = (hour: number) => {
 };
 
 /** Sets `a.b.c=value` on the rules: `rules.` is the economy rule book, `land.` the map and its land rules. */
+/**
+ * `rules.strategy.scale.<path>`: not a rule of its own but every country's own value of the strategy
+ * number at <path> (the default file's and each country file that sets it) times this many thousandths,
+ * so 1200 makes every country 20% bolder while keeping what sets them apart. A number in thousandths
+ * that is a share (its value at most 1000 to begin with, and named a share or an Alarm level) stays at
+ * most 1000.
+ */
+export const SCALE_PREFIX = 'rules.strategy.scale.';
+
+/** The strategy files that set their own value of a default strategy number (`offensive.x` and `habits.x` are merged one level deep). */
+export function ownValueIn(rest: string[]): string[] {
+  const book = (RULES as unknown as { strategy?: { countries?: Record<string, Record<string, unknown>> } }).strategy;
+  const out: string[] = [];
+  for (const [c, own] of Object.entries(book?.countries ?? {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const top = own[rest[0]!];
+    if (top === undefined) continue;
+    if ((rest[0] === 'offensive' || rest[0] === 'habits') && rest.length > 1) { if ((top as Record<string, unknown>)[rest[1]!] !== undefined) out.push(c); }
+    else out.push(c);
+  }
+  return out;
+}
+
+function scaleStrategy(rest: string[], milli: number): void {
+  const book = (RULES as unknown as { strategy: { default: Record<string, unknown>; countries: Record<string, Record<string, unknown>> } }).strategy;
+  const capped = /share|alarm/i.test(rest.join('.'));
+  const scaleAt = (root: Record<string, unknown>, parts: string[]) => {
+    let at: Record<string, unknown> | undefined = root;
+    for (const k of parts.slice(0, -1)) { const next = at?.[k]; if (next === null || typeof next !== 'object') return; at = next as Record<string, unknown>; }
+    const leaf = parts[parts.length - 1]!;
+    const v = at?.[leaf];
+    if (typeof v !== 'number' || !at) return;
+    let scaled = Math.round((v * milli) / 1000);
+    if (capped && v <= 1000) scaled = Math.min(1000, scaled);
+    at[leaf] = scaled;
+  };
+  scaleAt(book.default, rest);
+  for (const c of ownValueIn(rest)) {
+    // A country file holds its own copy of a whole object (arsenalShareMilli), or, for offensive and habits, only the keys it changes.
+    const own = book.countries[c]!;
+    if (rest[0] !== 'offensive' && rest[0] !== 'habits' && rest.length > 1) own[rest[0]!] = structuredClone(own[rest[0]!]);
+    else if (rest.length > 1) own[rest[0]!] = { ...(own[rest[0]!] as object) };
+    scaleAt(own, rest);
+  }
+}
+
 export function applySets(world: World, sets: string[]): void {
   const roots: Record<string, unknown> = { rules: RULES, land: world.land };
   for (const s of sets) {
     const eq = s.indexOf('=');
     if (eq < 0) throw new Error(`--set needs path=value, got "${s}"`);
+    if (s.startsWith(SCALE_PREFIX)) { scaleStrategy(s.slice(SCALE_PREFIX.length, eq).split('.'), Number(JSON.parse(s.slice(eq + 1)))); continue; }
     const path = s.slice(0, eq).split('.');
     const value = JSON.parse(s.slice(eq + 1));
     let at = roots[path[0]!] as Record<string, unknown> | undefined;

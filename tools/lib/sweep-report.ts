@@ -13,6 +13,8 @@ const BINS = 5;
 export interface SweepReportExtra {
   links?: { label: string; path: string }[];
   notes?: string[];
+  /** Settings that do not reach every country they seem to (shown near the top). */
+  warnings?: string[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -622,7 +624,13 @@ function buildSummary(plan: SweepPlan, outcomes: Record<string, OutcomeInfo>, a:
   );
   L.push(`- Total processor time: ${fmt(a.cpu / 60)} minutes`);
   if (a.goals.length) L.push(`- Goals: ${a.goals.map(([o, g]) => `${o} ${goalText(g)} (weight ${goalWeight(g)})`).join('; ')}`);
+  if (a.settings.some((s) => s.path.startsWith('rules.strategy.scale.'))) L.push('- A setting named rules.strategy.scale.<number> multiplies every country\'s own value of that strategy number (in thousandths: 1000 = as is, 1200 = 20% more), the default file and each country file that sets its own.');
   L.push('');
+  if (extra?.warnings?.length) {
+    L.push('## Settings that missed the great powers', '', 'Their effects below come from the small countries alone: read them with care.', '');
+    for (const w of extra.warnings) L.push(`- ${w}`);
+    L.push('');
+  }
 
   if (a.failedGames) {
     const errs = new Map<string, number>();
@@ -823,6 +831,19 @@ function buildSummary(plan: SweepPlan, outcomes: Record<string, OutcomeInfo>, a:
     L.push(`| Verdict | Games | Share | Rules as they are |`, `|---|---|---|---|`);
     for (const [k, c] of [...count].sort((a, b) => b[1].all - a[1].all || (a[0] < b[0] ? -1 : 1))) L.push(`| ${k} | ${c.all} | ${pct(c.all / whys.length)} | ${baseGames ? `${c.base} of ${baseGames}` : '–'} |`);
     L.push('');
+    // Whole games follow several wars: one table per war.
+    const WAR_NAMES: Record<string, string> = { 'DEU-FRA': 'Germany against France (Paris)', 'DEU-SUN': 'Barbarossa (Moscow)', 'JPN-CHN': 'Japan in China (Nanking)', 'GBR-DEU': 'Britain and its allies back to Germany (Berlin)' };
+    const wars = [...new Set(whys.flatMap((r) => Object.keys(r.whys ?? {})))].sort();
+    for (const war of wars.filter((w) => w !== 'DEU-FRA')) {
+      const these = whys.filter((r) => r.whys?.[war]);
+      const by = new Map<string, { all: number; base: number }>();
+      for (const r of these) { const k = kind(r.whys![war]!); const c = by.get(k) ?? { all: 0, base: 0 }; c.all++; if (r.combo === 0) c.base++; by.set(k, c); }
+      const base = these.filter((r) => r.combo === 0).length;
+      L.push(`### ${WAR_NAMES[war] ?? war}`, '', `| Verdict | Games | Share | Rules as they are |`, `|---|---|---|---|`);
+      for (const [k, c] of [...by].sort((a, b) => b[1].all - a[1].all || (a[0] < b[0] ? -1 : 1))) L.push(`| ${k} | ${c.all} | ${pct(c.all / these.length)} | ${base ? `${c.base} of ${base}` : '–'} |`);
+      L.push('');
+    }
+    if (wars.length) L.push(`The first table is Germany against France; each game's why report (stories/<game>.why.md) has a section per war.`, '');
   }
 
   // What the computer did: the diary as numbers, refused orders and alarms, over every game.

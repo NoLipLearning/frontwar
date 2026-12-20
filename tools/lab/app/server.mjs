@@ -382,7 +382,7 @@ Hand this whole zip to Claude. It holds ${s.runIds.length} runs, ${p.done} games
 - "Which mix comes closest to history in France 1940 and in Russia 1941 at the same time? Is the difference bigger than luck?"
 - "What would you change in the rule files, and what should the next, smaller run test to confirm it?"
 - "Read each summary's 'Why it went the way it did' and 'What the computer did, across all games'. Which habits of the computer's play show up whatever the numbers, and what in its logic would you change?"
-- "In the road to war 1936-39, does the build-up (factories, formations, Alarm) and the pre-war history track history? In the ten-year games, how does 1942-45 go?"
+- "In the whole 1936-45 games, when did each capital fall (capitalFell), how much ground had each great power lost on 1 Dec 1941, 1 Jul 1943 and 1 May 1945 (lostPct41/43/45), and what do the why reports for Barbarossa, Japan in China and the Allies' way back to Berlin say broke first?"
 
 ## In each run folder
 
@@ -434,7 +434,7 @@ function check(plan) {
   let games = 0, combinations = 0;
   if (!problems.length) { games = E.listGames(plan).length; combinations = E.combinations(plan); }
   const minutes = Math.ceil((games * E.minutesPerGame(plan)) / DEFAULT_JOBS);
-  return { problems, games, combinations, minutes };
+  return { problems, warnings: problems.length || typeof E.warnings !== "function" ? [] : E.warnings(plan), games, combinations, minutes };
 }
 
 let catalogCache = null;

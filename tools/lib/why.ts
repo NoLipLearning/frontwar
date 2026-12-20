@@ -216,6 +216,14 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
  * defender left the war: where whyOfSession stops), `finish()` for the report; `detach()` closes
  * the diary (finish does too). The diary is never read by the rules, so the game is unchanged.
  */
+/** The diaries listening now: several wars of one game can be followed at once, each keeper taking its own countries' notes. */
+const listening = new Set<DiaryKeeper>();
+function rewire(): void {
+  if (listening.size === 0) setDiary(null);
+  else if (listening.size === 1) setDiary([...listening][0]!);
+  else { const all = [...listening]; setDiary({ note: (hour, country, subject, code, data) => { for (const k of all) k.note(hour, country, subject, code, data); } }); }
+}
+
 export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day: () => boolean; finish: (seen?: { fell?: string }) => { body: string; headline: string; measures: Record<string, number> }; detach: () => void } {
   const until = p.until;
   const keeper = new DiaryKeeper(new Set([p.attacker, p.defender]));
@@ -228,7 +236,8 @@ export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day
   // Daily picture kept beside the diary: who holds the objective, war or not, formations on each side.
   const daily: Day[] = [];
   let fell = '', gaveUp = '';
-  setDiary(keeper);
+  listening.add(keeper);
+  rewire();
   let stopped = false;
   const day = (): boolean => {
     if (stopped) return true;
@@ -286,7 +295,7 @@ export function watchWhy(world: World, session: GameSession, p: WhyWatch): { day
     return false;
   };
   let open = true;
-  const detach = () => { if (open) { open = false; setDiary(null); } };
+  const detach = () => { if (open) { open = false; listening.delete(keeper); rewire(); } };
   // `seen.fell`: the caller judged the objective fallen itself (the Tuning Lab stops when the capital's province falls).
   const finish = (seen: { fell?: string } = {}) => {
     detach();

@@ -81,6 +81,8 @@ export interface SweepRecord {
   error?: string;
   /** The why report's one-line verdict (the objective fell, or the first broken link from armies to objective). */
   why?: string;
+  /** Whole games: each war followed with the diary ("DEU-FRA", "DEU-SUN", "JPN-CHN", "GBR-DEU") and its verdict. */
+  whys?: Record<string, string>;
   /** What the computer did: counted refusal reasons ("DEU army.attack: <reason>") and alarm days ("DEU army.idle"), the most frequent of each. */
   behaviour?: { refused: Record<string, number>; alarms: Record<string, number> };
 }

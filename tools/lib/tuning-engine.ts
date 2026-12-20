@@ -19,10 +19,10 @@ import worldJson from '../../public/map/world.json';
 import start1939Json from '../../public/scenario/1939.json';
 import { buildCatalog, runContext } from './sweep-context';
 import {
-  checkPaths, checkPlan as checkPlanShape, combos, games, keepGame as keepSweepGame, outcomeInfo, playSweepGame, readResults as readSweepResults,
+  checkPaths, checkPlan as checkPlanShape, combos, games, keepGame as keepSweepGame, outcomeInfo, planWarnings, playSweepGame, readResults as readSweepResults,
   writeSweepReport, type PlayedGame, type SweepGame,
 } from './sweep';
-import { WARS } from './quick';
+import { SCALE_PREFIX, WARS } from './quick';
 import { isRange, type OutcomeInfo, type SweepGoal, type SweepPlan, type SweepRecord, type SweepTest } from './sweep-types';
 import type { World } from './world';
 
@@ -138,6 +138,11 @@ export function minutesPerGame(plan: SweepPlan): number {
 let catalogCache: RuleEntry[] | null = null;
 export function catalog(): RuleEntry[] {
   return (catalogCache ??= buildCatalog());
+}
+
+/** Warnings that do not stop a plan: settings that miss the great powers. */
+export function warnings(plan: SweepPlan): string[] {
+  try { return planWarnings(plan); } catch { return []; }
 }
 
 /** Problems with a plan (empty = fine), including settings that name no rule. */
@@ -272,21 +277,22 @@ const STUDY_PATHS: Record<string, string[]> = {
     'land.rules.manpower.growthYearlyMilli',
     'land.rules.combat.fortDefencePerLevelMilli',
   ],
+  // Strategy numbers that great powers set in their own files are scaled (rules.strategy.scale.*), so
+  // every country moves and keeps what sets it apart; a default-file path would only reach small countries.
+  // Fewer numbers than the wars: a whole game is long and noisy, so each mix gets more games.
   game1936: [
-    'rules.strategy.default.offensive.oddsMilli',
-    'rules.strategy.default.offensive.mainWantMilli',
+    'rules.strategy.scale.offensive.oddsMilli',
+    'rules.strategy.scale.offensive.mainWantMilli',
     'land.rules.combat.breakthrough.maxCutMilli',
-    'land.rules.combat.orgRecoveryDailyMilli',
     'land.rules.supply.foreignGroundMilli',
-    'rules.strategy.default.arsenalShareMilli.war',
-    'rules.strategy.default.arsenalShareMilli.prepare',
-    'rules.strategy.default.prepareAtAlarmMilli',
+    'rules.strategy.scale.arsenalShareMilli.war',
+    'rules.strategy.scale.prepareAtAlarmMilli',
   ],
   game1939: [
-    'rules.strategy.default.offensive.oddsMilli',
-    'rules.strategy.default.offensive.holdMilli',
-    'rules.strategy.default.offensive.mainWantMilli',
-    'rules.strategy.default.offensive.minManpowerMilli',
+    'rules.strategy.scale.offensive.oddsMilli',
+    'rules.strategy.scale.offensive.holdMilli',
+    'rules.strategy.scale.offensive.mainWantMilli',
+    'rules.strategy.scale.offensive.minManpowerMilli',
     'land.rules.combat.breakthrough.maxCutMilli',
     'land.rules.combat.fortDefencePerLevelMilli',
     'land.rules.combat.orgRecoveryDailyMilli',
@@ -294,10 +300,10 @@ const STUDY_PATHS: Record<string, string[]> = {
   ],
   // The peaceful years: how fast the computer builds and arms, when it goes to a war footing, and how tension and war support build.
   peace1936: [
-    'rules.strategy.default.arsenalShareMilli.build',
-    'rules.strategy.default.arsenalShareMilli.prepare',
-    'rules.strategy.default.prepareAtAlarmMilli',
-    'rules.strategy.default.habits.threatShareMilli',
+    'rules.strategy.scale.arsenalShareMilli.build',
+    'rules.strategy.scale.arsenalShareMilli.prepare',
+    'rules.strategy.scale.prepareAtAlarmMilli',
+    'rules.strategy.scale.habits.threatShareMilli',
     'rules.peaceSlowdown.DEU.constructionMilli',
     'rules.politics.alarm.justifyBaseMilli',
     'rules.politics.alarm.decayMilli',
@@ -307,6 +313,7 @@ const STUDY_PATHS: Record<string, string[]> = {
 
 /** The value a rule path has now (a country's strategy falls back to the default one), or undefined. */
 export function ruleValue(path: string): unknown {
+  if (path.startsWith(SCALE_PREFIX)) return 1000;
   const roots: Record<string, unknown> = { rules: RULES, land: world().land };
   const get = (parts: string[]) => {
     let at: unknown = roots[parts[0]!];
@@ -324,6 +331,8 @@ export function ruleValue(path: string): unknown {
 
 /** The range a study draws a number from: the catalog's min and max when it has them, else half to one and a half times its value. */
 function studyRange(path: string, entries: Map<string, RuleEntry>): { min: number; max: number } | null {
+  // Every country's own value from 60% to 140% of what it is now.
+  if (path.startsWith(SCALE_PREFIX)) return { min: 600, max: 1400 };
   const e = entries.get(path) as { min?: number; max?: number; value?: unknown } | undefined;
   const value = typeof e?.value === 'number' ? e.value : ruleValue(path);
   if (e && typeof e.min === 'number' && typeof e.max === 'number' && e.min < e.max) return { min: e.min, max: e.max };
@@ -352,7 +361,9 @@ export function studyPlans(id: string, budget = DEFAULT_BUDGET): SweepPlan[] {
     const info = TESTS.find((t) => t.id === testId)!;
     const games = Math.max(2, Math.round(budget * share));
     const big = budget >= 60;
-    const repeats = info.test.kind === 'game' ? (big ? 3 : 1) : big ? 4 : games >= 4 ? 2 : 1;
+    // Whole games: luck decides most of a ten-year game (65% of the spread in the first overnight
+    // study), so big studies play each mix five times rather than three.
+    const repeats = info.test.kind === 'game' ? (big ? 5 : 1) : big ? 4 : games >= 4 ? 2 : 1;
     const mixes = Math.max(1, Math.floor(games / repeats) - 1);
     const settings: SweepPlan['settings'] = {};
     for (const path of STUDY_PATHS[testId] ?? []) {

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkPlan, histories, outcomes, studies, studyPlans, testOf, tests, warWorldFile } from '../tools/lib/tuning-engine';
+import { checkPlan, histories, outcomes, studies, studyPlans, testOf, tests, warWorldFile, warnings } from '../tools/lib/tuning-engine';
 import { games, outcomeInfo } from '../tools/lib/sweep';
 import type { SweepPlan } from '../tools/lib/sweep-types';
 
@@ -42,8 +42,14 @@ describe('Tuning Lab engine', () => {
     expect(run).toBeDefined();
     expect(run.plan.test).toEqual({ kind: 'game', years: 10, start: '1936' });
     expect(checkPlan(run.plan)).toEqual([]);
-    expect(Object.keys(run.plan.settings)).toHaveLength(8);
-    expect(outcomes(run.plan, [{ run: '0#0', combo: 0, values: {}, rep: 0, seed: 1, seconds: 1, outcomes: { 'FRA.capitalFell': 1940.45, 'DEU.arsenals39': 70 } }])['FRA.capitalFell']!.unit).toBe('year');
+    expect(Object.keys(run.plan.settings)).toHaveLength(6);
+    expect(run.plan.repeats).toBe(5);
+    const info = outcomes(run.plan, [{ run: '0#0', combo: 0, values: {}, rep: 0, seed: 1, seconds: 1, outcomes: { 'FRA.capitalFell': 1940.45, 'DEU.arsenals39': 70, 'SUN.lostPct41': 40, alarmYear75: 1938.7 } }]);
+    expect(info['FRA.capitalFell']!.unit).toBe('year');
+    expect(info['SUN.lostPct41']!.unit).toBe('%');
+    expect(info.alarmYear75!.unit).toBe('year');
+    // Every study number reaches the great powers (none is shadowed by a country's own strategy file).
+    for (const s of studies(400)) for (const r of s.runs) expect(warnings(r.plan)).toEqual([]);
   });
 
   it('checks plans, including settings that name no rule', () => {
@@ -52,6 +58,11 @@ describe('Tuning Lab engine', () => {
     expect(checkPlan({ ...plan, settings: { 'land.rules.combat.nothingHere': [1] } })[0]).toMatch(/nothingHere/);
     expect(checkPlan({ ...plan, name: 'bad name' })).toHaveLength(1);
     expect(checkPlan({ ...plan, design: 'grid' })[0]).toMatch(/random/);
+    // A scaled strategy number must exist in the default file; a default-file number that the great powers set themselves is flagged.
+    expect(checkPlan({ ...plan, settings: { 'rules.strategy.scale.arsenalShareMilli.war': { min: 600, max: 1400 } } })).toEqual([]);
+    expect(checkPlan({ ...plan, settings: { 'rules.strategy.scale.noSuchNumber': [1000] } })[0]).toMatch(/noSuchNumber/);
+    expect(warnings({ ...plan, settings: { 'rules.strategy.default.arsenalShareMilli.war': [500] } })[0]).toMatch(/does not reach .*DEU.*scale\.arsenalShareMilli\.war/);
+    expect(warnings(plan)).toEqual([]);
   });
 
   it('builds studies that fit their games budget and only vary real rules', () => {

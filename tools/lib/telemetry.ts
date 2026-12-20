@@ -63,7 +63,9 @@ export const ARMY_EVERY_DAYS = 7;
 // ---- Caps (so one game's story stays small) ----------------------------------------------------
 
 export const STORY_CAP_BYTES = 300_000;
-const EVENT_CAP = 250;
+/** Events kept per game: those of the watched great powers and, apart, everyone else's (small countries joining and leaving wars filled the log by 1942 in ten-year games). */
+const EVENT_CAP = 300;
+const MINOR_EVENT_CAP = 100;
 const BIG_BATTLES = 30;
 const PAIR_CAP = 120;
 const REFUSED_SAMPLE_CAP = 40;
@@ -528,11 +530,16 @@ export class Telemetry {
 
   // ---- events ----
 
+  private majorEvents = 0;
+  private minorEvents = 0;
   private event(kind: StoryEventKind, who: string[], text: string): void {
-    if (this.story.events.length >= EVENT_CAP) {
+    // Joining or leaving a war is the joiner's event; anything else belongs to everyone it names.
+    const major = kind === 'war.joined' || kind === 'war.left' ? this.watchSet.has(who[0] ?? '') : who.length === 0 || who.some((c) => this.watchSet.has(c));
+    if (major ? this.majorEvents >= EVENT_CAP : this.minorEvents >= MINOR_EVENT_CAP) {
       this.story.eventsDropped++;
       return;
     }
+    if (major) this.majorEvents++; else this.minorEvents++;
     this.story.events.push({ date: dayText(this.session.state.hour), kind, who, text });
   }
 
@@ -1006,8 +1013,11 @@ export class Telemetry {
       }
       if (thinned) continue;
       if (this.story.events.length > 100) {
-        this.story.eventsDropped += this.story.events.length - 100;
-        this.story.events = this.story.events.slice(0, 100);
+        // Small countries' comings and goings go first, then the latest events.
+        const keep = this.story.events.filter((e) => !((e.kind === 'war.joined' || e.kind === 'war.left') && !this.watchSet.has(e.who[0] ?? '')));
+        const next = keep.length < this.story.events.length ? keep : this.story.events.slice(0, 100);
+        this.story.eventsDropped += this.story.events.length - next.length;
+        this.story.events = next;
         continue;
       }
       break;
@@ -1059,8 +1069,11 @@ export function storyDigest(story: GameStory): string {
   out.push(`Battles ${story.battles.count}; design alarms ${story.alarms.filter((a) => !a.code.startsWith('invariant.')).length}${story.alarmsDropped ? ` (+${story.alarmsDropped} dropped)` : ''}; events ${story.events.length}${story.eventsDropped ? ` (+${story.eventsDropped} dropped)` : ''}.`);
   out.push('');
   out.push('### Key events');
-  const key = story.events.filter((e) => e.kind !== 'posture' && e.kind !== 'war.left');
-  const shown = key.slice(0, 16);
+  // The headlines of the whole game: wars, surrenders, peaces and capitals that involve a watched great power.
+  const watched = new Set(story.countries);
+  const KEY = new Set(['war.declared', 'surrender', 'peace', 'capital.fell', 'capital.retaken', 'civilwar', 'outcome', 'landless']);
+  const key = story.events.filter((e) => KEY.has(e.kind) && (e.who.length === 0 || e.who.some((c) => watched.has(c))));
+  const shown = key.slice(0, 40);
   for (const e of shown) out.push(`- ${e.date} ${e.text}`);
   if (key.length > shown.length) out.push(`- … ${key.length - shown.length} more`);
   if (key.length === 0) out.push('- none');
