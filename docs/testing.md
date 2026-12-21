@@ -48,7 +48,7 @@ What the checks cover today: battles (the stronger side wins, no cliff between a
 lopsided fight, the loser bleeds more, a beaten line is destroyed when pursued, waves of fresh
 formations break a dug-in line, forts count in mountains), surrender (will to fight moves the
 breaking point, the capital matters but is not everything, no instant collapse), war support (lost
-land wears it down), air losses (the bigger air force loses a smaller share), the map (links both
+land wears it down), manpower (the fallen do not come forward again), air losses (the bigger air force loses a smaller share), the map (links both
 ways, Gibraltar and the Turkish Straits are great-river crossings) and the 1939 start (great powers at
 peace man their strong rivals' borders). Checks that still fail are open problems, listed in the report
 with where to look.
