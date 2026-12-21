@@ -401,7 +401,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       // Netherlands as well as the United States when it struck on 7 December 1941. Justifying starts
       // when the time it takes (plus a month, for Mandate and the limit on goals at once) would just end on that date; the war itself still waits.
       const target = amb.target;
-      if (amb.onlyIfTargetAtWar || amb.onlyIfAtWarWith || !state.countries[target] || overlordOf(state, target) || !ownsLand(state, target) || isAtWar(state, country, target) || hasWarGoal(state, country, target) || isJustifying(state, country, target)) continue;
+      // (A war that waits on another war, as the Low Countries waited on France, is justified ahead
+      // too: Germany struck the Netherlands, Belgium and Luxembourg on one day, 10 May 1940.)
+      if (amb.onlyIfTargetAtWar || !state.countries[target] || overlordOf(state, target) || !ownsLand(state, target) || isAtWar(state, country, target) || hasWarGoal(state, country, target) || isJustifying(state, country, target)) continue;
       if (day + justifyDays(state, rules, country, target) + 30 < dayFromText(amb.notBefore)) continue;
       const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
       if (mandate >= rules.justify.costMilli && valid(state, rules, cmd)) {
@@ -437,6 +439,9 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       if (ours * 1000 >= theirs * ratio && canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
         if (noting()) note(state.hour, country, target, 'plan.war', { target, why: `ambition from ${amb.notBefore}`, ours, theirs, needMilli: ratio });
+        // Wars meant to go with one already on (whileAtWar) are all declared on the same day, as the
+        // Low Countries were in 1940, rather than one a month (the army waited weeks for each).
+        if (amb.whileAtWar) continue;
         break;
       }
       if (noting()) note(state.hour, country, target, 'plan.warWait', { target, ours, theirs, needMilli: ratio, why: ours * 1000 < theirs * ratio ? 'too weak' : (() => { const c = canDeclareWar(state, rules, country, target); return c.ok ? 'cannot declare' : c.reason; })() });

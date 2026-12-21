@@ -161,6 +161,8 @@ export interface Habits {
   fleetRunOddsMilli?: number;
   /** Home defence: one fighter wing in this many flies interception over its country's raided industry and ports before any front. Absent: fronts first. */
   homeDefenceEvery?: number;
+  /** Share of its fighter wings, in thousandths, a country keeps at home on interception over its richest industry, whatever the fronts need. Absent: none. */
+  homeFightersMilli?: number;
 }
 
 /**

@@ -1,16 +1,16 @@
 {
- "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41. Rifles lowered and support equipment and medium tanks raised again 2026-12-13 (28,000 spare rifle kits sat in store while support equipment ran out). Support equipment raised and rifles and guns lowered 2026-12-11 to match what its infantry division (four support companies) is made of: about 62% rifles, 13% guns and 25% support equipment by work; with 8% support equipment its army stopped growing in 1939.",
+ "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41. Rifles lowered and support equipment and medium tanks raised again 2026-12-13 (28,000 spare rifle kits sat in store while support equipment ran out). Support equipment raised and rifles and guns lowered 2026-12-11 to match what its infantry division (four support companies) is made of: about 62% rifles, 13% guns and 25% support equipment by work; with 8% support equipment its army stopped growing in 1939. Air share raised 2026-12-21 from 18% to 33% of peacetime Arsenals: the Luftwaffe took about 40% of German armament spending in 1936-39 and had about 3,500 combat aircraft in the west in May 1940; at 18% Germany had about 1,800 planes over France against 2,450 British.",
  "production": {
   "peace": {
-   "infantry_kit": 23,
-   "artillery": 13,
-   "support_kit": 19,
-   "motor_transport": 7,
-   "light_tank": 4,
-   "medium_tank": 16,
-   "fighter": 10,
-   "close_support": 6,
-   "bomber": 2
+   "infantry_kit": 17,
+   "artillery": 11,
+   "support_kit": 16,
+   "motor_transport": 6,
+   "light_tank": 3,
+   "medium_tank": 14,
+   "fighter": 16,
+   "close_support": 10,
+   "bomber": 7
   },
   "war": {
    "infantry_kit": 19,
@@ -62,7 +62,10 @@
  "habits": {
   "levySavingMilli": 300,
   "armourSpearhead": true,
-  "stockpileDays": { "prepare": 365, "war": 180 },
+  "stockpileDays": {
+   "prepare": 365,
+   "war": 180
+  },
   "stockpileFillDays": 365,
   "stockpileNote": "The Four Year Plan (1936) laid in imported ores: at the outbreak of war Germany held months of chrome, tungsten and other alloying ores. Prepare: a year of the shortfall; at war, half a year where sellers can be found."
  },

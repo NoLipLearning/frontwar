@@ -1437,6 +1437,8 @@ function coalitionFighting(state: GameState, a: CountryId, b: CountryId, held: R
 const MIN_FLEET_WARSHIPS = 3;
 /** Fronts against the main effort's enemy weigh this many times more when wings pick where to fly. */
 const MAIN_FRONT_AIR_WEIGHT = 3;
+/** Each formation of ours attacking into a state counts this many times towards sending the air there. */
+const ATTACK_AIR_WEIGHT = 4;
 /** Wings a country moves to new airfields in one week, at most. */
 const MAX_AIR_REBASES = 6;
 /** How far submarines and escort groups look for convoy lanes from their home zone, in sea zones. */
@@ -1828,13 +1830,23 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     if (unit.owner === country) own[at]!++;
     else if (enemies.includes(unit.owner)) hostile[at]!++;
   }
+  // Our formations on their way into enemy ground, by the state they attack: the air goes where the
+  // army attacks (before, it went over the state with the most formations, often a quiet one).
+  const pushing = land.stateIds.map(() => 0);
+  for (const id of state.marching) {
+    const unit = state.units[id];
+    if (!unit || unit.owner !== country || unit.path.length === 0) continue;
+    const to = unit.path[unit.path.length - 1]!;
+    const holder = state.control[to] ?? state.states[land.state[to] ?? '']?.owner ?? '';
+    if (enemies.includes(holder)) pushing[land.stateIndex[land.state[to]!]!]!++;
+  }
   // States where the two armies touch, busiest first.
   const fronts: { id: string; score: number }[] = [];
   land.stateIds.forEach((id, i) => {
     if (own[i] === 0 && hostile[i] === 0) return;
     const near = land.stateNeighbours[i]!;
     const contact = (own[i]! > 0 && (hostile[i]! > 0 || near.some((n) => hostile[n]! > 0))) || (hostile[i]! > 0 && near.some((n) => own[n]! > 0));
-    if (contact) fronts.push({ id, score: own[i]! + hostile[i]! });
+    if (contact) fronts.push({ id, score: own[i]! + hostile[i]! + pushing[i]! * ATTACK_AIR_WEIGHT });
   });
   // The front of the land war's main effort counts three times: the air goes where the plan attacks.
   const mainEnemy = (state.strategy?.[country]?.main ?? '').split(/[@#]/)[0] ?? '';
@@ -1930,6 +1942,16 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
   };
   const every = habits?.homeDefenceEvery ?? 0;
   let fighters = 0;
+  // Fighters kept at home whatever the fronts need (homeFightersMilli): Britain held most of Fighter
+  // Command back from France in 1940. They wait on interception over the richest home industry.
+  const homeShare = habits?.homeFightersMilli ?? 0;
+  let keepHome = 0;
+  let homeWorks: { id: string; score: number }[] | undefined;
+  if (homeShare > 0) {
+    let n = 0;
+    for (const w of mine) if (rules.planes[w.type]?.missions.includes('interception')) n++;
+    keepHome = Math.floor((n * homeShare) / MILLI);
+  }
   for (const wing of mine) {
     const rule = rules.planes[wing.type];
     // Ground-war missions for the front; ship killers and transports have their own work.
@@ -1944,6 +1966,15 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const ready = !!rule && wing.planes > 0 && !worn && deployDaysLeft(state, wing) === 0;
     const reach = (id: string) => withinKm(land, wing.base, id, rule!.rangeKm);
     const can = (m: Mission) => ready && rule!.missions.includes(m);
+    if (keepHome > 0 && can('interception')) {
+      homeWorks ??= land.stateIds.filter((id) => state.states[id]?.owner === country && !state.occupation[id]).map((id) => ({ id, score: state.states[id]!.workshops + state.states[id]!.arsenals })).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+      const home = homeWorks.find((f) => reach(f.id));
+      if (home) {
+        keepHome--;
+        if (wing.mission !== 'interception' || wing.target !== home.id) commands.push({ type: 'wing.mission', country, wing: wing.id, mission: 'interception', target: home.id });
+        continue;
+      }
+    }
     // Home defence: one fighter wing in a few looks to its own country's raided industry and ports first.
     const guard = can('interception') && every > 0 && fighters++ % every === every - 1 ? underRaid().find((f) => reach(f.id)) : undefined;
     const front = !guard && !shipKiller && ready && mission ? fronts.find((f) => reach(f.id)) : undefined;

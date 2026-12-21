@@ -194,6 +194,30 @@ const BATTLE_CHECKS: Check[] = [
       return { holds, measured: `no forts: attacker won ${pct(open.winShare)} in ${Math.round(open.hours.mean)} h; forts 3: ${pct(forts.winShare)} in ${Math.round(forts.hours.mean)} h` };
     },
   },
+  {
+    id: 'battle.better-kit-wins',
+    system: 'land battles',
+    claim: 'Equipment counts: the same formations with one generation newer kit (infantry_kit_2 for infantry, medium_tank_2 for armour) do clearly better in the mirror match than with the older kit, on plains with no river and no forts. Chosen near the tipping point (3 infantry against 2; 2 armour against 5), where a win is not certain either way. Threshold: the average margin of the newer kit (the battle lab score, -1 to 1, of how a battle went for the attackers) is at least 0.08 better than that of the older kit, in both cases. Measured 0.14 and 0.11 with 20 runs; the win rate alone is a cliff (3 v 2 infantry goes from 10% to 95% with one more formation), so the margin shows the edge better.',
+    look: 'Research bonuses (`land.<type>.attack` / `defence` in data/rules/research.json), `researched` in src/sim/land.ts, combat.maxBonusMilli, the loss curve (combat.lossCurve).',
+    run: (world, runs) => {
+      const n = Math.min(runs, 20);
+      const parts: string[] = [];
+      let holds = true;
+      for (const [kind, tech, na, nd] of [['infantry', 'infantry_kit_2', 3, 2], ['armour', 'medium_tank_2', 2, 5]] as const) {
+        const att = (c: string, techs: string[]): LabSide => side(c, { [kind]: na }, { techs });
+        const def = (c: string, techs: string[]): LabSide => side(c, { [kind]: nd }, { techs });
+        const newAttacks = fightMany(world, battle(`${kind}-new-att`, 'plains', att('DEU', [tech]), def('FRA', [])), n);
+        const oldAttacks = fightMany(world, battle(`${kind}-old-att`, 'plains', att('DEU', []), def('FRA', [tech])), n);
+        const even = fightMany(world, battle(`${kind}-even`, 'plains', att('DEU', []), def('FRA', [])), n);
+        // First-hour numbers: the attackers' base attack and the defenders' base defence, as the battle uses them.
+        const base = (r: typeof newAttacks, who: 'attackers' | 'defenders') => r.opening?.[who].lines[0]?.base ?? 0;
+        const gain = (a: number, b: number) => (b > 0 ? `+${Math.round(((a - b) * 100) / b)}%` : 'n/a');
+        if (newAttacks.margin - oldAttacks.margin < 0.08) holds = false;
+        parts.push(`${kind} ${na} v ${nd}: new kit attacking won ${pct(newAttacks.winShare)} (${Math.round(newAttacks.hours.median)} h, margin ${newAttacks.margin.toFixed(2)}), old kit attacking won ${pct(oldAttacks.winShare)} (${Math.round(oldAttacks.hours.median)} h, margin ${oldAttacks.margin.toFixed(2)}), same kit both sides ${pct(even.winShare)}; attack ${base(oldAttacks, 'attackers')} old, ${base(newAttacks, 'attackers')} new (${gain(base(newAttacks, 'attackers'), base(oldAttacks, 'attackers'))}); defence ${base(newAttacks, 'defenders')} old, ${base(oldAttacks, 'defenders')} new (${gain(base(oldAttacks, 'defenders'), base(newAttacks, 'defenders'))})`);
+      }
+      return { holds, measured: parts.join('; ') };
+    },
+  },
 ];
 
 // ------------------------------------------------------------------ surrender (pure function)
