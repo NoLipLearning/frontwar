@@ -79,6 +79,12 @@ export interface SupplyRules {
   portCapacity?: number;
   /** Share of capacity available in a state owned by someone else. */
   foreignGroundMilli: number;
+  /**
+   * Friends share a state's roads: the formations of allies and subjects in one state draw on one
+   * capacity (the largest any of them has there), each line getting its share by need. Absent: each
+   * country has the state's whole capacity to itself, so three allies in one state fed three armies.
+   */
+  sharedByFriends?: boolean;
   /** Below this, formations waste away and get no reinforcements. */
   lowSupplyMilli: number;
   attritionDailyMilli: number;
@@ -1040,12 +1046,58 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     linkToCapital(state, land, country, lines, index);
   }
   for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table, index!);
+  if (land.rules.supply.sharedByFriends && table.size > 0) shareStateCapacity(state, land, table, only);
   if (table.size > 0) applyAirLift(state, land, table);
   for (const line of table.values()) {
     const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI) + (line.airMilli ?? 0);
     line.supplyMilli = line.demandMilli <= reaches ? MILLI : Math.floor((reaches * MILLI) / line.demandMilli);
   }
   return table;
+}
+
+/**
+ * Friends' formations in one state share its roads (`supply.sharedByFriends`): each friendly group
+ * in a state draws on the largest capacity any of its lines has there, split by need. Lines in
+ * pockets keep their own. With `only`, the need of countries left out is counted from their
+ * formations directly.
+ */
+function shareStateCapacity(state: GameState, land: LandData, table: Map<string, SupplyLine>, only?: ReadonlySet<CountryId>): void {
+  const byState = new Map<string, SupplyLine[]>();
+  for (const key of [...table.keys()].sort()) {
+    const line = table.get(key)!;
+    if (key.includes('|#')) continue;
+    const list = byState.get(line.state);
+    if (list) list.push(line);
+    else byState.set(line.state, [line]);
+  }
+  // Need of countries the table left out, by state and country.
+  let outside: Map<string, Map<CountryId, number>> | undefined;
+  if (only) {
+    outside = new Map();
+    for (const id of sortedIds(state.units)) {
+      const u = state.units[id]!;
+      if (only.has(u.owner)) continue;
+      const st = land.state[u.province]!;
+      let m = outside.get(st);
+      if (!m) outside.set(st, (m = new Map()));
+      m.set(u.owner, (m.get(u.owner) ?? 0) + supplyDemandMilli(land, u, state));
+    }
+  }
+  const friendCache = new Map<CountryId, Set<CountryId>>();
+  const friends = (c: CountryId) => friendCache.get(c) ?? friendCache.set(c, friendsOf(state, c)).get(c)!;
+  for (const [st, lines] of byState) {
+    const others = outside?.get(st);
+    if (lines.length < 2 && !others) continue;
+    const share = lines.map((line) => {
+      // On one side: one may march on the other's ground (either way) and they are not at war.
+      const side = (c: CountryId) => c === line.country || ((friends(line.country).has(c) || friends(c).has(line.country)) && !atWar(state, line.country, c));
+      let cap = line.capacityMilli, need = 0;
+      for (const other of lines) if (side(other.country)) { need += other.demandMilli; if (other.capacityMilli > cap) cap = other.capacityMilli; }
+      if (others) for (const [c, n] of others) if (side(c)) { need += n; cap = Math.max(cap, supplyCapacityMilli(state, land, c, st)); }
+      return need > cap && need > 0 ? Math.floor((cap * line.demandMilli) / need) : line.capacityMilli;
+    });
+    lines.forEach((line, i) => { line.capacityMilli = Math.min(line.capacityMilli, share[i]!); });
+  }
 }
 
 /**

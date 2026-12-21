@@ -842,6 +842,8 @@
     "portCapacity": 3,
     "portNote": "A state with a commercial port feeds portCapacity (3) more formations of the country that holds the port: ships unload straight onto the quays. FrontWar's own value, so that armies fighting along a coast (Shanghai, Tripoli, Normandy once a port is taken) are not held to what poor roads inland can carry. A pocket needs an enemy: formations on ground cut off from the capital only by water, such as a home island with no port, are fed like the rest of their state, and a beachhead is fed over every stretch of coast the country holds there.",
     "foreignGroundMilli": 600,
+    "sharedByFriendsNote": "Allies and subjects in one state share its roads: their formations draw on one capacity (the largest any of them has there), each getting its share by need. Before, each country had the whole state to itself, so France, Britain and Belgium fed 46 formations in the single Ardennes province of Belgium and 59 in the Netherlands, where no attack could wear them down.",
+    "sharedByFriends": true,
     "lowSupplyMilli": 500,
     "attritionDailyMilli": 10,
     "attritionFloorMilli": 300,
