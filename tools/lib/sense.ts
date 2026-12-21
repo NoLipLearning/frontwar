@@ -11,6 +11,8 @@ import { newGameState } from '../../src/game/setup';
 import { fightMany, findGround, setUpBattle, type LabScenario, type LabSide } from './battle-lab';
 import { readJson, type World } from './world';
 import { strategyOf } from '../../src/sim/strategy';
+import { dailyTraining } from '../../src/sim/formations';
+import { dateFromHour } from '../../src/sim/calendar';
 import { buildingUpOn } from '../../src/sim/ai';
 import { loadGame } from '../../src/sim';
 
@@ -252,6 +254,31 @@ function warWith(world: World): GameState {
   return state;
 }
 
+const MANPOWER_CHECKS: Check[] = [
+  {
+    id: 'manpower.losses-deplete',
+    system: 'manpower',
+    claim: 'At war, men killed or taken do not come forward again: a country that has lost a third of its recruitable men gets clearly fewer new men a month than one that has lost none.',
+    look: 'fall in src/sim/land.ts (CountryState.fallen, counted at every loss of strength), the war call-up in dailyTraining (src/sim/formations.ts), yearlyPopulation (population.ts) takes the year\'s fallen out of the people.',
+    run: (world) => {
+      const gain = (fallenShare: number) => {
+        // The 1939 start (France's conscription law of 1939), at war with Germany.
+        const state = loadGame((readJson('public/scenario/1939.json') as { save: string }).save);
+        if (!state.wars.includes('DEU|FRA')) effectWar(state, RULES, 'DEU', 'FRA', false);
+        while (dateFromHour(state.hour).day !== 1) state.hour += HOURS_PER_DAY;
+        const c = state.countries.FRA!;
+        c.fallen = Math.floor((c.recruitable * fallenShare) / 1000);
+        const before = c.manpower;
+        dailyTraining(state, world.land, ['FRA']);
+        return c.manpower - before;
+      };
+      const none = gain(0), third = gain(333);
+      const holds = third * 10 < none * 9;
+      return { holds, measured: `France at war gains ${none.toLocaleString('en')} men on the 1st of the month with no losses, ${third.toLocaleString('en')} after losing a third of its recruitable men` };
+    },
+  },
+];
+
 const WAR_SUPPORT_CHECKS: Check[] = [
   {
     id: 'warsupport.losses-wear',
@@ -382,7 +409,7 @@ const WORLD_CHECKS: Check[] = [
   },
 ];
 
-export const CHECKS: Check[] = [...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
+export const CHECKS: Check[] = [...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...MANPOWER_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
 
 /** Runs every check (or those whose id or system starts with one of `only`). */
 export function runSense(world: World, runs: number, only: string[] = []): SenseResult[] {

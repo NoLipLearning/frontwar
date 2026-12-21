@@ -394,7 +394,8 @@ export function dailyTraining(state: GameState, land: LandData, ids: string[] = 
           if (unit.owner === id) serving += formationRule(state, land, unit.formation)?.men ?? 0;
         }
         for (const order of country.training) serving += formationRule(state, land, order.template)?.men ?? 0;
-        const spare = Math.max(0, country.recruitable - serving);
+        // The fallen do not come forward again (until the yearly round takes them out of the people).
+        const spare = Math.max(0, country.recruitable - serving - (country.fallen ?? 0));
         country.manpower += Math.min(spare, Math.floor((spare * atWar) / (12 * MILLI)));
       }
     }

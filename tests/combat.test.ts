@@ -1,3 +1,4 @@
+import { formationRule } from '../src/sim/formations';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -132,6 +133,10 @@ describe('battles', () => {
     expect(defender.strengthMilli).toBeLessThan(1000);
     expect(units[0]!.province).toBe(french);
     expect(controllerOf(state, land, french)).toBe('DEU');
+    // The men both sides lost are counted as fallen: they will not come forward to serve again.
+    const men = formationRule(state, land, 'infantry')!.men;
+    expect(state.countries.FRA!.fallen).toBeGreaterThanOrEqual(Math.floor((men * (1000 - defender.strengthMilli)) / 1000) - 1);
+    expect(state.countries.DEU!.fallen ?? 0).toBeGreaterThan(0);
   });
 
   it('a British formation broken on French ground falls back over it instead of surrendering', () => {

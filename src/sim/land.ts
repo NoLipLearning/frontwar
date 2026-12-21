@@ -1741,6 +1741,14 @@ function setFortune(attack: BattleSide, defence: BattleSide, attackMilli: number
   }
 }
 
+/** Men lost with `strengthMilli` of a formation (killed, wounded or taken): they no longer serve, nor come forward again. */
+export function fall(state: GameState, land: LandData, unit: UnitState, strengthMilli: number): void {
+  if (strengthMilli <= 0) return;
+  const men = Math.floor(((formationRule(state, land, unit.formation)?.men ?? 0) * strengthMilli) / MILLI);
+  const country = state.countries[unit.owner];
+  if (men > 0 && country) country.fallen = (country.fallen ?? 0) + men;
+}
+
 /** Takes a formation off the map, out of the marching list and out of its army. */
 export function removeUnit(state: GameState, id: UnitId): void {
   setMarching(state, id, false);
@@ -1773,6 +1781,7 @@ function hit(state: GameState, land: LandData, unit: UnitState, sideLossMilli: n
   const owed = Math.floor((orgLossMilli * land.rules.combat.strengthLossShareMilli * (MILLI - saved)) / MILLI), odd = owed % MILLI;
   const strengthLoss = Math.floor(owed / MILLI) + Math.floor(((state.hour + 1) * odd) / MILLI) - Math.floor((state.hour * odd) / MILLI);
   unit.strengthMilli = Math.max(1, unit.strengthMilli - strengthLoss);
+  fall(state, land, unit, strengthBefore - unit.strengthMilli);
   tally('battle.strength', unit.owner, strengthBefore - unit.strengthMilli);
   tally('battle.hours', unit.owner, 1);
   unit.lastCombatHour = state.hour;
@@ -1937,6 +1946,7 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
           for (const c in dropped) for (const kind in dropped[c]) dropped[c]![kind] = Math.floor(dropped[c]![kind]! / MILLI) * MILLI;
           payCaptures(state, dropped);
           unit.strengthMilli -= lost;
+          fall(state, land, unit, lost);
           tally('battle.retreatLoss', unit.owner, lost);
         }
         if (unit.strengthMilli < retreat.surrenderBelowMilli) { refuge = 0; overrun = true; }
@@ -1948,6 +1958,7 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
         noteCapture(state, land, left, leader(battle.attackers), unit, unit.strengthMilli, captureShareMilli(state, land, battle.attackers));
         for (const c in left) for (const kind in left[c]) left[c]![kind] = Math.floor(left[c]![kind]! / MILLI) * MILLI;
         payCaptures(state, left);
+        fall(state, land, unit, unit.strengthMilli);
         removeUnit(state, id);
       } else {
         const standing = keep?.standing;
@@ -2069,13 +2080,16 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const atWarNow = (fighting ??= countriesAtWar(state)).has(unit.owner);
     let wasted = false;
     if (supply < rules.lowSupplyMilli && atWarNow) {
+      const fed = unit.strengthMilli;
       unit.strengthMilli = Math.max(floor, unit.strengthMilli - worn(rules.attritionDailyMilli));
+      fall(state, land, unit, fed - unit.strengthMilli);
       wasted = true;
       // A small pocket with nothing coming in starves, floor or not, and gives up in the end.
       const pocket = rules.pocket;
       if (pocket && line?.pocket && (line.pocketProvinces ?? 1) <= pocket.maxProvinces) {
         const lost = Math.min(unit.strengthMilli, pocket.strengthDailyMilli);
         unit.strengthMilli -= lost;
+        fall(state, land, unit, lost);
         tally('pocket.starved', unit.owner, lost);
         if (unit.strengthMilli < pocket.surrenderBelowMilli) (starved ??= []).push(id);
       }
@@ -2095,6 +2109,7 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
       if (lost > 0) {
         const before = unit.strengthMilli;
         unit.strengthMilli = Math.max(floor, unit.strengthMilli - worn(lost));
+        fall(state, land, unit, before - unit.strengthMilli);
         if (before > unit.strengthMilli) tally('attrition.weather', unit.owner, before - unit.strengthMilli);
       }
     }
@@ -2104,6 +2119,7 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const unit = state.units[id]!;
     if (noting()) note(state.hour, unit.owner, id, 'pocket.surrendered', { province: unit.province });
     tally('pocket.surrendered', unit.owner, 1);
+    fall(state, land, unit, unit.strengthMilli);
     removeUnit(state, id);
   }
   // Generals learn logistics from the days their formations go short.
