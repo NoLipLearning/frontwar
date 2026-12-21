@@ -2845,7 +2845,10 @@ export function planBorderWatchOrders(state: GameState, land: LandData, country:
   };
   const rivalMilli = habits.rivalWatchMilli ?? 0;
   const rival = (id: CountryId) => rivalMilli > 0 && !friendsOf(state, country).has(id) && (strategy?.attitudes?.[id] ?? 0) <= (habits.rivalWatchAttitude ?? -50);
-  const threats = [...touching].filter((id) => goal(id) || rival(id));
+  // A neighbour holding a war goal on it is the danger of the day: rivals are watched only while there is none
+  // (Poland faced the Soviet border with both its armies when Germany, justifying a war on it, attacked).
+  const pressing = [...touching].filter(goal);
+  const threats = pressing.length > 0 ? pressing : [...touching].filter(rival);
   if (threats.length === 0) return [];
   // The most numerous threat first.
   const strength = (id: CountryId) => round.unitsOf.get(id)?.length ?? 0;
