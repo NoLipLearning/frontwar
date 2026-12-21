@@ -13,6 +13,8 @@ find out why.
 | Question | Command | Takes |
 |---|---|---|
 | Did my change break anything? | `npm test` | about a minute |
+| **Does each system behave sensibly on its own?** Start here before any history game. | `npm run sense` | seconds |
+| What value does a setting really have, for each country? | `npm run knob -- offensive.oddsMilli` | seconds |
 | What did my change do to the game? | `npm run balance -- --quick` | under a minute |
 | Is the game balanced and believable overall? | `npm run balance` | about three minutes |
 | Who wins this battle, and why? | `npm run battle` | seconds |
@@ -28,6 +30,30 @@ find out why.
 
 Games are played several at once, one per processor (`--jobs 4` sets how many; `--jobs 1` plays
 them one after another). A game's result never depends on what runs beside it.
+
+## Sense checks: `npm run sense`
+
+Judge a rule by the system it belongs to, not by whether Paris fell in 1940. Each sense check builds
+the smallest situation that answers one question (a pure function for surrender and air losses, a
+hand-made state for war support, the battle lab for land battles) and states which way a sound rule
+must push: "a beaten army is badly hurt", "losing land lowers war support", "the stronger air force
+loses a smaller share". A failing check names the rule to look at. The checks are in
+`tools/lib/sense.ts`; add one beside any new rule.
+
+- `npm run sense` runs all of them (about 5 seconds) and writes `reports/sense.md`.
+- `-- --only surrender` runs one system or check; `-- --runs 100` fights more battles per check.
+- `-- --set land.rules.combat.fortune.milli=600` tries a number; run before and after a rule change.
+
+## Settings that do what they say
+
+Every tool's `--set path=value` (quick, why, sense, knob) now stops with a message when the path is
+not a number the rules have (with near names suggested), or when the value changes type, and prints
+`old -> new` for each setting. `path?=value` creates an optional rule on purpose (one left out of the
+data, such as `land.rules.combat.rout`). The computer's strategy is the default file with each
+country's own file on top, so `rules.strategy.default.X` does nothing for a country whose file sets X:
+the tool warns and names them, and `rules.strategy.*.X=value` sets the default and every such country.
+`npm run knob -- offensive.oddsMilli` lists the value each country really plays with and where it comes
+from; `npm run knob -- land.rules.combat.fortune` prints any rule.
 
 ## The balance report: `npm run balance`
 

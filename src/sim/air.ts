@@ -452,6 +452,17 @@ function atWarWith(state: GameState, a: CountryId, b: CountryId): boolean {
   return state.wars.includes(a < b ? `${a}|${b}` : `${b}|${a}`);
 }
 
+/**
+ * Planes one side loses in a day's air battle, from the two sides' aircraft and air attack alone: a
+ * pure function, so a test bench can sweep it without a game.
+ */
+export function airBattleLosses(rules: AirRules, mine: { planes: number; airAttack: number }, theirs: { planes: number; airAttack: number }): number {
+  if (theirs.airAttack === 0) return 0;
+  // Only so many aircraft meet the enemy in a day: a side never loses more than a share of what it has up.
+  const ceiling = rules.combat.maxDailyLossMilli ? Math.ceil((mine.planes * rules.combat.maxDailyLossMilli) / MILLI) : mine.planes;
+  return Math.min(mine.planes, Math.max(1, Math.min(ceiling, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000))));
+}
+
 /** Every air battle being fought today, in state order. */
 export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[] {
   const battles: AirBattle[] = [];
@@ -474,9 +485,7 @@ export function currentAirBattles(state: GameState, rules: AirRules): AirBattle[
       const owner = state.states[target]?.owner ?? '';
       const radar = (state.states[target]?.radar ?? 0) * (rules.combat.radarAttackPerLevelMilli ?? 0);
       if (radar > 0 && enemies.includes(owner)) theirs.airAttack += Math.floor((presence(rules, wings, [owner], state, raid).airAttack * radar) / MILLI);
-      // Only so many aircraft meet the enemy in a day: a side never loses more than a share of what it has up.
-      const ceiling = rules.combat.maxDailyLossMilli ? Math.ceil((mine.planes * rules.combat.maxDailyLossMilli) / MILLI) : mine.planes;
-      const losses = theirs.airAttack === 0 ? 0 : Math.min(mine.planes, Math.max(1, Math.min(ceiling, Math.floor((theirs.airAttack * rules.combat.planesLostPer1000Attack) / 1000))));
+      const losses = airBattleLosses(rules, mine, theirs);
       sides.push({ country, planes: mine.planes, airAttack: mine.airAttack, losses });
     }
     if (sides.some((s) => s.losses > 0)) battles.push(raid ? { state: target, raid, sides } : { state: target, sides });

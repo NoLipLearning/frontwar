@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { RULES } from '../../src/game/setup';
 import { GameSession, HOURS_PER_DAY, atWar, effectWar, dateFromHour, dayFromText, loadGame, saveGame, sortedIds, type GameState } from '../../src/sim';
 import { computerGame, type World } from './world';
+import { applySets } from './knobs';
 
 export type QuickWar = 'france' | 'soviet';
 
@@ -50,23 +51,7 @@ const text = (hour: number) => {
   return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 };
 
-/** Sets `a.b.c=value` on the rules: `rules.` is the economy rule book, `land.` the map and its land rules. */
-export function applySets(world: World, sets: string[]): void {
-  const roots: Record<string, unknown> = { rules: RULES, land: world.land };
-  for (const s of sets) {
-    const eq = s.indexOf('=');
-    if (eq < 0) throw new Error(`--set needs path=value, got "${s}"`);
-    const path = s.slice(0, eq).split('.');
-    const value = JSON.parse(s.slice(eq + 1));
-    let at = roots[path[0]!] as Record<string, unknown> | undefined;
-    if (!at) throw new Error(`--set path must start with rules. or land., got "${s}"`);
-    for (const key of path.slice(1, -1)) {
-      if (typeof at[key] !== 'object' || at[key] === null) at[key] = {};
-      at = at[key] as Record<string, unknown>;
-    }
-    at[path[path.length - 1]!] = value;
-  }
-}
+export { applySets } from './knobs';
 
 function held(state: GameState, world: World, owner: string, by: string): number {
   let n = 0;

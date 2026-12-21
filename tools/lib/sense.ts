@@ -1,0 +1,225 @@
+// Sense checks: small, fast experiments on one system at a time, each stating which way a sound rule
+// must push ("the stronger side loses a smaller share of its planes"). They are not balance targets and
+// not history yardsticks: a failing check means a rule behaves in a way no designer would choose, and
+// names the rule to look at. `npm run sense` runs them all in seconds; see docs/testing.md.
+//
+// Each bench builds the smallest situation that answers its question: a pure function (surrender,
+// air losses), a hand-made state (war support), or the battle lab (land battles).
+import { RULES } from '../../src/game/setup';
+import { airBattleLosses, effectWar, surrenderPoint, warSupportOf, type GameState, type PeaceRules } from '../../src/sim';
+import { newGameState } from '../../src/game/setup';
+import { fightMany, type LabScenario, type LabSide } from './battle-lab';
+import type { World } from './world';
+
+export interface SenseResult {
+  id: string;
+  /** The system the check is about: battles, surrender, war support, air... */
+  system: string;
+  /** What must be true, in plain words. */
+  claim: string;
+  holds: boolean;
+  /** What was measured, in plain words with the numbers. */
+  measured: string;
+  /** Where to look when it fails. */
+  look: string;
+}
+
+interface Check {
+  id: string;
+  system: string;
+  claim: string;
+  look: string;
+  run: (world: World, runs: number) => { holds: boolean; measured: string };
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+// ------------------------------------------------------------------ land battles (battle lab)
+
+const side = (country: string, formations: Record<string, number>, extra: Partial<LabSide> = {}): LabSide => ({ country, formations, ...extra });
+const battle = (id: string, terrain: string, attacker: LabSide, defender: LabSide, extra: Partial<LabScenario> = {}): LabScenario => ({ id, name: id, terrain, attacker, defender, ...extra });
+
+const BATTLE_CHECKS: Check[] = [
+  {
+    id: 'battle.superior-wins',
+    system: 'land battles',
+    claim: 'Four infantry formations attacking two on open ground win at least 70% of the time.',
+    look: 'Infantry attack against defence (data/rules/land.json battalions), combat width (terrain.json), stacking.',
+    run: (world, runs) => {
+      const r = fightMany(world, battle('4v2', 'plains', side('DEU', { infantry: 4 }), side('FRA', { infantry: 2 })), runs);
+      return { holds: r.winShare >= 0.7, measured: `attacker won ${pct(r.winShare)}, ${Math.round(r.hours.median)} h median` };
+    },
+  },
+  {
+    id: 'battle.no-cliff',
+    system: 'land battles',
+    claim: 'Adding one more attacking formation never jumps the win rate from under 15% to over 85%: odds near even stay uncertain.',
+    look: 'Battle fortune (combat.fortune), hourly luck (combat.luckMilli), organisation loss scaling in land.ts.',
+    run: (world, runs) => {
+      const shares: number[] = [];
+      for (let n = 1; n <= 5; n++) shares.push(fightMany(world, battle(`${n}v2`, 'plains', side('DEU', { infantry: n }), side('FRA', { infantry: 2 })), runs).winShare);
+      let cliff = '';
+      for (let i = 1; i < shares.length; i++) if (shares[i - 1]! < 0.15 && shares[i]! > 0.85) cliff = `${i} to ${i + 1} attackers`;
+      return { holds: cliff === '', measured: `1 to 5 infantry against 2: ${shares.map(pct).join(', ')}${cliff ? ` (cliff from ${cliff})` : ''}` };
+    },
+  },
+  {
+    id: 'battle.loser-bleeds',
+    system: 'land battles',
+    claim: 'When three formations beat one, the beaten side loses at least 1.5 times the share of strength the winners lose.',
+    look: 'Strength loss share of organisation loss (combat.strengthLossShareMilli), retreat loss.',
+    run: (world, runs) => {
+      const r = fightMany(world, battle('3v1', 'plains', side('DEU', { infantry: 3 }), side('FRA', { infantry: 1 })), runs);
+      const ratio = r.defenderLoss.mean / Math.max(0.0001, r.attackerLoss.mean);
+      return { holds: ratio >= 1.5, measured: `defender lost ${pct(r.defenderLoss.mean)}, attackers ${pct(r.attackerLoss.mean)} (x${ratio.toFixed(1)})` };
+    },
+  },
+  {
+    id: 'battle.beaten-army-hurts',
+    system: 'land battles',
+    claim: 'Armour that breaks a lone infantry formation leaves it with under 75% of its strength: a beaten army is badly hurt, not just pushed back.',
+    look: 'Retreat loss (combat.retreat), rout (combat.rout, off when absent), surrender of broken formations (refugeFor in land.ts).',
+    run: (world, runs) => {
+      const r = fightMany(world, battle('arm2v1', 'plains', side('DEU', { armour: 2 }), side('FRA', { infantry: 1 })), runs);
+      return { holds: r.defenderLoss.mean >= 0.25, measured: `defender lost ${pct(r.defenderLoss.mean)} of its strength; attacker won ${pct(r.winShare)}` };
+    },
+  },
+  {
+    id: 'battle.forts-count-in-mountains',
+    system: 'land battles',
+    claim: 'Level-3 forts in mountains make the defence clearly harder than no forts (the attackers win at least 10 points less often, or take at least 30% longer).',
+    look: 'The cap on defence bonuses (combat.maxBonusMilli), which can swallow forts on top of terrain.',
+    run: (world, runs) => {
+      const att = side('DEU', { infantry: 6 }), def = side('FRA', { infantry: 1 });
+      const open = fightMany(world, battle('m0', 'mountain', att, def, { forts: 0 }), runs);
+      const forts = fightMany(world, battle('m3', 'mountain', att, def, { forts: 3 }), runs);
+      const holds = open.winShare - forts.winShare >= 0.1 || forts.hours.mean >= open.hours.mean * 1.3;
+      return { holds, measured: `no forts: attacker won ${pct(open.winShare)} in ${Math.round(open.hours.mean)} h; forts 3: ${pct(forts.winShare)} in ${Math.round(forts.hours.mean)} h` };
+    },
+  },
+];
+
+// ------------------------------------------------------------------ surrender (pure function)
+
+const peaceOf = (world: World): PeaceRules => {
+  if (!world.land.peace) throw new Error('no peace rules');
+  return world.land.peace;
+};
+
+/** The smallest share of worth lost (whole percent) at which a country gives up, or 101 if it never does. */
+export function surrenderShare(rules: PeaceRules, supportMilli: number, capitalLost: boolean): number {
+  for (let pctLost = 0; pctLost <= 100; pctLost++) {
+    const p = surrenderPoint(rules, { lostShareMilli: pctLost * 10, capitalLost, collaborator: false, warSupportMilli: supportMilli, inCivilWar: false, lineModifierMilli: 0 });
+    if (p.pressureMilli >= p.limitMilli) return pctLost;
+  }
+  return 101;
+}
+
+const SURRENDER_CHECKS: Check[] = [
+  {
+    id: 'surrender.will-matters',
+    system: 'surrender',
+    claim: 'A people with little will to fight (30% war support) gives up after losing at least 10 points less land than one with much (90%).',
+    look: 'surrender.byWarSupport and surrender.weariness in data/rules/peace.json: weariness takes 1 point of will per point of land lost, which can wipe out the difference will makes.',
+    run: (world) => {
+      const low = surrenderShare(peaceOf(world), 300, false), high = surrenderShare(peaceOf(world), 900, false);
+      return { holds: high - low >= 10, measured: `gives up at ${low}% of its worth lost with 30% war support, ${high}% with 90%` };
+    },
+  },
+  {
+    id: 'surrender.capital-not-everything',
+    system: 'surrender',
+    claim: 'Losing the capital moves the surrender point by at most 25 points of land: one province should not decide a war on its own.',
+    look: 'The capital is counted in three places: its worth (capitalWeight), surrender.capitalLostMilli and surrender.weariness.capitalMilli.',
+    run: (world) => {
+      const rows = [400, 700, 1000].map((s) => ({ s, without: surrenderShare(peaceOf(world), s, false), with: surrenderShare(peaceOf(world), s, true) }));
+      const worst = Math.max(...rows.map((r) => r.without - r.with));
+      return { holds: worst <= 25, measured: rows.map((r) => `war support ${r.s / 10}%: ${r.without}% without the capital, ${r.with}% with it lost`).join('; ') };
+    },
+  },
+  {
+    id: 'surrender.no-cliff',
+    system: 'surrender',
+    claim: 'Surrender is not a cliff: some step before it the country is already weakened (fights worse, builds less).',
+    look: 'capitulate in src/sim/peace.ts deletes every formation, fleet and wing the day pressure reaches the line; nothing weakens a country on the way there.',
+    run: (world) => {
+      const soft = (peaceOf(world).surrender as { collapse?: unknown }).collapse !== undefined;
+      return { holds: soft, measured: soft ? 'a collapse band is set' : 'no collapse band: the whole army vanishes the day the line is crossed' };
+    },
+  },
+];
+
+// ------------------------------------------------------------------ war support (hand-made state)
+
+function warWith(world: World): GameState {
+  const state = newGameState(world.scenario, 1);
+  effectWar(state, RULES, 'DEU', 'FRA', false);
+  return state;
+}
+
+const WAR_SUPPORT_CHECKS: Check[] = [
+  {
+    id: 'warsupport.losses-wear',
+    system: 'war support',
+    claim: 'A country at war with 30% of its provinces held by the enemy has lower war support than the same country untouched, and the tooltip names the cause.',
+    look: 'warSupportOf in src/sim/politics.ts: nothing that happens in a war lowers it; the only weariness is hidden inside surrenderTable (peace.ts).',
+    run: (world) => {
+      const rules = RULES.politics;
+      if (!rules) return { holds: false, measured: 'no politics rules' };
+      const state = warWith(world);
+      const before = warSupportOf(state, rules, 'FRA').totalMilli;
+      const provinces = Object.keys(world.land.state).map(Number).filter((p) => state.states[world.land.state[p] ?? '']?.owner === 'FRA').sort((a, b) => a - b);
+      for (const p of provinces.slice(0, Math.floor(provinces.length * 0.3))) state.control[p] = 'DEU';
+      const after = warSupportOf(state, rules, 'FRA');
+      const holds = after.totalMilli < before;
+      return { holds, measured: `France's war support ${before / 10}% untouched, ${after.totalMilli / 10}% with 30% of its provinces held (parts: ${after.parts.map((x) => `${x.key} ${x.milli / 10}`).join(', ')})` };
+    },
+  },
+];
+
+// ------------------------------------------------------------------ air battles (pure function)
+
+const AIR_CHECKS: Check[] = [
+  {
+    id: 'air.stronger-loses-less',
+    system: 'air war',
+    claim: 'In an air battle of 1,000 planes against 200 of the same kind, the bigger side loses a smaller share of its planes than the smaller side.',
+    look: 'airBattleLosses in src/sim/air.ts: losses come from the enemy\'s attack only, then a ceiling of maxDailyLossMilli.',
+    run: (world) => {
+      const rules = world.land.air;
+      if (!rules) return { holds: false, measured: 'no air rules' };
+      const big = { planes: 1000, airAttack: 1000 * 20 }, small = { planes: 200, airAttack: 200 * 20 };
+      const bigLoss = airBattleLosses(rules, big, small), smallLoss = airBattleLosses(rules, small, big);
+      return { holds: bigLoss / big.planes < smallLoss / small.planes, measured: `1,000 planes lose ${bigLoss} (${((bigLoss / 10)).toFixed(1)}%), 200 planes lose ${smallLoss} (${((smallLoss * 100) / 200).toFixed(1)}%) a day` };
+    },
+  },
+  {
+    id: 'air.outnumbered-suffers',
+    system: 'air war',
+    claim: 'Ten planes facing 2,000 lose a larger share than 2,000 facing 2,000.',
+    look: 'airBattleLosses: the ceiling per battle (maxDailyLossMilli) binds both alike.',
+    run: (world) => {
+      const rules = world.land.air;
+      if (!rules) return { holds: false, measured: 'no air rules' };
+      const few = { planes: 10, airAttack: 200 }, many = { planes: 2000, airAttack: 40000 };
+      const fewLoss = airBattleLosses(rules, few, many), evenLoss = airBattleLosses(rules, many, many);
+      return { holds: fewLoss / few.planes > evenLoss / many.planes, measured: `10 against 2,000 lose ${fewLoss} (${(fewLoss * 10).toFixed(0)}%); 2,000 against 2,000 lose ${evenLoss} (${((evenLoss * 100) / 2000).toFixed(1)}%)` };
+    },
+  },
+];
+
+export const CHECKS: Check[] = [...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...AIR_CHECKS];
+
+/** Runs every check (or those whose id or system starts with one of `only`). */
+export function runSense(world: World, runs: number, only: string[] = []): SenseResult[] {
+  const pick = CHECKS.filter((c) => only.length === 0 || only.some((o) => c.id.startsWith(o) || c.system.startsWith(o)));
+  return pick.map((c) => {
+    try {
+      const r = c.run(world, runs);
+      return { id: c.id, system: c.system, claim: c.claim, look: c.look, ...r };
+    } catch (e) {
+      return { id: c.id, system: c.system, claim: c.claim, look: c.look, holds: false, measured: `the check itself failed: ${(e as Error).message}` };
+    }
+  });
+}
+

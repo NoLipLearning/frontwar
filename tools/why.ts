@@ -7,7 +7,9 @@
 //   npm run why -- --war soviet --set rules.strategy.countries.DEU.offensive.holdMilli=300
 //
 // Reports go to reports/why/<war>-<attacker>-<defender>-seed<N>.md. See docs/testing.md, "Why a game went wrong".
+import { checkSets } from './lib/knobs';
 import { defaultJobs, runJobs } from './lib/parallel';
+import { loadWorld } from './lib/world';
 import { WARS, type QuickWar } from './lib/quick';
 import type { WhyParams, WhyResult } from './lib/why';
 
@@ -22,6 +24,7 @@ export async function main(args: string[]): Promise<number> {
   if (!attacker || !defender) throw new Error('--attacker and --defender are needed with --start');
   const seeds = Number(value('seeds', '1')), first = Number(value('seed', '1'));
   const sets = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]!] : []));
+  checkSets(loadWorld(), sets);
   const jobs = Array.from({ length: seeds }, (_, i) => {
     const params: WhyParams = { war, start, seed: first + i, fresh: args.includes('--fresh'), sets, attacker, defender, objective: value('objective'), until: value('until'), through: args.includes('--through') };
     return { kind: 'why', label: `seed ${first + i}`, params };

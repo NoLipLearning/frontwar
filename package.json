@@ -19,6 +19,8 @@
     "save-library": "node tools/run-ts.mjs tools/save-library.ts",
     "league": "node tools/run-ts.mjs tools/league.ts",
     "quick": "node tools/run-ts.mjs tools/quick.ts",
+    "knob": "node tools/run-ts.mjs tools/knob.ts",
+    "sense": "node tools/run-ts.mjs tools/sense.ts",
     "why": "node tools/run-ts.mjs tools/why.ts",
     "decisions": "node tools/run-ts.mjs tools/decisions.ts",
     "battle": "node tools/run-ts.mjs tools/battle.ts",
