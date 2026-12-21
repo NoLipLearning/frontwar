@@ -203,6 +203,10 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
   const objectiveOf = (s: GameState) => p.objective ?? (land.state[s.countries[p.defender]?.capital ?? 0] ?? '');
   const objective = objectiveOf(session.state);
   const objectiveProvinces = land.provincesOfState[objective] ?? [];
+  // The front the attacker gathers on: the defender's ground, and that of every other enemy of the
+  // attacker's campaign against it (Germany's west campaign starts from the Belgian and Dutch
+  // borders as much as from France's).
+  const frontOf = frontCountries(p);
   // Daily picture kept beside the diary: who holds the objective, war or not, formations on each side.
   const daily: Day[] = [];
   let fell = '', gaveUp = '';
@@ -223,7 +227,7 @@ export function whyOfSession(world: World, session: GameSession, p: WhyWatch): {
       const H = holdersOf(s, land);
       const hops = new Int8Array(land.neighbours.length).fill(-1);
       let ring: number[] = [];
-      for (let q = 1; q < H.length; q++) if (H[q] === p.defender) { hops[q] = 0; ring.push(q); }
+      for (let q = 1; q < H.length; q++) if (frontOf.has(H[q]!)) { hops[q] = 0; ring.push(q); }
       for (let d = 1; d <= NEAR_HOPS && ring.length > 0; d++) {
         const next: number[] = [];
         for (const q of ring) for (const n of land.neighbours[q]!) if (hops[n] === -1) { hops[n] = d; next.push(n); }
@@ -289,10 +293,18 @@ const BUCKET: Record<string, string> = {
   'off.target': 'choosing a target', 'off.noTarget': 'no target left',
 };
 
+/** The defender and the other enemies of the attacker's campaign against it, whose ground is the front. */
+function frontCountries(p: WhyWatch): Set<string> {
+  const front = new Set<string>([p.defender]);
+  for (const c of RULES.strategy?.campaigns?.countries[p.attacker] ?? []) if (c.enemies.includes(p.defender)) for (const e of c.enemies) front.add(e);
+  return front;
+}
+
 interface Ctx { objective: string; objectiveName: string; fell: string; gaveUp: string; until: string; provinceName: (p: number) => string; stateName: (id: string) => string }
 
 function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily: Day[], p: WhyWatch & { sets?: string[] }, ctx: Ctx): { body: string; headline: string } {
   const A = p.attacker, D = p.defender;
+  const frontWords = [...frontCountries(p)].join('/');
   const lines: string[] = [];
   const warDays = daily.filter((d) => d.atWar);
   const firstWar = warDays[0];
@@ -322,7 +334,7 @@ function writeReport(world: World, state: GameState, keeper: DiaryKeeper, daily:
     chain.push({
       link: 'Formations at the border when war began',
       ok: firstWar.near * 2 >= firstWar.att,
-      detail: `${firstWar.near} of ${firstWar.att} within ${NEAR_HOPS} provinces of ${D}'s ground on ${dateOf(firstWar.hour)} (a month on: ${month.near} of ${month.att}); the rest stood in ${top(firstWar.away) || 'nowhere'}${othersText}`,
+      detail: `${firstWar.near} of ${firstWar.att} within ${NEAR_HOPS} provinces of ${frontWords}'s ground on ${dateOf(firstWar.hour)} (a month on: ${month.near} of ${month.att}); the rest stood in ${top(firstWar.away) || 'nowhere'}${othersText}`,
     });
     const avgLoose = Math.round(warDays.reduce((n, d) => n + d.loose, 0) / warDays.length);
     chain.push({
