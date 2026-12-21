@@ -181,7 +181,7 @@
     {
       "country": "SUN",
       "target": "FIN",
-      "notBefore": "1939-10-01"
+      "notBefore": "1939-11-30"
     },
     {
       "country": "ITA",
@@ -230,14 +230,23 @@
     {
       "country": "JPN",
       "target": "USA",
-      "notBefore": "1941-10-01",
+      "notBefore": "1941-12-07",
+      "note": "Japan struck the United States, Britain and the Netherlands together on 7-8 December 1941; Britain and the Netherlands may follow while the war with the United States is on (whileAtWar). The war goals are justified ahead so that they are ready on the day. The Soviet attack on Finland follows the shots at Mainila (26 November 1939) and the invasion of 30 November.",
       "minRatioMilli": 0
     },
     {
       "country": "JPN",
       "target": "GBR",
-      "notBefore": "1941-10-01",
-      "minRatioMilli": 0
+      "notBefore": "1941-12-07",
+      "minRatioMilli": 0,
+      "whileAtWar": true
+    },
+    {
+      "country": "JPN",
+      "target": "NLD",
+      "notBefore": "1941-12-07",
+      "minRatioMilli": 0,
+      "whileAtWar": true
     }
   ],
   "callToArms": {

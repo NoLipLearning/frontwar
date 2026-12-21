@@ -16,6 +16,7 @@ import {
   hasWarGoal,
   isAtWar,
   isJustifying,
+  justifyDays,
   lawAllowed,
   overlordOf,
   stabilityOf,
@@ -373,7 +374,22 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     return out;
   }
   for (const amb of ai.ambitions) {
-    if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
+    if (amb.country !== country) continue;
+    if (day < dayFromText(amb.notBefore)) {
+      // A dated war needs its war goal ready on the day: Japan had its case against Britain and the
+      // Netherlands as well as the United States when it struck on 7 December 1941. Justifying starts
+      // when the time it takes (plus a month, for Mandate and the limit on goals at once) would just end on that date; the war itself still waits.
+      const target = amb.target;
+      if (amb.onlyIfTargetAtWar || amb.onlyIfAtWarWith || !state.countries[target] || isAtWar(state, country, target) || hasWarGoal(state, country, target) || isJustifying(state, country, target)) continue;
+      if (day + justifyDays(state, rules, country, target) + 30 < dayFromText(amb.notBefore)) continue;
+      const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
+      if (mandate >= rules.justify.costMilli && valid(state, rules, cmd)) {
+        out.push(cmd);
+        mandate -= rules.justify.costMilli;
+        break;
+      }
+      continue;
+    }
     if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
     const target = amb.target;
     // Not a government without land of its own: there is nothing left to take.

@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor, type CampaignBook } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor, buildingUpOn, type CampaignBook } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -450,10 +450,17 @@ export class GameSession {
           }
           end('computer: planStrategy');
         }
+        const today = Math.floor(hour / HOURS_PER_DAY);
         for (const country of [...this.aiCountries].sort()) {
-          if (!fighting.has(country)) continue;
+          // A country at peace plans its armies only while a campaign of its builds up on a border
+          // (the Red Army gathered on the Finnish border in the autumn of 1939, at peace with everyone).
+          const atWar = fighting.has(country);
+          if (!atWar && !this.campaignsOf(country)?.list.some((c) => buildingUpOn(c, today))) continue;
           begin('computer: planOperations');
           for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined, book?.theatres, this.campaignsOf(country))) this.record(command, this.aiSeq++);
+          end('computer: planOperations');
+          if (!atWar) continue;
+          begin('computer: planOperations');
           for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');

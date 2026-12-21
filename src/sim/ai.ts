@@ -88,6 +88,13 @@ export interface Campaign {
   /** At most this share (thousandths) of the country's formations fights in the campaign's theatres on allies' ground (Britain's expeditionary force). */
   expeditionMilli?: number;
   buildUp?: string;
+  /** The last day of the build-up: after it the border is no longer a war to come (the Winter War ended in March 1940). */
+  buildUpEnd?: string;
+}
+
+/** True while a campaign's armies gather on its enemies' border: from `buildUp` to `buildUpEnd`. */
+export function buildingUpOn(campaign: Campaign, today: number): boolean {
+  return campaign.buildUp !== undefined && today >= dayOf(campaign.buildUp) && (campaign.buildUpEnd === undefined || today <= dayOf(campaign.buildUpEnd));
 }
 
 /** The campaigns a country follows today, and how strongly a border is held while armies gather there. */
@@ -1964,7 +1971,8 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const round = roundFor(state, land, given);
   const enemySet = enemiesOf(round, country);
   const enemies = [...enemySet].filter((e) => state.countries[e]).sort();
-  if (enemies.length === 0) return [];
+  const today = Math.floor(state.hour / HOURS_PER_DAY);
+  if (enemies.length === 0 && !(campaigns?.list ?? []).some((c) => buildingUpOn(c, today))) return [];
   // Wars to come: a country it holds a war goal on, or is justifying one against, while it is at
   // war elsewhere. Its border is a theatre too, where armies gather before the war (they attack
   // only once it begins), so the offensive starts from the border and not weeks of marching away.
@@ -1972,10 +1980,9 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const coming = new Set<CountryId>([...(own?.warGoals ?? []).map((g) => g.target), ...(own?.justifying ?? []).map((j) => j.target)].filter((c) => state.countries[c] && !enemySet.has(c) && c !== country));
   // A campaign plan whose build-up has begun makes its enemies' border a war to come as well:
   // German armies stood on the Soviet border from the spring of 1941, before any war goal.
-  const today = Math.floor(state.hour / HOURS_PER_DAY);
   const buildingUp = new Set<CountryId>();
   for (const c of campaigns?.list ?? []) {
-    if (!c.buildUp || today < dayOf(c.buildUp)) continue;
+    if (!buildingUpOn(c, today)) continue;
     for (const e of c.enemies) if (state.countries[e] && !enemySet.has(e) && e !== country) { coming.add(e); buildingUp.add(e); }
   }
   const commands: Command[] = [];
@@ -2213,7 +2220,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   };
   // A campaign whose build-up has begun leads once its war is on (Barbarossa before what is left
   // of the west); the others go in the order of the list.
-  const leads = (i: number) => campaignList[i]!.buildUp !== undefined && today >= dayOf(campaignList[i]!.buildUp!);
+  const leads = (i: number) => buildingUpOn(campaignList[i]!, today);
   const order = (t: Theatre) => {
     const i = rankOf(t);
     return i < 0 ? campaignList.length + 1 : leads(i) && !t.coming ? -1 : i;
