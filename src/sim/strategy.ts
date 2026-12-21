@@ -127,6 +127,13 @@ export interface Habits {
   armourSpearhead?: boolean;
   /** An army that brings this many times (thousandths) the odds it needs attacks without waiting for its plan; 0 never. */
   rushOddsMilli: number;
+  /**
+   * Counter-attack (defence plans): an army that only holds goes over to the attack to take back its
+   * own ground next to it when the enemy facing it is worn below counterWornMilli of its
+   * organisation and the army brings counterOddsMilli of the odds it needs. Absent or 0: never.
+   */
+  counterWornMilli?: number;
+  counterOddsMilli?: number;
   /** Share of new infantry formations trained with anti-tank guns once an enemy or rival fields armour. */
   antiTankShareMilli: number;
   /** Share of new infantry trained as marines, in thousandths (countries that plan landings). Absent: none. */

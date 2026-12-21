@@ -2651,8 +2651,12 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       let ours = 0;
       if (t !== main) for (const a of mine) for (const u of a.units) ours += power(u);
       const bar = campaignList.length > 0 && order(t) !== order(main) ? 2 : 1;
-      const holding = t !== main && ours < facingStrength(t) * bar;
-      if (noting()) note(state.hour, country, army.id, 'army.theatre', { theatre: [...t.enemies].sort().join('+'), role: (t === main ? ' (main effort)' : holding ? ' (holds)' : ' (may attack)') + (t.coming ? ', war to come' : ''), units: army.units.length, sector: sector.join(' ') });
+      // Defence plans: a country on the defensive (posture 'defend': outnumbered within reach, or
+      // short of men) holds its main effort too, unless a campaign plan leads it there, and its
+      // armies attack only to take back their own ground from a worn enemy (see planOffensive).
+      const defending = postureOf(state, country) === 'defend' && (t !== main || rankOf(main) < 0);
+      const holding = defending || (t !== main && ours < facingStrength(t) * bar);
+      if (noting()) note(state.hour, country, army.id, 'army.theatre', { theatre: [...t.enemies].sort().join('+'), role: (t === main ? ' (main effort)' : '') + (holding ? (defending ? ' (holds: on the defensive)' : ' (holds)') : t === main ? '' : ' (may attack)') + (t.coming ? ', war to come' : ''), units: army.units.length, sector: sector.join(' ') });
       planOffensive(state, land, army, enemy !== '' ? [enemy, ...t.enemies.filter((e) => e !== enemy)] : t.enemies, round, commands, strategy, holding, t.coming, objectiveOf.get(army.id));
       planFallback(land, army, t.contacts, round.held, commands);
     });
@@ -2839,6 +2843,29 @@ function ownGroundLost(state: GameState, land: LandData, army: ArmyState, foes: 
   return best;
 }
 
+/**
+ * A counter-attack's target: the army's own country's province, held by one of `foes`, next to one
+ * of its formations, when the enemy formations next to the army are worn below `counterWornMilli`
+ * of their organisation on average. 0 when there is none (or counter-attacks are off).
+ */
+function counterTarget(state: GameState, land: LandData, army: ArmyState, foes: ReadonlySet<CountryId>, round: AiRound, habits?: Habits): number {
+  const held = round.held;
+  const worn = habits?.counterWornMilli ?? 0;
+  if (worn <= 0) return 0;
+  let target = 0, organisation = 0, count = 0;
+  const seen = new Set<ProvinceId>();
+  for (const id of army.units) for (const p of land.neighbours[state.units[id]!.province]!) {
+    if (seen.has(p) || !foes.has(held[p] ?? '')) continue;
+    seen.add(p);
+    for (const id of round.unitsAt.get(p) ?? []) {
+      const u = state.units[id];
+      if (u && foes.has(u.owner)) { organisation += u.organisationMilli; count++; }
+    }
+    if (state.states[land.state[p] ?? '']?.owner === army.owner && (target === 0 || p < target)) target = p;
+  }
+  return target > 0 && count > 0 && organisation <= worn * count ? target : 0;
+}
+
 /** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
 const HOLD_DEPTH = 4;
 
@@ -2858,7 +2885,9 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   const ownTarget = army.target > 0 && state.states[land.state[army.target] ?? '']?.owner === country;
   // The campaign's objective for this army (Historical play), once its own ground is clear.
   const goal = objective && homeLost === 0 && held[objective.province] !== country && !waiting(objective.province) ? objective.province : 0;
-  const offGoal = goal > 0 && army.target !== goal && land.state[army.target] !== land.state[goal];
+  // Its own ground that an enemy holds, aimed at by a counter-attack, stays the target until taken back.
+  const retaking = ownTarget && foes.has(held[army.target] ?? '');
+  const offGoal = goal > 0 && army.target !== goal && land.state[army.target] !== land.state[goal] && !retaking;
   if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target)) || (homeLost > 0 && !ownTarget) || offGoal) {
     // The capital, unless an attack on it broke down lately; else the enemy's most industrial state it still holds that is not waited on.
     let target = homeLost > 0 ? homeLost : goal > 0 ? goal : state.countries[enemy]?.capital ?? 0;
@@ -2921,7 +2950,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
       commands.push({ type: 'army.execute', country, army: army.id, on: false });
       if (land.state[army.target]) commands.push({ type: 'ai.cooldown', country, target: land.state[army.target]!, days: style.cooldownDays });
       if (noting()) note(state.hour, country, army.id, 'off.halt.worn', { orgMilli: organisation, state: land.state[army.target] ?? '', days: style.cooldownDays });
-    } else if (short || holding) {
+    } else if (short || (holding && !retaking)) {
       commands.push({ type: 'army.execute', country, army: army.id, on: false });
       if (noting()) note(state.hour, country, army.id, short ? 'off.halt.short' : 'off.halt.holding', short ? men() : {});
     } else if (noting()) note(state.hour, country, army.id, 'off.running', { orgMilli: organisation, target: army.target });
@@ -2929,9 +2958,18 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   }
   // A front that only holds is careful: its formations go in only at good odds.
   const stance = (aggression: Aggression) => { if (army.aggression !== aggression) commands.push({ type: 'army.aggression', country, army: army.id, aggression }); };
-  if (short || holding) stance('careful');
+  // Counter-attack (defence plans): a holding army takes back its own ground next to it once the
+  // enemy facing it is worn out, as the Red Army struck back in the winters of 1941 and 1942.
+  const counter = holding && !doctrine && !short && organisation >= 700 ? counterTarget(state, land, army, foes, round, strategy?.habits) : 0;
+  if (counter > 0 && army.target !== counter && !retaking) {
+    commands.push({ type: 'army.arrow', country, army: army.id, target: counter, style: 'broad' });
+    if (noting()) note(state.hour, country, army.id, 'off.counter', { target: counter });
+    return;
+  }
+  const countering = counter > 0 || (holding && retaking && counterTarget(state, land, army, foes, round, strategy?.habits) > 0);
+  if (short || (holding && !countering)) stance('careful');
   // Too few men left to replace losses, or a front that only holds: hold the line.
-  if (short || holding || organisation < 700) {
+  if (short || (holding && !countering) || organisation < 700) {
     if (noting()) {
       if (short) note(state.hour, country, army.id, 'off.hold.short', men());
       else if (holding && !doctrine) note(state.hour, country, army.id, 'off.hold.holding', { own: army.units.length, facing: facingHere() });
@@ -2970,7 +3008,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // The Timeline layer's last resort counts in the army's own reckoning of its strength.
   const support = campaignAttack(state, country, foes);
   if (support > 0) attack = Math.trunc((attack * (MILLI + support)) / MILLI);
-  let odds = style.oddsMilli;
+  let odds = countering ? Math.floor((style.oddsMilli * (strategy?.habits?.counterOddsMilli ?? MILLI)) / MILLI) : style.oddsMilli;
   if (land.air && round.wings) {
     // Our share of the sky over the target's state, against everyone we fight.
     const sky = airSupport(land.air, round.wings.get(land.state[army.target] ?? ''), [country], [...foes], state).shareMilli;
@@ -2985,7 +3023,8 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // the posture counts formations worldwide, so Japan, facing China's many formations, stopped
   // taking Beijing.)
   const rushOdds = strategy?.habits?.rushOddsMilli ?? 0;
-  const rush = rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds;
+  // A counter-attack goes at once: the chance passes as the enemy rests.
+  const rush = countering || (rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds);
   // An attacking army is balanced: its formations go in where they match what faces them. (Bold,
   // going in everywhere whatever the odds, was tried for armies far stronger than their enemy and
   // dropped: they bled on forts and rivers, Japan's army wasted away in China and Helsinki fell.)
