@@ -2027,24 +2027,34 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     if (a !== b) theatreOf.set(a < b ? b : a, a < b ? a : b);
   }
   interface Theatre { id: string; enemies: CountryId[]; contacts: Contact[]; strength: number; armies: ArmyState[]; share: number; coming: boolean }
-  // With theatres drawn in the data (data/ai/theatres.json), a contact belongs to the area its enemy
-  // province lies in, whoever holds it today: the west, the eastern front's north, centre or south.
-  // Contacts in no area fall back to the enemies grouped above. A war to come is kept apart.
+  // With theatres drawn in the data (data/ai/theatres.json), the enemies grouped above split
+  // further where their border with us runs through more than one area: the Soviet border becomes
+  // the eastern front's north, centre and south. A border within one area stays one theatre,
+  // named after its enemy as before (France in 1940 is one theatre either way).
   const areaOfState = areas && areas.length > 0 ? areaIndex(land, areas) : undefined;
   const grouped = new Map<string, Contact[]>();
+  for (const e of fronts) {
+    const id = root(e);
+    const g = grouped.get(id);
+    if (g) g.push(...byEnemy.get(e)!);
+    else grouped.set(id, [...byEnemy.get(e)!]);
+  }
   if (areaOfState) {
-    for (const e of fronts) for (const c of byEnemy.get(e)!) {
-      const id = `${coming.has(c.enemy) ? '+' : ''}${areaOfState.get(land.state[c.foe]!) ?? root(e)}`;
-      const g = grouped.get(id);
-      if (g) g.push(c);
-      else grouped.set(id, [c]);
-    }
-  } else {
-    for (const e of fronts) {
-      const id = root(e);
-      const g = grouped.get(id);
-      if (g) g.push(...byEnemy.get(e)!);
-      else grouped.set(id, [...byEnemy.get(e)!]);
+    for (const [id, cs] of [...grouped]) {
+      // Only areas holding at least a quarter of this border count: a few French formations
+      // standing on German ground in 1939 are not a theatre of their own.
+      const count = new Map<string, number>();
+      for (const c of cs) { const a = areaOfState.get(land.state[c.foe]!) ?? ''; count.set(a, (count.get(a) ?? 0) + 1); }
+      const major = [...count.keys()].filter((a) => a !== '' && count.get(a)! * 4 >= cs.length).sort((a, b) => count.get(b)! - count.get(a)! || (a < b ? -1 : 1));
+      if (major.length < 2) continue;
+      const areaOf = (c: Contact) => { const a = areaOfState.get(land.state[c.foe]!) ?? ''; return major.includes(a) ? a : major[0]!; };
+      grouped.delete(id);
+      for (const c of cs) {
+        const sub = `${id}@${areaOf(c)}`;
+        const g = grouped.get(sub);
+        if (g) g.push(c);
+        else grouped.set(sub, [c]);
+      }
     }
   }
   // Fighting power (src/sim/power.ts), not head counts: the enemy formations in and near each
@@ -2106,7 +2116,6 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // tenth of this country's own strength): beat one enemy at a time and hold the others. Ties go to
   // the enemy fought longest, then to the longest border.
   let spare = armies.length;
-  for (const t of list) if (spare > 0 && !t.coming) { t.share = 1; spare--; }
   const since = state.diplomacy?.warSince ?? {};
   const began = (t: Theatre) => Math.min(...t.enemies.map((e) => since[e < country ? `${e}|${country}` : `${country}|${e}`] ?? 0));
   // A theatre its formations cannot walk to (a beachhead across the sea) is never the main effort
@@ -2118,6 +2127,10 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     walk.add(start);
     for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) if (!walk.has(n) && held[n] === country) { walk.add(n); queue.push(n); }
   }
+  // A theatre its armies cannot walk to, with no enemy power there, gets no army: twelve German
+  // formations stood all winter of 1939 facing a British corner that held nobody.
+  const reachable = (t: Theatre) => walk.size === 0 || t.contacts.some((c) => walk.has(c.own));
+  for (const t of list) if (spare > 0 && !t.coming && (reachable(t) || t.strength > 0)) { t.share = 1; spare--; }
   // Worth the name: at least a tenth of this country's strength stands near the border there (a
   // handful of colonial troops holding a corner, or a beachhead, is not a main effort).
   const near = (t: Theatre) => {
@@ -2151,14 +2164,18 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // the numbers moved a little (the chosen theatre is kept in the plan, `StrategicPlan.main`).
   const stored = state.strategy?.[country]?.main;
   let mainWhy = '';
+  // A theatre that splits into stretches (`FRA#0`, `FRA#1`) or joins again is the same theatre:
+  // the stretch with the longest border is the one kept.
+  const base = (id: string) => id.split('#')[0]!;
+  const sameAs = (id: string) => list.filter((t) => t.id === id).concat(list.filter((t) => t.id !== id && base(t.id) === base(id)))[0];
   if (stored && stored !== main.id) {
-    const was = list.find((t) => t.id === stored);
+    const was = sameAs(stored);
     if (was && !was.coming && worthy.includes(was) && (foe(was) || !foe(main))) { main = was; mainWhy = 'kept: the plan stays'; }
   }
   if (main.id !== stored) {
     commands.push({ type: 'ai.main', country, theatre: main.id });
-    if (noting()) {
-      const was = stored ? list.find((t) => t.id === stored) : undefined;
+    if (noting() && (!stored || base(stored) !== base(main.id))) {
+      const was = stored ? sameAs(stored) : undefined;
       const reason = !stored ? 'first plan' : !was ? `${stored} is no longer a theatre` : was.coming ? `${stored} was a war to come` : !worthy.includes(was) ? `${stored} is no longer worth a main effort` : `${main.id} is a named foe`;
       note(state.hour, country, '', 'plan.change', { from: stored || 'none', to: main.id, why: reason });
     }
@@ -2424,7 +2441,10 @@ export function planOperations(state: GameState, land: LandData, country: Countr
         if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: sector.some((id) => !kept.has(id)) ? `it lacked ${sector.filter((id) => !kept.has(id)).join(' ')}` : `${army.sector.filter((id) => !live.has(id)).join(' ')} no longer touches the enemy`, sector: sector.join(' ') });
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
-      const holding = t !== main && mine.reduce((n, a) => n + a.units.length, 0) < facingStrength(t);
+      // Power against power: the theatre's armies against the enemy's power near the border there.
+      let ours = 0;
+      if (t !== main) for (const a of mine) for (const u of a.units) ours += power(u);
+      const holding = t !== main && ours < facingStrength(t);
       if (noting()) note(state.hour, country, army.id, 'army.theatre', { theatre: [...t.enemies].sort().join('+'), role: (t === main ? ' (main effort)' : holding ? ' (holds)' : ' (may attack)') + (t.coming ? ', war to come' : ''), units: army.units.length, sector: sector.join(' ') });
       planOffensive(state, land, army, enemy !== '' ? [enemy, ...t.enemies.filter((e) => e !== enemy)] : t.enemies, round, commands, strategy, holding, t.coming);
       planFallback(land, army, t.contacts, round.held, commands);

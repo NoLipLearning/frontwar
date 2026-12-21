@@ -23,6 +23,9 @@ export async function main(argv: string[]): Promise<number> {
   const rates = passRates(results.map((g) => g.result));
   const lines = [`# Decision checks: ${games} games from ${start} to ${until}, seeds ${seed}-${seed + games - 1}`, '', '| Check | Passed |', '|---|---|'];
   for (const r of rates) lines.push(`| ${r.key} | ${r.passed} of ${r.of} |`);
+  lines.push('', '| Capital first held by an enemy | ' + results.map((g) => `seed ${g.seed}`).join(' | ') + ' |', '|---|' + results.map(() => '---|').join(''));
+  const caps = [...new Set(results.flatMap((g) => Object.keys(g.result.capitalLost)))].sort();
+  for (const c of caps) lines.push(`| ${c} | ${results.map((g) => g.result.capitalLost[c] ?? 'held').join(' | ')} |`);
   lines.push('', `Took ${Math.round((Date.now() - t0) / 1000)} s. One scorecard per game: seed-N.md.`);
   writeFileSync(join(dir, 'summary.md'), lines.join('\n') + '\n');
   writeFileSync(join(dir, 'results.json'), JSON.stringify(results.map((g) => ({ seed: g.seed, values: g.result.values })), null, 1));

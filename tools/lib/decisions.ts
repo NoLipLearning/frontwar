@@ -61,6 +61,8 @@ export interface DecisionRow {
 export interface DecisionResult {
   rows: DecisionRow[];
   values: Record<string, number>;
+  /** Outcomes beside the decisions: country to the date its capital was first held by an enemy. */
+  capitalLost: Record<string, string>;
 }
 
 const dateOf = (hour: number) => {
@@ -90,6 +92,8 @@ export class DecisionWatch {
   private landings = new Map<string, number[]>();
   private peaces: { day: number; a: string; b: string }[] = [];
   private exec = new Map<string, { units: number; going: number }>();
+  // Outcomes beside the decisions: the first day each great power's capital was held by an enemy.
+  private capitalLost = new Map<string, number>();
 
   constructor(private readonly land: LandData, readonly rules: DecisionRules = loadDecisionRules()) {
     this.majors = new Set(rules.majors);
@@ -188,6 +192,12 @@ export class DecisionWatch {
 
     let holders: string[] | undefined;
     const H = () => (holders ??= holdersOf(s, this.land));
+    for (const c of [...this.majors, 'POL']) {
+      const cap = s.countries[c]?.capital ?? 0;
+      if (this.capitalLost.has(c) || !s.countries[c] || cap === 0) continue;
+      const h = H()[cap] ?? c;
+      if (h !== c && h !== '' && atWar(s, c, h)) this.capitalLost.set(c, day);
+    }
     r.wars.list.forEach((w, i) => {
       if (this.started.has(i) || !at(w.attacker, w.defender)) return;
       const { near, of } = this.nearCount(s, H(), w.attacker, (h) => h === w.defender, () => false, r.wars.hops);
@@ -330,7 +340,12 @@ export class DecisionWatch {
     values['dec.idle.threshold'] = r.idle.maxMilli;
     values['dec.execution.threshold'] = r.execution.minMilli;
     values['dec.planStays.threshold'] = r.stability.mainChangesPerMonth;
-    return { rows, values };
+    const capitalLost: Record<string, string> = {};
+    for (const [c, d] of [...this.capitalLost].sort()) {
+      capitalLost[c] = dateOf(d * HOURS_PER_DAY);
+      values[`dec.${c}.capitalLost.year`] = Math.round((dateFromHour(d * HOURS_PER_DAY).year + (dateFromHour(d * HOURS_PER_DAY).month - 1) / 12) * 100) / 100;
+    }
+    return { rows, values, capitalLost };
   }
 }
 
@@ -350,6 +365,9 @@ const CHECK_NAMES: Record<string, string> = {
 export function scorecardMarkdown(result: DecisionResult, rules: DecisionRules): string {
   const lines = ['| Check | Country | Against | Result | Figure |', '|---|---|---|---|---|'];
   for (const r of result.rows) lines.push(`| ${CHECK_NAMES[r.check] ?? r.check} | ${r.country} | ${r.subject} | ${r.pass === null ? 'n/a' : r.pass ? 'pass' : '**fail**'} | ${r.detail} |`);
+  lines.push('');
+  const lost = Object.entries(result.capitalLost);
+  lines.push(`Capitals first held by an enemy: ${lost.length ? lost.map(([c, d]) => `${c} ${d}`).join(', ') : 'none'}.`);
   lines.push('');
   lines.push(`Not measured yet: ${Object.entries(rules.later).filter(([k]) => k !== 'note').map(([k, v]) => `${k} (${v})`).join(', ')}.`);
   return lines.join('\n');
