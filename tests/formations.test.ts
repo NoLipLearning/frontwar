@@ -226,7 +226,10 @@ describe('recruiting', () => {
     const half: Record<string, number> = {};
     for (const kind in infantry.equipment) half[kind] = Math.ceil(infantry.equipment[kind]! / 2);
     own.training.push({ template: 'infantry', province: own.capital, daysLeft: 0, equipment: half });
-    expect(planTrainingOrders(state, land, 'DEU')).toEqual([{ type: 'training.deploy', country: 'DEU', index: 0 }]);
+    // It goes out, and new divisions take its place in the same month.
+    const orders = planTrainingOrders(state, land, 'DEU');
+    expect(orders[0]).toEqual({ type: 'training.deploy', country: 'DEU', index: 0 });
+    expect(orders.slice(1).some((c) => c.type === 'training.add')).toBe(true);
   });
 });
 

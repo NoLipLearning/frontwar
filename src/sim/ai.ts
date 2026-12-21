@@ -85,6 +85,8 @@ export interface Campaign {
   main?: number;
   /** Allies whose ground the campaign's armies move up onto once the enemy attacks them. */
   forward?: CountryId[];
+  /** At most this share (thousandths) of the country's formations fights in the campaign's theatres on allies' ground (Britain's expeditionary force). */
+  expeditionMilli?: number;
   buildUp?: string;
 }
 
@@ -963,17 +965,21 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
     if (!war || own.training.length >= TRAINING_AT_WAR || own.manpower < rule.men * 2) return [];
     return [{ type: 'training.add', country, template: infantry, province: musterPoint(state, land, country), count: 1 }];
   }
-  // At war a trained division still short of equipment goes to the front as it is.
+  // At war every trained division still short of equipment goes to the front as it is (the last
+  // first, so the places of the others in the queue do not move), and new ones take their places
+  // the same month: deploying one and training none that month kept Germany at 126 formations in
+  // May 1940, where it had about 155.
+  const deploys: Command[] = [];
   if (war) {
-    for (let i = 0; i < own.training.length; i++) {
+    for (let i = own.training.length - 1; i >= 0; i--) {
       const order = own.training[i]!;
       const design = order.daysLeft === 0 ? formationRule(state, land, order.template) : undefined;
-      if (design && equippedMilli(design, order) >= ai.deployEarlyMilli) return [{ type: 'training.deploy', country, index: i }];
+      if (design && equippedMilli(design, order) >= ai.deployEarlyMilli) deploys.push({ type: 'training.deploy', country, index: i });
     }
   }
   const queue = war ? ai.queueAtWar : postureOf(state, country) === 'prepare' ? ai.queueAtPrepare ?? ai.queueAtPeace : ai.queueAtPeace;
-  const slots = Math.min(land.rules.training.maxPerOrder, queue - own.training.length);
-  if (slots < 1) return [];
+  const slots = Math.min(land.rules.training.maxPerOrder, queue - (own.training.length - deploys.length));
+  if (slots < 1) return deploys;
   // What the divisions already in training still wait for.
   const waiting: Record<string, number> = {};
   for (const order of own.training) {
@@ -1021,14 +1027,14 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
     mobile.push({ type: 'training.add', country, template: id, province: where, count: n });
   }
   let count = Math.min(slots - (mobile.length > 0 ? mobile.reduce((s, c) => s + (c.type === 'training.add' ? c.count : 0), 0) : 0), room);
-  if (count < 1) return mobile;
+  if (count < 1) return [...deploys, ...mobile];
   // Only as many infantry as there is equipment for, after what the mobile formations took.
   for (const kind in rule.equipment) {
     const need = rule.equipment[kind]!;
     if (need > 0) count = Math.min(count, Math.floor(((own.stockpile[kind] ?? 0) - (spoken[kind] ?? 0)) / need) - (war ? 1 : 0));
   }
   count = Math.min(count, Math.floor(men / rule.men));
-  if (count < 1) return mobile;
+  if (count < 1) return [...deploys, ...mobile];
   // Some of the new infantry carries anti-tank guns, once the country has them and someone who
   // threatens it has armour.
   const anti = round.habits ? antiTankCount(state, land, country, count, round.habits) : 0;
@@ -1039,7 +1045,7 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
   if (anti > 0) orders.push({ type: 'training.add', country, template: designFor(state, land, country, 'infantry_at', round.designs, named), province: where, count: anti });
   if (marines > 0) orders.push({ type: 'training.add', country, template: 'marines', province: where, count: marines });
   if (count - anti - marines > 0) orders.push({ type: 'training.add', country, template: infantry, province: where, count: count - anti - marines });
-  return orders;
+  return [...deploys, ...orders];
 }
 
 /**
@@ -1987,11 +1993,13 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const loose = ownUnits(state, round, country).filter((u) => !inArmy.has(u.id) && !guards.has(u.id) && !onRearDuty(state, land, u, round));
   // Formations outside an army join one: fast ones the armies of the main effort first (once it
   // is known), then the rest west to east; whatever is left forms new armies.
+  // Formations an army may hold below the usual size (an expeditionary army, set once its theatre is known).
+  const limit = new Map<string, number>();
   const assignLoose = (first: readonly ArmyState[]) => {
     if (loose.length === 0) return;
     loose.sort((a, b) => lonOf(a.province) - lonOf(b.province) || (a.id < b.id ? -1 : 1));
     const added = new Map<string, UnitId[]>();
-    const roomOf = (army: ArmyState) => size - army.units.length - (added.get(army.id)?.length ?? 0);
+    const roomOf = (army: ArmyState) => (limit.get(army.id) ?? size) - army.units.length - (added.get(army.id)?.length ?? 0);
     const left: UnitState[] = [];
     for (const u of loose) {
       const home = isFast(state, land, u.id) ? first.find((a) => roomOf(a) > 0) : undefined;
@@ -2273,6 +2281,23 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   }
   main.share += spare;
   spare = 0;
+  // An expeditionary force (`expeditionMilli` of a campaign): a theatre fought only from allies'
+  // ground gets no more of the country's formations than that share, and the armies beyond it stay
+  // at home. Britain sent 13 of its divisions to France in 1940, not most of its army.
+  const ownCount = round.unitsOf.get(country)?.length ?? 0;
+  const expedition = (t: Theatre) => {
+    const r = rankOf(t);
+    const milli = r >= 0 ? campaignList[r]!.expeditionMilli : undefined;
+    if (milli === undefined || t.contacts.some((c) => held[c.own] === country)) return -1;
+    return Math.ceil((ownCount * milli) / MILLI);
+  };
+  const capped = new Map<Theatre, number>();
+  for (const t of list) {
+    const cap = expedition(t);
+    if (cap < 0) continue;
+    capped.set(t, cap);
+    t.share = Math.min(t.share, Math.ceil(cap / size));
+  }
   if (noting()) {
     const worthySet = new Set(worthy), chosenSet = new Set(chosen);
     const listed = list.map((t) => {
@@ -2326,12 +2351,33 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     donor.armies.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
     free.push(donor.armies.shift()!);
   }
+  // Armies an expeditionary theatre has beyond its share come home (they keep no front).
+  const home: ArmyState[] = [];
+  for (const [t] of capped) {
+    if (t.armies.length <= t.share) continue;
+    t.armies.sort((a, b) => b.units.length - a.units.length || (a.id < b.id ? -1 : 1));
+    home.push(...t.armies.splice(t.share));
+  }
   while (free.length > 0) {
-    let pick = list[0]!;
-    for (const t of list) if (t.share - t.armies.length > pick.share - pick.armies.length) pick = t;
+    const open = list.filter((t) => !capped.has(t) || t.armies.length < t.share);
+    if (open.length === 0) break;
+    let pick = open[0]!;
+    for (const t of open) if (t.share - t.armies.length > pick.share - pick.armies.length) pick = t;
     const at = borderLon(pick);
     free.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
     pick.armies.push(free.shift()!);
+  }
+  for (const army of [...home, ...free]) if (army.plan !== 'none') commands.push({ type: 'army.clearPlan', country, army: army.id });
+  // The expeditionary armies hold no more formations than the share: the first is filled first,
+  // and formations beyond it leave a few a day.
+  for (const [t, cap] of capped) {
+    let left = cap;
+    for (const army of t.armies) {
+      const most = Math.min(size, left);
+      limit.set(army.id, most);
+      left -= most;
+      if (army.units.length > most) commands.push({ type: 'army.release', country, units: army.units.slice(Math.max(most, army.units.length - FAST_SWAPS_A_DAY)) });
+    }
   }
   // Objectives of the campaigns: the armies of a campaign, north to south, share out its axes in
   // the same order (army group North, Centre, South), and each aims at the first objective of its
