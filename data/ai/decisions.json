@@ -27,7 +27,7 @@
       { "attacker": "DEU", "defender": "SUN", "from": "1941-05-15", "to": "1941-08-01" },
       { "attacker": "JPN", "defender": "USA", "from": "1941-11-15", "to": "1942-01-15", "border": false },
       { "attacker": "JPN", "defender": "GBR", "from": "1941-11-15", "to": "1942-01-15" },
-      { "attacker": "JPN", "defender": "NLD", "from": "1941-11-15", "to": "1942-02-15", "border": false }
+      { "attacker": "JPN", "defender": "IDN", "from": "1941-11-15", "to": "1942-02-15", "border": false }
     ]
   },
   "objectives": {

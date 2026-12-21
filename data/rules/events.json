@@ -856,6 +856,21 @@
               "type": "war",
               "attacker": "@",
               "target": "USA"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "GBR"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "NLD"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "IDN"
             }
           ]
         },

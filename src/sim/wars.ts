@@ -91,11 +91,19 @@ export function openWar(state: GameState, attacker: CountryId, defender: Country
 export function joinWar(state: GameState, id: number, country: CountryId, side: WarSide, why: WarReason, sync = true): boolean {
   const conflict = conflictById(state, id);
   if (!conflict || !state.countries[country] || sideOf(conflict, country)) return false;
+  // A country with no ground left and no government in exile has nothing to fight with: it is not
+  // called into new wars (a Netherlands already conquered kept being called in, then gave up a week later).
+  if (!state.diplomacy.exiles?.[country] && !holdsGround(state, country)) return false;
   conflict[side].push(country);
   conflict.joined[country] = today(state);
   conflict.why[country] = why;
   if (sync) syncWars(state);
   return true;
+}
+
+function holdsGround(state: GameState, country: CountryId): boolean {
+  for (const id in state.states) if (state.states[id]!.owner === country) return true;
+  return false;
 }
 
 /** Takes a country out of one war. A leader who leaves hands the side to the member who joined first. */

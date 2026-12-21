@@ -231,7 +231,7 @@
       "country": "JPN",
       "target": "USA",
       "notBefore": "1941-12-07",
-      "note": "Japan struck the United States, Britain and the Netherlands together on 7-8 December 1941; Britain and the Netherlands may follow while the war with the United States is on (whileAtWar). The war goals are justified ahead so that they are ready on the day. The Soviet attack on Finland follows the shots at Mainila (26 November 1939) and the invasion of 30 November.",
+      "note": "Japan struck the United States, Britain and the Netherlands together on 7-8 December 1941; Britain and the Netherlands may follow while the war with the United States is on (whileAtWar). The Netherlands Indies (IDN) are attacked themselves once the Netherlands has fallen and they stand alone (an ambition skips a target with an overlord). The war goals are justified ahead so that they are ready on the day. The Soviet attack on Finland follows the shots at Mainila (26 November 1939) and the invasion of 30 November.",
       "minRatioMilli": 0
     },
     {
@@ -244,6 +244,13 @@
     {
       "country": "JPN",
       "target": "NLD",
+      "notBefore": "1941-12-07",
+      "minRatioMilli": 0,
+      "whileAtWar": true
+    },
+    {
+      "country": "JPN",
+      "target": "IDN",
       "notBefore": "1941-12-07",
       "minRatioMilli": 0,
       "whileAtWar": true

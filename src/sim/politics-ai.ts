@@ -380,7 +380,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       // Netherlands as well as the United States when it struck on 7 December 1941. Justifying starts
       // when the time it takes (plus a month, for Mandate and the limit on goals at once) would just end on that date; the war itself still waits.
       const target = amb.target;
-      if (amb.onlyIfTargetAtWar || amb.onlyIfAtWarWith || !state.countries[target] || isAtWar(state, country, target) || hasWarGoal(state, country, target) || isJustifying(state, country, target)) continue;
+      if (amb.onlyIfTargetAtWar || amb.onlyIfAtWarWith || !state.countries[target] || overlordOf(state, target) || !ownsLand(state, target) || isAtWar(state, country, target) || hasWarGoal(state, country, target) || isJustifying(state, country, target)) continue;
       if (day + justifyDays(state, rules, country, target) + 30 < dayFromText(amb.notBefore)) continue;
       const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
       if (mandate >= rules.justify.costMilli && valid(state, rules, cmd)) {
