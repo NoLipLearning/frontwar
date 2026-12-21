@@ -64,6 +64,8 @@ export interface FormationRule {
 export interface ConvoyRules {
   /** Thousandths of a convoy sunk each day by one enemy submarine, or one other warship, in a zone of the route. */
   raidPerSubmarineMilli: number;
+  /** At most this share of the convoys sailing a route is sunk in one zone in a day, in thousandths. */
+  maxDailyShareMilli?: number;
   raidPerShipMilli: number;
   /** Raiding cancelled by each of the route owner's own screens in the zone. */
   escortPerScreenMilli: number;
@@ -1135,19 +1137,24 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
  * sink convoys, less what the route owner's own screens there fend off. Sinkings build up
  * in thousandths until a whole convoy is lost.
  */
-export function dailyConvoys(state: GameState, land: LandData, table: Map<string, SupplyLine>): void {
+export function dailyConvoys(state: GameState, land: LandData, table: Map<string, SupplyLine>): RaidTable | undefined {
   const navy = land.navy;
-  if (!navy || state.wars.length === 0) return;
+  if (!navy || state.wars.length === 0) return undefined;
   let raid: RaidTable | undefined;
   for (const key of [...table.keys()].sort()) {
     const line = table.get(key)!;
     if (line.link !== 'sea' || line.convoys === 0) continue;
     raid ??= raidTable(state, land);
-    sinkConvoys(state, line.country, routeLossMilli(state, raid, line.country, line.route, line.convoys));
+    sinkConvoys(state, line.country, routeLossMilli(state, raid, line.country, line.route, line.convoys, land.rules.convoys.maxDailyShareMilli));
   }
+  return raid;
 }
 
-/** Raiding strength (`r|country|zone`) and escort (`e|country|zone`) at sea today, in thousandths of a convoy. */
+/**
+ * Raiding strength (`r|country|zone`) and escort (`e|country|zone`) at sea today, in thousandths
+ * of a convoy, and what the raiders have already sunk of one country's convoys in a zone today
+ * (`u|country|zone`): raiders sink only so much in a day however many routes cross their zone.
+ */
 export type RaidTable = Map<string, number>;
 
 /** Raiding strength and escort by country and sea zone, counted once for the day from the fleets at sea. */
@@ -1189,10 +1196,12 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
 
 /**
  * Thousandths of a convoy one country loses in a day on a sea route: in each zone, what its
- * enemies' ships there sink less what its own screens there fend off. Never more than the
- * convoys sailing it.
+ * enemies' ships there sink less what its own screens there fend off and less what they have
+ * already sunk of its convoys there today, and never more than `maxShareMilli` of the convoys
+ * sailing the route in one zone. Never more than the convoys sailing it. Records what
+ * it sinks in the table, so call it once per route and day.
  */
-export function routeLossMilli(state: GameState, raid: RaidTable, owner: CountryId, route: ReadonlyArray<number>, convoys: number): number {
+export function routeLossMilli(state: GameState, raid: RaidTable, owner: CountryId, route: ReadonlyArray<number>, convoys: number, maxShareMilli = MILLI): number {
   const enemies: CountryId[] = [];
   for (const war of state.wars) {
     const [a, b] = war.split('|') as [string, string];
@@ -1200,12 +1209,20 @@ export function routeLossMilli(state: GameState, raid: RaidTable, owner: Country
     else if (b === owner) enemies.push(a);
   }
   let loss = 0;
+  const cap = convoys * MILLI;
   for (const zone of route) {
+    if (loss >= cap) break;
     let attack = 0;
     for (const enemy of enemies) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
-    loss += Math.max(0, attack - (raid.get(`e|${owner}|${zone}`) ?? 0));
+    if (attack === 0) continue;
+    // The day's raiding in a zone is shared by every route of this country through it.
+    const used = `u|${owner}|${zone}`;
+    const take = Math.min(cap - loss, convoys * maxShareMilli, Math.max(0, attack - (raid.get(`e|${owner}|${zone}`) ?? 0) - (raid.get(used) ?? 0)));
+    if (take <= 0) continue;
+    raid.set(used, (raid.get(used) ?? 0) + take);
+    loss += take;
   }
-  return Math.min(loss, convoys * MILLI);
+  return loss;
 }
 
 /** Losses build up in thousandths until a whole convoy goes down. */

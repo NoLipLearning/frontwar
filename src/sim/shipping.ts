@@ -235,7 +235,7 @@ export function shipmentOpen(state: GameState, sender: CountryId, to: CountryId)
  * raw materials from seller to buyer, then lend-lease from sender to receiver. Deals with enemies,
  * and shipments that can no longer go, end.
  */
-export function dailyShipping(state: GameState, rules: EconomyRules, land: LandData, supply: Map<string, SupplyLine> | undefined, ids: string[] = sortedIds(state.countries)): void {
+export function dailyShipping(state: GameState, rules: EconomyRules, land: LandData, supply: Map<string, SupplyLine> | undefined, ids: string[] = sortedIds(state.countries), raidToday?: RaidTable): void {
   const shipping = rules.trade?.shipping;
   const stream = rules.politics?.lendLease?.stream;
   const day = Math.floor(state.hour / HOURS_PER_DAY);
@@ -293,7 +293,7 @@ export function dailyShipping(state: GameState, rules: EconomyRules, land: LandD
   };
   const shares = new Map<CountryId, number>();
   for (const id of need.keys()) shares.set(id, share(id));
-  let raid: RaidTable | undefined;
+  let raid: RaidTable | undefined = raidToday;
   /** Sends `amount` along a way; returns what arrives, sinking the shipper's convoys on the way. */
   const ship = (shipper: CountryId, w: ShippingWay, amount: number): { sent: number; arrived: number } => {
     if (w.link === 'none' || amount <= 0) return { sent: 0, arrived: 0 };
@@ -303,7 +303,7 @@ export function dailyShipping(state: GameState, rules: EconomyRules, land: LandD
     const sailing = Math.ceil(((w.convoys ?? 0) * shareMilli) / MILLI);
     if (sent <= 0 || sailing <= 0 || state.wars.length === 0) return { sent, arrived: sent };
     raid ??= raidTable(state, land);
-    const loss = routeLossMilli(state, raid, shipper, w.route ?? [], sailing);
+    const loss = routeLossMilli(state, raid, shipper, w.route ?? [], sailing, land.rules.convoys.maxDailyShareMilli);
     if (loss <= 0) return { sent, arrived: sent };
     sinkConvoys(state, shipper, loss);
     return { sent, arrived: sent - Math.floor((sent * loss) / (sailing * MILLI)) };

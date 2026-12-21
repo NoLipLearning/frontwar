@@ -28,7 +28,7 @@ import {
   type PoliticsRules,
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { conflictById, leaderOf, otherSide } from './wars';
+import { conflictById, conflictsOf, leaderOf, otherSide, sideOf } from './wars';
 import { note, noting } from './diary';
 import { earnedOpinion } from './relations';
 import { bestFreeWar, freeWarScores } from './freeplay';
@@ -85,7 +85,7 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
   const me = state.politics[country];
   const them = state.politics[leader];
   if (!ai || !me || !them) return false;
-  if (isolated(state, ai, country)) return false;
+  if (isolated(state, ai, country) || heldOut(state, ai, country, leader)) return false;
   const need = ai.joinMinAlarmMilli[me.ideology] ?? 0;
   if (state.diplomacy.alarmMilli < need && !atWarAtAll(state, country)) return false;
   if (leansTo(ai, country, leader)) return true;
@@ -95,6 +95,25 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
 }
 
 const isFree = (state: GameState) => state.options?.computer === 'free';
+
+/**
+ * Joining a faction puts a country into its leader's wars at once. In Historical play a country
+ * kept out of a war by a call-to-arms date does not join a faction whose leader is fighting it:
+ * Japan, Hungary and Bulgaria signed with Germany without going to war with Britain.
+ */
+function heldOut(state: GameState, ai: DiplomacyAiRules, country: CountryId, leader: CountryId): boolean {
+  const call = ai.callToArms;
+  if (!call || isFree(state)) return false;
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  for (const conflict of conflictsOf(state, leader)) {
+    if (conflict.limited) continue;
+    const side = sideOf(conflict, leader);
+    if (!side || sideOf(conflict, country)) continue;
+    const foe = leaderOf(conflict, otherSide(side));
+    for (const wait of [call.notBefore[country], call.notBefore[`${country}>${foe}`]]) if (wait !== undefined && day < dayFromText(wait)) return true;
+  }
+  return false;
+}
 
 function isolated(state: GameState, ai: DiplomacyAiRules, country: CountryId): boolean {
   if (isFree(state)) return false;
@@ -107,6 +126,7 @@ function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, a
   const me = state.politics[leader];
   const them = state.politics[applicant];
   if (!ai || !me || !them) return false;
+  if (heldOut(state, ai, applicant, leader)) return false;
   // Already fighting the same enemies: welcome.
   const theirEnemies = enemiesOf(state, applicant);
   if (theirEnemies.length > 0 && theirEnemies.every((e) => isAtWar(state, leader, e))) return true;

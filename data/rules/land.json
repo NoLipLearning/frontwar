@@ -864,10 +864,12 @@
     }
   },
   "convoys": {
-    "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there.",
+    "note": "Raiding. Each day, in every sea zone of a convoy route, enemy ships at sea sink convoys: thousandths of a convoy per ship, less the escort given by the route owner's own screens there and less what they have already sunk of that country's convoys there that day (all its routes through the zone share one day's raiding).",
     "raidPerSubmarineMilli": 40,
     "raidPerShipMilli": 10,
-    "escortPerScreenMilli": 100
+    "escortPerScreenMilli": 100,
+    "maxDailyShareMilli": 5,
+    "shareNote": "maxDailyShareMilli: raiders in a zone sink at most this share of the convoys sailing through it in a day, however many there are (5 = half a percent a day, about 14 percent a month on the worst lane). Losses on a busy route peaked near that in the worst months of the Atlantic: about 120 ships of perhaps 2,000 at sea in March 1943. Without it, two dozen submarines emptied Italy's merchant fleet in a month."
   },
   "operations": {
     "note": "Armies and Operations (battle plans). Planning: thousandths of attack gained a day while an army holds its plan, up to the maximum; defence gets a share. Odds: the strength an attack must bring, against the defenders' strength on that ground, before it goes in, in thousandths (bold always attacks). Skill runs 1 to 5.",

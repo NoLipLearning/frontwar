@@ -5,7 +5,7 @@ import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRul
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY, dayFromText } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
-import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState } from './navy';
+import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState, type NavyRules } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
 import { sortedIds, type CountryId, type GameState } from './state';
@@ -1412,6 +1412,11 @@ function coalitionFighting(state: GameState, a: CountryId, b: CountryId, held: R
 
 /** Fewest warships a fleet needs to put to sea in wartime, when the strategy does not say. */
 const MIN_FLEET_WARSHIPS = 3;
+/** How far submarines and escort groups look for convoy lanes from their home zone, in sea zones. */
+const RAID_REACH = 5;
+const ESCORT_REACH = 4;
+/** A battle fleet with this many destroyers and light cruisers splits half of them off as escorts. */
+const ESCORT_SPLIT_SCREENS = 8;
 /** The computer leaves room in its ship queue (10 places) for ships before it orders a refit. */
 const MAX_AI_SHIP_QUEUE = 8;
 
@@ -1563,7 +1568,8 @@ export function planFleetOrders(state: GameState, land: LandData, country: Count
 function mergeIdleFleets(state: GameState, land: LandData, country: CountryId, mine: FleetState[]): Command[] {
   const rules = land.navy!;
   // Submarines keep their own fleets: they raid apart from the surface ships.
-  const idle = mine.filter((f) => f.sea === 0 && f.path.length === 0 && f.dockAt === 0 && (f.mission ?? 'none') === 'none' && !(f.ships.submarine ?? 0) && fleetAttack(rules, f, state) > 0);
+  // Submarines keep their own fleets, and so do escort groups of light ships alone.
+  const idle = mine.filter((f) => f.sea === 0 && f.path.length === 0 && f.dockAt === 0 && (f.mission ?? 'none') === 'none' && !(f.ships.submarine ?? 0) && !screensOnly(rules, f) && fleetAttack(rules, f, state) > 0);
   const commands: Command[] = [];
   const done = new Set<string>();
   for (const fleet of idle) {
@@ -1595,6 +1601,45 @@ function planAdmirals(state: GameState, land: LandData, country: CountryId, mine
   return out;
 }
 
+/** A fleet of destroyers and light cruisers only: an escort group. */
+function screensOnly(rules: NavyRules, fleet: FleetState): boolean {
+  let any = false;
+  for (const kind in fleet.ships) {
+    if ((fleet.ships[kind] ?? 0) === 0) continue;
+    if (rules.classes[kind]?.role !== 'screen') return false;
+    any = true;
+  }
+  return any;
+}
+
+/**
+ * Convoys of these countries sailing through each sea zone today: their supply lines by sea and
+ * the trade and Lend-Lease they ship. Raiders hunt where it is thickest; escorts guard it.
+ */
+function convoyTraffic(state: GameState, land: LandData, of: CountryId[]): Map<number, number> {
+  const traffic = new Map<number, number>();
+  const add = (route: readonly number[] | undefined, convoys: number | undefined) => {
+    if (!route || !convoys) return;
+    for (const z of route) traffic.set(z, (traffic.get(z) ?? 0) + convoys);
+  };
+  const who = new Set(of);
+  for (const line of supplyTable(state, land, who).values()) if (who.has(line.country) && line.link === 'sea') add(line.route, line.convoys);
+  for (const id of [...who].sort()) {
+    const c = state.countries[id];
+    if (!c) continue;
+    for (const deal of c.trades ?? []) if (deal.link === 'sea') add(deal.route, deal.convoys);
+    for (const shipment of c.lendLease ?? []) if (shipment.link === 'sea') add(shipment.route, shipment.convoys);
+  }
+  return traffic;
+}
+
+/** The busiest zones among `zones` by `traffic`, up to `most`, in ID order; none when nothing sails there. */
+function busiest(zones: number[], traffic: Map<number, number>, most: number): number[] {
+  return zones.filter((z) => (traffic.get(z) ?? 0) > 0)
+    .sort((a, b) => traffic.get(b)! - traffic.get(a)! || a - b)
+    .slice(0, most).sort((a, b) => a - b);
+}
+
 /** Zones of the sea, nearest first, out to `depth` from `from`; ties by ID. */
 function zonesNear(land: LandData, from: number, depth: number): number[] {
   const seen = new Set<number>([from]);
@@ -1616,9 +1661,13 @@ function zonesNear(land: LandData, from: number, depth: number): number[] {
 /**
  * Missions at war (src/sim/missions.ts):
  * - Submarines sailing with the battle fleet are split off into their own fleet in port.
- * - A fleet of submarines alone raids the zones near home that lie closest to the enemy's bases.
- * - A fleet too small for battle escorts convoys in its home waters, or sweeps them when the
- *   enemy has laid mines there.
+ * - A fleet of submarines alone raids the busiest enemy convoy lanes within reach, else the zones
+ *   near home that lie closest to the enemy's bases.
+ * - While enemy submarines are at sea, a battle fleet in port with many light ships splits half of
+ *   them off as an escort group (one fleet a week).
+ * - An escort group (while enemy submarines are out, or once escorting), or a fleet too small for battle, escorts the busiest of its own convoy lanes
+ *   near home (else its home waters), or sweeps them when the enemy has laid mines there.
+ * - Raiding and escort areas are redrawn weekly.
  */
 function planFleetMissions(state: GameState, land: LandData, country: CountryId, mine: FleetState[], enemies: CountryId[], strategy?: Strategy): Command[] {
   const rules = land.navy;
@@ -1647,6 +1696,17 @@ function planFleetMissions(state: GameState, land: LandData, country: CountryId,
     return enemyDist;
   };
   let owned = mine.length;
+  // Where convoys sail, worked out at most once a call and the areas redrawn weekly.
+  let mineTraffic: Map<number, number> | undefined, enemyTraffic: Map<number, number> | undefined;
+  const ownTraffic = () => (mineTraffic ??= convoyTraffic(state, land, [country]));
+  const theirTraffic = () => (enemyTraffic ??= convoyTraffic(state, land, enemies));
+  const refresh = Math.floor(state.hour / HOURS_PER_DAY) % 7 === 0;
+  let raiders = false;
+  for (const id in state.fleets) {
+    const f = state.fleets[id]!;
+    if ((f.ships.submarine ?? 0) > 0 && f.sea !== 0 && enemies.includes(f.owner)) { raiders = true; break; }
+  }
+  let split = false;
   for (const fleet of mine) {
     const home = land.seaOf[fleet.base] ?? 0;
     if (home === 0 || fleetSize(fleet) === 0) continue;
@@ -1669,15 +1729,34 @@ function planFleetMissions(state: GameState, land: LandData, country: CountryId,
       out.push({ type: 'fleet.mission', country, fleet: fleet.id, mission, area });
     };
     if (subs >= 2 && warships === 0) {
-      const dist = distances();
-      const near = zonesNear(land, home, 4).filter((z) => dist.has(z));
-      near.sort((a, b) => dist.get(a)! - dist.get(b)! || a - b);
-      const area = near.slice(0, m.maxAreaZones).sort((a, b) => a - b);
+      // Submarines hunt where the enemy's convoys run thickest within reach, else near his bases.
+      const reach = zonesNear(land, home, RAID_REACH);
+      let area = refresh || !fleet.area?.length ? busiest(reach, theirTraffic(), m.maxAreaZones) : fleet.area;
+      if (area.length === 0) {
+        const dist = distances();
+        const near = zonesNear(land, home, 4).filter((z) => dist.has(z));
+        near.sort((a, b) => dist.get(a)! - dist.get(b)! || a - b);
+        area = near.slice(0, m.maxAreaZones).sort((a, b) => a - b);
+      }
       if (area.length > 0) want('raid', area);
       continue;
     }
-    if (warships > 0 && warships < minWar && screens > 0) {
-      const area = zonesNear(land, home, 1).slice(0, Math.min(4, m.maxAreaZones)).sort((a, b) => a - b);
+    // A battle fleet in port with many light ships sends half of them to guard the convoys
+    // while the enemy has submarines at sea, as the Royal Navy formed escort groups.
+    if (refresh && idleInPort && screens >= ESCORT_SPLIT_SCREENS && warships > screens && raiders && owned < rules.maxFleetsPerCountry && !split) {
+      const ships: Record<string, number> = {};
+      for (const kind of Object.keys(fleet.ships).sort()) if (rules.classes[kind]?.role === 'screen' && fleet.ships[kind]! >= 2) ships[kind] = Math.floor(fleet.ships[kind]! / 2);
+      if (Object.keys(ships).length > 0 && (busiest(zonesNear(land, home, ESCORT_REACH), ownTraffic(), 1).length > 0)) {
+        out.push({ type: 'fleet.split', country, fleet: fleet.id, ships });
+        owned++;
+        split = true;
+        continue;
+      }
+    }
+    if (screens > 0 && ((screensOnly(rules, fleet) && (raiders || fleet.mission === 'escort')) || (warships > 0 && warships < minWar))) {
+      // Escorts guard the busiest of their own convoy lanes near home, else home waters.
+      let area = refresh || !fleet.area?.length ? busiest(zonesNear(land, home, ESCORT_REACH), ownTraffic(), Math.min(4, m.maxAreaZones)) : fleet.area;
+      if (area.length === 0) area = zonesNear(land, home, 1).slice(0, Math.min(4, m.maxAreaZones)).sort((a, b) => a - b);
       const mined = sweepers > 0 && rules.mines ? area.some((z) => enemyMines(state, z, country) >= 100) : false;
       want(mined ? 'sweep' : 'escort', area);
     }

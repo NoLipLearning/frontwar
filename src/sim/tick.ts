@@ -85,10 +85,10 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
       dailyTraining(state, land);
       end('training');
       begin('convoys');
-      dailyConvoys(state, land, supply);
+      const raid = dailyConvoys(state, land, supply);
       end('convoys');
       begin('shipping');
-      if (shipsByConvoy(rules, land)) dailyShipping(state, rules, land, supply, ids);
+      if (shipsByConvoy(rules, land)) dailyShipping(state, rules, land, supply, ids, raid);
       end('shipping');
       begin('sea battles');
       dailyFits(state, land);

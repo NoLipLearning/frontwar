@@ -177,6 +177,19 @@ describe('recruiting', () => {
     expect(loss).toBeLessThanOrEqual(60);
   });
 
+  it('raiders sink only so much in a zone each day, however many routes cross it', () => {
+    const { state } = setup();
+    state.wars.push('FRA|GBR');
+    const raid = new Map([['r|GBR|-5', 1000], ['e|FRA|-5', 200]]);
+    const first = routeLossMilli(state, raid, 'FRA', [-5, -6], 100);
+    const second = routeLossMilli(state, raid, 'FRA', [-5], 100);
+    expect(first).toBe(800);
+    expect(second).toBe(0);
+    // However strong the raiders, a route loses at most its share of the convoys sailing it in a zone.
+    const swarm = new Map([['r|GBR|-5', 100000]]);
+    expect(routeLossMilli(state, swarm, 'FRA', [-5], 30, 5)).toBe(150);
+  });
+
   it('a glutted line gives up Arsenals to the kind that is short', () => {
     const needs = { rifles: 100, guns: 10 };
     const store = { rifles: 1000, guns: 10 };
