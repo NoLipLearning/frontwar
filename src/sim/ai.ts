@@ -2212,8 +2212,10 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     r = -1;
     for (let i = 0; i < campaignList.length && r < 0; i++) {
       const c = campaignList[i]!;
-      if (!c.enemies.some((e) => t.enemies.includes(e))) continue;
-      if (t.contacts.some((k) => held[k.own] === country || (c.forward ?? []).includes(held[k.own]!))) r = i;
+      // An enemy's colonies and subjects are part of the campaign against it (Malaya and Hong Kong in Britain's war with Japan), and our own subjects' ground counts as ours.
+      const top = (x: CountryId) => state.countries[x]?.overlord || x;
+      if (!t.enemies.some((e) => c.enemies.includes(e) || c.enemies.includes(top(e)))) continue;
+      if (t.contacts.some((k) => top(held[k.own]!) === country || (c.forward ?? []).includes(held[k.own]!))) r = i;
     }
     ranks.set(t, r);
     return r;
@@ -2618,6 +2620,10 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     mine.forEach((army, i) => {
       // One army takes the whole border; several split it into sectors of roughly equal length.
       let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[slot[i]!]!, cuts[slot[i]! + 1]!);
+      // Across the sea (a beachhead, an ally's front) a border too short for a sector each is shared:
+      // an army left without one would wait at home for the whole war, as the American armies did
+      // in every game before this (82 to 100% of their formation-weeks far from any enemy).
+      if (sector.length === 0 && mine.length > 1 && !reachable(t)) sector = states;
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
       // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):

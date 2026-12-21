@@ -67,7 +67,14 @@
     "ITA": "Latin Bloc",
     "default": "Alliance of {leader}"
   },
+  "leaningsFromNote": "A leaning listed here waits until this date before the country asks to join: the United States declared common cause with Britain in the Declaration by United Nations of 1 January 1942, not before, and would otherwise be called into Britain's war in 1939.",
+  "leaningsFrom": {
+    "USA": "1942-01-01"
+  },
   "leanings": {
+    "USA": [
+      "GBR"
+    ],
     "ITA": [
       "DEU"
     ],

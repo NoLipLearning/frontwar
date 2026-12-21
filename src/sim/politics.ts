@@ -95,6 +95,8 @@ export interface DiplomacyAiRules {
   strengthRatioMilli: number;
   factionNames: Record<string, string>;
   leanings: Record<CountryId, CountryId[]>;
+  /** Dates before which a country does not act on its leanings (asks to join no faction). */
+  leaningsFrom?: Record<CountryId, string>;
   ambitions: Ambition[];
   /** Affinity (thousandths) the computer adds per point of opinion it has earned of another country (relations.ts `earnedOpinion`), in thousandths. Absent = none. */
   opinionWeightMilli?: number;

@@ -300,7 +300,8 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   // 3. Factions: ask to join one led by a country we lean to, or found one when big enough.
   if (!factionOf(state, country)) {
     let asked = false;
-    for (const leader of ai.leanings[country] ?? []) {
+    const leanFrom = isFree(state) ? undefined : ai.leaningsFrom?.[country];
+    for (const leader of leanFrom && day < dayFromText(leanFrom) ? [] : ai.leanings[country] ?? []) {
       const f = factionOf(state, leader);
       if (!f || f.leader !== leader || !wouldJoin(state, rules, country, leader)) continue;
       const cmd: PoliticsCommand = { type: 'diplomacy.askToJoin', country, faction: f.id };

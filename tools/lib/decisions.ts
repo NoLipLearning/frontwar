@@ -200,7 +200,8 @@ export class DecisionWatch {
     }
     r.wars.list.forEach((w, i) => {
       if (this.started.has(i) || !at(w.attacker, w.defender)) return;
-      const { near, of } = this.nearCount(s, H(), w.attacker, (h) => h === w.defender, () => false, r.wars.hops);
+      // The defender's colonies and subjects count as its ground: Britain's in Asia were Malaya, Hong Kong and Burma.
+      const { near, of } = this.nearCount(s, H(), w.attacker, (h) => h === w.defender || (h !== '' && s.countries[h]?.overlord === w.defender), () => false, r.wars.hops);
       this.started.set(i, { day, near, of });
     });
 
