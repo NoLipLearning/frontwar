@@ -370,13 +370,23 @@ export function alliedContacts(state: GameState, land: LandData, held: readonly 
     const queue = [capital];
     while (queue.length > 0) for (const n of land.neighbours[queue.pop()!]!) if (!home[n] && held[n] === country) { home[n] = 1; queue.push(n); }
   }
+  // Except where one of its armies was given a sector on the ally's ground: it stands there beside
+  // the ally against any enemy, as the French and British armies moved up into Belgium in May 1940.
+  const forward = new Set<string>();
+  for (const id in state.armies) {
+    const a = state.armies[id]!;
+    if (a.owner === country && a.plan === 'front') for (const s of a.sector) if (state.states[s]?.owner !== country) forward.add(s);
+  }
+  const all = new Set(enemies);
   for (const c of own) if (home[c.own]) enemies.delete(c.enemy);
-  if (enemies.size === 0) return [];
+  if (enemies.size === 0 && forward.size === 0) return [];
   const out: Contact[] = [];
   for (let p = 1; p < held.length; p++) {
     const h = held[p]!;
     if (h === country || !friends.has(h)) continue;
-    for (const n of land.neighbours[p]!) if (enemies.has(held[n]!)) out.push({ own: p, foe: n, enemy: held[n]! });
+    const facing = forward.has(land.state[p]!) ? all : enemies;
+    if (facing.size === 0) continue;
+    for (const n of land.neighbours[p]!) if (facing.has(held[n]!)) out.push({ own: p, foe: n, enemy: held[n]! });
   }
   return out;
 }

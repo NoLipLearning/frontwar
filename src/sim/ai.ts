@@ -4,7 +4,7 @@ import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY, dayFromText } from './calendar';
-import { atWar, canEnter, controllerOf, findPath, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
@@ -83,6 +83,8 @@ export interface Campaign {
   axes?: string[][];
   /** The axis of the main thrust (index into `axes`): its army is the spearhead and gets the armour first. */
   main?: number;
+  /** Allies whose ground the campaign's armies move up onto once the enemy attacks them. */
+  forward?: CountryId[];
   buildUp?: string;
 }
 
@@ -2029,6 +2031,11 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const rivals = strategy?.attitudes ?? {};
   const picky = Object.keys(rivals).length > 0;
   contacts.push(...alliedContacts(state, land, held, country, contacts).filter((c) => !picky || (rivals[c.enemy] ?? 0) < 0));
+  // A campaign plan may send armies forward onto an ally's ground once the enemy has attacked that
+  // ally (`forward` in data/ai/campaigns.json): France's Dyle plan of 1940 put its best armies
+  // and the British in Belgium. Its border with the enemy is then part of ours to share out.
+  const ahead = forwardContacts(state, land, country, campaigns?.list ?? [], enemySet, round, contacts);
+  if (ahead.length > 0) contacts.push(...ahead);
   if (contacts.length === 0) { assignLoose([]); return commands; }
   // The border with each enemy: our states along it, west to east (or north to south when it runs that way).
   const byEnemy = new Map<CountryId, Contact[]>();
@@ -2180,9 +2187,21 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     return sum;
   };
   const campaignList = campaigns?.list ?? [];
+  // A theatre belongs to the first campaign against one of its enemies, when it is fought from our
+  // own ground or that of an ally the campaign moves up into: Britain met beyond Italy's Libya is no
+  // part of the campaign in the west, and took two of Germany's armies there in the summer of 1940.
+  const ranks = new Map<Theatre, number>();
   const rankOf = (t: Theatre) => {
-    for (let i = 0; i < campaignList.length; i++) if (campaignList[i]!.enemies.some((e) => t.enemies.includes(e))) return i;
-    return -1;
+    let r = ranks.get(t);
+    if (r !== undefined) return r;
+    r = -1;
+    for (let i = 0; i < campaignList.length && r < 0; i++) {
+      const c = campaignList[i]!;
+      if (!c.enemies.some((e) => t.enemies.includes(e))) continue;
+      if (t.contacts.some((k) => held[k.own] === country || (c.forward ?? []).includes(held[k.own]!))) r = i;
+    }
+    ranks.set(t, r);
+    return r;
   };
   // A campaign whose build-up has begun leads once its war is on (Barbarossa before what is left
   // of the west); the others go in the order of the list.
@@ -2657,6 +2676,32 @@ export function planBorderWatchOrders(state: GameState, land: LandData, country:
     }
   }
   return commands;
+}
+
+/**
+ * Where the ground of an ally named in a campaign's `forward` list touches an enemy of that campaign
+ * that has attacked the ally, and this country may march there: places its armies stand beside the
+ * ally. Contacts already in `have` are left out.
+ */
+function forwardContacts(state: GameState, land: LandData, country: CountryId, campaigns: readonly Campaign[], enemies: ReadonlySet<CountryId>, round: AiRound, have: readonly Contact[]): Contact[] {
+  const out: Contact[] = [];
+  if (!campaigns.some((c) => (c.forward?.length ?? 0) > 0)) return out;
+  const held = round.held;
+  const friends = friendsOf(state, country);
+  const seen = new Set(have.map((c) => `${c.own}>${c.foe}`));
+  for (const c of campaigns) {
+    for (const ally of c.forward ?? []) {
+      if (!friends.has(ally) || ally === country) continue;
+      const foes = new Set(c.enemies.filter((e) => enemies.has(e) && atWar(state, ally, e)));
+      if (foes.size === 0) continue;
+      for (const p of round.provincesOf.get(ally) ?? []) for (const n of land.neighbours[p]!) {
+        if (!foes.has(held[n]!) || seen.has(`${p}>${n}`)) continue;
+        seen.add(`${p}>${n}`);
+        out.push({ own: p, foe: n, enemy: held[n]! });
+      }
+    }
+  }
+  return out;
 }
 
 /** Armour and motorised formations: the ones that break through and drive deep. */
