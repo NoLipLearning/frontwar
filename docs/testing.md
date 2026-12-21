@@ -44,6 +44,29 @@ loses a smaller share". A failing check names the rule to look at. The checks ar
 - `-- --only surrender` runs one system or check; `-- --runs 100` fights more battles per check.
 - `-- --set land.rules.combat.fortune.milli=600` tries a number; run before and after a rule change.
 
+What the checks cover today: battles (the stronger side wins, no cliff between a near-even and a
+lopsided fight, the loser bleeds more, a beaten line is destroyed when pursued, waves of fresh
+formations break a dug-in line, forts count in mountains), surrender (will to fight moves the
+breaking point, the capital matters but is not everything, no instant collapse), war support (lost
+land wears it down), air losses (the bigger air force loses a smaller share), the map (links both
+ways, Gibraltar and the Turkish Straits are great-river crossings) and the 1939 start (great powers at
+peace man their strong rivals' borders). Checks that still fail are open problems, listed in the report
+with where to look.
+
+## Map edits by hand
+
+The map is built from Natural Earth by `tools/build-map.mjs`; three small data files change it where the
+fighting needs it, each applied by the build and by its own script on the shipped map without a rebuild:
+
+- `data/map/province-splits.json`: provinces cut smaller (Belgium, the Netherlands and northeast France,
+  where 1940 was fought), `node tools/split-provinces.mjs`. Old IDs stay on one part; new parts get new
+  IDs at the end; `splitDone` in `world.json` stops a split from running twice.
+- `data/map/terrain-fixes.json`: a province's terrain set by hand (the Ardennes as forest).
+- `data/map/strait-crossings.json`: land links across a strait marked as great rivers,
+  `node tools/apply-straits.mjs`.
+
+After any of them rebuild the 1939 start (`npm run build-1939`) and play quick wars with `--fresh`.
+
 ## Settings that do what they say
 
 Every tool's `--set path=value` (quick, why, sense, knob) now stops with a message when the path is
