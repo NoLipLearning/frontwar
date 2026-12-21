@@ -10,7 +10,8 @@ import chn from '../../data/ai/CHN.json';
 import pol from '../../data/ai/POL.json';
 import esp from '../../data/ai/ESP.json';
 import theatres from '../../data/ai/theatres.json';
-import type { Strategy, StrategyBook, TheatreArea } from '../sim';
+import campaigns from '../../data/ai/campaigns.json';
+import type { Campaign, Strategy, StrategyBook, TheatreArea } from '../sim';
 
 /**
  * The computer's strategy files, put together once: `default.json` for everyone, and a country's
@@ -19,5 +20,6 @@ import type { Strategy, StrategyBook, TheatreArea } from '../sim';
 export const STRATEGIES: StrategyBook = {
   default: defaults as unknown as Strategy,
   theatres: theatres.areas as unknown as TheatreArea[],
+  campaigns: { buildUpMilli: campaigns.buildUpMilli, countries: campaigns.countries as unknown as Record<string, Campaign[]> },
   countries: { DEU: deu, ITA: ita, JPN: jpn, SUN: sun, GBR: gbr, FRA: fra, USA: usa, CHN: chn, POL: pol, ESP: esp } as unknown as Record<string, Partial<Strategy>>,
 };

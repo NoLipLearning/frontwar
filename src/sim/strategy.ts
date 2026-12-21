@@ -15,7 +15,7 @@ import { underTreaty } from './treaties';
 import { decisionCheck } from './events';
 import { leverShare, type AnchorLevers } from './anchors';
 import type { LandData } from './land';
-import type { TheatreArea } from './ai';
+import type { Campaign, TheatreArea } from './ai';
 import { note, noting, type DiaryData } from './diary';
 
 /** A design the computer draws up for itself: found again by its name, used in place of `replaces`. */
@@ -198,6 +198,8 @@ export interface StrategyBook {
   countries: Record<CountryId, Partial<Strategy>>;
   /** Theatres of war drawn as map areas (`data/ai/theatres.json`); absent = theatres follow the border alone. */
   theatres?: TheatreArea[];
+  /** Campaign plans of the great powers in Historical play (`data/ai/campaigns.json`); absent = none. */
+  campaigns?: { buildUpMilli: number; countries: Record<CountryId, Campaign[]> };
 }
 
 /** The plan in force for a country the computer plays. */

@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor, type CampaignBook } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -195,6 +195,14 @@ export class GameSession {
   }
 
   /** Advances the game by a number of hours. */
+  /** A country's campaign plans, in Historical play only (Free play keeps its own scorer). */
+  private campaignsOf(country: string): CampaignBook | undefined {
+    const book = this.rules.strategy?.campaigns;
+    const list = book?.countries[country];
+    if (!book || !list || this.state.options?.computer === 'free') return undefined;
+    return { list, buildUpMilli: book.buildUpMilli };
+  }
+
   /** A strategy with today's pressure from the Timeline layer put in, for Historical play (not in Free play, nor without anchors). */
   private steered(strategy: Strategy, country: string): Strategy {
     const book = this.rules.anchors;
@@ -445,7 +453,7 @@ export class GameSession {
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined, book?.theatres)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined, book?.theatres, this.campaignsOf(country))) this.record(command, this.aiSeq++);
           for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           begin('computer: planArmyOrders');

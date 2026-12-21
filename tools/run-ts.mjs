@@ -20,6 +20,8 @@ try {
   const tool = await server.ssrLoadModule(`/${entry}`);
   code = (await tool.main(args)) ?? 0;
 } catch (error) {
+  // Point the stack at the TypeScript lines, not Vite's rewritten ones.
+  if (error instanceof Error) server.ssrFixStacktrace(error);
   console.error(error);
   code = 1;
 } finally {

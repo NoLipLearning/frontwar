@@ -3,7 +3,7 @@ import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMis
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
-import { HOURS_PER_DAY } from './calendar';
+import { HOURS_PER_DAY, dayFromText } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
@@ -74,6 +74,23 @@ function powerOf(state: GameState, land: LandData, round: AiRound, id: UnitId): 
 }
 
 /**
+ * A campaign plan (`data/ai/campaigns.json`): the enemies it is fought against, its chains of
+ * objectives (north to south) and the day from which armies gather on the border before the war.
+ */
+export interface Campaign {
+  id: string;
+  enemies: CountryId[];
+  axes?: string[][];
+  buildUp?: string;
+}
+
+/** The campaigns a country follows today, and how strongly a border is held while armies gather there. */
+export interface CampaignBook {
+  list: readonly Campaign[];
+  buildUpMilli: number;
+}
+
+/**
  * A theatre drawn in the data (`data/ai/theatres.json`): the states whose ID starts with one of its
  * map-country prefixes and whose centre lies within its box (hundredths of a degree; either bound
  * may be left out). The first area that fits a state takes it.
@@ -83,6 +100,14 @@ export interface TheatreArea {
   prefixes: string[];
   lat?: [number | null, number | null];
   lon?: [number | null, number | null];
+}
+
+const DAYS_OF_TEXT = new Map<string, number>();
+/** The game day of a 'YYYY-MM-DD' date in the data, worked out once. */
+function dayOf(text: string): number {
+  let day = DAYS_OF_TEXT.get(text);
+  if (day === undefined) DAYS_OF_TEXT.set(text, (day = dayFromText(text)));
+  return day;
 }
 
 const AREA_INDEX = new WeakMap<LandData, WeakMap<readonly TheatreArea[], Map<string, string>>>();
@@ -1923,7 +1948,7 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
  * - An army attacks once its planning is well built and it at least matches the enemy facing it,
  *   and halts to rest when its formations are worn out.
  */
-export function planOperations(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy, areas?: readonly TheatreArea[]): Command[] {
+export function planOperations(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy, areas?: readonly TheatreArea[], campaigns?: CampaignBook): Command[] {
   const ops = land.rules.operations;
   if (!ops) return [];
   const round = roundFor(state, land, given);
@@ -1935,6 +1960,14 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // only once it begins), so the offensive starts from the border and not weeks of marching away.
   const own = state.politics[country];
   const coming = new Set<CountryId>([...(own?.warGoals ?? []).map((g) => g.target), ...(own?.justifying ?? []).map((j) => j.target)].filter((c) => state.countries[c] && !enemySet.has(c) && c !== country));
+  // A campaign plan whose build-up has begun makes its enemies' border a war to come as well:
+  // German armies stood on the Soviet border from the spring of 1941, before any war goal.
+  const today = Math.floor(state.hour / HOURS_PER_DAY);
+  const buildingUp = new Set<CountryId>();
+  for (const c of campaigns?.list ?? []) {
+    if (!c.buildUp || today < dayOf(c.buildUp)) continue;
+    for (const e of c.enemies) if (state.countries[e] && !enemySet.has(e) && e !== country) { coming.add(e); buildingUp.add(e); }
+  }
   const commands: Command[] = [];
   const armies = idsWhere(state.armies, (a) => a.owner === country).map((id) => state.armies[id]!);
   const inArmy = ownArmyOf(state, country);
@@ -2144,18 +2177,43 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     }
     return sum;
   };
+  const campaignList = campaigns?.list ?? [];
+  const rankOf = (t: Theatre) => {
+    for (let i = 0; i < campaignList.length; i++) if (campaignList[i]!.enemies.some((e) => t.enemies.includes(e))) return i;
+    return -1;
+  };
+  // A campaign whose build-up has begun leads once its war is on (Barbarossa before what is left
+  // of the west); the others go in the order of the list.
+  const leads = (i: number) => campaignList[i]!.buildUp !== undefined && today >= dayOf(campaignList[i]!.buildUp!);
+  const order = (t: Theatre) => {
+    const i = rankOf(t);
+    return i < 0 ? campaignList.length + 1 : leads(i) && !t.coming ? -1 : i;
+  };
+  // A border where a campaign is building up is measured against the enemy's whole army, not the
+  // few formations it keeps near the border in peacetime (the Red Army stood back from it in 1941).
+  const building = (t: Theatre) => t.coming && rankOf(t) >= 0 && t.enemies.some((e) => buildingUp.has(e));
+  for (const t of list) {
+    if (!building(t)) continue;
+    let whole = 0;
+    for (const e of t.enemies) for (const id of round.unitsOf.get(e) ?? []) whole += power(id);
+    t.strength = Math.max(t.strength, whole);
+  }
   // A war to come is the main effort only when no enemy already at war is worth one: until then
   // its border gets enough to hold, and the armies of the main effort fight on where they are.
   const worthyOf = (ts: Theatre[]) => {
     const walkable = ts.filter((t) => t.contacts.some((c) => walk.has(c.own)));
-    return (walkable.length > 0 ? walkable : ts).filter((t) => t.strength * 10 >= ownStrength && near(t) * 10 >= ownStrength);
+    return (walkable.length > 0 ? walkable : ts).filter((t) => t.strength * 10 >= ownStrength && (building(t) || near(t) * 10 >= ownStrength));
   };
   const now = list.filter((t) => !t.coming);
   const worthy = worthyOf(now).length > 0 ? worthyOf(now) : worthyOf(list.filter((t) => t.coming));
   // Enemies its strategy names as foes (a negative attitude) come first: Germany takes Poland,
   // then France, before it turns on Romania for keeping a promise to Poland.
   const foe = (t: Theatre) => t.enemies.some((e) => (strategy?.attitudes?.[e] ?? 0) < 0);
-  const chosen = worthy.some(foe) ? worthy.filter(foe) : worthy;
+  // A campaign plan comes before all that (Historical play): the theatre of the first campaign in
+  // the country's list that is worth fighting is the main effort, whatever is weakest today.
+  const planned = worthy.filter((t) => rankOf(t) >= 0);
+  const first = planned.length > 0 ? Math.min(...planned.map(order)) : -1;
+  const chosen = planned.length > 0 ? planned.filter((t) => order(t) === first) : worthy.some(foe) ? worthy.filter(foe) : worthy;
   let main = chosen.length > 0 ? chosen[0]! : list[0]!;
   for (const t of chosen) if (t.strength < main.strength || (t.strength === main.strength && began(t) < began(main))) main = t;
   if (chosen.length === 0) for (const t of list) if (t.strength > main.strength) main = t;
@@ -2170,13 +2228,13 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const sameAs = (id: string) => list.filter((t) => t.id === id).concat(list.filter((t) => t.id !== id && base(t.id) === base(id)))[0];
   if (stored && stored !== main.id) {
     const was = sameAs(stored);
-    if (was && !was.coming && worthy.includes(was) && (foe(was) || !foe(main))) { main = was; mainWhy = 'kept: the plan stays'; }
+    if (was && !was.coming && worthy.includes(was) && (foe(was) || !foe(main)) && order(was) <= order(main)) { main = was; mainWhy = 'kept: the plan stays'; }
   }
   if (main.id !== stored) {
     commands.push({ type: 'ai.main', country, theatre: main.id });
     if (noting() && (!stored || base(stored) !== base(main.id))) {
       const was = stored ? sameAs(stored) : undefined;
-      const reason = !stored ? 'first plan' : !was ? `${stored} is no longer a theatre` : was.coming ? `${stored} was a war to come` : !worthy.includes(was) ? `${stored} is no longer worth a main effort` : `${main.id} is a named foe`;
+      const reason = !stored ? 'first plan' : !was ? `${stored} is no longer a theatre` : was.coming ? `${stored} was a war to come` : !worthy.includes(was) ? `${stored} is no longer worth a main effort` : order(main) < order(was) ? `campaign ${campaignList[rankOf(main)]?.id ?? ""} comes first` : `${main.id} is a named foe`;
       note(state.hour, country, '', 'plan.change', { from: stored || 'none', to: main.id, why: reason });
     }
   }
@@ -2184,9 +2242,12 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // the border there (worked out with the theatre), not every formation its enemies have around the
   // world (France's colonial troops and Britain's at home do not attack the Rhine).
   const facingStrength = (t: Theatre) => t.strength;
+  // A war to come with a campaign building up gets armies to gather on its border (at least the
+  // campaign's `buildUpMilli` share of the enemy's power there) even while the main effort is elsewhere.
+  const gathering = (t: Theatre) => t !== main && building(t);
   for (const t of list) {
-    if (t === main || t.coming) continue;
-    const hold = Math.ceil(formationsFor(facingStrength(t), style.holdMilli) / size);
+    if (t === main || (t.coming && !gathering(t))) continue;
+    const hold = Math.ceil(formationsFor(facingStrength(t), t.coming ? campaigns!.buildUpMilli : style.holdMilli) / size);
     while (spare > 0 && t.share < hold) { t.share++; spare--; }
   }
   main.share += spare;
@@ -2195,17 +2256,19 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const worthySet = new Set(worthy), chosenSet = new Set(chosen);
     const listed = list.map((t) => {
       const tags = [`power ${t.strength} (ours ${ownStrength}), ${near(t)} at the border`, `${t.share} armies`];
-      if (t.coming) tags.push('war to come');
+      if (t.coming) tags.push(gathering(t) ? 'war to come, gathering' : 'war to come');
+      if (rankOf(t) >= 0) tags.push(`campaign ${campaignList[rankOf(t)]!.id}`);
       if (!walk.size || !t.contacts.some((c) => walk.has(c.own))) tags.push('not reachable on foot');
       else if (!worthySet.has(t)) tags.push('too small to be worth it');
       else if (!chosenSet.has(t)) tags.push('not a named foe');
       return `${[...t.enemies].sort().join('+')} (${tags.join(', ')})`;
     });
-    const why = mainWhy || (chosen.length > 0 ? (worthy.some(foe) ? 'weakest named foe worth fighting' : 'weakest enemy worth fighting') : 'no enemy worth fighting: the strongest');
+    const why = mainWhy || (chosen.length > 0 ? (planned.length > 0 ? `campaign ${campaignList[rankOf(main)]?.id ?? ''}` : worthy.some(foe) ? 'weakest named foe worth fighting' : 'weakest enemy worth fighting') : 'no enemy worth fighting: the strongest');
     note(state.hour, country, '', 'plan.theatres', { list: listed.join('; '), main: [...main.enemies].sort().join('+'), why });
   }
-  // A war to come that is not the main effort gets no armies: they are needed where the fighting is.
-  for (let i = list.length - 1; i >= 0; i--) if (list[i]!.coming && list[i] !== main) list.splice(i, 1);
+  // A war to come that is not the main effort gets no armies (they are needed where the fighting is),
+  // unless a campaign is building up there.
+  for (let i = list.length - 1; i >= 0; i--) if (list[i]!.coming && list[i] !== main && !gathering(list[i]!)) list.splice(i, 1);
   const centre = (army: ArmyState) => {
     let sum = 0;
     for (const u of army.units) sum += lonOf(state.units[u]!.province);
@@ -2324,6 +2387,65 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       if (give) commands.push({ type: 'army.assign', country, army: a.id, units: give });
     }
   }
+  // Objectives of the campaigns: the armies of a campaign, north to south, share out its axes in
+  // the same order (army group North, Centre, South), and each aims at the first objective of its
+  // axis that an enemy of the campaign still holds and that is not waited on after a failed attack.
+  const objectiveOf = new Map<string, { province: ProvinceId; campaign: string }>();
+  campaignList.forEach((c, ci) => {
+    const axes = c.axes ?? [];
+    if (axes.length === 0) return;
+    // Ground of an enemy of the campaign that is at war with us (or whose border it is building up on):
+    // Brussels is no objective while Belgium is neutral.
+    const theirs = new Set(c.enemies.filter((e) => enemySet.has(e) || buildingUp.has(e)));
+    const group = list.filter((t) => rankOf(t) === ci).flatMap((t) => t.armies);
+    if (group.length === 0) return;
+    const latOf = (army: ArmyState) => {
+      let sum = 0;
+      for (const u of army.units) sum += land.stateLat[land.stateIndex[land.state[state.units[u]!.province]!]!] ?? 0;
+      return army.units.length > 0 ? Math.floor(sum / army.units.length) : 0;
+    };
+    group.sort((a, b) => latOf(b) - latOf(a) || (a.id < b.id ? -1 : 1));
+    const resolve = (goal: string) => {
+      const capitalOf = goal === 'capital' ? c.enemies[0]! : goal.startsWith('capital:') ? goal.slice(8) : '';
+      const capital = capitalOf !== '' ? state.countries[capitalOf]?.capital ?? 0 : 0;
+      return { capital, id: capitalOf !== '' ? (capital > 0 ? land.state[capital] ?? '' : '') : goal };
+    };
+    const next = (axis: readonly string[]): ProvinceId => {
+      for (const goal of axis) {
+        const { capital, id } = resolve(goal);
+        if (id === '' || coolingDown(state, country, id)) continue;
+        if (capital > 0 && theirs.has(held[capital]!)) return capital;
+        const p = land.provincesOfState[id]?.find((q) => theirs.has(held[q]!));
+        if (p !== undefined) return p;
+      }
+      return 0;
+    };
+    const goals = axes.map(next);
+    // An army keeps the axis it is already on while that axis has an objective left: a new target
+    // throws away the plan it has built. The others take the axis with fewest armies, the one
+    // nearest their place north to south on ties.
+    const count = axes.map(() => 0);
+    const axisOf = new Map<string, number>();
+    for (const army of group) {
+      const at = army.target > 0 ? land.state[army.target] ?? '' : '';
+      const k = at === '' ? -1 : axes.findIndex((axis, j) => goals[j]! > 0 && axis.some((goal) => resolve(goal).id === at));
+      if (k >= 0) { axisOf.set(army.id, k); count[k]!++; }
+    }
+    group.forEach((army, i) => {
+      if (axisOf.has(army.id)) return;
+      const spot = Math.min(axes.length - 1, Math.floor(((2 * i + 1) * axes.length) / (2 * group.length)));
+      let best = -1;
+      for (let j = 0; j < axes.length; j++) {
+        if (goals[j]! === 0) continue;
+        if (best < 0 || count[j]! < count[best]! || (count[j] === count[best] && Math.abs(j - spot) < Math.abs(best - spot))) best = j;
+      }
+      if (best >= 0) { axisOf.set(army.id, best); count[best]!++; }
+    });
+    for (const army of group) {
+      const k = axisOf.get(army.id);
+      if (k !== undefined) objectiveOf.set(army.id, { province: goals[k]!, campaign: c.id });
+    }
+  });
   for (const t of list) {
     const mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
     if (mine.length === 0) continue;
@@ -2442,11 +2564,14 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       // Power against power: the theatre's armies against the enemy's power near the border there.
+      // With campaign plans, a theatre of another campaign (or none) needs twice the enemy's power
+      // before it attacks: France holds the Alps while Germany is its war.
       let ours = 0;
       if (t !== main) for (const a of mine) for (const u of a.units) ours += power(u);
-      const holding = t !== main && ours < facingStrength(t);
+      const bar = campaignList.length > 0 && order(t) !== order(main) ? 2 : 1;
+      const holding = t !== main && ours < facingStrength(t) * bar;
       if (noting()) note(state.hour, country, army.id, 'army.theatre', { theatre: [...t.enemies].sort().join('+'), role: (t === main ? ' (main effort)' : holding ? ' (holds)' : ' (may attack)') + (t.coming ? ', war to come' : ''), units: army.units.length, sector: sector.join(' ') });
-      planOffensive(state, land, army, enemy !== '' ? [enemy, ...t.enemies.filter((e) => e !== enemy)] : t.enemies, round, commands, strategy, holding, t.coming);
+      planOffensive(state, land, army, enemy !== '' ? [enemy, ...t.enemies.filter((e) => e !== enemy)] : t.enemies, round, commands, strategy, holding, t.coming, objectiveOf.get(army.id));
       planFallback(land, army, t.contacts, round.held, commands);
     });
   }
@@ -2609,7 +2734,7 @@ function ownGroundLost(state: GameState, land: LandData, army: ArmyState, foes: 
 /** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
 const HOLD_DEPTH = 4;
 
-function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false, notYet = false): void {
+function planOffensive(state: GameState, land: LandData, army: ArmyState, enemies: readonly CountryId[], round: AiRound, commands: Command[], strategy?: Strategy, holding = false, notYet = false, objective?: { province: ProvinceId; campaign: string }): void {
   const held = round.held;
   const ops = land.rules.operations!;
   const country = army.owner;
@@ -2623,10 +2748,13 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // armies aimed at Paris while British and Indian formations landed in Lower Saxony and Mecklenburg stayed for years.
   const homeLost = ownGroundLost(state, land, army, foes, held, waiting);
   const ownTarget = army.target > 0 && state.states[land.state[army.target] ?? '']?.owner === country;
-  if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target)) || (homeLost > 0 && !ownTarget)) {
+  // The campaign's objective for this army (Historical play), once its own ground is clear.
+  const goal = objective && homeLost === 0 && held[objective.province] !== country && !waiting(objective.province) ? objective.province : 0;
+  const offGoal = goal > 0 && army.target !== goal && land.state[army.target] !== land.state[goal];
+  if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target)) || (homeLost > 0 && !ownTarget) || offGoal) {
     // The capital, unless an attack on it broke down lately; else the enemy's most industrial state it still holds that is not waited on.
-    let target = homeLost > 0 ? homeLost : state.countries[enemy]?.capital ?? 0;
-    if (homeLost === 0 && (target === 0 || held[target] !== enemy || waiting(target))) {
+    let target = homeLost > 0 ? homeLost : goal > 0 ? goal : state.countries[enemy]?.capital ?? 0;
+    if (homeLost === 0 && goal === 0 && (target === 0 || held[target] !== enemy || waiting(target))) {
       target = 0;
       let best = -1;
       for (const id of sortedIds(state.states)) {
@@ -2641,7 +2769,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (noting()) {
       const capital = state.countries[enemy]?.capital ?? 0;
       if (target === 0) note(state.hour, country, army.id, 'off.noTarget', { enemy });
-      else note(state.hour, country, army.id, 'off.target', { target, why: target === homeLost ? `own ground held by ${held[target]}` : target === capital ? `capital of ${enemy}` : `most industrial state of ${enemy} left` });
+      else note(state.hour, country, army.id, 'off.target', { target, why: target === homeLost ? `own ground held by ${held[target]}` : target === goal ? `objective of campaign ${objective!.campaign}` : target === capital ? `capital of ${enemy}` : `most industrial state of ${enemy} left` });
     }
     if (target === 0 || target === army.target) return;
     const fast = army.units.filter((u) => isFast(state, land, u)).length;
