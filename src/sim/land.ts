@@ -132,6 +132,13 @@ export interface CombatRules {
    */
   rout?: { hours: number };
   /**
+   * Attackers press forward while they fight: each hour of a battle they gain this share of an hour's
+   * march towards the province they attack, stopping one hour short of entering it while any enemy
+   * formation stands there. When the defenders break, the attackers are in at once and can catch them
+   * before they rally. Absent = the march begins only once the province is empty.
+   */
+  advanceInBattleMilli?: number;
+  /**
    * A beaten formation that falls back loses men and kit on the way: `lossMilli` of its strength,
    * or `caughtLossMilli` when at least `fastShareMinMilli` of the attackers engaged move at
    * `fastKmPerDay` or more and run it down. One left below `surrenderBelowMilli` of its strength
@@ -2153,7 +2160,11 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
     // Enemy formations in the way must be beaten before anyone marches in.
     if (state.wars.length > 0) {
       standing ??= unitsByProvince(state, nextSteps(state));
-      if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) continue;
+      if (standing.get(next)?.some((d) => state.units[d.id] && d.province === next && atWar(state, unit.owner, d.owner))) {
+        const press = land.rules.combat.advanceInBattleMilli;
+        if (press && !unit.railSteps) unit.progressMilli = Math.min(step.hoursMilli - MILLI, unit.progressMilli + press);
+        continue;
+      }
     }
     // Mud and snow on the ground ahead slow the march (not the train).
     const ahead = weather && !rail ? weatherOf(state, land, next, (month ??= dateFromHour(state.hour).month)) : 'clear';

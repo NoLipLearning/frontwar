@@ -768,6 +768,8 @@
       "milli": 400
     },
     "fortuneNote": "The fortunes of battle: when a battle begins and every 48 hours after, each side draws a fortune between -40% and +40% that holds for two days: a side in fortune loses that much less organisation, one out of fortune that much more. The hourly luck averages out within a day or two; this does not, so an even battle can go either way while a lopsided one still goes to the stronger side. The battle panel shows each side's fortune.",
+    "advanceInBattleNote": "An attacker ordered into a province where the enemy stands keeps marching in while the battle goes on (advanceInBattleMilli thousandths of an hour of march each hour, stopping one hour short of arrival). When the defenders break, the attackers are in at once and can catch them before they rally. Without it a beaten army always walked away: provinces are about 330 km apart and the march only began after the battle ended (npm run sense, battle.pursuit-destroys: 56% of the beaten force escaped before, none after).",
+    "advanceInBattleMilli": 1000,
     "fortDefencePerLevelMilli": 150,
     "antiAirPerLevelMilli": 120,
     "digInNote": "A formation that stands still digs in: dailyMilli of defence more each day up to maxMilli (2% a day, 10% at most), and it starts again when it moves or is thrown back. Only defenders gain from it.",

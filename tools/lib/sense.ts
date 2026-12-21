@@ -6,9 +6,9 @@
 // Each bench builds the smallest situation that answers its question: a pure function (surrender,
 // air losses), a hand-made state (war support), or the battle lab (land battles).
 import { RULES } from '../../src/game/setup';
-import { airBattleLosses, effectWar, surrenderPoint, warSupportOf, type GameState, type PeaceRules } from '../../src/sim';
+import { HOURS_PER_DAY, applyCommand, stepHour, airBattleLosses, effectWar, surrenderPoint, warSupportOf, type GameState, type PeaceRules } from '../../src/sim';
 import { newGameState } from '../../src/game/setup';
-import { fightMany, type LabScenario, type LabSide } from './battle-lab';
+import { fightMany, findGround, setUpBattle, type LabScenario, type LabSide } from './battle-lab';
 import type { World } from './world';
 
 export interface SenseResult {
@@ -38,6 +38,37 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 const side = (country: string, formations: Record<string, number>, extra: Partial<LabSide> = {}): LabSide => ({ country, formations, ...extra });
 const battle = (id: string, terrain: string, attacker: LabSide, defender: LabSide, extra: Partial<LabScenario> = {}): LabScenario => ({ id, name: id, terrain, attacker, defender, ...extra });
+
+
+/**
+ * A pursuit: attackers break the defenders, then follow them province to province for `days`, attacking
+ * again wherever the defenders stop. Returns the defenders' strength left (share of start, dead and
+ * surrendered formations count as zero) and how many of them are gone.
+ */
+export function pursue(world: World, scenario: LabScenario, days: number, seed: number): { left: number; gone: number; of: number } {
+  const ground = findGround(world, scenario);
+  const { state, attackers, defenders } = setUpBattle(world, scenario, ground, seed);
+  const land = world.land;
+  const start = defenders.reduce((n, u) => n + u.strengthMilli, 0);
+  for (let h = 0; h < days * HOURS_PER_DAY; h++) {
+    stepHour(state, [], RULES, land);
+    for (const a of attackers) {
+      const me = state.units[a.id];
+      if (!me || me.path.length > 0) continue;
+      // The nearest defender next to this attacker: attack it.
+      const next = defenders.map((d) => state.units[d.id]).filter((d) => d && land.neighbours[me.province]!.includes(d.province)).sort((x, y) => x!.province - y!.province)[0];
+      if (next) applyCommand(state, { type: 'unit.move', country: me.owner, unit: me.id, path: [next.province] }, RULES, land);
+      else {
+        // Follow: step towards the defenders' province if it is one step further.
+        const far = defenders.map((d) => state.units[d.id]).find((d) => d && d.province !== me.province);
+        const via = far ? land.neighbours[me.province]!.find((n) => land.neighbours[n]!.includes(far.province) && land.state[n]) : undefined;
+        if (via !== undefined) applyCommand(state, { type: 'unit.move', country: me.owner, unit: me.id, path: [via] }, RULES, land);
+      }
+    }
+  }
+  const left = defenders.reduce((n, u) => n + (state.units[u.id]?.strengthMilli ?? 0), 0);
+  return { left: left / Math.max(1, start), gone: defenders.filter((u) => !state.units[u.id]).length, of: defenders.length };
+}
 
 const BATTLE_CHECKS: Check[] = [
   {
@@ -82,6 +113,20 @@ const BATTLE_CHECKS: Check[] = [
     run: (world, runs) => {
       const r = fightMany(world, battle('arm2v1', 'plains', side('DEU', { armour: 2 }), side('FRA', { infantry: 1 })), runs);
       return { holds: r.defenderLoss.mean >= 0.25, measured: `defender lost ${pct(r.defenderLoss.mean)} of its strength; attacker won ${pct(r.winShare)}` };
+    },
+  },
+  {
+    id: 'battle.pursuit-destroys',
+    system: 'land battles',
+    claim: 'Three armoured formations that break two infantry and chase them for 6 days leave them with under half their strength, or destroy one.',
+    look: 'Attackers march in during the battle (combat.advanceInBattleMilli, hourlyMovement in land.ts), rout (combat.rout: a formation broken again before it rallies surrenders; off when absent), retreat losses (combat.retreat), refugeFor in land.ts.',
+    run: (world, runs) => {
+      const sc = battle('chase', 'plains', side('DEU', { armour: 3 }), side('FRA', { infantry: 2 }));
+      const n = Math.max(4, Math.floor(runs / 5));
+      let left = 0, gone = 0;
+      for (let i = 0; i < n; i++) { const r = pursue(world, sc, 6, i + 1); left += r.left; gone += r.gone; }
+      left /= n;
+      return { holds: left < 0.5 || gone >= n, measured: `after 6 days the infantry kept ${pct(left)} of their strength; ${gone} of ${n * 2} formations destroyed across ${n} chases` };
     },
   },
   {
