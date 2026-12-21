@@ -22,28 +22,8 @@ import { addResearchBoost } from './research';
 // ---------------------------------------------------------------------------------------------
 // Data: the trees as loaded from data/agendas
 
-/** Ongoing effects a Condition can carry. All in thousandths, added to the normal value. */
-export const MODIFIERS = [
-  /** Construction speed. 100 means 10% faster building. */
-  'constructionSpeedMilli',
-  /** Arsenal output. 100 means 10% more equipment. */
-  'productionOutputMilli',
-  /** Share of Workshops busy with the population's needs. -50 frees 5 points of every 100. */
-  'civilianNeedsMilli',
-  /** Extra Mandate a day, in thousandths of a point. */
-  'dailyMandateMilli',
-  /** Strength of the country's formations when attacking and defending. */
-  'attackMilli',
-  'defenceMilli',
-  /** Moves the country's surrender line: 100 means it gives up only once 10 points more of its worth is lost. */
-  'surrenderLineMilli',
-] as const;
-export type Modifier = (typeof MODIFIERS)[number];
-/** The most (or least) the Conditions of one country may add up to for one modifier that is a share: 50%. */
-export const MODIFIER_CAP_MILLI = 500;
-/** The cap is on shares of a normal value; extra Mandate a day is a flat amount and has none. */
-const CAPPED = (key: Modifier) => key !== 'dailyMandateMilli';
-export type Modifiers = Partial<Record<Modifier, number>>;
+export { MODIFIERS, MODIFIER_CAP_MILLI, modifierOf, modifierCapped, modifierSources, type Modifier, type Modifiers } from './conditions';
+import { MODIFIERS, type Modifiers } from './conditions';
 
 /** A test on the world, used for when a goal can be taken, or skipped. */
 export type AgendaCheck =
@@ -124,11 +104,22 @@ export interface AgendaTree {
   goals: AgendaGoal[];
 }
 
+export interface StartingCondition {
+  condition: string;
+  days?: number;
+}
+
 export interface AgendaBook {
   /** Tree for each country that has its own. Everybody else uses `generic`. */
   countries: Record<CountryId, string>;
   trees: Record<string, AgendaTree>;
   conditions: Record<string, Modifiers>;
+  /**
+   * Conditions a country has when a new game starts on 1 January 1936: the weaknesses of the day
+   * (a slump, a divided government) that the historical figures do not carry. `days` 0 or absent:
+   * until an Agenda goal ends it. Keys starting with `_` are notes.
+   */
+  start?: Record<CountryId, StartingCondition[] | string>;
   /** `maxLevels`: the most of each levelled building a state can hold, from the economy rules. Absent means 5. */
   rules: {
     maxQueue: number;
@@ -188,27 +179,17 @@ export function startCondition(state: GameState, country: CountryId, id: string,
   agenda.conditions.push({ id, untilDay, modifiers: { ...modifiers } });
 }
 
-/** Sum of one modifier over a country's Conditions. Cheap: a handful of Conditions at most. */
-export function modifierOf(state: GameState, country: CountryId, key: Modifier): number {
-  const handicap = state.handicaps?.[country]?.modifiers[key] ?? 0;
-  const agenda = state.agendas[country];
-  if (!agenda) return handicap;
-  let sum = 0;
-  for (const c of agenda.conditions) sum += c.modifiers[key] ?? 0;
-  // Conditions pile up, so their sum stops at half the normal value either way; difficulty is added on top.
-  return (CAPPED(key) ? Math.max(-MODIFIER_CAP_MILLI, Math.min(MODIFIER_CAP_MILLI, sum)) : sum) + handicap;
-}
-
-/** True when the Conditions' sum for a modifier is cut short by the cap (for tooltips). */
-export function modifierCapped(state: GameState, country: CountryId, key: Modifier): boolean {
-  let sum = 0;
-  for (const c of state.agendas[country]?.conditions ?? []) sum += c.modifiers[key] ?? 0;
-  return CAPPED(key) && Math.abs(sum) > MODIFIER_CAP_MILLI;
-}
-
-/** Each Condition's share of one modifier, for tooltips. */
-export function modifierSources(state: GameState, country: CountryId, key: Modifier): { condition: string; milli: number }[] {
-  return (state.agendas[country]?.conditions ?? []).filter((c) => c.modifiers[key]).map((c) => ({ condition: c.id, milli: c.modifiers[key]! }));
+/** Gives every country its starting Conditions (`book.start`). Run once, when a new game is made. */
+export function applyStartingConditions(state: GameState, book: AgendaBook): void {
+  for (const country of sortedIds(book.start ?? {})) {
+    const list = book.start![country];
+    if (!list || typeof list === 'string' || !state.countries[country]) continue;
+    for (const s of list) {
+      const modifiers = book.conditions[s.condition];
+      if (!modifiers) continue;
+      startCondition(state, country, s.condition, modifiers, s.days ? today(state) + s.days : -1, book.rules.maxConditions);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -637,6 +618,7 @@ export function planAgendaPick(state: GameState, book: AgendaBook | undefined, c
 /** Puts the book together from data/agendas/index.json and the tree files. */
 export function assembleAgendaBook(index: Omit<AgendaBook, 'trees'>, trees: ReadonlyArray<AgendaTree>, maxLevels?: Partial<Record<Building, number>>): AgendaBook {
   const book: AgendaBook = { countries: { ...index.countries }, conditions: { ...index.conditions }, rules: { ...index.rules }, trees: {} };
+  if (index.start) book.start = { ...index.start };
   if (maxLevels) book.rules.maxLevels = { ...maxLevels };
   for (const tree of trees) book.trees[tree.id] = tree;
   return book;
@@ -646,6 +628,10 @@ export function assembleAgendaBook(index: Omit<AgendaBook, 'trees'>, trees: Read
 export function checkAgendaBook(book: AgendaBook, stateIds?: ReadonlySet<string>): string[] {
   const problems: string[] = [];
   if (!book.trees['generic']) problems.push('There is no generic tree');
+  for (const [country, list] of Object.entries(book.start ?? {})) {
+    if (typeof list === 'string') continue;
+    for (const s of list) if (!book.conditions[s.condition]) problems.push(`${country} starts with missing Condition ${s.condition}`);
+  }
   for (const [country, tree] of Object.entries(book.countries)) if (!book.trees[tree]) problems.push(`${country} uses missing tree ${tree}`);
   const allIds = new Set<string>();
   for (const tree of Object.values(book.trees)) {

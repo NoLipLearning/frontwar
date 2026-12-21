@@ -102,6 +102,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
     let why = pace.aheadMilli > 0 ? rt('research.paceAhead', { pct: pace.aheadMilli / 10, year: tech.year }) : pace.behindMilli > 0 ? rt('research.paceBehind', { pct: pace.behindMilli / 10, year: tech.year }) : rt('research.paceNormal');
     if (pace.speedMilli > 0) why += rt('research.paceSpeed', { pct: pace.speedMilli / 10 });
     if (pace.allyMilli > 0) why += rt('research.paceAlly', { pct: pace.allyMilli / 10 });
+    if (pace.conditionMilli !== 0) why += rt('research.paceConditions', { pct: pace.conditionMilli / 10 });
     if (pace.boostMilli > 0) why += rt('research.paceBoost', { pct: pace.boostMilli / 10 });
     return { pace, why };
   };

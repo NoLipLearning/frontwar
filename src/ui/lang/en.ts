@@ -1475,6 +1475,7 @@ export const en = {
   'cause.civilWar': 'A civil war: we fight for the country itself',
   'cause.lostGround': 'Our land in enemy hands',
   'cause.alarm': 'World Alarm',
+  'cause.conditions': 'Conditions',
   'cause.stability': 'Stability',
   'decisions.group.national': 'National decisions',
   'decisions.group.war': 'War measures',

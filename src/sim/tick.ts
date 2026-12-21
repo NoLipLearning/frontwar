@@ -153,7 +153,11 @@ function refreshRecruitable(state: GameState, rules: EconomyRules, people: Popul
   for (const id in state.states) {
     const s = state.states[id]!;
     let milli = share[s.owner];
-    if (milli === undefined) milli = share[s.owner] = (rules.politics && recruitableMilli(state, rules.politics, s.owner)) || people.recruitableMilli;
+    if (milli === undefined) {
+      const base = (rules.politics && recruitableMilli(state, rules.politics, s.owner)) || people.recruitableMilli;
+      // Conditions (a slump, men needed in the factories) put part of the recruitable people out of reach.
+      milli = share[s.owner] = Math.max(0, Math.floor((base * (MILLI + modifierOf(state, s.owner, 'recruitableMilli'))) / MILLI));
+    }
     if (homelandOf(s) !== s.owner) milli = Math.floor((milli * people.foreignRecruitableMilli) / MILLI);
     totals[s.owner] = (totals[s.owner] ?? 0) + Math.floor((s.population * milli) / MILLI);
   }

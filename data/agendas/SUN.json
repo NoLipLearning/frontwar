@@ -255,6 +255,10 @@
      "branch": "doctrine",
      "milli": 500,
      "uses": 2
+    },
+    {
+     "type": "endCondition",
+     "condition": "sun_raw_army"
     }
    ],
    "ai": 35
@@ -283,6 +287,10 @@
      "type": "condition",
      "condition": "sun_purged_command",
      "days": 730
+    },
+    {
+     "type": "endCondition",
+     "condition": "sun_suspicion"
     }
    ],
    "ai": 45
@@ -305,6 +313,10 @@
      "type": "condition",
      "condition": "sun_spared_command",
      "days": 0
+    },
+    {
+     "type": "endCondition",
+     "condition": "sun_suspicion"
     }
    ],
    "ai": 2
@@ -333,6 +345,10 @@
     {
      "type": "mandate",
      "amount": 50
+    },
+    {
+     "type": "endCondition",
+     "condition": "sun_raw_army"
     }
    ],
    "ai": 40

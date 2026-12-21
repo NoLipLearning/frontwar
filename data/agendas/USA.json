@@ -41,6 +41,15 @@
     {
      "type": "stability",
      "milli": 50
+    },
+    {
+     "type": "endCondition",
+     "condition": "usa_slump"
+    },
+    {
+     "type": "condition",
+     "condition": "usa_slow_recovery",
+     "days": 730
     }
    ],
    "ai": 33

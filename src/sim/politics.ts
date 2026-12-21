@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
 import { workshopTotals } from './economy';
+import { modifierOf } from './conditions';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type WarReason, type WarSide } from './wars';
 import { treatyBreakWait, underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
@@ -590,6 +591,8 @@ export function stabilityOf(state: GameState, rules: PoliticsRules, country: Cou
     const a = advisorRule(rules, id);
     if (a?.stabilityMilli) parts.push({ key: 'advisor', milli: a.stabilityMilli, detail: id });
   }
+  const fromConditions = modifierOf(state, country, 'stabilityMilli');
+  if (fromConditions !== 0) parts.push({ key: 'conditions', milli: fromConditions });
   if (atWarAtAll(state, country)) {
     parts.push({ key: 'atWar', milli: rules.stability.atWarMilli });
     if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.stability.defendingMilli });
@@ -607,6 +610,8 @@ export function warSupportOf(state: GameState, rules: PoliticsRules, country: Co
     const a = advisorRule(rules, id);
     if (a?.warSupportMilli) parts.push({ key: 'advisor', milli: a.warSupportMilli, detail: id });
   }
+  const fromConditions = modifierOf(state, country, 'warSupportMilli');
+  if (fromConditions !== 0) parts.push({ key: 'conditions', milli: fromConditions });
   if (atWarAtAll(state, country)) {
     parts.push({ key: 'atWar', milli: rules.warSupport.atWarMilli });
     const civil = (state.civilWars ?? []).some((r) => r.parent === country || r.rebel === country);

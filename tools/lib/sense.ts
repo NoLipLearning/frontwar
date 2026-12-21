@@ -15,6 +15,8 @@ import { dailyTraining } from '../../src/sim/formations';
 import { dateFromHour } from '../../src/sim/calendar';
 import { buildingUpOn } from '../../src/sim/ai';
 import { loadGame } from '../../src/sim';
+import { stabilityOf } from '../../src/sim/politics';
+import { researchPace } from '../../src/sim/research';
 
 export interface SenseResult {
   id: string;
@@ -409,7 +411,38 @@ const WORLD_CHECKS: Check[] = [
   },
 ];
 
-export const CHECKS: Check[] = [...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...MANPOWER_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
+const START_CHECKS: Check[] = [
+  {
+    id: 'start1936.weaknesses-bite',
+    system: 'starting Conditions',
+    claim: 'On 1 January 1936 the great powers carry the weaknesses of their day, and each one is felt through the real rules: France is less stable, the United States can call up fewer men, China researches slower. Germany starts with none.',
+    look: 'start in data/agendas/index.json (applyStartingConditions in src/sim/agenda.ts, run by newGameState), the new modifiers in src/sim/conditions.ts, read by stabilityOf (politics.ts), researchPace (research.ts) and refreshRecruitable (tick.ts).',
+    run: (world) => {
+      const rules = RULES.politics, research = RULES.research;
+      if (!rules || !research) return { holds: false, measured: 'no politics or research rules' };
+      const make = (clear: boolean) => {
+        const state = newGameState(world.scenario, 1);
+        if (clear) for (const id in state.agendas) state.agendas[id]!.conditions = [];
+        // The call-up is counted again every 30 days.
+        for (let h = 0; h < 31 * HOURS_PER_DAY; h++) stepHour(state, [], RULES, world.land);
+        return state;
+      };
+      const on = make(false), off = make(true);
+      const tech = research.techs.find((t) => t.year <= 1936)!;
+      const stab = (s: GameState) => stabilityOf(s, rules, 'FRA').totalMilli;
+      const men = (s: GameState) => s.countries.USA!.recruitable;
+      const pace = (s: GameState) => researchPace(s, research, 'CHN', tech).dailyMilli;
+      const deu = on.agendas.DEU?.conditions.length ?? 0;
+      const holds = stab(on) < stab(off) && men(on) < men(off) && pace(on) < pace(off) && deu === 0;
+      return {
+        holds,
+        measured: `France stability ${stab(on) / 10}% (without: ${stab(off) / 10}%); US men to call up ${men(on).toLocaleString('en')} (without: ${men(off).toLocaleString('en')}); China research ${pace(on)} a day (without: ${pace(off)}); Germany's starting Conditions: ${deu}`,
+      };
+    },
+  },
+];
+
+export const CHECKS: Check[] = [...START_CHECKS, ...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...MANPOWER_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
 
 /** Runs every check (or those whose id or system starts with one of `only`). */
 export function runSense(world: World, runs: number, only: string[] = []): SenseResult[] {

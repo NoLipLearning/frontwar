@@ -423,6 +423,58 @@
   },
   "fra_colonial_exports": {
    "constructionSpeedMilli": 50
+  },
+  "fra_divided_republic": {
+   "stabilityMilli": -100,
+   "surrenderLineMilli": -150,
+   "dailyMandateMilli": -300
+  },
+  "fra_aging_works": {
+   "productionOutputMilli": -150
+  },
+  "fra_hollow_classes": {
+   "recruitableMilli": -150,
+   "warSupportMilli": -50
+  },
+  "usa_slump": {
+   "recruitableMilli": -400,
+   "civilianNeedsMilli": 100,
+   "dailyMandateMilli": -300
+  },
+  "usa_slow_recovery": {
+   "recruitableMilli": -200,
+   "civilianNeedsMilli": 50
+  },
+  "sun_suspicion": {
+   "stabilityMilli": -150,
+   "dailyMandateMilli": -200
+  },
+  "sun_raw_army": {
+   "attackMilli": -50,
+   "researchSpeedMilli": -50
+  },
+  "gbr_lost_generation": {
+   "recruitableMilli": -200,
+   "warSupportMilli": -100
+  },
+  "jpn_imperial_creed": {
+   "warSupportMilli": 150,
+   "surrenderLineMilli": 100
+  },
+  "jpn_young_industry": {
+   "researchSpeedMilli": -80
+  },
+  "chn_warlord_armies": {
+   "attackMilli": -150,
+   "defenceMilli": -100,
+   "recruitableMilli": -300
+  },
+  "chn_poor_country": {
+   "researchSpeedMilli": -150,
+   "constructionSpeedMilli": -100
+  },
+  "ita_abyssinian_drain": {
+   "productionOutputMilli": -100
   }
  },
  "rules": {
@@ -432,5 +484,60 @@
    "floor": 20,
    "luckMilli": 3000
   }
+ },
+ "start": {
+  "_note": "Conditions each great power has on 1 January 1936: the political and social weaknesses of the time that the figures in data/history do not already carry. days 0 = until an Agenda goal ends it. Values are our own, set from the historical causes (see docs/starting-conditions.md).",
+  "FRA": [
+   {
+    "condition": "fra_divided_republic"
+   },
+   {
+    "condition": "fra_aging_works"
+   },
+   {
+    "condition": "fra_hollow_classes"
+   }
+  ],
+  "USA": [
+   {
+    "condition": "usa_slump",
+    "days": 1825
+   }
+  ],
+  "SUN": [
+   {
+    "condition": "sun_suspicion"
+   },
+   {
+    "condition": "sun_raw_army"
+   }
+  ],
+  "GBR": [
+   {
+    "condition": "gbr_lost_generation"
+   }
+  ],
+  "JPN": [
+   {
+    "condition": "jpn_imperial_creed"
+   },
+   {
+    "condition": "jpn_young_industry"
+   }
+  ],
+  "CHN": [
+   {
+    "condition": "chn_warlord_armies"
+   },
+   {
+    "condition": "chn_poor_country"
+   }
+  ],
+  "ITA": [
+   {
+    "condition": "ita_abyssinian_drain",
+    "days": 150
+   }
+  ]
  }
 }
