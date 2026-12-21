@@ -5394,7 +5394,7 @@
         },
         {
           "type": "condition",
-          "condition": "deu_westwall",
+          "condition": "fra_maginot_extension",
           "days": 0
         }
       ]
@@ -5710,6 +5710,9 @@
       "defenceMilli": 50
     },
     "deu_westwall": {
+      "defenceMilli": 50
+    },
+    "fra_maginot_extension": {
       "defenceMilli": 50
     },
     "jpn_southern_resources": {

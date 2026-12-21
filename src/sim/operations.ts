@@ -150,6 +150,12 @@ export interface OperationRules {
   oddsMilli: Record<Aggression, number>;
   /** A formation does not attack with less organisation than this. */
   readyOrganisationMilli: number;
+  /**
+   * How far past what a state can feed an attacking army may mass on its part of the line, in
+   * thousandths of the state's supply capacity (also on enemy ground, at that ground's lower
+   * capacity). Absent: an attacking army is never thinned and enemy ground has no limit.
+   */
+  attackSurgeMilli?: number;
   /** For a spearhead: how many front provinces nearest the target attack. */
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
@@ -503,7 +509,7 @@ export function reachOf(state: GameState, land: LandData, army: ArmyState, held:
 /** `reach`, when given, leaves out parts of the line the army cannot get to. */
 export function operationPicture(state: GameState, land: LandData, army: ArmyState, held: CountryId[], contacts: readonly Contact[], targetHops?: Int32Array, reach?: Uint8Array, foreign?: ProvinceCounts, room?: (stateId: string) => number): OperationPicture {
   const picture = linePicture(state, land, army, held, contacts, targetHops, reach, foreign);
-  if (room) capBySupply(land, picture, army.units.length, room, army.executing === true);
+  if (room) capBySupply(land, picture, army.units.length, room, army.executing === true, land.rules.operations?.attackSurgeMilli);
   return picture;
 }
 
@@ -513,7 +519,7 @@ export function operationPicture(state: GameState, land: LandData, army: ArmySta
  * had one: the rest stand back in reserve. Massed on one state of the border, an army starved and
  * wasted away before it ever attacked (Germany's west front over the winter of 1939-40).
  */
-function capBySupply(land: LandData, picture: OperationPicture, n: number, room: (stateId: string) => number, attacking: boolean): void {
+function capBySupply(land: LandData, picture: OperationPicture, n: number, room: (stateId: string) => number, attacking: boolean, surgeMilli?: number): void {
   const byState = new Map<string, number[]>();
   picture.front.forEach((p, i) => {
     const id = land.state[p]!;
@@ -524,7 +530,9 @@ function capBySupply(land: LandData, picture: OperationPicture, n: number, room:
   for (const id of [...byState.keys()].sort()) {
     const list = byState.get(id)!;
     const least = list.reduce((k, i) => k + (picture.wanted[i]! > 0 ? 1 : 0), 0);
-    let over = list.reduce((k, i) => k + picture.wanted[i]!, 0) - Math.max(least, room(id));
+    // An attacking army may mass past what the state feeds, by attackSurgeMilli, for the short time an attack lasts.
+    const feeds = attacking && surgeMilli !== undefined ? Math.floor((Math.max(0, room(id)) * surgeMilli) / MILLI) : room(id);
+    let over = list.reduce((k, i) => k + picture.wanted[i]!, 0) - Math.max(least, feeds);
     // Taken from the most crowded province first (ties: the lower province number), never below one,
     // and from the spearhead only once the rest of the line is down to one each: the main effort is
     // the last to be thinned. While the army attacks, not at all: an attack is massed for a short
@@ -533,7 +541,7 @@ function capBySupply(land: LandData, picture: OperationPicture, n: number, room:
     // formations back in reserve and marched them about behind the line: Germany against France
     // in 1940 had 44 of 126 formations near the border and took nothing.)
     const head = new Set(picture.spearhead);
-    for (const fromHead of attacking ? [] : [false, true]) {
+    for (const fromHead of attacking && surgeMilli === undefined ? [] : [false, true]) {
       while (over > 0) {
         let at = -1;
         for (const i of list) if (head.has(picture.front[i]!) === fromHead && picture.wanted[i]! > 1 && (at < 0 || picture.wanted[i]! > picture.wanted[at]! || (picture.wanted[i] === picture.wanted[at] && picture.front[i]! < picture.front[at]!))) at = i;
@@ -825,7 +833,11 @@ export function runOperations(state: GameState, land: LandData): void {
     const countryLoad = load;
     // Only on the country's own ground: an army that waits massed at home starves for nothing, while
     // one advancing on enemy ground outruns its supply for a while, as armies did (Japan in China).
-    const room = land.rules.supply ? (id: string) => state.states[id]?.owner !== army.owner ? Number.MAX_SAFE_INTEGER : feeds(id) - ((countryLoad.get(id) ?? 0) - (mine.get(id) ?? 0)) : undefined;
+    // With attackSurgeMilli, enemy and allied ground is capped too, at the lower capacity it gives this
+    // country: before, Germany massed 50 to 65 formations in one state of the Netherlands or Luxembourg
+    // that fed 20 to 30, and its attackers fought at a third to half supply.
+    const surge = rules.attackSurgeMilli;
+    const room = land.rules.supply ? (id: string) => surge === undefined && state.states[id]?.owner !== army.owner ? Number.MAX_SAFE_INTEGER : feeds(id) - ((countryLoad.get(id) ?? 0) - (mine.get(id) ?? 0)) : undefined;
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held, side), foreign, room);
     if (picture.front.length === 0) {
       // The whole line is across the water from the army: it goes by ship.
