@@ -1,0 +1,36 @@
+{
+ "note": "Hungary: revisionist, bent on taking back land lost at Trianon (Slovakia, Transylvania, Vojvodina); joined the Axis in November 1940 and Barbarossa in June 1941. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 52,
+   "artillery": 18,
+   "support_kit": 14,
+   "light_tank": 4,
+   "fighter": 12
+  },
+  "war": {
+   "infantry_kit": 52,
+   "artillery": 18,
+   "support_kit": 14,
+   "light_tank": 4,
+   "fighter": 12
+  }
+ },
+ "ships": {
+  "destroyer": 0
+ },
+ "arsenalShareMilli": {
+  "build": 200,
+  "prepare": 600,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 400,
+ "attitudes": {
+  "ROU": -60,
+  "CSK": -50,
+  "YUG": -30,
+  "DEU": 30,
+  "ITA": 40
+ }
+}

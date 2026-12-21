@@ -1,0 +1,33 @@
+{
+ "note": "Yugoslavia: wary of Italy, Hungary and Bulgaria; signed the Tripartite Pact on 25 March 1941, was overthrown by a coup two days later and invaded on 6 April. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  }
+ },
+ "ships": {
+  "destroyer": 1
+ },
+ "arsenalShareMilli": {
+  "build": 150,
+  "prepare": 550,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 450,
+ "attitudes": {
+  "ITA": -50,
+  "HUN": -30,
+  "BGR": -30,
+  "FRA": 30
+ }
+}

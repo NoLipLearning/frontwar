@@ -1,0 +1,36 @@
+{
+ "note": "Romania: allied to France and Poland until 1940, then lost Bessarabia, northern Transylvania and southern Dobruja and joined the Axis (November 1940); sent some 30 divisions against the Soviet Union in 1941. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 52,
+   "artillery": 18,
+   "support_kit": 14,
+   "light_tank": 4,
+   "fighter": 12
+  },
+  "war": {
+   "infantry_kit": 52,
+   "artillery": 18,
+   "support_kit": 14,
+   "light_tank": 4,
+   "fighter": 12
+  }
+ },
+ "ships": {
+  "destroyer": 1
+ },
+ "arsenalShareMilli": {
+  "build": 200,
+  "prepare": 600,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 400,
+ "attitudes": {
+  "SUN": -60,
+  "HUN": -50,
+  "BGR": -20,
+  "POL": 40,
+  "FRA": 30
+ }
+}

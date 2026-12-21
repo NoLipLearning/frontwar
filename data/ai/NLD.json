@@ -1,0 +1,34 @@
+{
+ "note": "The Netherlands: strictly neutral, a small army behind the water line, a fleet for the Indies; invaded on 10 May 1940. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  }
+ },
+ "ships": {
+  "destroyer": 1,
+  "submarine": 1,
+  "light_cruiser": 1
+ },
+ "arsenalShareMilli": {
+  "build": 100,
+  "prepare": 500,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 500,
+ "attitudes": {
+  "DEU": -20,
+  "JPN": -30,
+  "GBR": 20
+ }
+}

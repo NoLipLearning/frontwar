@@ -1,0 +1,32 @@
+{
+ "note": "Finland: a small army facing the Soviet Union, the Mannerheim line on the Karelian isthmus; fought the Winter War (1939-40) alone and the Continuation War (1941-44) beside Germany. Rearmed hard after 1938. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  }
+ },
+ "ships": {
+  "submarine": 1
+ },
+ "arsenalShareMilli": {
+  "build": 250,
+  "prepare": 650,
+  "war": 850,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 350,
+ "attitudes": {
+  "SUN": -80,
+  "DEU": 20,
+  "SWE": 40
+ }
+}
