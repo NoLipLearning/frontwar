@@ -75,6 +75,7 @@ export const DIARY_CODES: Record<string, string> = {
   'off.wait.odds': 'Waits: odds too poor ({attack} against {defence}, needs {oddsMilli})',
   'off.go': 'Goes: {attack} against {defence} (needs {oddsMilli}){rush}',
   'off.counter': 'Counter-attacks: the enemy next to it is worn out; aims at its own {target}',
+  'air.rebase': 'Air wing moves from {from} to {to} to reach the busiest front, {front}',
   // An army carrying out its offensive (runOperations, every round of orders).
   'exec.round': 'Of {units}: {attacked} attacked, {fighting} still attacking, {refused} held back by odds, {crowded} crowded out, {moving} marching on own ground, {notReady} not rested, {behind} behind the spearhead, {noWay} had no enemy between them and {target}',
   // A defender broken in battle (land.ts, hourly): it falls back to its own ground nearby, or with none within reach it surrenders.

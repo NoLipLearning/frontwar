@@ -465,8 +465,11 @@ describe('the computer in the air', () => {
     expect(orders.map((o) => o.type === 'wing.mission' && [o.mission, o.target])).toEqual([['superiority', 'B-1'], ['support', 'B-1']]);
     for (const o of orders) expect(session.issue(o).ok).toBe(true);
     expect(planAirOrders(state, land, 'AAA')).toEqual([]);
-    // The bomber at the far field is 2,000 km from the front: out of range, so it stays down.
-    expect(planAirOrders(state, land, 'BBB')).toEqual([]);
+    // The bomber at the far field is 2,000 km from the front: out of range, so it flies no mission
+    // but moves (on the weekly look) to an airfield of BBB's that reaches the front.
+    const far = planAirOrders(state, land, 'BBB');
+    expect(far.filter((o) => o.type === 'wing.mission')).toEqual([]);
+    expect(far.every((o) => o.type === 'wing.rebase' && o.base !== 'B-2')).toBe(true);
     session.issue({ type: 'diplomacy.makePeace', country: 'AAA', target: 'BBB' });
     expect(planAirOrders(state, land, 'AAA').every((o) => o.type === 'wing.mission' && o.mission === 'rest')).toBe(true);
   });

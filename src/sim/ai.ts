@@ -1,5 +1,5 @@
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
-import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
+import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, kmBetween, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
@@ -1435,6 +1435,10 @@ function coalitionFighting(state: GameState, a: CountryId, b: CountryId, held: R
 
 /** Fewest warships a fleet needs to put to sea in wartime, when the strategy does not say. */
 const MIN_FLEET_WARSHIPS = 3;
+/** Fronts against the main effort's enemy weigh this many times more when wings pick where to fly. */
+const MAIN_FRONT_AIR_WEIGHT = 3;
+/** Wings a country moves to new airfields in one week, at most. */
+const MAX_AIR_REBASES = 6;
 /** How far submarines and escort groups look for convoy lanes from their home zone, in sea zones. */
 const RAID_REACH = 5;
 const ESCORT_REACH = 4;
@@ -1832,7 +1836,34 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const contact = (own[i]! > 0 && (hostile[i]! > 0 || near.some((n) => hostile[n]! > 0))) || (hostile[i]! > 0 && near.some((n) => own[n]! > 0));
     if (contact) fronts.push({ id, score: own[i]! + hostile[i]! });
   });
+  // The front of the land war's main effort counts three times: the air goes where the plan attacks.
+  const mainEnemy = (state.strategy?.[country]?.main ?? '').split(/[@#]/)[0] ?? '';
+  if (mainEnemy !== '') {
+    const onMain = new Set<number>();
+    for (const id of Object.keys(state.units)) {
+      const unit = state.units[id]!;
+      if (unit.owner === mainEnemy) onMain.add(land.stateIndex[land.state[unit.province]!]!);
+    }
+    for (const f of fronts) {
+      const i = land.stateIndex[f.id]!;
+      if (onMain.has(i) || land.stateNeighbours[i]!.some((n) => onMain.has(n))) f.score *= MAIN_FRONT_AIR_WEIGHT;
+    }
+  }
   fronts.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  // Once a week ground-war wings that cannot reach the busiest front move to the nearest airfield
+  // of ours with room that can (a wing formed at the first airfield in the list stayed there all war).
+  const rebaseDay = Math.floor(state.hour / HOURS_PER_DAY) % 7 === 0;
+  let fields: { id: string; room: number }[] | undefined;
+  const ownFields = () => {
+    if (fields) return fields;
+    fields = [];
+    for (const id of Object.keys(state.airfields).sort()) {
+      if (state.states[id]?.owner !== country || state.occupation[id]) continue;
+      fields.push({ id, room: airfieldCapacity(state, rules, id) - airfieldLoad(state, id) });
+    }
+    return fields;
+  };
+  let rebased = 0;
   // Enemy industry worth bombing, richest first: for bombers with no battle in reach.
   let works: { id: string; score: number }[] | undefined;
   const industry = () => {
@@ -1932,6 +1963,23 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const port = !front && !airTarget && can('portStrike') ? targets().portStrike.find((f) => reach(f.id)) : undefined;
     const raid = !front && !port && rules.bombing && can('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && reach(f.id)) : undefined;
     const naval = !front && !airTarget && !port && !raid && can('navalStrike') ? targets().navalStrike.find((f) => reach(f.id)) : undefined;
+    // A ground-war wing out of reach of the busiest front moves closer instead of flying elsewhere.
+    const top = fronts[0];
+    if (rebaseDay && ready && mission && !shipKiller && !guard && !airTarget && top && !reach(top.id) && rebased < MAX_AIR_REBASES) {
+      let pick: { id: string; room: number } | undefined, best = 0;
+      for (const f of ownFields()) {
+        if (f.room < wing.size || f.id === wing.base || !withinKm(land, f.id, top.id, rule!.rangeKm)) continue;
+        const km = kmBetween(land, f.id, top.id);
+        if (!pick || km < best) { pick = f; best = km; }
+      }
+      if (pick) {
+        pick.room -= wing.size;
+        rebased++;
+        commands.push({ type: 'wing.rebase', country, wing: wing.id, base: pick.id });
+        if (noting()) note(state.hour, country, wing.id, 'air.rebase', { from: wing.base, to: pick.id, front: top.id });
+        continue;
+      }
+    }
     const order = (m: Mission, target: string) => { if (wing.mission !== m || wing.target !== target) commands.push({ type: 'wing.mission', country, wing: wing.id, mission: m, target }); };
     // Ship killers with no ships in reach help the army instead, if it is fighting within reach.
     const help = shipKiller && !port && !naval && ready && rule!.missions.includes('support') ? fronts.find((f) => reach(f.id)) : undefined;
