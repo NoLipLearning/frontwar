@@ -6,7 +6,7 @@
 // Each bench builds the smallest situation that answers its question: a pure function (surrender,
 // air losses), a hand-made state (war support), or the battle lab (land battles).
 import { RULES } from '../../src/game/setup';
-import { HOURS_PER_DAY, applyCommand, stepHour, airBattleLosses, effectWar, surrenderPoint, warSupportOf, type GameState, type PeaceRules } from '../../src/sim';
+import { HOURS_PER_DAY, applyCommand, stepHour, airBattleLosses, effectWar, surrenderPoint, warSupportOf, warSupportEffect, type GameState, type PeaceRules } from '../../src/sim';
 import { newGameState } from '../../src/game/setup';
 import { fightMany, findGround, setUpBattle, type LabScenario, type LabSide } from './battle-lab';
 import { readJson, type World } from './world';
@@ -170,10 +170,10 @@ const BATTLE_CHECKS: Check[] = [
   {
     id: 'battle.forts-count-in-mountains',
     system: 'land battles',
-    claim: 'Level-3 forts in mountains make the defence clearly harder than no forts (the attackers win at least 10 points less often, or take at least 30% longer).',
+    claim: 'Level-3 forts in mountains make a contested defence clearly harder than no forts (the attackers win at least 10 points less often, or take at least 30% longer). Contested: 4 infantry against 1, which the attackers usually win in mountains without forts; at 6 against 1 nothing a defender has can hold, nor should it.',
     look: 'The cap on defence bonuses (combat.maxBonusMilli), which can swallow forts on top of terrain.',
     run: (world, runs) => {
-      const att = side('DEU', { infantry: 6 }), def = side('FRA', { infantry: 1 });
+      const att = side('DEU', { infantry: 4 }), def = side('FRA', { infantry: 1 });
       const open = fightMany(world, battle('m0', 'mountain', att, def, { forts: 0 }), runs);
       const forts = fightMany(world, battle('m3', 'mountain', att, def, { forts: 3 }), runs);
       const holds = open.winShare - forts.winShare >= 0.1 || forts.hours.mean >= open.hours.mean * 1.3;
@@ -226,11 +226,20 @@ const SURRENDER_CHECKS: Check[] = [
   {
     id: 'surrender.no-cliff',
     system: 'surrender',
-    claim: 'Surrender is not a cliff: some step before it the country is already weakened (fights worse, builds less).',
-    look: 'capitulate in src/sim/peace.ts deletes every formation, fleet and wing the day pressure reaches the line; nothing weakens a country on the way there.',
+    claim: 'Surrender is not a cliff: a country that has lost a large share of its land is already weakened before it gives up (its formations recover organisation more slowly and its armies get less command). Its army still goes when it surrenders, as in the genre.',
+    look: 'warSupportOf (lostGround part) and warSupportEffect in src/sim/politics.ts (effects.warSupport in data/rules/politics.json); capitulate in src/sim/peace.ts.',
     run: (world) => {
-      const soft = (peaceOf(world).surrender as { collapse?: unknown }).collapse !== undefined;
-      return { holds: soft, measured: soft ? 'a collapse band is set' : 'no collapse band: the whole army vanishes the day the line is crossed' };
+      const rules = RULES.politics;
+      if (!rules) return { holds: false, measured: 'no politics rules' };
+      const state = warWith(world);
+      const before = warSupportEffect(state, rules, 'FRA', 'orgRecoveryMilli');
+      const provinces = Object.keys(world.land.state).map(Number).filter((p) => state.states[world.land.state[p] ?? '']?.owner === 'FRA').sort((a, b) => a - b);
+      for (const p of provinces.slice(0, Math.floor(provinces.length * 0.5))) state.control[p] = 'DEU';
+      for (let h = 0; h < HOURS_PER_DAY; h++) stepHour(state, [], RULES, world.land);
+      const after = warSupportEffect(state, rules, 'FRA', 'orgRecoveryMilli');
+      const command = warSupportEffect(state, rules, 'FRA', 'commandMilli');
+      const holds = after < before && after < 0;
+      return { holds, measured: `France's organisation recovery ${before >= 0 ? '+' : ''}${before / 10}% untouched, ${after >= 0 ? '+' : ''}${after / 10}% with half its provinces held (command ${command >= 0 ? '+' : ''}${command / 10}%)` };
     },
   },
 ];
