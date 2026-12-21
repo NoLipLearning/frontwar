@@ -101,6 +101,16 @@ export function waves(world: World, scenario: LabScenario, days: number, seed: n
 
 const BATTLE_CHECKS: Check[] = [
   {
+    id: 'battle.deep-stack-breaks',
+    system: 'land battles',
+    claim: 'A deep stack is not a wall: ten armoured formations attacking twenty infantry in one province on open ground take it at least half the time within 30 days, because worn defenders must hold their place on the front until they break.',
+    look: 'fillSide in src/sim/land.ts (combat.holdFront: who stands on the front and who waits in reserve), organisation recovery in dailyArmiesWith.',
+    run: (world, runs) => {
+      const r = fightMany(world, battle('10v20', 'plains', side('DEU', { armour: 10 }), side('FRA', { infantry: 20 })), Math.min(runs, 20));
+      return { holds: r.winShare >= 0.5, measured: `attacker won ${pct(r.winShare)}, ${Math.round(r.hours.median)} h median` };
+    },
+  },
+  {
     id: 'battle.superior-wins',
     system: 'land battles',
     claim: 'Four infantry formations attacking two on open ground win at least 70% of the time.',

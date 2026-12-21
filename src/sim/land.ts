@@ -152,6 +152,13 @@ export interface CombatRules {
    */
   advanceInBattleMilli?: number;
   /**
+   * Formations that fought on a battle's front last hour keep their place until they break, as
+   * in a real line: the reserve steps in only where a formation gives way. Without it the front is
+   * picked afresh each hour by strength, so worn formations slip into the reserve, rest there in a
+   * day and come back, and a deep stack of defenders can never be broken.
+   */
+  holdFront?: boolean;
+  /**
    * A beaten formation that falls back loses men and kit on the way: `lossMilli` of its strength,
    * or `caughtLossMilli` when at least `fastShareMinMilli` of the attackers engaged move at
    * `fastKmPerDay` or more and run it down. One left below `surrenderBelowMilli` of its strength
@@ -1448,7 +1455,10 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     const combined = cappedBonusMilli(land.rules.combat, Math.floor((modifier * (MILLI + planMilli)) / MILLI));
     const power = Math.max(1, Math.floor((fed * combined.milli) / MILLI));
     return { unit, base, terrainMilli, riverMilli, conditionMilli, fortMilli, digMilli, nightMilli, supplyMilli, planMilli, capMilli: combined.cutMilli, power };
-  }).sort((a, b) => b.power - a.power || (a.unit.id < b.unit.id ? -1 : 1));
+  });
+  // Those already on the front last hour stay first (holdFront), then the strongest.
+  const holding = (u: UnitState) => (land.rules.combat.holdFront && u.lastCombatHour >= state.hour - 1 ? 0 : 1);
+  rated.sort((a, b) => holding(a.unit) - holding(b.unit) || b.power - a.power || (a.unit.id < b.unit.id ? -1 : 1));
   for (const r of rated) {
     const unit = r.unit;
     const rule = formationRule(state, land, unit.formation);
