@@ -354,16 +354,21 @@ export class GameSession {
           for (const g of p.warGoals) threatened.add(g.target);
           for (const j of p.justifying) threatened.add(j.target);
         }
-        if (threatened.size > 0) {
-          let watchRound: AiRound | undefined;
-          begin('computer: planBorderWatchOrders');
-          for (const country of [...this.aiCountries].sort()) {
-            if (!threatened.has(country) || !this.state.countries[country]) continue;
-            watchRound ??= aiRound(this.state, this.land);
-            for (const command of planBorderWatchOrders(this.state, this.land, country, watchRound, strategyOf(this.rules.strategy, country))) this.record(command, this.aiSeq++);
-          }
-          end('computer: planBorderWatchOrders');
+        // A country with a strong rival in its strategy file watches that border too (habit `rivalWatchMilli`).
+        const watches = (country: string) => {
+          if (threatened.has(country)) return true;
+          const strategy = strategyOf(this.rules.strategy!, country);
+          const bar = strategy.habits?.rivalWatchAttitude ?? -50;
+          return (strategy.habits?.rivalWatchMilli ?? 0) > 0 && Object.values(strategy.attitudes ?? {}).some((a) => a <= bar);
+        };
+        let watchRound: AiRound | undefined;
+        begin('computer: planBorderWatchOrders');
+        for (const country of [...this.aiCountries].sort()) {
+          if (!this.state.countries[country] || !watches(country)) continue;
+          watchRound ??= aiRound(this.state, this.land);
+          for (const command of planBorderWatchOrders(this.state, this.land, country, watchRound, strategyOf(this.rules.strategy, country), this.campaignsOf(country)?.list)) this.record(command, this.aiSeq++);
         }
+        end('computer: planBorderWatchOrders');
       }
       // Each day the computer fills any research slot left empty.
       const research = this.rules.research;

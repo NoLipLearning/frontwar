@@ -98,6 +98,14 @@ export interface Habits {
    */
   borderWatchMilli: number;
   /**
+   * Rival watch: at peace, against a neighbour it counts a strong rival (an attitude of
+   * `rivalWatchAttitude` or below in its strategy file), the formations it keeps facing that
+   * neighbour, against the neighbour's formations (France manned its German border for years
+   * before 1939). Absent or 0: none.
+   */
+  rivalWatchMilli?: number;
+  rivalWatchAttitude?: number;
+  /**
    * Threat: at peace, the army it wants is at least this share of the formations of the
    * countries that threaten it (a war goal or one being justified on it, and its rival when they
    * share a border), whatever the size of its industry, within its manpower.

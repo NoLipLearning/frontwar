@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { splitProvinces } from './lib/split-provinces.mjs';
+import { applyStraits } from './lib/straits.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, '.cache', 'natural-earth');
@@ -567,6 +568,8 @@ async function main() {
     splits: JSON.parse(readFileSync(join(ROOT, 'data', 'map', 'province-splits.json'), 'utf8')).splits,
     terrainFixes: JSON.parse(readFileSync(join(ROOT, 'data', 'map', 'terrain-fixes.json'), 'utf8')).fixes,
   });
+  // 6h. Land links across a narrow strait count as great rivers (data/map/strait-crossings.json).
+  applyStraits({ provinces }, JSON.parse(readFileSync(join(ROOT, 'data', 'map', 'strait-crossings.json'), 'utf8')).crossings);
 
   // 7. Write the outputs.
   const countryIds = [...new Set(states.map((s) => s.country))].sort();

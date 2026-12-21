@@ -2827,19 +2827,25 @@ export function planOperations(state: GameState, land: LandData, country: Countr
  * formations. Port guards and the capital's guard stay where they are. When war comes, the
  * armies are already in place and the wartime planner takes them over.
  */
-export function planBorderWatchOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy): Command[] {
+export function planBorderWatchOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy, campaigns?: readonly Campaign[]): Command[] {
   const habits = strategy?.habits;
   const ops = land.rules.operations;
   if (!habits || !ops || habits.borderWatchMilli <= 0) return [];
   const round = roundFor(state, land, given);
   if (enemiesOf(round, country).size > 0) return [];
+  // A campaign building up owns the armies (planArmyOrders gathers them on that border).
+  const today = Math.floor(state.hour / HOURS_PER_DAY);
+  if (campaigns?.some((c) => buildingUpOn(c, today))) return [];
   const held = round.held;
   const touching = new Set<CountryId>();
   for (const p of round.provincesOf.get(country) ?? []) for (const n of land.neighbours[p]!) if (held[n] !== country && held[n] !== '') touching.add(held[n]!);
-  const threats = [...touching].filter((id) => {
+  const goal = (id: CountryId) => {
     const p = state.politics[id];
-    return p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country);
-  });
+    return !!(p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country));
+  };
+  const rivalMilli = habits.rivalWatchMilli ?? 0;
+  const rival = (id: CountryId) => rivalMilli > 0 && !friendsOf(state, country).has(id) && (strategy?.attitudes?.[id] ?? 0) <= (habits.rivalWatchAttitude ?? -50);
+  const threats = [...touching].filter((id) => goal(id) || rival(id));
   if (threats.length === 0) return [];
   // The most numerous threat first.
   const strength = (id: CountryId) => round.unitsOf.get(id)?.length ?? 0;
@@ -2847,7 +2853,7 @@ export function planBorderWatchOrders(state: GameState, land: LandData, country:
   const size = Math.max(1, Math.min(ops.maxUnitsPerArmy, offensiveOf(strategy).armyUnits));
   const armies = idsWhere(state.armies, (a) => a.owner === country).map((id) => state.armies[id]!);
   const commands: Command[] = [];
-  const want = new Map(threats.map((t) => [t, Math.ceil((strength(t) * habits.borderWatchMilli) / MILLI)]));
+  const want = new Map(threats.map((t) => [t, Math.ceil((strength(t) * (goal(t) ? habits.borderWatchMilli : rivalMilli)) / MILLI)]));
   const facing = new Map<CountryId, ArmyState[]>(threats.map((t) => [t, []]));
   const free: ArmyState[] = [];
   for (const army of armies) {

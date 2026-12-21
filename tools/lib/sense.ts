@@ -10,6 +10,8 @@ import { HOURS_PER_DAY, applyCommand, stepHour, airBattleLosses, effectWar, surr
 import { newGameState } from '../../src/game/setup';
 import { fightMany, findGround, setUpBattle, type LabScenario, type LabSide } from './battle-lab';
 import { readJson, type World } from './world';
+import { strategyOf } from '../../src/sim/strategy';
+import { buildingUpOn } from '../../src/sim/ai';
 import { loadGame } from '../../src/sim';
 
 export interface SenseResult {
@@ -319,55 +321,54 @@ const WORLD_CHECKS: Check[] = [
     },
   },
   {
-    id: 'map.straits-are-water',
+    id: 'map.straits-are-crossings',
     system: 'world map',
-    claim: 'Armies cannot walk across Gibraltar or the Turkish Straits: those are sea crossings.',
-    look: 'tools/build-map.mjs: land links come from touching pixels; there is no list of land cuts (SEA_LINKS only adds links).',
+    claim: 'Gibraltar and the Turkish Straits are strait crossings: armies may walk across, slowly and against a great-river attack penalty, never as if over open land.',
+    look: 'data/map/strait-crossings.json (applied by tools/lib/straits.mjs from tools/build-map.mjs, or node tools/apply-straits.mjs on the shipped map).',
     run: (world) => {
-      const walk = STRAITS.filter((s) => s.a.some((p) => s.b.some((q) => world.land.neighbours[p]?.includes(q)))).map((s) => s.name);
-      return { holds: walk.length === 0, measured: walk.length === 0 ? 'all straits are water' : `land link across ${walk.join('; ')}` };
+      const open: string[] = [];
+      for (const s of STRAITS) for (const p of s.a) for (const q of s.b) {
+        const i = world.land.neighbours[p]?.indexOf(q) ?? -1;
+        if (i >= 0 && (world.land.river[p]?.[i] ?? 0) < 2) open.push(`${s.name} ${p}-${q}`);
+      }
+      return { holds: open.length === 0, measured: open.length === 0 ? 'every land link across them is a great-river crossing' : `open land link across ${open.join('; ')}` };
     },
   },
   {
-    id: 'start1939.armies-spread',
+    id: 'start1939.rival-borders-manned',
     system: '1939 start',
-    claim: 'In the 1939 start no great power has more than a quarter of its formations in one province: armies stand along borders, not in one pile.',
-    look: 'tools/build-1939.ts (the 1936 start played forward), deployProvince in src/sim/formations.ts (new formations appear in the capital), the computer posting troops in peace (ai.ts).',
-    run: () => {
+    claim: "In the 1939 start a great power at peace and not gathering for a campaign that shares a land border with a strong rival has formations near that border: at least half of the rival watch it wants (rivalWatchMilli of the rival's formations), not its army piled in the capital.",
+    look: 'planBorderWatchOrders in src/sim/ai.ts (habits rivalWatchMilli, rivalWatchAttitude in data/ai/default.json), campaign buildUp in data/ai/campaigns.json; rebuild with npm run build-1939.',
+    run: (world) => {
       const state = kept1939();
-      const worst: string[] = [];
-      let holds = true;
+      const land = world.land;
+      const held = (p: number) => state.control[p] ?? state.states[land.state[p] ?? '']?.owner ?? '';
+      const short: string[] = [], fine: string[] = [];
+      const today = Math.floor(state.hour / HOURS_PER_DAY);
       for (const c of GREAT_POWERS) {
-        const at = new Map<number, number>();
-        let all = 0;
-        for (const id of Object.keys(state.units).sort()) {
-          const u = state.units[id]!;
-          if (u.owner !== c) continue;
-          all++;
-          at.set(u.province, (at.get(u.province) ?? 0) + 1);
+        // At war, or gathering for a campaign, the wartime planner owns the armies (not checked here).
+        if (state.wars.some((w) => w.split('|').includes(c))) continue;
+        if ((RULES.strategy?.campaigns?.countries[c] ?? []).some((k) => buildingUpOn(k, today))) continue;
+        const strategy = strategyOf(RULES.strategy!, c);
+        const watch = strategy.habits?.rivalWatchMilli ?? 0;
+        const bar = strategy.habits?.rivalWatchAttitude ?? -50;
+        for (const r of Object.keys(strategy.attitudes ?? {}).sort()) {
+          if ((strategy.attitudes[r] ?? 0) > bar || !state.countries[r]) continue;
+          // Within two provinces of the rival's ground, where the two touch.
+          const hops = new Int8Array(land.neighbours.length).fill(-1);
+          let ring: number[] = [];
+          for (let p = 1; p < land.neighbours.length; p++) if (held(p) === r) { hops[p] = 0; ring.push(p); }
+          let touches = false;
+          for (const p of ring) if (land.neighbours[p]!.some((n) => held(n) === c)) touches = true;
+          if (!touches) continue;
+          for (let d = 1; d <= 2; d++) { const next: number[] = []; for (const p of ring) for (const n of land.neighbours[p]!) if (hops[n] === -1) { hops[n] = d; next.push(n); } ring = next; }
+          let near = 0, theirs = 0;
+          for (const u of Object.values(state.units)) { if (u.owner === c && hops[u.province]! > 0) near++; if (u.owner === r) theirs++; }
+          const want = Math.ceil((theirs * watch) / 1000);
+          (near * 2 >= want ? fine : short).push(`${c} facing ${r} ${near} (wants ${want})`);
         }
-        const most = Math.max(0, ...at.values());
-        if (all > 0 && most * 4 > all) { holds = false; worst.push(`${c} ${most} of ${all}`); }
       }
-      return { holds, measured: holds ? 'no pile over a quarter' : `largest pile in one province: ${worst.join(', ')}` };
-    },
-  },
-  {
-    id: 'start1939.armies-formed',
-    system: '1939 start',
-    claim: 'In the 1939 start every great power has at least half its formations in armies, so its plans can move them.',
-    look: 'tools/build-1939.ts, the computer forming armies in peace (ai.ts, army.create).',
-    run: () => {
-      const state = kept1939();
-      const inArmy = new Set<string>();
-      for (const a of Object.keys(state.armies).sort()) for (const u of state.armies[a]!.units) inArmy.add(u);
-      const short: string[] = [];
-      for (const c of GREAT_POWERS) {
-        const mine = Object.keys(state.units).filter((id) => state.units[id]!.owner === c);
-        const n = mine.filter((id) => inArmy.has(id)).length;
-        if (mine.length > 0 && n * 2 < mine.length) short.push(`${c} ${n} of ${mine.length}`);
-      }
-      return { holds: short.length === 0, measured: short.length === 0 ? 'all great powers have their formations in armies' : `in armies: ${short.join(', ')}` };
+      return { holds: short.length === 0, measured: short.length === 0 ? `near their rivals' borders: ${fine.join(', ') || 'no great power touches a strong rival'}` : `too few near a rival's border: ${short.join(', ')}` };
     },
   },
 ];

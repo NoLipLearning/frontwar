@@ -131,13 +131,13 @@ describe('numbers for reports', () => {
 
 describe('watching a game', () => {
   it('counts what is made and lost without changing the game', () => {
-    // Two weeks: Poland may fall within a month, as it did in 1939, and a fallen country has no row.
+    // A week: Poland may fall within two weeks in some games (five in 1939), and a fallen country has no row.
     const plain = computerGame(world, 5, '1939');
-    plain.advance(14 * 24);
+    plain.advance(7 * 24);
     const session = computerGame(world, 5, '1939');
     const recorder = new MetricsRecorder(session, world.land, 5, { countries: ['DEU', 'POL'] });
     recorder.start();
-    session.advance(14 * 24);
+    session.advance(7 * 24);
     recorder.sample();
     recorder.stop();
     expect(session.fingerprint()).toBe(plain.fingerprint());

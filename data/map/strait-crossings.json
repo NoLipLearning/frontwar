@@ -1,0 +1,7 @@
+{
+  "note": "Land links across a narrow strait (the map joins provinces that touch across a few pixels of water). Each crossing counts as a great river: slow to cross and hard to attack across, the way genre games treat a strait crossing. Applied by tools/lib/straits.mjs (from tools/build-map.mjs, or to the shipped map with node tools/apply-straits.mjs). Pairs are province IDs.",
+  "crossings": [
+    { "name": "Strait of Gibraltar", "pairs": [[1141, 1729], [1142, 1725]] },
+    { "name": "Bosporus and Dardanelles", "pairs": [[3217, 3210], [3217, 3242]] }
+  ]
+}
