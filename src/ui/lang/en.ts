@@ -1473,6 +1473,7 @@ export const en = {
   'cause.defending': 'Defending against an attack',
   'cause.attacking': 'We started this war',
   'cause.civilWar': 'A civil war: we fight for the country itself',
+  'cause.lostGround': 'Our land in enemy hands',
   'cause.alarm': 'World Alarm',
   'cause.stability': 'Stability',
   'decisions.group.national': 'National decisions',

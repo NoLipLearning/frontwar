@@ -9,7 +9,8 @@ import { RULES } from '../../src/game/setup';
 import { HOURS_PER_DAY, applyCommand, stepHour, airBattleLosses, effectWar, surrenderPoint, warSupportOf, type GameState, type PeaceRules } from '../../src/sim';
 import { newGameState } from '../../src/game/setup';
 import { fightMany, findGround, setUpBattle, type LabScenario, type LabSide } from './battle-lab';
-import type { World } from './world';
+import { readJson, type World } from './world';
+import { loadGame } from '../../src/sim';
 
 export interface SenseResult {
   id: string;
@@ -188,8 +189,11 @@ const peaceOf = (world: World): PeaceRules => {
 
 /** The smallest share of worth lost (whole percent) at which a country gives up, or 101 if it never does. */
 export function surrenderShare(rules: PeaceRules, supportMilli: number, capitalLost: boolean): number {
+  // War support as the game would show it after the losses (politics.json warSupport.lostGroundMilli).
+  const perLost = RULES.politics?.warSupport.lostGroundMilli ?? 0;
   for (let pctLost = 0; pctLost <= 100; pctLost++) {
-    const p = surrenderPoint(rules, { lostShareMilli: pctLost * 10, capitalLost, collaborator: false, warSupportMilli: supportMilli, inCivilWar: false, lineModifierMilli: 0 });
+    const support = Math.max(0, supportMilli - Math.floor((pctLost * 10 * perLost) / 1000));
+    const p = surrenderPoint(rules, { lostShareMilli: pctLost * 10, capitalLost, collaborator: false, warSupportMilli: support, inCivilWar: false, lineModifierMilli: 0 });
     if (p.pressureMilli >= p.limitMilli) return pctLost;
   }
   return 101;
@@ -200,7 +204,7 @@ const SURRENDER_CHECKS: Check[] = [
     id: 'surrender.will-matters',
     system: 'surrender',
     claim: 'A people with little will to fight (30% war support) gives up after losing at least 10 points less land than one with much (90%).',
-    look: 'surrender.byWarSupport and surrender.weariness in data/rules/peace.json: weariness takes 1 point of will per point of land lost, which can wipe out the difference will makes.',
+    look: 'surrender.byWarSupport and surrender.weariness in data/rules/peace.json, warSupport.lostGroundMilli in politics.json: weariness that takes as much will as land lost wipes out the difference will makes.',
     run: (world) => {
       const low = surrenderShare(peaceOf(world), 300, false), high = surrenderShare(peaceOf(world), 900, false);
       return { holds: high - low >= 10, measured: `gives up at ${low}% of its worth lost with 30% war support, ${high}% with 90%` };
@@ -242,7 +246,7 @@ const WAR_SUPPORT_CHECKS: Check[] = [
     id: 'warsupport.losses-wear',
     system: 'war support',
     claim: 'A country at war with 30% of its provinces held by the enemy has lower war support than the same country untouched, and the tooltip names the cause.',
-    look: 'warSupportOf in src/sim/politics.ts: nothing that happens in a war lowers it; the only weariness is hidden inside surrenderTable (peace.ts).',
+    look: 'warSupportOf in src/sim/politics.ts (lostGround part, warSupport.lostGroundMilli), PoliticsState.lostShareMilli written daily by dailyPeace (peace.ts).',
     run: (world) => {
       const rules = RULES.politics;
       if (!rules) return { holds: false, measured: 'no politics rules' };
@@ -250,6 +254,8 @@ const WAR_SUPPORT_CHECKS: Check[] = [
       const before = warSupportOf(state, rules, 'FRA').totalMilli;
       const provinces = Object.keys(world.land.state).map(Number).filter((p) => state.states[world.land.state[p] ?? '']?.owner === 'FRA').sort((a, b) => a - b);
       for (const p of provinces.slice(0, Math.floor(provinces.length * 0.3))) state.control[p] = 'DEU';
+      // A day passes: the daily count of land lost (dailyPeace) feeds tomorrow's war support.
+      for (let h = 0; h < HOURS_PER_DAY; h++) stepHour(state, [], RULES, world.land);
       const after = warSupportOf(state, rules, 'FRA');
       const holds = after.totalMilli < before;
       return { holds, measured: `France's war support ${before / 10}% untouched, ${after.totalMilli / 10}% with 30% of its provinces held (parts: ${after.parts.map((x) => `${x.key} ${x.milli / 10}`).join(', ')})` };
@@ -288,7 +294,85 @@ const AIR_CHECKS: Check[] = [
   },
 ];
 
-export const CHECKS: Check[] = [...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...AIR_CHECKS];
+// ------------------------------------------------------------------ the world map and the 1939 start
+
+/** Sea crossings that must stay water: provinces on either side that must not be neighbours on land. */
+const STRAITS: { name: string; a: number[]; b: number[] }[] = [
+  { name: 'Gibraltar (Spain to Morocco)', a: [1141, 1142], b: [1725, 1729] },
+  { name: 'Bosporus and Dardanelles (Thrace to Anatolia)', a: [3216, 3217], b: [3210, 3242] },
+];
+const GREAT_POWERS = ['DEU', 'FRA', 'GBR', 'ITA', 'JPN', 'SUN', 'USA'];
+let start1939: GameState | undefined;
+const kept1939 = () => (start1939 ??= loadGame((readJson('public/scenario/1939.json') as { save: string }).save));
+
+const WORLD_CHECKS: Check[] = [
+  {
+    id: 'map.neighbours-both-ways',
+    system: 'world map',
+    claim: 'Every land link goes both ways: if A touches B, B touches A.',
+    look: 'tools/build-map.mjs (neighbours), public/map/world.json.',
+    run: (world) => {
+      const n = world.land.neighbours;
+      let bad = 0;
+      for (let p = 0; p < n.length; p++) for (const q of n[p] ?? []) if (!(n[q] ?? []).includes(p)) bad++;
+      return { holds: bad === 0, measured: `${bad} one-way links` };
+    },
+  },
+  {
+    id: 'map.straits-are-water',
+    system: 'world map',
+    claim: 'Armies cannot walk across Gibraltar or the Turkish Straits: those are sea crossings.',
+    look: 'tools/build-map.mjs: land links come from touching pixels; there is no list of land cuts (SEA_LINKS only adds links).',
+    run: (world) => {
+      const walk = STRAITS.filter((s) => s.a.some((p) => s.b.some((q) => world.land.neighbours[p]?.includes(q)))).map((s) => s.name);
+      return { holds: walk.length === 0, measured: walk.length === 0 ? 'all straits are water' : `land link across ${walk.join('; ')}` };
+    },
+  },
+  {
+    id: 'start1939.armies-spread',
+    system: '1939 start',
+    claim: 'In the 1939 start no great power has more than a quarter of its formations in one province: armies stand along borders, not in one pile.',
+    look: 'tools/build-1939.ts (the 1936 start played forward), deployProvince in src/sim/formations.ts (new formations appear in the capital), the computer posting troops in peace (ai.ts).',
+    run: () => {
+      const state = kept1939();
+      const worst: string[] = [];
+      let holds = true;
+      for (const c of GREAT_POWERS) {
+        const at = new Map<number, number>();
+        let all = 0;
+        for (const id of Object.keys(state.units).sort()) {
+          const u = state.units[id]!;
+          if (u.owner !== c) continue;
+          all++;
+          at.set(u.province, (at.get(u.province) ?? 0) + 1);
+        }
+        const most = Math.max(0, ...at.values());
+        if (all > 0 && most * 4 > all) { holds = false; worst.push(`${c} ${most} of ${all}`); }
+      }
+      return { holds, measured: holds ? 'no pile over a quarter' : `largest pile in one province: ${worst.join(', ')}` };
+    },
+  },
+  {
+    id: 'start1939.armies-formed',
+    system: '1939 start',
+    claim: 'In the 1939 start every great power has at least half its formations in armies, so its plans can move them.',
+    look: 'tools/build-1939.ts, the computer forming armies in peace (ai.ts, army.create).',
+    run: () => {
+      const state = kept1939();
+      const inArmy = new Set<string>();
+      for (const a of Object.keys(state.armies).sort()) for (const u of state.armies[a]!.units) inArmy.add(u);
+      const short: string[] = [];
+      for (const c of GREAT_POWERS) {
+        const mine = Object.keys(state.units).filter((id) => state.units[id]!.owner === c);
+        const n = mine.filter((id) => inArmy.has(id)).length;
+        if (mine.length > 0 && n * 2 < mine.length) short.push(`${c} ${n} of ${mine.length}`);
+      }
+      return { holds: short.length === 0, measured: short.length === 0 ? 'all great powers have their formations in armies' : `in armies: ${short.join(', ')}` };
+    },
+  },
+];
+
+export const CHECKS: Check[] = [...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
 
 /** Runs every check (or those whose id or system starts with one of `only`). */
 export function runSense(world: World, runs: number, only: string[] = []): SenseResult[] {

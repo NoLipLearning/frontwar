@@ -25,6 +25,8 @@
     "attackingMilli": -100,
     "attackingNote": "A country that started every war it is in has its war support cut by a tenth: a people asked to march on others is less sure than one attacked.",
     "civilWarMilli": 300,
+    "lostGroundMilli": 500,
+    "lostGroundNote": "War weariness: a country at war loses half a point of war support for each point of its worth in enemy hands (counted each day; a fifth of the country lost costs 10 points). The cause shows in the war support tooltip. Before this, war support never moved in a war and the only weariness was hidden in the surrender rule. Lower war support then brings the surrender line down and slows organisation recovery. Civil-war sides keep theirs. FrontWar's own value.",
     "civilWarNote": "Both sides of a civil war fight for their own country and their lives: their war support rises by civilWarMilli instead of the attacking or defending change, so neither gives up easily (Spain fought on for nearly three years)."
   },
   "effects": {

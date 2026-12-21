@@ -527,10 +527,13 @@ function capBySupply(land: LandData, picture: OperationPicture, n: number, room:
     let over = list.reduce((k, i) => k + picture.wanted[i]!, 0) - Math.max(least, room(id));
     // Taken from the most crowded province first (ties: the lower province number), never below one,
     // and from the spearhead only once the rest of the line is down to one each: the main effort is
-    // the last to be thinned. While the army attacks, never: an attack is massed for a short time,
-    // whatever the roads behind it carry.
+    // the last to be thinned. While the army attacks, not at all: an attack is massed for a short
+    // time, whatever the roads behind it carry. (Before, an attacking army still thinned every
+    // province outside its spearhead, so a broad-front army, which has none, stood a third of its
+    // formations back in reserve and marched them about behind the line: Germany against France
+    // in 1940 had 44 of 126 formations near the border and took nothing.)
     const head = new Set(picture.spearhead);
-    for (const fromHead of attacking ? [false] : [false, true]) {
+    for (const fromHead of attacking ? [] : [false, true]) {
       while (over > 0) {
         let at = -1;
         for (const i of list) if (head.has(picture.front[i]!) === fromHead && picture.wanted[i]! > 1 && (at < 0 || picture.wanted[i]! > picture.wanted[at]! || (picture.wanted[i] === picture.wanted[at] && picture.front[i]! < picture.front[at]!))) at = i;
@@ -851,15 +854,17 @@ export function runOperations(state: GameState, land: LandData): void {
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
       // No more go at one province than fight there at full strength: the rest crowd in for nothing.
-      // Attackers from several sides fight on a wider front (flanking), so more of them fit; more
-      // than the free number go only against a crowd of defenders (a surrounded city), where fewer
-      // would not be enough.
+      // Attackers from several sides fight on a wider front (flanking), so more of them fit.
       const free = land.rules.combat.stacking?.freeFormations ?? Number.MAX_SAFE_INTEGER;
       const flank = land.rules.combat.flanking;
       const sides = new Map<ProvinceId, number>();
-      for (const c of picture.contacts) sides.set(c.foe, (sides.get(c.foe) ?? 0) + 1);
+      // Sides counted only where the army has formations to attack from.
+      const standOn = new Set(units.map((u) => u.province));
+      for (const c of picture.contacts) if (standOn.has(c.own)) sides.set(c.foe, (sides.get(c.foe) ?? 0) + 1);
       const crowdAt = (p: ProvinceId) => {
-        if (!flank || free === Number.MAX_SAFE_INTEGER || defendersAt(p).length <= free) return free;
+        // (Before, the wider front counted only against more than `free` defenders, so on a short
+        // border most of the army stood crowded out behind three full provinces.)
+        if (!flank || free === Number.MAX_SAFE_INTEGER) return free;
         const extra = Math.min(flank.maxExtraProvinces, Math.max(0, (sides.get(p) ?? 1) - 1));
         return free + Math.floor((free * flank.perProvinceMilli * extra) / MILLI);
       };

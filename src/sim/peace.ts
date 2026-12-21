@@ -941,8 +941,16 @@ export function dailyPeace(state: GameState, land: LandData): void {
   const rules = land.peace;
   if (!rules) return;
   dailyOccupation(state, land, rules);
+  if (state.wars.length === 0) for (const c of sortedIds(state.politics)) delete state.politics[c]!.lostShareMilli;
   if (state.wars.length > 0) {
     const table = surrenderTable(state, land, rules);
+    // War weariness for tomorrow's war support: the share of each country's worth enemies hold.
+    for (const c of sortedIds(state.politics)) {
+      const line = table.get(c), p = state.politics[c]!;
+      const share = line && line.lostMilli > 0 ? (line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth)) : 0;
+      if (share > 0) p.lostShareMilli = share;
+      else delete p.lostShareMilli;
+    }
     settleBorderWars(state, land, rules, table);
     for (const c of [...table.keys()].sort()) {
       if (mustSurrender(rules, table.get(c)!) && state.wars.some((key) => key.split('|').includes(c))) capitulate(state, land, rules, c);

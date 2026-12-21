@@ -191,7 +191,7 @@ export interface PoliticsRules {
   pactsAimedAt?: Record<string, CountryId[]>;
   mandate: { baseDailyMilli: number; capMilli: number; stabilityPivotMilli: number; lowStabilityLossMilli: number; highStabilityGainMilli: number };
   stability: { atWarMilli: number; defendingMilli: number; subjectDefaultMilli: number };
-  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number; /** Added for both sides of a civil war. */ civilWarMilli?: number };
+  warSupport: { fromAlarmMilli: number; atWarMilli: number; defendingMilli: number; /** Added for a country that started all its wars (usually below zero). */ attackingMilli?: number; /** Added for both sides of a civil war. */ civilWarMilli?: number; /** War weariness: war support lost for each whole share of the country's worth in enemy hands (`PoliticsState.lostShareMilli`). Absent = none. */ lostGroundMilli?: number };
   /** What stability and war support do to the rest of the game. Absent = nothing beyond Mandate, laws and surrender. */
   effects?: { stability?: MoraleScale; warSupport?: MoraleScale };
   lawChangeCostMilli: number;
@@ -261,6 +261,11 @@ export interface PoliticsState {
   populationThousands: number;
   justifying: Justification[];
   warGoals: WarGoal[];
+  /**
+   * Share of its worth held by enemies at the last daily count, thousandths (written by `dailyPeace`
+   * while at war, absent otherwise). War support falls with it (`warSupport.lostGroundMilli`).
+   */
+  lostShareMilli?: number;
 }
 
 export interface Faction {
@@ -608,6 +613,9 @@ export function warSupportOf(state: GameState, rules: PoliticsRules, country: Co
     if (civil && rules.warSupport.civilWarMilli) parts.push({ key: 'civilWar', milli: rules.warSupport.civilWarMilli });
     else if (isDefending(state, country)) parts.push({ key: 'defending', milli: rules.warSupport.defendingMilli });
     else if (rules.warSupport.attackingMilli) parts.push({ key: 'attacking', milli: rules.warSupport.attackingMilli });
+    // War weariness: ground in enemy hands wears the people's will down (civil-war sides keep theirs).
+    const lost = Math.floor(((p.lostShareMilli ?? 0) * (rules.warSupport.lostGroundMilli ?? 0)) / MILLI);
+    if (lost > 0 && !civil) parts.push({ key: 'lostGround', milli: -lost });
   }
   return { totalMilli: clampMilli(parts.reduce((s, x) => s + x.milli, 0)), parts };
 }
