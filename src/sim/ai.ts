@@ -81,6 +81,8 @@ export interface Campaign {
   id: string;
   enemies: CountryId[];
   axes?: string[][];
+  /** The axis of the main thrust (index into `axes`): its army is the spearhead and gets the armour first. */
+  main?: number;
   buildUp?: string;
 }
 
@@ -2312,11 +2314,78 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     free.sort((a, b) => Math.abs(centre(a) - at) - Math.abs(centre(b) - at) || (a.id < b.id ? -1 : 1));
     pick.armies.push(free.shift()!);
   }
+  // Objectives of the campaigns: the armies of a campaign, north to south, share out its axes in
+  // the same order (army group North, Centre, South), and each aims at the first objective of its
+  // axis that an enemy of the campaign still holds and that is not waited on after a failed attack.
+  const objectiveOf = new Map<string, { province: ProvinceId; campaign: string }>();
+  const mainThrust = new Set<string>();
+  campaignList.forEach((c, ci) => {
+    const axes = c.axes ?? [];
+    if (axes.length === 0) return;
+    // Ground of an enemy of the campaign that is at war with us (or whose border it is building up on):
+    // Brussels is no objective while Belgium is neutral.
+    const theirs = new Set(c.enemies.filter((e) => enemySet.has(e) || buildingUp.has(e)));
+    const group = list.filter((t) => rankOf(t) === ci).flatMap((t) => t.armies);
+    if (group.length === 0) return;
+    const latOf = (army: ArmyState) => {
+      let sum = 0;
+      for (const u of army.units) sum += land.stateLat[land.stateIndex[land.state[state.units[u]!.province]!]!] ?? 0;
+      return army.units.length > 0 ? Math.floor(sum / army.units.length) : 0;
+    };
+    group.sort((a, b) => latOf(b) - latOf(a) || (a.id < b.id ? -1 : 1));
+    const resolve = (goal: string) => {
+      const capitalOf = goal === 'capital' ? c.enemies[0]! : goal.startsWith('capital:') ? goal.slice(8) : '';
+      const capital = capitalOf !== '' ? state.countries[capitalOf]?.capital ?? 0 : 0;
+      return { capital, id: capitalOf !== '' ? (capital > 0 ? land.state[capital] ?? '' : '') : goal };
+    };
+    const next = (axis: readonly string[]): ProvinceId => {
+      for (const goal of axis) {
+        const { capital, id } = resolve(goal);
+        if (id === '' || coolingDown(state, country, id)) continue;
+        if (capital > 0 && theirs.has(held[capital]!)) return capital;
+        const p = land.provincesOfState[id]?.find((q) => theirs.has(held[q]!));
+        if (p !== undefined) return p;
+      }
+      return 0;
+    };
+    const goals = axes.map(next);
+    // An army keeps the axis it is already on while that axis has an objective left: a new target
+    // throws away the plan it has built. The others take the axis with fewest armies, the one
+    // nearest their place north to south on ties.
+    const count = axes.map(() => 0);
+    const axisOf = new Map<string, number>();
+    for (const army of group) {
+      const at = army.target > 0 ? land.state[army.target] ?? '' : '';
+      // The axis whose objective today is where it aims, else the first that leads there later
+      // (two axes may end at the same capital).
+      let k = at === '' ? -1 : goals.findIndex((g) => g > 0 && land.state[g] === at);
+      if (k < 0 && at !== '') k = axes.findIndex((axis, j) => goals[j]! > 0 && axis.some((goal) => resolve(goal).id === at));
+      if (k >= 0) { axisOf.set(army.id, k); count[k]!++; }
+    }
+    group.forEach((army, i) => {
+      if (axisOf.has(army.id)) return;
+      const spot = Math.min(axes.length - 1, Math.floor(((2 * i + 1) * axes.length) / (2 * group.length)));
+      let best = -1;
+      for (let j = 0; j < axes.length; j++) {
+        if (goals[j]! === 0) continue;
+        if (best < 0 || count[j]! < count[best]! || (count[j] === count[best] && Math.abs(j - spot) < Math.abs(best - spot))) best = j;
+      }
+      if (best >= 0) { axisOf.set(army.id, best); count[best]!++; }
+    });
+    for (const army of group) {
+      const k = axisOf.get(army.id);
+      if (k !== undefined) objectiveOf.set(army.id, { province: goals[k]!, campaign: c.id });
+      if (k !== undefined && k === c.main) mainThrust.add(army.id);
+    }
+  });
   // Armour gathers in one army of the main effort (the one with most of it already), so that a
   // spearhead has enough fast formations to break through (habit `armourSpearhead`).
   const gather = strategy?.habits?.armourSpearhead === true && main.armies.length > 1;
   const fastIn = (a: ArmyState) => a.units.filter((u) => isFast(state, land, u));
-  const spear = gather ? [...main.armies].sort((a, b) => fastIn(b).length - fastIn(a).length || (a.id < b.id ? -1 : 1))[0] : undefined;
+  // A campaign plan names the axis of its main thrust (`main` in data/ai/campaigns.json): the army
+  // on it is the spearhead, as Army Group A was in 1940, whatever armour it has today.
+  const thrust = gather ? main.armies.find((a) => mainThrust.has(a.id)) : undefined;
+  const spear = thrust ?? (gather ? [...main.armies].sort((a, b) => fastIn(b).length - fastIn(a).length || (a.id < b.id ? -1 : 1))[0] : undefined);
   assignLoose(spear ? [spear, ...main.armies.filter((a) => a !== spear)] : list.length > 1 ? main.armies : []);
   if (spear) {
     let room = size - spear.units.length;
@@ -2372,7 +2441,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
         for (const u of army.units) {
           if (spare <= 0 || wanted <= 0) break;
           if (moved.has(u) || isFast(state, land, u)) continue;
-          const to = main.armies.find((a) => room.get(a.id)! > 0);
+          const to = (spear && room.get(spear.id)! > 0 ? spear : undefined) ?? main.armies.find((a) => room.get(a.id)! > 0);
           if (!to) { wanted = 0; break; }
           room.set(to.id, room.get(to.id)! - 1);
           sent.set(to.id, [...(sent.get(to.id) ?? []), u]);
@@ -2387,65 +2456,6 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       if (give) commands.push({ type: 'army.assign', country, army: a.id, units: give });
     }
   }
-  // Objectives of the campaigns: the armies of a campaign, north to south, share out its axes in
-  // the same order (army group North, Centre, South), and each aims at the first objective of its
-  // axis that an enemy of the campaign still holds and that is not waited on after a failed attack.
-  const objectiveOf = new Map<string, { province: ProvinceId; campaign: string }>();
-  campaignList.forEach((c, ci) => {
-    const axes = c.axes ?? [];
-    if (axes.length === 0) return;
-    // Ground of an enemy of the campaign that is at war with us (or whose border it is building up on):
-    // Brussels is no objective while Belgium is neutral.
-    const theirs = new Set(c.enemies.filter((e) => enemySet.has(e) || buildingUp.has(e)));
-    const group = list.filter((t) => rankOf(t) === ci).flatMap((t) => t.armies);
-    if (group.length === 0) return;
-    const latOf = (army: ArmyState) => {
-      let sum = 0;
-      for (const u of army.units) sum += land.stateLat[land.stateIndex[land.state[state.units[u]!.province]!]!] ?? 0;
-      return army.units.length > 0 ? Math.floor(sum / army.units.length) : 0;
-    };
-    group.sort((a, b) => latOf(b) - latOf(a) || (a.id < b.id ? -1 : 1));
-    const resolve = (goal: string) => {
-      const capitalOf = goal === 'capital' ? c.enemies[0]! : goal.startsWith('capital:') ? goal.slice(8) : '';
-      const capital = capitalOf !== '' ? state.countries[capitalOf]?.capital ?? 0 : 0;
-      return { capital, id: capitalOf !== '' ? (capital > 0 ? land.state[capital] ?? '' : '') : goal };
-    };
-    const next = (axis: readonly string[]): ProvinceId => {
-      for (const goal of axis) {
-        const { capital, id } = resolve(goal);
-        if (id === '' || coolingDown(state, country, id)) continue;
-        if (capital > 0 && theirs.has(held[capital]!)) return capital;
-        const p = land.provincesOfState[id]?.find((q) => theirs.has(held[q]!));
-        if (p !== undefined) return p;
-      }
-      return 0;
-    };
-    const goals = axes.map(next);
-    // An army keeps the axis it is already on while that axis has an objective left: a new target
-    // throws away the plan it has built. The others take the axis with fewest armies, the one
-    // nearest their place north to south on ties.
-    const count = axes.map(() => 0);
-    const axisOf = new Map<string, number>();
-    for (const army of group) {
-      const at = army.target > 0 ? land.state[army.target] ?? '' : '';
-      const k = at === '' ? -1 : axes.findIndex((axis, j) => goals[j]! > 0 && axis.some((goal) => resolve(goal).id === at));
-      if (k >= 0) { axisOf.set(army.id, k); count[k]!++; }
-    }
-    group.forEach((army, i) => {
-      if (axisOf.has(army.id)) return;
-      const spot = Math.min(axes.length - 1, Math.floor(((2 * i + 1) * axes.length) / (2 * group.length)));
-      let best = -1;
-      for (let j = 0; j < axes.length; j++) {
-        if (goals[j]! === 0) continue;
-        if (best < 0 || count[j]! < count[best]! || (count[j] === count[best] && Math.abs(j - spot) < Math.abs(best - spot))) best = j;
-      }
-      if (best >= 0) { axisOf.set(army.id, best); count[best]!++; }
-    });
-    for (const army of group) {
-      const k = axisOf.get(army.id);
-      if (k !== undefined) objectiveOf.set(army.id, { province: goals[k]!, campaign: c.id });
-    }
-  });
   for (const t of list) {
     const mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
     if (mine.length === 0) continue;

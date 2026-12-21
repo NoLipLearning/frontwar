@@ -9,7 +9,7 @@ describe('campaign plans', () => {
   it('names known states and dates', () => {
     for (const [owner, list] of Object.entries(campaigns.countries)) {
       const ids = new Set<string>();
-      for (const c of list as { id: string; enemies: string[]; axes?: string[][]; buildUp?: string }[]) {
+      for (const c of list as { id: string; enemies: string[]; axes?: string[][]; buildUp?: string; main?: number }[]) {
         expect(ids.has(c.id), `${owner} ${c.id} twice`).toBe(false);
         ids.add(c.id);
         expect(c.enemies.length).toBeGreaterThan(0);
@@ -18,6 +18,7 @@ describe('campaign plans', () => {
           if (goal.startsWith('capital:')) { expect(countries.has(goal.slice(8)), `${owner} ${c.id} ${goal}`).toBe(true); continue; }
           expect(states.has(goal), `${owner} ${c.id} ${goal}`).toBe(true);
         }
+        if (c.main !== undefined) expect(c.main, `${owner} ${c.id} main`).toBeLessThan((c.axes ?? []).length);
         if (c.buildUp) expect(c.buildUp).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       }
     }
