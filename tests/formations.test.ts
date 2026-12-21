@@ -206,6 +206,19 @@ describe('recruiting', () => {
     expect(calm).toEqual({ rifles: 10, guns: 10 });
   });
 
+  it('a line given extra Arsenals keeps them until its store catches up, so lines do not swing monthly', () => {
+    const needs = { rifles: 100, guns: 10, kits: 10 };
+    // Guns got 4 extra Arsenals last month and their store is still behind: they keep them.
+    const held = { rifles: 10, guns: 5, kits: 5 };
+    leanToScarce(held, { rifles: 1000, guns: 50, kits: 400 }, needs, 20, 0, { rifles: 6, guns: 9, kits: 5 });
+    expect(held.guns).toBe(9);
+    expect(held.rifles + held.guns + held.kits).toBe(20);
+    // Caught up: the plain share comes back.
+    const back = { rifles: 10, guns: 5, kits: 5 };
+    leanToScarce(back, { rifles: 1000, guns: 900, kits: 1000 }, needs, 20, 0, { rifles: 6, guns: 9, kits: 5 });
+    expect(back.guns).toBe(5);
+  });
+
   it('the computer arms at peace once the world is uneasy, within what its industry, men and equipment allow', () => {
     const { state } = setup();
     const ai = land.rules.training.ai!;

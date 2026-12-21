@@ -485,6 +485,15 @@ export class GameSession {
             begin('computer: planCommandOrders');
             for (const command of planCommandOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             end('computer: planCommandOrders');
+            // At war training is looked at weekly, not monthly: a division finished early in the
+            // month went to the front, and its place in the queue stood empty, until the month was out.
+            // (The monthly round already looks on the first day of a month.)
+            if (hour % (HOURS_PER_DAY * 30) !== 0) {
+              const strategy = book ? strategyOf(book, country) : undefined;
+              begin('computer: planTrainingOrders');
+              for (const command of planTrainingOrders(this.state, this.land, country, { habits: strategy?.habits, designs: strategy?.designs })) this.record(command, this.aiSeq++);
+              end('computer: planTrainingOrders');
+            }
           }
           begin('computer: planFleetOrders');
           for (const command of planFleetOrders(this.state, this.land, country, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);

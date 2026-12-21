@@ -620,12 +620,31 @@ function balanceLines(own: GameState['countries'][string], country: CountryId, s
  * A strategy's mix is a share of Arsenals, but divisions are trained from whole sets of equipment.
  * When one kind the standard division needs runs far behind the others (a small industry gives a
  * small share no Arsenal at all), a tenth of the Arsenals (at least one) moves from the kind with
- * the most divisions' worth in store to the scarce one, until the store catches up.
+ * the most divisions' worth in store to the scarce one, until the store catches up. With
+ * `current` (the Arsenals on each kind now), Arsenals already moved stay until the store has caught up.
  */
-export function leanToScarce(targets: Record<string, number>, stockpile: Record<string, number>, needs: Record<string, number>, total: number, glutMilli = 0): void {
+export function leanToScarce(targets: Record<string, number>, stockpile: Record<string, number>, needs: Record<string, number>, total: number, glutMilli = 0, current?: Record<string, number>): void {
   const kinds = Object.keys(needs).filter((k) => needs[k]! > 0).sort();
   if (kinds.length < 2) return;
   const worth = (kind: string) => Math.floor(((stockpile[kind] ?? 0) * MILLI) / needs[kind]!);
+  // A line given extra Arsenals keeps them until its store has caught up with the others' (worth
+  // at least their mean): worked out afresh from the plain share each month, the lines swung back
+  // and forth (Japan's artillery and support lines), losing their efficiency at every swing.
+  if (current) {
+    for (const kind of kinds) {
+      const extra = (current[kind] ?? 0) - (targets[kind] ?? 0);
+      if (extra <= 0) continue;
+      const others = kinds.filter((k) => k !== kind);
+      const mean = Math.floor(others.reduce((n, k) => n + worth(k), 0) / others.length);
+      if (worth(kind) >= mean) continue;
+      let rich = '';
+      for (const k of others) if ((targets[k] ?? 0) > 1 && worth(k) > worth(kind) && (rich === '' || worth(k) > worth(rich))) rich = k;
+      if (rich === '') continue;
+      const move = Math.min(extra, targets[rich]! - 1);
+      targets[rich] = targets[rich]! - move;
+      targets[kind] = (targets[kind] ?? 0) + move;
+    }
+  }
   let scarce = kinds[0]!, rich = '';
   for (const kind of kinds) if (worth(kind) < worth(scarce)) scarce = kind;
   for (const kind of kinds) if ((targets[kind] ?? 0) > 1 && kind !== scarce && (rich === '' || worth(kind) > worth(rich))) rich = kind;
@@ -660,7 +679,11 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
     // With a strategy file, the lines follow its share for the posture in force (src/sim/strategy.ts).
     const allowed = (id: string) => canProduce(state, rules, country, id);
     const targets = productionTargets(plan.strategy, plan.posture, total, allowed);
-    if (needs) leanToScarce(targets, own.stockpile, needs, total, plan.strategy.habits?.storeGlutMilli ?? 0);
+    if (needs) {
+      const current: Record<string, number> = {};
+      for (const line of own.production) current[line.equipment] = (current[line.equipment] ?? 0) + line.arsenals;
+      leanToScarce(targets, own.stockpile, needs, total, plan.strategy.habits?.storeGlutMilli ?? 0, current);
+    }
     return mixOrders(state, country, targets, total, rules.maxProductionLines, !!rules.lineSwitch);
   } else if (own.production.length === 0) {
     const artillery = Math.floor((total * 25) / 100), support = Math.floor((total * 10) / 100);
@@ -902,7 +925,7 @@ const FAST_SWAPS_A_DAY = 3;
 const TRAINING_AT_WAR = 2;
 
 /**
- * The computer's recruiting, once a month: at war, it keeps a couple of standard infantry
+ * The computer's recruiting, once a month (weekly at war): at war, it keeps a couple of standard infantry
  * divisions in training at its capital while it has the men. At peace it trains nothing, so
  * a quiet world does not fill up with formations on the way to 2100.
  */
