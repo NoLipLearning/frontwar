@@ -156,6 +156,8 @@ export interface OperationRules {
    * capacity). Absent: an attacking army is never thinned and enemy ground has no limit.
    */
   attackSurgeMilli?: number;
+  /** Massed attacks: an army sends every formation that can reach its best point in together, then looks again (see runOperations). Absent: each formation picks its own target. */
+  massAttacks?: boolean;
   /** For a spearhead: how many front provinces nearest the target attack. */
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
@@ -883,7 +885,54 @@ export function runOperations(state: GameState, land: LandData): void {
       // For the diary: what became of each formation of the army this round.
       const tell = noting();
       let fighting = 0, moving = 0, notReady = 0, behind = 0, crowded = 0, noWay = 0, refused = 0, attacked = 0;
-      for (const u of units) {
+      // Massed attacks (rules.massAttacks): the army looks for the point where all the formations
+      // that can reach it give the best odds, sends them all in together, and looks again with
+      // those left, as an attack was concentrated on a narrow front (Sedan, May 1940). Before, each
+      // formation picked its own target, so the army split into small groups that each fell short
+      // of the odds and waited: Germany against France held back 58% of its formation-rounds and
+      // fought one to three battles at a time along the whole front.
+      if (rules.massAttacks) {
+        const ready: { u: UnitState; foes: ProvinceId[] }[] = [];
+        for (const u of units) {
+          if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
+          if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
+          if (from && !from.has(u.province)) { if (tell) behind++; continue; }
+          const foes: ProvinceId[] = [];
+          for (const c of contactsAt.get(u.province) ?? []) if (far(targetHops, c.foe) <= far(targetHops, u.province) && canEnter(state, land, u.owner, c.foe) && !foes.includes(c.foe)) foes.push(c.foe);
+          if (foes.length === 0) { if (tell) noWay++; continue; }
+          ready.push({ u, foes });
+        }
+        const punch = (u: UnitState) => Math.floor(((formationRule(state, land, u.formation)?.attack ?? 0) * u.strengthMilli) / MILLI);
+        const candidates = [...new Set(ready.flatMap((r) => r.foes))].sort((a, b) => a - b);
+        const taken = new Set<UnitId>();
+        let full = false;
+        for (;;) {
+          let best = 0, bestRatio = -1, bestFar = 0, bestGroup: UnitState[] = [];
+          for (const foe of candidates) {
+            const space = crowdAt(foe) - (committed.get(foe) ?? 0) - (plans.get(foe)?.length ?? 0);
+            const can = ready.filter((r) => !taken.has(r.u.id) && r.foes.includes(foe)).map((r) => r.u);
+            if (can.length === 0) continue;
+            if (space <= 0) { full = true; continue; }
+            const group = can.sort((a, b) => punch(b) - punch(a) || (a.id < b.id ? -1 : 1)).slice(0, space);
+            const defenders = defendersAt(foe);
+            let ratio = Number.MAX_SAFE_INTEGER;
+            if (defenders.length > 0) {
+              const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[m.path.length - 1] === foe && m.path.length === 1);
+              const coming = [...onTheWay, ...group];
+              const attack = estimatePower(state, land, coming, foe, true, armies, new Set(coming.map((m) => m.province)).size);
+              const defence = estimatePower(state, land, defenders, foe, false, armies);
+              ratio = Math.floor((attack * MILLI) / Math.max(1, defence));
+            }
+            const hops = far(targetHops, foe);
+            if (best === 0 || ratio > bestRatio || (ratio === bestRatio && (hops < bestFar || (hops === bestFar && foe < best)))) { best = foe; bestRatio = ratio; bestFar = hops; bestGroup = group; }
+          }
+          if (best === 0 || (army.aggression !== 'bold' && bestRatio < rules.oddsMilli[army.aggression])) break;
+          plans.set(best, bestGroup);
+          for (const u of bestGroup) taken.add(u.id);
+        }
+        if (tell) for (const r of ready) if (!taken.has(r.u.id)) { if (full && plans.size === 0) crowded++; else refused++; }
+      }
+      for (const u of rules.massAttacks ? [] : units) {
         if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
         if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
         if (from && !from.has(u.province)) { if (tell) behind++; continue; }
