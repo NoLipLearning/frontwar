@@ -755,6 +755,8 @@
     },
     "baseOrgLossMilli": 8,
     "maxOrgLossMilli": 120,
+    "lossCurveNote": "root: each side's organisation loss grows with the square root of the other side's power over its own, so the two sides' losses differ by the ratio itself, not its square. Before, the stronger side nearly always won and the loser barely scratched it, so a line held by a full width of defenders could never be worn down: twelve infantry attacking six in waves for 30 days took the province 0 times in 8; with root, 8 in 8 (npm run sense, battle.waves-break-a-line). Battle fortune came down from 40% to 25% with it, since the cliff it was there to soften is gone.",
+    "lossCurve": "root",
     "strengthLossShareMilli": 100,
     "orgRecoveryDailyMilli": 240,
     "minModifierMilli": 100,
@@ -765,9 +767,9 @@
     "retreat": { "lossMilli": 50, "caughtLossMilli": 200, "fastKmPerDay": 60, "fastShareMinMilli": 250, "surrenderBelowMilli": 300 },
     "fortune": {
       "hours": 48,
-      "milli": 400
+      "milli": 250
     },
-    "fortuneNote": "The fortunes of battle: when a battle begins and every 48 hours after, each side draws a fortune between -40% and +40% that holds for two days: a side in fortune loses that much less organisation, one out of fortune that much more. The hourly luck averages out within a day or two; this does not, so an even battle can go either way while a lopsided one still goes to the stronger side. The battle panel shows each side's fortune.",
+    "fortuneNote": "The fortunes of battle: when a battle begins and every 48 hours after, each side draws a fortune between -25% and +25% that holds for two days: a side in fortune loses that much less organisation, one out of fortune that much more. The hourly luck averages out within a day or two; this does not, so an even battle can go either way while a lopsided one still goes to the stronger side. The battle panel shows each side's fortune.",
     "advanceInBattleNote": "An attacker ordered into a province where the enemy stands keeps marching in while the battle goes on (advanceInBattleMilli thousandths of an hour of march each hour, stopping one hour short of arrival). When the defenders break, the attackers are in at once and can catch them before they rally. Without it a beaten army always walked away: provinces are about 330 km apart and the march only began after the battle ended (npm run sense, battle.pursuit-destroys: 56% of the beaten force escaped before, none after).",
     "advanceInBattleMilli": 1000,
     "fortDefencePerLevelMilli": 150,

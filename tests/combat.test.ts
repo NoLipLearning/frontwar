@@ -122,8 +122,8 @@ describe('battles', () => {
     const [battle] = currentBattles(state, land);
     expect(battle!.attackers.power).toBe(120);
     expect(battle!.defenders.power).toBe(100);
-    expect(battle!.defenders.orgLossMilli).toBe(9);
-    expect(battle!.attackers.orgLossMilli).toBe(6);
+    expect(battle!.defenders.orgLossMilli).toBe(8);
+    expect(battle!.attackers.orgLossMilli).toBe(7);
     session.advance(24 * 10);
     const defender = units[2]!;
     expect(state.units[defender.id]).toBeDefined();

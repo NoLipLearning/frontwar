@@ -70,6 +70,28 @@ export function pursue(world: World, scenario: LabScenario, days: number, seed: 
   return { left: left / Math.max(1, start), gone: defenders.filter((u) => !state.units[u.id]).length, of: defenders.length };
 }
 
+/**
+ * Waves: attackers that outnumber the defenders go in again whenever they have their organisation
+ * back (60%), for `days`. Returns whether the defenders' province was taken.
+ */
+export function waves(world: World, scenario: LabScenario, days: number, seed: number): boolean {
+  const ground = findGround(world, scenario);
+  const { state, attackers, defenders } = setUpBattle(world, scenario, ground, seed);
+  const land = world.land;
+  const target = defenders[0]!.province;
+  for (let h = 0; h < days * HOURS_PER_DAY; h++) {
+    stepHour(state, [], RULES, land);
+    if (state.units[defenders[0]!.id] === undefined && defenders.every((d) => !state.units[d.id] || state.units[d.id]!.province !== target)) return true;
+    for (const a of attackers) {
+      const me = state.units[a.id];
+      if (!me || me.path.length > 0 || me.organisationMilli < 600) continue;
+      if (me.province === target) return true;
+      if (land.neighbours[me.province]!.includes(target)) applyCommand(state, { type: 'unit.move', country: me.owner, unit: me.id, path: [target] }, RULES, land);
+    }
+  }
+  return attackers.some((a) => state.units[a.id]?.province === target);
+}
+
 const BATTLE_CHECKS: Check[] = [
   {
     id: 'battle.superior-wins',
@@ -127,6 +149,19 @@ const BATTLE_CHECKS: Check[] = [
       for (let i = 0; i < n; i++) { const r = pursue(world, sc, 6, i + 1); left += r.left; gone += r.gone; }
       left /= n;
       return { holds: left < 0.5 || gone >= n, measured: `after 6 days the infantry kept ${pct(left)} of their strength; ${gone} of ${n * 2} formations destroyed across ${n} chases` };
+    },
+  },
+  {
+    id: 'battle.waves-break-a-line',
+    system: 'land battles',
+    claim: 'Twelve infantry that keep attacking six dug-in infantry on open ground in waves take the province within 30 days in at least half the tries: numbers tell over time.',
+    look: 'Loss curve (combat.lossCurve), organisation recovery only after 24 h out of battle (orgRecoveryDailyMilli), combat width (terrain.json), stacking.',
+    run: (world, runs) => {
+      const sc = battle('waves', 'plains', side('DEU', { infantry: 12 }), side('FRA', { infantry: 6 }));
+      const n = Math.max(4, Math.floor(runs / 5));
+      let taken = 0;
+      for (let i = 0; i < n; i++) if (waves(world, sc, 30, i + 1)) taken++;
+      return { holds: taken * 2 >= n, measured: `took the province in ${taken} of ${n} tries` };
     },
   },
   {

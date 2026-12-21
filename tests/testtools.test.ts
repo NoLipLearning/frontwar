@@ -37,7 +37,7 @@ describe('battle lab', () => {
     for (const seed of [1, 2, 3]) {
       const run = fightOnce(world, s, ground, seed);
       expect(run.winner).toBe('attacker');
-      expect(run.defenderLoss).toBeGreaterThan(run.attackerLoss * 3);
+      expect(run.defenderLoss).toBeGreaterThan(run.attackerLoss * 2);
     }
     const { state } = setUpBattle(world, s, ground, 5);
     let seen: [number, number, number] | undefined;

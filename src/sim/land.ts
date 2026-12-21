@@ -117,6 +117,13 @@ export interface CombatRules {
   /** Organisation both sides lose each hour at equal strength, in thousandths. */
   baseOrgLossMilli: number;
   maxOrgLossMilli: number;
+  /**
+   * How a side's loss grows with the other side's power over its own. Absent: in proportion, so
+   * the two sides' losses differ by the square of the ratio and the stronger side nearly always
+   * wins. 'root': with the square root of the ratio, so the losses differ by the ratio itself: a
+   * weaker attacker still wears the defender down, and fresh waves can break a line in time.
+   */
+  lossCurve?: 'root';
   /** Each hour a side's loss in a battle moves by up to this share either way, by the seeded dice. */
   luckMilli?: number;
   /**
@@ -1643,7 +1650,10 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
     const armour = (mine: BattleSide, theirs: BattleSide) => Math.floor((Math.floor((mine.hardnessMilli * Math.max(0, MILLI - theirs.piercingMilli)) / MILLI) * (combat.armourCutMilli ?? 0)) / MILLI);
     attack.armourMilli = armour(attack, defence);
     defence.armourMilli = armour(defence, attack);
-    const loss = (theirs: number, mine: number, cut: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine)) * (MILLI - cut)) / MILLI)));
+    const ratioLoss = (theirs: number, mine: number) => combat.lossCurve === 'root'
+      ? Math.floor((combat.baseOrgLossMilli * isqrt(Math.floor((theirs * MILLI * MILLI) / Math.max(1, mine)))) / MILLI)
+      : Math.floor((combat.baseOrgLossMilli * theirs) / Math.max(1, mine));
+    const loss = (theirs: number, mine: number, cut: number) => Math.min(combat.maxOrgLossMilli, Math.max(1, Math.floor((ratioLoss(theirs, mine) * (MILLI - cut)) / MILLI)));
     if (land.intel && land.intel.codesBrokenCombatMilli > 0) {
       const owners = (side: BattleSide) => [...new Set(side.engaged.map((id) => state.units[id]!.owner))].sort();
       const a = owners(attack), d = owners(defence);
@@ -2199,4 +2209,12 @@ export function unitCount(state: GameState, country: CountryId): number {
   let n = 0;
   for (const id in state.units) if (state.units[id]!.owner === country) n++;
   return n;
+}
+
+/** The whole-number square root (rounded down), for rules that need one without floating point. */
+export function isqrt(n: number): number {
+  if (n <= 0) return 0;
+  let x = Math.floor(n / 2) + 1, y = Math.floor((x + Math.floor(n / x)) / 2);
+  while (y < x) { x = y; y = Math.floor((x + Math.floor(n / x)) / 2); }
+  return x;
 }
