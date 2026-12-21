@@ -900,6 +900,8 @@
       "bold": 0
     },
     "readyOrganisationMilli": 600,
+    "massAttacks": true,
+    "massAttacksNote": "An army sends every formation that can reach its best point in together, then looks again with those left (operations.ts runOperations). Before (2026-12-21) each formation picked its own target, the army split into small groups that fell short of the odds bar, and Germany against France held back 58% of its formation-rounds; with massing France's formations broke 34 times instead of 5 in the same game.",
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
     "spearheadHopFormationsNote": "A spearhead goes in where the enemy is weakest on the way to the target, as a staff picks its main effort: one province nearer the target is worth this many defending formations, each weighed by forts and ground. Without it every German spearhead drove into the Maginot Line (forts 4, 13 formations a province), the shortest way to Paris, and was refused by the odds for months.",
