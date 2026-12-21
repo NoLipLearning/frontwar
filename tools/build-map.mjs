@@ -18,6 +18,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync }
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+import { splitProvinces } from './lib/split-provinces.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, '.cache', 'natural-earth');
@@ -370,6 +371,9 @@ async function main() {
     p.builtUp = urbanCount[i];
     p.terrain = urbanCount[i] >= p.area * 0.3 ? 'urban' : TERRAINS[best];
   });
+  // Provinces whose ground the source data gets wrong for warfare (data/map/terrain-fixes.json).
+  const fixes = JSON.parse(readFileSync(join(ROOT, 'data', 'map', 'terrain-fixes.json'), 'utf8')).fixes;
+  for (const f of fixes) if (provinces[f.province - 1]) provinces[f.province - 1].terrain = f.terrain;
 
   // Built-up land per state, used to spread a country's industry over its states.
   const provinceState = new Map(states.map((s) => [s.id, s]));
@@ -556,6 +560,14 @@ async function main() {
     if (cells > (sea_bestShore.get(land) ?? 0)) { sea_bestShore.set(land, cells); provinces[land - 1].sea = key % 256; }
   }
 
+  // 6g. Provinces cut smaller by hand where the fighting was dense (data/map/province-splits.json).
+  const splitInto = { provinces, states };
+  splitProvinces({
+    W, H, provinceAt, riverAt, seaAt, world: splitInto, kmBetween,
+    splits: JSON.parse(readFileSync(join(ROOT, 'data', 'map', 'province-splits.json'), 'utf8')).splits,
+    terrainFixes: JSON.parse(readFileSync(join(ROOT, 'data', 'map', 'terrain-fixes.json'), 'utf8')).fixes,
+  });
+
   // 7. Write the outputs.
   const countryIds = [...new Set(states.map((s) => s.country))].sort();
   const countries = countryIds.map((id) => ({ id, name: countryNames.get(id) ?? id, colour: colourFor(id) }));
@@ -577,7 +589,7 @@ async function main() {
     borders: '1936 in Europe and the Soviet Union (approximate), modern elsewhere',
     width: W, height: H,
     projection: { type: 'miller', latTop: LAT_TOP },
-    countries, states, provinces, seas,
+    countries, states, provinces, seas, splitDone: splitInto.splitDone,
   };
   writeFileSync(join(OUT, 'world.json'), JSON.stringify(world));
   const europe = provinces.filter((p) => densityFactor(p.x, p.y) === 1).length;
