@@ -739,7 +739,8 @@ export function App() {
   const alerts = started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines) : [];
   // Once a game day: achievements, autosave.
   const today = Math.floor(game.state.hour / 24);
-  const waitingEvents = (game.state.events?.pending ?? []).filter((e) => e.country === player).length;
+  // Calls to arms and faction offers are cards too, and stop the clock the same way.
+  const waitingEvents = (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
   useEffect(() => {
     if (waitingEvents > 0 && settings.get().pauseOnEvent && !online) game.setSpeed(0);
   }, [waitingEvents]);
