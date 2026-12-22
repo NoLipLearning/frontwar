@@ -156,12 +156,20 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
+  /** Goes up when the graphics card gives the picture back after taking it away (sleep, a driver restart): the map is set up again where it was. */
+  const [round, setRound] = useState(0);
+  const kept = useRef<{ data: LoadedWorld; view: MapView } | null>(null);
   const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setHolding(h: Holding): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void; setNames(n: Record<string, string>): void; setLights(v: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let cleanup = () => {};
-    loadWorld()
+    const surface = glCanvas.current!;
+    const onLost = (e: Event) => { e.preventDefault(); setStatus('loading'); };
+    const onRestored = () => setRound((n) => n + 1);
+    surface.addEventListener('webglcontextlost', onLost);
+    surface.addEventListener('webglcontextrestored', onRestored);
+    (kept.current ? Promise.resolve(kept.current.data) : loadWorld())
       .then((data) => {
         if (cancelled) return;
         const canvas = glCanvas.current!;
@@ -169,7 +177,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         const renderer = new MapRenderer(canvas, data);
         const { world, ids, seas } = data;
         const W = world.width, H = world.height;
-        const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
+        const again = kept.current;
+        const view: MapView = again ? again.view : { cx: 0, cy: 0, zoom: START.zoom };
+        kept.current = { data, view };
         // Two kinds of redraw. `dirty`: the ground itself (moved, zoomed, recoloured, hovered), which runs the
         // whole map shader on the graphics card. `counters`: only the layer drawn over it (formations, fleets,
         // arrows, the selection box), which is far cheaper. Most changes while the clock runs are counters only.
@@ -183,8 +193,10 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         // Miller projection, matching tools/build-map.mjs.
         const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
         const scale = W / (2 * Math.PI);
-        view.cx = ((START.lon + 180) / 360) * W;
-        view.cy = (miller(world.projection.latTop) - miller(START.lat)) * scale;
+        if (!again) {
+          view.cx = ((START.lon + 180) / 360) * W;
+          view.cy = (miller(world.projection.latTop) - miller(START.lat)) * scale;
+        }
 
         const clamp = () => {
           const h = canvas.clientHeight || 1;
@@ -1140,7 +1152,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         frame = requestAnimationFrame(loop);
         setStatus('ready');
         if (zoom) zoom.current = (f) => api.current?.zoomBy(f);
-        onLoaded(data);
+        if (!again) onLoaded(data);
 
         cleanup = () => {
           cancelAnimationFrame(frame);
@@ -1166,11 +1178,13 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
       });
     return () => {
       cancelled = true;
+      surface.removeEventListener('webglcontextlost', onLost);
+      surface.removeEventListener('webglcontextrestored', onRestored);
       cleanup();
     };
-    // The map is set up once; later changes go through the effects below.
+    // The map is set up once (and again only when the graphics card lost it); later changes go through the effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [round]);
 
   useEffect(() => api.current?.setMode(mode), [mode]);
   useEffect(() => api.current?.setSelected(selected), [selected]);

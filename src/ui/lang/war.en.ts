@@ -10,7 +10,7 @@ export const warText: Record<string, string> = {
   'alarmLog.recent': 'Recent changes',
   'alarmLog.recentWhy': 'Days in the last 120 when Alarm moved by half a point or more, newest first, with the world news of that day.',
   'alarmLog.none': 'Alarm has not moved by half a point or more in the last 120 days.',
-  'alarmLog.noNews': 'No news is recorded for this day.',
+  'alarmLog.noNews': 'No single event on this day. Wars under way raise Alarm at the start of each month.',
   'alarmLog.rose': 'Alarm rose {n} {n:point|points} to {to}%',
   'alarmLog.fell': 'Alarm fell {n} {n:point|points} to {to}%',
   'alarmLog.close': 'Close',
