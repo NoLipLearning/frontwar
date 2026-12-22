@@ -145,7 +145,7 @@ export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colour
   const setup: GameSetup = { difficulty, computer, ironman, agendas, play, endYear };
   return (
     <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${brief3Or([year === 1939 ? 'loading-the-1939-start' : `loading-${LOADING[country] ?? ''}-1936`], `${import.meta.env.BASE_URL}art/title/title.webp`)})` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
-      {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
+      {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.webp`} alt="" aria-hidden="true" />}
       <section className="panel start-panel start-wide">
         <h1 className={skinned ? 'sr-only' : undefined}>{t('start.title')}</h1>
         <p className="muted">{t('start.subtitle', { date: wt(year === 1939 ? 'start.1939' : 'start.1936') })}</p>
