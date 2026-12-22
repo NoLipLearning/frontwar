@@ -822,10 +822,10 @@ export function App() {
           </div>
         )}
         utilities={<>
-          <button className={screen === 'ledger' ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => toggleScreen('ledger')}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
-          <button className={screen === 'charts' ? 'active' : ''} title={t('app.chartsHint')} onClick={() => toggleScreen('charts')} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
-          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
-          <button className={screen === 'wiki' ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => { setWikiPage('basics'); toggleScreen('wiki'); }}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
+          <button className={screen === 'ledger' ? 'active' : ''} title={t('ledger.openWhy', { key: keyLabel(settings.get().keys.ledger) })} data-testid="ledger-open" onClick={() => toggleScreen('ledger')}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
+          <button className={screen === 'charts' ? 'active' : ''} title={t('app.chartsHint', { key: keyLabel(settings.get().keys.charts) })} onClick={() => toggleScreen('charts')} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
+          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy', { key: keyLabel(settings.get().keys.outliner) })} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
+          <button className={screen === 'wiki' ? 'active' : ''} title={t('wiki.openWhy', { key: keyLabel(settings.get().keys.wiki) })} data-testid="wiki-open" onClick={() => { setWikiPage('basics'); toggleScreen('wiki'); }}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
           <button className={mpOpen ? 'active' : ''} title={t('app.multiplayer')} onClick={() => setScreen(mpOpen ? '' : 'mp')} data-testid="mp-open">
             <IconLabel icon="multiplayer" keep={game.net?.room ? <span className="skin-count">({game.net.room})</span> : undefined}>{t('app.multiplayer')}</IconLabel>
           </button>
@@ -1239,7 +1239,7 @@ export function App() {
                               : building === 'radar'
                                 ? t('build.radarWhy', { n: (game.land?.air?.combat.radarAttackPerLevelMilli ?? 0) / 10, m: (game.land?.air?.raids?.radarInterceptPerLevelMilli ?? 0) / 10, level: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })
                                 : building === 'refinery'
-                                  ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
+                                  ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, rubber: RULES.buildings.refinery.yieldsYearly?.rubber ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
                                   : '';
                       return (
                         <button

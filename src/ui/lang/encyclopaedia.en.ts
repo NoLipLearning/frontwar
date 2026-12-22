@@ -27,12 +27,12 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   industry: {
     title: 'Workshops, Arsenals and Shipyards',
-    body: 'Workshops are civilian factories: they build everything that is built (new factories, roads, forts) and keep the country running. Arsenals are military factories: they make equipment on production lines. Shipyards build warships and convoys.\n\nEach state has room for a set number of factories. Bombing puts some out of work for a while.',
+    body: 'Workshops are civilian factories: they build everything that is built (new factories, roads, forts) and keep the country running. Arsenals are military factories: they make equipment on production lines. Shipyards build warships and convoys, up to three ships at once.\n\nEach state has room for a set number of factories. Bombing puts some out of work for a while.',
     see: ['construction', 'production', 'resources'],
   },
   construction: {
     title: 'Building',
-    body: 'Pick a state and a building. Workshops are shared out over the queue from the top, at most a few on any one project, so the order of the queue matters. Better roads and rail in a state make building there faster.',
+    body: 'Pick a state and a building. Workshops are shared out over the queue from the top, at most twelve on any one project, so the order of the queue matters. Better roads and rail in a state make building there faster.',
     see: ['industry', 'infrastructure'],
   },
   production: {
@@ -42,7 +42,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   resources: {
     title: 'Raw materials',
-    body: 'Coal, steel and oil come from the states that yield them, as real deposits of 1936. Factories need coal and steel to work at full output; tanks, lorries, aircraft and ships burn oil. A country short of what its industry needs makes less.\n\nWhat you lack you can buy from other countries for Workshops, or take.',
+    body: 'Coal, steel, oil, aluminium, chromium, rubber and tungsten come from the states that yield them, from the real figures of 1936. Every factory needs coal and steel; tanks, lorries, aircraft and ships burn oil. The rest go into certain equipment only: aircraft need aluminium and rubber, lorries rubber, tanks chromium, rubber and tungsten, guns tungsten, and warships chromium. A country short of what its industry needs makes less. Refineries make synthetic oil and a little rubber.\n\nWhat you lack you can buy from other countries for Workshops, or take.',
     see: ['trade', 'industry'],
   },
   trade: {
@@ -57,7 +57,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   manpower: {
     title: 'People and manpower',
-    body: 'Every state has its real 1936 population, which grows or shrinks each year by its own birth and death rates. Manpower is the share of your people you can call up, set by your conscription law. People in land you have conquered serve at a tenth of the rate.',
+    body: 'Every state has its real 1936 population, which grows or shrinks each year by its own birth and death rates. Manpower is the share of your people you can call up, set by your conscription law. People in land you have annexed serve at a tenth of the rate.',
     see: ['formations', 'politics'],
   },
   formations: {
@@ -72,7 +72,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   generals: {
     title: 'Generals and the high command',
-    body: 'Generals gain skill from hours of battle. Skill adds to planning and to attack and defence. Field marshals lead several armies, and army orders, paid with command power, push an army for a while.',
+    body: 'Generals gain skill from hours of battle. Skill adds to planning and to attack and defence. A field marshal leads an army twice the size, and fights better. Army orders, paid with command power, push an army for a while.',
     see: ['armies'],
   },
   combat: {
@@ -82,12 +82,12 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   armour: {
     title: 'Tanks, soft and hard attack',
-    body: 'Every battalion has a soft attack, its fire against men, and a hard attack, its fire against armour. How armoured a formation is (its hardness) decides which one counts: against infantry soft attack does the work, against tanks only hard attack bites. Infantry with no anti-tank guns fights an armoured division with about a fifth less strength, and armour it cannot pierce also cuts the tanks\' losses.\n\nLight tanks are fast and cheap but have little hard attack. Medium tanks hit men and armour alike. Heavy tanks are slow and costly but the hardest of all. Tank destroyers are all hard attack; self-propelled guns are artillery that keeps up with the tanks. Medium and heavy tanks, tank destroyers and self-propelled guns each need their research first.\n\nA city is hard to take with infantry alone: the streets are narrow and favour the defender. Tanks suffer less there than foot soldiers, so a city falls to a strong attack with armour, best from two sides at once.\n\nSupport companies add more: anti-air guns cut the enemy\'s air support, signals dig in and recover faster, maintenance takes more of a beaten enemy\'s equipment, and a field hospital saves men. Whichever side wins a fight takes a share of the equipment the loser leaves behind.',
+    body: 'Every battalion has a soft attack, its fire against men, and a hard attack, its fire against armour. How armoured a formation is (its hardness) decides which one counts: against infantry soft attack does the work, against tanks only hard attack bites. Infantry with no anti-tank guns fights an armoured division with about a fifth less strength, and armour it cannot pierce also cuts the tanks\' losses.\n\nLight tanks are fast and cheap but have little hard attack. Medium tanks hit men and armour alike. Heavy tanks are slow and costly but the hardest of all. Tank destroyers are all hard attack; self-propelled guns are artillery that keeps up with the tanks. Medium and heavy tanks, tank destroyers and self-propelled guns each need their research first.\n\nA city is hard to take: the streets are narrow and favour the defender. Tanks lose even more of their attack there than foot soldiers do, and engineers fight better. Bring engineers and guns, and attack from two sides at once.\n\nSupport companies add more: anti-aircraft guns cut the enemy\'s air support, signals dig in and recover faster, maintenance takes more of a beaten enemy\'s equipment, and a field hospital saves men. Whichever side wins a fight takes a share of the equipment the loser leaves behind.',
     see: ['formations', 'combat', 'research'],
   },
   terrain: {
     title: 'Terrain and rivers',
-    body: 'Hills, mountains, forests, marshes and cities favour the defender and narrow the front. Attacking across a river costs the attacker, a great river most of all. Every unit type has its own good and bad ground.',
+    body: 'Hills, mountains, forests, marshes and cities favour the defender and narrow the front. Attacking across a river costs the attacker, a great river most of all. Every kind of formation has its own good and bad ground.',
     see: ['combat', 'weather'],
   },
   weather: {
@@ -97,7 +97,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   supply: {
     title: 'Supply',
-    body: 'Formations need supply. Each state can feed so many, set by its roads and rail, and less on foreign ground. The state must be joined to your capital overland, or by sea between ports with convoys. Formations cut off from the capital are in a pocket and get only a little.\n\nThe Supply map shows it.',
+    body: 'Formations need supply. Each state can feed so many, set by its roads and rail, and less on foreign ground. The state must be joined to your capital overland, or by sea between ports with convoys. Formations cut off from the capital are in a pocket and get nothing, unless transport aircraft fly supplies in. A foothold on a coast is fed over the beach.\n\nThe Supply map shows it, and the Supply tab of High command lists it state by state.',
     see: ['infrastructure', 'convoys', 'combat'],
   },
   navy: {
@@ -107,7 +107,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   'naval-missions': {
     title: 'Naval missions',
-    body: 'Give a fleet a mission over up to six sea zones and it carries it out by itself each day. A patrol sails through its area and spots enemy fleets. A strike force waits in port and sails out at enemies spotted in its area that it can beat. Raiders go where enemy convoys pass and sink more of them; escorts go where yours pass and fend off more raiders. Mine-layers sow mines and sweepers clear them. A fleet on a mission that meets an enemy twice its strength runs for port and rests ten days.\n\nSubmarines alone are hard to find in battle; sonar, radar, escorts and patrols find them.',
+    body: 'Give a fleet a mission over up to six sea zones and it carries it out by itself each day. A patrol sails through its area and spots enemy fleets. A strike force waits in port and sails out at enemies spotted in its area that it can beat. Raiders go where enemy convoys pass and sink more of them; escorts go where yours pass and fend off more raiders. Mine-layers sow mines and sweepers clear them. Invasion support waits in port and guards the beach when your troops land by sea. A fleet on a mission that meets an enemy twice its strength runs for port and rests ten days.\n\nSubmarines alone are hard to find in battle; sonar, radar, escorts and patrols find them.',
     see: ['navy', 'admirals', 'mines', 'convoys'],
   },
   admirals: {
@@ -117,7 +117,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   mines: {
     title: 'Mines',
-    body: 'Destroyers, light cruisers and submarines on a mine-laying mission sow mines in a sea zone, up to a thousand per country. Enemy ships at sea there are damaged every day and enemy convoys on routes through it are sunk. Destroyers and light cruisers sweep them. Mines slowly drift away.',
+    body: 'Destroyers, light cruisers and submarines on a mine-laying mission sow mines in a sea zone, up to a thousand of each country\'s in any one zone. Enemy ships at sea there are damaged every day and enemy convoys on routes through it are sunk. Destroyers and light cruisers sweep them. Mines slowly drift away.',
     see: ['naval-missions', 'convoys'],
   },
   convoys: {
@@ -137,12 +137,12 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   intelligence: {
     title: 'Intelligence',
-    body: 'What you see of foreign forces depends on your intelligence: your bureau, counter-intelligence on their side, shared borders and broken codes. With little known, figures show as ranges or question marks. The game itself always knows; only your view is blurred.',
+    body: 'What you see of foreign forces depends on your intelligence: your bureau, counter-intelligence on their side, shared borders and broken codes. With little known, figures show as ranges or question marks.',
     see: ['ledger'],
   },
   ledger: {
     title: 'The ledger',
-    body: 'The ledger (key L) puts every country side by side in one table you can sort. Foreign figures pass through your intelligence.',
+    body: 'The ledger puts every country side by side in one table you can sort. Foreign figures pass through your intelligence.',
     see: ['intelligence'],
   },
   research: {
@@ -162,12 +162,12 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   wargoals: {
     title: 'War goals and declaring war',
-    body: 'To declare war you first justify a war goal against a country, which takes time and Mandate and raises Alarm. Declaring war calls in your allies and theirs.',
+    body: 'To declare war you first justify a war goal against a country, which takes time and Mandate and raises Alarm. Declaring war brings in those bound to either side, and calls the others to arms; they may refuse.',
     see: ['factions', 'peace'],
   },
   factions: {
     title: 'Factions and guarantees',
-    body: 'A faction is an alliance under a leader: its members fight together. A guarantee promises to defend a country if it is attacked.',
+    body: 'A faction is an alliance under a leader: its members are called to each other\'s wars, and refusing costs them Mandate. A guarantee promises to defend a country if it is attacked.',
     see: ['wargoals'],
   },
   agendas: {
@@ -177,7 +177,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   conditions: {
     title: 'Conditions',
-    body: 'Conditions are lasting traits of a country, good or bad, from Agendas, events and laws: more factory output, less stability, a stronger defence. Hover them to see what each does.',
+    body: 'Conditions are traits of a country, good or bad, from Agendas, events and decisions, some lasting and some for a time: more factory output, less stability, a stronger defence. Hover them to see what each does.',
     see: ['agendas'],
   },
   events: {
@@ -192,7 +192,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   occupation: {
     title: 'Occupation and resistance',
-    body: 'Land you hold but do not own works for you as compliance grows; resistance works against you and needs garrisons. Your occupation law sets how hard you rule: harsher laws take more and stir more resistance. Resistance heads for a level set by its causes, which the Peace tab lists state by state: the law, a garrison short of men, your formations standing there, and whether their own country still fights. Above a third it turns to sabotage, which stops factories and kills garrison men; near the top the people rise and free a province. Land you take at a peace stays unsettled, and yields little, until its people fully comply. With enough compliance in a country you are still fighting you can set up a collaboration government there in the War room: less resistance, a smaller garrison, and a cheap puppet at the peace.',
+    body: 'Land you hold but do not own works for you as compliance grows; resistance works against you and needs garrisons. Your occupation law sets how hard you rule: harsher laws take more and stir more resistance. Resistance heads for a level set by its causes, which the War & peace tab lists state by state: the law, a garrison short of men, your formations standing there, and whether their own country still fights. Above a third it turns to sabotage, which stops factories and kills garrison men; near the top the people rise and free a province. Land you take at a peace stays unsettled, and yields little, until its people fully comply. With enough compliance in a country you are still fighting you can set up a collaboration government there in the War room (High command): less resistance, a smaller garrison, and a cheap puppet at the peace.',
     see: ['peace'],
   },
   civilwar: {
@@ -202,24 +202,24 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   saves: {
     title: 'Saving',
-    body: 'Save (or F5) keeps the game in this browser; Load lists every save. Autosaves roll over, the newest three kept. Save to file keeps a game outside the browser or sends it to a friend. A save made by another version or under other rules still loads, and the game says so.',
+    body: 'Menu, Quick save (F5 or Ctrl+S) keeps the game in this browser; Menu, Saved games lists every save. Autosaves roll over, the newest three kept. Save to file keeps a game outside the browser or sends it to a friend. A save made by another version or under other rules still loads, and the game says so.',
     see: ['basics'],
   },
   multiplayer: {
     title: 'Playing with friends',
-    body: 'One player hosts and the others join with a room code. Every machine runs the same game and only orders travel, so the game is identical for everyone. The game runs at the speed the host sets.',
+    body: 'One player hosts and the others join with a room code. The game runs at the speed the host sets. Anyone may pause; whoever paused can play on, or more than half of the players can vote to.',
     see: ['saves'],
   },
   mapmodes: {
     title: 'Map modes',
-    body: 'The buttons along the top, and More maps, colour the map by what you need: countries, diplomacy, factions, ideology, terrain, supply, roads, raw materials, industry, people, airfields, naval bases, occupation and your intelligence. Press M for the next map. Every map has a legend that names its colours in words.',
+    body: 'The map tools in the bottom right corner colour the map by what you need: countries, diplomacy, factions, ideology, terrain, weather, supply, roads, raw materials, industry, people, airfields, naval bases, occupation, your intelligence, states and provinces. Press M for the next map. Every map has a legend that names its colours in words.',
     see: ['supply', 'intelligence'],
   },
 };
 
 export const BRIEFINGS: Record<string, { situation: string; moves: [string, string, string] }> = {
   DEU: {
-    situation: 'Germany leaves the 1920s with a large industry short of oil and rubber, an army still growing, and neighbours watching. Every move east or west raises Alarm.',
+    situation: 'Germany has a large industry short of oil and rubber, an army still growing and neighbours watching. Every move east or west raises Alarm.',
     moves: ['Put Workshops on more Arsenals and synthetic fuel early; the war will be decided by output.', 'Justify war goals one at a time so Alarm rises slowly.', 'Draw fronts before war comes, so planning is full on the first day.'],
   },
   FRA: {
@@ -240,14 +240,14 @@ export const BRIEFINGS: Record<string, { situation: string; moves: [string, stri
   },
   USA: {
     situation: 'The United States has the world\'s biggest industry and almost no army, behind two oceans.',
-    moves: ['Turn Workshops to Arsenals only as war support allows; the industry is there.', 'Build a navy and convoys: any war you fight is overseas.', 'Sell and lend to friends long before you fight.'],
+    moves: ['Build Arsenals early: the Workshops to do it are there.', 'Build a navy and convoys: any war you fight is overseas.', 'Sell and lend to friends long before you fight.'],
   },
   JPN: {
-    situation: 'Japan has a strong navy and an army at war in China, but little oil and steel of its own.',
-    moves: ['Secure oil: without it the fleet and the air force stop.', 'Keep the war in China from swallowing the whole army.', 'Guard the convoy routes home; an island fights only as long as ships arrive.'],
+    situation: 'Japan has a strong navy and an army on the mainland facing China, but little oil and steel of its own.',
+    moves: ['Secure oil: without it the fleet and the air force stop.', 'If war with China comes, keep it from swallowing the whole army.', 'Guard the convoy routes home; an island fights only as long as ships arrive.'],
   },
   CHN: {
-    situation: 'China is vast and poor, divided between rival governments and under attack.',
+    situation: 'China is vast and poor, divided between rival governments, with Japan at its northern border.',
     moves: ['Hold the interior with lines on rivers and hills; trade space for time.', 'Build Workshops where the enemy cannot reach.', 'Look for friends abroad who can send arms.'],
   },
   ITA: {

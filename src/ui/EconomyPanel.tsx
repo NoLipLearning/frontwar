@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import type { ReactNode } from 'react';
-import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, shipWorkDaily, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { ArtIcon, EquipmentPicture } from './Art';
@@ -66,6 +66,8 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximu
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
 export function EconomyPanel({ state, player, tab, head, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, diplomacyTarget, armies, selectedProvince, placeName, buildTool, onBuildTool, colourOf }: Props) {
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
+  /** Shipyards that can work on one ship: all of the country's, up to the limit for one hull. */
+  const yards = Math.min(shipyardCount(state, player), RULES.trade?.maxYardsPerShip ?? Infinity);
   return (
     <section className="panel economy" data-testid="economy-panel">
       {head}
@@ -83,7 +85,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
           <h2>{t('ships.title', { n: shipyardCount(state, player) })}</h2>
           <div className="palette">
             {Object.keys(RULES.trade.ships).map((kind) => (
-              <button key={kind} disabled={shipyardCount(state, player) === 0} title={t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
+              <button key={kind} disabled={shipyardCount(state, player) === 0} title={t('ships.costWhy', { days: yards > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / shipWorkDaily(RULES.trade!, yards)) : 0, yards, ships: RULES.trade!.maxParallelShips ?? 1 })}
                 onClick={() => issue({ type: 'shipyard.queue', country: player, kind })}>
                 <EquipmentPicture id={kind} />
                 {`ship.${kind}` in EN_KEYS ? t(`ship.${kind}` as TextKey) : kind}

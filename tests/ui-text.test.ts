@@ -84,6 +84,24 @@ describe('languages', () => {
     }
   });
 
+  it('makes words agree with their number', () => {
+    const text = '{n} {n:formation belongs|formations belong} to no army';
+    expect(fill(text, { n: 1 })).toBe('1 formation belongs to no army');
+    expect(fill(text, { n: 0 })).toBe('0 formations belong to no army');
+    expect(fill(text, { n: '1,000' })).toBe('1,000 formations belong to no army');
+    expect(placeholders(text)).toEqual(['n']);
+  });
+
+  it('gives every number word a number in the same text', () => {
+    const files = readdirSync('src/ui/lang').map((f) => readFileSync(`src/ui/lang/${f}`, 'utf8'));
+    const lone: string[] = [];
+    for (const line of files.join('\n').split('\n')) {
+      if (/^\s*(\/?\*|\/\/)/.test(line)) continue;
+      for (const m of line.matchAll(/\{(\w+):[^{}]*\|[^{}]*\}/g)) if (!line.includes(`{${m[1]}}`)) lone.push(line.trim());
+    }
+    expect(lone).toEqual([]);
+  });
+
   it('stretches test text without breaking placeholders', () => {
     const text = 'Build {n} Arsenals in {state}';
     const out = stretch(text);

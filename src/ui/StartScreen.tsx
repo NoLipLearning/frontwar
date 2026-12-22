@@ -123,7 +123,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
       {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
       <section className="panel start-panel start-wide">
         <h1 className={skinned ? 'sr-only' : undefined}>{t('start.title')}</h1>
-        <p className="muted">{t('start.subtitle')}</p>
+        <p className="muted">{t('start.subtitle', { date: wt(year === 1939 ? 'start.1939' : 'start.1936') })}</p>
         <div className="start-columns">
           <div className="start-column">
             <h2>{t('start.pick')}</h2>

@@ -29,11 +29,11 @@ export type Screen = '' | EconomyTab | 'war' | 'mp' | 'research' | 'agenda' | 's
 /** Screens that need more room than the usual column: the width each takes (the rest of the map stays in view). */
 export const WIDE_SCREENS: Partial<Record<Screen, string>> = { research: 'min(112rem, calc(100vw - 1rem))', agenda: 'min(100rem, calc(100vw - 1rem))', ledger: 'min(72rem, calc(100vw - 1rem))', charts: 'min(60rem, calc(100vw - 1rem))', wiki: 'min(62rem, calc(100vw - 1rem))' };
 
-/** Screens opened from the utilities on the right of the top bar, with no button in the row: their icon, what they are for and their fixed key. */
-const UTILITY_SCREENS: Partial<Record<Screen, { icon: string; why: TextKey; key: string }>> = {
-  ledger: { icon: 'ledger', why: 'ledger.openWhy', key: 'L' },
-  charts: { icon: 'charts', why: 'app.chartsHint', key: '' },
-  wiki: { icon: 'help', why: 'wiki.openWhy', key: 'H' },
+/** Screens opened from the utilities on the right of the top bar, with no button in the row: their icon, what they are for and the action whose key opens them. */
+const UTILITY_SCREENS: Partial<Record<Screen, { icon: string; why: TextKey; key: KeyAction }>> = {
+  ledger: { icon: 'ledger', why: 'ledger.openWhy', key: 'ledger' },
+  charts: { icon: 'charts', why: 'app.chartsHint', key: 'charts' },
+  wiki: { icon: 'help', why: 'wiki.openWhy', key: 'wiki' },
 };
 
 /** A button in the row of screens. `screens` are the tabs it holds (the first opens); none means the app handles it (a full-screen view). */
@@ -97,11 +97,11 @@ export function ScreenHead({ screen, onScreen, extra }: { screen: Screen; onScre
         {(button || utility) && <span className="screen-head-icon" aria-hidden="true"><SkinIcon name={button?.icon ?? utility!.icon} /></span>}
         <div className="screen-head-title">
           <h1>{button ? wt(`hud.screen.${button.id}`) : tabName(screen)}</h1>
-          {button ? <small>{wt(`hud.screen.${button.id}.why`)}</small> : utility && <small>{t(utility.why)}</small>}
+          {button ? <small>{wt(`hud.screen.${button.id}.why`)}</small> : utility && <small>{t(utility.why, { key: keyLabel(keys[utility.key]) })}</small>}
         </div>
         {extra}
         {button && <kbd className="hud-key" aria-hidden="true">{keyLabel(keys[button.key])}</kbd>}
-        {utility && (utility.key || screen === 'charts') && <kbd className="hud-key" aria-hidden="true">{utility.key || keyLabel(keys.charts)}</kbd>}
+        {utility && <kbd className="hud-key" aria-hidden="true">{keyLabel(keys[utility.key])}</kbd>}
         <CloseButton onClose={() => onScreen('')} testid="screen-close" />
       </div>
       {tabs.length > 0 && (
@@ -218,6 +218,7 @@ export function ArmyBar({ state, player, armyId, picked = 0, onArmy, onNew }: { 
 /** Bottom right corner: find, zoom and the map modes. With a picture skin the modes are a grid of icons; with the plain look, a list. */
 export function MapTools({ modes, mode, onMode, onZoom, search }: { modes: MapMode[]; mode: MapMode; onMode: (mode: MapMode) => void; onZoom: (factor: number) => void; search?: ReactNode }) {
   const skinned = useSkinned();
+  const modeKeys = t('map.modeKeys', { key: keyLabel(useSettings().keys.mapMode) });
   return (
     <div className="map-tools panel" data-testid="map-tools">
       <div className="map-tools-row">
@@ -228,13 +229,13 @@ export function MapTools({ modes, mode, onMode, onZoom, search }: { modes: MapMo
       {skinned ? (
         <div className="modes" role="group" aria-label={t('map.mode')}>
           {modes.map((m) => (
-            <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} title={`${t(`map.mode.${m}`)}\n${t('map.modeKeys')}`} data-testid={`mode-${m}`} onClick={() => { sound.play('click'); onMode(m); }}>
+            <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} title={`${t(`map.mode.${m}`)}\n${modeKeys}`} data-testid={`mode-${m}`} onClick={() => { sound.play('click'); onMode(m); }}>
               <Brief3Icon id={`mapmode-${m}`} /><IconLabel icon={`mode-${m}`}>{t(`map.mode.${m}`)}</IconLabel>
             </button>
           ))}
         </div>
       ) : (
-        <select aria-label={t('map.mode')} title={t('map.modeKeys')} value={mode} onChange={(e) => { sound.play('click'); onMode(e.target.value as MapMode); }} data-testid="more-modes">
+        <select aria-label={t('map.mode')} title={modeKeys} value={mode} onChange={(e) => { sound.play('click'); onMode(e.target.value as MapMode); }} data-testid="more-modes">
           {modes.map((m) => <option key={m} value={m}>{t(`map.mode.${m}`)}</option>)}
         </select>
       )}

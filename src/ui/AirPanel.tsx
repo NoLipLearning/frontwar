@@ -101,7 +101,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
         </>
       )}
       {battles.map((b) => (
-        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack, men: AIR_RULES.combat.manpowerPerPlaneLost ?? 0, guns: AIR_RULES.combat.antiAirPlanesPerLevel ?? 0 })}>
+        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack, men: AIR_RULES.combat.manpowerPerPlaneLost ?? 0, guns: (AIR_RULES.combat.antiAirLossPer10000 ?? 0) / 100, cap: (AIR_RULES.combat.maxDailyLossMilli ?? 1000) / 10 })}>
           {t('air.battle', { place: stateName(b.state), lost: b.sides.find((s) => s.country === player)?.losses ?? 0, downed: b.sides.filter((s) => s.country !== player).reduce((n, s) => n + s.losses, 0) })}
         </p>
       ))}

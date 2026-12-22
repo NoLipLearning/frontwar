@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
+import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, recruitableMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
 import { ArtIcon, CompanyIcon, designPicture, UnitPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { rt } from './lang/research.en';
@@ -109,7 +109,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
   return (
     <div data-testid="formations">
       <div className="figures">
-        <div className="figure" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: rules.manpower.recruitableShareMilli / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
+        <div className="figure" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: ((RULES.politics && recruitableMilli(state, RULES.politics, player)) || (RULES.population?.recruitableMilli ?? 0)) / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
           <ArtIcon id="manpower" big />
           <strong data-testid="manpower">{country.manpower.toLocaleString(locale())}</strong>
           <small>{t('recruit.manpower')}</small>
