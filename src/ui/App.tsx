@@ -2,7 +2,7 @@ import { brief3Url } from './brief3';
 import type { MusicMood } from './audio/playlist';
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
-import { atWarAtAll, optionsOf } from '../sim';
+import { replayAt, atWarAtAll, optionsOf } from '../sim';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { note } from './perf';
 import { ArtIcon } from './Art';
@@ -14,7 +14,7 @@ import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel, type EconomyTab } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
 import { GameRulesPanel } from './GameRules';
-import { ReplayBar, replayControl } from './Replay';
+import { ReplayBar } from './Replay';
 import { st } from './lang/setup.en';
 import { replayLength } from '../sim';
 import { AgendaPanel } from './AgendaPanel';
@@ -35,6 +35,7 @@ import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapHover, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
+import { PATCHES, controlKey, countryColour, holdingOf, ownersKey, type Holding } from './map/holding';
 import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
@@ -329,8 +330,8 @@ export function App() {
     else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
-  /** A country's map colour (a rebel side shares its country's). */
-  const colourOf = (id: string) => loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour;
+  /** A country's map colour. */
+  const colourOf = (id: string) => (loaded && id ? countryColour(loaded.world, id) : undefined);
   /** Plays the game back on the map from its first day. The game itself stands still meanwhile. */
   const openReplay = () => {
     if (!online) game.setSpeed(0);
@@ -339,10 +340,24 @@ export function App() {
     setReplayAtStep(0);
   };
   const replaying = replayAtStep >= 0;
-  const replayMap = useMemo(
-    () => (replaying && loaded ? replayControl(game.replay, replayAtStep, (p) => loaded.world.countries[loaded.countryIndexOf[p]!]?.id ?? '') : null),
-    [replaying, replayAtStep, loaded, game.replay],
-  );
+  // A replay knows who held each province, not who owned it: the map is painted by holder alone.
+  const replayMap = useMemo((): Holding | null => {
+    if (!replaying) return null;
+    const holders = replayAt(game.replay, replayAtStep);
+    return { holders, owners: holders };
+  }, [replaying, replayAtStep, game.replay]);
+  // Who holds and who owns every province, worked out again only when ground changes hands. The owners' list stays
+  // the same object while no state changes owner, so the map keeps its country names through a moving front.
+  const owned = game.land ? ownersKey(game.state) : '', occupied = game.land ? controlKey(game.state) : '';
+  const lastHolding = useRef<{ owned: string; holding: Holding } | null>(null);
+  const holding = useMemo(() => {
+    if (!game.land || !owned) return undefined;
+    const now = holdingOf(game.state, game.land);
+    const last = lastHolding.current;
+    const kept = last?.owned === owned ? { ...now, owners: last.holding.owners } : now;
+    lastHolding.current = { owned, holding: kept };
+    return kept;
+  }, [owned, occupied, game.land]);
   const noticeTimer = useRef(0);
   /** The refusal just shown: a screen that repeats it in its own sentence keeps the look of a refusal. */
   const lastRefusal = useRef('');
@@ -362,9 +377,10 @@ export function App() {
 
   const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
   const state = province && loaded ? loaded.world.states[loaded.stateIndexOf[province.id]!] : undefined;
-  const country = province && loaded ? loaded.world.countries[loaded.countryIndexOf[province.id]!] : undefined;
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
+  /** Who owns the selected state today. */
+  const ownerId = region?.owner ?? state?.country ?? '';
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
   // Town lights on the night map: people per state, refreshed each game month.
   const lightsMonth = Math.floor(game.state.hour / (24 * 30));
@@ -453,7 +469,7 @@ export function App() {
         stack.selected ||= u.id === unitId || pickedSet.has(u.id);
         stack.marching ||= u.path.length > 0;
       } else {
-        const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
+        const colour = countryColour(loaded.world, u.owner);
         // Counters are a shade darker than the country, so they stand out on its own ground.
         stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: (game.land && formationRule(game.state, game.land, u.formation)?.unitType) || 'infantry', selected: u.id === unitId || pickedSet.has(u.id), marching: u.path.length > 0, hidden: unseen, organisation: u.organisationMilli / MILLI, strength: u.strengthMilli / MILLI });
       }
@@ -478,7 +494,7 @@ export function App() {
         entry.selected ||= f.id === fleetId;
         entry.sailing ||= f.path.length > 0;
       } else {
-        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: loaded.world.countries.find((c) => c.id === f.owner)?.colour ?? [128, 128, 128], selected: f.id === fleetId, sailing: f.path.length > 0, hidden: f.owner !== player && !ownSeas.has(f.sea) && blurred(f.owner, 'navy') });
+        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: countryColour(loaded.world, f.owner), selected: f.id === fleetId, sailing: f.path.length > 0, hidden: f.owner !== player && !ownSeas.has(f.sea) && blurred(f.owner, 'navy') });
       }
     }
   }
@@ -560,7 +576,7 @@ export function App() {
     for (const key of Object.keys(game.state.navalBases)) {
       const p = Number(key);
       const holder = baseHolder(game.state, game.land.state, p);
-      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130], hidden: !!holder && holder !== player && blurred(holder, 'navy') });
+      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: holder ? countryColour(loaded.world, holder) : [90, 110, 130], hidden: !!holder && holder !== player && blurred(holder, 'navy') });
     }
     // Airfields, each on the largest province of its state, with the aircraft based there.
     const planesAt = new Map<string, number>();
@@ -573,7 +589,7 @@ export function App() {
       if (provinces.length === 0) continue;
       const heart = provinces.reduce((best, p) => (loaded.world.provinces[p - 1]!.area > loaded.world.provinces[best - 1]!.area ? p : best));
       const owner = game.state.states[id]?.owner;
-      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: loaded.world.countries.find((c) => c.id === owner)?.colour ?? [90, 110, 130], hidden: !!owner && owner !== player && blurred(owner, 'air') });
+      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: owner ? countryColour(loaded.world, owner) : [90, 110, 130], hidden: !!owner && owner !== player && blurred(owner, 'air') });
     }
   }
   const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
@@ -826,7 +842,7 @@ export function App() {
         onSpeed={game.setSpeed}
         playerName={game.state.countries[player] ? countryName(game.state, player) : playerCountry?.name ?? player}
         playerId={player}
-        playerColour={playerCountry?.colour}
+        playerColour={colourOf(player)}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
         leader={game.ready && <LeaderChip state={game.state} player={player} onPress={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))} />}
         resources={game.ready && <ResourceStrip state={game.state} player={player} onScreen={setScreen} />}
@@ -1007,7 +1023,7 @@ export function App() {
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas countryNames={mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
@@ -1165,14 +1181,15 @@ export function App() {
               battle={battle}
             />
           )}
-          {province && state && country && !(screen === 'diplomacy' && region && region.owner !== player) && (
+          {province && state && !(screen === 'diplomacy' && region && region.owner !== player) && (
             <section className="panel state-card" data-testid="province-panel">
-                <div className="swatch" style={{ background: `rgb(${country.colour.join(',')})` }} />
+                <div className="swatch" style={{ background: `rgb(${colourOf(ownerId)?.join(',')})` }} />
                 <div className="screen-head">
                   <h1>{state.name}</h1>
                   <CloseButton onClose={() => setSelected(0)} />
                 </div>
-                <p className="sub">{wt('hud.stateSub', { country: countryName(game.state, owner?.id ?? country.id), terrain: t(`terrain.${province.terrain}`) })}</p>
+                <p className="sub">{wt('hud.stateSub', { country: countryName(game.state, ownerId), terrain: t(`terrain.${province.terrain}`) })}</p>
+                {occupier && occupier.id !== ownerId && <p className="sub">{t('province.occupied')}: {countryName(game.state, occupier.id)}</p>}
                 {region && (
                   <div className="chips">
                     {([['workshop', region.workshops, t('state.workshops')], ['arsenal', region.arsenals, t('state.arsenals')], ['shipyard', region.shipyards ?? 0, t('state.shipyards')],
@@ -1186,8 +1203,8 @@ export function App() {
                 <details className="more">
                   <summary>{wt('hud.details')}</summary>
                 <dl>
-                  <dt>{t('province.country')}</dt>
-                  <dd data-testid="province-country">{countryName(game.state, country.id)}</dd>
+                  <dt>{t('state.owner')}</dt>
+                  <dd data-testid="province-country">{countryName(game.state, ownerId)}</dd>
                   <dt>{t('province.state')}</dt>
                   <dd>{state.name} <span className="muted">({state.id})</span></dd>
                   <dt>{t('province.stateSize')}</dt>
@@ -1210,8 +1227,6 @@ export function App() {
                   <dd>{t('province.neighbourCount', { n: province.neighbours.length })}</dd>
                   {region && owner && (
                     <>
-                      <dt>{t('state.owner')}</dt>
-                      <dd>{countryName(game.state, owner.id)}</dd>
                       {occupier && (
                         <>
                           <dt>{t('province.occupied')}</dt>
@@ -1396,6 +1411,16 @@ export function App() {
           <ConfirmHost />
           {helpOpen && <KeyHelp onClose={() => setHelpOpen(false)} />}
           <Messages state={game.state} player={player} ready={game.ready} onGoto={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
+        {(mode === 'states' || mode === 'provinces') && (
+          <div className="legend panel" data-testid="mode-legend">
+            <div className="legend-row">
+              {PATCHES.slice(0, 4).map((c, i) => <span key={i} className="legend-swatch" style={{ background: `rgb(${c.join(',')})` }} />)}
+              {t(`legend.${mode}`)}
+            </div>
+            <div className="legend-row"><span className="legend-swatch" style={{ background: 'rgb(18, 16, 15)' }} />{t('legend.border')}</div>
+          </div>
+        )}
+
         {mode === 'terrain' && (
           <div className="legend panel">
             {TERRAINS.map((terrain) => (
