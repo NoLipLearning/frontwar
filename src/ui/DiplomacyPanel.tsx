@@ -6,7 +6,7 @@ import { Flag } from './Flag';
 import {
   MILLI,
   alliesToCall,
-  dateFromHour,
+  dateFromHour, formatDate,
   factoryTotals,
   isAlive,
   stabilityOf,
@@ -61,10 +61,7 @@ interface Props {
 
 const num = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const pct = (milli: number) => (milli / 10).toLocaleString(locale(), { maximumFractionDigits: 1 });
-const when = (day: number) => {
-  const d = dateFromHour(day * 24);
-  return `${d.day}.${d.month}.${d.year}`;
-};
+const when = (day: number) => formatDate(dateFromHour(day * 24)).replace(/^\d\d:\d\d, /, '');
 
 /** Ties between two countries, from the first's point of view, as language keys. */
 export function relations(state: GameState, me: string, other: string): string[] {

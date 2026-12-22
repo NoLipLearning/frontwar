@@ -444,9 +444,9 @@ html[data-skin] .agenda-card.done, html .agenda-card.done { background: none; }
 .agenda-tree .agenda-card { background: none !important; border: none !important; border-image: none !important; box-shadow: none !important; }
 .agenda-tree .agenda-card .goal-badge { z-index: 1; }
 .agenda-tree .agenda-card .plate { min-height: 2.6rem; justify-content: center; }
-html .agenda-tree .agenda-card .goal-badge { width: 58px; height: 58px; margin-left: -29px; }
+html .agenda-tree .agenda-card .goal-badge { width: 52px; height: 52px; margin-left: -26px; }
 .agenda-tree .agenda-card { justify-content: flex-start; }
-.agenda-tree .agenda-card .plate { margin-top: 50px; min-height: 58px; padding-top: 10px; }
+.agenda-tree .agenda-card .plate { margin-top: 48px; min-height: 60px; padding-top: 6px; }
 
 /* Production: resource strip and two-row line blocks (HoI4-like) */
 .prod-resources { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 4px 6px; background: rgba(0,0,0,.35); border: 1px solid rgba(200,170,110,.35); }
