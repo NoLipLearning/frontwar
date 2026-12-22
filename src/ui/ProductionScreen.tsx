@@ -5,6 +5,7 @@ import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
 import { RULES } from './useGame';
 import { opinionWhy } from './tradeOpinion';
+import { countryName } from './names';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
@@ -133,7 +134,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
           const locked = !canProduce(state, RULES, player, id);
           const licence = licenceFor(state, player, id);
           const e = equipment.get(id);
-          const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: state.countries[licence.from]?.name ?? licence.from, n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
+          const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: countryName(state, licence.from), n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
           return (
             <button key={id} disabled={locked} title={label} data-testid={`add-line-${id}`} className={e && e.shortfall > 0 ? 'short' : ''}
               onClick={() => issue({ type: 'production.addLine', country: player, equipment: id })}>
@@ -155,7 +156,7 @@ function LicenceSection({ state, player, issue, equipmentName, done }: { state: 
   const held = state.countries[player]?.licences ?? [];
   const relations = RULES.trade!.relations!;
   const locked = Object.keys(RULES.equipment).filter((id) => { const needs = RULES.equipment[id]!.requires; return !!needs && !done.includes(needs) && !licenceFor(state, player, id); });
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   return (
     <>
       <h2 title={t('licence.why', { n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>

@@ -167,7 +167,7 @@ export const agendaEn: Record<string, string> = {
   'goal.deu_synthetic_fuel': 'Synthetic fuel works',
   'goal.deu_synthetic_fuel.desc': 'Turn coal into petrol at large hydrogenation plants in central Germany, so the army need not rely on oil from abroad.',
   'goal.deu_state_steelworks': 'State steelworks',
-  'goal.deu_state_steelworks.desc': 'Low-grade iron ore in Lower Saxony is worth mining if the state pays. A new state-owned works will smelt it.',
+  'goal.deu_state_steelworks.desc': 'Low-grade iron ore in Hanover is worth mining if the state pays. A new state-owned works will smelt it.',
   'goal.deu_motorways': 'Motorway network',
   'goal.deu_motorways.desc': 'Wide new roads between the great cities: work for the unemployed, and routes for trucks and troops.',
   'goal.deu_industrial_buildup': 'Industrial build-up',

@@ -7,6 +7,7 @@ import {
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { INTEL_RULES } from './useGame';
 import { wt } from './lang/war.en';
+import { countryName } from './names';
 
 interface Props {
   state: GameState;
@@ -45,7 +46,7 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
   const rules = INTEL_RULES;
   const context = intelContext(state, land, player);
   const target = picked !== '' && picked !== player ? picked : mapCountry !== player ? mapCountry : '';
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const setBudget = (bureau: number, counter: number) => issue({ type: 'intel.budget', country: player, bureau, counter });
   const watch = new Set<string>([...context.neighbours, ...GREAT_POWERS, ...Object.keys(me.codesBroken)]);
   for (const id of sortedIds(state.countries)) if (atWar(state, player, id)) watch.add(id);

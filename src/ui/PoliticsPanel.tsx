@@ -30,6 +30,7 @@ import { ArtIcon } from './Art';
 import { Brief3Icon } from './Brief3Icon';
 import { conditionPictureUrl, goalPictureUrl } from './badges';
 import { at } from './lang/agendas.en';
+import { countryName } from './names';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
 export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
@@ -108,7 +109,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const stability = stabilityOf(state, rules, player);
   const warSupport = warSupportOf(state, rules, player);
   const gain = mandateGainOf(state, rules, player);
-  const overlord = p.overlord ? state.countries[p.overlord]?.name ?? p.overlord : '';
+  const overlord = p.overlord ? countryName(state, p.overlord) : '';
   const election = p.ideology === 'democratic' && p.nextElectionDay >= 0 ? dateFromHour(p.nextElectionDay * 24) : null;
   const check = (command: Command) => validateCommand(state, command, RULES);
   const conditions = agendaOf(state, player).conditions;
@@ -131,7 +132,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const ruler = p.headOfGovernment || p.headOfState;
   return (
     <div data-testid="politics" className="gov">
-      <RenameCountry name={country.name} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
+      <RenameCountry name={countryName(state, player)} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
       <div className="gov-top">
         <div className="gov-leader">
           <Portrait name={ruler} role="politician" />

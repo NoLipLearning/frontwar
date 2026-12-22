@@ -4,6 +4,7 @@ import { t, type TextKey } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
+import { countryName as nameOf } from './names';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
 
@@ -17,7 +18,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
   const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
   if (waiting.length === 0 && offers.length === 0 && !decisionsOpen) return null;
-  const countryName = (id: string) => state.countries[id]?.name ?? id;
+  const countryName = (id: string) => nameOf(state, id);
   const names: Names = { country: countryName, state: stateName ?? ((id) => id) };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
   const open = data.decisions.filter((d) => {
