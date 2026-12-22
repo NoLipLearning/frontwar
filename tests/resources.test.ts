@@ -21,8 +21,9 @@ const row = (state: ReturnType<typeof small>, country: string, resource: string)
 describe('resources', () => {
   it('shows output, use and balance per day', () => {
     const coal = row(small(), 'DEU', 'coal');
-    expect(coal).toMatchObject({ outputDaily: 100000, needDaily: 60000, balanceDaily: 40000, factories: 10 });
-    expect(row(small(), 'DEU', 'steel').balanceDaily).toBe(2739 - 6000);
+    // Only Arsenals (and Shipyards) burn coal and steel: 2 of them at 5,000 and 500 tonnes a day.
+    expect(coal).toMatchObject({ outputDaily: 100000, needDaily: 10000, balanceDaily: 90000, factories: 2 });
+    expect(row(small(), 'DEU', 'steel').balanceDaily).toBe(2739 - 1000);
   });
 
   it('adds up to exactly the yearly figure over 365 days', () => {
@@ -35,9 +36,12 @@ describe('resources', () => {
   });
 
   it('builds a store from a surplus and never goes below zero in a shortfall', () => {
-    const session = new GameSession(small(), rules);
+    const state = small();
+    // Six Arsenals need 3,000 tonnes of steel a day, more than the 2,739 mined.
+    state.states['DEU-001']!.arsenals = 6;
+    const session = new GameSession(state, rules);
     session.advance(10 * 24);
-    expect(session.state.countries.DEU!.resourceStock.coal).toBe(400000);
+    expect(session.state.countries.DEU!.resourceStock.coal).toBe(700000);
     expect(session.state.countries.DEU!.resourceStock.steel ?? 0).toBe(0);
     expect(session.state.countries.ITA!.resourceStock.coal ?? 0).toBe(0);
   });

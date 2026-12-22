@@ -8,6 +8,7 @@ import { opinionWhy } from './tradeOpinion';
 import { RULES } from './useGame';
 import { wt } from './lang/war.en';
 import { plainReason } from './refusals';
+import { countryName } from './names';
 
 /** A raw material's name. */
 const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
@@ -94,7 +95,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                   const days = r.balanceDaily < 0 ? Math.floor(r.stock / -r.balanceDaily) : -1;
                   const why = row === 'used'
                     ? (RULES.resources[r.resource]!.needPerFactoryDailyTonnes > 0
-                      ? t('resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
+                      ? t(RULES.resourceUsers === 'military' ? 'resources.whyMilitary' : 'resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
                       : t('resources.linesOnlyWhy', { need: kt(r.linesDaily) }))
                     : row === 'store' && days >= 0 ? (r.stock === 0 ? t('resources.out') : t('resources.days', { n: days }))
                       : `${resourceName(r.resource)}: ${t(`tradeScreen.${row}Why` as TextKey)}`;
@@ -115,7 +116,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                   return (
                     <td key={r.resource}>
                       <button data-testid={`buy-${r.resource}`} disabled={best.seller === '' || amount <= 0 || buyWhy !== ''}
-                        title={buyWhy !== '' ? buyWhy : best.seller && amount > 0 ? `${t('trade.buyWhy', { seller: state.countries[best.seller]!.name, kt: kt(amount) })}${RULES.trade?.relations ? `\n${opinionWhy(state, best.seller, player)}` : ''}` : t('trade.noSeller')}
+                        title={buyWhy !== '' ? buyWhy : best.seller && amount > 0 ? `${t('trade.buyWhy', { seller: countryName(state, best.seller), kt: kt(amount) })}${RULES.trade?.relations ? `\n${opinionWhy(state, best.seller, player)}` : ''}` : t('trade.noSeller')}
                         onClick={() => issue({ type: 'trade.buy', country: player, resource: r.resource, seller: best.seller, tonnesDaily: amount })}>
                         {t('trade.buyShort')}
                       </button>
@@ -142,7 +143,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
               return (
                 <li key={id} className={refusal ? 'refuses' : ''} data-testid={`seller-${id}`}>
                   <Flag id={id} colour={colourOf(id)} className="country-flag" />
-                  <span className="seller-name">{state.countries[id]!.name}</span>
+                  <span className="seller-name">{countryName(state, id)}</span>
                   <span className="num" title={t('tradeScreen.spareWhy')}>{t('tradeScreen.spare', { kt: kt(spare) })}</span>
                   {opinion !== undefined && (
                     <span className={`num ${opinion < 0 ? 'bad' : 'good'}`} title={opinionWhy(state, id, player)}>
@@ -150,7 +151,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                     </span>
                   )}
                   <button disabled={refusal !== ''}
-                    title={refusal || t('tradeScreen.buyFromWhy', { kt: kt(amount), seller: state.countries[id]!.name, n: dealWorkshops(RULES.trade!, deal) })}
+                    title={refusal || t('tradeScreen.buyFromWhy', { kt: kt(amount), seller: countryName(state, id), n: dealWorkshops(RULES.trade!, deal) })}
                     onClick={() => issue({ type: 'trade.buy', country: player, resource: pick, seller: id, tonnesDaily: amount })}>
                     {t('trade.buyShort')}
                   </button>
@@ -170,7 +171,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                 <div className="queue-head">
                   <Flag id={d.seller} colour={colourOf(d.seller)} className="country-flag" />
                   <ArtIcon id={d.resource} />
-                  <span>{t('trade.deal', { kt: kt(d.tonnesDaily), resource: resourceName(d.resource), seller: state.countries[d.seller]?.name ?? d.seller })}</span>
+                  <span>{t('trade.deal', { kt: kt(d.tonnesDaily), resource: resourceName(d.resource), seller: countryName(state, d.seller) })}</span>
                   <span className="muted">{dealWorkshops(RULES.trade!, d) === 1 ? t('trade.costOne') : t('trade.cost', { n: dealWorkshops(RULES.trade!, d) })}</span>
                   <button aria-label={t('trade.cancel')} title={t('trade.cancel')} onClick={() => issue({ type: 'trade.cancel', country: player, index: i })}>✕</button>
                 </div>

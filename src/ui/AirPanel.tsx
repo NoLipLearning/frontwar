@@ -6,6 +6,7 @@ import { AIR_RULES } from './useGame';
 import { EquipmentPicture } from './Art';
 import { wt } from './lang/war.en';
 import { firstReason, plainReason, tipFor } from './refusals';
+import { countryName as nameOf } from './names';
 
 interface Props {
   state: GameState;
@@ -43,7 +44,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const strikes = (state.atomicStrikes ?? []).filter((s) => s.country === player || s.victim === player).slice(-5).reverse();
   const xp = AIR_RULES.experience;
   const acesText = () => ({ attack: (xp?.aces.attackMilli ?? 0) / 10, perWing: xp?.aces.maxPerWing ?? 0, perCountry: xp?.aces.maxPerCountry ?? 0, below: (xp?.aces.atRiskBelowMilli ?? 0) / 10 });
-  const countryName = (id: string) => state.countries[id]?.name ?? id;
+  const countryName = (id: string) => nameOf(state, id);
   return (
     <div data-testid="air">
       <div className="palette planes">
@@ -103,7 +104,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
         </>
       )}
       {battles.map((b) => (
-        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack, men: AIR_RULES.combat.manpowerPerPlaneLost ?? 0, guns: AIR_RULES.combat.antiAirPlanesPerLevel ?? 0 })}>
+        <p key={b.state} className="bad" data-testid="air-battle" title={t('air.battleWhy', { per: AIR_RULES.combat.planesLostPer1000Attack, men: AIR_RULES.combat.manpowerPerPlaneLost ?? 0, guns: (AIR_RULES.combat.antiAirLossPer10000 ?? 0) / 100, cap: (AIR_RULES.combat.maxDailyLossMilli ?? 1000) / 10 })}>
           {t('air.battle', { place: stateName(b.state), lost: b.sides.find((s) => s.country === player)?.losses ?? 0, downed: b.sides.filter((s) => s.country !== player).reduce((n, s) => n + s.losses, 0) })}
         </p>
       ))}

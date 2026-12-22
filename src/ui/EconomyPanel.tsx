@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import type { ReactNode } from 'react';
-import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, shipWorkDaily, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { AirPanel } from './AirPanel';
 import { ArtIcon, EquipmentPicture } from './Art';
@@ -19,6 +19,7 @@ import { Portrait } from './Portrait';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
 import { wt } from './lang/war.en';
 import { checkOrder } from './refusals';
+import { countryName, byCountryName, livingCountries } from './names';
 
 export type EconomyTab = 'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace';
 
@@ -68,6 +69,8 @@ const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximu
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
 export function EconomyPanel({ state, player, tab, head, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, diplomacyTarget, armies, selectedProvince, placeName, buildTool, onBuildTool, colourOf }: Props) {
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
+  /** Shipyards that can work on one ship: all of the country's, up to the limit for one hull. */
+  const yards = Math.min(shipyardCount(state, player), RULES.trade?.maxYardsPerShip ?? Infinity);
   return (
     <section className="panel economy" data-testid="economy-panel">
       {head}
@@ -85,9 +88,9 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
           <h2>{t('ships.title', { n: shipyardCount(state, player) })}</h2>
           <div className="palette">
             {Object.keys(RULES.trade.ships).map((kind) => {
-              const check = shipyardCount(state, player) === 0 ? { ok: false as const, reason: wt('why.noShipyards') } : checkOrder(state, { type: 'shipyard.queue', country: player, kind }, RULES, land);
+              const check = yards === 0 ? { ok: false as const, reason: wt('why.noShipyards') } : checkOrder(state, { type: 'shipyard.queue', country: player, kind }, RULES, land);
               return (
-              <button key={kind} disabled={!check.ok} title={!check.ok ? check.reason : t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
+              <button key={kind} disabled={!check.ok} title={!check.ok ? check.reason : t('ships.costWhy', { days: yards > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / shipWorkDaily(RULES.trade!, yards)) : 0, yards, ships: RULES.trade!.maxParallelShips ?? 1 })}
                 onClick={() => issue({ type: 'shipyard.queue', country: player, kind })}>
                 <EquipmentPicture id={kind} />
                 {`ship.${kind}` in EN_KEYS ? t(`ship.${kind}` as TextKey) : kind}
@@ -188,7 +191,7 @@ function EmbargoSection({ state, player, issue }: { state: GameState; player: st
   const list = state.diplomacy.embargoes ?? [];
   const mine = list.filter((k) => k.startsWith(`${player}>`)).map((k) => k.slice(player.length + 1));
   const onMe = list.filter((k) => k.endsWith(`>${player}`)).map((k) => k.slice(0, k.length - player.length - 1));
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   return (
     <>
       <h2 title={t('trade.embargoWhy')}>{t('trade.embargoes')}</h2>
@@ -205,7 +208,7 @@ function EmbargoSection({ state, player, issue }: { state: GameState; player: st
       <select value="" aria-label={t('trade.embargoAdd')} title={t('trade.embargoWhy')} data-testid="embargo-add"
         onChange={(ev) => { if (ev.target.value) issue({ type: 'trade.embargo', country: player, target: ev.target.value, on: true }); }}>
         <option value="">{t('trade.embargoAdd')}</option>
-        {sortedIds(state.countries).filter((id) => id !== player && !mine.includes(id)).map((id) => <option key={id} value={id}>{name(id)}</option>)}
+        {byCountryName(state, [...livingCountries(state)].filter((id) => state.countries[id] && id !== player && !mine.includes(id))).map((id) => <option key={id} value={id}>{name(id)}</option>)}
       </select>
     </>
   );

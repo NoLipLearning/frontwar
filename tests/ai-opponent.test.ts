@@ -24,6 +24,8 @@ import {
   runOperations,
   shortOfMen,
   strategyOf,
+  withLeadersHold,
+  heldBack,
   type AirRules,
   type Command,
   type EconomyRules,
@@ -308,6 +310,50 @@ describe('the computer redraws a stale sector', () => {
   });
 });
 
+describe('the computer keeps its fronts steady', () => {
+  it('does not redraw a sector for a border state that a neighbouring army already holds', () => {
+    const { state, session } = offensiveReady();
+    for (let round = 0; round < 2; round++) for (const c of planOperations(state, land, 'DEU', undefined, strategy)) if (c.type === 'army.front') session.issue(c);
+    const [a, b] = Object.values(state.armies).filter((x) => x.owner === 'DEU').sort((x, y) => (x.id < y.id ? -1 : 1));
+    expect([a!.plan, b!.plan, a!.enemy, b!.enemy]).toEqual(['front', 'front', 'POL', 'POL']);
+    // The cut between the two armies has moved by a state, as it does when a province changes hands.
+    // Drawn afresh, the first army would take Silesia's two states; the second holds one of them.
+    a!.sector = ['DEU-010']; b!.sector = ['DEU-009', 'DEU-006', 'DEU-011'];
+    expect(planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front')).toEqual([]);
+    // A state that neither holds is still drawn in.
+    b!.sector = ['DEU-006', 'DEU-011'];
+    expect(planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front').map((c) => c.army)).toEqual([a!.id]);
+  });
+});
+
+describe('the computer\'s main effort', () => {
+  it('gives the sector where the enemy line is thinnest to the army with the armour', () => {
+    const { state } = offensiveReady();
+    const [a, b] = Object.values(state.armies).filter((x) => x.owner === 'DEU').sort((x, y) => (x.id < y.id ? -1 : 1));
+    // The second army has the armour.
+    for (const id of a!.units) if (state.units[id]!.formation === 'armour') state.units[id]!.formation = 'infantry';
+    for (const id of b!.units.slice(0, 4)) state.units[id]!.formation = 'armour';
+    const draw = () => {
+      a!.plan = 'none'; b!.plan = 'none';
+      const fronts = planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front') as { army: string; sector: string[] }[];
+      return { a: fronts.find((c) => c.army === a!.id)?.sector ?? [], b: fronts.find((c) => c.army === b!.id)?.sector ?? [] };
+    };
+    const first = draw();
+    expect(first.a.length * first.b.length).toBeGreaterThan(0);
+    // Poland masses everything opposite the armour army's stretch.
+    const facing = new Set<number>();
+    for (const st of first.b) for (const p of land.provincesOfState[st] ?? []) for (const n of land.neighbours[p]!) if (state.states[land.state[n]!]!.owner === 'POL') facing.add(n);
+    const template = state.units[a!.units[0]!]!;
+    [...facing].sort((x, y) => x - y).forEach((p, i) => {
+      for (let k = 0; k < 6; k++) state.units[`POLX${i}-${k}`] = { ...template, id: `POLX${i}-${k}`, owner: 'POL', province: p, path: [] };
+    });
+    // Drawn afresh, the armour army takes the thinly held stretch, the other army the crowded one.
+    const second = draw();
+    expect(second.b).toEqual(first.a);
+    expect(second.a).toEqual(first.b);
+  });
+});
+
 describe('the computer releases surplus blockers', () => {
   it('keeps only as many formations at a block as it asks for and frees the rest for the armies', () => {
     const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
@@ -386,5 +432,73 @@ describe('the computer musters where it can fight', () => {
     expect(land.state[point]!.startsWith('JPN')).toBe(false);
     session.issue({ type: 'ai.plan', country: 'DEU', posture: 'prepare', rival: 'POL' });
     expect(musterPoint(state, land, 'DEU')).toBe(berlin);
+  });
+});
+
+describe('the computer fights beside allies', () => {
+  /** Germany and Manchukuo (Japan's puppet, which borders China) at war with China, Manchukuo letting German armies through; Germany's plans played for three rounds. */
+  const fronts = (strat: Strategy) => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: scenario.units });
+    const session = new GameSession(state, rules, land);
+    session.issue({ type: 'diplomacy.declareWar', country: 'XMC', target: 'CHN' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'CHN' });
+    state.diplomacy.accessGrants = ['DEU>XMC'];
+    state.diplomacy.access = { 'DEU>XMC': 1 };
+    for (let round = 0; round < 3; round++) for (const c of planOperations(state, land, 'DEU', undefined, strat)) session.issue(c);
+    return Object.values(state.armies).filter((a) => a.owner === 'DEU').map((a) => a.enemy);
+  };
+
+  it('only against its own rivals: Germany sends no army to Japan\'s war in China', () => {
+    expect(fronts(strategyOf(STRATEGIES, 'DEU'))).not.toContain('CHN');
+    // A country with no rivals of its own (a dominion) follows its allies anywhere.
+    expect(fronts(strategy)).toContain('CHN');
+  });
+});
+
+describe('the computer takes back its own ground', () => {
+  it('where the enemy landed, before it strikes on into the enemy\'s ground', () => {
+    const { state, army } = offensiveReady();
+    army.planningMilli = planningMaxMilli(ops, army);
+    // Poland lands on a German province inside Germany: the army's arrow turns from Warsaw to it.
+    const deu = (p: number) => state.states[land.state[p]!]?.owner === 'DEU';
+    const german = Object.keys(land.provincesOfState).filter((s) => state.states[s]?.owner === 'DEU').sort().flatMap((s) => land.provincesOfState[s]!);
+    const inside = german.filter((p) => p !== berlin && land.neighbours[p]!.every(deu));
+    const lost = inside[0]!;
+    // Ground Poland took over the border is not a landing: the front moves on over it.
+    const border = german.find((p) => land.neighbours[p]!.some((n) => state.states[land.state[n]!]?.owner === 'POL'))!;
+    state.control[border] = 'POL';
+    expect(planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id)).toBeUndefined();
+    state.control[lost] = 'POL';
+    const arrow = planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id);
+    expect(arrow).toMatchObject({ target: lost });
+    // Taken back, it goes on to Warsaw.
+    delete state.control[lost];
+    delete state.control[border];
+    army.target = lost;
+    expect(planOperations(state, land, 'DEU', undefined, strategy).find((c) => c.type === 'army.arrow' && c.army === army.id)).toMatchObject({ target: warsaw });
+  });
+});
+
+describe('the computer waits as history did', () => {
+  it('takes no offensive into an enemy its strategy holds back from until a day, except in Free play', () => {
+    const { state, army } = offensiveReady();
+    army.planningMilli = planningMaxMilli(ops, army);
+    const waits: Strategy = { ...strategy, holdUntil: { POL: '1950-01-01' } };
+    expect(executes(planOperations(state, land, 'DEU', undefined, waits), army.id)).toBe(false);
+    expect(executes(planOperations(state, land, 'DEU', undefined, { ...strategy, holdUntil: { POL: '1936-01-02' } }), army.id)).toBe(true);
+    state.options = { ...state.options, computer: 'free' };
+    expect(executes(planOperations(state, land, 'DEU', undefined, waits), army.id)).toBe(true);
+  });
+});
+
+describe('allies wait with their leader', () => {
+  it('a faction member or subject takes on its leader\'s waiting years under its own', () => {
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [] });
+    state.diplomacy.factions['1'] = { id: '1', name: 'Allies', leader: 'GBR', members: ['GBR', 'IND'] };
+    const india = withLeadersHold(state, STRATEGIES, 'IND', strategyOf(STRATEGIES, 'IND'));
+    expect(india.holdUntil?.DEU).toBe(strategyOf(STRATEGIES, 'GBR').holdUntil!.DEU);
+    expect(heldBack(state, india, 'DEU')).toBe(true);
+    // Its own date wins over the leader's.
+    expect(withLeadersHold(state, STRATEGIES, 'IND', { ...strategy, holdUntil: { DEU: '1936-01-01' } }).holdUntil!.DEU).toBe('1936-01-01');
   });
 });

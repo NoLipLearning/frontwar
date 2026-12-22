@@ -6,6 +6,7 @@ import type { NetClient } from '../net/client';
 import { t } from './lang/en';
 import { defaultServerUrl } from './useGame';
 import { wt } from './lang/war.en';
+import { byCountryName, playableCountries, countryName as nameOf } from './names';
 
 const NAME_KEY = 'frontwar.playerName';
 const SERVER_KEY = 'frontwar.server';
@@ -69,10 +70,10 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
   }
 
   const taken = new Map(net.players.filter((p) => p.country !== '').map((p) => [p.country, p.name]));
-  const countries = sortedIds(state.countries)
-    .map((id) => ({ id, name: state.countries[id]!.name }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const countryName = (id: string) => (id ? state.countries[id]?.name ?? id : t('mp.watching'));
+  // The countries worth playing, and any already taken or picked (a game under way may have outgrown the list).
+  const listed = playableCountries(state);
+  const countries = byCountryName(state, [...new Set([...listed, ...[...taken.keys(), net.country].filter((id) => state.countries[id])])]).map((id) => ({ id, name: nameOf(state, id) }));
+  const countryName = (id: string) => (id ? nameOf(state, id) : t('mp.watching'));
 
   return (
     <section className="panel mp" data-testid="multiplayer">

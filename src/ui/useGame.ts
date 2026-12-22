@@ -342,6 +342,26 @@ export function useGame(onRefused?: (text: string) => void) {
     }
   }, [open]);
 
+  /** The 1939 start's save, fetched once. */
+  const text1939Ref = useRef<string | null>(null);
+  const text1939 = useCallback(async (): Promise<string | null> => {
+    if (text1939Ref.current === null) {
+      const file = (await (await fetch(`${import.meta.env.BASE_URL}scenario/1939.json`)).json()) as { format?: string; save?: string };
+      if (file.format !== 'frontwar-start' || typeof file.save !== 'string') return null;
+      text1939Ref.current = file.save;
+    }
+    return text1939Ref.current;
+  }, []);
+  /** The 1939 start to look at on the start screen, or null when it cannot be fetched. The game itself is untouched. */
+  const start1939 = useCallback(async (): Promise<GameState | null> => {
+    try {
+      const text = await text1939();
+      return text === null ? null : loadGame(text);
+    } catch {
+      return null;
+    }
+  }, [text1939]);
+
   /**
    * Starts a new game in 1936 or on the eve of war in 1939. The 1939 start is a prepared game
    * (public/scenario/1939.json, built by tools/build-1939.ts), fetched when first asked for.
@@ -350,9 +370,9 @@ export function useGame(onRefused?: (text: string) => void) {
     ironRef.current = '';
     if (year === 1939) {
       try {
-        const file = (await (await fetch(`${import.meta.env.BASE_URL}scenario/1939.json`)).json()) as { format?: string; save?: string };
-        if (file.format !== 'frontwar-start' || typeof file.save !== 'string') return false;
-        sessionRef.current = new GameSession(loadGame(file.save), RULES, landRef.current);
+        const text = await text1939();
+        if (text === null) return false;
+        sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
       } catch {
         return false;
       }
@@ -430,5 +450,5 @@ export function useGame(onRefused?: (text: string) => void) {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

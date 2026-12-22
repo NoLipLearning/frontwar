@@ -72,6 +72,8 @@ export interface Ambition {
   onlyIfAtWarWith?: CountryId;
   /** May be prepared and acted on while the country is already at war (otherwise one war at a time). */
   whileAtWar?: boolean;
+  /** Not while it is still at war with any of these and that one still holds its own capital: beat one great enemy before starting on the next. */
+  notWhileFighting?: CountryId[];
 }
 
 export interface DiplomacyAiRules {
@@ -113,8 +115,8 @@ export interface DiplomacyAiRules {
     minSideRatioMilli: number;
     /** An attacking side already this many times stronger (army count, thousandths) gets no help. */
     unneededRatioMilli?: number;
-    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940). */
-    notBefore: Record<CountryId, string>;
+    /** "YYYY-MM-DD" before which a country turns down every call (Italy waited until June 1940); a key "DEU>CHN" only calls against that enemy. */
+    notBefore: Record<string, string>;
   };
 }
 
@@ -214,7 +216,7 @@ export interface PoliticsRules {
      * materials of which it holds more than `rawOverMilli` thousandths of what the friend holds and
      * none is already on its way there (absent: none).
      */
-    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number; rawKinds?: string[] };
+    ai?: { minAlarmMilli: number; keep: number; shareMilli: number; maxKinds: number; rawShareMilli?: number; rawOverMilli?: number; rawKinds?: string[]; atWar?: { shareMilli: number; keep: number } };
     /** Shipments leave the sender's store over days and travel by convoy (src/sim/shipping.ts). Absent = they arrive at once. */
     stream?: LendLeaseStreamRules;
   };
@@ -716,7 +718,7 @@ export function planWarEntries(state: GameState, attacker: CountryId, target: Co
   // A country stays out if it is bound to the other side's leader or under truce with it.
   const blocked = (c: CountryId, s: WarSide) => {
     const foe = enemyLeader(s);
-    return !state.countries[c] || areAllied(state, c, foe) || underTruce(state, c, foe);
+    return !state.countries[c] || areAllied(state, c, foe) || underTruce(state, c, foe) || (c !== attacker && c !== target && neutral(state, c));
   };
   const join = (c: CountryId, s: WarSide, why: WarReason) => {
     if (side.has(c) || blocked(c, s)) return;
@@ -793,6 +795,13 @@ export function canDeclareWar(state: GameState, rules: PoliticsRules, country: C
 }
 
 /** True while a truce from an earlier peace still holds between the two. */
+/** A country whose Conditions make it neutral (an armistice government): it is drawn into no new war. */
+export function neutral(state: GameState, country: CountryId): boolean {
+  let sum = 0;
+  for (const c of state.agendas[country]?.conditions ?? []) sum += c.modifiers.neutralityMilli ?? 0;
+  return sum > 0;
+}
+
 export function underTruce(state: GameState, a: CountryId, b: CountryId): boolean {
   const until = state.diplomacy?.truces?.[a < b ? `${a}|${b}` : `${b}|${a}`];
   return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < until;
@@ -846,7 +855,7 @@ export function alliesToCall(state: GameState, war: number, country: CountryId):
   const foe = leaderOf(conflict, otherSide(side));
   const asked = new Set(state.diplomacy.offers.filter((o) => o.kind === 'callToArms' && o.war === war).map((o) => o.to));
   const pool = f.leader === country ? f.members : [f.leader];
-  return pool.filter((m) => m !== country && state.countries[m] && !sideOf(conflict, m) && !asked.has(m) && !overlordOf(state, m) && !areAllied(state, m, foe) && !underTruce(state, m, foe)).sort();
+  return pool.filter((m) => m !== country && state.countries[m] && !sideOf(conflict, m) && !asked.has(m) && !overlordOf(state, m) && !areAllied(state, m, foe) && !underTruce(state, m, foe) && !neutral(state, m)).sort();
 }
 
 /** Joins a war on the side it was called to, with its subjects. Faction leaders who join call their own members. */
@@ -930,6 +939,7 @@ export function factionWaitDays(state: GameState, rules: PoliticsRules, country:
 function canJoinFaction(state: GameState, rules: PoliticsRules, country: CountryId, faction: Faction): Result {
   if (!state.countries[country]) return no('No such country');
   if (overlordOf(state, country)) return no('That country answers to an overlord');
+  if (neutral(state, country)) return no('Bound by an armistice to stay neutral');
   if (factionOf(state, country)) return no('Already in a faction');
   const wait = factionWaitDays(state, rules, country);
   if (wait > 0) return no(`Left a faction recently: ${wait} more days before it may join one`);

@@ -38,6 +38,7 @@ import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
 import { wt } from './lang/war.en';
 import { checkOrder } from './refusals';
+import { countryName } from './names';
 
 interface Props {
   state: GameState;
@@ -75,7 +76,7 @@ export function relations(state: GameState, me: string, other: string): string[]
 }
 
 export function newsLine(state: GameState, e: PoliticalEvent): string {
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const detail = e.kind === 'election' || e.kind === 'takeover' || e.kind === 'civilWar' || e.kind === 'civilWarEnded' ? ideologyName(e.detail).toLowerCase() : e.detail;
   if (e.kind === 'access') return t(e.detail === 'on' ? 'news.access.on' : 'news.access.off', { a: name(e.a), b: name(e.b) });
   if (hasEventText(`news.${e.kind}`) && !(`news.${e.kind}` in en)) return et(`news.${e.kind}`, { a: name(e.a), b: name(e.b), detail });
@@ -88,7 +89,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const rules = POLITICS_RULES;
   const me = state.politics[player];
   if (!me) return null;
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const check = (command: Command) => checkOrder(state, command, RULES, land);
   const act = (command: Command) => issue(command);
   // The country in hand: one picked from the list here, else the one picked on the map.
@@ -100,7 +101,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const totals = useMemo(() => factoryTotals(state), [Math.floor(state.hour / 720)]);
   const BAD = ['rel.war', 'rel.theyJustify', 'rel.theyHaveGoal'];
   const countries = sortedIds(state.countries)
-    .filter((id) => id !== player && isAlive(state, id) && (state.countries[id]?.name ?? id).toLowerCase().includes(find.trim().toLowerCase()))
+    .filter((id) => id !== player && isAlive(state, id) && countryName(state, id).toLowerCase().includes(find.trim().toLowerCase()))
     .map((id) => ({ id, rel: relations(state, player, id), size: totals[id] ?? 0 }))
     .sort((a, b) => Number(b.rel.includes('rel.war')) - Number(a.rel.includes('rel.war')) || Number(b.rel.length > 0) - Number(a.rel.length > 0) || b.size - a.size || (a.id < b.id ? -1 : 1));
   const op = other ? state.politics[other] : undefined;
@@ -123,7 +124,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const Button = ({ command, label, why, danger, testId }: { command: Command; label: string; why?: string; danger?: boolean; testId?: string }) => {
     const result = check(command);
     return (
-      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => (command.type === 'diplomacy.declareWar' ? askConfirm(t('confirm.war', { name: state.countries[command.target]?.name ?? command.target }), () => act(command)) : act(command))}>
+      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => (command.type === 'diplomacy.declareWar' ? askConfirm(t('confirm.war', { name: countryName(state, command.target) }), () => act(command)) : act(command))}>
         <span>{label}</span>
         <span className={`dip-mark ${result.ok ? 'good' : 'bad'}`} aria-hidden="true">{result.ok ? '\u2714' : '\u2716'}</span>
       </button>

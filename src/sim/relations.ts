@@ -113,6 +113,8 @@ export interface RelationsRules {
     bands: AutonomyBand[];
     /** Autonomy moves towards its target by this much a day. */
     driftDailyMilli: number;
+    /** The most Mandate an overlord takes from all its subjects together in a day, in thousandths. Absent: no limit. */
+    tributeCapDailyMilli?: number;
     /** The target: a base, plus a share for the subject's industry against its overlord's. */
     targetBaseMilli: number;
     /** Added per thousandth of the overlord's industry the subject has, in thousandths. */
@@ -649,6 +651,8 @@ export function dailyRelations(state: GameState, politics: PoliticsRules | undef
   // Subjects: tribute, autonomy drifting towards its target, freedom at full autonomy.
   let totals: Record<CountryId, number> | undefined;
   const weekly = day % 7 === 5;
+  const tributeCap = rules.autonomy.tributeCapDailyMilli;
+  const tributeToday: Record<CountryId, number> = {};
   for (const id of sortedIds(state.countries)) {
     const sub = state.countries[id]!;
     const overlord = sub.overlord;
@@ -664,8 +668,11 @@ export function dailyRelations(state: GameState, politics: PoliticsRules | undef
     const band = autonomyBand(rules, next);
     if (band.mandateShareMilli > 0) {
       const gain = Math.max(0, mandateGainOf(state, politics, id).totalMilli);
-      const paid = Math.min(sub.mandateMilli, Math.floor((gain * band.mandateShareMilli) / MILLI));
+      // An empire of many small colonies pays its overlord no more than a few large ones would.
+      const room = tributeCap === undefined ? Number.MAX_SAFE_INTEGER : tributeCap - (tributeToday[overlord] ?? 0);
+      const paid = Math.min(sub.mandateMilli, Math.floor((gain * band.mandateShareMilli) / MILLI), room);
       if (paid > 0) {
+        tributeToday[overlord] = (tributeToday[overlord] ?? 0) + paid;
         sub.mandateMilli -= paid;
         lord.mandateMilli = Math.min(politics.mandate.capMilli, lord.mandateMilli + paid);
       }

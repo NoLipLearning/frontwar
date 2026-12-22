@@ -10,6 +10,7 @@ import type { Alert } from './alerts';
 import { wt } from './lang/war.en';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { checkOrder, tipFor } from './refusals';
+import { countryName } from './names';
 
 const pts = (milli: number) => Math.floor(milli / 1000);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -160,7 +161,7 @@ function Shipping({ state, land, player, name, run }: { state: GameState; land: 
 export function WarRoomPanel({ head, state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
   const [target, setTarget] = useState('');
   const me = state.countries[player]!;
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const run = (command: Command, done?: string) => { const r = issue(command); flash(r.ok ? done ?? '' : r.reason); };
   const peace = land.peace;
   const laws = peace?.occupation.laws;

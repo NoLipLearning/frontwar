@@ -95,7 +95,8 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (s.unrestMilli !== undefined && (!Number.isInteger(s.unrestMilli) || s.unrestMilli <= 0 || s.unrestMilli > MILLI)) alarm('unrest', `state ${id} has unrest ${s.unrestMilli}`);
     if (s.bombedMilli !== undefined && (!Number.isInteger(s.bombedMilli) || s.bombedMilli <= 0 || s.bombedMilli > MILLI)) alarm('bomb-damage', `state ${id} has bomb damage ${s.bombedMilli}`);
     if (!state.countries[s.owner]) alarm('off-the-map', `state ${id} belongs to ${s.owner}, which is not a country`);
-    if (s.workshops + s.arsenals + (s.shipyards ?? 0) > s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals + (s.shipyards ?? 0)} factories and Shipyards in ${s.slots} slots`);
+    // Industry research may double a state's slots (`stateSlots`), and a state taken from a better-researched owner keeps what it has.
+    if (s.workshops + s.arsenals + (s.shipyards ?? 0) > 2 * s.slots) alarm('over-built', `state ${id} has ${s.workshops + s.arsenals + (s.shipyards ?? 0)} factories and Shipyards in ${s.slots} slots (at most twice that with research)`);
     if (s.infrastructure > rules.buildings.infrastructure.maxLevel) alarm('over-built', `state ${id} has roads of level ${s.infrastructure}`);
     if (s.population < 0) alarm('negative-people', `state ${id} has ${s.population} people`);
     arsenalsOwned[s.owner] = (arsenalsOwned[s.owner] ?? 0) + s.arsenals;
@@ -199,6 +200,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (u.volunteerOf && !state.countries[u.volunteerOf]) alarm('unknown-country', `formation ${id} volunteers for ${u.volunteerOf}, which does not exist`);
     const dugIn = land?.rules.combat.digIn?.maxMilli;
     if (u.dugInMilli !== undefined && (!Number.isInteger(u.dugInMilli) || u.dugInMilli < 0 || (dugIn !== undefined && u.dugInMilli > dugIn))) alarm('strength-out-of-range', `formation ${id} has ${u.dugInMilli / 10}% dug in`);
+    if (u.railSteps !== undefined && (!Number.isInteger(u.railSteps) || u.railSteps < 1 || u.railSteps > u.path.length)) alarm('strength-out-of-range', `formation ${id} rides the train ${u.railSteps} steps of a ${u.path.length}-step march`);
     if (u.exileOf && !state.countries[u.exileOf]) alarm('unknown-country', `formation ${id} is in exile from ${u.exileOf}, which does not exist`);
   }
 

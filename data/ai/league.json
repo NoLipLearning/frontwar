@@ -281,6 +281,93 @@
     "type": "capitalLost",
     "country": "GBR"
    }
+  },
+  {
+   "id": "america_germany",
+   "text": "America at war with Germany (11 December 1941)",
+   "from": "1941-06-01",
+   "by": "1942-06-01",
+   "test": {
+    "type": "atWar",
+    "a": "USA",
+    "b": "DEU"
+   }
+  },
+  {
+   "id": "singapore",
+   "text": "Japan takes Singapore (15 February 1942)",
+   "from": "1941-12-01",
+   "by": "1943-01-01",
+   "test": {
+    "type": "controls",
+    "country": "JPN",
+    "state": "SGP-001"
+   }
+  },
+  {
+   "id": "kyiv_retaken",
+   "text": "The Soviet Union retakes Kyiv (6 November 1943)",
+   "from": "1943-01-01",
+   "by": "1945-01-01",
+   "test": {
+    "type": "regained",
+    "country": "SUN",
+    "state": "SUN-091"
+   }
+  },
+  {
+   "id": "italy_out",
+   "text": "Italy's war with Britain ends (armistice 8 September 1943)",
+   "from": "1943-01-01",
+   "by": "1945-01-01",
+   "test": {
+    "type": "warOver",
+    "a": "ITA",
+    "b": "GBR"
+   }
+  },
+  {
+   "id": "paris_liberated",
+   "text": "Paris is free again (25 August 1944)",
+   "from": "1944-01-01",
+   "by": "1945-06-01",
+   "test": {
+    "type": "regained",
+    "country": "FRA",
+    "state": "FRA-009"
+   }
+  },
+  {
+   "id": "berlin_falls",
+   "text": "Berlin falls (2 May 1945)",
+   "from": "1945-01-01",
+   "by": "1946-01-01",
+   "test": {
+    "type": "capitalLost",
+    "country": "DEU"
+   }
+  },
+  {
+   "id": "germany_out",
+   "text": "Germany's war with the Soviet Union ends (8 May 1945)",
+   "from": "1945-01-01",
+   "by": "1946-01-01",
+   "test": {
+    "type": "warOver",
+    "a": "DEU",
+    "b": "SUN"
+   }
+  },
+  {
+   "id": "japan_out",
+   "text": "Japan's war with America ends (2 September 1945)",
+   "from": "1945-03-01",
+   "by": "1946-06-01",
+   "test": {
+    "type": "warOver",
+    "a": "JPN",
+    "b": "USA"
+   }
   }
  ]
 }

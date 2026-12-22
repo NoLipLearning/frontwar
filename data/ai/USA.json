@@ -50,5 +50,9 @@
  "treaties": [],
  "habits": {
   "marineShareMilli": 150
+ },
+ "holdUntilNote": "America's first landing on German-held ground was Sicily (July 1943). Historical play only: until this day no offensive or sea landing against Germany.",
+ "holdUntil": {
+  "DEU": "1943-07-01"
  }
 }

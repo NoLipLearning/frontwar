@@ -1,6 +1,7 @@
 import { fill, locale, localise } from './language';
 import type { WorldEffect } from '../../sim';
 import { en } from './en';
+import { at } from './agendas.en';
 import { eventStory } from './events-story.en';
 
 /**
@@ -19,7 +20,7 @@ export const effectText: Record<string, string> = {
   'effect.w.endGuarantee': '{by} no longer guarantees {of}',
   'effect.w.joinFactionOf': '{country} joins the faction of {of}, and its wars',
   'effect.w.leaveFaction': '{country} leaves its faction',
-  'effect.w.treaty': 'Non-aggression treaty between {a} and {b} for {years} years',
+  'effect.w.treaty': 'Non-aggression treaty between {a} and {b} for {years} {years:year|years}',
   'effect.w.breakTreaty': 'The treaty between {a} and {b} ends',
   'effect.w.warGoal': '{by} gets a war goal on {on}',
   'effect.w.war': '{attacker} goes to war with {target}{limited}',
@@ -31,22 +32,22 @@ export const effectText: Record<string, string> = {
   'effect.w.demand': '{from} demands {list} from its owner, who may give way or refuse',
   'effect.w.transferStates': '{list} go to {to}',
   'effect.w.annexedBy': '{country} becomes part of {to}',
-  'effect.w.raise': '{n} new {formation} formations at the capital{who}',
-  'effect.w.manpower': '{sign}{n} men for the army',
+  'effect.w.raise': '{n} new {formation} {n:formation|formations} at the capital{who}',
+  'effect.w.manpower': '{sign}{n} {n:man|men} for the army',
   'effect.w.equipment': '{sign}{n} {equipment}',
-  'effect.w.convoys': '{sign}{n} convoys',
+  'effect.w.convoys': '{sign}{n} {n:convoy|convoys}',
   'effect.w.command': '{sign}{n} command power',
   'effect.w.mandate': '{sign}{n} Mandate',
   'effect.w.condition': 'Condition: {name} ({length})',
   'effect.w.endCondition': 'Ends the Condition {name}',
-  'effect.w.days': '{n} days',
+  'effect.w.days': '{n} {n:day|days}',
   'effect.w.forGood': 'until ended',
   'effect.w.arsenal': 'One more Arsenal in the capital\'s state, if there is room',
   'effect.w.workshop': 'One more Workshop in the capital\'s state, if there is room',
   'effect.w.shipyard': 'One more Shipyard in the capital\'s state, if there is room',
   'effect.w.infrastructure': 'One more level of infrastructure in the capital\'s state',
   'effect.w.forts': 'One more level of forts in the capital\'s state',
-  'effect.w.level.antiAir': 'One more level of anti-air guns in the capital\'s state',
+  'effect.w.level.antiAir': 'One more level of anti-aircraft guns in the capital\'s state',
   'effect.w.level.radar': 'One more level of radar in the capital\'s state',
   'effect.w.level.coastalForts': 'One more level of coastal forts in the capital\'s state',
   'effect.w.level.refineries': 'One more refinery in the capital\'s state',
@@ -67,7 +68,7 @@ export const effectText: Record<string, string> = {
   // Treaties
   'treaty.title': 'Non-aggression treaties',
   'treaty.offer': 'Offer a non-aggression treaty',
-  'treaty.offerWhy': 'Costs {cost} Mandate. If {name} accepts, neither of you can declare war on the other for {years} years unless one breaks the treaty.',
+  'treaty.offerWhy': 'Costs {cost} Mandate. If {name} accepts, neither of you can declare war on the other for {years} {years:year|years} unless one breaks the treaty.',
   'treaty.holds': 'Non-aggression treaty until {date}',
   'treaty.break': 'Break the treaty',
   'treaty.breakWhy': 'Costs {mandate} Mandate and {stability}% stability, and raises world Alarm by {alarm}%. Then war is possible.',
@@ -86,7 +87,7 @@ export const effectText: Record<string, string> = {
   'news.factionLeader': '{a} takes over the leadership of {detail} from {b}',
   'news.subjectFreed': '{a} breaks free of {b}',
   'news.subjectIntegrated': '{a} becomes part of {b}',
-  'news.expedition': '{a} lends {detail} formations to {b}',
+  'news.expedition': '{a} lends {detail} {detail:formation|formations} to {b}',
   'news.risingBacked': '{a} backs a rising in {b}',
 };
 
@@ -137,14 +138,14 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
     case 'warGoal': return et('effect.w.warGoal', { by: c(x.by), on: c(x.on) });
     case 'war': return et('effect.w.war', { attacker: c(x.attacker), target: c(x.target), limited: x.limited ? et('effect.w.limited') : '' });
     case 'peace': return x.b === undefined ? et('effect.w.peaceAll', { a: c(x.a) }) : et('effect.w.peace', { a: c(x.a), b: c(x.b) });
-    case 'give': return et('effect.w.give', { n: x.amount, what: x.equipment ? x.equipment.replace(/_/g, ' ') : et('effect.w.convoysWord'), to: c(x.to) });
+    case 'give': return et('effect.w.give', { n: x.amount, what: x.equipment ? at(`equipment.${x.equipment}`) : et('effect.w.convoysWord'), to: c(x.to) });
     case 'resource': return et('effect.w.resource', { sign: sign(x.amount), n: Math.abs(x.amount), resource: x.resource });
     case 'demand': return et('effect.w.demand', { from: c(x.from), list: x.states.map(names.state).join(', ') });
     case 'transferStates': return et('effect.w.transferStates', { list: x.states.map(names.state).join(', '), to: c(x.to) });
     case 'annexedBy': return et('effect.w.annexedBy', { country: c(x.country), to: c(x.to) });
     case 'raise': return et('effect.w.raise', { n: x.count, formation: x.formation.replace(/_/g, ' '), who: who(x.country) });
     case 'manpower': return et('effect.w.manpower', { sign: sign(x.amount), n: Math.abs(x.amount).toLocaleString(locale()) });
-    case 'equipment': return et('effect.w.equipment', { sign: sign(x.amount), n: Math.abs(x.amount), equipment: x.equipment.replace(/_/g, ' ') });
+    case 'equipment': return et('effect.w.equipment', { sign: sign(x.amount), n: Math.abs(x.amount), equipment: at(`equipment.${x.equipment}`) });
     case 'convoys': return et('effect.w.convoys', { sign: sign(x.count), n: Math.abs(x.count) });
     case 'command': return et('effect.w.command', { sign: sign(x.amountMilli), n: Math.abs(x.amountMilli) / 1000 });
     case 'mandate': return et('effect.w.mandate', { sign: sign(x.amountMilli), n: Math.abs(x.amountMilli) / 1000 });

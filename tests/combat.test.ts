@@ -90,6 +90,22 @@ describe('war', () => {
     expect(state.states[stateId]!.owner).toBe('FRA');
     expect(rest.every((p) => state.control[p] === 'DEU')).toBe(true);
   });
+
+  it('hands ground won back for an ally that still fights to that ally, not to the liberator', () => {
+    const { french } = border('plains');
+    const behind = world.provinces.find((p) => p.id === french)!.neighbours.find((n) => ownerOf(n) === 'FRA' && land.state[n] !== undefined)!;
+    const { session, state, units } = setup([{ owner: 'GBR', formation: 'armour', province: behind }]);
+    expect(session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' }).ok).toBe(true);
+    if (!atWar(state, 'GBR', 'DEU')) expect(session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'DEU' }).ok).toBe(true);
+    state.control[french] = 'DEU';
+    const unit = units[0]!;
+    expect(session.issue({ type: 'unit.move', country: 'GBR', unit: unit.id, path: [french] }).ok).toBe(true);
+    let guard = 0;
+    while (unit.path.length > 0 && guard++ < 5000) session.advance(1);
+    expect(unit.province).toBe(french);
+    expect(state.control[french]).toBeUndefined();
+    expect(controllerOf(state, land, french)).toBe('FRA');
+  });
 });
 
 describe('battles', () => {
@@ -116,6 +132,93 @@ describe('battles', () => {
     expect(defender.strengthMilli).toBeLessThan(1000);
     expect(units[0]!.province).toBe(french);
     expect(controllerOf(state, land, french)).toBe('DEU');
+  });
+
+  it('a British formation broken on French ground falls back over it instead of surrendering', () => {
+    const { german, french } = border('plains');
+    const { session, state, units } = setup([
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'DEU', formation: 'infantry', province: german },
+      { owner: 'GBR', formation: 'infantry', province: french },
+    ]);
+    state.diplomacy.accessGrants = ['GBR>FRA'];
+    state.diplomacy.access = { 'GBR>FRA': 1 };
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'GBR' });
+    attack(session, units[0]!, french);
+    attack(session, units[1]!, french);
+    session.advance(24 * 10);
+    const briton = units[2]!;
+    expect(state.units[briton.id]).toBeDefined();
+    expect(briton.province).not.toBe(french);
+    expect(ownerOf(briton.province)).toBe('FRA');
+  });
+
+  it('a broken defender chased and broken again before it can rally is routed; without the rule it only falls back', () => {
+    const chase = (rout: { hours: number } | undefined) => {
+      const kept = land.rules.combat.rout;
+      land.rules.combat.rout = rout;
+      try {
+        const { german, french } = border('plains');
+        const { session, state, units } = setup([
+          { owner: 'DEU', formation: 'armour', province: german },
+          { owner: 'DEU', formation: 'armour', province: german },
+          { owner: 'DEU', formation: 'armour', province: german },
+          { owner: 'FRA', formation: 'infantry', province: french },
+        ]);
+        session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+        for (const u of units.slice(0, 3)) attack(session, u, french);
+        const defender = units[3]!;
+        let guard = 0;
+        while (defender.province === french && guard++ < 24 * 10) session.advance(1);
+        const refuge = defender.province;
+        expect(refuge).not.toBe(french);
+        expect(defender.brokenHour).toBe(rout ? state.hour - 1 : undefined);
+        // The armour follows at once, from wherever each one stands.
+        for (const u of units.slice(0, 3)) {
+          const path = findPath(state, land, 'DEU', 'armour', u.province, refuge);
+          if (path && path.length > 0) session.issue({ type: 'unit.move', country: 'DEU', unit: u.id, path });
+        }
+        guard = 0;
+        while (state.units[defender.id] && defender.province === refuge && guard++ < 24 * 4) session.advance(1);
+        return state.units[defender.id] !== undefined;
+      } finally {
+        land.rules.combat.rout = kept;
+      }
+    };
+    expect(chase({ hours: 24 * 4 })).toBe(false);
+    expect(chase(undefined)).toBe(true);
+  });
+
+  it('a defender broken by armour loses more falling back than one broken by infantry, and nothing without the rule', () => {
+    const fallBack = (formation: string, retreat: boolean) => {
+      const kept = land.rules.combat.retreat;
+      if (!retreat) land.rules.combat.retreat = undefined;
+      try {
+        const { german, french } = border('plains');
+        const { session, units } = setup([
+          { owner: 'DEU', formation, province: german },
+          { owner: 'DEU', formation, province: german },
+          { owner: 'DEU', formation, province: german },
+          { owner: 'FRA', formation: 'infantry', province: french },
+        ]);
+        session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+        for (const u of units.slice(0, 3)) attack(session, u, french);
+        const defender = units[3]!;
+        let guard = 0, before = defender.strengthMilli;
+        while (defender.province === french && guard++ < 24 * 10) { before = defender.strengthMilli; session.advance(1); }
+        expect(defender.province).not.toBe(french);
+        return before - defender.strengthMilli;
+      } finally {
+        land.rules.combat.retreat = kept;
+      }
+    };
+    const rule = land.rules.combat.retreat!;
+    expect(rule).toBeDefined();
+    const byArmour = fallBack('armour', true), byInfantry = fallBack('infantry', true);
+    expect(byArmour).toBeGreaterThan(byInfantry);
+    expect(byInfantry).toBeGreaterThan(0);
+    expect(fallBack('armour', false)).toBeLessThan(byInfantry);
   });
 
   it('a single attacker breaks first against an equal defender, and recovers after a quiet day', () => {

@@ -1,6 +1,7 @@
 import { MILLI, formatDate, dateFromHour, surrenderTable, type BattleLog, type Conflict, type GameState, type LandData } from '../sim';
 import { locale } from './lang/language';
 import { wt } from './lang/war.en';
+import { countryName } from './names';
 
 const pct = (milli: number) => Math.round(milli / 10);
 
@@ -19,7 +20,7 @@ function battleTally(battles: BattleLog, country: string): { won: number; lost: 
 export function WarSummary({ state, land, battles, player }: { state: GameState; land: LandData; battles: BattleLog; player: string }) {
   if (state.conflicts.length === 0) return null;
   const table = land.peace ? surrenderTable(state, land, land.peace) : undefined;
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const today = Math.floor(state.hour / 24);
   const formations: Record<string, number> = {};
   for (const id in state.units) { const o = state.units[id]!.owner; formations[o] = (formations[o] ?? 0) + 1; }

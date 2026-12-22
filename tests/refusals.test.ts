@@ -18,8 +18,8 @@ const uiFiles = readdirSync(UI).filter((f) => /\.tsx?$/.test(f));
 function simReasons(): Map<string, string> {
   const found = new Map<string, string>();
   for (const f of readdirSync(SIM)) {
-    // These speak to the developer, to the save screen or to the computer (its monthly plan), never through a refused order.
-    if (!f.endsWith('.ts') || ['ledger.ts', 'invariants.ts', 'save.ts', 'calendar.ts', 'session.ts', 'strategy.ts'].includes(f)) continue;
+    // These speak to the developer, to the save screen or to the computer (its orders and plans), never through a refused order.
+    if (!f.endsWith('.ts') || ['ledger.ts', 'invariants.ts', 'save.ts', 'calendar.ts', 'session.ts', 'strategy.ts', 'ai.ts'].includes(f)) continue;
     for (const line of readFileSync(SIM + f, 'utf8').split('\n')) {
       if (/^\s*(\*|\/\/|\/\*)/.test(line) || /throw |console/.test(line)) continue;
       if (!/reason|\bno\(|return |unknown: |done: |queued: |requires: |exclusive: |unavailable: /.test(line)) continue;
@@ -67,7 +67,7 @@ describe('refusals in plain words', () => {
 
   it('keeps the figures of a reason and never shows a placeholder', () => {
     for (const [reason, text] of Object.entries(refusalText)) {
-      for (const hole of text.match(/\{\d\}/g) ?? []) expect(reason, `${reason} -> ${text}`).toContain(hole);
+      for (const hole of text.matchAll(/\{(\d)(?::[^}]*)?\}/g)) expect(reason, `${reason} -> ${text}`).toContain(`{${hole[1]}}`);
       expect(plainReason(reason.replace(/\{\d\}/g, '7')), reason).not.toMatch(/[{}]|\b[a-z]+\.[a-z]+[A-Z]/);
     }
   });

@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { STAT_KEYS, dateFromHour, hourFromDate, sortedIds, statSeries, type GameState, type StatKey, type StatsHistory } from '../sim';
 import { t } from './lang/en';
 import { wt } from './lang/war.en';
+import { countryName, byCountryName } from './names';
 
 /** Series colours for the dark interface, in fixed order. A country keeps its colour while it stays picked. */
 const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
@@ -89,7 +90,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
     setHover(n > 0 ? best : null);
   };
 
-  const available = sortedIds(state.countries).filter((id) => !slots.includes(id) && stats.rows[id]);
+  const available = byCountryName(state, sortedIds(state.countries).filter((id) => !slots.includes(id) && stats.rows[id]));
   const latest = (values: (number | null)[]) => values[values.length - 1] ?? null;
   const firstValue = (values: (number | null)[]) => values.find((v) => v !== null) ?? null;
   const hoverAt = hover !== null && hover < n ? hover : null;
@@ -148,7 +149,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
               {hoverRows.map((r) => (
                 <div key={r.id} className="tip-row">
                   <span className="key" style={{ background: SERIES[r.slot] }} />
-                  <span>{state.countries[r.id]?.name ?? r.id}</span>
+                  <span>{countryName(state, r.id)}</span>
                   <span className="num">{r.v === null ? '–' : fmt(r.v, scale)}</span>
                 </div>
               ))}
@@ -170,7 +171,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
               const b = latest(s.values);
               return (
                 <tr key={s.id}>
-                  <td><span className="key" style={{ background: SERIES[s.slot] }} /> {state.countries[s.id]?.name ?? s.id}</td>
+                  <td><span className="key" style={{ background: SERIES[s.slot] }} /> {countryName(state, s.id)}</td>
                   <td className="num">{a === null ? '–' : fmt(a, scale)}</td>
                   <td className="num">{b === null ? t('charts.gone') : fmt(b, scale)}</td>
                   <td>
@@ -197,7 +198,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
           >
             <option value="">{slots.includes(null) ? t('charts.add') : t('charts.full', { n: MAX_SERIES })}</option>
             {available.map((id) => (
-              <option key={id} value={id}>{state.countries[id]!.name}</option>
+              <option key={id} value={id}>{countryName(state, id)}</option>
             ))}
           </select>
         </div>

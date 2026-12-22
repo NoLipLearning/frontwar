@@ -34,13 +34,15 @@ describe('opinion and improving relations', () => {
     s.countries.FRA!.mandateMilli = 200_000;
     expect(session.issue({ type: 'relations.improve', country: 'FRA', target: 'POL', on: true })).toEqual({ ok: true });
     expect(session.issue({ type: 'relations.improve', country: 'FRA', target: 'POL', on: true }).ok).toBe(false);
-    const mandate = s.countries.FRA!.mandateMilli;
+    const idle = start();
+    idle.state.countries.FRA!.mandateMilli = s.countries.FRA!.mandateMilli;
+    idle.advance(24 * 30);
     session.advance(24 * 30);
     const after = opinionOf(s, rel, 'POL', 'FRA', politics.ai, land);
     expect(after.totalMilli).toBeGreaterThan(before.totalMilli + 5000);
     expect(after.parts.find((p) => p.key === 'opinion.cause.memory')!.milli).toBeGreaterThan(0);
     // Mandate was paid every day (on top of what it earned).
-    expect(s.countries.FRA!.mandateMilli).toBeLessThan(mandate + 30 * 2000);
+    expect(s.countries.FRA!.mandateMilli).toBeLessThan(idle.state.countries.FRA!.mandateMilli - 20 * rel.improve.dailyCostMilli);
     expect(session.issue({ type: 'relations.improve', country: 'FRA', target: 'POL', on: false })).toEqual({ ok: true });
     expect(s.diplomacy.improving).toBeUndefined();
     // What is remembered fades once nobody works at it.
@@ -159,6 +161,24 @@ describe('subjects', () => {
     expect(gbr.manpower).toBeLessThanOrEqual(gbr.recruitable);
     // Men Britain did not take stay with India.
     expect(ind.manpower).toBeGreaterThanOrEqual(indBefore - 1);
+  });
+
+  it('pay no more Mandate together than the daily cap, however many there are', () => {
+    const cap = rel.autonomy.tributeCapDailyMilli!;
+    const session = start();
+    const s = session.state;
+    const subjects = Object.keys(s.countries).filter((id) => s.countries[id]!.overlord === 'GBR');
+    expect(subjects.length).toBeGreaterThan(20);
+    for (const id of subjects) s.countries[id]!.mandateMilli = 100_000;
+    s.countries.GBR!.mandateMilli = 0;
+    const paidBefore = subjects.reduce((sum, id) => sum + s.countries[id]!.mandateMilli, 0);
+    session.advance(24);
+    const paid = paidBefore - subjects.reduce((sum, id) => sum + s.countries[id]!.mandateMilli, 0);
+    // Each subject earns its own Mandate too, so what left them is at most the cap.
+    expect(paid).toBeLessThanOrEqual(cap);
+    const lord = s.countries.GBR!.mandateMilli;
+    expect(lord).toBeGreaterThan(0);
+    expect(lord).toBeLessThanOrEqual(cap + 4000);
   });
 
   it('go free on their own at full autonomy', () => {

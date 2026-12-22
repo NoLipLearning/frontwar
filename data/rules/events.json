@@ -802,6 +802,12 @@
           "SUN"
         ]
       ],
+      "beaten": [
+        [
+          "FRA",
+          400
+        ]
+      ],
       "after": [
         "pact:sign"
       ],
@@ -4594,6 +4600,32 @@
       "historical": 0
     },
     {
+      "id": "fra_armistice",
+      "note": "France asked for an armistice on 17 June 1940, three days after Paris fell, with most of its army still in the field and the south and the empire unconquered: Reynaud resigned and Petain's cabinet sought terms. Without this the computer's France lost Paris and a quarter of its provinces, then held a frozen line for a year with over 100 formations and full war support, and Germany never turned east (probes, seeds 1 and 4, 2026-12-22). The condition lowers the surrender line and keeps the armistice government out of factions and new wars (Vichy stayed neutral until 1944: without it the rump France stayed in the British faction and was called into Germany's Balkan war in April 1941); a player may fight on instead.",
+      "country": "FRA",
+      "date": "1939-09-01",
+      "atWar": [["FRA", "DEU"]],
+      "capitalHeld": ["@"],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            { "type": "condition", "condition": "fra_defeatism", "days": 1460 },
+            { "type": "leaveFaction", "country": "@" },
+            { "type": "leader", "government": "Philippe Pétain", "ifLeader": "Paul Reynaud" }
+          ]
+        },
+        {
+          "id": "fight_on",
+          "effects": [
+            { "type": "warSupport", "milli": 100 },
+            { "type": "stability", "milli": -100 }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "jpn_hirota",
       "country": "JPN",
       "date": "1936-03-09",
@@ -4768,6 +4800,185 @@
               "type": "leader",
               "government": "Jan Syrový",
               "ifLeader": "Milan Hodza"
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "italy_armistice",
+      "country": "ITA",
+      "date": "1943-07-01",
+      "until": "1945-12-31",
+      "atWarAtAll": true,
+      "losing": [
+        [
+          "@",
+          50
+        ]
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -150
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "romania_exit",
+      "country": "ROU",
+      "date": "1944-04-01",
+      "until": "1946-12-31",
+      "atWar": [
+        [
+          "ROU",
+          "SUN"
+        ]
+      ],
+      "losing": [
+        [
+          "@",
+          100
+        ]
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "finland_exit",
+      "country": "FIN",
+      "date": "1944-06-01",
+      "until": "1946-12-31",
+      "atWar": [
+        [
+          "FIN",
+          "SUN"
+        ]
+      ],
+      "losing": [
+        [
+          "@",
+          30
+        ]
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@",
+              "b": "SUN"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 50
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
+      "id": "bulgaria_exit",
+      "country": "BGR",
+      "date": "1944-08-01",
+      "until": "1946-12-31",
+      "after": [
+        "romania_exit:armistice"
+      ],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            {
+              "type": "peace",
+              "a": "@"
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            }
+          ]
+        },
+        {
+          "id": "stay",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -50
             }
           ]
         }
@@ -5161,7 +5372,12 @@
       "ai": 6,
       "effects": [
         {
-          "type": "forts"
+          "type": "forts",
+          "states": [
+            "DEU-001",
+            "DEU-002",
+            "DEU-003"
+          ]
         },
         {
           "type": "condition",
@@ -5181,7 +5397,11 @@
       "ai": 6,
       "effects": [
         {
-          "type": "forts"
+          "type": "forts",
+          "states": [
+            "FRA-007",
+            "FRA-012"
+          ]
         },
         {
           "type": "condition",
@@ -5527,7 +5747,7 @@
       "attackMilli": 25
     },
     "chn_space_for_time": {
-      "surrenderLineMilli": 300
+      "surrenderLineMilli": 500
     },
     "chn_unprepared": {
       "defenceMilli": -250
@@ -5543,6 +5763,10 @@
     },
     "fra_phoney_war": {
       "defenceMilli": -150
+    },
+    "fra_defeatism": {
+      "surrenderLineMilli": -300,
+      "neutralityMilli": 1000
     },
     "fin_winter_war": {
       "defenceMilli": 500

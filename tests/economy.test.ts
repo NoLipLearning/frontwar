@@ -101,6 +101,15 @@ describe('construction', () => {
     expect(freeSlots(state, 'DEU-001')).toBe(0);
   });
 
+  it('industry research adds building slots, at most as many again', () => {
+    const state = newState();
+    expect(freeSlots(state, 'DEU-001')).toBe(2);
+    state.countries.DEU!.research = { ...(state.countries.DEU!.research ?? { active: [], done: [], bonus: {} }), bonus: { 'industry.slots': 400 } } as never;
+    expect(freeSlots(state, 'DEU-001')).toBe(2 + Math.floor((22 * 400) / 1000));
+    state.countries.DEU!.research!.bonus['industry.slots'] = 5000;
+    expect(freeSlots(state, 'DEU-001')).toBe(22 * 2 - 20);
+  });
+
   it('refuses to build in another country', () => {
     const session = new GameSession(newState(), rules);
     expect(session.issue({ type: 'construction.add', country: 'DEU', state: 'POL-001', building: 'workshop' }).ok).toBe(false);
