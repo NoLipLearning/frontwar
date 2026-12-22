@@ -32,6 +32,7 @@ import { at } from './lang/agendas.en';
 import { checkOrder, plainReason } from './refusals';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
+import { overlordName } from './peaceNews';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
 export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
@@ -110,7 +111,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const stability = stabilityOf(state, rules, player);
   const warSupport = warSupportOf(state, rules, player);
   const gain = mandateGainOf(state, rules, player);
-  const overlord = p.overlord ? countryName(state, p.overlord) : '';
+  const overlord = overlordName(state, player);
   const election = p.ideology === 'democratic' && p.nextElectionDay >= 0 ? dateFromHour(p.nextElectionDay * 24) : null;
   const check = (command: Command) => checkOrder(state, command, RULES);
   const conditions = agendaOf(state, player).conditions;

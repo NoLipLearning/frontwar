@@ -2,6 +2,9 @@ import { MILLI, formatDate, dateFromHour, surrenderTable, type BattleLog, type C
 import { locale } from './lang/language';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
+import { useState } from 'react';
+import { blocsOf } from './blocs';
+import { pt } from './lang/peace.en';
 
 const pct = (milli: number) => Math.round(milli / 10);
 
@@ -18,6 +21,7 @@ function battleTally(battles: BattleLog, country: string): { won: number; lost: 
 
 /** For each war: both sides side by side, member by member, from the state alone. */
 export function WarSummary({ state, land, battles, player }: { state: GameState; land: LandData; battles: BattleLog; player: string }) {
+  const [open, setOpen] = useState<string[]>([]);
   if (state.conflicts.length === 0) return null;
   const table = land.peace ? surrenderTable(state, land, land.peace) : undefined;
   const name = (id: string) => countryName(state, id);
@@ -44,6 +48,21 @@ export function WarSummary({ state, land, battles, player }: { state: GameState;
       </tr>
     );
   };
+  /** One side's rows: subjects folded under their overlord until asked for. */
+  const side = (c: Conflict, members: string[], leader: string) => blocsOf(state, members).flatMap(({ id, subjects }) => {
+    const key = `${c.id}|${id}`, shown = open.includes(key);
+    const armies = subjects.reduce((sum, s) => sum + (formations[s] ?? 0), 0);
+    return [
+      row(c, id, leader),
+      ...(subjects.length === 0 ? [] : [
+        <tr key={`${id}-subjects`} className="subject-row">
+          <td><button className="link" aria-expanded={shown} title={pt(shown ? 'bloc.hide' : 'bloc.show', { name: name(id) })} data-testid="war-subjects" onClick={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])}>{shown ? '▾' : '▸'} {pt('bloc.subjects', { n: subjects.length })}</button></td>
+          <td className="num">{n(armies)}</td><td colSpan={4} />
+        </tr>,
+        ...(shown ? subjects.map((s) => row(c, s, leader)) : []),
+      ]),
+    ];
+  });
   const war = (c: Conflict) => (
     <div key={c.id} className="war-summary" data-testid="war-summary">
       <h4>{wt('warsum.war', { a: name(c.attackerLeader), d: name(c.defenderLeader), days: Math.max(0, today - c.sinceDay) })}{c.limited ? ` ${wt('warsum.limited')}` : ''}</h4>
@@ -60,9 +79,9 @@ export function WarSummary({ state, land, battles, player }: { state: GameState;
         </thead>
         <tbody>
           <tr className="side-row"><th colSpan={6}>{wt('warsum.attackers')}</th></tr>
-          {c.attackers.map((id) => row(c, id, c.attackerLeader))}
+          {side(c, c.attackers, c.attackerLeader)}
           <tr className="side-row"><th colSpan={6}>{wt('warsum.defenders')}</th></tr>
-          {c.defenders.map((id) => row(c, id, c.defenderLeader))}
+          {side(c, c.defenders, c.defenderLeader)}
         </tbody>
       </table>
     </div>

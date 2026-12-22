@@ -2,6 +2,7 @@ import type { GameState, PoliticalEvent } from '../sim';
 import { wt } from './lang/war.en';
 import type { NewsGroup, NewsMode } from './settings';
 import { countryName } from './names';
+import { treatyKey, treatyLine } from './peaceNews';
 
 export type Tone = 'war' | 'peace' | 'bad' | 'good' | 'info';
 
@@ -22,7 +23,7 @@ export interface Message {
 
 const GROUPS: Partial<Record<PoliticalEvent['kind'], NewsGroup>> = {
   war: 'wars', joinedWar: 'wars', civilWar: 'wars', uprising: 'wars',
-  civilWarEnded: 'peace', borderPeace: 'peace',
+  civilWarEnded: 'peace', borderPeace: 'peace', peaceOffered: 'peace', peaceRefused: 'peace', whitePeace: 'peace',
   treaty: 'treaties', treatyBroken: 'treaties', guarantee: 'treaties', factionCreated: 'treaties', factionJoined: 'treaties',
   demand: 'threats', demandRefused: 'threats', demandMet: 'threats', justify: 'threats', warGoal: 'threats',
 };
@@ -39,13 +40,15 @@ export interface Seen {
   lastEvent: string;
   wars: Record<number, string>;
   conferences: string[];
+  /** Peace conferences settled so far that the game still remembers. */
+  treaties: string[];
 }
 
 const sig = (e: PoliticalEvent | undefined) => (e ? `${e.day}|${e.kind}|${e.a}|${e.b}|${e.detail}` : '');
 
 const TONES: Partial<Record<PoliticalEvent['kind'], Tone>> = {
   war: 'war', joinedWar: 'war', civilWar: 'war', uprising: 'war', treatyBroken: 'bad', demand: 'bad', demandRefused: 'bad', justify: 'bad', warGoal: 'bad',
-  civilWarEnded: 'peace', borderPeace: 'peace', treaty: 'good', demandMet: 'good', guarantee: 'good', factionCreated: 'good', factionJoined: 'good',
+  civilWarEnded: 'peace', borderPeace: 'peace', whitePeace: 'peace', peaceRefused: 'bad', treaty: 'good', demandMet: 'good', guarantee: 'good', factionCreated: 'good', factionJoined: 'good',
 };
 /** News the whole world hears as a headline; the rest is a headline only when it touches the player. */
 const WORLD_NEWS: PoliticalEvent['kind'][] = ['war', 'civilWar', 'civilWarEnded', 'borderPeace', 'treatyBroken'];
@@ -56,7 +59,7 @@ export function look(state: GameState): Seen {
   const wars: Record<number, string> = {};
   const name = (id: string) => countryName(state, id);
   for (const c of state.conflicts) wars[c.id] = `${name(c.attackerLeader)}|${name(c.defenderLeader)}|${[...c.attackers, ...c.defenders].join(',')}`;
-  return { lastEvent: sig(state.diplomacy.events[state.diplomacy.events.length - 1]), wars, conferences: state.conferences.map((c) => c.loser) };
+  return { lastEvent: sig(state.diplomacy.events[state.diplomacy.events.length - 1]), wars, conferences: state.conferences.map((c) => c.loser), treaties: state.peaceLog.map(treatyKey) };
 }
 
 /**
@@ -79,6 +82,12 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
   for (const loser of state.conferences.map((c) => c.loser)) {
     if (before.conferences.includes(loser)) continue;
     out.push({ key: `s${loser}${state.hour}`, hour: state.hour, text: wt(loser === player ? 'msg.surrenderYou' : 'msg.surrender', { name: name(loser) }), tone: loser === player ? 'bad' : 'peace', mine: loser === player, big: true, group: 'peace', country: loser });
+  }
+  for (const r of state.peaceLog) {
+    // Border wars tell their own news; `seats` marks a peace conference.
+    if (!r.seats || before.treaties.includes(treatyKey(r))) continue;
+    const mine = r.loser === player || r.seats.some((s) => s.country === player) || !!r.passed?.some((x) => x.country === player);
+    out.push({ key: `t${treatyKey(r)}`, hour: r.hour, text: treatyLine(state, r), tone: r.loser === player ? 'bad' : 'peace', mine, big: true, group: 'peace', country: r.loser });
   }
   const now = new Set(state.conflicts.map((c) => c.id));
   for (const id in before.wars) {

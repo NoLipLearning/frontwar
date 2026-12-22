@@ -620,6 +620,36 @@ export function demandCost(state: GameState, land: LandData, rules: PeaceRules, 
   }
 }
 
+/**
+ * What a winner's list of demands would cost it with nobody else at the table, read only: each
+ * demand's cost, or -1 for one it could not be given, and the points left. `after` is the land as it
+ * would stand then, so the interface can price what is still on offer with `demandCost`.
+ */
+export function demandBudget(state: GameState, land: LandData, rules: PeaceRules, loser: CountryId, winner: CountryId, pointsMilli: number, demands: Demand[]): { costs: number[]; leftMilli: number; after: GameState } {
+  const after: GameState = { ...state, states: { ...state.states }, countries: { ...state.countries } };
+  const costs = demands.map(() => -1);
+  let leftMilli = pointsMilli;
+  for (let progress = true; progress; ) {
+    progress = false;
+    for (let i = 0; i < demands.length; i++) {
+      if (costs[i]! >= 0) continue;
+      const d = demands[i]!;
+      const cost = after.countries[loser]!.overlord !== '' ? -1 : demandCost(after, land, rules, loser, winner, d);
+      if (cost < 0 || cost > leftMilli) continue;
+      costs[i] = cost;
+      leftMilli -= cost;
+      if (d.kind === 'puppet') after.countries[loser] = { ...after.countries[loser]!, overlord: winner };
+      else for (const id of statesOf(after, loser)) {
+        if (d.kind === 'take' ? id !== d.state : d.kind === 'liberate' && after.states[id]!.core !== d.country) continue;
+        after.states[id] = { ...after.states[id]!, owner: d.kind === 'liberate' ? d.country : winner };
+      }
+      progress = true;
+      break;
+    }
+  }
+  return { costs, leftMilli, after };
+}
+
 export function transfer(state: GameState, land: LandData, id: StateId, to: CountryId): void {
   state.states[id]!.owner = to;
   for (const p of land.provincesOfState[id] ?? []) delete state.control[p];
