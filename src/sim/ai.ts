@@ -1,6 +1,6 @@
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
-import { validateCommand, type Command } from './commands';
+import { buildBlock, validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY } from './calendar';
@@ -677,12 +677,11 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
       break;
     }
   }
-  // Not where an enemy holds ground already: a site there is likely lost before it is done.
-  if (atWarNow && round.land) {
-    const land = round.land;
-    const safe = (id: string) => (land.provincesOfState[id] ?? []).every((p) => controllerOf(state, land, p) === country);
-    for (let i = mine.length - 1; i >= 0; i--) if (!safe(mine[i]!)) mine.splice(i, 1);
-  }
+  // Only where the rules let it build: not where an enemy holds ground, nor on land won at a peace
+  // that has not settled yet. Such a state still has room and may have the best roads, and one that
+  // came first in the list took every order and had them all refused: a country that had won land
+  // built no factory again.
+  for (let i = mine.length - 1; i >= 0; i--) if (buildBlock(state, round.land, country, mine[i]!)) mine.splice(i, 1);
   const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
   // With a strategy file, the posture in force sets how many of the new sites are Arsenals.
   let arsenalsLeft = round.plan ? arsenalSites(state, country, round.plan.strategy, round.plan.posture, wanted) : 0;
