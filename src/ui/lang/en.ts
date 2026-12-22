@@ -1222,7 +1222,7 @@ export const en = {
   'event.prague.submit': 'Submit: the country comes under Germany',
   'event.prague.resist': 'Resist: Germany will declare war',
   'event.memel.title': 'An ultimatum over the port',
-  'event.memel.text': 'Germany demands the port of Klaipėda and the land around it, which was German before the last war. It is our only harbour.',
+  'event.memel.text': 'Germany demands the port of Klaipėda (Memel) and the land around it, which was German before the last war. It is our only harbour.',
   'event.memel.cede': 'Hand over Klaipėda',
   'event.memel.refuse': 'Refuse: Germany will declare war',
   'event.danzig.title': 'The last demand',

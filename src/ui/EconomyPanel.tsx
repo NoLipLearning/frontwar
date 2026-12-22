@@ -17,6 +17,7 @@ import { FormationsPanel } from './FormationsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
 import { Portrait } from './Portrait';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
+import { countryName, byCountryName, livingCountries } from './names';
 
 export type EconomyTab = 'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace';
 
@@ -183,7 +184,7 @@ function EmbargoSection({ state, player, issue }: { state: GameState; player: st
   const list = state.diplomacy.embargoes ?? [];
   const mine = list.filter((k) => k.startsWith(`${player}>`)).map((k) => k.slice(player.length + 1));
   const onMe = list.filter((k) => k.endsWith(`>${player}`)).map((k) => k.slice(0, k.length - player.length - 1));
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   return (
     <>
       <h2 title={t('trade.embargoWhy')}>{t('trade.embargoes')}</h2>
@@ -200,7 +201,7 @@ function EmbargoSection({ state, player, issue }: { state: GameState; player: st
       <select value="" aria-label={t('trade.embargoAdd')} title={t('trade.embargoWhy')} data-testid="embargo-add"
         onChange={(ev) => { if (ev.target.value) issue({ type: 'trade.embargo', country: player, target: ev.target.value, on: true }); }}>
         <option value="">{t('trade.embargoAdd')}</option>
-        {sortedIds(state.countries).filter((id) => id !== player && !mine.includes(id)).map((id) => <option key={id} value={id}>{name(id)}</option>)}
+        {byCountryName(state, [...livingCountries(state)].filter((id) => state.countries[id] && id !== player && !mine.includes(id))).map((id) => <option key={id} value={id}>{name(id)}</option>)}
       </select>
     </>
   );

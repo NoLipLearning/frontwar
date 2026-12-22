@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { STAT_KEYS, estimate, isAlive, measureCountries, sortedIds, type GameState, type IntelField, type IntelReport, type IntelRules, type LandData, type StatKey } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { showEstimate } from './IntelPanel';
+import { countryName } from './names';
 
 /** The ledger's columns: what each counts, and which intelligence field shows it for a foreign country. */
 export const LEDGER_COLUMNS: { key: StatKey | 'manpower'; field: IntelField }[] = [
@@ -43,7 +44,7 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, head
   const value = (id: string, key: StatKey | 'manpower') => (key === 'manpower' ? state.countries[id]?.manpower ?? 0 : measured[id]?.[STAT_KEYS.indexOf(key)] ?? 0);
   const ids = sortedIds(state.countries)
     .filter((id) => isAlive(state, id))
-    .filter((id) => filter === '' || state.countries[id]!.name.toLowerCase().includes(filter.toLowerCase()));
+    .filter((id) => filter === '' || countryName(state, id).toLowerCase().includes(filter.toLowerCase()));
   // Sorting uses what the player sees: the middle of a range, nothing for an unknown.
   const seen = (id: string, col: (typeof LEDGER_COLUMNS)[number]): { text: string; sortValue: number; why: string } => {
     const n = value(id, col.key);
@@ -82,7 +83,7 @@ export function LedgerScreen({ state, land, player, intel, intelOn, onPick, head
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className={r.id === player ? 'mine' : ''}>
-                  <td><button className="link" onClick={() => onPick(r.id)}>{state.countries[r.id]!.name}</button></td>
+                  <td><button className="link" onClick={() => onPick(r.id)}>{countryName(state, r.id)}</button></td>
                   {r.cells.map((c, i) => <td key={LEDGER_COLUMNS[i]!.key} className="num" title={c.why}>{c.text}</td>)}
                 </tr>
               ))}
