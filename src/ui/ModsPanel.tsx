@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { BASE_BOOKS, MODS_IN_USE } from '../game/setup';
-import { checkMod, readModList, writeModList, type Mod, type ModList } from '../game/mods';
+import { checkMod, modWarnings, readModList, writeModList, type Mod, type ModList } from '../game/mods';
 import { wt } from './lang/war.en';
 import { st } from './lang/setup.en';
+import guide from '../../docs/modding.md?raw';
 import { tipFor } from './refusals';
 
 /**
@@ -28,7 +29,7 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
       let mod: Mod;
       try {
         mod = JSON.parse(await picked.text()) as Mod;
-        if (!mod || typeof mod !== 'object') throw new Error('not a mod');
+        if (!mod || typeof mod !== 'object' || Array.isArray(mod)) throw new Error('not a mod');
       } catch {
         setProblem(wt('mods.notJson'));
         continue;
@@ -48,7 +49,7 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
     save({ ...list, mods });
   };
   return (
-    <div className={`overlay${dropping ? ' dropping' : ''}`} role="dialog" aria-label={wt('mods.title')} data-testid="mods"
+    <div className={`overlay over-start${dropping ? ' dropping' : ''}`} role="dialog" aria-label={wt('mods.title')} data-testid="mods"
       onDragOver={(e) => { e.preventDefault(); setDropping(true); }}
       onDragLeave={() => setDropping(false)}
       onDrop={(e) => { e.preventDefault(); setDropping(false); void addFiles([...e.dataTransfer.files]); }}>
@@ -64,12 +65,14 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
               {list.mods.map((m, i) => {
                 const problems = checkMod(m, BASE_BOOKS);
                 const on = list.on.includes(m.id);
+                const unknown = modWarnings(m, BASE_BOOKS);
                 return (
                   <tr key={m.id}>
                     <td><input type="checkbox" aria-label={wt('mods.turnOn', { name: m.name })} checked={on} disabled={problems.length > 0} title={problems.length > 0 ? wt('why.modBroken') : ''} onChange={() => save({ ...list, on: on ? list.on.filter((x) => x !== m.id) : [...list.on, m.id] })} /></td>
                     <td><strong>{m.name}</strong> <small>{m.version}</small>{m.description && <div className="muted">{m.description}</div>}</td>
                     <td className={problems.length > 0 ? 'bad' : ''}>
                       {problems.length > 0 ? <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul> : MODS_IN_USE.some((u) => u.id === m.id) ? wt('mods.inUse') : on ? wt('mods.afterReload') : wt('mods.off')}
+                      {unknown.length > 0 && <div className="hint" data-testid="mod-unknown">{wt('mods.unknown', { names: unknown.join(', ') })}</div>}
                     </td>
                     <td>
                       <button disabled={i === 0} title={tipFor(i === 0 && wt('why.first'), wt('mods.upWhy'))} aria-label={wt('mods.up')} onClick={() => move(i, -1)}>↑</button>
@@ -90,6 +93,13 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
         <div className="build">
           <button data-testid="mod-add" onClick={() => file.current?.click()}>{wt('mods.add')}</button>
           <button className="primary" disabled={!changed || online} title={online ? wt('mods.notOnline') : !changed ? wt('why.noChange') : ''} data-testid="mod-reload" onClick={() => location.reload()}>{wt('mods.reload')}</button>
+          <button data-testid="mod-guide" title={wt('mods.guideWhy')} onClick={() => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([guide], { type: 'text/markdown' }));
+            link.download = 'frontwar-modding.md';
+            link.click();
+            URL.revokeObjectURL(link.href);
+          }}>{wt('mods.guide')}</button>
           <button onClick={onClose}>{wt('settings.close')}</button>
         </div>
         {changed && <p className="hint">{wt('mods.changedHint')}</p>}
