@@ -90,6 +90,8 @@ html[data-skin]:not([data-skin='plain']) {
 .figure .art-icon { position: absolute; right: 6px; top: 6px; margin: 0; width: 1.7rem; height: 1.7rem; opacity: 0.9; }
 .figure strong { font-size: 1.45rem; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .figure strong .muted { font-size: 0.95rem; font-weight: 400; }
+/* "40 / 1,500" convoys needs two columns. */
+.figure.convoys { grid-column: span 2; }
 /* A manpower figure runs to eight or nine characters: its icon sits below it, not over it. */
 .figure.manpower .art-icon { top: auto; bottom: 4px; }
 .figure small { color: var(--muted); font-size: 0.76rem; line-height: 1.15; }

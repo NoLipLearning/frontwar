@@ -1,3 +1,4 @@
+import { isPlayer } from './options';
 import { HOURS_PER_DAY } from './calendar';
 import type { Modifiers } from './agenda';
 import { freeSlots, type EconomyRules } from './economy';
@@ -53,6 +54,8 @@ export interface EventRule {
   after?: string[];
   /** Earlier answers that rule it out, as `event:option`. */
   notAfter?: string[];
+  /** Agenda goals a person must have reached first, as [country, goal]: what the event tells of is theirs to do. Asked only of countries people play; the computer keeps history's date, as do games without Agendas (`goals`). */
+  playerGoal?: [CountryId, string][];
   /** States the event's country must still own. */
   owns?: StateId[];
   /** States that must be owned by a given country, as [state, country]. */
@@ -288,12 +291,13 @@ function hasTroopsIn(state: GameState, land: LandData, country: CountryId, hosts
   return false;
 }
 
-function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
+function ready(state: GameState, rule: EventRule, land?: LandData, goals = false): boolean {
   const record = state.events!;
   if (!ownsLand(state, rule.country)) return false;
   if (rule.until && state.hour >= hourOfDate(rule.until) + HOURS_PER_DAY) return false;
   if (rule.exists?.some((c) => !ownsLand(state, c))) return false;
   if (rule.gone?.some((c) => ownsLand(state, c))) return false;
+  if (goals && rule.playerGoal?.some(([c, goal]) => isPlayer(state, c) && !state.agendas[c]?.done.includes(goal))) return false;
   if (rule.atPeace?.some(([a, b]) => fighting(state, a, b))) return false;
   if (rule.atWar?.some(([a, b]) => !fighting(state, a, b))) return false;
   if (rule.atWarAtAll !== undefined && atWarAtAll(state, rule.country) !== rule.atWarAtAll) return false;
@@ -354,7 +358,7 @@ export function dailyEvents(state: GameState, land: LandData, rules?: EconomyRul
     const waiting = new Set(record.pending.map((p) => p.event));
     for (const rule of data.events) {
       if (answered.has(rule.id) || waiting.has(rule.id) || dropped(record, rule)) continue;
-      if (state.hour < hourOfDate(rule.date) || !ready(state, rule, land)) continue;
+      if (state.hour < hourOfDate(rule.date) || !ready(state, rule, land, rules?.agendas !== undefined)) continue;
       const next = unasked(state, rule) ?? rule;
       if (!waiting.has(next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
     }
@@ -406,7 +410,7 @@ export function answerPending(state: GameState, land: LandData, waiting: Pending
   // The demand is sent: the country it goes to is asked at once.
   if (rule.asks && option === 0) {
     const next = land.events?.events.find((e) => e.id === rule.asks);
-    if (next && ready(state, next, land) && !record.pending.some((p) => p.event === next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
+    if (next && ready(state, next, land, rules?.agendas !== undefined) && !record.pending.some((p) => p.event === next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
   }
 }
 

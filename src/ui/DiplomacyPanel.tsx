@@ -131,7 +131,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const justifying = op ? me.justifying.find((j) => j.target === other) : undefined;
   const goal = op && !isAtWar(state, player, other) ? me.warGoals.find((g) => g.target === other) : undefined;
   const offers = state.diplomacy.offers.filter((o) => o.to === player);
-  const news = mergeNews(state.diplomacy.events).reverse().slice(0, 20);
+  const news = mergeNews(state.diplomacy.events, (c) => (c === player ? 0 : state.countries[c]?.overlord ? 2 : 1)).reverse().slice(0, 20);
   const enemyOf = (o: (typeof offers)[number]) => {
     const c = state.conflicts.find((w) => w.id === o.war);
     return c ? (o.side === 'attackers' ? c.defenderLeader : c.attackerLeader) : '';

@@ -144,6 +144,9 @@ export const refusalText: Record<string, string> = {
 
   // The high command, volunteers and access.
   'There is no high command in this game': 'The high command is not part of this game',
+  'That general already leads this army': 'That general already leads this army',
+  'That general is not free': 'That general is leading another army or is not on your staff',
+  'Too many formations for that general': 'One of the armies is too large for its new general. Only a field marshal can lead that many formations',
   'Already a field marshal': 'This general is already a field marshal',
   'Not enough command power': 'You do not have enough command power yet: it builds up every day',
   'Unknown order': 'That order is not part of this game',
@@ -456,6 +459,8 @@ export const orderText: Record<string, string> = {
   'army.invade': 'The landing could not be planned',
   'army.line': 'The defensive line could not be drawn there',
   'army.order': 'The army cannot carry out that order right now',
+  'army.appoint': 'That general could not be given the army',
+  'army.swapGeneral': 'The two generals could not change places',
   'army.promote': 'The general cannot be promoted right now',
   'army.release': 'Those formations could not be taken out of their army',
   'army.trait': 'The general cannot be taught that right now',

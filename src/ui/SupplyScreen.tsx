@@ -74,7 +74,7 @@ export function SupplyScreen({ state, land, player, lines, stateName, portName, 
     return rows.join('\n');
   };
   const figure = (id: string, value: ReactNode, label: string, why: string, tone = '') => (
-    <div key={id} className={`figure ${tone}`} title={why} data-testid={`supply-${id}`}><strong>{value}</strong><small>{label}</small></div>
+    <div key={id} className={`figure ${id} ${tone}`} title={why} data-testid={`supply-${id}`}><strong>{value}</strong><small>{label}</small></div>
   );
   const routes = mine.filter((l) => l.link === 'sea' && l.route.length > 0);
 

@@ -33,6 +33,7 @@ export * from './alarmlog';
 export * from './invariants';
 export * from './civilwar';
 export * from './wartime';
+export * from './generals';
 export * from './resistance';
 export * from './relations';
 export * from './relations-ai';
