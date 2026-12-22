@@ -1,4 +1,5 @@
-import type { LoadedWorld } from './loadWorld';
+import { scratchCanvas, type LoadedWorld } from './loadWorld';
+import { fetchFile } from '../fetchFile';
 
 import { TERRAINS, type Terrain } from '../../sim';
 import { settings } from '../settings';
@@ -328,6 +329,9 @@ void main() {
 }`;
 
 
+/** The browser has no WebGL 2, or has it switched off. */
+export class NoWebGL extends Error {}
+
 export class MapRenderer {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
@@ -346,7 +350,7 @@ export class MapRenderer {
 
   constructor(private canvas: HTMLCanvasElement, private data: LoadedWorld) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
-    if (!gl) throw new Error('This browser does not support WebGL2, which the map needs.');
+    if (!gl) throw new NoWebGL('WebGL 2');
     this.gl = gl;
     const { world, ids } = data;
     if (world.provinces.length >= PALETTE_WIDTH) throw new Error('Too many provinces for the palette');
@@ -498,16 +502,14 @@ export class MapRenderer {
    * Loads the painted ground (public/art/textures): one picture per kind of terrain and one for
    * the sea. Until it arrives, or if it cannot be loaded, the map paints plain colours.
    */
-  async loadTextures(base: string): Promise<boolean> {
+  async loadTextures(): Promise<boolean> {
     const names = [...TERRAINS.map((t) => `terrain-${t}`), 'sea'];
     const size = 512;
     try {
       const layers = await Promise.all(names.map(async (name) => {
-        const response = await fetch(`${base}art/textures/${name}.webp`);
-        if (!response.ok) throw new Error(`${name}: ${response.status}`);
+        const response = await fetchFile(`art/textures/${name}.webp`);
         const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
-        const canvas = new OffscreenCanvas(size, size);
-        const ctx = canvas.getContext('2d')!;
+        const { ctx } = scratchCanvas(size, size);
         ctx.drawImage(bitmap, 0, 0);
         bitmap.close();
         return ctx.getImageData(0, 0, size, size).data;

@@ -4,8 +4,132 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FrontWar</title>
+    <meta name="description" content="{{boot.description}}" />
+    <meta name="theme-color" content="#12161a" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <!-- Asked for at once, side by side with the game's code, instead of one after another once it runs. -->
+    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%scenario/1936.json" />
+    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%map/world.json" />
+    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%map/provinces.webp" />
+    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%map/seas.webp" />
+    <!-- The loading screen: on the page before any other file has arrived, so its look and its few lines of code are here. -->
+    <style>
+      html { background: #12161a; }
+      #boot {
+        position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 14px; padding: 24px; text-align: center; color: #e3e1d9; overflow: auto;
+        font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: linear-gradient(rgba(10, 13, 17, 0.55), rgba(10, 13, 17, 0.88)), url(%BASE_URL%art/title/title.webp) center / cover, #12161a;
+      }
+      #boot h1 { margin: 0; padding-left: 0.3em; font: 600 clamp(2rem, 7vw, 3.4rem)/1.2 Oswald, 'Arial Narrow', 'Liberation Sans Narrow', sans-serif; letter-spacing: 0.3em; color: #d6a548; }
+      #boot h2 { margin: 0; font-size: 1.25rem; }
+      #boot p { margin: 0; max-width: 36rem; }
+      #boot .boot-bar { width: min(420px, 76vw); height: 8px; background: #0e1114; border: 1px solid #333d48; border-radius: 4px; overflow: hidden; }
+      #boot .boot-bar span { display: block; height: 100%; width: 100%; background: #d6a548; transform-origin: left; transform: scaleX(0.03); transition: transform 0.5s ease-out; }
+      #boot .boot-tip { color: #a3adb7; min-height: 3em; }
+      #boot button { font: inherit; padding: 8px 22px; color: #1c1407; background: #d6a548; border: 0; border-radius: 5px; cursor: pointer; }
+      #boot button:focus-visible { outline: 3px solid #e3e1d9; outline-offset: 2px; }
+      #boot details { max-width: 36rem; color: #a3adb7; font-size: 0.85rem; overflow-wrap: anywhere; }
+      #boot [hidden] { display: none; }
+      @media (prefers-reduced-motion: reduce) { #boot .boot-bar span { transition: none; } }
+    </style>
   </head>
   <body>
+    <div id="boot" data-testid="loading">
+      <h1>{{boot.title}}</h1>
+      <div data-boot="going" role="status">
+        <div class="boot-bar" role="progressbar" aria-label="{{boot.start}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+        <p data-boot="step" style="margin-top: 14px">{{boot.start}}</p>
+      </div>
+      <p data-boot="tip" class="boot-tip"></p>
+      <p data-boot="slow" hidden>{{boot.slow}}</p>
+      <div data-boot="failed" role="alert" hidden>
+        <h2>{{boot.failed}}</h2>
+        <p data-boot="why" style="margin: 10px 0 18px"></p>
+        <button type="button" data-boot="retry" data-testid="boot-retry">{{boot.retry}}</button>
+        <details data-boot="more" style="margin-top: 18px"><summary>{{boot.detail}}</summary><span data-boot="detail"></span></details>
+      </div>
+      <noscript><p>{{boot.noscript}}</p></noscript>
+      <template data-boot="words">
+        <i data-id="code">{{boot.code}}</i><i data-id="scenario">{{boot.scenario}}</i><i data-id="world">{{boot.world}}</i><i data-id="map">{{boot.map}}</i>
+        <i data-id="fail.file">{{boot.fail.file}}</i><i data-id="fail.webgl">{{boot.fail.webgl}}</i><i data-id="fail.old">{{boot.fail.old}}</i>
+        <i data-id="fail.map">{{boot.fail.map}}</i><i data-id="fail.crash">{{boot.fail.crash}}</i><i data-id="offline">{{boot.offline}}</i>
+      </template>
+    </div>
+    <script>
+      // Kept to old, plain JavaScript, so that even a browser too old for the game can say so. The game talks
+      // to it through src/ui/boot.ts.
+      (function () {
+        var box = document.getElementById('boot'), words = {}, shown = 0.03, failed = false, open = true, running = false;
+        function part(name) { return box.querySelector('[data-boot="' + name + '"]'); }
+        var list = (part('words').content || part('words')).querySelectorAll('i');
+        for (var i = 0; i < list.length; i++) words[list[i].getAttribute('data-id')] = list[i].textContent;
+        var bar = box.querySelector('.boot-bar');
+        function show(share) {
+          shown = Math.max(shown, share);
+          bar.firstChild.style.transform = 'scaleX(' + shown + ')';
+          bar.setAttribute('aria-valuenow', String(Math.round(shown * 100)));
+        }
+        var goal = 0.35;
+        // Between two milestones the bar creeps towards the next, slower and slower, so it never looks stuck.
+        var creep = setInterval(function () { show(shown + (goal - shown) * 0.04); }, 250);
+        var slow = setTimeout(function () { if (open && !failed) part('slow').hidden = false; }, 20000);
+        var boot = window.frontwarBoot = {
+          get failed() { return failed; },
+          step: function (id, share, next) {
+            if (failed || !open) return;
+            running = true;
+            goal = next;
+            show(share);
+            if (words[id]) part('step').textContent = words[id];
+          },
+          tip: function (text) { part('tip').textContent = text; },
+          done: function () {
+            if (failed || !open) return;
+            open = false;
+            clearInterval(creep);
+            clearTimeout(slow);
+            box.remove();
+          },
+          fail: function (why, detail) {
+            // The first reason is the one that matters; what follows is usually its echo.
+            if (failed) return;
+            failed = true;
+            clearInterval(creep);
+            clearTimeout(slow);
+            if (!box.parentNode) document.body.appendChild(box);
+            part('going').hidden = part('tip').hidden = part('slow').hidden = true;
+            part('failed').hidden = false;
+            part('why').textContent = words['fail.' + why] || words['fail.crash'];
+            part('detail').textContent = detail || '';
+            part('more').hidden = !detail;
+            part('retry').focus();
+          }
+        };
+        part('retry').onclick = function () {
+          var button = part('retry');
+          button.disabled = true;
+          // Fetches the page itself afresh first: after an update an old copy asks for files that are gone.
+          fetch(location.href, { cache: 'reload' }).then(function () { location.reload(); }, function () {
+            button.disabled = false;
+            part('why').textContent = words.offline;
+          });
+        };
+        window.addEventListener('error', function (e) {
+          // Only until the game's code runs: from then on the game itself says what went wrong.
+          if (!open || running) return;
+          var t = e.target;
+          if (t && t !== window && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) boot.fail('file', t.src || t.href);
+          else if (e.message && String(e.filename).indexOf(location.origin) === 0) boot.fail('crash', e.message);
+        }, true);
+        if (!('noModule' in document.createElement('script')) || !window.createImageBitmap || !window.fetch) return boot.fail('old');
+        var gl = null;
+        try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { gl = null; }
+        if (!gl) return boot.fail('webgl');
+        var lose = gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/ui/main.tsx"></script>
   </body>

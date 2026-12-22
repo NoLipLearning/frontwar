@@ -17,6 +17,8 @@ interface Props {
   /** A double click on a province; `visible` says whether another province is inside the map window now. */
   onDouble?: (province: number, visible: (province: number) => boolean) => void;
   onLoaded: (world: LoadedWorld) => void;
+  /** The map cannot be shown: a file did not arrive, or the browser cannot draw it. */
+  onFailed: (error: unknown) => void;
   /** Filled with the map's zoom (a factor above 1 zooms in), for the app's zoom buttons. */
   zoom?: { current: ((factor: number) => void) | null };
   /** Workshops per state, in world order, for the industry map mode. */
@@ -133,7 +135,7 @@ const MIN_DETAIL = 0.5;
 /** The map is drawn sharp again this long (milliseconds) after it stops moving, or three slow frames if longer. */
 const SHARP_AFTER_MS = 180;
 
-export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, onFailed, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -167,7 +169,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         // whole map shader on the graphics card. `counters`: only the layer drawn over it (formations, fleets,
         // arrows, the selection box), which is far cheaper. Most changes while the clock runs are counters only.
         let selectedId = 0, hoverId = 0, dirty = true, counters = false, frame = 0;
-        void renderer.loadTextures(import.meta.env.BASE_URL).then((ok) => { if (ok && !cancelled) dirty = true; });
+        void renderer.loadTextures().then((ok) => { if (ok && !cancelled) dirty = true; });
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [], mapOdds: number[] = [];
         let mapBases: MapBase[] = [];
         let mapPlans: MapPlan[] = [], mapMarks: number[] = [];
@@ -1152,7 +1154,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         };
       })
       .catch((error: unknown) => {
-        if (!cancelled) setStatus(error instanceof Error ? error.message : String(error));
+        if (cancelled) return;
+        setStatus(error instanceof Error ? error.message : String(error));
+        onFailed(error);
       });
     return () => {
       cancelled = true;

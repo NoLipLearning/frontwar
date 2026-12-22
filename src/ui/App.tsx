@@ -12,51 +12,58 @@ import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { EconomyPanel, type EconomyTab } from './EconomyPanel';
-import { MultiplayerPanel } from './MultiplayerPanel';
-import { GameRulesPanel } from './GameRules';
 import { ReplayBar, replayControl } from './Replay';
 import { st } from './lang/setup.en';
 import { replayLength } from '../sim';
-import { AgendaPanel } from './AgendaPanel';
 import { NavyPanel } from './NavyPanel';
 import { describe } from './PeacePanel';
-import { ChartsScreen } from './ChartsScreen';
-import { AlarmHistory } from './AlarmHistory';
-import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { SoundMenu, TopBar } from './TopBar';
 import { AlertRow, ArmyBar, CloseButton, GameMenu, LeaderChip, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, WIDE_SCREENS, type Screen, type ScreenButton } from './Hud';
 import { StatePeople } from './StatePeople';
-import { SupplyScreen } from './SupplyScreen';
 import { sound } from './audio/sound';
-import { ResearchScreen } from './ResearchScreen';
 import { HoverCards } from './HoverCard';
 import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapHover, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
-import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
+import { NoWebGL, supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
-import { WarRoomPanel } from './WarRoomPanel';
 import { recordEquipment } from './equipmentHistory';
-import { SettingsPanel } from './SettingsPanel';
-import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
-import { LedgerScreen } from './LedgerScreen';
 import { ConfirmHost, askConfirm } from './confirm';
-import { KeyHelp } from './KeyHelp';
-import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
 import { IconLabel } from './SkinIcon';
 import { SearchBox, type SearchHit } from './SearchBox';
-import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
 import { checkAchievements } from './achievements';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
+import { bootDone, bootFail, bootStep, bootTip } from './boot';
+import { ScreenBoundary } from './Crash';
+import { MissingFile } from './fetchFile';
+import { fetchScreens, lazyScreen } from './lazyScreen';
 import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
+
+/** Screens whose code is not needed to start: fetched once the game is on the screen (lazyScreen.tsx). */
+const AgendaPanel = lazyScreen(() => import('./AgendaPanel').then((m) => m.AgendaPanel));
+const AlarmHistory = lazyScreen(() => import('./AlarmHistory').then((m) => m.AlarmHistory));
+const ChartsScreen = lazyScreen(() => import('./ChartsScreen').then((m) => m.ChartsScreen));
+const Console = lazyScreen(() => import('./Console').then((m) => m.Console));
+const GameRulesPanel = lazyScreen(() => import('./GameRules').then((m) => m.GameRulesPanel));
+const KeyHelp = lazyScreen(() => import('./KeyHelp').then((m) => m.KeyHelp));
+const LedgerScreen = lazyScreen(() => import('./LedgerScreen').then((m) => m.LedgerScreen));
+const ModsPanel = lazyScreen(() => import('./ModsPanel').then((m) => m.ModsPanel));
+const MultiplayerPanel = lazyScreen(() => import('./MultiplayerPanel').then((m) => m.MultiplayerPanel));
+const ResearchScreen = lazyScreen(() => import('./ResearchScreen').then((m) => m.ResearchScreen));
+const SavesPanel = lazyScreen(() => import('./SavesPanel').then((m) => m.SavesPanel));
+const SettingsPanel = lazyScreen(() => import('./SettingsPanel').then((m) => m.SettingsPanel));
+const SupplyScreen = lazyScreen(() => import('./SupplyScreen').then((m) => m.SupplyScreen));
+const WarRoomPanel = lazyScreen(() => import('./WarRoomPanel').then((m) => m.WarRoomPanel));
+const Encyclopaedia = lazyScreen(() => import('./Encyclopaedia').then((m) => m.Encyclopaedia));
+const Briefing = lazyScreen(() => import('./Encyclopaedia').then((m) => m.Briefing));
 
 const MODES: MapMode[] = ALL_MODES;
 
@@ -138,7 +145,14 @@ export function App() {
   const openWiki = (page: string) => { setWikiPage(page); setScreen('wiki'); };
   const [briefingFor, setBriefingFor] = useState('');
   const [focus, setFocus] = useState({ province: 0, n: 0 });
-  const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
+  // The loading screen (index.html) goes once there is a world to show; then the rest of the screens are fetched.
+  useEffect(() => bootTip(wt('loading.tip', { tip: wt(`tip.${1 + Math.floor(Math.random() * 8)}`) })), []);
+  const opened = game.ready && loaded !== null;
+  useEffect(() => {
+    if (!opened) return;
+    bootDone();
+    void fetchScreens();
+  }, [opened]);
   const startWorkshops = useRef(0);
   game.setPlayer(player);
 
@@ -752,6 +766,7 @@ export function App() {
     flash(next.length > 0 ? t('select.count', { n: next.length }) : wt('select.emptyBox'));
   };
   const skies = loaded && game.land?.terrainRules.weather ? loaded.world.states.map((s) => { const sky = skyOf(game.state, game.land, s.id); return sky === 'clear' ? '' : sky; }) : [];
+  const onMapFailed = (error: unknown) => bootFail(error instanceof MissingFile ? 'file' : error instanceof NoWebGL ? 'webgl' : 'map', error instanceof Error ? error.message : String(error));
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
     game.setWorld(data.world);
@@ -975,12 +990,13 @@ export function App() {
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} onFailed={onMapFailed} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
           {screen !== '' && (
             <div className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
+              <ScreenBoundary name={screen} head={head}>
               {screen === 'mp' ? (
                 <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} issue={game.issue} />
               ) : screen === 'wiki' ? (
@@ -1022,6 +1038,7 @@ export function App() {
               )}
             />
               )}
+              </ScreenBoundary>
             </div>
           )}
           <div className="dock-inspect">
@@ -1473,14 +1490,6 @@ export function App() {
           onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
           onClose={() => setSavesOpen(false)}
         />
-      )}
-      {(!game.ready || !loaded) && (
-        <div className="loading" data-testid="loading" role="status">
-          <h1>{wt('loading.title')}</h1>
-          <div className="loading-bar"><span /></div>
-          <p>{wt(game.ready ? 'loading.map' : 'loading.scenario')}</p>
-          <p className="muted">{wt('loading.tip', { tip: wt(`tip.${tip}`) })}</p>
-        </div>
       )}
       {notice && <div className="notice" role="status">{notice}</div>}
     </div>

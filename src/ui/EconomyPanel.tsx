@@ -2,21 +2,23 @@ import { locale } from './lang/language';
 import type { ReactNode } from 'react';
 import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
-import { AirPanel } from './AirPanel';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { IntelPanel } from './IntelPanel';
 import { PeacePanel } from './PeacePanel';
 import { DiplomacyPanel } from './DiplomacyPanel';
 import { PoliticsPanel } from './PoliticsPanel';
-import { ProductionScreen } from './ProductionScreen';
-import { EquipmentScreen } from './EquipmentScreen';
 import { opinionWhy } from './tradeOpinion';
-import { ConstructionScreen } from './ConstructionScreen';
-import { TradeScreen } from './TradeScreen';
 import { FormationsPanel } from './FormationsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
+import { lazyScreen } from './lazyScreen';
 import { Portrait } from './Portrait';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
+
+const AirPanel = lazyScreen(() => import('./AirPanel').then((m) => m.AirPanel));
+const ProductionScreen = lazyScreen(() => import('./ProductionScreen').then((m) => m.ProductionScreen));
+const EquipmentScreen = lazyScreen(() => import('./EquipmentScreen').then((m) => m.EquipmentScreen));
+const ConstructionScreen = lazyScreen(() => import('./ConstructionScreen').then((m) => m.ConstructionScreen));
+const TradeScreen = lazyScreen(() => import('./TradeScreen').then((m) => m.TradeScreen));
 
 export type EconomyTab = 'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace';
 

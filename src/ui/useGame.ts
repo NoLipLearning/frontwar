@@ -46,7 +46,10 @@ function readTokens(): Record<string, string> {
     return {};
   }
 }
+import { bootFail, bootStep } from './boot';
+import { fetchFile } from './fetchFile';
 import { lastTook, note } from './perf';
+import { setRescue } from './rescue';
 import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
 
@@ -54,6 +57,16 @@ import { t } from './lang/en';
 const MIN_REDRAW_MS = 150;
 /** ...and the screens may take at most a sixth of the time between redraws. */
 const REDRAW_COST_FACTOR = 6;
+/** While the clock runs the game gets a turn this often (milliseconds), about once a frame... */
+const TURN_MS = 16;
+/** ...and works at most about this long in it, or this long while it is falling behind the chosen speed. */
+const BUDGET_MS = 6;
+const BUSY_BUDGET_MS = 11;
+/** The longest stretch of real time one turn is asked to make up, and how far the game may fall behind before hours are dropped. */
+const MAX_GAP_MS = 250;
+const CATCH_UP_MS = 750;
+/** Turns in a row behind the clock (about half a second) before the player is told the machine cannot keep up. */
+const LAG_TURNS = 30;
 
 const SAVE_KEY = 'frontwar.save';
 /** The Charts history is saved beside the game, not inside it, so it never changes the save format. */
@@ -104,7 +117,7 @@ export function useGame() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${import.meta.env.BASE_URL}scenario/1936.json`)
+    fetchFile('scenario/1936.json')
       .then((r) => r.json() as Promise<Scenario>)
       .then((scenario) => {
         if (cancelled) return;
@@ -112,8 +125,10 @@ export function useGame() {
         if (landRef.current) { landRef.current.commanders = scenario.commanders; landRef.current.admirals = scenario.admirals; }
         sessionRef.current = new GameSession(newState(scenario), RULES, landRef.current);
         setReady(true);
+        bootStep('scenario');
       })
-      .catch(() => setReady(true));
+      // Without the 1936 start there is no game: say so rather than open an empty world.
+      .catch((error: unknown) => { if (!cancelled) bootFail('file', error instanceof Error ? error.message : String(error)); });
     return () => {
       cancelled = true;
     };
@@ -121,44 +136,55 @@ export function useGame() {
 
   /** True while this machine cannot keep up with the chosen speed: the game then runs as fast as it can instead. */
   const [lagging, setLagging] = useState(false);
+  /** An error in the simulation stops the clock and goes to the crash screen, which offers to save the game (Crash.tsx). */
+  const [broken, setBroken] = useState<{ error: unknown } | null>(null);
+  if (broken) throw broken.error;
   useEffect(() => {
     const hoursPerSecond = SPEED_HOURS_PER_SECOND[speed] ?? 0;
     if (hoursPerSecond === 0) {
       setLagging(false);
       return;
     }
-    const framesPerSecond = 20;
-    // At most this much of each frame goes to the game, so the map and buttons never freeze. A game day's
-    // end (the daily rules and the computer's plans) is one piece of work and may still run past it.
-    const budgetMs = 14;
-    let carry = 0;
+    let owed = 0;
     let behind = 0;
+    let last = performance.now();
     // The screens are redrawn less often than the game moves: often enough for the clock and the counters to
     // look alive, never so often that redrawing them takes the time the map needs to pan smoothly. A slow
     // machine (redraws that take long) redraws less often still.
     let lastDraw = 0;
+    let drawnHour = -1;
     const timer = setInterval(() => {
-      carry += hoursPerSecond / framesPerSecond;
-      const whole = Math.floor(carry);
-      if (whole <= 0) return;
+      const session = sessionRef.current!;
       const started = performance.now();
-      let done = 0;
-      while (done < whole && performance.now() - started < budgetMs) {
-        const step = Math.min(6, whole - done);
-        sessionRef.current!.advance(step);
-        done += step;
+      // Real time since the last turn, but never a long gap (another tab was in front, or the machine slept).
+      owed += (hoursPerSecond * Math.min(MAX_GAP_MS, started - last)) / 1000;
+      last = started;
+      // Hours there was no time for are let go rather than piled up, so the clock never races to catch up.
+      const most = Math.max(1, (hoursPerSecond * CATCH_UP_MS) / 1000);
+      behind = owed > most ? Math.min(LAG_TURNS * 2, behind + 1) : Math.max(0, behind - 1);
+      owed = Math.min(owed, most);
+      setLagging(behind >= LAG_TURNS);
+      // The screens show whole hours only, and get a turn of their own, apart from the game's work.
+      if (!session.midHour && session.state.hour !== drawnHour && started - lastDraw >= Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) {
+        lastDraw = started;
+        drawnHour = session.state.hour;
+        redraw();
+        return;
+      }
+      if (owed < 1 && !session.midHour) return;
+      // An hour is played in parts (GameSession.stepPart), so the heavy end of a day is spread over several
+      // turns and the map keeps moving in between.
+      const budget = behind > 0 ? BUSY_BUDGET_MS : BUDGET_MS;
+      try {
+        do {
+          if (session.stepPart()) owed -= 1;
+        } while ((owed >= 1 || session.midHour) && performance.now() - started < budget);
+      } catch (error) {
+        clearInterval(timer);
+        setBroken({ error });
       }
       note('simulation', performance.now() - started);
-      // Hours this frame had no time for are let go rather than piled up, so the clock never races to catch up.
-      carry -= whole;
-      behind = done < whole ? Math.min(framesPerSecond, behind + 1) : Math.max(0, behind - 1);
-      setLagging(behind >= framesPerSecond / 2);
-      const now = performance.now();
-      if (now - lastDraw >= Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) {
-        lastDraw = now;
-        redraw();
-      }
-    }, 1000 / framesPerSecond);
+    }, TURN_MS);
     return () => clearInterval(timer);
   }, [speed]);
 
@@ -232,6 +258,7 @@ export function useGame() {
       name = '';
       ironRef.current ||= `i${Date.now()}`;
     }
+    session.settle();
     const text = saveGame(session.state, SAVE_STAMP);
     let kept = false;
     try {
@@ -309,8 +336,16 @@ export function useGame() {
   /** The game as the text of a save file, to keep or to send to a friend. */
   const exportSave = useCallback((): string => {
     const session = netRef.current?.session ?? sessionRef.current!;
+    session.settle();
     return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats, replay: session.replay });
   }, []);
+
+  // What the crash screen saves the game with, should the interface break.
+  useEffect(() => setRescue({
+    save: (name) => save('manual', name),
+    file: exportSave,
+    playing: () => (netRef.current?.session ?? sessionRef.current!).state.hour > 0,
+  }), [save, exportSave]);
 
   /** Opens the text of a save file. Returns the country it was played as, or null when it is not a FrontWar save. */
   const importSave = useCallback((text: string): string | null => {
@@ -332,7 +367,7 @@ export function useGame() {
     ironRef.current = '';
     if (year === 1939) {
       try {
-        const file = (await (await fetch(`${import.meta.env.BASE_URL}scenario/1939.json`)).json()) as { format?: string; save?: string };
+        const file = (await (await fetchFile('scenario/1939.json')).json()) as { format?: string; save?: string };
         if (file.format !== 'frontwar-start' || typeof file.save !== 'string') return false;
         sessionRef.current = new GameSession(loadGame(file.save), RULES, landRef.current);
       } catch {
@@ -363,6 +398,7 @@ export function useGame() {
 
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
+    sessionRef.current!.settle();
     landRef.current = buildLand(world, scenarioRef.current);
     sessionRef.current!.land = landRef.current;
     if (netRef.current?.session) netRef.current.session.land = landRef.current;
@@ -403,6 +439,8 @@ export function useGame() {
   const net = netRef.current;
   const online = net?.session ?? null;
   const session = online ?? sessionRef.current;
+  // The screens never see an hour half played.
+  session.settle();
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   // In multiplayer the server decides who the computer plays, the same on every machine.
   session.logBattles = true;
