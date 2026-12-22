@@ -1716,6 +1716,234 @@
       "historical": 0
     },
     {
+      "id": "burning_concern",
+      "country": "DEU",
+      "date": "1937-03-21",
+      "until": "1937-05-31",
+      "ideology": [
+        "fascist"
+      ],
+      "options": [
+        {
+          "id": "presses",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -10
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 5
+            }
+          ]
+        },
+        {
+          "id": "ignore",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 10
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": -15
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "The papal letter Mit brennender Sorge, read in German churches on Palm Sunday, 21 March 1937; the state seized copies and closed the presses that printed it."
+    },
+    {
+      "id": "state_steelworks",
+      "country": "DEU",
+      "date": "1937-07-23",
+      "until": "1937-10-31",
+      "ideology": [
+        "fascist"
+      ],
+      "owns": [
+        "DEU-004"
+      ],
+      "options": [
+        {
+          "id": "state",
+          "effects": [
+            {
+              "type": "resource",
+              "resource": "steel",
+              "amount": 300,
+              "state": "DEU-004"
+            },
+            {
+              "type": "stability",
+              "milli": -10
+            }
+          ]
+        },
+        {
+          "id": "ruhr",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 10
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "The state steel company at Salzgitter, announced on 23 July 1937 against the wishes of the Ruhr firms. Source: en.wikipedia.org/wiki/Reichswerke_Hermann_G%C3%B6ring."
+    },
+    {
+      "id": "high_command_1938",
+      "country": "DEU",
+      "date": "1938-02-04",
+      "until": "1938-04-30",
+      "ideology": [
+        "fascist"
+      ],
+      "options": [
+        {
+          "id": "take",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -10
+            },
+            {
+              "type": "popularity",
+              "ideology": "fascist",
+              "milli": 10
+            }
+          ]
+        },
+        {
+          "id": "generals",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 20
+            },
+            {
+              "type": "warSupport",
+              "milli": -20
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "The war minister and the army's commander were removed and the war ministry replaced by a high command under the head of state, 4 February 1938 (the Blomberg-Fritsch affair)."
+    },
+    {
+      "id": "secret_police_chief",
+      "country": "SUN",
+      "date": "1938-11-25",
+      "until": "1939-02-28",
+      "ideology": [
+        "communist"
+      ],
+      "after": [
+        "great_purge:purge"
+      ],
+      "options": [
+        {
+          "id": "replace",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 10
+            }
+          ]
+        },
+        {
+          "id": "keep",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -20
+            },
+            {
+              "type": "warSupport",
+              "milli": -10
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "Beria took over the secret police from Yezhov on 25 November 1938 and the repression eased. Source: en.wikipedia.org/wiki/Lavrentiy_Beria."
+    },
+    {
+      "id": "supreme_court",
+      "country": "USA",
+      "date": "1937-02-05",
+      "until": "1937-04-30",
+      "ideology": [
+        "democratic"
+      ],
+      "options": [
+        {
+          "id": "bill",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": -10
+            },
+            {
+              "type": "mandate",
+              "amountMilli": 10000
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 10
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "Roosevelt sent Congress his bill to add judges to the Supreme Court on 5 February 1937; it failed that summer."
+    },
+    {
+      "id": "ten_thousand_planes",
+      "country": "USA",
+      "date": "1938-11-14",
+      "until": "1939-02-28",
+      "atWarAtAll": false,
+      "options": [
+        {
+          "id": "ask",
+          "effects": [
+            {
+              "type": "warSupport",
+              "milli": 10
+            },
+            {
+              "type": "equipment",
+              "equipment": "fighter",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "id": "quiet",
+          "effects": [
+            {
+              "type": "stability",
+              "milli": 10
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "Roosevelt told his service chiefs on 14 November 1938 that he wanted 10,000 aircraft in two years. Source: airandspaceforces.com/article/1209commander."
+    },
+    {
       "id": "fra_devaluation",
       "country": "FRA",
       "date": "1936-09-26",
