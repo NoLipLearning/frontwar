@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { LAW_GROUPS, agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, isAtWar, validateCommand, researchSlots, shipyardCount, sortedIds, treeOf, underTreaty, yardSlots, type Command, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import { LAW_GROUPS, agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, goalBlocker, isAtWar, validateCommand, researchSlots, shipyardCount, sortedIds, treeOf, underTreaty, yardSlots, type Command, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
 import type { FirstMove } from './firstMoves';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
@@ -39,7 +39,9 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
   const slots = researchSlots(state, research, player).total - me.research.active.length;
   if (slots > 0) add('research', { n: slots });
   const agenda = agendaOf(state, player);
-  if (rules.agendas && agenda.current === '' && (treeOf(rules.agendas, player)?.goals.length ?? 0) > agenda.done.length) add('agenda');
+  // Only when a goal can be picked today: some trees (Spain before its civil war) open later.
+  const book = rules.agendas;
+  if (book && agenda.current === '' && treeOf(book, player)?.goals.some((g) => goalBlocker(state, book, player, g.id) === '')) add('agenda');
   const ledger = economyLedger(state, rules, player);
   if (ledger.idle > 0) add('workshops', { n: ledger.idle });
   if (me.production.length === 0 && sortedIds(state.states).some((id) => state.states[id]!.owner === player && state.states[id]!.arsenals > 0)) add('arsenals');

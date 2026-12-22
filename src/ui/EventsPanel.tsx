@@ -1,5 +1,5 @@
 import type { Command, CommandResult, DecisionRule, EventsData, GameState, LandData, PoliticsRules } from '../sim';
-import { conflictById, dateFromHour, decisionCheck, eventRuleOf, factionOf } from '../sim';
+import { conflictById, dateFromHour, decisionCheck, eventRuleOf, factionOf, governsFromExile } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
@@ -37,7 +37,7 @@ function OfferCard({ state, rules, player, offer, issue }: { state: GameState; r
   return (
     <section className="panel event-card" data-testid={`offer-card-${offer.kind}`}>
       <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-diplomacy.webp`} alt="" loading="lazy" />
-      <h2>{t(`offer.${offer.kind}.title` as TextKey, values)}</h2>
+      <h2>{t(offer.kind === 'request' && governsFromExile(state, offer.from) ? 'offer.request.titleExile' : (`offer.${offer.kind}.title` as TextKey), values)}</h2>
       {answers.map((a) => (
         <div key={String(a.accept)}>
           <button onClick={() => issue({ type: 'diplomacy.answer', country: player, offer: offer.id, accept: a.accept })}>{a.label}</button>
@@ -55,9 +55,10 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
   if (!data) return null;
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
   const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
+  const guaranteeOffers = (state.diplomacy?.guaranteeOffers ?? []).filter((o) => o.to === player);
   const peaceOffers = (state.diplomacy?.peaceOffers ?? []).filter((o) => o.to === player);
   const asks = (state.diplomacy?.offers ?? []).filter((o) => o.to === player);
-  if (waiting.length === 0 && offers.length === 0 && asks.length === 0 && peaceOffers.length === 0 && !decisionsOpen) return null;
+  if (waiting.length === 0 && offers.length === 0 && asks.length === 0 && peaceOffers.length === 0 && guaranteeOffers.length === 0 && !decisionsOpen) return null;
   const countryName = (id: string) => nameOf(state, id);
   const names: Names = { country: countryName, state: stateName ?? ((id) => id), treatyDays: land?.politicsRules?.treaty?.days, conditions: { ...RULES.agendas?.conditions, ...data.conditions } };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
@@ -105,6 +106,16 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: true })}>{et('treaty.accept')}</button>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: false })}>{et('treaty.refuse')}</button>
           <p className="muted">{t('offer.treaty.does', { years: Math.round((o.days ?? land?.politicsRules?.treaty?.days ?? 1825) / 365), date: dayText(o.untilDay) })}{breaking(land?.politicsRules)}</p>
+        </section>
+      ))}
+      {guaranteeOffers.map((o) => (
+        <section key={`guarantee-${o.from}`} className="panel event-card" data-testid={`guarantee-offer-${o.from}`}>
+          <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-diplomacy.webp`} alt="" loading="lazy" />
+          <h2>{et('guarantee.title', { from: countryName(o.from) })}</h2>
+          <p>{et('guarantee.text', { from: countryName(o.from) })}</p>
+          <button onClick={() => issue({ type: 'treaty.answerGuarantee', country: player, from: o.from, accept: true })}>{et('guarantee.accept')}</button>
+          <button onClick={() => issue({ type: 'treaty.answerGuarantee', country: player, from: o.from, accept: false })}>{et('guarantee.refuse')}</button>
+          <p className="muted">{et('guarantee.does', { from: countryName(o.from), date: dayText(o.untilDay) })}</p>
         </section>
       ))}
       {peaceOffers.map((o) => (

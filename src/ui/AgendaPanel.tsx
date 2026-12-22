@@ -12,6 +12,7 @@ import {
   unmetChecks,
   type AgendaBook,
   type AgendaGoal,
+  type AgendaTree,
   type Command,
   type CommandResult,
   type GameState,
@@ -40,11 +41,30 @@ interface Props {
 
 const list = (items: string[]) => items.join(', ');
 
+/**
+ * The tree the dominions share holds goals for each one's own ground: a country is shown only those
+ * for states that were its own at the start, and what can still follow from them.
+ */
+export function shownTree(tree: AgendaTree, state: GameState, player: string): AgendaTree {
+  if (tree.id !== 'dominion') return tree;
+  const elsewhere = (g: AgendaGoal) => (g.available ?? []).some((c) => c.type === 'owns' && state.states[c.state]?.core !== player);
+  let goals = tree.goals.filter((g) => !elsewhere(g));
+  for (let before = -1; before !== goals.length;) {
+    before = goals.length;
+    const kept = new Set(goals.map((g) => g.id));
+    goals = goals.filter((g) => (g.requires ?? []).every((group) => group.some((id) => kept.has(id))));
+  }
+  // Close up the columns the hidden goals leave empty.
+  const columns = [...new Set(goals.map((g) => g.x))].sort((a, b) => a - b);
+  return { ...tree, goals: goals.map((g) => ({ ...g, x: columns.indexOf(g.x) })) };
+}
+
 /** The Agenda screen: the tree, what is under way, the queue and the Conditions in force. */
 export function AgendaPanel({ state, book, player, issue, stateName, head, onNotice }: Props) {
   const [focus, setFocus] = useState('');
-  const tree = treeOf(book, player);
+  const full = treeOf(book, player);
   const agenda = agendaOf(state, player);
+  const tree = full && shownTree(full, state, player);
   const countryName = (id: string) => nameOf(state, id);
   if (!tree) return null;
   const goalName = (id: string) => at(`goal.${id}`);

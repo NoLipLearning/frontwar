@@ -1,4 +1,5 @@
 import { et, hasEventText } from './lang/events.en';
+import { mergeNews } from './mergeNews';
 import { locale } from './lang/language';
 import { useEffect, useMemo, useState } from 'react';
 import { askConfirm } from './confirm';
@@ -31,8 +32,7 @@ import {
   type CommandResult,
   type GameState,
   type LandData,
-  type PoliticalEvent,
-} from '../sim';
+  type PoliticalEvent, governsFromExile } from '../sim';
 import { DiplomacyDepth, PeaceOffers } from './DiplomacyDepth';
 import { dpt } from './lang/diplomacy.en';
 import { en, t, type TextKey } from './lang/en';
@@ -92,6 +92,8 @@ export function newsLine(state: GameState, e: PoliticalEvent): string {
     const line = t(`news.${e.kind}.${what}` as TextKey, { a: name(e.a), b: name(e.b) });
     return why && `doubt.${why}` in en ? t('news.declined.because', { line, why: t(`doubt.${why}` as TextKey) }) : line;
   }
+  // `detail` is who is fought (several when merged); news from older saves has none.
+  if (e.kind === 'joinedWar' && e.detail) return t('news.joinedWar.against', { a: name(e.a), b: name(e.b), enemy: e.detail.split(',').map(name).join(', ') });
   if (e.kind === 'landCeded') {
     const [ids, all] = e.detail.split('|');
     const states = ids!.split(',').map(stateLabel);
@@ -132,7 +134,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const justifying = op ? me.justifying.find((j) => j.target === other) : undefined;
   const goal = op && !isAtWar(state, player, other) ? me.warGoals.find((g) => g.target === other) : undefined;
   const offers = state.diplomacy.offers.filter((o) => o.to === player);
-  const news = [...state.diplomacy.events].reverse().slice(0, 20);
+  const news = mergeNews(state.diplomacy.events).reverse().slice(0, 20);
   const enemyOf = (o: (typeof offers)[number]) => {
     const c = state.conflicts.find((w) => w.id === o.war);
     return c ? (o.side === 'attackers' ? c.defenderLeader : c.attackerLeader) : '';
@@ -353,7 +355,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
                 <span title={o.kind === 'callToArms' ? callWhy(o) : undefined}>
                   {o.kind === 'callToArms'
                     ? t('diplomacy.offer.call', { from: name(o.from), enemy: name(enemyOf(o)) })
-                    : t(o.kind === 'invite' ? 'diplomacy.offer.invite' : 'diplomacy.offer.request', { from: name(o.from), faction: state.diplomacy.factions[o.faction]?.name ?? '' })}
+                    : t(o.kind === 'invite' ? 'diplomacy.offer.invite' : governsFromExile(state, o.from) ? 'diplomacy.offer.requestExile' : 'diplomacy.offer.request', { from: name(o.from), faction: state.diplomacy.factions[o.faction]?.name ?? '' })}
                 </span>
                 <span>
                   <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: true })}>{t('diplomacy.accept')}</button>
