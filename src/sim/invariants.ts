@@ -167,6 +167,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
     if (a.fallback && (a.fallback.length === 0 || a.fallback.length > (land?.rules.operations?.maxLineProvinces ?? 80))) alarm('army-plan', `army ${id} has a fallback line of ${a.fallback.length} provinces`);
     if (a.invasion && (!Number.isInteger(a.invasion.target) || a.invasion.target <= 0 || a.invasion.since > state.hour)) alarm('army-plan', `army ${id} plans a landing on ${a.invasion.target} from hour ${a.invasion.since}`);
+    if (a.pincer !== undefined && (state.armies[a.pincer]?.pincer !== id || state.armies[a.pincer]!.owner !== a.owner)) alarm('army-plan', `army ${id} is in a pincer with ${a.pincer}, which is not in one with it`);
     for (const u of a.units) if (state.units[u]?.owner !== a.owner) alarm('ghost', `army ${id} of ${a.owner} lists formation ${u}, which ${state.units[u] ? `belongs to ${state.units[u]!.owner}` : 'no longer exists'}`);
   }
 

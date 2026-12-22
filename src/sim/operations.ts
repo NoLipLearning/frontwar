@@ -114,6 +114,8 @@ export interface ArmyState {
   /** Offensive arrow: the province to drive towards, or 0 for none. */
   target: ProvinceId;
   style: ArrowStyle;
+  /** The other army of a pincer: both drive at the same `target`, and hold once the ring is closed. Absent = none. */
+  pincer?: ArmyId;
   aggression: Aggression;
   /** True while the offensive runs. */
   executing: boolean;
@@ -216,6 +218,39 @@ export interface OperationRules {
   command?: CommandRules;
   /** Fallback lines: a formation below `wornBelowMilli` organisation leaves the front for the line and returns above `returnAboveMilli`. Absent: no fallback lines. */
   fallback?: { wornBelowMilli: number; returnAboveMilli: number };
+}
+
+/** Takes an army out of its pincer, and its partner with it. */
+export function unlinkPincer(state: GameState, id: ArmyId): void {
+  const army = state.armies[id];
+  if (!army?.pincer) return;
+  if (state.armies[army.pincer]?.pincer === id) delete state.armies[army.pincer]!.pincer;
+  delete army.pincer;
+}
+
+/**
+ * Whether a pincer's ring is closed: the meeting province is held by the army's side and both
+ * armies have a formation in it or next to it.
+ */
+export function pincerClosed(state: GameState, land: LandData, army: ArmyState, held: readonly CountryId[], side: ReadonlySet<CountryId> = friendsOf(state, army.owner)): boolean {
+  const partner = army.pincer ? state.armies[army.pincer] : undefined;
+  if (!partner || army.target === 0 || partner.target !== army.target || !side.has(held[army.target]!)) return false;
+  const near = new Set<ProvinceId>([army.target, ...land.neighbours[army.target]!]);
+  return [army, partner].every((a) => a.units.some((u) => near.has(state.units[u]?.province ?? 0)));
+}
+
+/**
+ * What the objective means for an army this round. On its own, an army that holds its target has
+ * finished its offensive. A pincer army keeps its arrow instead, and once the ring is closed it
+ * returns true: no more attacks, hold the ring. (Should the target be lost again, it drives on.)
+ */
+function atObjective(state: GameState, land: LandData, army: ArmyState, held: readonly CountryId[]): boolean {
+  // A partner that is gone, or has no formations left, can close nothing.
+  const partner = army.pincer ? state.armies[army.pincer] : undefined;
+  if (army.pincer && (partner?.pincer !== army.id || partner.units.length === 0)) unlinkPincer(state, army.id);
+  if (army.pincer) return pincerClosed(state, land, army, held);
+  if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
+  return false;
 }
 
 export const armyId = (n: number) => `A${String(n).padStart(7, '0')}`;
@@ -848,8 +883,8 @@ export function runOperations(state: GameState, land: LandData): void {
       for (const [c, list] of contactsOfMany(land, held, owners)) contactsByCountry.set(c, armyContacts(state, land, held, c, list));
       contacts = contactsByCountry.get(army.owner)!;
     }
-    // The objective taken: the offensive is over and the army holds where it stands.
-    if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
+    // The objective taken: the offensive is over (or, for a pincer, the ring held).
+    const ringHeld = atObjective(state, land, army, held);
     // The sector follows the army into enemy states it takes.
     if (army.plan === 'front' && army.sector.length > 0) growSector(state, land, army, rules.maxSectorStates, contacts);
     const targetHops = army.target > 0 ? targetHopsOf(land, army.target, rules.targetSearchDepth) : undefined;
@@ -901,7 +936,7 @@ export function runOperations(state: GameState, land: LandData): void {
     if (army.fallback && rules.fallback) units = sendToFallback(state, land, army, units, held, rules.fallback, side);
     // Attacks first, from formations already in place, so their places count as kept.
     const attacking = new Set<UnitId>();
-    const offensive = army.plan === 'front' && army.executing && army.target > 0 && targetHops;
+    const offensive = !ringHeld && army.plan === 'front' && army.executing && army.target > 0 && targetHops;
     if (offensive) {
       committed ??= commitments(state);
       standing ??= standingUnits(state);
