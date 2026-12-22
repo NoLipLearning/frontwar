@@ -41,7 +41,16 @@ export interface TreatyOffer {
   days?: number;
 }
 
+/** Another country's goal or event asks a person for a guarantee: `from` is who would be protected, `to` who would promise. */
+export interface GuaranteeOffer {
+  from: CountryId;
+  to: CountryId;
+  untilDay: number;
+}
+
 export type TreatyCommand =
+  /** Answer a request from `from` for a guarantee. */
+  | { type: 'treaty.answerGuarantee'; country: CountryId; from: CountryId; accept: boolean }
   /** Offer a non-aggression treaty to another country. */
   | { type: 'treaty.offer'; country: CountryId; target: CountryId }
   /** Answer an offer from `from`. */
@@ -111,6 +120,19 @@ export function agreeTreaty(state: GameState, self: CountryId, a: CountryId, b: 
   if (!offers.some((o) => pair(o.from, o.to) === pair(a, b))) state.diplomacy.treatyOffers = [...offers, { from, to: asked, untilDay: today(state) + offerDays, days }];
 }
 
+/** Asks a person who plays `by` to guarantee `of`: nothing is promised until they accept. One request per pair. */
+export function askGuarantee(state: GameState, by: CountryId, of: CountryId, offerDays: number): void {
+  const offers = state.diplomacy.guaranteeOffers ?? [];
+  if (!offers.some((o) => o.from === of && o.to === by)) state.diplomacy.guaranteeOffers = [...offers, { from: of, to: by, untilDay: today(state) + offerDays }];
+}
+
+export function dropGuaranteeOffer(state: GameState, by: CountryId, of: CountryId): void {
+  const d = state.diplomacy;
+  if (!d.guaranteeOffers) return;
+  d.guaranteeOffers = d.guaranteeOffers.filter((o) => !(o.from === of && o.to === by));
+  if (d.guaranteeOffers.length === 0) delete d.guaranteeOffers;
+}
+
 /** Ends the treaty between the two. `by` pays for it if rules are given; an event or a war may end one for free. */
 export function breakTreaty(state: GameState, rules: TreatyRules | undefined, by: CountryId, other: CountryId): void {
   const d = state.diplomacy;
@@ -146,6 +168,10 @@ export function validateTreatyCommand(state: GameState, rules: PoliticsRules | u
   const country = state.countries[me];
   if (!country) return no(`Unknown country ${me}`);
   switch (command.type) {
+    case 'treaty.answerGuarantee':
+      if (!(state.diplomacy.guaranteeOffers ?? []).some((o) => o.from === command.from && o.to === me)) return no('No such offer');
+      if (command.accept && isAtWar(state, me, command.from)) return no('You are at war with that country');
+      return ok;
     case 'treaty.offer': {
       const t = command.target;
       if (!state.countries[t] || t === me) return no('No such country');
@@ -178,6 +204,15 @@ export function applyTreatyCommand(state: GameState, rules: PoliticsRules, comma
   const r = rules.treaty!;
   const d = state.diplomacy;
   switch (command.type) {
+    case 'treaty.answerGuarantee': {
+      dropGuaranteeOffer(state, command.country, command.from);
+      const key = `${command.country}>${command.from}`;
+      if (command.accept && !d.guarantees.includes(key)) {
+        d.guarantees = [...d.guarantees, key].sort();
+        logEvent(state, 'guarantee', command.country, command.from);
+      }
+      break;
+    }
     case 'treaty.offer':
       state.countries[command.country]!.mandateMilli -= r.offerCostMilli;
       d.treatyOffers = [...(d.treatyOffers ?? []), { from: command.country, to: command.target, untilDay: today(state) + r.offerDays }];
@@ -199,8 +234,13 @@ export function applyTreatyCommand(state: GameState, rules: PoliticsRules, comma
 /** Once a day: offers past their day lapse, treaties past their day end. */
 export function dailyTreaties(state: GameState): void {
   const d = state.diplomacy;
-  if (!d || (!d.treaties && !d.treatyOffers && !d.treatySigned)) return;
+  if (!d || (!d.treaties && !d.treatyOffers && !d.treatySigned && !d.guaranteeOffers)) return;
   const day = today(state);
+  if (d.guaranteeOffers) {
+    // Unanswered, or overtaken by war: no guarantee.
+    d.guaranteeOffers = d.guaranteeOffers.filter((o) => o.untilDay > day && state.countries[o.from] && state.countries[o.to] && !isAtWar(state, o.from, o.to));
+    if (d.guaranteeOffers.length === 0) delete d.guaranteeOffers;
+  }
   if (d.treatyOffers) {
     for (const o of d.treatyOffers) if (o.untilDay <= day && state.countries[o.to]) tellNoAnswer(state, o.to, o.from, 'treaty');
     d.treatyOffers = d.treatyOffers.filter((o) => o.untilDay > day && state.countries[o.from] && state.countries[o.to]);

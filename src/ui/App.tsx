@@ -843,7 +843,7 @@ export function App() {
   // Once a game day: achievements, autosave.
   const today = Math.floor(game.state.hour / 24);
   // Calls to arms, faction offers and treaty offers are cards too, and stop the clock the same way.
-  const waitingEvents = (game.state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player).length + (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
+  const waitingEvents = (game.state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player).length + (game.state.diplomacy?.guaranteeOffers ?? []).filter((o) => o.to === player).length + (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
   useEffect(() => {
     if (waitingEvents > 0 && settings.get().pauseOnEvent && !online) game.setSpeed(0);
   }, [waitingEvents]);
