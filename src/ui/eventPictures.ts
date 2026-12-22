@@ -19,7 +19,7 @@ const BY_KIND: Record<Exclude<EventPicture, 'crisis'>, string[]> = {
   partisans: ['hundred_regiments'],
   purge: ['great_purge'],
   pacific: ['pearl_harbor'],
-  surrender: ['moscow_peace', 'italy_armistice', 'romania_exit', 'finland_exit', 'bulgaria_exit'],
+  surrender: ['moscow_peace', 'italy_armistice', 'fra_armistice', 'romania_exit', 'finland_exit', 'bulgaria_exit'],
   atomic: [],
   navy: ['montreux', 'destroyers_bases', 'panay'],
   air: ['spain_aid_deu', 'spain_aid_ita', 'spain_aid_sun'],

@@ -111,6 +111,7 @@ export const agendaEn: Record<string, string> = {
   'modifier.attackMilli': '{sign}{n}% attack',
   'modifier.defenceMilli': '{sign}{n}% defence',
   'modifier.surrenderLineMilli': '{sign}{n} points on the surrender line (gives up only after losing more)',
+  'modifier.neutralityMilli': 'Neutral: joins no faction and is drawn into no new war',
 
   // Conditions
   'condition.deu_rearming': 'Open rearmament',

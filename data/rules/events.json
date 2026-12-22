@@ -4600,6 +4600,32 @@
       "historical": 0
     },
     {
+      "id": "fra_armistice",
+      "note": "France asked for an armistice on 17 June 1940, three days after Paris fell, with most of its army still in the field and the south and the empire unconquered: Reynaud resigned and Petain's cabinet sought terms. Without this the computer's France lost Paris and a quarter of its provinces, then held a frozen line for a year with over 100 formations and full war support, and Germany never turned east (probes, seeds 1 and 4, 2026-12-22). The condition lowers the surrender line and keeps the armistice government out of factions and new wars (Vichy stayed neutral until 1944: without it the rump France stayed in the British faction and was called into Germany's Balkan war in April 1941); a player may fight on instead.",
+      "country": "FRA",
+      "date": "1939-09-01",
+      "atWar": [["FRA", "DEU"]],
+      "capitalHeld": ["@"],
+      "options": [
+        {
+          "id": "armistice",
+          "effects": [
+            { "type": "condition", "condition": "fra_defeatism", "days": 1460 },
+            { "type": "leaveFaction", "country": "@" },
+            { "type": "leader", "government": "Philippe Pétain", "ifLeader": "Paul Reynaud" }
+          ]
+        },
+        {
+          "id": "fight_on",
+          "effects": [
+            { "type": "warSupport", "milli": 100 },
+            { "type": "stability", "milli": -100 }
+          ]
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "jpn_hirota",
       "country": "JPN",
       "date": "1936-03-09",
@@ -5737,6 +5763,10 @@
     },
     "fra_phoney_war": {
       "defenceMilli": -150
+    },
+    "fra_defeatism": {
+      "surrenderLineMilli": -300,
+      "neutralityMilli": 1000
     },
     "fin_winter_war": {
       "defenceMilli": 500

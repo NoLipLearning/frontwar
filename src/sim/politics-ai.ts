@@ -17,6 +17,7 @@ import {
   isAtWar,
   isJustifying,
   lawAllowed,
+  neutral,
   overlordOf,
   stabilityOf,
   validatePoliticsCommand,
@@ -95,6 +96,7 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
 const isFree = (state: GameState) => state.options?.computer === 'free';
 
 function isolated(state: GameState, ai: DiplomacyAiRules, country: CountryId): boolean {
+  if (neutral(state, country)) return true;
   if (isFree(state)) return false;
   const until = ai.commitmentsNotBefore[country];
   return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < dayFromText(until);
