@@ -3,6 +3,7 @@ import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaW
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES, RULES } from './useGame';
+import { countryName } from './names';
 
 const CLASSES = Object.keys(NAVY_RULES.classes);
 export const shipList = (fleet: FleetState) =>
@@ -179,7 +180,7 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
                 <li key={f.id}>
                   <button className={f.id === fleet?.id ? 'active' : ''} onClick={() => onPick(f.id)} data-testid="fleet-row">
                     <span>{t('navy.ships', { n: fleetSize(f) })}</span>
-                    <span className="muted">{state.countries[f.owner]?.name}</span>
+                    <span className="muted">{countryName(state, f.owner)}</span>
                   </button>
                 </li>
               ))}
@@ -193,7 +194,7 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
           <h1>{t('fleet.name', { n: Number(fleet.id.slice(1)) })}</h1>
           <dl>
             <dt>{t('army.country')}</dt>
-            <dd>{state.countries[fleet.owner]?.name}</dd>
+            <dd>{countryName(state, fleet.owner)}</dd>
             <dt>{t('fleet.ships')}</dt>
             <dd>{shipList(fleet)}</dd>
             <dt>{t('fleet.where')}</dt>
@@ -263,7 +264,7 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
           <h2>{t('seaBattle.title', { sea: seaName(battle.sea) })}</h2>
           {battle.sides.map((side) => (
             <p key={side.country} className="battle-side" title={t('seaBattle.why', { attack: side.attack, share: NAVY_RULES.battle.dailyHitsMilli / 10, hits: side.hits })}>
-              <strong>{state.countries[side.country]?.name}</strong>
+              <strong>{countryName(state, side.country)}</strong>
               <span>{t('seaBattle.side', { ships: side.ships, hits: side.hits })}</span>
             </p>
           ))}

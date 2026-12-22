@@ -1,6 +1,7 @@
 import { locale } from './lang/language';
 import { agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, validateCommand, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
 import { wt } from './lang/war.en';
+import { countryName } from './names';
 
 export interface Alert {
   id: string;
@@ -75,11 +76,11 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
     if (occ.collaboration && me.mandateMilli >= occ.collaboration.costMandateMilli) {
       for (const enemy of enemiesOf(state, player).sort()) {
         if (!validateCommand(state, { type: 'occupation.collaborate', country: player, target: enemy }, rules, land).ok) continue;
-        add('collaborate', { name: state.countries[enemy]?.name ?? enemy });
+        add('collaborate', { name: countryName(state, enemy) });
         break;
       }
     }
   }
-  for (const goal of state.politics[player]?.warGoals ?? []) add('warGoal', { name: state.countries[goal.target]?.name ?? goal.target });
+  for (const goal of state.politics[player]?.warGoals ?? []) add('warGoal', { name: countryName(state, goal.target) });
   return out;
 }

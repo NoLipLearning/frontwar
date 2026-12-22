@@ -4,6 +4,7 @@ import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 import { EquipmentPicture } from './Art';
+import { countryName as nameOf } from './names';
 
 interface Props {
   state: GameState;
@@ -41,7 +42,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const strikes = (state.atomicStrikes ?? []).filter((s) => s.country === player || s.victim === player).slice(-5).reverse();
   const xp = AIR_RULES.experience;
   const acesText = () => ({ attack: (xp?.aces.attackMilli ?? 0) / 10, perWing: xp?.aces.maxPerWing ?? 0, perCountry: xp?.aces.maxPerCountry ?? 0, below: (xp?.aces.atRiskBelowMilli ?? 0) / 10 });
-  const countryName = (id: string) => state.countries[id]?.name ?? id;
+  const countryName = (id: string) => nameOf(state, id);
   return (
     <div data-testid="air">
       <div className="palette planes">

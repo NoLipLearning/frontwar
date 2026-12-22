@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { MILLI, modifierOf, occupationReport, troopsByState, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { PEACE_RULES } from './useGame';
+import { countryName } from './names';
 
 interface Props {
   state: GameState;
@@ -19,7 +20,7 @@ const pts = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximu
 export function PeacePanel({ state, player, issue, land, stateName }: Props) {
   if (!land) return null;
   const rules = PEACE_RULES;
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const table = surrenderTable(state, land, rules);
   const enemies = sortedIds(state.countries).filter((c) => state.wars.includes(c < player ? `${c}|${player}` : `${player}|${c}`));
   const bar = (country: string) => {
@@ -162,7 +163,7 @@ function ConferenceView({ conference, state, land, player, issue, stateName }: {
   const rules = PEACE_RULES;
   const seat = conference.seats.find((s) => s.country === player)!;
   const [draft, setDraft] = useState<Demand[]>(seat.demands ?? []);
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const loser = conference.loser;
   const label = (d: Demand) =>
     d.kind === 'take' ? t('peace.take', { state: stateName(d.state) })

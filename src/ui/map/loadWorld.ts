@@ -1,4 +1,5 @@
 import type { WorldMap } from '../../sim';
+import { nameWorld } from '../names';
 
 export interface LoadedWorld {
   world: WorldMap;
@@ -17,6 +18,8 @@ export interface LoadedWorld {
 }
 
 export interface CountryLabel {
+  /** The country's ID. */
+  id: string;
   name: string;
   x: number;
   y: number;
@@ -37,7 +40,7 @@ export async function loadWorld(): Promise<LoadedWorld> {
   const [world, image] = await Promise.all([
     fetch(`${base}map/world.json`).then((r) => {
       if (!r.ok) throw new Error(`world.json: ${r.status}`);
-      return r.json() as Promise<WorldMap>;
+      return (r.json() as Promise<WorldMap>).then(nameWorld);
     }),
     loadIds(`${base}map/provinces.png`),
   ]);
@@ -164,7 +167,7 @@ function buildLabels(world: WorldMap, countryIndexOf: Uint16Array): CountryLabel
     }
     const span = Math.max(maxX - minX, Math.sqrt(body.area));
     const x = (nearest.x + cx) / 2, y = (nearest.y + cy) / 2;
-    labels.push({ name: world.countries[i]!.name, x, y, span, ...shapeOf(body.members.map((id) => provinces[id - 1]!), x, y, world.width) });
+    labels.push({ id: world.countries[i]!.id, name: world.countries[i]!.name, x, y, span, ...shapeOf(body.members.map((id) => provinces[id - 1]!), x, y, world.width) });
   });
   return labels;
 }

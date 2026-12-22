@@ -57,6 +57,8 @@ import { checkAchievements } from './achievements';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
 import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
+import { countryName, byCountryName, livingCountries, mapNames } from './names';
+import { CountryOptions } from './CountryOptions';
 
 const MODES: MapMode[] = ALL_MODES;
 
@@ -151,12 +153,12 @@ export function App() {
     if (!seat) return;
     game.setSpeed(0);
     setScreen('peace');
-    flash(t('war.surrendered', { name: game.state.countries[seat.loser]?.name ?? seat.loser }));
+    flash(t('war.surrendered', { name: countryName(game.state, seat.loser) }));
   }, [seat?.loser, seat?.openedHour]);
   useEffect(() => {
     if (!lastTreaty || lastTreaty.hour === logSeen) return;
     setLogSeen(lastTreaty.hour);
-    if (game.state.hour - lastTreaty.hour < 48) flash(describe(lastTreaty, (id) => game.state.countries[id]?.name ?? id, (id) => loaded?.world.states.find((s) => s.id === id)?.name ?? id));
+    if (game.state.hour - lastTreaty.hour < 48) flash(describe(lastTreaty, (id) => countryName(game.state, id), (id) => loaded?.world.states.find((s) => s.id === id)?.name ?? id));
   }, [lastTreaty?.hour]);
   useEffect(() => { recordEquipment(game.state, player); }, [Math.floor(game.state.hour / 24), player]);
   useEffect(() => {
@@ -416,7 +418,7 @@ export function App() {
   const foreignHere = [...new Set(everyoneHere.filter(unseenHere).map((u) => u.owner))].sort().map((owner) => {
     const level = intelOn(owner)?.levels.army ?? 0;
     const n = everyoneHere.filter((u) => u.owner === owner).length;
-    const name = game.state.countries[owner]?.name ?? owner;
+    const name = countryName(game.state, owner);
     return { owner, text: t('intel.foreignHere', { name, n: showEstimate(estimate(INTEL_RULES, n, level, `${player}|${owner}|here${selected}`, game.state.hour)) }), why: t('intel.foreignHereWhy', { name, level }) };
   });
   const placeName = (id: number) => (loaded ? loaded.world.states[loaded.stateIndexOf[id]!]?.name ?? '' : '');
@@ -799,7 +801,7 @@ export function App() {
         lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
         onSpeed={game.setSpeed}
-        playerName={game.state.countries[player]?.name ?? playerCountry?.name ?? player}
+        playerName={game.state.countries[player] ? countryName(game.state, player) : playerCountry?.name ?? player}
         playerId={player}
         playerColour={playerCountry?.colour}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
@@ -854,9 +856,7 @@ export function App() {
                 <label className="play-as">
                   {t('economy.playAs')}
                   <select disabled={game.ironman} title={game.ironman ? st('rules.ironmanWhy') : undefined} value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
-                    {sortedIds(game.state.countries)
-                      .sort((x, y) => game.state.countries[x]!.name.localeCompare(game.state.countries[y]!.name, 'en') || (x < y ? -1 : 1))
-                      .map((id) => <option key={id} value={id}>{game.state.countries[id]!.name}</option>)}
+                    <CountryOptions state={game.state} agendaTrees={RULES.agendas?.countries ?? {}} also={player} />
                   </select>
                 </label>
                 {!online && (
@@ -877,11 +877,11 @@ export function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedIds(game.state.countries).map((id) => {
+                    {byCountryName(game.state, [...livingCountries(game.state)].filter((id) => game.state.countries[id])).map((id) => {
                       const c = game.state.countries[id]!;
                       return (
                         <tr key={id}>
-                          <td>{c.name}</td>
+                          <td>{countryName(game.state, id)}</td>
                           <td className="num">{(c.mandateMilli / MILLI).toFixed(1)}</td>
                           <td>
                             <button
@@ -928,8 +928,8 @@ export function App() {
           })()}
           <h1>
             {game.state.outcome.kind === 'domination'
-              ? t('outcome.domination', { name: game.state.countries[game.state.outcome.country]?.name ?? '' })
-              : t('outcome.date', { year: dateFromHour(game.state.outcome.hour).year, name: game.state.countries[game.state.outcome.country]?.name ?? '' })}
+              ? t('outcome.domination', { name: countryName(game.state, game.state.outcome.country) })
+              : t('outcome.date', { year: dateFromHour(game.state.outcome.hour).year, name: countryName(game.state, game.state.outcome.country) })}
           </h1>
           {game.state.outcome.country === player && <p>{t('outcome.youWon')}</p>}
           <button onClick={() => setOutcomeSeen(game.state.outcome!.hour)}>{t('outcome.continue')}</button>
@@ -937,15 +937,15 @@ export function App() {
         </div>
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
-        <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: game.state.countries[player]!.name })}</div>
+        <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: countryName(game.state, player) })}</div>
       )}
       {game.ready && !started && !online && !mpOpen && Object.keys(game.state.countries).length > 0 && (
         <StartScreen
-          countries={sortedIds(game.state.countries).map((id) => ({ id, name: game.state.countries[id]!.name }))}
           saved={game.savedPlayer()}
           difficulties={RULES.difficulty?.levels ?? { normal: {} }}
           computerLevels={RULES.difficulty?.computer ?? { normal: {} }}
           state={game.state}
+          stateOf1939={game.start1939}
           agendaTrees={RULES.agendas?.countries ?? {}}
           colourOf={colourOf}
           onNew={(country, watch, year, setup) => {
@@ -983,7 +983,7 @@ export function App() {
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas countryNames={mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
@@ -1148,7 +1148,7 @@ export function App() {
                   <h1>{state.name}</h1>
                   <CloseButton onClose={() => setSelected(0)} />
                 </div>
-                <p className="sub">{wt('hud.stateSub', { country: country.name, terrain: t(`terrain.${province.terrain}`) })}</p>
+                <p className="sub">{wt('hud.stateSub', { country: countryName(game.state, owner?.id ?? country.id), terrain: t(`terrain.${province.terrain}`) })}</p>
                 {region && (
                   <div className="chips">
                     {([['workshop', region.workshops, t('state.workshops')], ['arsenal', region.arsenals, t('state.arsenals')], ['shipyard', region.shipyards ?? 0, t('state.shipyards')],
@@ -1163,7 +1163,7 @@ export function App() {
                   <summary>{wt('hud.details')}</summary>
                 <dl>
                   <dt>{t('province.country')}</dt>
-                  <dd data-testid="province-country">{country.name}</dd>
+                  <dd data-testid="province-country">{countryName(game.state, country.id)}</dd>
                   <dt>{t('province.state')}</dt>
                   <dd>{state.name} <span className="muted">({state.id})</span></dd>
                   <dt>{t('province.stateSize')}</dt>
@@ -1187,11 +1187,11 @@ export function App() {
                   {region && owner && (
                     <>
                       <dt>{t('state.owner')}</dt>
-                      <dd>{owner.name}</dd>
+                      <dd>{countryName(game.state, owner.id)}</dd>
                       {occupier && (
                         <>
                           <dt>{t('province.occupied')}</dt>
-                          <dd data-testid="province-occupier">{occupier.name}</dd>
+                          <dd data-testid="province-occupier">{countryName(game.state, occupier.id)}</dd>
                         </>
                       )}
                       {game.state.occupation[region.id] && (
@@ -1269,21 +1269,21 @@ export function App() {
                 {region && owner && region.owner !== player && game.state.countries[player] && (
                   <div className="build" title={t('war.why')}>
                     {atWar(game.state, player, region.owner) ? (
-                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); sound.play('peace'); flash(t('war.peaceMade', { name: owner.name })); }}>
-                        {t('war.peace', { name: owner.name })}
+                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); sound.play('peace'); flash(t('war.peaceMade', { name: countryName(game.state, owner.id) })); }}>
+                        {t('war.peace', { name: countryName(game.state, owner.id) })}
                       </button>
                     ) : (() => {
                       const check = validateCommand(game.state, { type: 'diplomacy.declareWar', country: player, target: region.owner }, RULES);
                       return (
-                        <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => askConfirm(t('confirm.war', { name: owner.name }), () => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: owner.name }) : r.reason); })}>
-                          {t('war.declare', { name: owner.name })}
+                        <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => askConfirm(t('confirm.war', { name: countryName(game.state, owner.id) }), () => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: countryName(game.state, owner.id) }) : r.reason); })}>
+                          {t('war.declare', { name: countryName(game.state, owner.id) })}
                         </button>
                       );
                     })()}
                     {RULES.politics?.lendLease && !atWar(game.state, player, region.owner) && game.state.wars.some((w) => w.split('|').includes(region.owner)) && (
                       <button
                         data-testid="lend-lease"
-                        title={t('war.lendLeaseWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: owner.name })}
+                        title={t('war.lendLeaseWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: countryName(game.state, owner.id) })}
                         onClick={() => {
                           const store = game.state.countries[player]!.stockpile;
                           let sent = 0;
@@ -1291,16 +1291,16 @@ export function App() {
                             const amount = Math.floor(((store[equipment] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
                             if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment, amount }).ok) sent += amount;
                           }
-                          flash(sent > 0 ? t('war.lendLeaseSent', { name: owner.name, n: sent }) : t('war.lendLeaseNothing'));
+                          flash(sent > 0 ? t('war.lendLeaseSent', { name: countryName(game.state, owner.id), n: sent }) : t('war.lendLeaseNothing'));
                         }}
                       >
-                        {t('war.lendLease', { name: owner.name })}
+                        {t('war.lendLease', { name: countryName(game.state, owner.id) })}
                       </button>
                     )}
                     {RULES.politics?.lendLease && !atWar(game.state, player, region.owner) && game.state.wars.some((w) => w.split('|').includes(region.owner)) && (
                       <button
                         data-testid="lend-lease-raw"
-                        title={t('war.lendLeaseRawWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: owner.name })}
+                        title={t('war.lendLeaseRawWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: countryName(game.state, owner.id) })}
                         onClick={() => {
                           const store = game.state.countries[player]!.resourceStock;
                           let sent = 0;
@@ -1308,10 +1308,10 @@ export function App() {
                             const amount = Math.floor(((store[resource] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
                             if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment: resource, amount }).ok) sent += amount;
                           }
-                          flash(sent > 0 ? t('war.lendLeaseRawSent', { name: owner.name, kt: (sent / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('war.lendLeaseNothing'));
+                          flash(sent > 0 ? t('war.lendLeaseRawSent', { name: countryName(game.state, owner.id), kt: (sent / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('war.lendLeaseNothing'));
                         }}
                       >
-                        {t('war.lendLeaseRaw', { name: owner.name })}
+                        {t('war.lendLeaseRaw', { name: countryName(game.state, owner.id) })}
                       </button>
                     )}
                   </div>
@@ -1451,7 +1451,7 @@ export function App() {
       <HoverCards />
       {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : draw === 'fallback' ? 'ops.drawFallbackHint' : 'ops.drawArrowHint')}</div>}
       {briefingFor && started && game.state.countries[briefingFor] && (
-        <Briefing country={briefingFor} name={game.state.countries[briefingFor]!.name} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); openWiki('basics'); }} />
+        <Briefing country={briefingFor} name={countryName(game.state, briefingFor)} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); openWiki('basics'); }} />
       )}
       {consoleOpen && (
         <Console
@@ -1478,7 +1478,7 @@ export function App() {
             flash(t('app.fileSaved'));
           }}
           onImport={() => fileInput.current?.click()}
-          names={Object.fromEntries(Object.entries(game.state.countries).map(([id, c]) => [id, c.name]))}
+          names={Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)]))}
           online={online}
           ironman={game.ironman}
           onSave={(name) => game.save('manual', name)}

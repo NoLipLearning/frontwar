@@ -3,6 +3,7 @@ import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, supplyPortCap
 import { t, type TextKey } from './lang/en';
 import { designName } from './FormationsPanel';
 import { LAND_RULES } from './useGame';
+import { countryName } from './names';
 
 export const unitName = (state: GameState, unit: UnitState) => t('army.name', { kind: designName(state, unit.formation), n: Number(unit.id.slice(1)) });
 
@@ -68,7 +69,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                 <li key={u.id}>
                   <button className={u.id === unit?.id ? 'active' : ''} onClick={() => onPick(u.id)} data-testid="unit-row">
                     <span>{unitName(state, u)}</span>
-                    <span className="muted">{state.countries[u.owner]?.name}</span>
+                    <span className="muted">{countryName(state, u.owner)}</span>
                   </button>
                 </li>
               ))}
@@ -82,7 +83,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
           <h1>{unitName(state, unit)}</h1>
           <dl>
             <dt>{t('army.country')}</dt>
-            <dd>{state.countries[unit.owner]?.name}</dd>
+            <dd>{countryName(state, unit.owner)}</dd>
             <dt>{t('ops.inArmy')}</dt>
             <dd data-testid="unit-army">{armyLabel || t('ops.noArmy')}</dd>
             <dt>{t('army.at')}</dt>
