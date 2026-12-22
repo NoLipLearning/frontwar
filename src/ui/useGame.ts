@@ -50,6 +50,7 @@ import { lastTook, note } from './perf';
 import { plainReason, plainResult } from './refusals';
 import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
+import { saveProblemKind } from './shell';
 
 /** While the clock runs, the screens are redrawn at most this often (milliseconds)... */
 const MIN_REDRAW_MS = 150;
@@ -236,9 +237,14 @@ export function useGame(onRefused?: (text: string) => void) {
     netRef.current?.start(sessionRef.current!);
   }, []);
 
+  /** Watch mode: the computer plays every country, the person's own too. Single player only. */
+  const [watching, setWatching] = useState(false);
+  /** Counts the games put on screen (new, loaded or opened), so the screens can start afresh for each. */
+  const [gameNo, setGameNo] = useState(0);
+
   /**
    * Saves the game into the save library (and the simple browser storage, as a fallback for
-   * Continue). Autosaves roll over; manual saves stay until deleted. False when nothing was kept.
+   * Continue). Autosaves and quick saves roll over; named saves stay until deleted. False when nothing was kept.
    */
   const ironRef = useRef('');
   const save = useCallback(async (kind: SaveKind = 'manual', name = ''): Promise<boolean> => {
@@ -267,9 +273,14 @@ export function useGame(onRefused?: (text: string) => void) {
     } catch {
       // No database in this browser (private browsing in some browsers): the simple storage has it.
     }
+    if (kept) setNewest(playerRef.current || 'DEU');
     return kept;
   }, []);
 
+  /** The country of the newest save, as last read from the library. */
+  const [newest, setNewest] = useState<string | null>(null);
+  const problemRef = useRef('');
+  const problemWords = (text: string) => (saveProblemKind(text) === 'newer' ? t('saves.newer') : t('start.badFile'));
   /** Puts a saved game on the screen. `stats` is its chart history, if it came with one. */
   const noteRef = useRef('');
   const open = useCallback((text: string, stats: unknown, replay?: unknown, id = ''): void => {
@@ -277,6 +288,10 @@ export function useGame(onRefused?: (text: string) => void) {
     sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
     // The one save of an ironman game is written over under its own ID; any other source starts a new one.
     ironRef.current = id.startsWith('i') ? id : '';
+    // A loaded game is the person's own to play: watching an earlier game does not carry into it.
+    setWatching(false);
+    setGameNo((n) => n + 1);
+    problemRef.current = '';
     // The replay carries on only if it ends where the save does and was made on this map.
     if (isReplayHistory(replay) && replayEnd(replay) <= sessionRef.current.state.hour && (!landRef.current || replay.first.length === landRef.current.state.length)) sessionRef.current.replay = replay;
     // Only history that ends where the save does belongs to it. Anything else is dropped; the charts start again from the loaded date.
@@ -290,14 +305,21 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** Opens the newest save (from the library, else the simple browser storage). Returns the country it was played as, or null when there is none. */
   const load = useCallback(async (id?: string): Promise<string | null> => {
+    problemRef.current = '';
+    let entry: Awaited<ReturnType<typeof getSave>>;
     try {
-      const entry = await getSave(id ?? (await newestSave())?.id ?? '');
-      if (entry) {
-        open(entry.text, entry.stats, entry.replay, entry.id);
-        return entry.country;
-      }
+      entry = await getSave(id ?? (await newestSave())?.id ?? '');
     } catch {
       // No library: fall back to the simple storage below.
+    }
+    if (entry) {
+      try {
+        open(entry.text, entry.stats, entry.replay, entry.id);
+        return entry.country;
+      } catch {
+        problemRef.current = problemWords(entry.text);
+        return null;
+      }
     }
     if (id) return null;
     const text = localStorage.getItem(SAVE_KEY);
@@ -308,20 +330,28 @@ export function useGame(onRefused?: (text: string) => void) {
     } catch {
       // A damaged history is dropped.
     }
-    open(text, stats);
+    try {
+      open(text, stats);
+    } catch {
+      problemRef.current = problemWords(text);
+      return null;
+    }
     return localStorage.getItem(PLAYER_KEY) ?? '';
   }, [open]);
 
   /** What to tell the player about the save just opened ('' for nothing). */
   const lastLoadNote = useCallback(() => noteRef.current, []);
 
+  /** Why the last load or opened file failed, in words ('' when it did not). */
+  const lastLoadProblem = useCallback(() => problemRef.current, []);
+
   /** The country of the newest saved game, or '' when there is none. */
-  const [newest, setNewest] = useState<string | null>(null);
-  useEffect(() => {
+  const refreshNewest = useCallback(() => {
     newestSave()
       .then((entry) => setNewest(entry ? entry.country || 'DEU' : null))
       .catch(() => setNewest(null));
   }, []);
+  useEffect(refreshNewest, [refreshNewest]);
   const savedPlayer = useCallback((): string => newest ?? (localStorage.getItem(SAVE_KEY) ? localStorage.getItem(PLAYER_KEY) ?? 'DEU' : ''), [newest]);
 
   /** The game as the text of a save file, to keep or to send to a friend. */
@@ -332,14 +362,19 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** Opens the text of a save file. Returns the country it was played as, or null when it is not a FrontWar save. */
   const importSave = useCallback((text: string): string | null => {
+    let save = '';
     try {
       const file = JSON.parse(text) as { format?: unknown; player?: unknown; save?: unknown; stats?: unknown; replay?: unknown };
-      if (file.format !== FILE_FORMAT || typeof file.save !== 'string') return null;
-      open(file.save, file.stats, file.replay);
-      return typeof file.player === 'string' ? file.player : '';
+      if (file.format === FILE_FORMAT && typeof file.save === 'string') {
+        save = file.save;
+        open(save, file.stats, file.replay);
+        return typeof file.player === 'string' ? file.player : '';
+      }
     } catch {
-      return null;
+      // Told apart below.
     }
+    problemRef.current = problemWords(save);
+    return null;
   }, [open]);
 
   /** The 1939 start's save, fetched once. */
@@ -380,6 +415,7 @@ export function useGame(onRefused?: (text: string) => void) {
       sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
     }
     setSpeed(0);
+    setGameNo((n) => n + 1);
     redraw();
     return true;
   }, []);
@@ -388,6 +424,7 @@ export function useGame(onRefused?: (text: string) => void) {
     ironRef.current = '';
     sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
     setSpeed(0);
+    setGameNo((n) => n + 1);
     redraw();
   }, []);
 
@@ -395,9 +432,6 @@ export function useGame(onRefused?: (text: string) => void) {
   const setPlayer = useCallback((player: string) => {
     playerRef.current = player;
   }, []);
-
-  /** Watch mode: the computer plays every country, the person's own too. Single player only. */
-  const [watching, setWatching] = useState(false);
 
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
@@ -450,5 +484,5 @@ export function useGame(onRefused?: (text: string) => void) {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, gameNo, refreshNewest, lastLoadProblem, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

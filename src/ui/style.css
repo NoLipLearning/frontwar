@@ -252,7 +252,7 @@ button.danger:hover { background: #5a1f19; }
 .offers button { text-align: left; }
 .log { margin: 4px 0; padding-left: 16px; font-size: 0.75rem; }
 tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
-.outcome { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; min-width: 360px; }
+.outcome { position: absolute; top: calc(var(--topbar-h, 108px) + 12px); max-height: calc(100% - var(--topbar-h, 108px) - 24px); overflow-y: auto; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; min-width: 360px; }
 .outcome h1 { margin: 0 0 8px; }
 .fallen { position: absolute; top: calc(var(--topbar-h, 108px) + 12px); left: 50%; transform: translateX(-50%); z-index: 19; }
 
@@ -318,7 +318,8 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 .tabs { flex-wrap: wrap; }
 .units button.active small, .units button.active .muted { color: #3a2a0c; }
 
-.events { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; z-index: 5; pointer-events: none; }
+.events { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; z-index: 5; pointer-events: none; max-height: calc(100% - 24px); overflow-y: auto; }
+.events > * { flex: none; pointer-events: auto; }
 .event-card h2 { margin: 0 0 8px; font-size: 1rem; }
 .event-card button { display: block; width: 100%; margin: 6px 0; text-align: left; }
 /* Charts screen */
@@ -357,6 +358,8 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .start-panel { width: min(560px, 100%); }
 .start-panel h1 { margin: 0; font-size: 2rem; letter-spacing: 0.04em; }
 .start-panel h2 { margin: 16px 0 6px; font-size: 1rem; }
+/* Settings and Mods can be opened from the start screen, so they lie over it. */
+.overlay.over-start { z-index: 32; }
 .start-panel button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 
 /* War room, settings and the loading screen */
