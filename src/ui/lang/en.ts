@@ -691,7 +691,6 @@ export const en = {
   'ops.none': 'No armies yet.',
   'ops.formations': '{n} {n:formation|formations}',
   'ops.armyName': '{n} Army',
-  'ops.generalUnnamed': 'Commander of the {army}',
   'ops.general': 'General',
   'ops.traits': 'Traits',
   'ops.noTraits': 'None yet',
