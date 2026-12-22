@@ -1,13 +1,15 @@
 import { Brief3Icon } from './Brief3Icon';
 import { brief3Url } from './brief3';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MILLI, armyOfUnits, economyLedger, mandateGainOf, resourceLedger, shipyardCount, sortedIds, stabilityOf, warSupportOf, type GameState } from '../sim';
+import { MILLI, armyOfUnits, economyLedger, mandateFlow, resourceFlows, shipyardCount, sortedIds, stabilityOf, warSupportOf, type GameState, type LandData } from '../sim';
+import { buyerText, mandateText, netText, resourceLines } from './flowText';
 import type { Alert } from './alerts';
 import { ArtIcon, ICONS } from './Art';
 import { armyName, generalName } from './ArmiesPanel';
 import { sound } from './audio/sound';
 import type { EconomyTab } from './EconomyPanel';
 import { ordinal, t, type TextKey } from './lang/en';
+import { kt } from './TradeScreen';
 import { locale } from './lang/language';
 import { wt } from './lang/war.en';
 import type { MapMode } from './map/renderer';
@@ -15,7 +17,7 @@ import { explain } from './PoliticsPanel';
 import { Portrait } from './Portrait';
 import { IconLabel, SkinIcon } from './SkinIcon';
 import { keyLabel, useSettings, useSkinned, type KeyAction } from './settings';
-import { POLITICS_RULES, RULES } from './useGame';
+import { INTEL_RULES, POLITICS_RULES, RULES } from './useGame';
 import { countryName } from './names';
 
 /**
@@ -121,14 +123,13 @@ export function CloseButton({ onClose, testid }: { onClose: () => void; testid?:
 }
 
 const compact = (n: number) => n.toLocaleString(locale(), { notation: 'compact', maximumFractionDigits: n >= 1_000_000 ? 2 : 1 });
-const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const signed = (text: string, n: number) => (n > 0 ? `+${text}` : text);
 
 /**
  * What the country has, always in view: Mandate, stability, war support, manpower, Workshops, Arsenals,
  * Shipyards and each raw material. Every figure lists its causes on hover and opens its screen on a click.
  */
-export function ResourceStrip({ state, player, onScreen }: { state: GameState; player: string; onScreen: (screen: Screen) => void }) {
+export function ResourceStrip({ state, player, land, onScreen }: { state: GameState; player: string; land?: LandData; onScreen: (screen: Screen) => void }) {
   const me = state.countries[player];
   if (!me) return null;
   const item = (id: string, value: ReactNode, why: string, screen: Screen, icon?: ReactNode, tone = '') => (
@@ -139,11 +140,11 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
   );
   const out: ReactNode[] = [];
   if (state.politics[player]) {
-    const gain = mandateGainOf(state, POLITICS_RULES, player);
+    const gain = mandateFlow(state, POLITICS_RULES, INTEL_RULES, player);
     const stability = stabilityOf(state, POLITICS_RULES, player);
     const support = warSupportOf(state, POLITICS_RULES, player);
     const pct = (milli: number) => `${Math.floor(milli / 10)}%`;
-    out.push(item('mandate', <>{Math.floor(me.mandateMilli / MILLI)} <small className="delta">{signed((gain.totalMilli / MILLI).toFixed(1), gain.totalMilli)}</small></>, `${wt('hud.mandate', { n: (me.mandateMilli / MILLI).toFixed(1) })}\n${explain(gain, 'mandate')}`, 'politics'));
+    out.push(item('mandate', <>{Math.floor(me.mandateMilli / MILLI)} <small className="delta">{signed((gain.totalMilli / MILLI).toFixed(1), gain.totalMilli)}</small></>, `${wt('hud.mandate', { n: (me.mandateMilli / MILLI).toFixed(1) })}\n${mandateText(state, gain.parts)}`, 'politics'));
     out.push(item('stability', pct(stability.totalMilli), `${wt('hud.stability', { n: pct(stability.totalMilli) })}\n${explain(stability, 'percent')}`, 'politics', undefined, stability.totalMilli < 400 ? 'bad' : ''));
     out.push(item('warSupport', pct(support.totalMilli), `${wt('hud.warSupport', { n: pct(support.totalMilli) })}\n${explain(support, 'percent')}`, 'politics'));
   } else {
@@ -151,14 +152,14 @@ export function ResourceStrip({ state, player, onScreen }: { state: GameState; p
   }
   out.push(item('manpower', compact(me.manpower), wt('hud.manpower', { n: me.manpower.toLocaleString(locale()), recruitable: (me.recruitable ?? 0).toLocaleString(locale()) }), 'army'));
   const ledger = economyLedger(state, RULES, player);
-  out.push(item('workshop', <>{ledger.idle} <small>/ {ledger.available}</small></>, wt('hud.workshops', { all: ledger.workshops, needs: ledger.civilianNeeds, traded: ledger.traded, free: ledger.available, busy: ledger.assigned, idle: ledger.idle }), 'construction', undefined, ledger.idle > 0 ? 'warn' : ''));
+  out.push(item('workshop', <>{ledger.idle} <small>/ {ledger.available}</small></>, [wt('hud.workshops', { all: ledger.workshops, needs: ledger.civilianNeeds, traded: ledger.traded, free: ledger.available, busy: ledger.assigned, idle: ledger.idle }), buyerText(state, player)].filter(Boolean).join('\n'), 'construction', undefined, ledger.idle > 0 ? 'warn' : ''));
   let arsenals = 0;
   for (const id in state.states) if (state.states[id]!.owner === player) arsenals += state.states[id]!.arsenals;
   out.push(item('arsenal', arsenals, wt('hud.arsenals', { n: arsenals, lines: me.production.length }), 'production', undefined, arsenals > 0 && me.production.length === 0 ? 'warn' : ''));
   out.push(item('shipyard', shipyardCount(state, player), wt('hud.shipyards', { n: shipyardCount(state, player) }), 'navy'));
-  for (const r of resourceLedger(state, RULES, player)) {
+  for (const r of resourceFlows(state, RULES, player, land)) {
     const name = (t as (k: TextKey) => string)(`resource.${r.resource}` as TextKey);
-    out.push(item(r.resource, signed(kt(r.balanceDaily), r.balanceDaily), wt('hud.resource', { name, output: kt(r.outputDaily), need: kt(r.needDaily), stock: kt(r.stock) }), 'resources', undefined, r.balanceDaily < 0 ? (r.stock === 0 ? 'bad' : 'warn') : ''));
+    out.push(item(r.resource, netText(r.netDaily), wt('hud.resource', { name, net: netText(r.netDaily), lines: resourceLines(r), stock: kt(r.stock) }), 'resources', undefined, r.netDaily < 0 ? (r.stock === 0 ? 'bad' : 'warn') : ''));
   }
   return <div className="hud-strip" data-testid="resource-strip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{out}</div>;
 }

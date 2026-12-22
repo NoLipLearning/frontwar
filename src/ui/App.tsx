@@ -44,7 +44,7 @@ import { WarRoomPanel } from './WarRoomPanel';
 import { recordEquipment } from './equipmentHistory';
 import { SettingsPanel } from './SettingsPanel';
 import { SavesPanel } from './SavesPanel';
-import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
+import { ALL_MODES, STATE_MODES, buildRoomColour, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
 import { LedgerScreen } from './LedgerScreen';
 import { ConfirmHost, askConfirm, confirming } from './confirm';
@@ -60,6 +60,7 @@ import { FIRST_MOVES_DAYS, SET_UP, firstMoves } from './firstMoves';
 import { checkAchievements } from './achievements';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
+import { at } from './lang/agendas.en';
 import { checkOrder, noticeMs, plainReason, refusalGate, tipFor as whyTip } from './refusals';
 import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
 import { countryName, byCountryName, livingCountries, mapNames } from './names';
@@ -201,6 +202,15 @@ export function App() {
     setLogSeen(lastTreaty.hour);
     if (game.state.hour - lastTreaty.hour < 48) flash(describe(lastTreaty, (id) => countryName(game.state, id), (id) => loaded?.world.states.find((s) => s.id === id)?.name ?? id));
   }, [lastTreaty?.hour]);
+  // A queued Agenda goal that could not start is dropped by the rules: say so, once.
+  const dropped = game.state.agendas[player]?.skipped?.at(-1);
+  const droppedSeen = useRef<string | null>(null);
+  const droppedKey = dropped ? `${dropped.goal}|${dropped.day}` : '';
+  useEffect(() => {
+    // What was there when the game was loaded is not news.
+    if (droppedSeen.current !== null && droppedKey !== droppedSeen.current && dropped) flash(at('agenda.skipped', { goal: at(`goal.${dropped.goal}`) }));
+    droppedSeen.current = droppedKey;
+  }, [droppedKey]);
   useEffect(() => { recordEquipment(game.state, player); }, [Math.floor(game.state.hour / 24), player]);
   useEffect(() => {
     if (game.state.outcome && game.state.outcome.hour !== outcomeSeen) game.setSpeed(0);
@@ -488,6 +498,10 @@ export function App() {
   const stateMode = STATE_MODES[mode];
   const modeContext: ModeContext = { state: game.state, land: game.land, player, intelOn };
   if (loaded && stateMode) supplyColours.push(...loaded.world.states.map((s) => stateMode.colour(s.id, modeContext)));
+  // With the build tool armed the map shows where there is room, whatever map mode is chosen.
+  const building = screen === 'construction' && buildTool && game.land && loaded ? buildTool : '';
+  const mapMode: MapMode = building ? 'build' : mode;
+  if (building) supplyColours.splice(0, supplyColours.length, ...loaded!.world.states.map((s) => buildRoomColour(game.state, RULES, game.land!, player, s.id, building)));
   const blurred = (country: string, field: IntelField) => (intelOn(country)?.levels[field] ?? 100) < INTEL_RULES.contactBlurBelow;
   const contact = game.land && intelCtx ? contactProvinces(game.state, game.land, player) : new Set<number>();
   const ownSeas = new Set(sortedIds(game.state.fleets).map((id) => game.state.fleets[id]!).filter((f) => f.owner === player && f.sea > 0).map((f) => f.sea));
@@ -848,7 +862,7 @@ export function App() {
   const battleSet = new Set(battles.map((b) => b.province));
   const tipFor = (target: MapHover) => (!loaded || !started ? '' : mapTip(target, {
     state: game.state, land: game.land, world: loaded.world, player, intel: INTEL_RULES, supply: supplyLines,
-    inContact: (p) => contact.has(p), level: (c, field) => intelOn(c)?.levels[field] ?? 0, blurred, ownSeas, battles: battleSet,
+    inContact: (p) => contact.has(p), level: (c, field) => intelOn(c)?.levels[field] ?? 0, blurred, ownSeas, battles: battleSet, build: screen === 'construction' ? buildTool : '',
   }));
   const onBox = (provinces: number[], add: boolean) => {
     const inside = new Set(provinces);
@@ -917,7 +931,7 @@ export function App() {
         playerColour={colourOf(player)}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
         leader={game.ready && <LeaderChip state={game.state} player={player} onPress={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))} />}
-        resources={game.ready && <ResourceStrip state={game.state} player={player} onScreen={setScreen} />}
+        resources={game.ready && <ResourceStrip state={game.state} player={player} land={game.land} onScreen={setScreen} />}
         screens={game.ready && game.state.countries[player] && (
           <ScreenButtons open={screenShowing} onPress={(b) => pressScreen.current(b)} count={{
             research: <span className="skin-count" data-testid="research-count">{game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}</span>,
@@ -1102,7 +1116,7 @@ export function App() {
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mapMode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         {briefingFor && !screen && started && game.state.countries[briefingFor] && (
@@ -1110,7 +1124,8 @@ export function App() {
         )}
         <div className="dock">
           {screen !== '' && (
-            <div className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
+            /* A new screen starts at its top: without the key the last one's scroll position carried over. */
+            <div key={screen} className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
               {screen === 'mp' ? (
                 <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} issue={game.issue} />
               ) : screen === 'wiki' ? (
@@ -1129,7 +1144,7 @@ export function App() {
               ) : screen === 'war' ? (
                 game.land && <WarRoomPanel head={head} state={game.state} land={game.land} rules={RULES} player={player} army={army} alerts={alerts} battles={game.battles} issue={game.issue} flash={flash} placeName={placeName} onSelect={setSelected} onPlanLanding={() => startDraw('landing')} />
               ) : (
-            <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={colourOf}
+            <EconomyPanel tab={screen as EconomyTab} head={head} state={game.state} player={player} stateName={stateName} issue={game.issue} land={game.land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={pickFleet} convoysInUse={seaLines.reduce((n, l) => n + l.convoys, 0)} airTarget={province?.state ?? ''} airfieldNames={game.airfieldNames} mapCountry={region?.owner ?? ''} selectedProvince={selected} placeName={placeName} diplomacyTarget={region?.owner ?? ''} buildTool={buildTool} onBuildTool={setBuildTool} colourOf={colourOf} flash={flash}
               armies={game.land && (
                 <ArmiesPanel
                   picked={group.map((u) => u.id)}

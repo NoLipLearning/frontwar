@@ -673,3 +673,4 @@ label.button:hover { border-color: var(--accent); background: var(--raised-hover
 .first-moves button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; }
 .first-moves .move-mark { flex: none; width: 1.4rem; text-align: center; font-weight: 700; color: var(--accent); }
 .first-moves button.done .move-mark { color: var(--good); }
+.designer { scroll-margin-top: 6rem; }

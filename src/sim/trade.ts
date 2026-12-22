@@ -377,8 +377,8 @@ function launch(state: GameState, land: LandData | undefined, country: CountryId
 /** Whether a country's fuel store is empty. */
 export const outOfFuel = (state: GameState, country: CountryId) => (state.countries[country]?.resourceStock.oil ?? 0) <= 0;
 
-/** Once a day: tanks, lorries and aircraft in use burn oil, and so do ships at sea. */
-export function dailyFuel(state: GameState, land: LandData): void {
+/** Oil each country's formations, aircraft and fleets burn today, in tonnes: only what is moving, fighting, flying a mission or at sea. */
+export function fuelBurn(state: GameState, land: LandData): Record<CountryId, number> {
   const burn: Record<CountryId, number> = {};
   const since = state.hour - HOURS_PER_DAY;
   for (const id in state.units) {
@@ -398,6 +398,12 @@ export function dailyFuel(state: GameState, land: LandData): void {
     const per = fleetFuel(land.navy, fleet);
     if (per > 0) burn[fleet.owner] = (burn[fleet.owner] ?? 0) + per;
   }
+  return burn;
+}
+
+/** Once a day: tanks, lorries and aircraft in use burn oil, and so do ships at sea. */
+export function dailyFuel(state: GameState, land: LandData): void {
+  const burn = fuelBurn(state, land);
   for (const id of Object.keys(burn).sort()) {
     const store = state.countries[id]?.resourceStock;
     if (store) store.oil = Math.max(0, (store.oil ?? 0) - burn[id]!);

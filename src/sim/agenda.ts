@@ -165,6 +165,16 @@ export interface AgendaState {
   /** Goals completed or skipped. Bounded by the size of the tree. */
   done: string[];
   conditions: ActiveCondition[];
+  /** Queued goals dropped because their conditions did not hold when their turn came: the latest few. */
+  skipped?: { goal: string; day: number }[];
+}
+
+const MAX_SKIPPED = 3;
+
+/** The conditions of a goal that do not hold now: it can be queued, but is dropped if they still fail when it would start. */
+export function unmetChecks(state: GameState, country: CountryId, goal: AgendaGoal): AgendaCheck[] {
+  if ((goal.bypass?.length ?? 0) > 0 && allHold(state, country, goal.bypass)) return [];
+  return (goal.available ?? []).filter((c) => !checkHolds(state, country, c));
 }
 
 export function treeOf(book: AgendaBook, country: CountryId): AgendaTree | undefined {
@@ -371,7 +381,10 @@ function startNext(state: GameState, book: AgendaBook, country: CountryId, agend
     const ahead = new Set(agenda.done);
     if (!(goal.requires ?? []).every((group) => group.some((g) => ahead.has(g)))) continue;
     if ((goal.exclusive ?? []).some((g) => ahead.has(g))) continue;
-    if (!allHold(state, country, goal.available) && !bypassed(state, country, goal)) continue;
+    if (!allHold(state, country, goal.available) && !bypassed(state, country, goal)) {
+      agenda.skipped = [...(agenda.skipped ?? []), { goal: next, day: today(state) }].slice(-MAX_SKIPPED);
+      continue;
+    }
     startGoal(state, book, country, agenda, next);
   }
   pruneQueue(state, book, country, agenda);
