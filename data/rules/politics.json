@@ -316,7 +316,7 @@
     "breakMandateMilli": 50000,
     "breakStabilityMilli": -50,
     "breakAlarmMilli": 50,
-    "minBreakDays": 365
+    "minBreakDays": 365, "playerMinOpinionMilli": 0
   },
   "relations": {
     "note": "Diplomacy in depth (src/sim/relations.ts). Opinion is -100 to +100 points, in thousandths: the sum of its causes plus a remembered part that improving relations raises, insults lower, and that fades by memoryDecayDailyMilli a day. Improving relations costs Mandate daily. Demands from the Diplomacy screen cost Mandate and raise Alarm. A white peace is offered and the other side decides. A subject's autonomy (0-1000) drifts by driftDailyMilli a day towards targetBase plus targetIndustryScale times its share of its overlord's industry; its band sets the share of its daily Mandate gain and of its men ready for service (weekly) paid to the overlord; at 1000 it goes free. Backing a rising costs Mandate daily and each month moves support towards the backer's ideology and wears down stability, until the country splits (peace.json civilWar). Expeditionary forces: up to maxShareMilli of a country's formations lent to an ally fighting the same enemy.",

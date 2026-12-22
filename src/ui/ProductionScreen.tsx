@@ -1,4 +1,4 @@
-import { MILLI, resourceLedger, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, resourceFlows, armsMaker, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { askConfirm } from './confirm';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
@@ -6,12 +6,13 @@ import { locale } from './lang/language';
 import { RULES } from './useGame';
 import { opinionWhy } from './tradeOpinion';
 import { wt } from './lang/war.en';
-import { checkOrder, tipFor } from './refusals';
+import { netText, resourceLines } from './flowText';
+import { kt } from './TradeScreen';
+import { checkOrder, plainReason, tipFor } from './refusals';
 import { countryName } from './names';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
-const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** A raw material's name. */
 const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
 
@@ -36,16 +37,16 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
   const cap = lineEfficiencyCap(state, RULES, player);
   const done = state.countries[player]?.research.done ?? [];
   const running = new Set(production.lines.map((l) => l.equipment));
-  const materials = resourceLedger(state, RULES, player);
+  const materials = resourceFlows(state, RULES, player, land);
   return (
     <>
       <div className="prod-resources" data-testid="prod-resources">
         {materials.map((r) => (
-          <span key={r.resource} className={`prod-res${r.balanceDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`}
-            title={t('production.resourceWhy', { name: resourceName(r.resource), made: kt(r.outputDaily), used: kt(r.needDaily), lines: kt(r.linesDaily), stock: kt(r.stock) })}>
+          <span key={r.resource} className={`prod-res${r.netDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`}
+            title={wt('hud.resource', { name: resourceName(r.resource), net: netText(r.netDaily), lines: resourceLines(r), stock: kt(r.stock) })}>
             <ArtIcon id={r.resource} />
             <b>{kt(r.stock)}</b>
-            <small className={r.balanceDaily < 0 ? 'bad' : 'good'}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</small>
+            <small className={r.netDaily < 0 ? 'bad' : 'good'}>{netText(r.netDaily)}</small>
           </span>
         ))}
       </div>
@@ -90,7 +91,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                 <button disabled={i === production.lines.length - 1} aria-label={t('production.down')} title={tipFor(i === production.lines.length - 1 && wt('why.last'), t('production.down'))}
                   onClick={() => issue({ type: 'production.move', country: player, from: i, to: i + 1 })}>▼</button>
                 <button aria-label={t('production.copy')} title={t('production.copyWhy')} data-testid="copy-line"
-                  onClick={() => { const at = production.lines.length; if (issue({ type: 'production.addLine', country: player, equipment: line.equipment }).ok) issue({ type: 'production.setArsenals', country: player, index: at, arsenals: Math.min(line.arsenals, production.idle) }); }}>⧉</button>
+                  onClick={() => issue({ type: 'production.addLine', country: player, equipment: line.equipment, arsenals: Math.min(line.arsenals, production.idle) })}>⧉</button>
                 <button className="line-close danger" aria-label={t('production.remove')} title={t('production.remove')}
                   onClick={() => askConfirm(t('confirm.removeLine'), () => issue({ type: 'production.removeLine', country: player, index: i }))}>✕</button>
               </div>
@@ -142,7 +143,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
           const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: countryName(state, licence.from), n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
           return (
             <button key={id} disabled={locked || blocked !== ''} title={tipFor(locked ? '' : blocked, label)} data-testid={`add-line-${id}`} className={e && e.shortfall > 0 ? 'short' : ''}
-              onClick={() => issue({ type: 'production.addLine', country: player, equipment: id })}>
+              onClick={() => issue({ type: 'production.addLine', country: player, equipment: id, arsenals: production.idle })}>
               <EquipmentPicture id={id} />
               <span>{equipmentName(id)}</span>
               {e && e.shortfall > 0 && <small className="bad">{t('production.lack', { n: whole(e.missing) })}</small>}
@@ -160,11 +161,15 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
 function LicenceSection({ state, player, issue, equipmentName, done }: { state: GameState; player: string; issue: (command: Command) => CommandResult; equipmentName: (id: string) => string; done: string[] }) {
   const held = state.countries[player]?.licences ?? [];
   const relations = RULES.trade!.relations!;
+  const price = relations.licence.mandateMilli ?? 0;
+  const poor = state.countries[player]!.mandateMilli < price;
   const locked = Object.keys(RULES.equipment).filter((id) => { const needs = RULES.equipment[id]!.requires; return !!needs && !done.includes(needs) && !licenceFor(state, player, id); });
+  const makers = sortedIds(state.countries).filter((from) => from !== player && armsMaker(state, RULES, from));
+  const asked = locked.map((id) => ({ id, offers: makers.filter((from) => checkLicence(state, RULES, player, from, id) === '') })).filter((a) => a.offers.length > 0);
   const name = (id: string) => countryName(state, id);
   return (
     <>
-      <h2 title={t('licence.why', { n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>
+      <h2 title={t('licence.why', { price: price / MILLI, n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>
       <ol className="queue" data-testid="licences">
         {held.map((l) => (
           <li key={l.equipment}><div className="queue-head">
@@ -173,11 +178,10 @@ function LicenceSection({ state, player, issue, equipmentName, done }: { state: 
           </div></li>
         ))}
       </ol>
-      {locked.map((id) => {
-        const offers = sortedIds(state.countries).filter((from) => from !== player && checkLicence(state, RULES, player, from, id) === '');
-        if (offers.length === 0) return null;
+      {asked.length === 0 && held.length === 0 && <p className="muted">{t('licence.none')}</p>}
+      {asked.map(({ id, offers }) => {
         return (
-          <select key={id} value="" aria-label={t('licence.ask', { name: equipmentName(id) })} data-testid={`licence-${id}`}
+          <select key={id} value="" disabled={poor} title={tipFor(poor && plainReason('Not enough Mandate'), t('licence.askWhy', { price: price / MILLI, n: relations.licence.costMilli / 10 }))} aria-label={t('licence.ask', { name: equipmentName(id) })} data-testid={`licence-${id}`}
             onChange={(ev) => { if (ev.target.value) issue({ type: 'production.licence', country: player, from: ev.target.value, equipment: id }); }}>
             <option value="">{t('licence.ask', { name: equipmentName(id) })}</option>
             {offers.map((from) => <option key={from} value={from} title={opinionWhy(state, from, player)}>{name(from)}</option>)}

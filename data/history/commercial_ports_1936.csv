@@ -142,6 +142,8 @@ EGY,Port Said,31.26,32.29,GEN,NE_POP_PLACES,"Suez Canal, north end"
 EGY,Suez,30.005,32.55,GEN,NE_POP_PLACES,"Suez Canal, south end"
 LBY,Tripoli,32.892,13.18,GEN,NE_POP_PLACES,
 LBY,Benghazi,32.119,20.065,GEN,NE_POP_PLACES,
+ERI,Massawa,15.61,39.45,GEN,NE_POP_PLACES,"Main port of Italian Eritrea, base of the 1935-36 war in Ethiopia"
+SOM,Mogadishu,2.069,45.365,GEN,NE_POP_PLACES,Main port of Italian Somaliland
 TUN,Tunis,36.803,10.18,GEN,NE_POP_PLACES,
 DZA,Algiers,36.765,3.049,GEN,NE_POP_PLACES,
 DZA,Oran,35.712,-0.622,GEN,NE_POP_PLACES,

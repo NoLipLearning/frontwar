@@ -1,5 +1,5 @@
 import { Brief3Icon } from './Brief3Icon';
-import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaWeather, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle, shipWorkDaily } from '../sim';
+import { NAVAL_MISSIONS, afterBombing, canMine, checkRefit, fitGap, radarOver, refitCost, seaWeather, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle, shipWorkDaily, yardSlots } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES, RULES } from './useGame';
@@ -13,6 +13,7 @@ export const shipList = (fleet: FleetState) =>
 
 /** Where a fleet is and what it is doing, in one line. */
 export function fleetStatus(fleet: FleetState, land: LandData | undefined, seaName: (id: number) => string, baseName: (p: number) => string): string {
+  if (fleet.sea === 0 && (fleet.mission ?? 'none') !== 'none') return wt('fleet.inPortMission', { base: baseName(fleet.base) });
   if (fleet.sea === 0) return t('fleet.inPort', { base: baseName(fleet.base) });
   if (fleet.path.length === 0) return t('fleet.atSea', { sea: seaName(fleet.sea) });
   const time = land ? duration(hoursToPort(land, fleet)) : '';
@@ -47,6 +48,20 @@ function refitDays(state: GameState, player: string, fleet: FleetState): number 
   return daily > 0 ? Math.ceil(cost / daily) : 0;
 }
 
+/** Days until a refit under way is done, at the yards it has now; -1 while it waits for a yard. */
+export function refitDaysLeft(state: GameState, fleet: FleetState): number {
+  const queue = state.countries[fleet.owner]?.shipQueue ?? [];
+  const at = queue.findIndex((item) => item.fleet === fleet.id);
+  if (at < 0 || !RULES.trade) return -1;
+  const cost = (item: { kind: string; costMilli?: number }) => item.costMilli ?? RULES.trade!.ships[item.kind]?.costMilli ?? 0;
+  let yards = 0;
+  for (const id in state.states) if (state.states[id]!.owner === fleet.owner) yards += afterBombing(state.states[id]!.shipyards ?? 0, state.states[id]!.bombedMilli);
+  const building = queue.filter((item) => item.progressMilli < cost(item));
+  const mine = yardSlots(RULES.trade, yards, building.length)[building.indexOf(queue[at]!)] ?? 0;
+  const daily = shipWorkDaily(RULES.trade, mine, state.countries[fleet.owner]!.industryMilli);
+  return daily > 0 ? Math.ceil((cost(queue[at]!) - queue[at]!.progressMilli) / daily) : -1;
+}
+
 /** The weather in a sea zone, with what it does. */
 function SeaWeatherLine({ state, land, sea }: { state: GameState; land: LandData; sea: number }) {
   const weather = seaWeather(state, land, sea);
@@ -61,11 +76,12 @@ function SeaWeatherLine({ state, land, sea }: { state: GameState; land: LandData
 /** How up to date the fleet's ships are with the country's research. */
 function RefitRow({ state, fleet }: { state: GameState; fleet: FleetState }) {
   const gap = fitGap(state, fleet);
+  const days = fleet.refitting ? refitDaysLeft(state, fleet) : 0;
   return (
     <>
       <dt>{t('fleet.refitTitle')}</dt>
       <dd data-testid="fleet-fit" className={gap > 0 ? 'bad' : ''} title={t('fleet.fitWhy')}>
-        {fleet.refitting ? t('fleet.inYards') : gap > 0 ? t('fleet.fitBehind', { percent: Math.round(gap / 10) }) : t('fleet.fitCurrent')}
+        {fleet.refitting ? (days >= 0 ? wt('fleet.inYardsDays', { days }) : wt('fleet.inYardsWaiting')) : gap > 0 ? t('fleet.fitBehind', { percent: Math.round(gap / 10) }) : t('fleet.fitCurrent')}
       </dd>
     </>
   );

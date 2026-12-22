@@ -11,6 +11,7 @@ import {
   isAlive,
   stabilityOf,
   warSupportOf,
+  overlordOf,
   sortedIds,
   factionOf,
   guarantees,
@@ -20,6 +21,9 @@ import {
   isJustifying,
   justifyAlarmMilli,
   justifyDays,
+  seeksTreaty,
+  strategyOf,
+  treatyDoubt,
   treatyUntil,
   underTreaty,
   warSides,
@@ -38,7 +42,9 @@ import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
 import { wt } from './lang/war.en';
 import { checkOrder } from './refusals';
-import { countryName } from './names';
+import { countryName, stateLabel } from './names';
+import { blocNames, blocsOf } from './blocs';
+import { pt } from './lang/peace.en';
 
 interface Props {
   state: GameState;
@@ -66,19 +72,33 @@ export function relations(state: GameState, me: string, other: string): string[]
   if (isAtWar(state, me, other)) out.push('rel.war');
   if (factionOf(state, me)?.members.includes(other)) out.push('rel.faction');
   if (hasPact(state, me, other)) out.push('rel.pact');
+  if (underTreaty(state, me, other)) out.push('rel.treaty');
   if (guarantees(state, me, other)) out.push('rel.youGuarantee');
   if (guarantees(state, other, me)) out.push('rel.guaranteesYou');
-  if (state.politics[other]?.overlord === me) out.push('rel.subject');
-  if (state.politics[me]?.overlord === other) out.push('rel.overlord');
+  if (overlordOf(state, other) === me) out.push('rel.subject');
+  if (overlordOf(state, me) === other) out.push('rel.overlord');
   if (isJustifying(state, other, me)) out.push('rel.theyJustify');
-  if (hasWarGoal(state, other, me)) out.push('rel.theyHaveGoal');
+  if (hasWarGoal(state, other, me) && !isAtWar(state, me, other)) out.push('rel.theyHaveGoal');
   return out;
 }
 
 export function newsLine(state: GameState, e: PoliticalEvent): string {
   const name = (id: string) => countryName(state, id);
   const detail = e.kind === 'election' || e.kind === 'takeover' || e.kind === 'civilWar' || e.kind === 'civilWarEnded' ? ideologyName(e.detail).toLowerCase() : e.detail;
-  if (e.kind === 'access') return t(e.detail === 'on' ? 'news.access.on' : 'news.access.off', { a: name(e.a), b: name(e.b) });
+  // The event names the country that crosses first and the one whose land it is second; the sentence is the other way round.
+  if (e.kind === 'access') return t(e.detail === 'on' ? 'news.access.on' : 'news.access.off', { a: name(e.b), b: name(e.a) });
+  if (e.kind === 'declined' || e.kind === 'noAnswer') {
+    const [what, why] = e.detail.split('.');
+    const line = t(`news.${e.kind}.${what}` as TextKey, { a: name(e.a), b: name(e.b) });
+    return why && `doubt.${why}` in en ? t('news.declined.because', { line, why: t(`doubt.${why}` as TextKey) }) : line;
+  }
+  if (e.kind === 'landCeded') {
+    const [ids, all] = e.detail.split('|');
+    const states = ids!.split(',').map(stateLabel);
+    const more = Number(all) - states.length;
+    const list = states.join(', ');
+    return t('news.landCeded', { a: name(e.a), b: name(e.b), detail: more > 0 ? t('news.andMore', { list, n: more }) : list });
+  }
   if (hasEventText(`news.${e.kind}`) && !(`news.${e.kind}` in en)) return et(`news.${e.kind}`, { a: name(e.a), b: name(e.b), detail });
   return t(`news.${e.kind}` as TextKey, { a: name(e.a), b: name(e.b), detail });
 }
@@ -103,13 +123,14 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const countries = sortedIds(state.countries)
     .filter((id) => id !== player && isAlive(state, id) && countryName(state, id).toLowerCase().includes(find.trim().toLowerCase()))
     .map((id) => ({ id, rel: relations(state, player, id), size: totals[id] ?? 0 }))
-    .sort((a, b) => Number(b.rel.includes('rel.war')) - Number(a.rel.includes('rel.war')) || Number(b.rel.length > 0) - Number(a.rel.length > 0) || b.size - a.size || (a.id < b.id ? -1 : 1));
+    .sort((a, b) => Number(b.rel.includes('rel.war')) - Number(a.rel.includes('rel.war')) || Number(b.rel.includes('rel.war') && !overlordOf(state, b.id)) - Number(a.rel.includes('rel.war') && !overlordOf(state, a.id)) || Number(b.rel.length > 0) - Number(a.rel.length > 0) || b.size - a.size || (a.id < b.id ? -1 : 1));
   const op = other ? state.politics[other] : undefined;
   const myFaction = factionOf(state, player);
+  const newFactionName = (rules.ai?.factionNames[player] ?? rules.ai?.factionNames.default ?? '{leader}').replace('{leader}', name(player)).slice(0, rules.faction.maxNameLength);
   const theirFaction = other ? factionOf(state, other) : undefined;
   const rel = other ? relations(state, player, other) : [];
   const justifying = op ? me.justifying.find((j) => j.target === other) : undefined;
-  const goal = op ? me.warGoals.find((g) => g.target === other) : undefined;
+  const goal = op && !isAtWar(state, player, other) ? me.warGoals.find((g) => g.target === other) : undefined;
   const offers = state.diplomacy.offers.filter((o) => o.to === player);
   const news = [...state.diplomacy.events].reverse().slice(0, 20);
   const enemyOf = (o: (typeof offers)[number]) => {
@@ -124,7 +145,11 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const Button = ({ command, label, why, danger, testId }: { command: Command; label: string; why?: string; danger?: boolean; testId?: string }) => {
     const result = check(command);
     return (
-      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => (command.type === 'diplomacy.declareWar' ? askConfirm(t('confirm.war', { name: countryName(state, command.target) }), () => act(command)) : act(command))}>
+      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => {
+        if (command.type === 'diplomacy.declareWar') askConfirm(t('confirm.war', { name: countryName(state, command.target) }), () => act(command));
+        else if (command.type === 'treaty.break' && rules.treaty) askConfirm(pt('treatyBreak.confirm', { name: name(command.target), mandate: num(rules.treaty.breakMandateMilli), stability: pct(-rules.treaty.breakStabilityMilli), alarm: pct(rules.treaty.breakAlarmMilli) }), () => act(command), pt('treatyBreak.yes'));
+        else act(command);
+      }}>
         <span>{label}</span>
         <span className={`dip-mark ${result.ok ? 'good' : 'bad'}`} aria-hidden="true">{result.ok ? '\u2714' : '\u2716'}</span>
       </button>
@@ -170,7 +195,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
               <button onClick={() => act({ type: 'diplomacy.cancelJustify', country: player, target: other })}>{t('diplomacy.cancel')}</button>
             </p>
           )}
-          {goal && <p className="good" data-testid="war-goal">{t('diplomacy.warGoal', { date: when(goal.untilDay) })}</p>}
+          {goal && <p className="good" data-testid="war-goal">{t('diplomacy.warGoal', { date: when(goal.untilDay) })}{underTreaty(state, player, other) ? ` ${t('diplomacy.warGoalTreaty')}` : ''}</p>}
           <div className="build">
             {!justifying && !goal && !isAtWar(state, player, other) && (
               <Button
@@ -187,7 +212,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
                 why={(() => {
                   const s = warSides(state, player, other, rules);
                   const asked = [...s.called.attackers, ...s.called.defenders];
-                  return t('diplomacy.sides', { ours: s.attackers.map(name).join(', '), theirs: s.defenders.map(name).join(', ') }) + (asked.length > 0 ? ' ' + t('diplomacy.sidesCalled', { called: asked.map(name).join(', ') }) : '');
+                  return t('diplomacy.sides', { ours: blocNames(state, s.attackers), theirs: blocNames(state, s.defenders) }) + (asked.length > 0 ? ' ' + t('diplomacy.sidesCalled', { called: asked.map(name).join(', ') }) : '');
                 })()}
                 danger
                 testId="diplomacy-declare-war"
@@ -208,7 +233,11 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
               <Button
                 command={{ type: 'treaty.offer', country: player, target: other }}
                 label={et('treaty.offer')}
-                why={et('treaty.offerWhy', { cost: num(rules.treaty.offerCostMilli), name: name(other), years: Math.round(rules.treaty.days / 365) })}
+                why={et('treaty.offerWhy', { cost: num(rules.treaty.offerCostMilli), name: name(other), years: Math.round(rules.treaty.days / 365) }) + '\n' + (() => {
+                  const book = RULES.strategy;
+                  const doubt = treatyDoubt(state, rules, other, player, !!book && seeksTreaty(state, strategyOf(book, other), player), land);
+                  return doubt ? t('diplomacy.wouldRefuse', { why: t(`doubt.${doubt}` as TextKey) }) : t('diplomacy.wouldSign');
+                })()}
                 testId="treaty-offer"
               />
             ))}
@@ -282,14 +311,14 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
               })()}
             </ul>
           </div>
-          <button onClick={() => act({ type: 'diplomacy.leaveFaction', country: player })}>{t('diplomacy.leave')}</button>
+          <button data-testid="leave-faction" onClick={() => askConfirm(t('confirm.leaveFaction', { faction: myFaction.name, days: rules.faction.rejoinWaitDays ?? 0 }), () => act({ type: 'diplomacy.leaveFaction', country: player }), t('diplomacy.leave'))}>{t('diplomacy.leave')}</button>
         </>
       ) : (
         <>
           <p className="muted">{t('diplomacy.noFaction')}</p>
           <div className="build">
-            <input value={factionName} placeholder={t('diplomacy.factionName')} aria-label={t('diplomacy.factionName')} maxLength={rules.faction.maxNameLength} onChange={(e) => setFactionName(e.target.value)} />
-            <Button command={{ type: 'diplomacy.createFaction', country: player, name: factionName || `${name(player)}` }} label={t('diplomacy.found', { cost: num(rules.faction.createCostMilli) })} testId="found-faction" />
+            <input value={factionName} placeholder={newFactionName} aria-label={t('diplomacy.factionName')} maxLength={rules.faction.maxNameLength} onChange={(e) => setFactionName(e.target.value)} />
+            <Button command={{ type: 'diplomacy.createFaction', country: player, name: factionName.trim() || newFactionName }} label={t('diplomacy.found', { cost: num(rules.faction.createCostMilli) })} testId="found-faction" />
           </div>
         </>
       )}
@@ -299,9 +328,9 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
           <h2>{t('diplomacy.wars')}</h2>
           <ul className="queue" data-testid="wars">
             {state.conflicts.map((c) => (
-              <li key={c.id} className="queue-head" title={t('diplomacy.warWhy', { members: [...c.attackers, ...c.defenders].map((m) => `${name(m)}: ${t(`war.why.${c.why[m] ?? 'leader'}` as TextKey)}`).join('; ') })}>
+              <li key={c.id} className="queue-head" title={t('diplomacy.warWhy', { members: blocsOf(state, [...c.attackers, ...c.defenders]).map((b) => b.id).map((m) => `${name(m)}: ${t(`war.why.${c.why[m] ?? 'leader'}` as TextKey)}`).join('; ') })}>
                 <span>
-                  {t('diplomacy.warLine', { attackers: c.attackers.map(name).join(', '), defenders: c.defenders.map(name).join(', '), since: when(c.sinceDay) })}
+                  {t('diplomacy.warLine', { attackers: blocNames(state, c.attackers), defenders: blocNames(state, c.defenders), since: when(c.sinceDay) })}
                   {c.limited ? ` ${t('diplomacy.warLimited')}` : ''}
                 </span>
                 {alliesToCall(state, c.id, player).length > 0 && !c.limited && (

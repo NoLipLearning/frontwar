@@ -57,11 +57,11 @@ export const TEXT_SIZES = [85, 100, 115, 130, 150, 175, 200];
 export const UI_SCALES = [80, 90, 100, 110, 125, 150];
 
 /** The kinds of news the message log sorts what happens into. The names are also text keys (`news.group.<id>` in setup.en.ts). */
-export const NEWS_GROUPS = ['wars', 'peace', 'treaties', 'threats', 'other'] as const;
+export const NEWS_GROUPS = ['wars', 'peace', 'treaties', 'threats', 'own', 'other'] as const;
 export type NewsGroup = (typeof NEWS_GROUPS)[number];
 export const NEWS_MODES = ['headline', 'log', 'off'] as const;
 export type NewsMode = (typeof NEWS_MODES)[number];
-const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'headline', treaties: 'headline', threats: 'headline', other: 'headline' };
+const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'headline', treaties: 'headline', threats: 'headline', own: 'headline', other: 'headline' };
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG', ledger: 'KeyL', outliner: 'KeyO', wiki: 'KeyH', mapMode: 'KeyM', find: 'Slash', home: 'Home', idle: 'Period', help: 'F1' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */

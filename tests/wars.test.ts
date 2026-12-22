@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GameSession,
   alliesToCall,
+  callToArms,
   checkConflicts,
   conflictsFromPairs,
   createInitialState,
@@ -14,6 +15,7 @@ import {
   saveGame,
   startWar,
   warCensus,
+  whitePeace,
   wouldAnswerCall,
   type EconomyRules,
   type GameState,
@@ -95,6 +97,29 @@ describe('wars are records with two sides', () => {
     expect(state.conflicts).toEqual([]);
     expect(state.wars).toEqual([]);
     expect(state.diplomacy.warStarters).toEqual({});
+  });
+
+  it('a colony never leads a side while an independent country fights on it', () => {
+    const state = small();
+    const id = openWar(state, 'DEU', 'POL');
+    state.countries.ITA!.overlord = 'POL';
+    joinWar(state, id, 'ITA', 'defenders', 'subject');
+    joinWar(state, id, 'FRA', 'defenders', 'called');
+    leaveAllWars(state, 'POL');
+    expect(state.conflicts[0]!.defenderLeader).toBe('FRA');
+  });
+
+  it('a truce is not undone by a call to a friend\'s war', () => {
+    const state = small();
+    openWar(state, 'DEU', 'FRA');
+    const second = openWar(state, 'DEU', 'POL');
+    callToArms(state, politics, second, 'POL', 'FRA', 'defenders');
+    expect(state.diplomacy.offers).toHaveLength(1);
+    whitePeace(state, { peace: { truceDays: 180 }, state: [] } as never, 'DEU', 'FRA');
+    // The call that was waiting is void, and it cannot be made again while the truce holds.
+    expect(state.diplomacy.offers).toHaveLength(0);
+    callToArms(state, politics, second, 'POL', 'FRA', 'defenders');
+    expect(state.diplomacy.offers).toHaveLength(0);
   });
 
   it('a guarantor already fighting elsewhere is asked, and keeps its promise', () => {

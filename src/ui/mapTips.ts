@@ -1,4 +1,4 @@
-import { MILLI, armyOfUnits, estimate, fleetSize, formationRule, freeSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, weatherOf, type GameState, type IntelRules, type LandData, type SupplyLine, type WorldMap } from '../sim';
+import { MILLI, armyOfUnits, estimate, fleetSize, formationRule, freeSlots, stateSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, weatherOf, type Building, type GameState, type IntelRules, type LandData, type SupplyLine, type WorldMap } from '../sim';
 import { armyName, generalName } from './ArmiesPanel';
 import { duration, unitName } from './ArmyPanel';
 import { showEstimate } from './IntelPanel';
@@ -6,6 +6,8 @@ import { en, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
 import type { MapHover } from './map/MapCanvas';
 import { countryName } from './names';
+import { RULES } from '../game/setup';
+import { checkOrder } from './refusals';
 
 /**
  * The words of the map's hover cards: what a state is and holds, who stands in a province, and
@@ -14,6 +16,8 @@ import { countryName } from './names';
  * intelligence exactly as the counters on the map do.
  */
 export interface TipContext {
+  /** The building the construction tool holds, or ''. */
+  build?: Building | '';
   state: GameState;
   land: LandData | undefined;
   world: WorldMap;
@@ -43,7 +47,7 @@ export function mapTip(target: MapHover, ctx: TipContext): string {
   return target.kind === 'state' ? stateTip(target.province, ctx) : target.kind === 'units' ? unitsTip(target.province, ctx) : seaTip(target.sea, ctx);
 }
 
-function stateTip(provinceId: number, { state, land, world, player, supply }: TipContext): string {
+function stateTip(provinceId: number, { state, land, world, player, supply, build }: TipContext): string {
   const province = world.provinces[provinceId - 1];
   if (!province) return '';
   const place = world.states.find((s) => s.id === province.state);
@@ -52,6 +56,13 @@ function stateTip(provinceId: number, { state, land, world, player, supply }: Ti
   const lines = [`# ${place.name}`];
   const owner = region ? state.countries[region.owner] : undefined;
   if (owner) lines.push(row(t('state.owner'), countryName(state, owner.id)));
+  // With the build tool armed, room comes first.
+  if (build && land && region?.owner === player) {
+    const check = checkOrder(state, { type: 'construction.add', country: player, state: region.id, building: build }, RULES, land);
+    const free = RULES.buildings[build].usesSlot ? t('construct.room', { free: Math.max(0, freeSlots(state, region.id)), slots: stateSlots(state, region.id) }) : '';
+    if (free) lines.push(free);
+    lines.push(check.ok ? t('construct.clickToBuild', { building: t(`building.${build}`) }) : check.reason);
+  }
   const holder = state.countries[state.control[provinceId] ?? ''];
   if (holder && holder !== owner) lines.push(row(t('province.occupied'), countryName(state, holder.id)));
   lines.push(row(t('province.terrain'), t(`terrain.${province.terrain}`)));

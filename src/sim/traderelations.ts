@@ -2,6 +2,7 @@ import type { Command } from './commands';
 import type { EconomyRules, EquipmentId } from './economy';
 import { warKey } from './land';
 import { areAllied, guarantees, lawRule, overlordOf, sameFaction } from './politics';
+import { isPlayer } from './options';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { postureOf, strategyOf, type StrategyBook } from './strategy';
 
@@ -43,6 +44,11 @@ export interface TradeRelationsRules {
     /** Extra work each licensed item costs, in thousandths. */
     costMilli: number;
     maxPerCountry: number;
+    /** What a person pays for one, in thousandths of Mandate. The computer's own deals are free. */
+    mandateMilli?: number;
+    /** A person is licensed only by a country with an arms industry: at least this many Arsenals, and factories in all. */
+    minSellerArsenals?: number;
+    minSellerFactories?: number;
   };
   /** Historical embargoes the computer imposes from a date (the United States on Japan, July 1941). */
   historical?: { country: CountryId; target: CountryId; from: string; note?: string }[];
@@ -133,7 +139,25 @@ export function licenceCostMilli(state: GameState, rules: EconomyRules, country:
   return licenceFor(state, country, equipment) ? rules.trade?.relations?.licence.costMilli ?? 0 : 0;
 }
 
-/** Checks a licence request. */
+/** Whether a country has an arms industry worth learning from, by the licence rules. */
+export function armsMaker(state: GameState, rules: EconomyRules, country: CountryId): boolean {
+  const r = rules.trade?.relations?.licence;
+  let arsenals = 0, factories = 0;
+  for (const id in state.states) {
+    const s = state.states[id]!;
+    if (s.owner !== country) continue;
+    arsenals += s.arsenals;
+    factories += s.arsenals + s.workshops;
+  }
+  return arsenals >= (r?.minSellerArsenals ?? 0) && factories >= (r?.minSellerFactories ?? 0);
+}
+
+/** What a licence costs `country` in Mandate, in thousandths: nothing for the computer. */
+export function licencePriceMilli(state: GameState, rules: EconomyRules, country: CountryId): number {
+  return isPlayer(state, country) ? rules.trade?.relations?.licence.mandateMilli ?? 0 : 0;
+}
+
+/** Checks a licence request (all but its price, `licencePriceMilli`). */
 export function checkLicence(state: GameState, rules: EconomyRules, country: CountryId, from: CountryId, equipment: EquipmentId): string {
   const relations = rules.trade?.relations;
   if (!relations) return 'Licences are not in these rules';
@@ -144,6 +168,7 @@ export function checkLicence(state: GameState, rules: EconomyRules, country: Cou
   if (own.research.done.includes(rule.requires)) return 'You can already make it yourself';
   if (from === country || !state.countries[from]) return 'Unknown country';
   if (!state.countries[from]!.research.done.includes(rule.requires)) return 'They cannot make it either';
+  if (isPlayer(state, country) && !armsMaker(state, rules, from)) return 'They have no arms industry to learn from';
   if (licenceFor(state, country, equipment)) return 'You already hold a licence for it';
   if ((own.licences?.length ?? 0) >= relations.licence.maxPerCountry) return 'You hold too many licences';
   if (state.wars.includes(warKey(country, from))) return 'You are at war with them';

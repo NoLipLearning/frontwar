@@ -127,10 +127,13 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
 
   const showTip = (tech: TechRule, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    const width = 352;
-    const style: CSSProperties = r.right + width + 12 < window.innerWidth ? { left: r.right + 8 } : { left: Math.max(8, r.left - width - 8) };
-    if (r.top > window.innerHeight / 2) style.bottom = Math.max(8, window.innerHeight - r.bottom);
-    else style.top = Math.max(8, r.top);
+    // The interface may be scaled as a whole: places measured on screen are divided back.
+    const scale = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+    const width = el.ownerDocument.documentElement.clientWidth;
+    const card = 22 * parseFloat(getComputedStyle(document.documentElement).fontSize) * scale;
+    const style: CSSProperties = r.right + card + 12 < width ? { left: (r.right + 8) / scale } : { left: Math.max(8, r.left - card - 8) / scale };
+    if (r.top > window.innerHeight / 2) style.bottom = Math.max(8, window.innerHeight - r.bottom) / scale;
+    else style.top = Math.max(8, r.top) / scale;
     setTip({ tech, style });
   };
 
@@ -167,6 +170,14 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
     );
   };
 
+  /** A tall card hung from the bottom of a low technology must not run off the top. */
+  const keepOnScreen = (el: HTMLDivElement | null) => {
+    if (!el || el.getBoundingClientRect().top >= 8) return;
+    const scale = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+    el.style.bottom = 'auto';
+    el.style.top = `${8 / scale}px`;
+  };
+
   /** The hover card: everything a technology does, needs and leads to. */
   const tipCard = (tech: TechRule) => {
     const status = techStatus(state, rules, player, tech.id);
@@ -178,7 +189,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
     const leads = rules.techs.filter((t) => t.requires.includes(tech.id));
     const others = tech.path ? [...new Set(rules.techs.filter((t) => t.path && t.path.group === tech.path!.group && t.path.name !== tech.path!.name).map((t) => rt(`path.${t.path!.name}`)))] : [];
     return (
-      <div id="tech-tip" className="tech-tip panel" role="tooltip" style={tip!.style} data-testid="tech-tip">
+      <div id="tech-tip" className="tech-tip panel" role="tooltip" style={tip!.style} ref={keepOnScreen} data-testid="tech-tip">
         <div className="tech-tip-head">
           <TechArt picture={techPicture(tech)} id={tech.id} big />
           <div>

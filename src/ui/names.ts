@@ -98,9 +98,16 @@ export function pickGroups(state: GameState, agendaTrees: Record<string, string>
   return (['own', 'other', 'subject'] as const).map((group) => ({ group, ids: groups[group] })).filter((g) => g.ids.length > 0);
 }
 
+const stateLabels = new Map<string, string>();
+/** A state's name once the map is loaded, for text far from the map (the news); its ID before that. */
+export const stateLabel = (id: string): string => stateLabels.get(id) ?? STATE_NAMES[id] ?? id;
+
 /** Gives the map's states and countries their 1936 names, as the map is loaded. IDs stay. */
 export function nameWorld(world: WorldMap): WorldMap {
-  for (const s of world.states) s.name = STATE_NAMES[s.id] ?? s.name;
+  for (const s of world.states) {
+    s.name = STATE_NAMES[s.id] ?? s.name;
+    stateLabels.set(s.id, s.name);
+  }
   for (const c of world.countries) c.name = COUNTRY_NAMES[c.id]?.name ?? c.name;
   return world;
 }

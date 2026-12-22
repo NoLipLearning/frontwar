@@ -80,6 +80,37 @@ export interface Landing {
   by: 'sea' | 'air' | 'ship';
 }
 
+/** How a landing, a drop or a voyage that came to nothing ended. Kept so the player can be told; no rule reads it. */
+export interface LandingNews {
+  hour: number;
+  country: CountryId;
+  unit: UnitId;
+  target: ProvinceId;
+  /** Beaten back by enemy warships; the sky lost; enemy troops in the place; turned back at sea on a voyage; the port lost before a ship arrived. */
+  outcome: 'beatenBack' | 'skyLost' | 'defended' | 'turnedBack' | 'portLost';
+}
+
+/** The most landing reports kept, the newest. */
+export const LANDING_NEWS_CAP = 60;
+
+function report(state: GameState, unit: UnitState, target: ProvinceId, outcome: LandingNews['outcome']): void {
+  const news = (state.landingNews ??= []);
+  news.push({ hour: state.hour, country: unit.owner, unit: unit.id, target, outcome });
+  if (news.length > LANDING_NEWS_CAP) news.splice(0, news.length - LANDING_NEWS_CAP);
+}
+
+/** An army whose landing failed with nobody ashore gives its landing plan up, rather than trying again with beaten troops. */
+function dropFailedPlans(state: GameState, failed: ReadonlySet<UnitId>, ashore: ReadonlySet<UnitId>): void {
+  if (failed.size === 0) return;
+  for (const id in state.armies) {
+    const army = state.armies[id]!;
+    if (!army.invasion || !army.units.some((u) => failed.has(u)) || army.units.some((u) => ashore.has(u))) continue;
+    delete army.invasion;
+    const mine = new Set(army.units);
+    if (state.landings) state.landings = state.landings.filter((l) => !mine.has(l.unit));
+  }
+}
+
 /** Convoys a country has tied up in landings being prepared and formations under way by ship. */
 export function convoysInLandings(state: GameState, land: LandData, country: CountryId): number {
   const per = land.rules.landings?.convoysPerLanding ?? 0, ship = land.rules.landings?.ship?.convoys ?? 0;
@@ -213,12 +244,13 @@ export function seaPower(state: GameState, land: LandData, sea: number, side: (o
  */
 function arriveByShip(state: GameState, land: LandData, unit: UnitState, to: ProvinceId): void {
   const ship = land.rules.landings!.ship;
-  if (!ship || !friendlyGround(state, unit.owner, controllerOf(state, land, to))) return;
+  if (!ship) return;
+  if (!friendlyGround(state, unit.owner, controllerOf(state, land, to))) return report(state, unit, to, 'portLost');
   const from = land.seaOf[unit.province] ?? 0, there = land.seaOf[to] ?? 0;
   if ((from > 0 && !hasNavalSuperiority(state, land, unit.owner, from)) || !hasNavalSuperiority(state, land, unit.owner, there)) {
     tally('sail.sunk', unit.owner, Math.min(unit.strengthMilli - 1, ship.sunkStrengthMilli));
     unit.strengthMilli = Math.max(1, unit.strengthMilli - ship.sunkStrengthMilli);
-    return;
+    return report(state, unit, to, 'turnedBack');
   }
   unit.province = to;
   delete unit.dugInMilli;
@@ -238,6 +270,7 @@ export function hourlyLandings(state: GameState, land: LandData): void {
   if (delay > 0) for (const l of due) if (l.by === 'sea' && seaWeather(state, land, land.seaOf[l.target] ?? 0) === 'storm') l.readyHour = state.hour + delay;
   due = due.filter((l) => l.readyHour <= state.hour);
   state.landings = list.filter((l) => l.readyHour > state.hour);
+  const failed = new Set<UnitId>(), ashore = new Set<UnitId>();
   for (const landing of due) {
     const unit = state.units[landing.unit];
     if (!unit) continue;
@@ -250,6 +283,8 @@ export function hourlyLandings(state: GameState, land: LandData): void {
         unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.repulsedStrengthLossMilli);
         unit.organisationMilli = 0;
         unit.lastCombatHour = state.hour;
+        failed.add(unit.id);
+        report(state, unit, landing.target, 'beatenBack');
         continue;
       }
     }
@@ -257,10 +292,15 @@ export function hourlyLandings(state: GameState, land: LandData): void {
       // The sky was lost while the paratroopers waited: the jump is called off after a rough time in the air.
       unit.strengthMilli = Math.max(1, unit.strengthMilli - (rules.airRepulsedStrengthLossMilli ?? 0));
       unit.lastCombatHour = state.hour;
+      report(state, unit, landing.target, 'skyLost');
       continue;
     }
     const defended = Object.values(state.units).some((u) => u.province === landing.target && atWar(state, unit.owner, u.owner));
-    if (defended) continue;
+    if (defended) {
+      if (landing.by === 'sea') failed.add(unit.id);
+      report(state, unit, landing.target, 'defended');
+      continue;
+    }
     const forts = landing.by === 'sea' ? state.states[land.state[landing.target]!]?.coastalForts ?? 0 : 0;
     // Taken before the move, so the ground counts as the enemy's when the troops arrive.
     unit.province = landing.target;
@@ -275,6 +315,8 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.
     takeControl(state, land, unit);
+    ashore.add(unit.id);
   }
+  dropFailedPlans(state, failed, ashore);
   if (state.landings.length === 0) delete state.landings;
 }

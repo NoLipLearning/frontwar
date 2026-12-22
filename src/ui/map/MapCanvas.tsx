@@ -79,6 +79,8 @@ export interface MapPlan {
   to: number;
   selected: boolean;
   executing: boolean;
+  /** A voyage between ports of the country's own side, not an attack. */
+  voyage?: boolean;
 }
 
 export interface MapFleet {
@@ -502,7 +504,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           const cx = fx + dx / 2 + nx * bend, cy = fy + dy / 2 + ny * bend;
           const head = Math.max(12, Math.min(26, size * 2.2));
           const ex = to.x - ux * head, ey = to.y - uy * head;
-          const fill = plan.executing ? '#e0483a' : plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
+          const fill = plan.voyage ? '#6fb3d9' : plan.executing ? '#e0483a' : plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
           ctx.beginPath();
           ctx.moveTo(fx, fy);
           ctx.quadraticCurveTo(cx, cy, ex, ey);
@@ -511,7 +513,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           ctx.stroke();
           ctx.strokeStyle = fill;
           ctx.lineWidth = 7;
-          if (!plan.executing) ctx.setLineDash([14, 6]);
+          if (!plan.executing && !plan.voyage) ctx.setLineDash([14, 6]);
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.beginPath();
@@ -1183,7 +1185,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
   const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour.join('.')}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}${f.hidden ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);
-  const plansKey = plans.map((p) => `${p.pairs.map((x) => x.join('>')).join(',')}|${p.line.join(',')}|${p.from.join(',')}>${p.to}|${p.selected ? 1 : 0}${p.executing ? 1 : 0}`).join(';') + '#' + marks.join(',');
+  const plansKey = plans.map((p) => `${p.pairs.map((x) => x.join('>')).join(',')}|${p.line.join(',')}|${p.from.join(',')}>${p.to}|${p.selected ? 1 : 0}${p.executing ? 1 : 0}${p.voyage ? 1 : 0}`).join(';') + '#' + marks.join(',');
   useEffect(() => api.current?.setPlans(plans, marks), [plansKey, status]);
   const skiesKey = (skies ?? []).join(',');
   useEffect(() => api.current?.setSkies(skies ?? []), [skiesKey, status]);
