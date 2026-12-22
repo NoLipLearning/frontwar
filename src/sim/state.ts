@@ -155,6 +155,8 @@ export interface GameState {
    * games saved before it existed, where the computer has no luck.
    */
   aiSeed?: number;
+  /** Countries played by people, in ID order (src/sim/options.ts). Absent when the computer plays them all, and in older saves until the game goes on. */
+  players?: CountryId[];
   /**
    * The fortunes of battle, by the province fought over: the hour they are drawn again, and the
    * attackers' and defenders' fortune in thousandths (land.json combat.fortune). Only battles

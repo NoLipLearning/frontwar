@@ -1,5 +1,5 @@
 import { fill, locale, localise } from './language';
-import type { WorldEffect } from '../../sim';
+import type { Modifiers, WorldEffect } from '../../sim';
 import { en } from './en';
 import { at } from './agendas.en';
 import { eventStory } from './events-story.en';
@@ -119,6 +119,13 @@ export interface Names {
   state: (id: string) => string;
   /** Days a treaty runs when an effect does not say. */
   treatyDays?: number;
+  /** What each Condition does, so an answer that brings one can say so. */
+  conditions?: Record<string, Modifiers>;
+}
+
+/** What a Condition does, one line for each figure it moves. */
+export function describeModifiers(mods: Modifiers): string[] {
+  return Object.entries(mods).map(([key, milli]) => at(`modifier.${key}`, { sign: sign(milli!), n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }));
 }
 
 /** One line in plain words for an effect. `self` is the country '@' stands for. */
@@ -153,7 +160,7 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
       const parts = [x.government && et('effect.w.leader.government', { name: x.government }), x.state && et('effect.w.leader.state', { name: x.state }), x.ideology && et('effect.w.leader.ideology', { name: et(`ideology.${x.ideology}`) })].filter(Boolean);
       return et('effect.w.leader', { who: parts.join(', ') }) + who(x.country);
     }
-    case 'condition': return et('effect.w.condition', { name: et(`condition.${x.condition}`), length: x.days > 0 ? et('effect.w.days', { n: x.days }) : et('effect.w.forGood') }) + who(x.country);
+    case 'condition': return et('effect.w.condition', { name: et(`condition.${x.condition}`), length: x.days > 0 ? et('effect.w.days', { n: x.days }) : et('effect.w.forGood') }) + who(x.country) + (names.conditions?.[x.condition] ? `: ${describeModifiers(names.conditions[x.condition]!).join(', ')}` : '');
     case 'endCondition': return et('effect.w.endCondition', { name: et(`condition.${x.condition}`) });
   }
   const other = e as { type: string; building?: string; resource?: string; amount?: number };

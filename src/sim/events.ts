@@ -3,7 +3,7 @@ import type { Modifiers } from './agenda';
 import { freeSlots, type EconomyRules } from './economy';
 import { applyWorldEffect, demandEventId, ownsLand, transferStates, wouldYield, type EffectContext, type WorldEffect } from './effects';
 import { warKey, type LandData } from './land';
-import { factionOf, logEvent, overlordOf } from './politics';
+import { factionOf, logEvent, logLand, overlordOf } from './politics';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
 
 /**
@@ -309,7 +309,7 @@ export function answerPending(state: GameState, land: LandData, waiting: Pending
       // The land asked for goes, from whichever of the asked country and its subjects holds it now.
       const states = waiting.states ?? [];
       for (const holder of [country, ...Object.keys(state.politics).filter((c) => overlordOf(state, c) === country).sort()]) {
-        transferStates(state, land, holder, states.filter((s) => state.states[s]?.owner === holder), waiting.from);
+        logLand(state, holder, waiting.from, transferStates(state, land, holder, states.filter((s) => state.states[s]?.owner === holder), waiting.from));
       }
       logEvent(state, 'demandMet', country, waiting.from);
     } else {

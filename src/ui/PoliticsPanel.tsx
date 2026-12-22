@@ -29,6 +29,7 @@ import { ArtIcon } from './Art';
 import { Brief3Icon } from './Brief3Icon';
 import { conditionPictureUrl, goalPictureUrl } from './badges';
 import { at } from './lang/agendas.en';
+import { askConfirm } from './confirm';
 import { checkOrder, plainReason } from './refusals';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
@@ -243,7 +244,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
             <Portrait name={advisorName(id)} small role="politician" />
             {advisorIcon[id] && <span className="gov-card-icon"><Brief3Icon id={`advisor-${id}`} fallback={<ArtIcon id={advisorIcon[id]!} />} /></span>}
             <small>{advisorName(id)}</small>
-            <button className="link" onClick={() => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id })}>{t('politics.dismiss')}</button>
+            <button className="link" onClick={() => askConfirm(t('confirm.dismiss', { name: advisorName(id), n: Math.round((rules.advisors.find((a) => a.id === id)?.costMilli ?? 0) / 1000) }), () => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id }), t('politics.dismiss'))}>{t('politics.dismiss')}</button>
           </div>
         ) : (
           <button key={`free${i}`} className={`gov-slot card empty${open === 'advisor' ? ' active' : ''}`} data-testid="advisor-slot" title={t('gov.hireWhy')} onClick={() => setOpen(open === 'advisor' ? '' : 'advisor')}>

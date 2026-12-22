@@ -20,7 +20,7 @@ import {
   type Modifiers,
 } from '../sim';
 import { at } from './lang/agendas.en';
-import { describeWorldEffect } from './lang/events.en';
+import { describeModifiers, describeWorldEffect } from './lang/events.en';
 import { rt } from './lang/research.en';
 import { countryName as nameOf } from './names';
 
@@ -79,12 +79,6 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
   const where = (e: { states?: string[]; fallback?: string }) =>
     e.states && e.states.length > 0 ? at('effect.in', { list: list(e.states.map(stateName)) }) : e.fallback === 'capital' ? at('effect.byCapital') : '';
 
-  const describeModifiers = (mods: Modifiers): string[] =>
-    Object.entries(mods).map(([key, milli]) => {
-      const value = key === 'dailyMandateMilli' ? Math.abs(milli!) / MILLI : Math.abs(milli!) / 10;
-      return at(`modifier.${key}`, { sign: sign(milli!), n: value });
-    });
-
   const describeEffect = (e: AgendaEffect): string[] => {
     switch (e.type) {
       case 'mandate': return [at('effect.mandate', { sign: sign(e.amount), n: Math.abs(e.amount) })];
@@ -103,7 +97,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
       case 'endCondition': return [at('effect.endCondition', { name: at(`condition.${e.condition}`) })];
       case 'annex': return [at('effect.annex', { country: countryName(e.country) }), at('agenda.placeholder')];
       case 'takeStates': return [at('effect.takeStates', { list: list(e.states.map(stateName)) }), at('agenda.placeholder')];
-      default: return [describeWorldEffect(e, player, { country: countryName, state: stateName })];
+      default: return [describeWorldEffect(e, player, { country: countryName, state: stateName, conditions: book.conditions })];
     }
   };
 

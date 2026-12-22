@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
 import { workshopTotals } from './economy';
+import { isPlayer } from './options';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type WarReason, type WarSide } from './wars';
 import { treatyBreakWait, underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
@@ -291,7 +292,8 @@ export type PoliticalEventKind =
   | 'factionLeft' | 'election' | 'takeover' | 'law' | 'advisor' | 'civilWar' | 'civilWarEnded' | 'volunteers' | 'access' | 'exile'
   | 'treaty' | 'treatyBroken' | 'demand' | 'demandMet' | 'demandRefused'
   | 'uprising' | 'uprisingCrushed' | 'collaboration' | 'collaborationEnded' | 'borderPeace'
-  | 'leader' | 'peaceOffered' | 'peaceRefused' | 'whitePeace' | 'factionKicked' | 'factionLeader' | 'subjectFreed' | 'subjectIntegrated' | 'expedition' | 'risingBacked';
+  | 'leader' | 'peaceOffered' | 'peaceRefused' | 'whitePeace' | 'factionKicked' | 'factionLeader' | 'subjectFreed' | 'subjectIntegrated' | 'expedition' | 'risingBacked'
+  | 'annexed' | 'landCeded' | 'puppeted' | 'liberated' | 'declined' | 'noAnswer';
 
 /** Something that happened, for the news list. Kept short: the newest `MAX_EVENTS` only. */
 export interface PoliticalEvent {
@@ -698,6 +700,21 @@ export function logEvent(state: GameState, kind: PoliticalEventKind, a: CountryI
   if (state.diplomacy.events.length > MAX_EVENTS) state.diplomacy.events.splice(0, state.diplomacy.events.length - MAX_EVENTS);
 }
 
+/** Land handed over outside a battle: from whom, to whom, and up to four of the states by ID, then how many in all ("A,B|2"). */
+export function logLand(state: GameState, from: CountryId, to: CountryId, states: readonly string[]): void {
+  if (states.length > 0) logEvent(state, 'landCeded', from, to, `${[...states].sort().slice(0, 4).join()}|${states.length}`);
+}
+
+/** Tells a person that `by` turned down what they proposed ("treaty", "invite", "request" or "callToArms"), with a reason if there is one ("treaty.opinion"). */
+export function tellDecline(state: GameState, by: CountryId, proposer: CountryId, what: string, why?: string): void {
+  if (isPlayer(state, proposer)) logEvent(state, 'declined', by, proposer, why ? `${what}.${why}` : what);
+}
+
+/** Tells a person that what they proposed lapsed without an answer. */
+export function tellNoAnswer(state: GameState, by: CountryId, proposer: CountryId, what: string): void {
+  if (isPlayer(state, proposer)) logEvent(state, 'noAnswer', by, proposer, what);
+}
+
 // ---------------------------------------------------------------- going to war
 
 /** One country brought into a war: on which side and why. */
@@ -901,7 +918,7 @@ export type PoliticsCommand =
   | { type: 'diplomacy.invite'; country: CountryId; target: CountryId }
   /** Ask the leader of a faction to be let in. */
   | { type: 'diplomacy.askToJoin'; country: CountryId; faction: string }
-  | { type: 'diplomacy.answer'; country: CountryId; offer: number; accept: boolean }
+  | { type: 'diplomacy.answer'; country: CountryId; offer: number; accept: boolean; /** Why the computer declined, for the news (`JoinDoubt`). */ why?: string }
   | { type: 'diplomacy.leaveFaction'; country: CountryId }
   /** A side's leader calls its faction again to a war it leads: those not yet in and not already asked. */
   | { type: 'diplomacy.callAllies'; country: CountryId; war: number };
@@ -1167,9 +1184,11 @@ export function applyPoliticsCommand(state: GameState, rules: PoliticsRules, com
           const c = state.countries[offer.to]!;
           c.mandateMilli = Math.max(0, c.mandateMilli - (rules.callToArms?.declineCostMilli ?? 0));
         }
+        if (!command.accept) tellDecline(state, offer.to, offer.from, offer.kind);
         break;
       }
       if (command.accept) joinFaction(state, state.diplomacy.factions[offer.faction]!, offer.kind === 'invite' ? offer.to : offer.from);
+      else tellDecline(state, offer.to, offer.from, offer.kind, command.why);
       break;
     }
     case 'diplomacy.leaveFaction':
@@ -1300,6 +1319,7 @@ export function dailyPolitics(state: GameState, rules: PoliticsRules, ids: strin
   } else if (d.alarmMilli > 0 && rules.alarm.decayEveryDays > 0 && day % rules.alarm.decayEveryDays === 0) {
     d.alarmMilli = Math.max(0, d.alarmMilli - rules.alarm.decayMilli);
   }
+  for (const o of d.offers) if (o.untilDay < day && offerStands(state, o)) tellNoAnswer(state, o.to, o.from, o.kind);
   if (d.offers.length > 0) d.offers = d.offers.filter((o) => o.untilDay >= day && offerStands(state, o));
   if (d.truces) for (const key of Object.keys(d.truces)) if (d.truces[key]! <= day) delete d.truces[key];
   if (d.leftFaction) {

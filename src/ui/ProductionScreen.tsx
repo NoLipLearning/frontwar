@@ -1,4 +1,4 @@
-import { MILLI, resourceLedger, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, resourceLedger, armsMaker, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { askConfirm } from './confirm';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
@@ -6,7 +6,7 @@ import { locale } from './lang/language';
 import { RULES } from './useGame';
 import { opinionWhy } from './tradeOpinion';
 import { wt } from './lang/war.en';
-import { checkOrder, tipFor } from './refusals';
+import { checkOrder, plainReason, tipFor } from './refusals';
 import { countryName } from './names';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
@@ -160,11 +160,13 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
 function LicenceSection({ state, player, issue, equipmentName, done }: { state: GameState; player: string; issue: (command: Command) => CommandResult; equipmentName: (id: string) => string; done: string[] }) {
   const held = state.countries[player]?.licences ?? [];
   const relations = RULES.trade!.relations!;
+  const price = relations.licence.mandateMilli ?? 0;
+  const poor = state.countries[player]!.mandateMilli < price;
   const locked = Object.keys(RULES.equipment).filter((id) => { const needs = RULES.equipment[id]!.requires; return !!needs && !done.includes(needs) && !licenceFor(state, player, id); });
   const name = (id: string) => countryName(state, id);
   return (
     <>
-      <h2 title={t('licence.why', { n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>
+      <h2 title={t('licence.why', { price: price / MILLI, n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>
       <ol className="queue" data-testid="licences">
         {held.map((l) => (
           <li key={l.equipment}><div className="queue-head">
@@ -174,10 +176,10 @@ function LicenceSection({ state, player, issue, equipmentName, done }: { state: 
         ))}
       </ol>
       {locked.map((id) => {
-        const offers = sortedIds(state.countries).filter((from) => from !== player && checkLicence(state, RULES, player, from, id) === '');
+        const offers = sortedIds(state.countries).filter((from) => from !== player && armsMaker(state, RULES, from) && checkLicence(state, RULES, player, from, id) === '');
         if (offers.length === 0) return null;
         return (
-          <select key={id} value="" aria-label={t('licence.ask', { name: equipmentName(id) })} data-testid={`licence-${id}`}
+          <select key={id} value="" disabled={poor} title={tipFor(poor && plainReason('Not enough Mandate'), t('licence.askWhy', { price: price / MILLI, n: relations.licence.costMilli / 10 }))} aria-label={t('licence.ask', { name: equipmentName(id) })} data-testid={`licence-${id}`}
             onChange={(ev) => { if (ev.target.value) issue({ type: 'production.licence', country: player, from: ev.target.value, equipment: id }); }}>
             <option value="">{t('licence.ask', { name: equipmentName(id) })}</option>
             {offers.map((from) => <option key={from} value={from} title={opinionWhy(state, from, player)}>{name(from)}</option>)}

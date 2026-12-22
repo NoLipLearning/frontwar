@@ -16,6 +16,7 @@ import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from '
 import { applyWorldEffect, type EffectContext, type WorldEffect } from './effects';
 import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
 import { leaveAllWars } from './wars';
+import { logEvent, logLand } from './politics';
 import { aiLuck } from './strategy';
 import { addResearchBoost } from './research';
 
@@ -552,10 +553,18 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
       break;
     }
     case 'annex':
-      annexCountry(state, country, effect.country);
+      if (Object.values(state.states).some((r) => r.owner === effect.country)) {
+        annexCountry(state, country, effect.country);
+        logEvent(state, 'annexed', effect.country, country);
+      }
       break;
     case 'takeStates':
-      for (const id of effect.states) transferState(state, map, id, country);
+      {
+        const taken: Record<CountryId, StateId[]> = {};
+        for (const id of effect.states) { const from = state.states[id]?.owner; if (from && from !== country) (taken[from] ??= []).push(id); }
+        for (const id of effect.states) transferState(state, map, id, country);
+        for (const from of sortedIds(taken)) logLand(state, from, country, taken[from]!);
+      }
       break;
     default:
       applyWorldEffect(state, ctx ?? {}, country, effect);

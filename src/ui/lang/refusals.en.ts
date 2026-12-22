@@ -60,6 +60,7 @@ export const refusalText: Record<string, string> = {
   'Anyone can make that without a licence': 'You can make that without a licence',
   'You can already make it yourself': 'You have researched that, so you need no licence',
   'They cannot make it either': 'They have not researched it either, so they have no licence to give',
+  'They have no arms industry to learn from': 'They have hardly any arms industry, so there is nothing to learn from them: ask a country with Arsenals',
   'You already hold a licence for it': 'You already hold a licence for that',
   'You hold too many licences': 'You hold as many licences as you may: give one up first',
   'There is an embargo between you': 'There is an embargo between your countries: it must be lifted first',

@@ -6,6 +6,7 @@ import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
 import { plainReason, tipFor } from './refusals';
 import { countryName as nameOf } from './names';
+import { RULES } from './useGame';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
 
@@ -20,7 +21,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
   const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
   if (waiting.length === 0 && offers.length === 0 && !decisionsOpen) return null;
   const countryName = (id: string) => nameOf(state, id);
-  const names: Names = { country: countryName, state: stateName ?? ((id) => id) };
+  const names: Names = { country: countryName, state: stateName ?? ((id) => id), treatyDays: land?.politicsRules?.treaty?.days, conditions: { ...RULES.agendas?.conditions, ...data.conditions } };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
   const open = data.decisions.filter((d) => {
     if (d.countries && !d.countries.includes(player)) return false;

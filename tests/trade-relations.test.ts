@@ -97,6 +97,27 @@ describe('licensed production', () => {
     expect(state.countries.ITA!.licences).toBeUndefined();
   });
 
+  it('costs a person Mandate, and comes only from a country with an arms industry', () => {
+    const state = newGameState(scenario);
+    const requires = RULES.equipment.medium_tank!.requires!;
+    for (const id of ['ITA', 'DEU', 'ABW']) state.countries[id]!.research.done = state.countries[id]!.research.done.filter((t) => t !== requires);
+    for (const id of ['DEU', 'ABW']) { state.countries[id]!.research.done.push(requires); state.countries[id]!.research.done.sort(); }
+    state.politics.ABW!.ideology = state.politics.ITA!.ideology;
+    const ask = (from: string) => run(state, { type: 'production.licence', country: 'ITA', from, equipment: 'medium_tank' });
+    state.players = ['ITA'];
+    expect(ask('ABW')).toEqual({ ok: false, reason: 'They have no arms industry to learn from' });
+    state.countries.ITA!.mandateMilli = 1000;
+    expect(ask('DEU')).toEqual({ ok: false, reason: 'Not enough Mandate' });
+    state.countries.ITA!.mandateMilli = 30_000;
+    expect(ask('DEU').ok).toBe(true);
+    expect(state.countries.ITA!.mandateMilli).toBe(30_000 - RULES.trade!.relations!.licence.mandateMilli!);
+    // The computer countries deal among themselves as before.
+    delete state.players;
+    delete state.countries.ITA!.licences;
+    state.countries.ITA!.mandateMilli = 0;
+    expect(ask('ABW').ok).toBe(true);
+  });
+
   it('ends once the country researches the equipment itself', () => {
     const state = newGameState(scenario);
     const requires = RULES.equipment.medium_tank!.requires!;
