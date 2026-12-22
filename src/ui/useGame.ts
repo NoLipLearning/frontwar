@@ -47,6 +47,7 @@ function readTokens(): Record<string, string> {
   }
 }
 import { lastTook, note } from './perf';
+import { plainReason, plainResult } from './refusals';
 import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
 
@@ -90,8 +91,13 @@ export { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_R
  * Connects the interface to a game session. The interface only reads state and
  * sends commands. The session moves to a background thread once the simulation
  * does enough work to need it.
+ *
+ * `onRefused` is told, in plain words, about every order of the player's that the game refuses, whichever screen
+ * sent it. The computer's orders never pass through here.
  */
-export function useGame() {
+export function useGame(onRefused?: (text: string) => void) {
+  const refusedRef = useRef(onRefused);
+  refusedRef.current = onRefused;
   const sessionRef = useRef<GameSession>(null);
   if (sessionRef.current === null) sessionRef.current = new GameSession(newState(null), RULES);
   const scenarioRef = useRef<Scenario | null>(null);
@@ -165,13 +171,21 @@ export function useGame() {
   /**
    * Sends a command. It takes effect at once when paused, so the screen never lags behind a click.
    * In multiplayer it goes to the server, which gives it an hour on every machine.
+   * This one keeps the simulation's own words for a refusal and tells nobody: for the test console, which prints them.
    */
-  const issue = useCallback((command: Command): CommandResult => {
+  const issueQuietly = useCallback((command: Command): CommandResult => {
     const net = netRef.current;
     const result = net?.session ? net.submit(command) : sessionRef.current!.issue(command);
     redraw();
     return result;
   }, []);
+
+  /** Sends one of the player's orders. A refusal always reaches the player, and comes back in plain words. */
+  const issue = useCallback((command: Command): CommandResult => {
+    const result = plainResult(command, issueQuietly(command));
+    if (!result.ok) refusedRef.current?.(result.reason);
+    return result;
+  }, [issueQuietly]);
 
   /** Opens a multiplayer room (no code) or joins a friend's (with their code). */
   const connect = useCallback((url: string, name: string, room?: string, password?: string) => {
@@ -183,6 +197,10 @@ export function useGame() {
         session.checkpointEveryDays = 365;
         // Cheats would be refused by the other machines and split the game: off for everyone.
         session.allowCheats = false;
+        // An order can be overtaken by events between being sent and its hour: the player who gave it is told.
+        session.onRefused = (command, reason) => {
+          if (command.country === netRef.current?.country) refusedRef.current?.(plainReason(reason, command.type));
+        };
         return session;
       },
       onChange: redraw,
@@ -432,5 +450,5 @@ export function useGame() {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

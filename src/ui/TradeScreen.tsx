@@ -6,6 +6,8 @@ import { ArtIcon } from './Art';
 import { Flag } from './Flag';
 import { opinionWhy } from './tradeOpinion';
 import { RULES } from './useGame';
+import { wt } from './lang/war.en';
+import { plainReason } from './refusals';
 import { countryName } from './names';
 
 /** A raw material's name. */
@@ -110,10 +112,11 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                   if (each === undefined) return <td key={r.resource} />;
                   const best = bestSeller(state, RULES, player, r.resource, table);
                   const amount = Math.min(each, best.spare);
+                  const buyWhy = best.seller !== '' && amount > 0 ? plainReason(checkDeal(state, RULES, player, { resource: r.resource, seller: best.seller, tonnesDaily: amount }), 'trade.buy') : '';
                   return (
                     <td key={r.resource}>
-                      <button data-testid={`buy-${r.resource}`} disabled={best.seller === '' || amount <= 0}
-                        title={best.seller ? `${t('trade.buyWhy', { seller: countryName(state, best.seller), kt: kt(amount) })}${RULES.trade?.relations ? `\n${opinionWhy(state, best.seller, player)}` : ''}` : t('trade.noSeller')}
+                      <button data-testid={`buy-${r.resource}`} disabled={best.seller === '' || amount <= 0 || buyWhy !== ''}
+                        title={buyWhy !== '' ? buyWhy : best.seller && amount > 0 ? `${t('trade.buyWhy', { seller: countryName(state, best.seller), kt: kt(amount) })}${RULES.trade?.relations ? `\n${opinionWhy(state, best.seller, player)}` : ''}` : t('trade.noSeller')}
                         onClick={() => issue({ type: 'trade.buy', country: player, resource: r.resource, seller: best.seller, tonnesDaily: amount })}>
                         {t('trade.buyShort')}
                       </button>
@@ -135,7 +138,7 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
               const spare = table[id]![pick]!;
               const amount = Math.min(per, spare);
               const deal = { resource: pick, seller: id, tonnesDaily: amount };
-              const refusal = checkDeal(state, RULES, player, deal);
+              const refusal = amount <= 0 ? wt('why.nothingSpare') : plainReason(checkDeal(state, RULES, player, deal), 'trade.buy');
               const opinion = RULES.trade?.relations ? tradeOpinion(state, RULES, id, player).totalMilli : undefined;
               return (
                 <li key={id} className={refusal ? 'refuses' : ''} data-testid={`seller-${id}`}>
@@ -147,8 +150,8 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
                       {opinion > 0 ? '+' : ''}{Math.round(opinion / 10)}
                     </span>
                   )}
-                  <button disabled={refusal !== null || amount <= 0}
-                    title={refusal ?? t('tradeScreen.buyFromWhy', { kt: kt(amount), seller: countryName(state, id), n: dealWorkshops(RULES.trade!, deal) })}
+                  <button disabled={refusal !== ''}
+                    title={refusal || t('tradeScreen.buyFromWhy', { kt: kt(amount), seller: countryName(state, id), n: dealWorkshops(RULES.trade!, deal) })}
                     onClick={() => issue({ type: 'trade.buy', country: player, resource: pick, seller: id, tonnesDaily: amount })}>
                     {t('trade.buyShort')}
                   </button>

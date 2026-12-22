@@ -22,7 +22,6 @@ import {
   justifyDays,
   treatyUntil,
   underTreaty,
-  validateCommand,
   warSides,
   type Command,
   type CommandResult,
@@ -38,6 +37,7 @@ import { POLITICS_RULES, RULES } from './useGame';
 import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
 import { wt } from './lang/war.en';
+import { checkOrder } from './refusals';
 import { countryName } from './names';
 
 interface Props {
@@ -90,7 +90,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
   const me = state.politics[player];
   if (!me) return null;
   const name = (id: string) => countryName(state, id);
-  const check = (command: Command) => validateCommand(state, command, RULES, land);
+  const check = (command: Command) => checkOrder(state, command, RULES, land);
   const act = (command: Command) => issue(command);
   // The country in hand: one picked from the list here, else the one picked on the map.
   const [picked, setPicked] = useState('');

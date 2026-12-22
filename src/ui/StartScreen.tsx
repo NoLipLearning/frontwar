@@ -9,6 +9,7 @@ import { num } from './lang/language';
 import { setupText, st } from './lang/setup.en';
 import { wt } from './lang/war.en';
 import { effectiveSkin, settings, skinFolder, useSkinned } from './settings';
+import { firstReason, tipFor } from './refusals';
 import { countryName, playableCountries } from './names';
 import { CountryOptions } from './CountryOptions';
 
@@ -140,7 +141,7 @@ export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colour
       {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
       <section className="panel start-panel start-wide">
         <h1 className={skinned ? 'sr-only' : undefined}>{t('start.title')}</h1>
-        <p className="muted">{t('start.subtitle')}</p>
+        <p className="muted">{t('start.subtitle', { date: wt(year === 1939 ? 'start.1939' : 'start.1936') })}</p>
         <div className="start-columns">
           <div className="start-column">
             <h2>{t('start.pick')}</h2>
@@ -209,8 +210,8 @@ export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colour
             <h2>{st('start.country')}</h2>
             <CountryCard id={country} name={nameOf(country)} state={state} agendaTrees={agendaTrees} colourOf={colourOf} year={year} />
             <div className="build start-actions">
-              <button className="primary" disabled={fetching} onClick={() => onNew(country, false, year, setup)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
-              <button disabled={ironman || fetching} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={t('start.watchWhy')} data-testid="start-watch">{t('start.watch')}</button>
+              <button className="primary" disabled={fetching} title={fetching ? wt('why.fetching') : ''} onClick={() => onNew(country, false, year, setup)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
+              <button disabled={ironman || fetching} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={tipFor(firstReason([ironman, wt('why.watchIronman')], [fetching, wt('why.fetching')]), t('start.watchWhy'))} data-testid="start-watch">{t('start.watch')}</button>
             </div>
             <h2>{t('start.carryOn')}</h2>
             <div className="build">

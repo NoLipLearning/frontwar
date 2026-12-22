@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { note } from './perf';
 import { ArtIcon } from './Art';
 import { StartScreen } from './StartScreen';
-import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, armyContacts, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, stateSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, validateCommand, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
+import { MILLI, TERRAINS, armyId as armyIdOf, afterBombing, formationRule, armyOfUnits, armyContacts, contactsOf, holders, operationPicture, reachOf, targetHopsOf, contactProvinces, estimate, intelContext, intelReport, type IntelField, type IntelReport, atWar, baseHolder, currentSeaBattles, findSeaPath, fleetSea, fleetSize, hoursToPort, currentBattles, dateFromHour, isAlive, findPath, formatDate, freeSlots, stateSlots, hoursToArrive, railStepsOf, sortedIds, supplyCapacityMilli, supplyKey, supplyLineOf, supplyTable, buildBlock, researchSlots, factionOf, areAllied, hasWarGoal, isJustifying, weatherOf, type Building } from '../sim';
 import { IDEOLOGY_COLOURS, ideologyName } from './PoliticsPanel';
 import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
@@ -56,6 +56,7 @@ import { alertsFor } from './alerts';
 import { checkAchievements } from './achievements';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
+import { checkOrder, noticeMs, plainReason, refusalGate, tipFor as whyTip } from './refusals';
 import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
 import { countryName, byCountryName, livingCountries, mapNames } from './names';
 import { CountryOptions } from './CountryOptions';
@@ -76,10 +77,11 @@ export function App() {
   // How long each redraw of the screens takes, from here to the end of the commit (window.frontwarPerf()).
   const renderStarted = performance.now();
   useLayoutEffect(() => note('screens', performance.now() - renderStarted));
-  const game = useGame();
+  const refused = useRef<(text: string) => void>(() => {});
+  const game = useGame((text) => refused.current(text));
   // A change of language, text size or contrast redraws every screen.
   useSettings();
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState({ text: '', bad: false });
   const [mode, setMode] = useState<MapMode>('political');
   const [decisionsOpen, setDecisionsOpen] = useState(false);
   const [alarmOpen, setAlarmOpen] = useState(false);
@@ -341,9 +343,21 @@ export function App() {
     () => (replaying && loaded ? replayControl(game.replay, replayAtStep, (p) => loaded.world.countries[loaded.countryIndexOf[p]!]?.id ?? '') : null),
     [replaying, replayAtStep, loaded, game.replay],
   );
+  const noticeTimer = useRef(0);
+  /** The refusal just shown: a screen that repeats it in its own sentence keeps the look of a refusal. */
+  const lastRefusal = useRef('');
+  /** A short notice at the bottom of the screen. A new one takes the place of the last and gets its full time. */
   const flash = (text: string) => {
-    setNotice(text);
-    setTimeout(() => setNotice(''), 2500);
+    window.clearTimeout(noticeTimer.current);
+    setNotice({ text, bad: lastRefusal.current !== '' && text.includes(lastRefusal.current) });
+    noticeTimer.current = window.setTimeout(() => { lastRefusal.current = ''; setNotice({ text: '', bad: false }); }, noticeMs(text));
+  };
+  const gate = useRef(refusalGate());
+  // Every refused order of the player's ends here, so none fails without a word, whatever the screen does with it.
+  refused.current = (text) => {
+    lastRefusal.current = text;
+    if (gate.current(text, performance.now())) sound.play('error');
+    flash(text);
   };
 
   const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
@@ -390,7 +404,7 @@ export function App() {
   }
   const stateName = (id: string) => loaded?.world.states.find((s) => s.id === id)?.name ?? id;
   const canBuild = (building: Building) =>
-    region ? validateCommand(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
+    region ? checkOrder(game.state, { type: 'construction.add', country: player, state: region.id, building }, RULES, game.land) : { ok: false as const, reason: '' };
 
   // Intelligence: how well the player can count foreign forces. Close up, formations are always seen.
   const intelCtx = game.land && game.state.countries[player] ? intelContext(game.state, game.land, player) : undefined;
@@ -504,6 +518,7 @@ export function App() {
     if (target < 0) return sail(-target);
     // Nothing to order: a right-click on another country's land opens its diplomacy view, as a left-click does.
     if (!unit && !fleet && group.length <= 1) return void openCountryAt(target);
+    if (fleet && !unit && group.length <= 1 && game.land && game.state.navalBases[target] === undefined) return (sound.play('error'), flash(wt('refuse.fleetOnLand')));
     if (fleet && !unit && game.land && game.state.navalBases[target] !== undefined) {
       const result = game.issue({ type: 'fleet.rebase', country: player, fleet: fleet.id, base: target });
       sound.play(result.ok ? 'order' : 'error');
@@ -514,7 +529,7 @@ export function App() {
       lastOrder.current = group.map((u) => ({ unit: u.id, path: [...u.path] }));
       let sent = 0, why = '';
       for (const u of group) {
-        if (u.province === target) continue;
+        if (u.province === target) { why ||= wt('refuse.alreadyThere'); continue; }
         const path = findPath(game.state, game.land, u.owner, u.formation, u.province, target);
         const result = path ? moveOrder(u, path) : { ok: false as const, reason: t('army.noRoute') };
         if (result.ok) sent++;
@@ -523,7 +538,8 @@ export function App() {
       sound.play(sent > 0 ? 'order' : 'error');
       return flash(sent > 0 ? t('select.sent', { n: sent }) : t('select.noneCould', { why }));
     }
-    if (!unit || !game.land || target === unit.province) return;
+    if (!unit || !game.land) return;
+    if (target === unit.province) return flash(wt('refuse.alreadyThere'));
     if (unit.owner !== player) return (sound.play('error'), flash(t('army.notYours')));
     const path = findPath(game.state, game.land, unit.owner, unit.formation, unit.province, target);
     if (!path) return (sound.play('error'), flash(t('army.noRoute')));
@@ -592,17 +608,22 @@ export function App() {
     if (army && draw === 'sector') {
       const r = game.issue({ type: 'army.front', country: player, army: army.id, enemy: army.enemy, sector: draft as string[] });
       flash(r.ok ? t('ops.frontSet') : r.reason);
+      // Refused: what was drawn stays, to be put right.
+      if (!r.ok) return;
     } else if (army && draw === 'line') {
       const r = game.issue({ type: 'army.line', country: player, army: army.id, provinces: draft as number[] });
       flash(r.ok ? t('ops.frontSet') : r.reason);
+      if (!r.ok) return;
     } else if (army && draw === 'fallback') {
       const r = game.issue({ type: 'army.fallback', country: player, army: army.id, provinces: draft as number[] });
       flash(r.ok ? t('ops.fallbackSet') : r.reason);
+      if (!r.ok) return;
     }
     setDraw('none');
   };
   const toggle = (item: string | number) => setDraft((list) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]));
   const pick = (id: number, add = false) => {
+    if (id < 0 && (draw !== 'none' || (buildTool && screen === 'construction'))) return (sound.play('error'), flash(wt('refuse.clickLand')));
     if (draw !== 'none' && army && game.land && id > 0) {
       if (draw === 'sector') toggle(game.land.state[id]!);
       else if (draw === 'line' || draw === 'fallback') toggle(id);
@@ -611,11 +632,12 @@ export function App() {
         const r = game.issue({ type: 'army.invade', country: player, army: army.id, target: id });
         sound.play(r.ok ? 'order' : 'error');
         flash(r.ok ? wt('landing.planned', { n: army.units.length }) : wt('landing.none', { why: r.reason }));
-        setDraw('none');
+        // Refused: the next click can pick a better place.
+        if (r.ok) setDraw('none');
       } else {
         const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
         flash(r.ok ? t('ops.arrowSet') : r.reason);
-        setDraw('none');
+        if (r.ok) setDraw('none');
       }
       return;
     }
@@ -816,7 +838,7 @@ export function App() {
         alerts={<>
           <AlertRow alerts={alerts} onAlert={onAlert} />
           {game.net?.started && game.net.speed === 0 && game.net.pause && (
-            <button className="running pause-chip" data-testid="pause-chip" title={st('pause.why')} disabled={game.net.pause.votes.includes(game.net.you)} onClick={() => game.net!.setSpeed(3)}>
+            <button className="running pause-chip" data-testid="pause-chip" title={whyTip(game.net.pause.votes.includes(game.net.you) && wt('why.voted'), st('pause.why'))} disabled={game.net.pause.votes.includes(game.net.you)} onClick={() => game.net!.setSpeed(3)}>
               {game.net.pause.by > 0 ? st('pause.by', { name: game.net.playerName(game.net.pause.by) }) : st('pause.nobody')} {st('pause.votes', { n: game.net.pause.votes.length, needed: game.net.pause.needed })}
               {game.net.pause.votes.includes(game.net.you) ? '' : ` · ${st('pause.vote')}`}
             </button>
@@ -832,10 +854,10 @@ export function App() {
           </div>
         )}
         utilities={<>
-          <button className={screen === 'ledger' ? 'active' : ''} title={t('ledger.openWhy')} data-testid="ledger-open" onClick={() => toggleScreen('ledger')}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
-          <button className={screen === 'charts' ? 'active' : ''} title={t('app.chartsHint')} onClick={() => toggleScreen('charts')} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
-          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy')} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
-          <button className={screen === 'wiki' ? 'active' : ''} title={t('wiki.openWhy')} data-testid="wiki-open" onClick={() => { setWikiPage('basics'); toggleScreen('wiki'); }}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
+          <button className={screen === 'ledger' ? 'active' : ''} title={t('ledger.openWhy', { key: keyLabel(settings.get().keys.ledger) })} data-testid="ledger-open" onClick={() => toggleScreen('ledger')}><IconLabel icon="ledger">{t('ledger.open')}</IconLabel></button>
+          <button className={screen === 'charts' ? 'active' : ''} title={t('app.chartsHint', { key: keyLabel(settings.get().keys.charts) })} onClick={() => toggleScreen('charts')} data-testid="open-charts"><IconLabel icon="charts">{t('app.charts')}</IconLabel></button>
+          <button className={outlinerOpen ? 'active' : ''} title={t('outliner.toggleWhy', { key: keyLabel(settings.get().keys.outliner) })} data-testid="outliner-open" aria-pressed={outlinerOpen} onClick={() => setOutlinerOpen((o) => !o)}><IconLabel icon="outliner">{t('outliner.toggle')}</IconLabel></button>
+          <button className={screen === 'wiki' ? 'active' : ''} title={t('wiki.openWhy', { key: keyLabel(settings.get().keys.wiki) })} data-testid="wiki-open" onClick={() => { setWikiPage('basics'); toggleScreen('wiki'); }}><IconLabel icon="help">{t('wiki.open')}</IconLabel></button>
           <button className={mpOpen ? 'active' : ''} title={t('app.multiplayer')} onClick={() => setScreen(mpOpen ? '' : 'mp')} data-testid="mp-open">
             <IconLabel icon="multiplayer" keep={game.net?.room ? <span className="skin-count">({game.net.room})</span> : undefined}>{t('app.multiplayer')}</IconLabel>
           </button>
@@ -845,8 +867,8 @@ export function App() {
             {(close) => (<>
               <div className="menu-list">
                 <button data-testid="menu-save" onClick={() => { close(); void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
-                <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
-                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
+                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.newGame')}</button>
                 <button data-testid="menu-rules" title={st('rules.openWhy')} onClick={() => { close(); setRulesOpen(true); }}>{st('rules.open')}</button>
                 <button data-testid="menu-replay" title={st('replay.openWhy')} onClick={() => { close(); openReplay(); }}>{st('replay.open')}</button>
                 <button onClick={() => { close(); setSettingsOpen(true); }}>{wt('settings.open')}</button>
@@ -855,14 +877,14 @@ export function App() {
               {game.ready && game.state.countries[player] && (<>
                 <label className="play-as">
                   {t('economy.playAs')}
-                  <select disabled={game.ironman} title={game.ironman ? st('rules.ironmanWhy') : undefined} value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
+                  <select disabled={game.ironman} title={game.ironman ? st('rules.ironmanWhy') : ''} value={player} onChange={(e) => setPlayer(e.target.value)} data-testid="player">
                     <CountryOptions state={game.state} agendaTrees={RULES.agendas?.countries ?? {}} also={player} />
                   </select>
                 </label>
                 {!online && (
                   <label className="play-as" title={t('economy.watchWhy')}>
                     {t('economy.watch')}
-                    <input type="checkbox" disabled={game.ironman} checked={game.watching} onChange={(e) => game.setWatching(e.target.checked)} data-testid="watch" />
+                    <input type="checkbox" disabled={game.ironman} title={game.ironman ? st('rules.ironmanWhy') : ''} checked={game.watching} onChange={(e) => game.setWatching(e.target.checked)} data-testid="watch" />
                   </label>
                 )}
               </>)}
@@ -886,6 +908,7 @@ export function App() {
                           <td>
                             <button
                               disabled={c.mandateMilli < 10 * MILLI}
+                              title={c.mandateMilli < 10 * MILLI ? wt('why.mandate') : ''}
                               onClick={() =>
                                 game.issue({ type: 'country.spendMandate', country: id, amountMilli: 10 * MILLI, reason: t('debug.spendReason') })
                               }
@@ -975,7 +998,7 @@ export function App() {
               sound.play('confirm');
             });
           }}
-          onContinue={() => { void game.load().then((who) => { if (who === null) return; if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
+          onContinue={() => { void game.load().then((who) => { if (who === null) { sound.play('error'); return flash(t('app.noSave')); } if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
           onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(game.lastLoadNote() || t('app.loaded')); return true; }}
           onMultiplayer={() => { setStarted(true); setScreen('mp'); }}
         />
@@ -1101,7 +1124,7 @@ export function App() {
                     {sortedIds(game.state.armies).map((id) => game.state.armies[id]!).filter((a) => a.owner === player).map((a) => {
                       const fit = fitIntoArmy(game.state, game.land!, a.id, group.map((u) => u.id));
                       return (
-                        <button key={a.id} disabled={fit.units.length === 0} title={fit.left > 0 ? wt('select.putInWhy', { army: armyName(a), n: fit.units.length, left: fit.left }) : wt('select.putInAllWhy', { army: armyName(a), n: fit.units.length })} data-testid="picked-put" onClick={() => putInArmy(a.id, group.map((u) => u.id))}>
+                        <button key={a.id} disabled={fit.units.length === 0} title={fit.units.length === 0 ? wt(group.every((u) => a.units.includes(u.id)) ? 'why.allInArmy' : 'why.armyFull') : fit.left > 0 ? wt('select.putInWhy', { army: armyName(a), n: fit.units.length, left: fit.left }) : wt('select.putInAllWhy', { army: armyName(a), n: fit.units.length })} data-testid="picked-put" onClick={() => putInArmy(a.id, group.map((u) => u.id))}>
                           {wt('select.putInArmy', { army: armyName(a), n: a.units.length })}
                         </button>
                       );
@@ -1235,7 +1258,7 @@ export function App() {
                 <TerrainEffects rules={TERRAIN_RULES} province={province} />
                 </details>
                 {region && buildBlock(game.state, game.land, player, region.id) && game.state.countries[player] && (
-                  <p className="muted" data-testid="build-blocked">{region.owner !== player ? t('build.notYours') : buildBlock(game.state, game.land, player, region.id)}</p>
+                  <p className="muted" data-testid="build-blocked">{region.owner !== player ? t('build.notYours') : plainReason(buildBlock(game.state, game.land, player, region.id))}</p>
                 )}
                 {region && !buildBlock(game.state, game.land, player, region.id) && (
                   <div className="build">
@@ -1251,7 +1274,7 @@ export function App() {
                               : building === 'radar'
                                 ? t('build.radarWhy', { n: (game.land?.air?.combat.radarAttackPerLevelMilli ?? 0) / 10, m: (game.land?.air?.raids?.radarInterceptPerLevelMilli ?? 0) / 10, level: region.radar ?? 0, max: RULES.buildings.radar.maxLevel })
                                 : building === 'refinery'
-                                  ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
+                                  ? t('build.refineryWhy', { n: RULES.buildings.refinery.yieldsYearly?.oil ?? 0, rubber: RULES.buildings.refinery.yieldsYearly?.rubber ?? 0, level: region.refineries ?? 0, max: RULES.buildings.refinery.maxLevel })
                                   : '';
                       return (
                         <button
@@ -1268,12 +1291,15 @@ export function App() {
                 )}
                 {region && owner && region.owner !== player && game.state.countries[player] && (
                   <div className="build" title={t('war.why')}>
-                    {atWar(game.state, player, region.owner) ? (
-                      <button data-testid="make-peace" onClick={() => { game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); sound.play('peace'); flash(t('war.peaceMade', { name: countryName(game.state, owner.id) })); }}>
+                    {atWar(game.state, player, region.owner) ? (() => {
+                      const peace = checkOrder(game.state, { type: 'diplomacy.makePeace', country: player, target: region.owner }, RULES, game.land);
+                      return (
+                      <button data-testid="make-peace" disabled={!peace.ok} title={peace.ok ? '' : peace.reason} onClick={() => { const r = game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); if (r.ok) { sound.play('peace'); flash(t('war.peaceMade', { name: countryName(game.state, owner.id) })); } }}>
                         {t('war.peace', { name: countryName(game.state, owner.id) })}
                       </button>
-                    ) : (() => {
-                      const check = validateCommand(game.state, { type: 'diplomacy.declareWar', country: player, target: region.owner }, RULES);
+                      );
+                    })() : (() => {
+                      const check = checkOrder(game.state, { type: 'diplomacy.declareWar', country: player, target: region.owner }, RULES);
                       return (
                         <button className="danger" data-testid="declare-war" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => askConfirm(t('confirm.war', { name: countryName(game.state, owner.id) }), () => { const r = game.issue({ type: 'diplomacy.declareWar', country: player, target: region.owner }); flash(r.ok ? t('war.declared', { name: countryName(game.state, owner.id) }) : r.reason); })}>
                           {t('war.declare', { name: countryName(game.state, owner.id) })}
@@ -1286,12 +1312,15 @@ export function App() {
                         title={t('war.lendLeaseWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: countryName(game.state, owner.id) })}
                         onClick={() => {
                           const store = game.state.countries[player]!.stockpile;
-                          let sent = 0;
+                          let sent = 0, why = '';
                           for (const equipment of Object.keys(store).sort()) {
                             const amount = Math.floor(((store[equipment] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
-                            if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment, amount }).ok) sent += amount;
+                            if (amount <= 0) continue;
+                            const r = game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment, amount });
+                            if (r.ok) sent += amount;
+                            else why ||= r.reason;
                           }
-                          flash(sent > 0 ? t('war.lendLeaseSent', { name: countryName(game.state, owner.id), n: sent }) : t('war.lendLeaseNothing'));
+                          flash(sent > 0 ? t('war.lendLeaseSent', { name: countryName(game.state, owner.id), n: sent }) : why || t('war.lendLeaseNothing'));
                         }}
                       >
                         {t('war.lendLease', { name: countryName(game.state, owner.id) })}
@@ -1303,12 +1332,15 @@ export function App() {
                         title={t('war.lendLeaseRawWhy', { share: RULES.politics.lendLease.shipmentShareMilli / 10, name: countryName(game.state, owner.id) })}
                         onClick={() => {
                           const store = game.state.countries[player]!.resourceStock;
-                          let sent = 0;
+                          let sent = 0, why = '';
                           for (const resource of Object.keys(RULES.resources).sort()) {
                             const amount = Math.floor(((store[resource] ?? 0) * RULES.politics!.lendLease!.shipmentShareMilli) / MILLI);
-                            if (amount > 0 && game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment: resource, amount }).ok) sent += amount;
+                            if (amount <= 0) continue;
+                            const r = game.issue({ type: 'diplomacy.lendLease', country: player, target: region.owner, equipment: resource, amount });
+                            if (r.ok) sent += amount;
+                            else why ||= r.reason;
                           }
-                          flash(sent > 0 ? t('war.lendLeaseRawSent', { name: countryName(game.state, owner.id), kt: (sent / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('war.lendLeaseNothing'));
+                          flash(sent > 0 ? t('war.lendLeaseRawSent', { name: countryName(game.state, owner.id), kt: (sent / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : why || t('war.lendLeaseNothing'));
                         }}
                       >
                         {t('war.lendLeaseRaw', { name: countryName(game.state, owner.id) })}
@@ -1457,7 +1489,7 @@ export function App() {
         <Console
           context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}
           allowed={game.cheatsAllowed}
-          issue={game.issue}
+          issue={game.issueQuietly}
           runFor={game.runFor}
           onTag={setPlayer}
           fingerprint={game.fingerprint}
@@ -1494,7 +1526,7 @@ export function App() {
           <p className="muted">{wt('loading.tip', { tip: wt(`tip.${tip}`) })}</p>
         </div>
       )}
-      {notice && <div className="notice" role="status">{notice}</div>}
+      {notice.text && <div className={`notice${notice.bad ? ' refused' : ''}`} role={notice.bad ? 'alert' : 'status'} data-testid="notice">{notice.text}</div>}
     </div>
   );
 }

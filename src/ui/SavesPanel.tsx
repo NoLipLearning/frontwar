@@ -42,7 +42,7 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
         <p className="hint">{t('saves.why')}</p>
         {ironman && <p className="hint" data-testid="saves-ironman">{st('saves.ironman')}</p>}
         <div className="build">
-          <input disabled={ironman} value={name} placeholder={t('saves.namePlaceholder')} aria-label={t('saves.name')} onChange={(e) => setName(e.target.value)} data-testid="save-name" />
+          <input disabled={ironman} title={ironman ? st('saves.ironman') : ''} value={name} placeholder={t('saves.namePlaceholder')} aria-label={t('saves.name')} onChange={(e) => setName(e.target.value)} data-testid="save-name" />
           <button className="primary" data-testid="save-now" onClick={() => { void onSave(name.trim()).then((ok) => { setProblem(ok ? '' : t('saves.failed')); setName(''); void refresh(); }); }}>{t('saves.saveNow')}</button>
         </div>
         {problem && <p className="bad">{problem}</p>}

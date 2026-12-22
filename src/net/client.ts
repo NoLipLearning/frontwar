@@ -166,7 +166,10 @@ export class NetClient {
     if (!session) return { ok: false, reason: 'The game has not started' };
     if (command.country !== this.country) return { ok: false, reason: 'You can only give orders to your own country' };
     const check = validateCommand(session.state, command, session.rules, session.land);
-    if (check.ok) this.send({ type: 'command', command });
+    if (!check.ok) return check;
+    // An order given while the line is down would be lost without a word.
+    if (this.socket.readyState !== 1) return { ok: false, reason: 'The connection is down' };
+    this.send({ type: 'command', command });
     return check;
   }
 

@@ -48,21 +48,21 @@ export function LobbyRules({ state, country, issue, host }: { state: GameState; 
       <h3 title={st('rules.mpWhy')}>{st('rules.title')}</h3>
       <label className="play-as" title={st('rules.playWhy')}>
         {st('rules.play')}
-        <select disabled={!host} value={rules.computer} onChange={(e) => set({ computer: e.target.value as 'historical' | 'free' })} data-testid="lobby-play">
+        <select disabled={!host} title={host ? '' : wt('why.hostOnly')} value={rules.computer} onChange={(e) => set({ computer: e.target.value as 'historical' | 'free' })} data-testid="lobby-play">
           <option value="historical">{st('rules.play.historical')}</option>
           <option value="free">{st('rules.play.free')}</option>
         </select>
       </label>
       <label className="play-as" title={st('rules.agendasWhy')}>
         {st('rules.agendas')}
-        <select disabled={!host} value={rules.agendas} onChange={(e) => set({ agendas: e.target.value as 'historical' | 'free' })} data-testid="lobby-agendas">
+        <select disabled={!host} title={host ? '' : wt('why.hostOnly')} value={rules.agendas} onChange={(e) => set({ agendas: e.target.value as 'historical' | 'free' })} data-testid="lobby-agendas">
           <option value="historical">{st('rules.agendas.historical')}</option>
           <option value="free">{st('rules.agendas.free')}</option>
         </select>
       </label>
       <label className="play-as" title={st('rules.endYearWhy')}>
         {st('rules.endYear')}
-        <select disabled={!host} value={rules.endYear} onChange={(e) => set({ endYear: Number(e.target.value) })} data-testid="lobby-end-year">
+        <select disabled={!host} title={host ? '' : wt('why.hostOnly')} value={rules.endYear} onChange={(e) => set({ endYear: Number(e.target.value) })} data-testid="lobby-end-year">
           {END_YEARS.filter((y) => y > startYear).map((y) => <option key={y} value={y}>{y === 2100 ? st('rules.endYear.open') : st('rules.endYear.year', { year: y })}</option>)}
         </select>
       </label>

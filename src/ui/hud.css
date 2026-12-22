@@ -116,6 +116,8 @@
 .map-tools .modes { display: grid; grid-template-columns: repeat(8, auto); gap: 3px; }
 .notice { bottom: 9.5rem; z-index: 30; }
 .notice.draw-hint { bottom: 12.5rem; }
+/* An order that was refused: the same strip with a red edge. */
+.notice.refused { border-left-color: var(--danger); max-width: min(36rem, 90vw); }
 .events { z-index: 6; }
 
 @media (max-width: 1100px) {
