@@ -188,7 +188,7 @@ html[data-skin]:not([data-skin='plain']) {
 .headline-text { font-family: var(--font-display); }
 .headline.tone-war { border-left-color: var(--bad); } .headline.tone-war .headline-kind { color: var(--bad); }
 .headline.tone-bad { border-left-color: var(--accent); } .headline.tone-bad .headline-kind { color: var(--accent); }
-.headline.tone-peace, .headline.tone-good { border-left-color: var(--good); } .headline.tone-peace .headline-kind, .headline.tone-good .headline-kind { color: var(--good); }
+.headline.tone-peace, .headline.tone-good, .headline.tone-done { border-left-color: var(--good); } .headline.tone-peace .headline-kind, .headline.tone-good .headline-kind, .headline.tone-done .headline-kind { color: var(--good); }
 @keyframes headline-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 html.calm .headline { animation: none; }
 .messages { position: relative; z-index: 4; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; align-self: stretch; gap: 4px; }
@@ -199,7 +199,7 @@ html.calm .headline { animation: none; }
 .messages-list li { padding-left: 8px; border-left: 3px solid var(--line); }
 .messages-list li.tone-war { border-left-color: var(--bad); }
 .messages-list li.tone-bad { border-left-color: var(--accent); }
-.messages-list li.tone-peace, .messages-list li.tone-good { border-left-color: var(--good); }
+.messages-list li.tone-peace, .messages-list li.tone-good, .messages-list li.tone-done { border-left-color: var(--good); }
 .messages-list li.mine { font-weight: 600; }
 html[data-skin]:not([data-skin='plain']) {
   .headline { border-image: none; border-width: 1px 1px 1px 6px; background: #12161b; padding: 9px 14px; }
@@ -661,3 +661,13 @@ label.button:hover { border-color: var(--accent); background: var(--raised-hover
 /* A long save name is cut short rather than wrapping into a tall column. */
 .save-label { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .menu-pop .play-as select { min-width: 0; max-width: 100%; }
+
+/* The warning on a country's card, and the first moves in the opening briefing. */
+.country-card .country-weak { border-left: 3px solid var(--bad); padding-left: 8px; font-weight: 600; }
+/* Beside the map, never over the whole screen: the game can be played with it open. */
+.briefing { position: absolute; left: 14px; top: 14px; z-index: 3; width: min(27rem, calc(100% - 28px)); max-height: calc(100% - 28px); pointer-events: auto; overflow-y: auto; scrollbar-width: thin; }
+.first-moves small { display: block; }
+.first-moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.first-moves button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; }
+.first-moves .move-mark { flex: none; width: 1.4rem; text-align: center; font-weight: 700; color: var(--accent); }
+.first-moves button.done .move-mark { color: var(--good); }

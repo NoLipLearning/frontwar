@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { dateFromHour, formatDate, type GameState } from '../sim';
+import { dateFromHour, formatDate, type AgendaBook, type GameState } from '../sim';
 import { sound } from './audio/sound';
 import { newsLine } from './DiplomacyPanel';
+import { completionsSince, ownLook, type OwnSeen } from './completions';
 import { wt } from './lang/war.en';
 import { filterNews, look, messagesSince, type Message, type Seen } from './messageLog';
 import { st } from './lang/setup.en';
@@ -14,7 +15,10 @@ const HEADLINE_MS = 9000;
  * Headlines across the top of the map for the news that matters (with a sound), and the message
  * log in the corner with everything that happened lately. Kept beside the game, never in it.
  */
-export function Messages({ state, player, ready, onGoto }: { state: GameState; player: string; ready: boolean; onGoto?: (country: string) => void }) {
+export function Messages({ state, player, ready, stateName, agendas, onGoto, onPlace, onState, onScreen }: { state: GameState; player: string; ready: boolean; stateName: (id: string) => string; agendas?: AgendaBook; onGoto?: (country: string) => void; onPlace?: (province: number) => void; onState?: (state: string) => void; onScreen?: (screen: NonNullable<Message['screen']>) => void }) {
+  const show = (m: Message) => { if (m.province) onPlace?.(m.province); else if (m.state) onState?.(m.state); else if (m.screen) onScreen?.(m.screen); else if (m.country) onGoto?.(m.country); };
+  const leads = (m: Message) => !!(m.country || m.province || m.state || m.screen);
+  const own = useRef<OwnSeen | null>(null);
   const seen = useRef<Seen | null>(null);
   const seenHour = useRef(0);
   const [log, setLog] = useState<Message[]>([]);
@@ -30,9 +34,10 @@ export function Messages({ state, player, ready, onGoto }: { state: GameState; p
     // The clock went back or leapt: another game was loaded. Never replay its old news.
     const jumped = state.hour < seenHour.current || state.hour - seenHour.current > 24 * 31;
     seenHour.current = state.hour;
-    if (!seen.current || jumped) { seen.current = look(state); setLog([]); setHeadlines([]); setUnread(0); return; }
-    const fresh = filterNews(messagesSince(seen.current, state, player, newsLine), settings.get().news);
+    if (!seen.current || jumped) { seen.current = look(state); own.current = ownLook(state, player); setLog([]); setHeadlines([]); setUnread(0); return; }
+    const fresh = filterNews([...messagesSince(seen.current, state, player, newsLine), ...(own.current?.player === player ? completionsSince(own.current, state, { state: stateName, agendas }) : [])], settings.get().news);
     seen.current = look(state);
+    own.current = ownLook(state, player);
     if (fresh.length === 0) return;
     setLog((old) => [...old, ...fresh].slice(-LOG_CAP));
     setUnread((n) => n + fresh.length);
@@ -53,7 +58,7 @@ export function Messages({ state, player, ready, onGoto }: { state: GameState; p
     <>
       <div className="headlines" aria-live="polite" data-testid="headlines">
         {headlines.map((m) => (
-          <button key={m.key} className={`headline tone-${m.tone}${m.mine ? ' mine' : ''}`} title={wt('msg.dismiss')} onClick={() => { setHeadlines((old) => old.filter((x) => x.key !== m.key)); if (m.country) onGoto?.(m.country); }}>
+          <button key={m.key} className={`headline tone-${m.tone}${m.mine ? ' mine' : ''}`} title={wt(m.screen ? 'msg.dismissOpen' : 'msg.dismiss')} onClick={() => { setHeadlines((old) => old.filter((x) => x.key !== m.key)); show(m); }}>
             <span className="headline-kind">{wt(`msg.tone.${m.tone}`)}</span>
             <span className="headline-text">{m.text}</span>
           </button>
@@ -81,7 +86,7 @@ export function Messages({ state, player, ready, onGoto }: { state: GameState; p
             {[...log].reverse().map((m) => (
               <li key={m.key} className={`tone-${m.tone}${m.mine ? ' mine' : ''}`}>
                 <small className="muted">{date(m.hour)}</small>{' '}
-                {m.country && onGoto ? <button className="link" title={wt('msg.show')} onClick={() => onGoto(m.country!)}>{m.text}</button> : m.text}
+                {leads(m) ? <button className="link" title={wt(m.screen && !m.province && !m.state ? 'msg.open' : 'msg.show')} onClick={() => show(m)}>{m.text}</button> : m.text}
               </li>
             ))}
           </ol>

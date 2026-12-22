@@ -22,6 +22,9 @@ export const COUNTRY_LEVELS: Record<string, 'gentle' | 'steady' | 'hard' | 'very
   TUR: 'gentle', YUG: 'hard', ROU: 'steady', BGR: 'steady', GRC: 'hard', HUN: 'steady', CAN: 'gentle', AUS: 'gentle', NZL: 'gentle', ZAF: 'gentle',
 };
 
+/** With fewer Workshops and Arsenals together than this, a country can build and arm next to nothing for years. */
+export const WEAK_INDUSTRY = 5;
+
 /** Years offered for the end of the game. 2100 is the standard: no early end. */
 export const END_YEARS = [1948, 1950, 1955, 1965, 2100];
 
@@ -70,7 +73,9 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
   const stat = (key: (typeof STAT_KEYS)[number]) => row?.[STAT_KEYS.indexOf(key)] ?? 0;
   const faction = factionOf(state, id);
   const tree = agendaTrees[id];
-  const level = COUNTRY_LEVELS[id] ?? 'steady';
+  const weak = stat('workshops') + stat('arsenals') < WEAK_INDUSTRY;
+  const rated = COUNTRY_LEVELS[id] ?? 'steady';
+  const level = weak && rated !== 'veryHard' ? 'hard' : rated;
   return (
     <div className="country-card" data-testid="country-card">
       <div className="country-card-head">
@@ -81,6 +86,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
         </div>
       </div>
       <p className="country-about" data-testid="country-about">{countryAbout(id, name)}</p>
+      {weak && <p className="country-weak" data-testid="country-weak">{st('country.weak', { workshops: stat('workshops'), arsenals: stat('arsenals') })}</p>}
       {politics && (
         <div className="country-leader">
           <Portrait name={politics.headOfGovernment} small role="politician" />

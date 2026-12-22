@@ -3,7 +3,7 @@ import { wt } from './lang/war.en';
 import type { NewsGroup, NewsMode } from './settings';
 import { countryName } from './names';
 
-export type Tone = 'war' | 'peace' | 'bad' | 'good' | 'info';
+export type Tone = 'war' | 'peace' | 'bad' | 'good' | 'info' | 'done';
 
 export interface Message {
   key: string;
@@ -18,6 +18,12 @@ export interface Message {
   group: NewsGroup;
   /** A country the news is about, so a click can show it on the map. */
   country?: string;
+  /** The place it happened, shown instead of the country when it is known. */
+  province?: number;
+  /** The same, when only the state is known. */
+  state?: string;
+  /** The screen it is about, opened by a click when no place is known. */
+  screen?: 'agenda' | 'research' | 'navy';
 }
 
 const GROUPS: Partial<Record<PoliticalEvent['kind'], NewsGroup>> = {
