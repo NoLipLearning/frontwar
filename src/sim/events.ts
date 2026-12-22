@@ -57,6 +57,12 @@ export interface EventRule {
   owns?: StateId[];
   /** States that must be owned by a given country, as [state, country]. */
   ownedBy?: [StateId, CountryId][];
+  /** This person must still head the event country's government. */
+  headOfGovernment?: string;
+  /** The event's country must have formations on ground belonging to one of these countries. */
+  troopsIn?: CountryId[];
+  /** Pairs where the first is out of the fight with the second: not at war with it, or its capital taken. */
+  outOfTheFight?: [CountryId, CountryId][];
   /** The event's country must have one of these ideologies. */
   ideology?: string[];
   /** World Alarm must be at least this, in thousandths. */
@@ -273,6 +279,15 @@ export function capitalHeld(state: GameState, country: CountryId): boolean {
   return holder !== undefined && holder !== country && fighting(state, holder, country);
 }
 
+function hasTroopsIn(state: GameState, land: LandData, country: CountryId, hosts: CountryId[]): boolean {
+  for (const id in state.units) {
+    const unit = state.units[id]!;
+    const host = state.states[land.state[unit.province] ?? '']?.owner;
+    if (unit.owner === country && host !== undefined && hosts.includes(host)) return true;
+  }
+  return false;
+}
+
 function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   const record = state.events!;
   if (!ownsLand(state, rule.country)) return false;
@@ -288,6 +303,9 @@ function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   if (rule.notAfter?.some((a) => record.done.includes(a))) return false;
   if (rule.owns?.some((s) => state.states[s]?.owner !== rule.country)) return false;
   if (rule.ownedBy?.some(([s, c]) => state.states[s]?.owner !== c)) return false;
+  if (rule.headOfGovernment && state.politics[rule.country]?.headOfGovernment !== rule.headOfGovernment) return false;
+  if (rule.outOfTheFight?.some(([a, b]) => fighting(state, a, b) && !capitalHeld(state, a))) return false;
+  if (rule.troopsIn && (!land || !hasTroopsIn(state, land, rule.country, rule.troopsIn))) return false;
   if (rule.ideology && !rule.ideology.includes(state.politics[rule.country]?.ideology ?? '')) return false;
   if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return false;
   if (rule.losing && (!land || rule.losing.some(([c, milli]) => shareLost(state, land, c === '@' ? rule.country : c) < milli))) return false;
