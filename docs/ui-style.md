@@ -111,6 +111,12 @@ mode's colour over it (countries let the ground show through), borders, rivers d
 smooth strokes, coasts and a shallow shelf at sea. All of it is made from our public-domain
 Natural Earth map and code; no image from any other game.
 
+Who holds what comes from the game, never from the map file, which only knows 1936
+(`src/ui/map/holding.ts`): `holdingOf` gives every province's holder and owner, `countryColour` a colour
+for any country (Manchukuo, civil-war rebels), apart from its neighbours'. Occupied ground is the
+holder's colour striped with the owner's. Country names sit on the land each country owns today and are
+placed again (`buildLabels`) only when a state changes owner.
+
 Unit counters (`MapCanvas.tsx`): a plate in the country's colour, a paper box with the
 military symbol (crossed lines infantry, oval armour, crossed lines with a bar motorised),
 the number of formations, and bars underneath for organisation (green) and strength (pale).
@@ -201,7 +207,8 @@ Map with a picture skin (`MapCanvas.tsx`): country names in Oswald, spaced and b
 long axis (`shapeOf` in `loadWorld.ts`); formations as small plates in a pale tint of the owner's colour
 with the pack's `ui-sym-*` symbol, an organisation gauge on the left and the count, stacked plates
 behind for more than one; bases only from zoom 1.6. Settings, Night map (on by default) cools the
-colours in the shader (`setNight`) and lights towns by their people (glows from zoom 0.7, 150k people).
+colours a little in the shader (`setNight`) and lights towns by their people (glows from zoom 0.7, 150k people),
+in the political map only (`nightIn`): every other map mode keeps its legend's colours.
 
 ## Headlines, the message log and battle odds
 
