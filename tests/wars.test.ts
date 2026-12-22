@@ -125,6 +125,22 @@ describe('wars are records with two sides', () => {
     expect(wouldAnswerCall(state, evenFight, 'ITA', call)).toBe(true);
   });
 
+  it("Germany stays out of Japan's war on China until December 1941, and only that war", () => {
+    const state = small({ factions: [{ name: 'Pact', leader: 'JPN', members: ['DEU', 'JPN'] }] });
+    state.diplomacy.alarmMilli = 900;
+    startWar(state, politics, 'JPN', 'CHN');
+    const call = state.diplomacy.offers.find((o) => o.to === 'DEU')!;
+    expect(call).toBeDefined();
+    const evenFight: PoliticsRules = { ...politics, ai: { ...politics.ai!, callToArms: { ...politics.ai!.callToArms!, unneededRatioMilli: undefined } } };
+    const keen: PoliticsRules = { ...evenFight, ai: { ...evenFight.ai!, callToArms: { ...evenFight.ai!.callToArms!, acceptMilli: -5000 } } };
+    state.hour = 24 * (365 * 3 + 250); // September 1939
+    expect(wouldAnswerCall(state, keen, 'DEU', call)).toBe(false);
+    const noKey: PoliticsRules = { ...keen, ai: { ...keen.ai!, callToArms: { ...keen.ai!.callToArms!, notBefore: {} } } };
+    expect(wouldAnswerCall(state, noKey, 'DEU', call)).toBe(true);
+    state.hour = 24 * (365 * 5 + 2 + 343); // 10 December 1941
+    expect(wouldAnswerCall(state, keen, 'DEU', call)).toBe(true);
+  });
+
   it('turning down a faction friend costs Mandate', () => {
     const state = small({ factions: [allies] });
     const s = new GameSession(state, rules);

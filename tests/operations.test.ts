@@ -11,6 +11,9 @@ import {
   loadGame,
   portGuards,
   saveGame,
+  supplyCapacityMilli,
+  operationPicture,
+  targetHopsOf,
   type EconomyRules,
   type GameState,
   type LandRules,
@@ -102,6 +105,26 @@ describe('fronts', () => {
     // A line can only be drawn on your own ground.
     expect(session.issue({ type: 'army.line', country: 'DEU', army: army.id, provinces: [warsaw] }).ok).toBe(false);
   });
+
+  it('keeps the formations a state of the line cannot feed in reserve where they are fed', () => {
+    const { session, army } = withArmy(ops.maxUnitsPerArmy);
+    const line = reachableBorder(session.state).slice(0, 1);
+    const lineState = land.state[line[0]!]!;
+    // Poor roads: the state feeds only a handful of formations.
+    session.state.states[lineState]!.infrastructure = 1;
+    const feeds = Math.floor(supplyCapacityMilli(session.state, land, 'DEU', lineState) / 1000);
+    expect(army.units.length).toBeGreaterThan(feeds + 2);
+    session.issue({ type: 'army.line', country: 'DEU', army: army.id, provinces: line });
+    session.advance(24 * 40);
+    const units = army.units.map((u) => session.state.units[u]!);
+    // The line is held...
+    expect(units.some((u) => u.province === line[0])).toBe(true);
+    // ...but no more German formations stand in its state than it can feed (or one on the line).
+    const there = Object.values(session.state.units).filter((u) => u.owner === 'DEU' && land.state[u.province] === lineState).length;
+    expect(there).toBeLessThanOrEqual(Math.max(1, feeds));
+    // The rest wait on German ground, not across a border.
+    expect(units.every((u) => session.state.states[land.state[u.province]!]!.owner === 'DEU')).toBe(true);
+  });
 });
 
 describe('offensives', () => {
@@ -137,6 +160,34 @@ describe('offensives', () => {
       for (const b of currentBattles(session.state, land)) for (const line of b.attackers.lines) if (army.units.includes(line.unit)) found = line.planMilli;
     }
     expect(found).toBeGreaterThan(2 * ops.skillAttackMilli);
+  });
+
+  it('puts its spearhead where the enemy is weakest on the way, not into a fortified crowd', () => {
+    const { session, army } = withArmy(ops.maxUnitsPerArmy);
+    session.issue({ type: 'army.front', country: 'DEU', army: army.id, enemy: 'POL', sector: [] });
+    session.advance(24 * 20);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    session.issue({ type: 'army.arrow', country: 'DEU', army: army.id, target: warsaw, style: 'spearhead' });
+    const state = session.state;
+    const picture = () => {
+      const held = holders(state, land);
+      return operationPicture(state, land, state.armies[army.id]!, held, contactsOf(land, held, 'DEU'), targetHopsOf(land, warsaw, ops.targetSearchDepth));
+    };
+    const before = picture();
+    expect(before.spearhead.length).toBeGreaterThan(0);
+    // The ways nearest Warsaw: fill them with Polish formations behind forts.
+    const hops = targetHopsOf(land, warsaw, ops.targetSearchDepth);
+    const nearest = Math.min(...before.contacts.map((c) => hops[c.foe]!));
+    const blocked = new Set(before.contacts.filter((c) => hops[c.foe] === nearest).map((c) => c.foe));
+    const polish = Object.values(state.units).filter((u) => u.owner === 'POL').sort((a, b) => (a.id < b.id ? -1 : 1));
+    [...blocked].sort((a, b) => a - b).forEach((foe, i) => {
+      state.states[land.state[foe]!]!.forts = 4;
+      for (const u of polish.filter((_, k) => k % blocked.size === i)) u.province = foe;
+    });
+    const after = picture();
+    // It now goes in a province further round, where no fortified crowd stands in the way.
+    expect(after.spearhead).not.toEqual(before.spearhead);
+    for (const p of after.spearhead) expect(after.contacts.some((c) => c.own === p && !blocked.has(c.foe))).toBe(true);
   });
 
   it('cannot run without an arrow, and an arrow needs a front', () => {

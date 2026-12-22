@@ -52,5 +52,9 @@
  "treaties": [],
  "habits": {
   "marineShareMilli": 100
+ },
+ "holdUntilNote": "Britain landed on German-held ground only at Dieppe (a raid, 1942) before Sicily (July 1943) and Normandy (1944): landing craft for a real invasion came in 1943. Historical play only: until this day no offensive or sea landing against Germany. Without it the computer's Britain landed 3 formations a month on Germany's North Sea coast from September 1939, and Germany never cleared them.",
+ "holdUntil": {
+  "DEU": "1943-07-01"
  }
 }
