@@ -163,6 +163,8 @@ function LicenceSection({ state, player, issue, equipmentName, done }: { state: 
   const price = relations.licence.mandateMilli ?? 0;
   const poor = state.countries[player]!.mandateMilli < price;
   const locked = Object.keys(RULES.equipment).filter((id) => { const needs = RULES.equipment[id]!.requires; return !!needs && !done.includes(needs) && !licenceFor(state, player, id); });
+  const makers = sortedIds(state.countries).filter((from) => from !== player && armsMaker(state, RULES, from));
+  const asked = locked.map((id) => ({ id, offers: makers.filter((from) => checkLicence(state, RULES, player, from, id) === '') })).filter((a) => a.offers.length > 0);
   const name = (id: string) => countryName(state, id);
   return (
     <>
@@ -175,9 +177,8 @@ function LicenceSection({ state, player, issue, equipmentName, done }: { state: 
           </div></li>
         ))}
       </ol>
-      {locked.map((id) => {
-        const offers = sortedIds(state.countries).filter((from) => from !== player && armsMaker(state, RULES, from) && checkLicence(state, RULES, player, from, id) === '');
-        if (offers.length === 0) return null;
+      {asked.length === 0 && held.length === 0 && <p className="muted">{t('licence.none')}</p>}
+      {asked.map(({ id, offers }) => {
         return (
           <select key={id} value="" disabled={poor} title={tipFor(poor && plainReason('Not enough Mandate'), t('licence.askWhy', { price: price / MILLI, n: relations.licence.costMilli / 10 }))} aria-label={t('licence.ask', { name: equipmentName(id) })} data-testid={`licence-${id}`}
             onChange={(ev) => { if (ev.target.value) issue({ type: 'production.licence', country: player, from: ev.target.value, equipment: id }); }}>

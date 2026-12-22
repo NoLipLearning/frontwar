@@ -152,9 +152,10 @@ describe('effects shared by events, decisions and goals', () => {
 describe('a person among computer countries', () => {
   /** A person plays `me`, the computer everyone else. */
   const played = (me: string) => {
-    const session = start();
+    const state = newGameState(scenario);
+    state.countries[me]!.mandateMilli = 500_000;
+    const session = new GameSession(state, RULES, land);
     session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== me);
-    session.state.countries[me]!.mandateMilli = 500_000;
     return session;
   };
   const kinds = (s: GameSession) => s.state.diplomacy.events.map((e) => `${e.kind} ${e.a}>${e.b} ${e.detail}`);
