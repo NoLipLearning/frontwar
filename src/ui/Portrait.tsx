@@ -52,8 +52,9 @@ export function genericPortrait(name: string, role: PortraitRole): string {
 }
 
 /**
- * A real person's portrait from an archive photo. Without one, a made-up face of the right kind
- * when the role is known (the tooltip says it is a stand-in), else a plain name card.
+ * A person's portrait from an archive photo. Without one, a plain name card. `role` is only for made-up
+ * people (advisors' offices, generals with nobody on record): they get a made-up face of that kind, and the
+ * tooltip says it is a stand-in. A real person is never given an invented face.
  * The tooltip names the photo's author and licence; `noTip` leaves it out, where the card around the picture has a tooltip of its own.
  */
 export function Portrait({ name, small = false, role, noTip = false }: { name: string; small?: boolean; role?: PortraitRole; noTip?: boolean }) {
@@ -71,7 +72,7 @@ export function Portrait({ name, small = false, role, noTip = false }: { name: s
       .map((w) => w[0])
       .join('');
     return (
-      <span className={`${cls} blank`} aria-hidden="true">
+      <span className={`${cls} blank`} aria-hidden="true" title={noTip ? undefined : name}>
         {initials}
       </span>
     );

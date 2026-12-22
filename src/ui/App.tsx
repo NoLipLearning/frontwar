@@ -60,6 +60,7 @@ import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
 import { FIRST_MOVES_DAYS, SET_UP, firstMoves } from './firstMoves';
 import { checkAchievements } from './achievements';
+import { autosaveStep, type AutosaveMark } from './autosave';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
 import { at } from './lang/agendas.en';
@@ -394,6 +395,11 @@ export function App() {
   const onAlert = (id: string) => {
     if (id === 'event' || id === 'mandateDecision') setDecisionsOpen(true);
     else if (id === 'firstMoves') setBriefingFor(player);
+    else if (id === 'offers') {
+      setScreen('diplomacy');
+      // The offers head the screen; a screen already open and scrolled down goes back to them.
+      requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('[data-testid="diplomacy-offers"]')?.scrollIntoView({ block: 'nearest' })));
+    }
     else if (id === 'supply') { setMode('supply'); setScreen('supply'); }
     else if ((id === 'battles' || id === 'invaded') && game.land) {
       // The map goes to the fighting, or to the first piece of your land that is lost.
@@ -402,7 +408,7 @@ export function App() {
       showPlace((id === 'battles' ? hot : lost) ?? 0);
       setScreen('war');
     }
-    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy', shipyards: 'navy', mandateAdvisor: 'politics', mandateLaw: 'politics' } as Record<string, Screen>)[id] ?? 'war');
+    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', shipyards: 'navy', mandateAdvisor: 'politics', mandateLaw: 'politics' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   /** A country's map colour. */
@@ -842,8 +848,8 @@ export function App() {
   const alerts = started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines, remind) : [];
   // Once a game day: achievements, autosave.
   const today = Math.floor(game.state.hour / 24);
-  // Calls to arms, faction offers and treaty offers are cards too, and stop the clock the same way.
-  const waitingEvents = (game.state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player).length + (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
+  // Calls to arms, faction offers, peace offers and treaty offers are cards too, and stop the clock the same way.
+  const waitingEvents = (game.state.diplomacy?.peaceOffers ?? []).filter((o) => o.to === player).length + (game.state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player).length + (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
   useEffect(() => {
     if (waitingEvents > 0 && settings.get().pauseOnEvent && !online) game.setSpeed(0);
   }, [waitingEvents]);
@@ -866,10 +872,28 @@ export function App() {
       sound.play('confirm');
       flash(wt('achievements.unlocked', { name: wt(`achievement.${id}`) }));
     }
+  }, [today, started]);
+  // Autosaves go by the days since the last one, not by the calendar: at high speed one redraw can pass several days.
+  const autosaved = useRef<AutosaveMark | null>(null);
+  useEffect(() => {
     // An ironman game saves itself at least once a month, whatever the setting.
     const every = game.ironman ? Math.min(settings.get().autosaveDays || 30, 30) : settings.get().autosaveDays;
-    if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) void game.save('auto');
-  }, [today, started]);
+    const next = autosaveStep(autosaved.current, game.gameNo, today, every, started && !online && !game.watching && game.speed > 0);
+    autosaved.current = next.mark;
+    if (next.due) void game.save('auto');
+  }, [today, started, game.gameNo]);
+  // Each game put on the screen (new, continued, loaded, or a country picked) opens looking at the player's
+  // capital. Only the map moves: nothing is selected and no panel opens.
+  const lookedAt = useRef('');
+  useEffect(() => {
+    if (!started) { lookedAt.current = ''; return; }
+    if (!loaded) return;
+    const key = `${game.gameNo}|${player}`;
+    const home = game.state.countries[player]?.capital ?? 0;
+    if (lookedAt.current === key || home <= 0) return;
+    lookedAt.current = key;
+    setFocus((f) => ({ province: home, n: f.n + 1 }));
+  }, [started, loaded, game.gameNo, player]);
   // The map's hover cards, box select and weather marks.
   const battleSet = new Set(battles.map((b) => b.province));
   const tipFor = (target: MapHover) => (!loaded || !started ? '' : mapTip(target, {
@@ -1102,8 +1126,6 @@ export function App() {
               if (!ok) return flash(wt('start.1939Missing'));
               setLocalPlayer(country);
               clearPicks();
-              const home = game.state.countries[country]?.capital ?? 0;
-              if (home > 0) setFocus((f) => ({ province: home, n: f.n + 1 }));
               game.setWatching(watch);
               // The rules first: an ironman game refuses nothing here, since none of these is a cheat.
               const standard = !setup.ironman && setup.agendas === 'historical' && setup.play === 'historical' && setup.endYear === optionsOf(game.state).endYear;
@@ -1159,7 +1181,7 @@ export function App() {
               ) : screen === 'ledger' ? (
                 <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} head={head} onPick={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
               ) : screen === 'charts' ? (
-                <ChartsScreen state={game.state} stats={game.stats} player={player} head={head} />
+                <ChartsScreen state={game.state} stats={game.stats} player={player} intel={INTEL_RULES} intelOn={intelOn} head={head} />
               ) : screen === 'supply' ? (
                 game.land && supplyLines && <SupplyScreen state={game.state} land={game.land} player={player} lines={supplyLines} stateName={stateName} portName={baseName} issue={game.issue} flash={flash} head={head}
                   onState={(id) => showPlace(game.land!.provincesOfState[id]?.[0] ?? 0)} />

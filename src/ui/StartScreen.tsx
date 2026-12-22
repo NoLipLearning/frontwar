@@ -89,7 +89,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
       {weak && <p className="country-weak" data-testid="country-weak">{st('country.weak', { workshops: stat('workshops'), arsenals: stat('arsenals') })}</p>}
       {politics && (
         <div className="country-leader">
-          <Portrait name={politics.headOfGovernment} small role="politician" />
+          <Portrait name={politics.headOfGovernment} small />
           <span>{politics.headOfGovernment || t('politics.newGovernment')} <small className="muted">{ideologyName(politics.ideology)}</small></span>
         </div>
       )}

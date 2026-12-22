@@ -1,6 +1,7 @@
 import { locale } from './lang/language';
 import { useMemo, useState, type ReactNode } from 'react';
-import { STAT_KEYS, dateFromHour, hourFromDate, sortedIds, statSeries, type GameState, type StatKey, type StatsHistory } from '../sim';
+import { dateFromHour, estimate, hourFromDate, sortedIds, statSeries, STAT_KEYS, type Estimate, type GameState, type IntelField, type IntelReport, type IntelRules, type StatKey, type StatsHistory } from '../sim';
+import { showEstimate } from './IntelPanel';
 import { t } from './lang/en';
 import { wt } from './lang/war.en';
 import { countryName, byCountryName } from './names';
@@ -11,6 +12,22 @@ const MAX_SERIES = SERIES.length;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MAJORS = ['DEU', 'FRA', 'GBR', 'ITA', 'SUN', 'USA', 'JPN'];
 
+/** Which intelligence field shows each figure of a foreign country (the Ledger's own, for those it has). */
+const FIELDS: Record<StatKey, IntelField> = {
+  workshops: 'industry', arsenals: 'industry', factories: 'industry', states: 'industry', provinces: 'industry',
+  formations: 'army', armyStrength: 'army', warships: 'navy', aircraft: 'air', convoys: 'navy', convoysSunk: 'navy',
+  equipment: 'industry', mandate: 'industry',
+};
+
+/**
+ * One country's figure as the player may see it: their own in full, another's through their intelligence, as
+ * in the Ledger. The key is the Ledger's, so both screens give the same range.
+ */
+export function seenFigure(rules: IntelRules, player: string, country: string, metric: StatKey, value: number, report: IntelReport | undefined, hour: number): Estimate {
+  if (country === player || !report) return { kind: 'exact', value };
+  return estimate(rules, value, report.levels[FIELDS[metric]], `${player}|${country}|ledger.${metric}`, hour);
+}
+
 /** Statistics shown with a decimal: army strength is stored in thousandths of a full formation. */
 const SCALE: Partial<Record<StatKey, number>> = { armyStrength: 1000 };
 
@@ -18,6 +35,8 @@ interface Props {
   state: GameState;
   stats: StatsHistory;
   player: string;
+  intel: IntelRules;
+  intelOn: (country: string) => IntelReport | undefined;
   /** The screen's banner (ScreenHead). */
   head: ReactNode;
 }
@@ -37,7 +56,7 @@ const fmt = (v: number, scale = 1) =>
   scale === 1 ? Math.round(v).toLocaleString(locale()) : (v / scale).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 /** Every country over time: factories, land, armies, fleets, aircraft and more, one line per country. */
-export function ChartsScreen({ state, stats, player, head }: Props) {
+export function ChartsScreen({ state, stats, player, intel, intelOn, head }: Props) {
   const [metric, setMetric] = useState<StatKey>('factories');
   // Fixed slots: removing a country frees its colour without repainting the others.
   const [slots, setSlots] = useState<(string | null)[]>(() => {
@@ -49,12 +68,27 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
   const picked = slots.map((id, slot) => (id ? { id, slot } : null)).filter((x): x is { id: string; slot: number } => x !== null);
   const scale = SCALE[metric] ?? 1;
   const n = stats.hours.length;
-  const series = useMemo(
+  const history = useMemo(
     () => picked.map((p) => ({ ...p, values: statSeries(stats, p.id, metric) })),
     // The history object is changed in place as the game runs, so the sample count is part of the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [stats, n, metric, slots],
   );
+  // What the lines show: a foreign figure known only roughly is drawn at the middle of its range and named as
+  // a range; an unknown one is not drawn at all.
+  const series = history.map((s) => {
+    const report = intelOn(s.id);
+    const seen = s.values.map((v) => (v === null ? null : seenFigure(intel, player, s.id, metric, v, report, state.hour)));
+    return {
+      ...s,
+      seen,
+      values: seen.map((e) => (e === null || e.kind === 'unknown' ? null : e.kind === 'exact' ? e.value : Math.round((e.low + e.high) / 2))),
+    };
+  });
+  const unknown = series.filter((s) => s.seen.some((e) => e?.kind === 'unknown'));
+  const rough = series.some((s) => s.seen.some((e) => e?.kind === 'range'));
+  const text = (e: Estimate | null | undefined): string =>
+    !e ? '–' : e.kind === 'range' && scale !== 1 ? t('intel.range', { low: fmt(e.low, scale), high: fmt(e.high, scale) }) : e.kind === 'exact' ? fmt(e.value, scale) : showEstimate(e);
   const top = niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null))));
   const h0 = stats.hours[0] ?? 0;
   const h1 = Math.max(stats.hours[n - 1] ?? 1, h0 + 1);
@@ -91,10 +125,8 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
   };
 
   const available = byCountryName(state, sortedIds(state.countries).filter((id) => !slots.includes(id) && stats.rows[id]));
-  const latest = (values: (number | null)[]) => values[values.length - 1] ?? null;
-  const firstValue = (values: (number | null)[]) => values.find((v) => v !== null) ?? null;
   const hoverAt = hover !== null && hover < n ? hover : null;
-  const hoverRows = hoverAt === null ? [] : series.map((s) => ({ ...s, v: s.values[hoverAt] ?? null })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1) || a.id.localeCompare(b.id));
+  const hoverRows = hoverAt === null ? [] : series.map((s) => ({ ...s, v: s.values[hoverAt] ?? null, e: s.seen[hoverAt] ?? null })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1) || a.id.localeCompare(b.id));
   const dateText = (hour: number) => {
     const d = dateFromHour(hour);
     return `${d.day} ${MONTHS[d.month - 1]} ${d.year}`;
@@ -115,6 +147,8 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
         </div>
         <p className="hint">{t(`stat.${metric}.hint`)}</p>
         {n < 2 && <p className="hint" data-testid="charts-early">{t('charts.early', { days: stats.gapDays })}</p>}
+        {unknown.length > 0 && <p className="hint" data-testid="charts-unknown">{t('charts.unknown', { names: unknown.map((s) => countryName(state, s.id)).join(', ') })}</p>}
+        {rough && <p className="hint">{t('charts.rough')}</p>}
         <div className="chart-wrap">
           <svg viewBox={`0 0 ${W} ${H}`} className="chart" onMouseMove={onMove} onMouseLeave={() => setHover(null)} data-testid="chart">
             {[0, 0.25, 0.5, 0.75, 1].map((f) => (
@@ -150,7 +184,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
                 <div key={r.id} className="tip-row">
                   <span className="key" style={{ background: SERIES[r.slot] }} />
                   <span>{countryName(state, r.id)}</span>
-                  <span className="num">{r.v === null ? '–' : fmt(r.v, scale)}</span>
+                  <span className="num">{text(r.e)}</span>
                 </div>
               ))}
             </div>
@@ -167,13 +201,13 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
           </thead>
           <tbody>
             {series.map((s) => {
-              const a = firstValue(s.values);
-              const b = latest(s.values);
+              const a = s.seen.find((e) => e !== null);
+              const b = s.seen[s.seen.length - 1];
               return (
                 <tr key={s.id}>
                   <td><span className="key" style={{ background: SERIES[s.slot] }} /> {countryName(state, s.id)}</td>
-                  <td className="num">{a === null ? '–' : fmt(a, scale)}</td>
-                  <td className="num">{b === null ? t('charts.gone') : fmt(b, scale)}</td>
+                  <td className="num">{text(a)}</td>
+                  <td className="num">{b ? text(b) : t('charts.gone')}</td>
                   <td>
                     <button className="small" aria-label={t('charts.remove')} title={t('charts.remove')} onClick={() => setSlots((sl) => sl.map((id) => (id === s.id ? null : id)))}>×</button>
                   </td>

@@ -158,6 +158,32 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
 
   return (
     <div data-testid="diplomacy">
+      {/* What waits for the player's answer comes first. */}
+      <div data-testid="diplomacy-offers">
+        <PeaceOffers state={state} player={player} issue={act} name={name} />
+
+        {offers.length > 0 && (
+          <>
+            <h2>{t('diplomacy.offers')}</h2>
+            <ul className="queue" data-testid="offers">
+              {offers.map((o) => (
+                <li key={o.id} className="queue-head">
+                  <span title={o.kind === 'callToArms' ? callWhy(o) : undefined}>
+                    {o.kind === 'callToArms'
+                      ? t('diplomacy.offer.call', { from: name(o.from), enemy: name(enemyOf(o)) })
+                      : t(o.kind === 'invite' ? 'diplomacy.offer.invite' : 'diplomacy.offer.request', { from: name(o.from), faction: state.diplomacy.factions[o.faction]?.name ?? '' })}
+                  </span>
+                  <span>
+                    <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: true })}>{t('diplomacy.accept')}</button>
+                    <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: false })}>{t('diplomacy.decline')}</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
       <h2>{t('diplomacy.target')}</h2>
       {!chosen && <p className="muted">{t('diplomacy.pick')}</p>}
       {chosen === player && <p className="muted">{t('diplomacy.you')}</p>}
@@ -165,7 +191,7 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
         <div className="diplomacy-target">
           <div className="country-head">
             <Flag id={other} colour={colourOf(other)} className="country-flag" />
-            {op.headOfGovernment && <Portrait name={op.headOfGovernment} small role="politician" />}
+            {op.headOfGovernment && <Portrait name={op.headOfGovernment} small />}
             <div>
               <h3 data-testid="diplomacy-target">{name(other)}</h3>
               <p className="muted">
@@ -336,29 +362,6 @@ export function DiplomacyPanel({ state, player, issue, target, colourOf, land, s
                 {alliesToCall(state, c.id, player).length > 0 && !c.limited && (
                   <Button command={{ type: 'diplomacy.callAllies', country: player, war: c.id }} label={t('diplomacy.callAllies')} why={t('diplomacy.callAlliesWhy', { allies: alliesToCall(state, c.id, player).map(name).join(', ') })} testId="call-allies" />
                 )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      <PeaceOffers state={state} player={player} issue={act} name={name} />
-
-      {offers.length > 0 && (
-        <>
-          <h2>{t('diplomacy.offers')}</h2>
-          <ul className="queue" data-testid="offers">
-            {offers.map((o) => (
-              <li key={o.id} className="queue-head">
-                <span title={o.kind === 'callToArms' ? callWhy(o) : undefined}>
-                  {o.kind === 'callToArms'
-                    ? t('diplomacy.offer.call', { from: name(o.from), enemy: name(enemyOf(o)) })
-                    : t(o.kind === 'invite' ? 'diplomacy.offer.invite' : 'diplomacy.offer.request', { from: name(o.from), faction: state.diplomacy.factions[o.faction]?.name ?? '' })}
-                </span>
-                <span>
-                  <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: true })}>{t('diplomacy.accept')}</button>
-                  <button onClick={() => act({ type: 'diplomacy.answer', country: player, offer: o.id, accept: false })}>{t('diplomacy.decline')}</button>
-                </span>
               </li>
             ))}
           </ul>
