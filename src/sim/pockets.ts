@@ -26,7 +26,16 @@ export interface Cut {
 export function bestCut(state: GameState, land: LandData, held: readonly (CountryId | undefined)[], attacker: CountryId, defender: CountryId, maxDepth: number): Cut | undefined {
   const capital = state.countries[defender]?.capital ?? 0;
   if (capital === 0 || held[capital] !== defender) return undefined;
-  const enemy = (q: ProvinceId) => { const h = held[q]; return h !== undefined && h !== '' && h !== attacker && (h === defender || atWar(state, attacker, h)); };
+  // Which provinces an enemy holds, asked of each holder once.
+  const hostile = new Map<CountryId | undefined, number>([[undefined, 0], ['', 0], [attacker, 0], [defender, 1]]);
+  const foe = new Uint8Array(land.neighbours.length);
+  for (let q = 1; q < foe.length; q++) {
+    const h = held[q];
+    let yes = hostile.get(h);
+    if (yes === undefined) hostile.set(h, (yes = atWar(state, attacker, h!) ? 1 : 0));
+    foe[q] = yes;
+  }
+  const enemy = (q: ProvinceId) => foe[q] === 1;
   const at = new Map<ProvinceId, number>();
   let of = 0;
   for (const u of Object.values(state.units)) if (u.owner === defender) { at.set(u.province, (at.get(u.province) ?? 0) + 1); of++; }
@@ -49,7 +58,8 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
   const corridor = new Uint8Array(count);
   const queue: ProvinceId[] = [];
   for (const to of order.sort((a, b) => a - b)) {
-    if (to === capital) continue;
+    // A drive cuts ground in two only where it ends at the edge of the enemy's ground: at the sea, or against ground that is not his.
+    if (to === capital || (land.seaOf[to]! === 0 && land.neighbours[to]!.every(enemy))) continue;
     corridor.fill(0);
     let through = false;
     for (let q = to; q !== 0; q = parent[q]!) { corridor[q] = 1; if (q === capital) through = true; }
@@ -58,7 +68,10 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     queue.length = 0;
     queue.push(capital);
     seen[capital] = 1;
-    for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) if (!seen[n] && !corridor[n] && enemy(n)) { seen[n] = 1; queue.push(n); }
+    // The search stops as soon as every province with formations in it is known to be joined still.
+    let left = 0;
+    for (const q of at.keys()) if (q !== capital && !corridor[q] && foe[q] === 1) left++;
+    for (let i = 0; i < queue.length && left > 0; i++) for (const n of land.neighbours[queue[i]!]!) if (seen[n] === 0 && corridor[n] === 0 && foe[n] === 1) { seen[n] = 1; queue.push(n); if (at.has(n)) left--; }
     let cutOff = 0;
     for (const [q, n] of at) if (!seen[q] && !corridor[q] && enemy(q)) cutOff += n;
     const d = depthOf[to]!;

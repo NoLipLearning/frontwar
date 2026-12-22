@@ -906,8 +906,14 @@ export function runOperations(state: GameState, land: LandData): void {
   const oddsOf = (province: ProvinceId, coming: UnitState[], defenders: UnitState[]) => {
     if (rules.forecastOdds) {
       if (!forecast) {
+        // Supply only for those who may meet in these battles: the countries attacking, and whoever stands next to their ground.
         const inWar = new Set<CountryId>();
-        for (const key of state.wars) for (const c of key.split('|')) inWar.add(c);
+        for (const other of ids) if (state.armies[other]!.executing) inWar.add(state.armies[other]!.owner);
+        const attackers = new Set(inWar);
+        for (const uid in state.units) {
+          const u = state.units[uid]!;
+          if (!inWar.has(u.owner) && land.neighbours[u.province]!.some((n) => attackers.has(held[n]!) && atWar(state, u.owner, held[n]!))) inWar.add(u.owner);
+        }
         forecast = battleForecaster(state, land, inWar);
       }
       return forecast(province, coming, defenders);
@@ -1056,6 +1062,14 @@ export function runOperations(state: GameState, land: LandData): void {
         const candidates = [...new Set(ready.flatMap((r) => r.foes))].sort((a, b) => a - b);
         const taken = new Set<UnitId>();
         let full = false;
+        // The search looks at the same groups again after each choice: their odds are worked out once.
+        const known = new Map<string, number>();
+        const oddsFor = (foe: ProvinceId, group: UnitState[], defenders: UnitState[]) => {
+          const key = `${foe}:${group.map((u) => u.id).join(',')}`;
+          let odds = known.get(key);
+          if (odds === undefined) known.set(key, (odds = oddsOf(foe, group, defenders)));
+          return odds;
+        };
         for (;;) {
           let best = 0, bestScore = -1, bestRatio = -1, bestFar = 0, bestGroup: UnitState[] = [];
           for (const foe of candidates) {
@@ -1070,11 +1084,11 @@ export function runOperations(state: GameState, land: LandData): void {
             if (defenders.length > 0) {
               const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[0] === foe);
               const coming = [...onTheWay, ...group];
-              ratio = oddsOf(foe, coming, defenders);
+              ratio = oddsFor(foe, coming, defenders);
               const deep = rules.forecastOdds && rules.deepAttackMilli ? space + Math.floor((crowdAt(foe) * (rules.deepAttackMilli - MILLI)) / MILLI) : 0;
               if (deep > space && strongest.length > space) {
                 const more = strongest.slice(0, deep);
-                const odds = oddsOf(foe, [...onTheWay, ...more], defenders);
+                const odds = oddsFor(foe, [...onTheWay, ...more], defenders);
                 if (odds > ratio) { ratio = odds; group = more; }
               }
             }

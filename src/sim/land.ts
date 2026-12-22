@@ -752,7 +752,7 @@ function openStates(state: GameState, land: LandData, country: CountryId, lines:
   for (const i of at.heldStates.get(country) ?? []) open[i] = 1;
   for (const line of lines) open[land.stateIndex[line.state]!] = 1;
   // Allies' and subjects' ground carries supplies too, as long as they hold it.
-  for (const friend of friendsOf(state, country)) {
+  for (const friend of at.friends(country)) {
     if (friend === country) continue;
     const gone = at.lostProvinces.get(friend);
     for (const i of at.ownedStates.get(friend) ?? []) if (!gone || (gone.get(i) ?? 0) < (land.provincesOfState[land.stateIds[i]!]?.length ?? 0)) open[i] = 1;
@@ -777,6 +777,10 @@ interface SupplyIndex {
   stretches(): Int32Array;
   /** The ports one country holds, in province order. */
   portsHeldBy(country: CountryId): readonly ProvinceId[];
+  /** `sideGround` by side: allies share the same ground, so it is worked out once. */
+  sideCache: Map<string, Uint8Array>;
+  /** `friendsOf`, worked out once per country. */
+  friends(country: CountryId): Set<CountryId>;
 }
 
 function supplyIndex(state: GameState, land: LandData, idsOf?: ReadonlyMap<CountryId, string[]>): SupplyIndex {
@@ -833,7 +837,9 @@ function supplyIndex(state: GameState, land: LandData, idsOf?: ReadonlyMap<Count
     }
     return ports.get(country) ?? [];
   };
-  return { ownedStates, heldStates, lostProvinces, held, unitIdsOf, stretches, portsHeldBy };
+  const sides = new Map<CountryId, Set<CountryId>>();
+  const friends = (c: CountryId) => { let s = sides.get(c); if (!s) sides.set(c, (s = friendsOf(state, c))); return s; };
+  return { ownedStates, heldStates, lostProvinces, held, unitIdsOf, stretches, portsHeldBy, sideCache: new Map(), friends };
 }
 
 /** Each province's state as a number into a list of the map's state IDs: fixed facts about the map, kept per map. */
@@ -978,7 +984,7 @@ function linkToCapital(state: GameState, land: LandData, country: CountryId, lin
   const ports = land.navy ? state.ports.filter((p) => land.seaOf[p]! > 0 && controllerOf(state, land, p) === country) : [];
   const home = ports.filter((p) => seen[land.stateIndex[land.state[p]!]!] === 1);
   // Supplies may come ashore in an ally's port on the far side.
-  const friends = friendsOf(state, country);
+  const friends = index?.friends(country) ?? friendsOf(state, country);
   const landing = friends.size > 1 && land.navy ? state.ports.filter((p) => land.seaOf[p]! > 0 && friends.has(controllerOf(state, land, p) ?? '')) : ports;
   let needed = 0;
   let mark = 1;
@@ -1063,7 +1069,7 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
     linkToCapital(state, land, country, lines, index);
   }
   for (const [country, lines] of byCountry) if (state.wars.length > 0) findPockets(state, land, country, lines, table, index!);
-  if (land.rules.supply.sharedByFriends && table.size > 0) shareStateCapacity(state, land, table, only);
+  if (land.rules.supply.sharedByFriends && table.size > 0) shareStateCapacity(state, land, table, only, index?.friends);
   if (table.size > 0) applyAirLift(state, land, table);
   for (const line of table.values()) {
     const reaches = Math.floor((line.capacityMilli * line.linkMilli) / MILLI) + (line.airMilli ?? 0);
@@ -1078,7 +1084,7 @@ export function supplyTable(state: GameState, land: LandData, only?: ReadonlySet
  * pockets keep their own. With `only`, the need of countries left out is counted from their
  * formations directly.
  */
-function shareStateCapacity(state: GameState, land: LandData, table: Map<string, SupplyLine>, only?: ReadonlySet<CountryId>): void {
+function shareStateCapacity(state: GameState, land: LandData, table: Map<string, SupplyLine>, only?: ReadonlySet<CountryId>, sides?: (country: CountryId) => Set<CountryId>): void {
   const byState = new Map<string, SupplyLine[]>();
   for (const key of [...table.keys()].sort()) {
     const line = table.get(key)!;
@@ -1091,7 +1097,8 @@ function shareStateCapacity(state: GameState, land: LandData, table: Map<string,
   let outside: Map<string, Map<CountryId, number>> | undefined;
   if (only) {
     outside = new Map();
-    for (const id of sortedIds(state.units)) {
+    // Sums only, so the order does not matter.
+    for (const id in state.units) {
       const u = state.units[id]!;
       if (only.has(u.owner)) continue;
       const st = land.state[u.province]!;
@@ -1101,7 +1108,7 @@ function shareStateCapacity(state: GameState, land: LandData, table: Map<string,
     }
   }
   const friendCache = new Map<CountryId, Set<CountryId>>();
-  const friends = (c: CountryId) => friendCache.get(c) ?? friendCache.set(c, friendsOf(state, c)).get(c)!;
+  const friends = sides ?? ((c: CountryId) => friendCache.get(c) ?? friendCache.set(c, friendsOf(state, c)).get(c)!);
   for (const [st, lines] of byState) {
     const others = outside?.get(st);
     if (lines.length < 2 && !others) continue;
@@ -1147,14 +1154,18 @@ export const pocketKey = (country: CountryId, province: ProvinceId) => `${countr
  * side, or to a port of the side while the country has convoys: 1 for each such province.
  * With `portsCount` false, only the way to a capital counts.
  */
-export function sideGround(state: GameState, land: LandData, country: CountryId, held: readonly (CountryId | undefined)[], portsCount = true): Uint8Array {
-  const side = friendsOf(state, country);
+export function sideGround(state: GameState, land: LandData, country: CountryId, held: readonly (CountryId | undefined)[], portsCount = true, cache?: Map<string, Uint8Array>, side: ReadonlySet<CountryId> = friendsOf(state, country)): Uint8Array {
+  const bySea = portsCount && !!land.navy && (state.countries[country]?.convoys ?? 0) > 0;
+  const key = cache ? `${[...side].sort().join(',')}|${bySea ? 1 : 0}` : '';
+  const known = cache?.get(key);
+  if (known) return known;
   const out = new Uint8Array(land.neighbours.length);
   const queue: ProvinceId[] = [];
   const start = (p: ProvinceId) => { if (p > 0 && out[p] === 0 && side.has(held[p] ?? '')) { out[p] = 1; queue.push(p); } };
   for (const c of side) { const capital = state.countries[c]?.capital ?? 0; if (held[capital] === c) start(capital); }
-  if (portsCount && land.navy && (state.countries[country]?.convoys ?? 0) > 0) for (const p of state.ports) start(p);
+  if (bySea) for (const p of state.ports) start(p);
   for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) start(n);
+  cache?.set(key, out);
   return out;
 }
 
@@ -1188,7 +1199,7 @@ function findPockets(state: GameState, land: LandData, country: CountryId, lines
   // capital or a port of the side: the French and British cut off in Belgium were in a pocket too.
   const checkFriends = !!land.rules.supply.pocket?.friends;
   let fed: Uint8Array | undefined;
-  const fedByFriends = (p: ProvinceId) => !checkFriends || (fed ??= sideGround(state, land, country, held))[p] === 1;
+  const fedByFriends = (p: ProvinceId) => !checkFriends || (fed ??= sideGround(state, land, country, held, true, index.sideCache, index.friends(country)))[p] === 1;
   // A pocket needs an enemy: ground cut off from the capital by water alone (an island of the
   // country's own with no port, say) is fed by small craft like the rest of its state.
   // 2 = this stretch of ground touches nothing an enemy holds, 3 = it does, 4 = it does but has a coast to land supplies on.
