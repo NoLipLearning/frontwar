@@ -80,7 +80,7 @@ describe('news settings', () => {
     expect(newsGroup('law' as PoliticalEvent['kind'])).toBe('other');
   });
   it('hides what is switched off and keeps log-only news out of the headlines', () => {
-    const news = { wars: 'headline', peace: 'log', treaties: 'off', threats: 'headline', other: 'headline' } as const;
+    const news = { wars: 'headline', peace: 'log', treaties: 'off', threats: 'headline', own: 'headline', other: 'headline' } as const;
     const out = filterNews([message('wars', true), message('peace', true), message('treaties', true), message('other', false)], news);
     expect(out.map((m) => [m.group, m.big])).toEqual([['wars', true], ['peace', false], ['other', false]]);
   });

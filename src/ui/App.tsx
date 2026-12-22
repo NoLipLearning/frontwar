@@ -56,6 +56,7 @@ import { IconLabel } from './SkinIcon';
 import { SearchBox, type SearchHit } from './SearchBox';
 import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
+import { FIRST_MOVES_DAYS, SET_UP, firstMoves } from './firstMoves';
 import { checkAchievements } from './achievements';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
@@ -108,6 +109,7 @@ export function App() {
   }, []);
   /** Whether anything is open or picked, for Escape. */
   const busy = useRef(false);
+  const screenOpen = useRef(false);
   useEffect(() => {
     const dock = mapDock.current;
     if (!dock || typeof ResizeObserver === 'undefined') return;
@@ -176,6 +178,10 @@ export function App() {
   const toggleScreen = (id: Screen) => setScreen((now) => (now === id ? '' : id));
   const openWiki = (page: string) => { setWikiPage(page); setScreen('wiki'); };
   const [briefingFor, setBriefingFor] = useState('');
+  /** The country whose first moves are being ticked off ('' when done with or in a loaded game), and the screens it has looked at. */
+  const [movesFor, setMovesFor] = useState('');
+  const [visited, setVisited] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => { if (movesFor && screen) setVisited((v) => (v.has(screen) ? v : new Set([...v, screen]))); }, [movesFor, screen]);
   const [focus, setFocus] = useState({ province: 0, n: 0 });
   const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
   const startWorkshops = useRef(0);
@@ -285,7 +291,7 @@ export function App() {
         setAlarmOpen(false);
         setSettingsOpen(false);
         setHelpOpen(false);
-        setBriefingFor('');
+        if (!screenOpen.current) setBriefingFor(''); // the first moves come back when the screen over them closes
         setSelected(0);
         setUnitId('');
         setPicked([]);
@@ -364,7 +370,8 @@ export function App() {
   const screenShowing = (b: ScreenButton) => (b.id === 'decisions' ? decisionsOpen : b.screens.includes(screen));
   /** Where each alert is put right. */
   const onAlert = (id: string) => {
-    if (id === 'event') setDecisionsOpen(true);
+    if (id === 'event' || id === 'mandateDecision') setDecisionsOpen(true);
+    else if (id === 'firstMoves') setBriefingFor(player);
     else if (id === 'supply') { setMode('supply'); setScreen('supply'); }
     else if ((id === 'battles' || id === 'invaded') && game.land) {
       // The map goes to the fighting, or to the first piece of your land that is lost.
@@ -373,7 +380,7 @@ export function App() {
       showPlace((id === 'battles' ? hot : lost) ?? 0);
       setScreen('war');
     }
-    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
+    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy', shipyards: 'navy', mandateAdvisor: 'politics', mandateLaw: 'politics' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   /** A country's map colour. */
@@ -489,6 +496,7 @@ export function App() {
   // Another country's formation stays open to view only while it can be made out: the panel shows its exact strength.
   const chosen = game.state.units[unitId];
   const unit = chosen && (chosen.owner === player || contact.has(chosen.province) || !blurred(chosen.owner, 'army')) ? chosen : undefined;
+  screenOpen.current = screen !== '';
   busy.current = Boolean(helpOpen || screen || decisionsOpen || alarmOpen || settingsOpen || briefingFor || selected || unitId || picked.length || fleetId || draw !== 'none' || buildTool);
   const everyoneHere = selected > 0 ? sortedIds(game.state.units).map((id) => game.state.units[id]!).filter((u) => u.province === selected) : [];
   const unseenHere = (u: { owner: string }) => !contact.has(selected) && blurred(u.owner, 'army');
@@ -803,7 +811,9 @@ export function App() {
     for (const [to, from] of landingsTo) mapPlans.push({ pairs: [], line: [], from, to, selected: false, executing: !voyage, voyage });
   }
   const unitArmy = unit ? armyOfUnits(game.state).get(unit.id) : undefined;
-  const alerts = started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines) : [];
+  const moves = started && movesFor === player ? firstMoves(game.state, RULES, RESEARCH_RULES, player, visited) : [];
+  const remind = game.state.hour < (game.state.startHour ?? 0) + FIRST_MOVES_DAYS * 24 ? moves : [];
+  const alerts = started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines, remind) : [];
   // Once a game day: achievements, autosave.
   const today = Math.floor(game.state.hour / 24);
   // Calls to arms, faction offers and treaty offers are cards too, and stop the clock the same way.
@@ -888,7 +898,9 @@ export function App() {
   };
   useEffect(clearPicks, [player]);
 
-  const head = <ScreenHead screen={screen} onScreen={setScreen} />;
+  // What the staff set up on the first day says so on its own screen, for as long as the first moves are being ticked off.
+  const setUpNote = remind.length > 0 && SET_UP.some((id) => id === screen);
+  const head = <><ScreenHead screen={screen} onScreen={setScreen} />{setUpNote && <p className="hint set-up-note" data-testid="set-up-note">{t('briefing.setUp')}</p>}</>;
   /** A screen that needs most of the width (Research, the Agenda, the Ledger...) pushes the map cards aside. */
   const wide = WIDE_SCREENS[screen];
 
@@ -1070,12 +1082,14 @@ export function App() {
                   if (id !== country || watch) game.issue({ type: 'game.setDifficulty', country: id, level: computer, computer: true });
                 }
               }
+              if (!watch) game.prepareCountry(country);
               let workshops = 0;
               for (const id in game.state.states) if (game.state.states[id]!.owner === country) workshops += game.state.states[id]!.workshops;
               startWorkshops.current = workshops;
               setStarted(true);
-              // The briefings tell of 1936; a later start has moved on from them.
-              if (!watch && year === 1936) setBriefingFor(country);
+              setVisited(new Set());
+              setMovesFor(watch ? '' : country);
+              if (!watch) setBriefingFor(country);
               sound.play('confirm');
             });
           }}
@@ -1091,6 +1105,9 @@ export function App() {
         <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
+        {briefingFor && !screen && started && game.state.countries[briefingFor] && (
+          <Briefing country={briefingFor} name={countryName(game.state, briefingFor)} year={dateFromHour(game.state.startHour ?? 0).year} moves={moves} onMove={(id) => { setDecisionsOpen(false); setScreen(id); }} onClose={() => setBriefingFor('')} onDismiss={() => { setBriefingFor(''); setMovesFor(''); }} onMore={() => { setBriefingFor(''); openWiki('basics'); }} />
+        )}
         <div className="dock">
           {screen !== '' && (
             <div className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
@@ -1428,7 +1445,7 @@ export function App() {
         )}
 
         <div className="map-dock" ref={mapDock}>
-          <Messages state={game.state} player={player} ready={game.ready} stateName={stateName} placeName={placeName} onPlace={showPlace} onGoto={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
+          <Messages state={game.state} player={player} ready={game.ready} stateName={stateName} placeName={placeName} agendas={RULES.agendas} onPlace={showPlace} onState={(id) => showPlace(game.land?.provincesOfState[id]?.[0] ?? 0)} onScreen={setScreen} onGoto={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
         {(mode === 'states' || mode === 'provinces') && (
           <div className="legend panel" data-testid="mode-legend">
             <div className="legend-row">
@@ -1526,9 +1543,6 @@ export function App() {
       </main>
       <HoverCards />
       {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : draw === 'fallback' ? 'ops.drawFallbackHint' : 'ops.drawArrowHint')}</div>}
-      {briefingFor && started && game.state.countries[briefingFor] && (
-        <Briefing country={briefingFor} name={countryName(game.state, briefingFor)} onClose={() => setBriefingFor('')} onMore={() => { setBriefingFor(''); openWiki('basics'); }} />
-      )}
       {consoleOpen && (
         <Console
           context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}

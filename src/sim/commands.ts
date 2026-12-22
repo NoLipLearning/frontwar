@@ -35,7 +35,8 @@ export type Command =
   | { type: 'construction.add'; country: CountryId; state: StateId; building: Building }
   | { type: 'construction.cancel'; country: CountryId; index: number }
   | { type: 'construction.move'; country: CountryId; from: number; to: number }
-  | { type: 'production.addLine'; country: CountryId; equipment: EquipmentId }
+  /** A new line at the end of the list, with `arsenals` of the idle Arsenals on it (fewer when fewer are idle; absent: none). */
+  | { type: 'production.addLine'; country: CountryId; equipment: EquipmentId; arsenals?: number }
   | { type: 'production.setArsenals'; country: CountryId; index: number; arsenals: number }
   | { type: 'production.removeLine'; country: CountryId; index: number }
   /** Moves a production line to another place in the list: earlier lines are served first. */
@@ -276,6 +277,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (!rules.equipment[command.equipment]) return { ok: false, reason: 'Unknown equipment' };
       if (!canProduce(state, rules, command.country, command.equipment)) return { ok: false, reason: 'Research it first, or make it under licence' };
       if (country.production.length >= rules.maxProductionLines) return { ok: false, reason: 'No room for another production line' };
+      if (command.arsenals !== undefined && (!Number.isInteger(command.arsenals) || command.arsenals < 0)) return { ok: false, reason: 'Arsenals must be a whole number, zero or more' };
       return { ok: true };
     case 'production.setArsenals': {
       const line = country.production[command.index];
@@ -740,9 +742,11 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.production.splice(command.to, 0, line!);
       break;
     }
-    case 'production.addLine':
-      country.production.push({ equipment: command.equipment, arsenals: 0, efficiencyMilli: rules.lineEfficiencyStartMilli, progressMilli: 0 });
+    case 'production.addLine': {
+      const idle = command.arsenals ? (arsenalTotals(state)[command.country] ?? 0) - country.production.reduce((sum, l) => sum + l.arsenals, 0) : 0;
+      country.production.push({ equipment: command.equipment, arsenals: Math.max(0, Math.min(command.arsenals ?? 0, idle)), efficiencyMilli: rules.lineEfficiencyStartMilli, progressMilli: 0 });
       break;
+    }
     case 'production.setArsenals': {
       const line = country.production[command.index]!;
       line.efficiencyMilli = blendedEfficiency(rules, line, command.arsenals);

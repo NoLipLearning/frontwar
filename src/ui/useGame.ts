@@ -14,6 +14,7 @@ import {
   type AirRules,
   type IntelRules,
   saveGame,
+  startingOrders,
   type Command,
   type CommandResult,
   type EconomyRules,
@@ -88,6 +89,11 @@ export function defaultServerUrl(): string {
 }
 
 export { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_RULES, RESEARCH_RULES, RULES, TERRAIN_RULES };
+
+/** The orders a country a person plays starts the game with. A refused one is left out: it is only a head start. */
+function prepare(session: GameSession, country: string): void {
+  for (const command of startingOrders(session.state, RULES, session.land, country)) session.issue(command);
+}
 
 /**
  * Connects the interface to a game session. The interface only reads state and
@@ -235,8 +241,16 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** Host: starts the multiplayer game from the game on this screen (new, or loaded from a save). */
   const startMultiplayer = useCallback(() => {
-    netRef.current?.start(sessionRef.current!);
+    const net = netRef.current;
+    if (!net) return;
+    // The players' countries get their first-day orders in a copy, before the game goes out to every machine.
+    const session = new GameSession(loadGame(saveGame(sessionRef.current!.state)), RULES, landRef.current);
+    for (const country of [...new Set(net.players.map((p) => p.country))].filter((c) => c !== '').sort()) prepare(session, country);
+    net.start(session);
   }, []);
+
+  /** Gives the player's country its first-day orders: production lines, ships and armies (src/sim/starting.ts). */
+  const prepareCountry = useCallback((country: string) => { prepare(sessionRef.current!, country); redraw(); }, []);
 
   /** Watch mode: the computer plays every country, the person's own too. Single player only. */
   const [watching, setWatching] = useState(false);
@@ -487,5 +501,5 @@ export function useGame(onRefused?: (text: string) => void) {
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, gameNo, refreshNewest, lastLoadProblem, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, gameNo, refreshNewest, lastLoadProblem, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, prepareCountry, net, connect, disconnect, startMultiplayer };
 }

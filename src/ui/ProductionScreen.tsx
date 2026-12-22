@@ -90,7 +90,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                 <button disabled={i === production.lines.length - 1} aria-label={t('production.down')} title={tipFor(i === production.lines.length - 1 && wt('why.last'), t('production.down'))}
                   onClick={() => issue({ type: 'production.move', country: player, from: i, to: i + 1 })}>▼</button>
                 <button aria-label={t('production.copy')} title={t('production.copyWhy')} data-testid="copy-line"
-                  onClick={() => { const at = production.lines.length; if (issue({ type: 'production.addLine', country: player, equipment: line.equipment }).ok) issue({ type: 'production.setArsenals', country: player, index: at, arsenals: Math.min(line.arsenals, production.idle) }); }}>⧉</button>
+                  onClick={() => issue({ type: 'production.addLine', country: player, equipment: line.equipment, arsenals: Math.min(line.arsenals, production.idle) })}>⧉</button>
                 <button className="line-close danger" aria-label={t('production.remove')} title={t('production.remove')}
                   onClick={() => askConfirm(t('confirm.removeLine'), () => issue({ type: 'production.removeLine', country: player, index: i }))}>✕</button>
               </div>
@@ -142,7 +142,7 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
           const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: countryName(state, licence.from), n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
           return (
             <button key={id} disabled={locked || blocked !== ''} title={tipFor(locked ? '' : blocked, label)} data-testid={`add-line-${id}`} className={e && e.shortfall > 0 ? 'short' : ''}
-              onClick={() => issue({ type: 'production.addLine', country: player, equipment: id })}>
+              onClick={() => issue({ type: 'production.addLine', country: player, equipment: id, arsenals: production.idle })}>
               <EquipmentPicture id={id} />
               <span>{equipmentName(id)}</span>
               {e && e.shortfall > 0 && <small className="bad">{t('production.lack', { n: whole(e.missing) })}</small>}
