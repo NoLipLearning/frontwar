@@ -1,5 +1,5 @@
 import { brief3Or } from './brief3';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { STAT_KEYS, factionOf, measureCountries, type GameState } from '../sim';
 import { Flag } from './Flag';
 import { ideologyName } from './PoliticsPanel';
@@ -9,6 +9,9 @@ import { num } from './lang/language';
 import { setupText, st } from './lang/setup.en';
 import { wt } from './lang/war.en';
 import { effectiveSkin, settings, skinFolder, useSkinned } from './settings';
+import { firstReason, tipFor } from './refusals';
+import { countryName, playableCountries } from './names';
+import { CountryOptions } from './CountryOptions';
 
 /** The countries offered as big buttons. Every other country is in the list below them. */
 const MAJORS = ['DEU', 'GBR', 'FRA', 'SUN', 'USA', 'ITA', 'JPN'];
@@ -34,9 +37,10 @@ export interface GameSetup {
 }
 
 interface Props {
-  countries: { id: string; name: string }[];
   /** The game as it stands on the first day, for each country's facts. */
   state: GameState;
+  /** The same for the 1939 start, fetched when first asked for; null when it cannot be had. */
+  stateOf1939: () => Promise<GameState | null>;
   /** Which Agenda tree each country with its own (or a shared one) uses. */
   agendaTrees: Record<string, string>;
   colourOf: (id: string) => readonly [number, number, number] | undefined;
@@ -48,8 +52,9 @@ interface Props {
   /** The computer's strength: levels and what each gives the great powers it plays. */
   computerLevels: Record<string, Partial<Record<string, number>>>;
   onContinue: () => void;
-  /** Opens a save file's text. False when it is not a FrontWar save. */
-  onFile: (text: string) => boolean;
+  /** Opens a save file's text. Returns why it could not be opened, or '' when it was. */
+  onFile: (text: string) => string;
+  onSettings: () => void;
   onMultiplayer: () => void;
 }
 
@@ -100,7 +105,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
 const LOADING: Record<string, string> = { DEU: 'germany', GBR: 'united-kingdom', FRA: 'france', SUN: 'soviet-union', USA: 'united-states', ITA: 'italy', JPN: 'japan' };
 
 /** The first screen: pick a country and the rules and start, carry on a saved game, or open a save file. */
-export function StartScreen({ countries, state, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onMultiplayer }: Props) {
+export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onSettings, onMultiplayer }: Props) {
   const [country, setCountry] = useState('DEU');
   const [problem, setProblem] = useState('');
   const [year, setYear] = useState(1936);
@@ -115,27 +120,41 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
   const computerParts = describe(computerLevels[computer] ?? {});
   const skinned = useSkinned();
   const file = useRef<HTMLInputElement>(null);
-  const byName = [...countries].sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1));
-  const nameOf = (id: string) => countries.find((c) => c.id === id)?.name ?? id;
+  // The list and the country's card show the chosen start: no Austria or Ethiopia in 1939.
+  const [state1939, setState1939] = useState<GameState | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const state = year === 1939 && state1939 ? state1939 : state1936;
+  useEffect(() => {
+    if (year !== 1939 || state1939) return;
+    let gone = false;
+    setFetching(true);
+    void stateOf1939().then((s) => { if (!gone) { setState1939(s); setFetching(false); } });
+    return () => { gone = true; setFetching(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [year]);
+  const playable = playableCountries(state);
+  // A country that is gone at the chosen start gives way to the first one.
+  useEffect(() => { if (!playable.includes(country)) setCountry('DEU'); }, [state, country]);
+  const nameOf = (id: string) => countryName(state, id);
   const setup: GameSetup = { difficulty, computer, ironman, agendas, play, endYear };
   return (
     <div className="overlay start" style={{ backgroundImage: `linear-gradient(rgba(10, 13, 17, 0.35), rgba(10, 13, 17, 0.75)), url(${brief3Or([year === 1939 ? 'loading-the-1939-start' : `loading-${LOADING[country] ?? ''}-1936`], `${import.meta.env.BASE_URL}art/title/title.webp`)})` }} role="dialog" aria-label={t('start.title')} data-testid="start-screen">
       {skinned && <img className="start-logo" src={`${skinFolder(effectiveSkin(settings.get()))}ui-logo.png`} alt="" aria-hidden="true" />}
       <section className="panel start-panel start-wide">
         <h1 className={skinned ? 'sr-only' : undefined}>{t('start.title')}</h1>
-        <p className="muted">{t('start.subtitle')}</p>
+        <p className="muted">{t('start.subtitle', { date: wt(year === 1939 ? 'start.1939' : 'start.1936') })}</p>
         <div className="start-columns">
           <div className="start-column">
             <h2>{t('start.pick')}</h2>
             <div className="build start-majors">
-              {MAJORS.filter((id) => countries.some((c) => c.id === id)).map((id) => (
+              {MAJORS.filter((id) => playable.includes(id)).map((id) => (
                 <button key={id} className={country === id ? 'active' : ''} onClick={() => setCountry(id)} data-testid={`start-${id}`}><Flag id={id} colour={colourOf(id)} className="button-flag" />{nameOf(id)}</button>
               ))}
             </div>
             <label className="play-as">
               {t('start.other')}
               <select value={country} onChange={(e) => setCountry(e.target.value)} data-testid="start-country">
-                {byName.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <CountryOptions state={state} agendaTrees={agendaTrees} />
               </select>
             </label>
             <label className="play-as" title={wt('start.1939Why')}>
@@ -192,8 +211,8 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
             <h2>{st('start.country')}</h2>
             <CountryCard id={country} name={nameOf(country)} state={state} agendaTrees={agendaTrees} colourOf={colourOf} year={year} />
             <div className="build start-actions">
-              <button className="primary" onClick={() => onNew(country, false, year, setup)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
-              <button disabled={ironman} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={t('start.watchWhy')} data-testid="start-watch">{t('start.watch')}</button>
+              <button className="primary" disabled={fetching} title={fetching ? wt('why.fetching') : ''} onClick={() => onNew(country, false, year, setup)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
+              <button disabled={ironman || fetching} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={tipFor(firstReason([ironman, wt('why.watchIronman')], [fetching, wt('why.fetching')]), t('start.watchWhy'))} data-testid="start-watch">{t('start.watch')}</button>
             </div>
             <h2>{t('start.carryOn')}</h2>
             <div className="build">
@@ -201,7 +220,8 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
                 {saved === '' ? t('start.continueNone') : t('start.continue', { name: nameOf(saved) })}
               </button>
               <button onClick={() => file.current?.click()} data-testid="start-file">{t('start.file')}</button>
-              <button onClick={onMultiplayer}>{t('start.multiplayer')}</button>
+              <button onClick={onMultiplayer} data-testid="start-multiplayer">{t('start.multiplayer')}</button>
+              <button onClick={onSettings} data-testid="start-settings">{wt('settings.open')}</button>
               <input
                 ref={file}
                 type="file"
@@ -211,7 +231,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
                   const picked = e.target.files?.[0];
                   e.target.value = '';
                   if (!picked) return;
-                  picked.text().then((text) => setProblem(onFile(text) ? '' : t('start.badFile')));
+                  picked.text().then((text) => setProblem(onFile(text)));
                 }}
               />
             </div>

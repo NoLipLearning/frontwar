@@ -5,6 +5,7 @@ import { showEstimate } from './IntelPanel';
 import { en, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
 import type { MapHover } from './map/MapCanvas';
+import { countryName } from './names';
 
 /**
  * The words of the map's hover cards: what a state is and holds, who stands in a province, and
@@ -50,9 +51,9 @@ function stateTip(provinceId: number, { state, land, world, player, supply }: Ti
   if (!place) return '';
   const lines = [`# ${place.name}`];
   const owner = region ? state.countries[region.owner] : undefined;
-  if (owner) lines.push(row(t('state.owner'), owner.name));
+  if (owner) lines.push(row(t('state.owner'), countryName(state, owner.id)));
   const holder = state.countries[state.control[provinceId] ?? ''];
-  if (holder && holder !== owner) lines.push(row(t('province.occupied'), holder.name));
+  if (holder && holder !== owner) lines.push(row(t('province.occupied'), countryName(state, holder.id)));
   lines.push(row(t('province.terrain'), t(`terrain.${province.terrain}`)));
   if (land?.terrainRules.weather) {
     const sky = weatherOf(state, land, provinceId);
@@ -100,7 +101,7 @@ function unitsTip(provinceId: number, ctx: TipContext): string {
   const owners = [...new Set(all.map((u) => u.owner))].sort((a, b) => (a === player ? -1 : b === player ? 1 : a < b ? -1 : 1));
   for (const owner of owners) {
     const theirs = all.filter((u) => u.owner === owner);
-    const name = state.countries[owner]?.name ?? owner;
+    const name = countryName(state, owner);
     // Far from the player's own formations, a foreign army is only as well counted as intelligence allows.
     if (owner !== player && !ctx.inContact(provinceId) && ctx.blurred(owner, 'army')) {
       const level = ctx.level(owner, 'army');
@@ -140,7 +141,7 @@ function seaTip(seaId: number, { state, world, player, intel, level, blurred, ow
   const owners = [...ships.keys()].sort((a, b) => (a === player ? -1 : b === player ? 1 : a < b ? -1 : 1));
   if (owners.length === 0) lines.push(t('maptip.noShips'));
   for (const owner of owners) {
-    const name = state.countries[owner]?.name ?? owner;
+    const name = countryName(state, owner);
     const hidden = owner !== player && !ownSeas.has(seaId) && blurred(owner, 'navy');
     lines.push(row(name, hidden ? t('maptip.ships', { n: showEstimate(estimate(intel, ships.get(owner)!, level(owner, 'navy'), `${player}|${owner}|sea${seaId}`, state.hour)) }) : t('maptip.ships', { n: ships.get(owner)! })));
   }

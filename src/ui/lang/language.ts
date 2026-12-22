@@ -3,7 +3,7 @@
  *
  * English is the source: every text file (`en.ts`, `war.en.ts`, `research.en.ts`, `agendas.en.ts`,
  * `console.en.ts`) holds the English words by key. A translation is a flat list of the same keys
- * (`<key>: <words>`, placeholders such as `{n}` kept), registered in `LANGUAGES`; any key it lacks
+ * (`<key>: <words>`, placeholders such as `{n}` kept, `{n:day|days}` for a word that follows a number), registered in `LANGUAGES`; any key it lacks
  * falls back to English, so a half-done translation still plays.
  *
  * "Stretched test text" is a pretend language for checking the screens: every word is accented and
@@ -30,6 +30,8 @@ export function stretch(english: string): string {
   let out = '', depth = 0, letters = 0;
   for (const ch of english) {
     if (ch === '{') depth++;
+    // The words of a {n:day|days} are shown, so they are stretched too; the name before them is not.
+    if (ch === ':' && depth === 1) depth = 0;
     if (depth === 0 && /[A-Za-z]/.test(ch)) {
       out += ACCENTS[ch] ?? ch;
       letters++;
@@ -60,9 +62,14 @@ export function localise(key: string, english: string): string {
   return active.transform ? active.transform(words) : words;
 }
 
-/** Puts values into the {placeholders} of a text. */
+/**
+ * Puts values into the {placeholders} of a text. `{n:day|days}` is a word that follows a number:
+ * the first form when that number is exactly 1, the second otherwise, so "1 day" and "2 days"
+ * come from one text. It never shows the number itself: write `{n} {n:day|days}`.
+ */
 export function fill(text: string, values: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return text.replace(/\{(\w+)(?::([^{}|]*)\|([^{}|]*))?\}/g, (_, name: string, one?: string, many?: string) =>
+    (one === undefined ? String(values[name] ?? '') : String(values[name]) === '1' ? one : many ?? ''));
 }
 
 const formats = new Map<string, Intl.NumberFormat>();
@@ -80,6 +87,7 @@ export function num(n: number, maxDigits = 0): string {
 
 /**
  * Placeholders a text uses, sorted: a translation must use the same ones as the English,
- * or a figure goes missing from the sentence.
+ * or a figure goes missing from the sentence. Words that only follow a number (`{n:day|days}`)
+ * are left out, since another language may need them in other places.
  */
 export const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();

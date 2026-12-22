@@ -1,11 +1,12 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
+import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, recruitableMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
 import { ArtIcon, CompanyIcon, designPicture, UnitPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { rt } from './lang/research.en';
 import { wt } from './lang/war.en';
 import { RULES } from './useGame';
+import { checkOrder, firstReason, plainReason, tipFor } from './refusals';
 
 interface Props {
   state: GameState;
@@ -74,7 +75,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
   const where = pickedIsMine ? selectedProvince : country.capital;
 
   // The designer's numbers, worked out as the player edits.
-  const problem = editing ? checkComposition(land, editing.name, editing.c) : null;
+  const problem = editing ? plainReason(checkComposition(land, editing.name, editing.c), 'template.create') : '';
   const preview = editing ? deriveFormation(rules, editing.c) : null;
   const lacking = editing ? lackingTechnology(state, land, player, editing.c) : null;
   const setCount_ = (kind: 'battalions' | 'support', id: string, n: number) =>
@@ -109,7 +110,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
   return (
     <div data-testid="formations">
       <div className="figures">
-        <div className="figure" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: rules.manpower.recruitableShareMilli / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
+        <div className="figure" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: ((RULES.politics && recruitableMilli(state, RULES.politics, player)) || (RULES.population?.recruitableMilli ?? 0)) / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
           <ArtIcon id="manpower" big />
           <strong data-testid="manpower">{country.manpower.toLocaleString(locale())}</strong>
           <small>{t('recruit.manpower')}</small>
@@ -124,6 +125,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
         {designs.map((id) => {
           const rule = formationRule(state, land, id)!;
           const use = designUse(state, id);
+          const train = where === 0 ? { ok: false as const, reason: t('recruit.noPlace') } : checkOrder(state, { type: 'training.add', country: player, template: id, province: where, count }, RULES, land);
           const mine = Object.values(state.units).filter((u) => u.owner === player && u.formation === id).length;
           return (
             <li key={id} className="line-card design-card" data-testid="design">
@@ -154,15 +156,15 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                 </div>
                 <small className="muted">{t('design.inUse', { field: mine, training: use.training })}</small>
                 <div className="build">
-                  <button className="primary" disabled={where === 0}
-                    title={t('recruit.trainWhy', { men: (rule.men * count).toLocaleString(locale()), days: rule.trainingDays })}
+                  <button className="primary" disabled={!train.ok}
+                    title={tipFor(train.ok ? '' : train.reason, t('recruit.trainWhy', { men: (rule.men * count).toLocaleString(locale()), days: rule.trainingDays }))}
                     onClick={() => report(issue({ type: 'training.add', country: player, template: id, province: where, count }))} data-testid={`train-${id}`}>
                     {t('recruit.train')} {t('recruit.times', { n: count })}
                   </button>
                   <button onClick={() => open(id)} data-testid="design-open">{state.templates[id] ? t('design.edit') : t('design.copy')}</button>
                   {state.templates[id] && <button title={t('design.rename')} data-testid="design-rename-open" onClick={() => setRenaming({ id, name: state.templates[id]!.name })}>✎</button>}
                   {state.templates[id] && (
-                    <button disabled={use.field + use.training > 0} title={t('design.deleteWhy')} onClick={() => report(issue({ type: 'template.delete', country: player, template: id }))}>✕</button>
+                    <button disabled={use.field + use.training > 0} title={tipFor(use.field + use.training > 0 && wt('why.designInUse'), t('design.deleteWhy'))} onClick={() => report(issue({ type: 'template.delete', country: player, template: id }))}>✕</button>
                   )}
                 </div>
               </div>
@@ -210,7 +212,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                   </small>
                 </div>
                 <div className="line-buttons">
-                  <button disabled={order.daysLeft > 0 || equipped < rules.training.minDeployMilli} title={t('recruit.deployWhy', { min: rules.training.minDeployMilli / 10 })} onClick={() => report(issue({ type: 'training.deploy', country: player, index }))} data-testid="deploy">
+                  <button disabled={order.daysLeft > 0 || equipped < rules.training.minDeployMilli} title={tipFor(firstReason([order.daysLeft > 0, wt('why.stillTraining', { days: order.daysLeft })], [equipped < rules.training.minDeployMilli, wt('why.underEquipped')]), t('recruit.deployWhy', { min: rules.training.minDeployMilli / 10 }))} onClick={() => report(issue({ type: 'training.deploy', country: player, index }))} data-testid="deploy">
                     {t('recruit.deploy')}
                   </button>
                   <button title={t('recruit.cancel')} onClick={() => report(issue({ type: 'training.cancel', country: player, index }))}>✕</button>
@@ -239,9 +241,9 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                   <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.partWhy', { men: part.men, width: part.width, attack: part.attack, hard: part.hardAttack ?? 0, defence: part.defence, hardness: Math.floor((part.hardnessMilli ?? 0) / 10), piercing: Math.floor((part.piercingMilli ?? 0) / 10), org: part.organisation, speed: part.speedKmPerDay, days: part.trainingDays, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
                     <th><UnitPicture id={id} small /> {partName(id)}</th>
                     <td>
-                      <button onClick={() => setCount_('battalions', id, n - 1)} disabled={n === 0} data-testid={`less-${id}`}>−</button>
+                      <button onClick={() => setCount_('battalions', id, n - 1)} disabled={n === 0} title={n === 0 ? wt('why.noneOfThese') : ''} data-testid={`less-${id}`}>−</button>
                       <span data-testid={`count-${id}`}> {n} </span>
-                      <button onClick={() => setCount_('battalions', id, n + 1)} disabled={battalionTotal >= rules.designs.maxBattalions} data-testid={`more-${id}`}>+</button>
+                      <button onClick={() => setCount_('battalions', id, n + 1)} disabled={battalionTotal >= rules.designs.maxBattalions} title={battalionTotal >= rules.designs.maxBattalions ? wt('why.battalionsFull', { max: rules.designs.maxBattalions }) : ''} data-testid={`more-${id}`}>+</button>
                     </td>
                   </tr>
                 );
@@ -258,7 +260,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                   <tr key={id} title={known(`part.${id}.why`, '') + '\n' + t('design.supportPartWhy', { men: part.men, attack: part.attack, hard: part.hardAttack ?? 0, defence: part.defence, org: part.organisation, supply: part.supplyMilli / 10, equipment: Object.keys(part.equipment).map((k) => `${part.equipment[k]} ${equipmentName(k)}`).join(', ') })}>
                     <th><CompanyIcon id={id} /> {partName(id)}</th>
                     <td>
-                      <input type="checkbox" checked={on} disabled={!on && supportTotal >= rules.designs.maxSupport} onChange={(e) => setCount_('support', id, e.target.checked ? 1 : 0)} data-testid={`support-${id}`} />
+                      <input type="checkbox" checked={on} disabled={!on && supportTotal >= rules.designs.maxSupport} title={!on && supportTotal >= rules.designs.maxSupport ? wt('why.supportFull', { max: rules.designs.maxSupport }) : ''} onChange={(e) => setCount_('support', id, e.target.checked ? 1 : 0)} data-testid={`support-${id}`} />
                     </td>
                   </tr>
                 );
@@ -308,8 +310,8 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           {!problem && lacking && <p className="hint" data-testid="design-lacking">{t('design.lacking', { tech: rt(`tech.${lacking}`) })}</p>}
           {pools && <p className="hint" data-testid="design-xp" title={t('design.xpWhy', { create: pools.designCreate, part: pools.designPerPart, min: pools.designMinEdit })}>{t('design.xpCost', { cost: xpCost(false), held: xpHeld })}</p>}
           <div className="build">
-            <button disabled={!!problem} onClick={() => save(false)} data-testid="design-save">{editing.id ? t('design.save') : t('design.create')}</button>
-            {editing.id && <button disabled={!!problem} onClick={() => save(true)}>{t('design.saveAsNew')}</button>}
+            <button disabled={!!problem} title={problem} onClick={() => save(false)} data-testid="design-save">{editing.id ? t('design.save') : t('design.create')}</button>
+            {editing.id && <button disabled={!!problem} title={problem} onClick={() => save(true)}>{t('design.saveAsNew')}</button>}
             <button onClick={() => setEditing(null)}>{t('design.close')}</button>
           </div>
         </div>

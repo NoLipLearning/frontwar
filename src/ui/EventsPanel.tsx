@@ -4,6 +4,8 @@ import { t, type TextKey } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
+import { plainReason, tipFor } from './refusals';
+import { countryName as nameOf } from './names';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
 
@@ -17,7 +19,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
   const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
   if (waiting.length === 0 && offers.length === 0 && !decisionsOpen) return null;
-  const countryName = (id: string) => state.countries[id]?.name ?? id;
+  const countryName = (id: string) => nameOf(state, id);
   const names: Names = { country: countryName, state: stateName ?? ((id) => id) };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
   const open = data.decisions.filter((d) => {
@@ -76,7 +78,8 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
                 <summary><span className="decision-group-name">{t(`decisions.group.${group}` as TextKey)}</span><small>{list.length}</small></summary>
                 <div className="decision-list">
                   {list.map((d) => {
-                    const check = decisionCheck(state, land, player, d.id);
+                    const raw = decisionCheck(state, land, player, d.id);
+                    const check = { ok: raw.ok, reason: raw.ok ? '' : plainReason(raw.reason, 'decision.take') };
                     const effects = d.effects.map((e) => describeWorldEffect(e, player, names)).join('\n');
                     const last = state.events?.decisions[`${player}|${d.id}`];
                     const left = last !== undefined && d.cooldownDays > 0 ? last + d.cooldownDays * 24 - state.hour : 0;
@@ -86,7 +89,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
                         <div className="decision-body">
                           <div className="decision-top">
                             <strong>{et(`decision.${d.id}.title`)}</strong>
-                            <button disabled={!check.ok} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
+                            <button disabled={!check.ok} title={tipFor(check.reason, effects)} onClick={() => issue({ type: 'decision.take', country: player, decision: d.id })}>
                               <span className="mandate-mark" aria-hidden="true">◆</span> {d.costMilli / 1000}
                             </button>
                           </div>

@@ -111,6 +111,12 @@ mode's colour over it (countries let the ground show through), borders, rivers d
 smooth strokes, coasts and a shallow shelf at sea. All of it is made from our public-domain
 Natural Earth map and code; no image from any other game.
 
+Who holds what comes from the game, never from the map file, which only knows 1936
+(`src/ui/map/holding.ts`): `holdingOf` gives every province's holder and owner, `countryColour` a colour
+for any country (Manchukuo, civil-war rebels), apart from its neighbours'. Occupied ground is the
+holder's colour striped with the owner's. Country names sit on the land each country owns today and are
+placed again (`buildLabels`) only when a state changes owner.
+
 Unit counters (`MapCanvas.tsx`): a plate in the country's colour, a paper box with the
 military symbol (crossed lines infantry, oval armour, crossed lines with a bar motorised),
 the number of formations, and bars underneath for organisation (green) and strength (pale).
@@ -201,7 +207,8 @@ Map with a picture skin (`MapCanvas.tsx`): country names in Oswald, spaced and b
 long axis (`shapeOf` in `loadWorld.ts`); formations as small plates in a pale tint of the owner's colour
 with the pack's `ui-sym-*` symbol, an organisation gauge on the left and the count, stacked plates
 behind for more than one; bases only from zoom 1.6. Settings, Night map (on by default) cools the
-colours in the shader (`setNight`) and lights towns by their people (glows from zoom 0.7, 150k people).
+colours a little in the shader (`setNight`) and lights towns by their people (glows from zoom 0.7, 150k people),
+in the political map only (`nightIn`): every other map mode keeps its legend's colours.
 
 ## Headlines, the message log and battle odds
 
@@ -226,3 +233,11 @@ colours in the shader (`setNight`) and lights towns by their people (glows from 
 - Interface size is one setting (`uiScale`, 80 to 150%) applied as a zoom on the whole screen; the map is zoomed back so it stays sharp. Size new things in the usual units and they follow.
 - The colour-blind setting (`html.colour-blind`) swaps green and red for blue and orange in `--good`, `--bad` and the supply colours. Never tell two things apart by green against red alone.
 - Every kind of news belongs to a group (`newsGroup` in `messageLog.ts`); the player sets each group to headline, log only or off in Settings or in the message log.
+
+## Refused orders and buttons that cannot be pressed
+
+- Send every order through the `issue` a screen is given. A refusal then always shows the player a short notice with a red edge and one low sound, whatever the screen does with the answer; a burst of the same refusal sounds once. The reason in the result is already in plain words, so show it as it is.
+- The simulation's reasons are turned into plain words by `src/ui/refusals.ts` from `src/ui/lang/refusals.en.ts`. A new reason in `src/sim` needs its words there, and a new kind of order a fallback in `orderText`; `tests/refusals.test.ts` names what is missing.
+- To know beforehand whether an order would work, use `checkOrder`, never `validateCommand`. Put the reasons of other checks through `plainReason`, once only.
+- A button that can be disabled has a `title` that says why while it is, before what it does: `title={tipFor(reason, what)}`. Use `''` for no reason, never `undefined`, or the hover card keeps the old words. Short reasons live in `war.en.ts` under `why.`.
+- A click that can lead nowhere (ships sent on land, a place already reached) says so too, under `refuse.`.

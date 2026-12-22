@@ -116,6 +116,8 @@
 .map-tools .modes { display: grid; grid-template-columns: repeat(8, auto); gap: 3px; }
 .notice { bottom: 9.5rem; z-index: 30; }
 .notice.draw-hint { bottom: 12.5rem; }
+/* An order that was refused: the same strip with a red edge. */
+.notice.refused { border-left-color: var(--danger); max-width: min(36rem, 90vw); }
 .events { z-index: 6; }
 
 @media (max-width: 1100px) {
@@ -152,9 +154,8 @@ html[data-skin]:not([data-skin='plain']) {
   .flag-colour { border-radius: 0; }
   .flag-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .hud-left { display: contents; }
-  /* Every figure stays reachable: the strip scrolls sideways (wheel over it) when the window is too narrow. */
-  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; min-width: 0; scrollbar-width: none; }
-  .hud-strip::-webkit-scrollbar { display: none; }
+  /* Every figure stays in sight: the strip runs onto a second row when the window is too narrow. */
+  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: wrap; min-width: 0; }
   .hud-screens { grid-column: 2; grid-row: 2; }
   .hud-middle { grid-column: 3; grid-row: 2; justify-content: flex-start; }
   .hud-right { grid-column: 4; grid-row: 1 / span 2; }

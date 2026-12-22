@@ -4,6 +4,8 @@ import { ArtIcon } from './Art';
 import { t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
 import { RULES } from './useGame';
+import { wt } from './lang/war.en';
+import { tipFor } from './refusals';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const BUILDINGS = Object.keys(RULES.buildings) as Building[];
@@ -81,9 +83,9 @@ export function ConstructionScreen({ state, player, stateName, issue, buildTool,
                     {Array.from({ length: p.workshops }, (_, n) => <span key={n} className="pip" />)}
                     <span className="pips-n">{p.workshops}</span>
                   </span>
-                  <button disabled={i === 0} aria-label={t('economy.moveUp')} title={t('economy.moveUp')}
+                  <button disabled={i === 0} aria-label={t('economy.moveUp')} title={tipFor(i === 0 && wt('why.first'), t('economy.moveUp'))}
                     onClick={() => issue({ type: 'construction.move', country: player, from: i, to: i - 1 })}>▲</button>
-                  <button disabled={i === ledger.projects.length - 1} aria-label={t('economy.moveDown')} title={t('economy.moveDown')}
+                  <button disabled={i === ledger.projects.length - 1} aria-label={t('economy.moveDown')} title={tipFor(i === ledger.projects.length - 1 && wt('why.last'), t('economy.moveDown'))}
                     onClick={() => issue({ type: 'construction.move', country: player, from: i, to: i + 1 })}>▼</button>
                   <button aria-label={t('economy.cancel')} title={t('economy.cancel')}
                     onClick={() => askConfirm(t('confirm.cancelBuild'), () => issue({ type: 'construction.cancel', country: player, index: i }))}>✕</button>
