@@ -97,7 +97,7 @@ export const setupText: Record<string, string> = {
   'news.title': 'What to show',
   'news.why': 'For each kind of news: a headline across the map when it matters, a line in this log only, or nothing at all.',
   'news.group.wars': 'Wars and risings',
-  'news.group.peace': 'Peace and surrender',
+  'news.group.peace': 'Peace, surrender and land changing hands',
   'news.group.treaties': 'Treaties and factions',
   'news.group.threats': 'Demands and war goals',
   'news.group.other': 'Governments and the rest',

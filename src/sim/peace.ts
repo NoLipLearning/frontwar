@@ -24,7 +24,7 @@ import { formationRule } from './formations';
 import { dateFromHour } from './calendar';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
-import { logEvent, warSupportOf } from './politics';
+import { logEvent, logLand, warSupportOf } from './politics';
 import { modifierOf } from './agenda';
 import { randomInt } from './rng';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
@@ -580,6 +580,19 @@ function grant(state: GameState, land: LandData, rules: PeaceRules, loser: Count
   }
 }
 
+/** News of what a peace conference changed: one line for each winner and kind. */
+function tellSettlement(state: GameState, loser: CountryId, results: readonly PeaceResult[]): void {
+  for (const winner of [...new Set(results.map((r) => r.country))].sort()) {
+    const demands = results.filter((r) => r.country === winner).map((r) => r.demand);
+    logLand(state, loser, winner, demands.flatMap((d) => (d.kind === 'take' ? [d.state] : [])));
+    for (const d of demands) {
+      if (d.kind === 'annex') logEvent(state, 'annexed', loser, winner);
+      else if (d.kind === 'puppet') logEvent(state, 'puppeted', loser, winner);
+      else if (d.kind === 'liberate') logEvent(state, 'liberated', d.country, loser);
+    }
+  }
+}
+
 /** Settles a conference: winners take turns, most points first, each granted its next demand it can afford. */
 export function settleConference(state: GameState, land: LandData, rules: PeaceRules, conference: Conference): PeaceRecord {
   const order = [...conference.seats].sort((a, b) => b.pointsMilli - a.pointsMilli || (a.country < b.country ? -1 : 1));
@@ -605,6 +618,7 @@ export function settleConference(state: GameState, land: LandData, rules: PeaceR
       }
     });
   }
+  tellSettlement(state, loser, results);
   // What nobody took is handed back to the loser.
   for (const p of Object.keys(state.control)) {
     const owner = state.states[land.state[Number(p)] ?? '']?.owner;

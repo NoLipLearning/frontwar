@@ -6,6 +6,7 @@ import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
 import { plainReason, tipFor } from './refusals';
 import { countryName as nameOf } from './names';
+import { RULES } from './useGame';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
 
@@ -16,6 +17,9 @@ const dayText = (day: number) => {
   const d = dateFromHour(day * 24);
   return `${d.day}.${d.month}.${d.year}`;
 };
+
+/** What it takes to get out of a treaty once signed. */
+const breaking = (rules?: PoliticsRules) => (rules?.treaty ? ` ${t('offer.treaty.breaking', { days: rules.treaty.minBreakDays ?? 0, n: rules.treaty.breakMandateMilli / 1000, stability: Math.abs(rules.treaty.breakStabilityMilli) / 10 })}` : '');
 
 /** One call to arms, faction invitation or request to join, with what each answer does and its last day. */
 function OfferCard({ state, rules, player, offer, issue }: { state: GameState; rules?: PoliticsRules; player: string; offer: GameState['diplomacy']['offers'][number]; issue: (c: Command) => CommandResult }) {
@@ -53,7 +57,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
   const asks = (state.diplomacy?.offers ?? []).filter((o) => o.to === player);
   if (waiting.length === 0 && offers.length === 0 && asks.length === 0 && !decisionsOpen) return null;
   const countryName = (id: string) => nameOf(state, id);
-  const names: Names = { country: countryName, state: stateName ?? ((id) => id) };
+  const names: Names = { country: countryName, state: stateName ?? ((id) => id), treatyDays: land?.politicsRules?.treaty?.days, conditions: { ...RULES.agendas?.conditions, ...data.conditions } };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
   const open = data.decisions.filter((d) => {
     if (d.countries && !d.countries.includes(player)) return false;
@@ -98,7 +102,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
           <p>{et('treaty.offered', { from: countryName(o.from) })}</p>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: true })}>{et('treaty.accept')}</button>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: false })}>{et('treaty.refuse')}</button>
-          <p className="muted">{t('offer.treaty.does', { years: Math.round((land?.politicsRules?.treaty?.days ?? 1825) / 365), date: dayText(o.untilDay) })}</p>
+          <p className="muted">{t('offer.treaty.does', { years: Math.round((o.days ?? land?.politicsRules?.treaty?.days ?? 1825) / 365), date: dayText(o.untilDay) })}{breaking(land?.politicsRules)}</p>
         </section>
       ))}
       {decisionsOpen && (

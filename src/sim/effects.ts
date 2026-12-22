@@ -2,11 +2,11 @@ import { HOURS_PER_DAY } from './calendar';
 import { startCondition, type Modifiers } from './agenda';
 import type { EconomyRules } from './economy';
 import { addUnit, removeUnit, setMarching, unitCount, type LandData } from './land';
-import { areAllied, callToArms, installLeader, enemiesOf, factionOf, guarantorsOf, isAtWar, joinLeaderWars, logEvent, overlordOf, shiftPopularity, startWar, subjectsOf } from './politics';
+import { areAllied, callToArms, installLeader, enemiesOf, factionOf, guarantorsOf, isAtWar, joinLeaderWars, logEvent, logLand, overlordOf, shiftPopularity, startWar, subjectsOf } from './politics';
 import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf } from './wars';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { whitePeace } from './peace';
-import { breakTreaty, signTreaty, underTreaty } from './treaties';
+import { agreeTreaty, breakTreaty, underTreaty } from './treaties';
 
 /**
  * What happens in the world when an event is answered, a decision is taken or an Agenda goal
@@ -156,12 +156,14 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       const f = factionOf(state, who);
       if (!f || f.leader === who) break; // a leader leaving is a matter for the faction rules, not an event
       f.members = f.members.filter((m) => m !== who);
+      // As when it leaves by its own order: it does not walk back in the next week.
+      state.diplomacy.leftFaction = { ...(state.diplomacy.leftFaction ?? {}), [who]: today(state) };
       logEvent(state, 'factionLeft', who, f.leader, f.name);
       break;
     }
     case 'treaty': {
       const a = me(effect.a), b = me(effect.b);
-      if (ownsLand(state, a) && ownsLand(state, b) && !underTreaty(state, a, b)) signTreaty(state, a, b, effect.days ?? ctx.rules?.politics?.treaty?.days ?? 1825);
+      if (ownsLand(state, a) && ownsLand(state, b) && !underTreaty(state, a, b)) agreeTreaty(state, self, a, b, effect.days ?? ctx.rules?.politics?.treaty?.days ?? 1825, ctx.rules?.politics?.treaty?.offerDays ?? 30);
       break;
     }
     case 'breakTreaty':
@@ -212,10 +214,13 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       if (ctx.land) makeDemand(state, me(effect.from), effect.states);
       break;
     case 'transferStates':
-      if (ctx.land) transferStates(state, ctx.land, me(effect.from), effect.states, me(effect.to));
+      if (ctx.land) logLand(state, me(effect.from), me(effect.to), transferStates(state, ctx.land, me(effect.from), effect.states, me(effect.to)));
       break;
     case 'annexedBy':
-      if (ctx.land) annex(state, ctx.land, me(effect.country), me(effect.to));
+      if (ctx.land && state.countries[me(effect.to)] && me(effect.country) !== me(effect.to) && ownsLand(state, me(effect.country))) {
+        annex(state, ctx.land, me(effect.country), me(effect.to));
+        logEvent(state, 'annexed', me(effect.country), me(effect.to));
+      }
       break;
     case 'raise': {
       const land = ctx.land, to = me(effect.country), them = state.countries[to];
@@ -306,8 +311,9 @@ function joinWarsOf(state: GameState, who: CountryId, of: CountryId): void {
 
 // ---------------------------------------------------------------- land changing hands
 
-export function transferStates(state: GameState, land: LandData, from: CountryId, states: StateId[], to: CountryId): void {
-  if (!state.countries[to] || from === to) return;
+/** Hands the states `from` still owns to `to`, and says which they were. */
+export function transferStates(state: GameState, land: LandData, from: CountryId, states: StateId[], to: CountryId): StateId[] {
+  if (!state.countries[to] || from === to) return [];
   const moved = new Set<StateId>();
   for (const id of states) {
     const region = state.states[id];
@@ -316,7 +322,7 @@ export function transferStates(state: GameState, land: LandData, from: CountryId
     moved.add(id);
     for (const p of land.provincesOfState[id] ?? []) delete state.control[p];
   }
-  if (moved.size === 0) return;
+  if (moved.size === 0) return [];
   const old = state.countries[from];
   if (old) old.construction = old.construction.filter((p) => !moved.has(p.state));
   // The loser's formations in the land handed over go home.
@@ -332,6 +338,7 @@ export function transferStates(state: GameState, land: LandData, from: CountryId
     unit.progressMilli = 0;
     setMarching(state, id, false);
   }
+  return [...moved];
 }
 
 export function annex(state: GameState, land: LandData, from: CountryId, to: CountryId): void {

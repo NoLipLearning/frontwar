@@ -14,13 +14,13 @@ import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
-import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, liftEmbargo } from './traderelations';
+import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, licencePriceMilli, liftEmbargo } from './traderelations';
 import { cancelLanding, checkLanding, checkSail, orderLanding, orderSail } from './landings';
 import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
 import { applyResistanceCommand, isResistanceCommand, validateResistanceCommand, type ResistanceCommand } from './resistance';
-import { applyOptionsCommand, isOptionsCommand, validateOptionsCommand, type OptionsCommand } from './options';
+import { applyOptionsCommand, applyPlayersCommand, isOptionsCommand, isPlayersCommand, validateOptionsCommand, type OptionsCommand, type PlayersCommand } from './options';
 import { applyRelationsCommand, isRelationsCommand, validateRelationsCommand, type RelationsCommand } from './relations';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
@@ -149,6 +149,7 @@ export type Command =
   | WartimeCommand
   /** Game rules chosen at set-up (ironman, how the computer picks Agendas, the last year): see options.ts. */
   | OptionsCommand
+  | PlayersCommand
   /** Non-aggression treaties: offer, answer, break. See treaties.ts. */
   | TreatyCommand
   | StrategyCommand
@@ -214,6 +215,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (isFormationCommand(command)) return validateFormationCommand(state, command, land);
   if (state.options?.ironman && isCheat(command)) return { ok: false, reason: 'Cheats are off in an ironman game' };
   if (isOptionsCommand(command)) return validateOptionsCommand(state, command);
+  if (isPlayersCommand(command)) return { ok: true };
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
   if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
   if (isStrategyCommand(command)) return validateStrategyCommand(state, command);
@@ -602,7 +604,8 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'production.licence': {
       if (command.cancel) return licenceFor(state, command.country, command.equipment)?.from === command.from ? { ok: true } : { ok: false, reason: 'No such licence' };
       const why = checkLicence(state, rules, command.country, command.from, command.equipment);
-      return why ? { ok: false, reason: why } : { ok: true };
+      if (why) return { ok: false, reason: why };
+      return country.mandateMilli < licencePriceMilli(state, rules, command.country) ? { ok: false, reason: 'Not enough Mandate' } : { ok: true };
     }
     case 'trade.cancel':
       return Number.isInteger(command.index) && country.trades?.[command.index] ? { ok: true } : { ok: false, reason: 'No such deal' };
@@ -684,6 +687,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
   }
   if (isOptionsCommand(command)) {
     applyOptionsCommand(state, command);
+    return { ok: true };
+  }
+  if (isPlayersCommand(command)) {
+    applyPlayersCommand(state, command);
     return { ok: true };
   }
   if (isWartimeCommand(command)) {
@@ -985,6 +992,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
         country.licences = (country.licences ?? []).filter((l) => !(l.equipment === command.equipment && l.from === command.from));
         if (country.licences.length === 0) delete country.licences;
       } else {
+        country.mandateMilli -= licencePriceMilli(state, rules, command.country);
         (country.licences ??= []).push({ equipment: command.equipment, from: command.from });
         country.licences.sort((a, b) => (a.equipment < b.equipment ? -1 : a.equipment > b.equipment ? 1 : 0));
       }

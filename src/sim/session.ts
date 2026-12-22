@@ -101,7 +101,16 @@ export class GameSession {
    * computer players, so their orders never cross the network. A replay leaves it empty,
    * because the recorded commands already hold what the computer did.
    */
-  aiCountries: string[] = [];
+  get aiCountries(): string[] { return this.computers; }
+  set aiCountries(ids: string[]) {
+    this.computers = ids;
+    // An empty list is a replay or a bare session: who plays what is then already in the record or not known.
+    if (ids.length === 0) return;
+    const computers = new Set(ids);
+    const players = sortedIds(this.state.countries).filter((id) => !computers.has(id));
+    if (players.join() !== (this.state.players ?? []).join()) this.record({ type: 'game.players', country: players[0] ?? ids[0]!, players }, this.nextSeq++);
+  }
+  private computers: string[] = [];
   /**
    * Every this many game days the session saves a checkpoint and forgets older commands,
    * so the record stays small however long the game runs (architecture rule 9). 0 turns it off.
@@ -429,7 +438,7 @@ export class GameSession {
       if (this.rules.politics?.treaty && this.state.diplomacy.treatyOffers?.length && hour % HOURS_PER_DAY === 0) {
         const ai = new Set(this.aiCountries);
         const to = [...new Set(this.state.diplomacy.treatyOffers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
-        for (const country of to) for (const command of planTreatyAnswers(this.state, this.rules.politics, country, (from) => !!this.rules.strategy && seeksTreaty(this.state, strategyOf(this.rules.strategy, country), from))) this.record(command, this.aiSeq++);
+        for (const country of to) for (const command of planTreatyAnswers(this.state, this.rules.politics, country, (from) => !!this.rules.strategy && seeksTreaty(this.state, strategyOf(this.rules.strategy, country), from), this.land)) this.record(command, this.aiSeq++);
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         // Only countries at war have orders to give: most of the world is at peace most of the time.

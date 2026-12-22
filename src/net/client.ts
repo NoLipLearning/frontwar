@@ -1,4 +1,5 @@
 import { validateCommand, type Command, type CommandResult } from '../sim/commands';
+import { isPlayersCommand } from '../sim/options';
 import { fingerprintParts } from '../sim/hash';
 import type { GameSession, SessionSnapshot } from '../sim/session';
 import { saveGame } from '../sim/save';
@@ -258,7 +259,8 @@ export class NetClient {
         this.pump(0);
         break;
       case 'command':
-        this.session?.schedule({ hour: message.hour, seq: message.seq, command: message.command });
+        // Who plays what is for the server to say (`ai` messages), never for a player's order.
+        if (!isPlayersCommand(message.command)) this.session?.schedule({ hour: message.hour, seq: message.seq, command: message.command });
         break;
       case 'control':
         this.session?.scheduleAiChange({ hour: message.hour, humans: message.humans });

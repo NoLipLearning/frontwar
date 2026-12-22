@@ -25,8 +25,8 @@ export interface Message {
 
 const GROUPS: Partial<Record<PoliticalEvent['kind'], NewsGroup>> = {
   war: 'wars', joinedWar: 'wars', civilWar: 'wars', uprising: 'wars',
-  civilWarEnded: 'peace', borderPeace: 'peace',
-  treaty: 'treaties', treatyBroken: 'treaties', guarantee: 'treaties', factionCreated: 'treaties', factionJoined: 'treaties',
+  civilWarEnded: 'peace', borderPeace: 'peace', annexed: 'peace', landCeded: 'peace', puppeted: 'peace', liberated: 'peace',
+  declined: 'treaties', noAnswer: 'treaties', treaty: 'treaties', treatyBroken: 'treaties', guarantee: 'treaties', factionCreated: 'treaties', factionJoined: 'treaties',
   demand: 'threats', demandRefused: 'threats', demandMet: 'threats', justify: 'threats', warGoal: 'threats',
 };
 /** The kind of news an event is. */
@@ -62,13 +62,15 @@ const NO_NAMES: PlaceNames = { state: (id) => id, province: () => '' };
 const sig = (e: PoliticalEvent | undefined) => (e ? `${e.day}|${e.kind}|${e.a}|${e.b}|${e.detail}` : '');
 
 const TONES: Partial<Record<PoliticalEvent['kind'], Tone>> = {
-  war: 'war', joinedWar: 'war', civilWar: 'war', uprising: 'war', treatyBroken: 'bad', demand: 'bad', demandRefused: 'bad', justify: 'bad', warGoal: 'bad',
+  war: 'war', joinedWar: 'war', civilWar: 'war', uprising: 'war', treatyBroken: 'bad', declined: 'bad', noAnswer: 'bad', demand: 'bad', demandRefused: 'bad', justify: 'bad', warGoal: 'bad',
   civilWarEnded: 'peace', borderPeace: 'peace', treaty: 'good', demandMet: 'good', guarantee: 'good', factionCreated: 'good', factionJoined: 'good',
 };
 /** News the whole world hears as a headline; the rest is a headline only when it touches the player. */
-const WORLD_NEWS: PoliticalEvent['kind'][] = ['war', 'civilWar', 'civilWarEnded', 'borderPeace', 'treatyBroken'];
+const WORLD_NEWS: PoliticalEvent['kind'][] = ['war', 'civilWar', 'civilWarEnded', 'borderPeace', 'treatyBroken', 'annexed', 'landCeded'];
 /** Too small for the log unless it is about the player. */
-const SMALL: PoliticalEvent['kind'][] = ['law', 'advisor'];
+const SMALL: PoliticalEvent['kind'][] = ['law', 'advisor', 'declined', 'noAnswer'];
+/** News that is good for the second country named and bad for the first. */
+const GAINS: PoliticalEvent['kind'][] = ['annexed', 'landCeded', 'puppeted'];
 
 export function look(state: GameState, player = ''): Seen {
   const wars: Record<number, string> = {};
@@ -99,7 +101,7 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
   for (const e of fresh) {
     const mine = e.a === player || e.b === player;
     if (SMALL.includes(e.kind) && !mine) continue;
-    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind), country: e.a === player ? e.b : e.a });
+    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: GAINS.includes(e.kind) && mine ? (e.b === player ? 'good' : 'bad') : TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind), country: e.a === player ? e.b : e.a });
   }
   const name = (id: string) => countryName(state, id);
   for (const loser of state.conferences.map((c) => c.loser)) {
