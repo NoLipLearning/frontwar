@@ -21,6 +21,7 @@ find out why.
 | Where does a country's strength come from, month by month? | `npm run metrics` | a few minutes |
 | Does the computer follow history? | `npm run league` | several minutes |
 | Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
+| Can a well-played attack win (May 1940)? | `npm run breakthrough -- --seeds 4` | longer than the quick war |
 | **Why** did a war go wrong? What was each army doing, and why? | `npm run why -- --war soviet --seeds 2` | about a minute |
 | Did the computer **decide** the right things (main effort, army at the border, objectives, landings, wars on time)? | `npm run decisions -- --games 4` | about 10 minutes for whole 1939-45 games |
 | Do long games stay sane? | `npm run soak` | long |
@@ -40,13 +41,14 @@ must push: "a beaten army is badly hurt", "losing land lowers war support", "the
 loses a smaller share". A failing check names the rule to look at. The checks are in
 `tools/lib/sense.ts`; add one beside any new rule.
 
-- `npm run sense` runs all of them (about 5 seconds) and writes `reports/sense.md`.
+- `npm run sense` runs all of them (about 8 seconds) and writes `reports/sense.md`.
 - `-- --only surrender` runs one system or check; `-- --runs 100` fights more battles per check.
 - `-- --set land.rules.combat.fortune.milli=600` tries a number; run before and after a rule change.
 
 What the checks cover today: battles (the stronger side wins, no cliff between a near-even and a
 lopsided fight, the loser bleeds more, a beaten line is destroyed when pursued, waves of fresh
-formations break a dug-in line, forts count in mountains), surrender (will to fight moves the
+formations break a dug-in line, forts count in mountains), destroying armies (a ringed stack starves or
+surrenders, a formation with no way back is destroyed, armour drives deep through a gap), surrender (will to fight moves the
 breaking point, the capital matters but is not everything, no instant collapse), war support (lost
 land wears it down), manpower (the fallen do not come forward again), air losses (the bigger air force loses a smaller share), the map (links both
 ways, Gibraltar and the Turkish Straits are great-river crossings) and the 1939 start (great powers at
@@ -166,6 +168,10 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 ## The quick war test
 
 `npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh] [--force]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. `--force` starts the war on its historical day (10 May 1940, 22 June 1941) when the computer has not begun it by then (Barbarossa waits for France to fall), so the war itself can be measured; such a game is no longer one the computer would have played. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
+
+## The scripted breakthrough: `npm run breakthrough`
+
+`npm run breakthrough -- --seeds 4 [--seed N] [--set path=value ...] [--until YYYY-MM-DD] [--fresh] [--short]` plays May 1940 with Germany's armies following a hand-written attack (`tools/lib/breakthrough.ts`) and the computer playing everyone else. It asks whether the rules let a well-played attack win, apart from whether the computer can find one. Pass mark: 30 or more Allied formations destroyed within 60 days and France out of the war by 10 August 1940, in most seeds. It prints, per seed, when the Channel and Paris were reached, when France left the war and how many formations each side lost. It uses the same saved worlds as `npm run quick` (`--fresh` makes them again).
 
 ## Why a game went wrong: `npm run why`
 

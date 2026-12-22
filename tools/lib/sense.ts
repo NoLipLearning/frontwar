@@ -6,7 +6,7 @@
 // Each bench builds the smallest situation that answers its question: a pure function (surrender,
 // air losses), a hand-made state (war support), or the battle lab (land battles).
 import { RULES } from '../../src/game/setup';
-import { HOURS_PER_DAY, applyCommand, stepHour, airBattleLosses, effectWar, surrenderPoint, warSupportOf, warSupportEffect, type GameState, type PeaceRules } from '../../src/sim';
+import { HOURS_PER_DAY, applyCommand, createInitialState, holders, openWar, stepHour, airBattleLosses, effectWar, surrenderPoint, warSupportOf, warSupportEffect, type GameState, type PeaceRules } from '../../src/sim';
 import { newGameState } from '../../src/game/setup';
 import { fightMany, findGround, setUpBattle, type LabScenario, type LabSide } from './battle-lab';
 import { readJson, type World } from './world';
@@ -476,7 +476,172 @@ const START_CHECKS: Check[] = [
   },
 ];
 
-export const CHECKS: Check[] = [...START_CHECKS, ...BATTLE_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...MANPOWER_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
+// ------------------------------------------------------------------ destroying beaten armies (hand-made states on the real map)
+
+/** A game on the real map with only the formations asked for, no forts, and `a` at war with `d`. */
+export function handMade(world: World, a: string, d: string, units: { owner: string; formation: string; province: number }[]): GameState {
+  const states = world.scenario.states.map((s) => { const { forts: _forts, ...rest } = s as typeof s & { forts?: number }; return rest; });
+  const state = createInitialState({ seed: 1, countries: world.scenario.countries, states, units });
+  openWar(state, a, d);
+  return state;
+}
+
+const run = (state: GameState, world: World, hours: number) => { for (let h = 0; h < hours; h++) stepHour(state, [], RULES, world.land); };
+const owner = (world: World, p: number) => world.scenario.states.find((s) => s.id === world.land.state[p])?.owner;
+const capitalOf = (world: World, country: string) => (world.scenario.countries.find((c) => c.id === country) as { capital?: number }).capital!;
+
+/** An inland French province, away from the capital, on open ground. */
+export function inlandProvince(world: World): number {
+  const { land } = world;
+  const paris = capitalOf(world, 'FRA');
+  for (let p = 1; p < land.terrain.length; p++) {
+    const around = land.neighbours[p] ?? [];
+    if (owner(world, p) !== 'FRA' || p === paris || land.terrain[p] !== 'plains' || land.seaOf[p]! > 0 || around.length < 3) continue;
+    if (around.every((n) => n !== paris && owner(world, n) === 'FRA') && land.provincesOfState[land.state[p]!]!.some((q) => q !== p && !around.includes(q))) return p;
+  }
+  throw new Error('no inland French province');
+}
+
+/**
+ * Four French infantry ringed by German-held ground `rings` provinces deep, nothing else happening.
+ * Returns how many are left after `days`.
+ */
+export function ringed(world: World, rings: number, days: number): { left: number; of: number; strengthMilli: number } {
+  const { land } = world;
+  const pocket = inlandProvince(world);
+  const state = handMade(world, 'DEU', 'FRA', Array.from({ length: 4 }, () => ({ owner: 'FRA', formation: 'infantry', province: pocket })));
+  const paris = capitalOf(world, 'FRA');
+  const seen = new Set([pocket]);
+  let ring = [pocket];
+  for (let r = 0; r < rings; r++) {
+    const next: number[] = [];
+    for (const p of ring) for (const n of land.neighbours[p]!) if (!seen.has(n) && n !== paris) { seen.add(n); next.push(n); if (land.state[n]) state.control[n] = 'DEU'; }
+    ring = next;
+  }
+  run(state, world, days * HOURS_PER_DAY);
+  const units = Object.values(state.units);
+  return { left: units.length, of: 4, strengthMilli: Math.round(units.reduce((n, u) => n + u.strengthMilli, 0) / Math.max(1, units.length)) };
+}
+
+/**
+ * A tired French formation attacked by three German armoured formations. Every neighbouring province is
+ * German-held except one, which German infantry are marching into. Returns whether the formation is
+ * destroyed within two days, and where it went if not.
+ */
+export function noWayBack(world: World): { destroyed: boolean; fellBackTo: number } {
+  const { land } = world;
+  const at = inlandProvince(world);
+  const [from, open, ...rest] = land.neighbours[at]!;
+  const beyond = land.neighbours[open!]!.find((n) => n !== at && n !== from && land.state[n])!;
+  const state = handMade(world, 'DEU', 'FRA', [
+    { owner: 'FRA', formation: 'infantry', province: at },
+    ...Array.from({ length: 3 }, () => ({ owner: 'DEU', formation: 'armour', province: from! })),
+    { owner: 'DEU', formation: 'infantry', province: beyond },
+  ]);
+  for (const n of [from!, beyond, ...rest]) state.control[n] = 'DEU';
+  const units = Object.values(state.units);
+  const prey = units.find((u) => u.owner === 'FRA')!;
+  prey.organisationMilli = 50;
+  for (const u of units) {
+    if (u.owner !== 'DEU') continue;
+    const to = u.formation === 'armour' ? at : open!;
+    const r = applyCommand(state, { type: 'unit.move', country: 'DEU', unit: u.id, path: [to] }, RULES, land);
+    if (!r.ok) throw new Error(`could not order the march: ${r.reason}`);
+  }
+  for (let h = 0; h < 2 * HOURS_PER_DAY; h++) {
+    stepHour(state, [], RULES, land);
+    const now = state.units[prey.id];
+    if (!now) return { destroyed: true, fellBackTo: 0 };
+    if (now.province !== at) return { destroyed: false, fellBackTo: now.province };
+  }
+  return { destroyed: false, fellBackTo: at };
+}
+
+/**
+ * Germany against a Polish line with every province on the border held by four infantry except one.
+ * Four armoured formations of an executing army stand before the gap. Returns how many provinces
+ * into Polish ground each of them is after `days` (0: still on the German side).
+ */
+export function throughTheGap(world: World, days: number): { depths: number[]; gap: number; deepest: number } {
+  const { land } = world;
+  const start = handMade(world, 'DEU', 'POL', []);
+  const held = holders(start, land);
+  // Provinces into Poland, counted from German ground.
+  const depth = new Map<number, number>();
+  let ring: number[] = [];
+  for (let p = 1; p < land.terrain.length; p++) if (held[p] === 'DEU') { depth.set(p, 0); ring.push(p); }
+  for (let d = 1; ring.length > 0; d++) {
+    const next: number[] = [];
+    for (const p of ring) for (const n of land.neighbours[p]!) if (!depth.has(n) && held[n] === 'POL') { depth.set(n, d); next.push(n); }
+    ring = next;
+  }
+  const line = [...depth.keys()].filter((p) => depth.get(p) === 1).sort((a, b) => a - b);
+  // The army's objective lies as far from any German ground as Poland goes, so the offensive is not over
+  // within the week; the gap is the open ground on the line with the longest way to it behind the line.
+  const far = [...depth.keys()].sort((a, b) => depth.get(b)! - depth.get(a)! || a - b)[0]!;
+  const toFar = (from: number) => {
+    let frontier = [from];
+    const seen = new Set(frontier);
+    for (let d = 0; frontier.length > 0; d++) {
+      if (frontier.includes(far)) return d;
+      const next: number[] = [];
+      for (const p of frontier) for (const n of land.neighbours[p]!) if (!seen.has(n) && (depth.get(n) ?? 0) > 1) { seen.add(n); next.push(n); }
+      frontier = next;
+    }
+    return -1;
+  };
+  const gap = line.filter((p) => land.terrain[p] === 'plains' && toFar(p) > 0).sort((a, b) => toFar(b) - toFar(a) || a - b)[0]!;
+  const post = land.neighbours[gap]!.filter((n) => held[n] === 'DEU').sort((a, b) => a - b)[0]!;
+  const state = handMade(world, 'DEU', 'POL', [
+    ...Array.from({ length: 4 }, () => ({ owner: 'DEU', formation: 'armour', province: post })),
+    ...line.filter((p) => p !== gap).flatMap((p) => Array.from({ length: 4 }, () => ({ owner: 'POL', formation: 'infantry', province: p }))),
+  ]);
+  const armour = Object.values(state.units).filter((u) => u.owner === 'DEU').map((u) => u.id);
+  const order = (command: Parameters<typeof applyCommand>[1]) => { const r = applyCommand(state, command, RULES, land); if (!r.ok) throw new Error(`${command.type}: ${r.reason}`); };
+  order({ type: 'army.create', country: 'DEU', units: armour });
+  const army = Object.keys(state.armies)[0]!;
+  order({ type: 'army.front', country: 'DEU', army, enemy: 'POL', sector: [] });
+  order({ type: 'army.arrow', country: 'DEU', army, target: far, style: 'broad' });
+  order({ type: 'army.execute', country: 'DEU', army, on: true });
+  run(state, world, days * HOURS_PER_DAY);
+  return { depths: armour.map((id) => depth.get(state.units[id]?.province ?? 0) ?? 0), gap, deepest: depth.get(far)! };
+}
+
+const DESTRUCTION_CHECKS: Check[] = [
+  {
+    id: 'destroy.pocket',
+    system: 'destroying armies',
+    claim: 'Four infantry formations ringed by enemy-held ground, one province deep or three, and so cut off from supply, are destroyed or surrender within 14 days.',
+    look: 'findPockets and dailyArmiesWith in src/sim/land.ts (supply.pocket in data/rules/land.json). A pocket is only looked for in a state whose supply line has a link.',
+    run: (world) => {
+      const near = ringed(world, 1, 14), wide = ringed(world, 3, 14);
+      const text = (r: typeof near) => (r.left === 0 ? 'all gone' : `${r.left} of ${r.of} left at ${r.strengthMilli / 10}% strength`);
+      return { holds: near.left === 0 && wide.left === 0, measured: `after 14 days, ringed one province deep: ${text(near)}; three deep: ${text(wide)}` };
+    },
+  },
+  {
+    id: 'destroy.no-way-back',
+    system: 'destroying armies',
+    claim: 'A broken formation whose every way out is enemy-held or being entered is destroyed.',
+    look: 'refugeFor and marchedInto in src/sim/land.ts (combat.retreat.depth).',
+    run: (world) => {
+      const r = noWayBack(world);
+      return { holds: r.destroyed, measured: r.destroyed ? 'destroyed' : `survived, in province ${r.fellBackTo}` };
+    },
+  },
+  {
+    id: 'destroy.exploitation',
+    system: 'destroying armies',
+    claim: 'Four armoured formations of an executing army, through a one-province gap in a line, are 3 or more provinces into empty enemy ground within a week.',
+    look: 'driveOn and the exploitation pass of runOperations in src/sim/operations.ts (operations.exploit), the halt in hourlyMovement (land.ts).',
+    run: (world) => {
+      const r = throughTheGap(world, 7);
+      return { holds: r.depths.every((d) => d >= 3), measured: `after 7 days the armour is ${r.depths.join(', ')} provinces into Poland (gap at province ${r.gap}, objective ${r.deepest} provinces in)` };
+    },
+  },
+];
+
+export const CHECKS: Check[] = [...START_CHECKS, ...BATTLE_CHECKS, ...DESTRUCTION_CHECKS, ...SURRENDER_CHECKS, ...WAR_SUPPORT_CHECKS, ...MANPOWER_CHECKS, ...AIR_CHECKS, ...WORLD_CHECKS];
 
 /** Runs every check (or those whose id or system starts with one of `only`). */
 export function runSense(world: World, runs: number, only: string[] = []): SenseResult[] {
