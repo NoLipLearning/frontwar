@@ -215,6 +215,28 @@ export interface EconomyLedger {
   projects: LedgerProject[];
 }
 
+/**
+ * Everything that speeds or slows a country's building beside the state's infrastructure, in
+ * thousandths, cause by cause: research, the trade law and advisors, Conditions and difficulty,
+ * and the peacetime slowdown.
+ */
+export function constructionSpeed(state: GameState, rules: EconomyRules, countryId: CountryId) {
+  const researchMilli = techBonus(state, countryId, 'industry.construction');
+  const politics = rules.politics ? constructionBonusFor(state, rules.politics, countryId) : { totalMilli: 0, parts: [] };
+  const conditionMilli = modifierOf(state, countryId, 'constructionSpeedMilli');
+  // Some countries build slowly until they go to war.
+  const slow = !atWarAtAll(state, countryId) ? rules.peaceSlowdown?.[countryId] : undefined;
+  const peaceSlowMilli = slow?.constructionMilli ?? 0;
+  return {
+    totalMilli: researchMilli + politics.totalMilli + conditionMilli + peaceSlowMilli,
+    researchMilli,
+    politics: politics.parts,
+    conditionMilli,
+    peaceSlowMilli,
+    ...(peaceSlowMilli < 0 && slow?.reason ? { peaceSlowReason: slow.reason } : {}),
+  };
+}
+
 /** Works out how a country's Workshops are split today. Pure: changes nothing. */
 export function economyLedger(state: GameState, rules: EconomyRules, countryId: CountryId, totals?: Record<CountryId, number>, trade?: Record<CountryId, number>): EconomyLedger {
   const country = state.countries[countryId];
@@ -223,12 +245,8 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
   // The economy law sets the share kept for civilian needs.
   const needsMilli = Math.max(0, ((rules.politics && civilianNeedsFor(state, rules.politics, countryId)) ?? rules.civilianNeedsMilli) + modifierOf(state, countryId, 'civilianNeedsMilli'));
   const civilianNeeds = Math.min(workshops, Math.ceil((workshops * needsMilli) / MILLI));
-  // Trade law and advisors speed construction up or slow it down.
-  const bonusMilli = rules.politics ? constructionBonusFor(state, rules.politics, countryId).totalMilli : 0;
-  // Conditions from Agendas.
-  const conditionSpeedMilli = modifierOf(state, countryId, 'constructionSpeedMilli');
-  // Some countries build slowly until they go to war.
-  const peaceSlowMilli = !atWarAtAll(state, countryId) ? (rules.peaceSlowdown?.[countryId]?.constructionMilli ?? 0) : 0;
+  const speed = constructionSpeed(state, rules, countryId);
+  const { conditionMilli: conditionSpeedMilli, peaceSlowMilli } = speed;
   // Workshops paid out for raw materials bought, or earned by selling them.
   const traded = (trade ?? (rules.trade ? tradeWorkshops(state, rules) : {}))[countryId] ?? 0;
   const available = Math.max(0, workshops - civilianNeeds + traded);
@@ -238,7 +256,7 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
     const assigned = Math.min(left, rules.maxWorkshopsPerProject);
     left -= assigned;
     const level = state.states[project.state]?.infrastructure ?? 0;
-    const speedMilli = Math.max(0, MILLI + level * rules.infrastructureSpeedBonusMilli + techBonus(state, countryId, 'industry.construction') + bonusMilli + conditionSpeedMilli + peaceSlowMilli);
+    const speedMilli = Math.max(0, MILLI + level * rules.infrastructureSpeedBonusMilli + speed.totalMilli);
     const dailyMilli = Math.floor((assigned * rules.workshopOutputDailyMilli * speedMilli) / MILLI);
     const costMilli = rules.buildings[project.building].costMilli;
     const remaining = costMilli - project.progressMilli;
@@ -252,7 +270,7 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
       daysLeft: dailyMilli > 0 ? Math.ceil(remaining / dailyMilli) : -1,
     });
   }
-  return { needsMilli, conditionSpeedMilli, peaceSlowMilli, ...(peaceSlowMilli < 0 && rules.peaceSlowdown?.[countryId]?.reason ? { peaceSlowReason: rules.peaceSlowdown[countryId]!.reason } : {}), workshops, civilianNeeds, traded, available, assigned: available - left, idle: left, projects };
+  return { needsMilli, conditionSpeedMilli, peaceSlowMilli, ...(speed.peaceSlowReason ? { peaceSlowReason: speed.peaceSlowReason } : {}), workshops, civilianNeeds, traded, available, assigned: available - left, idle: left, projects };
 }
 
 /** How many of a building are already queued for a state by its owner. */

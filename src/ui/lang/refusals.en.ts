@@ -300,6 +300,8 @@ export const refusalText: Record<string, string> = {
   'Needs Alarm of {1}%': 'World Alarm must reach {1}% first',
   'Can be taken again in {1} days': 'You can take this again in {1} {1:day|days}',
   'Needs your capital': 'You must hold your capital for that',
+  'No state of yours has room for it': 'None of your states has room for it',
+  'No coastal state of yours has room for it': 'None of your coastal states has room for it',
   'No such event waiting for an answer': 'That event has already been answered',
   'No such option': 'That answer is no longer open',
 

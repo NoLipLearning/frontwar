@@ -32,6 +32,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   const whole = (n: unknown) => typeof n === 'number' && Number.isInteger(n);
 
   // Game rules chosen at set-up: only the known ones, each absent at its standard.
+  for (const id in state.agendas) if ((state.agendas[id]!.skipped?.length ?? 0) > 3) alarm('agenda-skipped', `${id} keeps too many dropped goals`);
   if (state.options) {
     for (const key of Object.keys(state.options)) if (key !== 'ironman' && key !== 'agendas' && key !== 'computer') alarm('options', `Unknown game rule ${key}`);
     if (state.options.ironman !== undefined && state.options.ironman !== true) alarm('options', 'Ironman is stored only when on');

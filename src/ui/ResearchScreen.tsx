@@ -127,10 +127,13 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
 
   const showTip = (tech: TechRule, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    const width = 352;
-    const style: CSSProperties = r.right + width + 12 < window.innerWidth ? { left: r.right + 8 } : { left: Math.max(8, r.left - width - 8) };
-    if (r.top > window.innerHeight / 2) style.bottom = Math.max(8, window.innerHeight - r.bottom);
-    else style.top = Math.max(8, r.top);
+    // The interface may be scaled as a whole: places measured on screen are divided back.
+    const scale = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+    const width = el.ownerDocument.documentElement.clientWidth;
+    const card = 22 * parseFloat(getComputedStyle(document.documentElement).fontSize) * scale;
+    const style: CSSProperties = r.right + card + 12 < width ? { left: (r.right + 8) / scale } : { left: Math.max(8, r.left - card - 8) / scale };
+    if (r.top > window.innerHeight / 2) style.bottom = Math.max(8, window.innerHeight - r.bottom) / scale;
+    else style.top = Math.max(8, r.top) / scale;
     setTip({ tech, style });
   };
 

@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
-import { useState } from 'react';
-import { MILLI, checkComposition, deriveFormation, designCost, poolMilli, recruitableMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
+import { useEffect, useRef, useState } from 'react';
+import { MILLI, canProduce, checkComposition, deriveFormation, designCost, poolMilli, recruitableMilli, lackingTechnology, designUse, equippedMilli, formationRule, sortedIds, type Command, type CommandResult, type Composition, type GameState, type LandData } from '../sim';
 import { ArtIcon, CompanyIcon, designPicture, UnitPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { rt } from './lang/research.en';
@@ -16,6 +16,8 @@ interface Props {
   /** The province picked on the map, or 0. New formations take the field there when it is the player's. */
   selectedProvince: number;
   placeName: (province: number) => string;
+  /** The app's short notice at the bottom of the screen: seen wherever the list is scrolled to. */
+  flash: (text: string) => void;
 }
 
 const known = (key: string, fallback: string) => (key in EN_KEYS ? t(key as TextKey) : fallback);
@@ -55,20 +57,38 @@ function designCostOf(equipment: Record<string, number>): { total: number; lines
   return { total, lines };
 }
 
+/**
+ * What would leave formations of a design empty-handed: equipment the country has no right to make,
+ * and equipment it has neither in store nor on a production line.
+ */
+function supplyWarnings(state: GameState, player: string, equipment: Record<string, number>): string[] {
+  const country = state.countries[player]!;
+  const short = Object.keys(equipment).sort().filter((k) => (country.stockpile[k] ?? 0) < equipment[k]!);
+  const cannot = short.filter((k) => !canProduce(state, RULES, player, k));
+  const none = short.filter((k) => !cannot.includes(k) && !country.production.some((l) => l.equipment === k && l.arsenals > 0));
+  return [
+    cannot.length > 0 ? t('design.cannotMake', { kinds: cannot.map(equipmentName).join(', ') }) : '',
+    none.length > 0 ? t('design.noLine', { kinds: none.map(equipmentName).join(', ') }) : '',
+  ].filter(Boolean);
+}
+
 /** Recruiting and the Formation designer. */
-export function FormationsPanel({ state, player, issue, land, selectedProvince, placeName }: Props) {
+export function FormationsPanel({ state, player, issue, land, selectedProvince, placeName, flash }: Props) {
   const [editing, setEditing] = useState<{ id: string; name: string; c: Composition } | null>(null);
   const [count, setCount] = useState(1);
   /** A design whose name is being changed on its card. */
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const [notice, setNotice] = useState('');
+  const designer = useRef<HTMLDivElement>(null);
+  // The designer opens below the lists: bring it into view each time it is opened.
+  const [opened, setOpened] = useState(0);
+  useEffect(() => { if (opened > 0) designer.current?.scrollIntoView({ block: 'start' }); }, [opened]);
   const country = state.countries[player];
   if (!land || !country) return <p className="muted">{t('map.loading')}</p>;
   const rules = land.rules;
   const standard = Object.keys(rules.standardFormations).sort();
   const own = sortedIds(state.templates).filter((id) => state.templates[id]!.owner === player);
   const designs = [...standard, ...own];
-  const report = (result: CommandResult) => setNotice(result.ok ? '' : result.reason);
+  const report = (result: CommandResult) => { if (!result.ok) flash(result.reason); };
 
   // Where new formations take the field.
   const pickedIsMine = selectedProvince > 0 && state.states[land.state[selectedProvince] ?? '']?.owner === player && (state.control[selectedProvince] ?? player) === player;
@@ -86,6 +106,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
     const template = state.templates[id];
     const c = template ?? rules.standardFormations[id]!;
     setEditing({ id: template ? id : '', name: template ? template.name : t('design.copyName', { name: designName(state, id) }), c: { battalions: { ...c.battalions }, support: { ...c.support } } });
+    setOpened((n) => n + 1);
   };
   // The design as saved, to show what the edit changes.
   const saved = editing?.id ? deriveFormation(rules, state.templates[editing.id]?.battalions ? state.templates[editing.id]! : editing.c) : null;
@@ -155,6 +176,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
                   <span className="chip">{rule.men.toLocaleString(locale())}</span>
                 </div>
                 <small className="muted">{t('design.inUse', { field: mine, training: use.training })}</small>
+                {supplyWarnings(state, player, rule.equipment).map((line) => <small key={line} className="bad" data-testid={`design-warning-${id}`}>{line}</small>)}
                 <div className="build">
                   <button className="primary" disabled={!train.ok}
                     title={tipFor(train.ok ? '' : train.reason, t('recruit.trainWhy', { men: (rule.men * count).toLocaleString(locale()), days: rule.trainingDays }))}
@@ -179,9 +201,8 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
             {Array.from({ length: rules.training.maxPerOrder }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t('recruit.times', { n })}</option>)}
           </select>
         </label>
-        <button onClick={() => setEditing({ id: '', name: t('design.newName'), c: { battalions: { infantry: 6 }, support: {} } })} data-testid="design-new">{t('design.new')}</button>
+        <button onClick={() => { setEditing({ id: '', name: t('design.newName'), c: { battalions: { infantry: 6 }, support: {} } }); setOpened((n) => n + 1); }} data-testid="design-new">{t('design.new')}</button>
       </div>
-      {notice && <p className="bad" data-testid="formations-notice">{notice}</p>}
 
       <h2>{t('recruit.queue')}</h2>
       {country.training.length === 0 ? (
@@ -225,7 +246,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
 
       {editing && <h2>{t('design.title')}</h2>}
       {editing && preview && (
-        <div className="designer" data-testid="designer">
+        <div className="designer" data-testid="designer" ref={designer}>
           <h2>{editing.id ? t('design.editing', { name: designName(state, editing.id) }) : t('design.creating')}</h2>
           <label className="play-as">
             {t('design.name')}
@@ -307,6 +328,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
           </table>
           {editing.id && designUse(state, editing.id).field > 0 && <p className="hint">{t('design.refitWarning', { org: rules.designs.relinkOrganisationMilli / 10 })}</p>}
           {problem && <p className="bad">{problem}</p>}
+          {supplyWarnings(state, player, preview.equipment).map((line) => <p key={line} className="bad">{line}</p>)}
           {!problem && lacking && <p className="hint" data-testid="design-lacking">{t('design.lacking', { tech: rt(`tech.${lacking}`) })}</p>}
           {pools && <p className="hint" data-testid="design-xp" title={t('design.xpWhy', { create: pools.designCreate, part: pools.designPerPart, min: pools.designMinEdit })}>{t('design.xpCost', { cost: xpCost(false), held: xpHeld })}</p>}
           <div className="build">

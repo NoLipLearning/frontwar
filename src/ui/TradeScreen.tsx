@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MILLI, bestSeller, checkDeal, dealWorkshops, exportShareMilli, resourceLedger, sortedIds, spareTable, tradeOpinion, tradeWorkshops, type Command, type CommandResult, type GameState } from '../sim';
+import { MILLI, bestSeller, buyersOf, checkDeal, dealWorkshops, exportShareMilli, resourceFlows, sortedIds, spareTable, tradeOpinion, tradeWorkshops, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { locale } from './lang/language';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { ArtIcon } from './Art';
@@ -9,6 +9,7 @@ import { RULES } from './useGame';
 import { wt } from './lang/war.en';
 import { plainReason } from './refusals';
 import { countryName } from './names';
+import { buyerText, resourceLines } from './flowText';
 
 /** A raw material's name. */
 const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
@@ -30,22 +31,22 @@ const ROWS = ['made', 'bought', 'sold', 'used', 'net', 'store'] as const;
  * then the countries that have the picked material to spare, each with its opinion of you and a Buy
  * button, then the deals that run now and the embargoes.
  */
-export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
+export function TradeScreen({ state, player, land, issue, colourOf, embargoes }: {
   state: GameState;
+  land?: LandData;
   player: string;
   issue: (command: Command) => CommandResult;
   colourOf: (id: string) => readonly [number, number, number] | undefined;
   embargoes: React.ReactNode;
 }) {
-  const ledger = resourceLedger(state, RULES, player);
+  const ledger = resourceFlows(state, RULES, player, land);
   const deals = state.countries[player]?.trades ?? [];
   const ids = sortedIds(state.countries);
   const bought: Record<string, number> = {};
-  for (const d of deals) bought[d.resource] = (bought[d.resource] ?? 0) + d.tonnesDaily;
   const sold: Record<string, number> = {};
-  for (const id of ids) for (const d of state.countries[id]!.trades ?? []) if (d.seller === player) sold[d.resource] = (sold[d.resource] ?? 0) + d.tonnesDaily;
+  for (const r of ledger) { bought[r.resource] = r.boughtDaily + r.lendInDaily; sold[r.resource] = r.soldDaily + r.lendOutDaily; }
   const tradable = ledger.filter((r) => RULES.trade?.tonnesPerWorkshop[r.resource] !== undefined);
-  const firstShort = tradable.find((r) => r.balanceDaily < 0)?.resource ?? tradable[0]?.resource ?? '';
+  const firstShort = tradable.find((r) => r.netDaily < 0)?.resource ?? tradable[0]?.resource ?? '';
   const [picked, setPicked] = useState('');
   const pick = tradable.some((r) => r.resource === picked) ? picked : firstShort;
   const table = RULES.trade ? spareTable(state, RULES) : {};
@@ -55,13 +56,13 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
     .sort((a, b) => (table[b]![pick]! - table[a]![pick]!) || (a < b ? -1 : 1))
     .slice(0, 14) : [];
   const used = RULES.trade ? tradeWorkshops(state, RULES)[player] ?? 0 : 0;
-  const net = (r: (typeof ledger)[number]) => r.outputDaily + (bought[r.resource] ?? 0) - (sold[r.resource] ?? 0) - r.needDaily;
+  const net = (r: (typeof ledger)[number]) => r.netDaily;
   const cell = (r: (typeof ledger)[number], row: (typeof ROWS)[number]) => {
     switch (row) {
       case 'made': return kt(r.outputDaily);
       case 'bought': return bought[r.resource] ? sign('+', bought[r.resource]!) : '–';
       case 'sold': return sold[r.resource] ? sign('−', sold[r.resource]!) : '–';
-      case 'used': return r.needDaily ? sign('−', r.needDaily) : '–';
+      case 'used': return r.needDaily + r.fuelDaily ? sign('−', r.needDaily + r.fuelDaily) : '–';
       case 'net': return signed(net(r));
       case 'store': return kt(r.stock);
     }
@@ -92,13 +93,26 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
               <tr key={row} className={`row-${row}`}>
                 <th title={t(`tradeScreen.${row}Why` as TextKey)}>{t(`tradeScreen.${row}` as TextKey)}</th>
                 {ledger.map((r) => {
-                  const days = r.balanceDaily < 0 ? Math.floor(r.stock / -r.balanceDaily) : -1;
-                  const why = row === 'used'
-                    ? (RULES.resources[r.resource]!.needPerFactoryDailyTonnes > 0
+                  const days = r.netDaily < 0 ? Math.floor(r.stock / -r.netDaily) : -1;
+                  const buyers = row === 'sold' ? buyersOf(state, RULES, player).filter((x) => x.resource === r.resource) : [];
+                  const sellersNow = row === 'bought' ? deals.filter((d) => d.resource === r.resource) : [];
+                  let why = `${resourceName(r.resource)}: ${t(`tradeScreen.${row}Why` as TextKey)}`;
+                  if (row === 'used') {
+                    why = RULES.resources[r.resource]!.needPerFactoryDailyTonnes > 0
                       ? t(RULES.resourceUsers === 'military' ? 'resources.whyMilitary' : 'resources.why', { factories: r.factories, each: RULES.resources[r.resource]!.needPerFactoryDailyTonnes.toLocaleString(locale()), need: kt(r.needDaily - r.linesDaily) }) + (r.linesDaily > 0 ? ` ${t('resources.linesWhy', { need: kt(r.linesDaily) })}` : '')
-                      : t('resources.linesOnlyWhy', { need: kt(r.linesDaily) }))
-                    : row === 'store' && days >= 0 ? (r.stock === 0 ? t('resources.out') : t('resources.days', { n: days }))
-                      : `${resourceName(r.resource)}: ${t(`tradeScreen.${row}Why` as TextKey)}`;
+                      : t('resources.linesOnlyWhy', { need: kt(r.linesDaily) });
+                    if (r.fuelDaily > 0) why += `\n${t('flow.fuel')}: ${kt(r.fuelDaily)}`;
+                  } else if (row === 'sold') {
+                    why += buyers.map((x) => `\n${countryName(state, x.buyer)}: ${kt(x.tonnesDaily)}`).join('');
+                    if (r.lendOutDaily > 0) why += `\n${t('flow.lendOut')}: ${kt(r.lendOutDaily)}`;
+                  } else if (row === 'bought') {
+                    why += sellersNow.map((d) => `\n${countryName(state, d.seller)}: ${kt(d.tonnesDaily)}${(d.arrivedMilli ?? MILLI) < MILLI ? ` (${t('flow.arrived', { n: Math.round(d.arrivedMilli! / 10) })})` : ''}`).join('');
+                    if (r.lendInDaily > 0) why += `\n${t('flow.lendIn')}: ${kt(r.lendInDaily)}`;
+                  } else if (row === 'net') {
+                    why = `${resourceName(r.resource)}\n${resourceLines(r)}`;
+                  } else if (row === 'store' && days >= 0) {
+                    why = r.stock === 0 ? t('resources.out') : t('resources.days', { n: days });
+                  }
                   const tone = row === 'net' ? (net(r) < 0 ? 'bad' : net(r) > 0 ? 'good' : '') : row === 'store' && days >= 0 ? 'bad' : '';
                   return <td key={r.resource} className={`num ${tone}${r.resource === pick ? ' picked' : ''}`} title={why}>{cell(r, row)}</td>;
                 })}
@@ -129,6 +143,14 @@ export function TradeScreen({ state, player, issue, colourOf, embargoes }: {
         </table>
       </div>
       <p className="hint">{t('resources.unit')}. {t('resources.note')}</p>
+      {buyerText(state, player) !== '' && (
+        <>
+          <h2 title={t('flow.buyersWhy')}>{t('flow.buyers')}</h2>
+          <ul className="trade-buyers" data-testid="buyers">
+            {buyerText(state, player).split('\n').map((line, i) => <li key={i}>{line}</li>)}
+          </ul>
+        </>
+      )}
       {RULES.trade && pick && (
         <>
           <h2><ArtIcon id={pick} /> {t('tradeScreen.sellers', { resource: resourceName(pick) })}</h2>

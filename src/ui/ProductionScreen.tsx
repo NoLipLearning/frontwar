@@ -1,4 +1,4 @@
-import { MILLI, resourceLedger, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, resourceFlows, canProduce, checkLicence, licenceFor, sortedIds, equipmentLedger, lineEfficiencyCap, productionLedger, switchedEfficiency, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { askConfirm } from './confirm';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
@@ -6,12 +6,13 @@ import { locale } from './lang/language';
 import { RULES } from './useGame';
 import { opinionWhy } from './tradeOpinion';
 import { wt } from './lang/war.en';
+import { netText, resourceLines } from './flowText';
+import { kt } from './TradeScreen';
 import { checkOrder, tipFor } from './refusals';
 import { countryName } from './names';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
-const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** A raw material's name. */
 const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.${id}` as TextKey) : id);
 
@@ -36,16 +37,16 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
   const cap = lineEfficiencyCap(state, RULES, player);
   const done = state.countries[player]?.research.done ?? [];
   const running = new Set(production.lines.map((l) => l.equipment));
-  const materials = resourceLedger(state, RULES, player);
+  const materials = resourceFlows(state, RULES, player, land);
   return (
     <>
       <div className="prod-resources" data-testid="prod-resources">
         {materials.map((r) => (
-          <span key={r.resource} className={`prod-res${r.balanceDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`}
-            title={t('production.resourceWhy', { name: resourceName(r.resource), made: kt(r.outputDaily), used: kt(r.needDaily), lines: kt(r.linesDaily), stock: kt(r.stock) })}>
+          <span key={r.resource} className={`prod-res${r.netDaily < 0 ? (r.stock === 0 ? ' out' : ' short') : ''}`}
+            title={wt('hud.resource', { name: resourceName(r.resource), net: netText(r.netDaily), lines: resourceLines(r), stock: kt(r.stock) })}>
             <ArtIcon id={r.resource} />
             <b>{kt(r.stock)}</b>
-            <small className={r.balanceDaily < 0 ? 'bad' : 'good'}>{r.balanceDaily > 0 ? '+' : ''}{kt(r.balanceDaily)}</small>
+            <small className={r.netDaily < 0 ? 'bad' : 'good'}>{netText(r.netDaily)}</small>
           </span>
         ))}
       </div>
