@@ -103,7 +103,10 @@ export function* stepHourParts(state: GameState, commands: ReadonlyArray<Schedul
       end('convoys');
       yield;
       begin('shipping');
-      if (shipsByConvoy(rules, land)) dailyShipping(state, rules, land, supply, ids);
+      if (shipsByConvoy(rules, land)) {
+        dailyShipping(state, rules, land, supply, ids);
+        weeklyShortages(state, rules, ids);
+      }
       end('shipping');
       yield;
       begin('sea battles');
@@ -193,6 +196,14 @@ function refreshRecruitable(state: GameState, rules: EconomyRules, people: Popul
 /** Whether trade and lend-lease travel by convoy in this game. */
 const shipsByConvoy = (rules: EconomyRules, land?: LandData) => !!land && (!!rules.trade?.shipping || !!rules.politics?.lendLease?.stream);
 
+/**
+ * How short industry is of raw materials changes slowly: worked out once a week. Always after the
+ * day's goods have come in: a country living on imports has an empty store until its ships arrive.
+ */
+function weeklyShortages(state: GameState, rules: EconomyRules, ids: string[]): void {
+  if ((state.hour / HOURS_PER_DAY) % 7 === 1) dailyShortages(state, rules, ids);
+}
+
 function* dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): Generator<void, string[]> {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
@@ -241,9 +252,9 @@ function* dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): G
   if (!shipsByConvoy(rules, land)) dailyTrade(state, ids);
   end('trade');
   yield;
-  // How short industry is of raw materials changes slowly: worked out once a week.
+  // Goods that travel by convoy are not in yet: industry is judged after the shipping round.
   begin('trade');
-  if ((state.hour / HOURS_PER_DAY) % 7 === 1) dailyShortages(state, rules, ids);
+  if (!shipsByConvoy(rules, land)) weeklyShortages(state, rules, ids);
   end('trade');
   yield;
   return ids;
