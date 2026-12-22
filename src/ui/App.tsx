@@ -2,7 +2,7 @@ import { brief3Url } from './brief3';
 import type { MusicMood } from './audio/playlist';
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
-import { atWarAtAll, optionsOf } from '../sim';
+import { replayAt, atWarAtAll, optionsOf } from '../sim';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { note } from './perf';
 import { ArtIcon } from './Art';
@@ -15,7 +15,7 @@ import { PickedPanel } from './PickedPanel';
 import { EconomyPanel, type EconomyTab } from './EconomyPanel';
 import { MultiplayerPanel } from './MultiplayerPanel';
 import { GameRulesPanel } from './GameRules';
-import { ReplayBar, replayControl } from './Replay';
+import { ReplayBar } from './Replay';
 import { st } from './lang/setup.en';
 import { replayLength } from '../sim';
 import { AgendaPanel } from './AgendaPanel';
@@ -36,6 +36,7 @@ import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapHover, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
+import { PATCHES, controlKey, countryColour, holdingOf, ownersKey, type Holding } from './map/holding';
 import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
@@ -46,7 +47,8 @@ import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
 import { LedgerScreen } from './LedgerScreen';
-import { ConfirmHost, askConfirm } from './confirm';
+import { ConfirmHost, askConfirm, confirming } from './confirm';
+import { outcomeSeenOnOpen } from './shell';
 import { KeyHelp } from './KeyHelp';
 import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
@@ -140,6 +142,36 @@ export function App() {
   const [outlinerOpen, setOutlinerOpen] = useState(true);
   /** The encyclopaedia page shown, '' for closed. */
   const [wikiPage, setWikiPage] = useState('basics');
+  /** Closes the window lying over the game, if one is open, and says whether one was. */
+  const closeWindow = useRef<() => boolean>(() => false);
+  closeWindow.current = () => {
+    if (helpOpen) setHelpOpen(false);
+    else if (modsOpen) setModsOpen(false);
+    else if (settingsOpen) setSettingsOpen(false);
+    else if (savesOpen) setSavesOpen(false);
+    else if (rulesOpen) setRulesOpen(false);
+    else if (replayAtStep >= 0) setReplayAtStep(-1);
+    else return false;
+    return true;
+  };
+  const replayingRef = useRef(false);
+  replayingRef.current = replayAtStep >= 0;
+  /** True while a window or the start screen is up: keys other than Escape then do nothing to the game. */
+  const keysHeld = useRef(false);
+  keysHeld.current = (!started && !online) || savesOpen || rulesOpen || modsOpen || settingsOpen;
+  // The clock waits while Saved games is open, and goes on as it was when it is closed.
+  const resumeSpeed = useRef(0);
+  useEffect(() => {
+    if (!savesOpen || online) return;
+    resumeSpeed.current = game.speed;
+    game.setSpeed(0);
+    return () => { if (resumeSpeed.current > 0) game.setSpeed(resumeSpeed.current); };
+  }, [savesOpen]);
+  // A game that starts over the network has left the start screen behind.
+  useEffect(() => { if (online) setStarted(true); }, [online]);
+  // Each game put on screen starts afresh: its own end screen, and on the start screen the newest save.
+  useEffect(() => { setOutcomeSeen(outcomeSeenOnOpen(game.state.outcome, game.state.hour)); }, [game.gameNo]);
+  useEffect(() => { if (!started) game.refreshNewest(); }, [started]);
   /** Opens a screen, or closes it when it is the one showing. */
   const toggleScreen = (id: Screen) => setScreen((now) => (now === id ? '' : id));
   const openWiki = (page: string) => { setWikiPage(page); setScreen('wiki'); };
@@ -170,6 +202,8 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // An "are you sure?" box takes the keys until it is answered.
+      if (confirming()) return;
       // Typing in a box never moves the clock.
       const target = e.target as HTMLElement | null;
       // A tick box takes the space bar only, so the other keys still work after one is clicked.
@@ -179,6 +213,15 @@ export function App() {
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       // Holding a key down does not flick a toggle back and forth.
       if (e.repeat && e.code !== keys.faster && e.code !== keys.slower && e.code !== 'NumpadAdd' && e.code !== 'NumpadSubtract') return;
+      if (e.code === 'Escape') {
+        // A window over the game closes first, and alone.
+        if (closeWindow.current()) return;
+      }
+      // On the start screen and in the other windows, the keys leave the game behind them alone.
+      if (e.code !== 'Escape' && keysHeld.current) {
+        if (e.code === keys.save || (e.code === 'KeyS' && (e.ctrlKey || e.metaKey))) e.preventDefault();
+        return;
+      }
       if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         // Ctrl+Z puts back the marches the last order replaced.
         e.preventDefault();
@@ -186,8 +229,8 @@ export function App() {
       } else if (e.code === 'KeyS' && (e.ctrlKey || e.metaKey) && !e.altKey) {
         // Ctrl+S saves, as in any other program.
         e.preventDefault();
-        void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
-      } else if (e.code === keys.console) {
+        void game.save('quick').then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+      } else if (e.code === keys.console && settings.get().devTools) {
         e.preventDefault();
         setConsoleOpen((open) => !open);
       } else if (e.code === keys.charts && plain) {
@@ -196,7 +239,10 @@ export function App() {
         pressScreen.current(SCREEN_BUTTONS.find((b) => keys[b.key] === e.code)!);
       } else if (e.code === keys.save && plain) {
         e.preventDefault();
-        void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+        void game.save('quick').then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+      } else if (replayingRef.current && (e.code === keys.pause || e.code === keys.faster || e.code === keys.slower || /^(Digit[1-9]|NumpadAdd|NumpadSubtract)$/.test(e.code))) {
+        // The game stands still while its replay is shown.
+        e.preventDefault();
       } else if (e.code === keys.pause) {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
@@ -233,7 +279,7 @@ export function App() {
         if (box) { e.preventDefault(); box.focus(); box.select(); }
       } else if (e.code === 'Escape') {
         // Escape lets go of whatever is open or picked; on a clear map it opens the game menu.
-        if (!busy.current) { window.dispatchEvent(new Event('frontwar:menu')); return; }
+        if (!busy.current) { if (!keysHeld.current) window.dispatchEvent(new Event('frontwar:menu')); return; }
         setScreen('');
         setDecisionsOpen(false);
         setAlarmOpen(false);
@@ -330,8 +376,8 @@ export function App() {
     else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
-  /** A country's map colour (a rebel side shares its country's). */
-  const colourOf = (id: string) => loaded?.world.countries.find((x) => x.id === id || `${x.id}_R` === id)?.colour;
+  /** A country's map colour. */
+  const colourOf = (id: string) => (loaded && id ? countryColour(loaded.world, id) : undefined);
   /** Plays the game back on the map from its first day. The game itself stands still meanwhile. */
   const openReplay = () => {
     if (!online) game.setSpeed(0);
@@ -340,10 +386,24 @@ export function App() {
     setReplayAtStep(0);
   };
   const replaying = replayAtStep >= 0;
-  const replayMap = useMemo(
-    () => (replaying && loaded ? replayControl(game.replay, replayAtStep, (p) => loaded.world.countries[loaded.countryIndexOf[p]!]?.id ?? '') : null),
-    [replaying, replayAtStep, loaded, game.replay],
-  );
+  // A replay knows who held each province, not who owned it: the map is painted by holder alone.
+  const replayMap = useMemo((): Holding | null => {
+    if (!replaying) return null;
+    const holders = replayAt(game.replay, replayAtStep);
+    return { holders, owners: holders };
+  }, [replaying, replayAtStep, game.replay]);
+  // Who holds and who owns every province, worked out again only when ground changes hands. The owners' list stays
+  // the same object while no state changes owner, so the map keeps its country names through a moving front.
+  const owned = game.land ? ownersKey(game.state) : '', occupied = game.land ? controlKey(game.state) : '';
+  const lastHolding = useRef<{ owned: string; holding: Holding } | null>(null);
+  const holding = useMemo(() => {
+    if (!game.land || !owned) return undefined;
+    const now = holdingOf(game.state, game.land);
+    const last = lastHolding.current;
+    const kept = last?.owned === owned ? { ...now, owners: last.holding.owners } : now;
+    lastHolding.current = { owned, holding: kept };
+    return kept;
+  }, [owned, occupied, game.land]);
   const noticeTimer = useRef(0);
   /** The refusal just shown: a screen that repeats it in its own sentence keeps the look of a refusal. */
   const lastRefusal = useRef('');
@@ -363,9 +423,10 @@ export function App() {
 
   const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
   const state = province && loaded ? loaded.world.states[loaded.stateIndexOf[province.id]!] : undefined;
-  const country = province && loaded ? loaded.world.countries[loaded.countryIndexOf[province.id]!] : undefined;
   const region = state ? game.state.states[state.id] : undefined;
   const owner = region ? game.state.countries[region.owner] : undefined;
+  /** Who owns the selected state today. */
+  const ownerId = region?.owner ?? state?.country ?? '';
   const industry = loaded ? loaded.world.states.map((s) => (game.state.states[s.id]?.workshops ?? 0) + (game.state.states[s.id]?.arsenals ?? 0)) : [];
   // Town lights on the night map: people per state, refreshed each game month.
   const lightsMonth = Math.floor(game.state.hour / (24 * 30));
@@ -456,7 +517,7 @@ export function App() {
         stack.selected ||= u.id === unitId || pickedSet.has(u.id);
         stack.marching ||= u.path.length > 0;
       } else {
-        const colour = loaded.world.countries.find((c) => c.id === u.owner)?.colour ?? [128, 128, 128];
+        const colour = countryColour(loaded.world, u.owner);
         // Counters are a shade darker than the country, so they stand out on its own ground.
         stacks.set(u.province, { province: u.province, count: 1, colour: [colour[0] * 0.62, colour[1] * 0.62, colour[2] * 0.62].map(Math.round) as [number, number, number], formation: (game.land && formationRule(game.state, game.land, u.formation)?.unitType) || 'infantry', selected: u.id === unitId || pickedSet.has(u.id), marching: u.path.length > 0, hidden: unseen, organisation: u.organisationMilli / MILLI, strength: u.strengthMilli / MILLI });
       }
@@ -481,7 +542,7 @@ export function App() {
         entry.selected ||= f.id === fleetId;
         entry.sailing ||= f.path.length > 0;
       } else {
-        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: loaded.world.countries.find((c) => c.id === f.owner)?.colour ?? [128, 128, 128], selected: f.id === fleetId, sailing: f.path.length > 0, hidden: f.owner !== player && !ownSeas.has(f.sea) && blurred(f.owner, 'navy') });
+        atSea.set(key, { sea: f.sea, ships: fleetSize(f), colour: countryColour(loaded.world, f.owner), selected: f.id === fleetId, sailing: f.path.length > 0, hidden: f.owner !== player && !ownSeas.has(f.sea) && blurred(f.owner, 'navy') });
       }
     }
   }
@@ -563,7 +624,7 @@ export function App() {
     for (const key of Object.keys(game.state.navalBases)) {
       const p = Number(key);
       const holder = baseHolder(game.state, game.land.state, p);
-      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: loaded.world.countries.find((c) => c.id === holder)?.colour ?? [90, 110, 130], hidden: !!holder && holder !== player && blurred(holder, 'navy') });
+      mapBases.push({ province: p, ships: shipsAt.get(p) ?? 0, colour: holder ? countryColour(loaded.world, holder) : [90, 110, 130], hidden: !!holder && holder !== player && blurred(holder, 'navy') });
     }
     // Airfields, each on the largest province of its state, with the aircraft based there.
     const planesAt = new Map<string, number>();
@@ -576,7 +637,7 @@ export function App() {
       if (provinces.length === 0) continue;
       const heart = provinces.reduce((best, p) => (loaded.world.provinces[p - 1]!.area > loaded.world.provinces[best - 1]!.area ? p : best));
       const owner = game.state.states[id]?.owner;
-      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: loaded.world.countries.find((c) => c.id === owner)?.colour ?? [90, 110, 130], hidden: !!owner && owner !== player && blurred(owner, 'air') });
+      mapBases.push({ province: heart, ships: planesAt.get(id) ?? 0, air: true, colour: owner ? countryColour(loaded.world, owner) : [90, 110, 130], hidden: !!owner && owner !== player && blurred(owner, 'air') });
     }
   }
   const baseName = (p: number) => game.baseNames.find((b) => b.province === p)?.name ?? placeName(p);
@@ -837,10 +898,10 @@ export function App() {
         speed={game.speed}
         lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
-        onSpeed={game.setSpeed}
+        onSpeed={(n) => { if (started || online) game.setSpeed(replaying && !online ? 0 : n); }}
         playerName={game.state.countries[player] ? countryName(game.state, player) : playerCountry?.name ?? player}
         playerId={player}
-        playerColour={playerCountry?.colour}
+        playerColour={colourOf(player)}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
         leader={game.ready && <LeaderChip state={game.state} player={player} onPress={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))} />}
         resources={game.ready && <ResourceStrip state={game.state} player={player} onScreen={setScreen} />}
@@ -881,13 +942,13 @@ export function App() {
           <GameMenu>
             {(close) => (<>
               <div className="menu-list">
-                <button data-testid="menu-save" onClick={() => { close(); void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
+                <button data-testid="menu-save" onClick={() => { close(); void game.save('quick').then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
                 <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
-                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : ''} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); clearPicks(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : t('app.mainMenuWhy')} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); clearPicks(); setStarted(false); setScreen(''); setReplayAtStep(-1); setConsoleOpen(false); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.mainMenu')}</button>
                 <button data-testid="menu-rules" title={st('rules.openWhy')} onClick={() => { close(); setRulesOpen(true); }}>{st('rules.open')}</button>
                 <button data-testid="menu-replay" title={st('replay.openWhy')} onClick={() => { close(); openReplay(); }}>{st('replay.open')}</button>
                 <button onClick={() => { close(); setSettingsOpen(true); }}>{wt('settings.open')}</button>
-                <button data-testid="open-console" title={t('app.consoleHint')} onClick={() => { close(); setConsoleOpen((o) => !o); }}>{t('app.console')}</button>
+                {settings.get().devTools && <button data-testid="open-console" title={t('app.consoleHint')} onClick={() => { close(); setConsoleOpen((o) => !o); }}>{t('app.console')}</button>}
               </div>
               {game.ready && game.state.countries[player] && (<>
                 <label className="play-as">
@@ -903,7 +964,7 @@ export function App() {
                   </label>
                 )}
               </>)}
-              <details className="debug" onToggle={(e) => setDebugOpen(e.currentTarget.open)}>
+              {settings.get().devTools && <details className="debug" onToggle={(e) => setDebugOpen(e.currentTarget.open)}>
                 <summary>{t('debug.title')}</summary>
                 <table>
                   <thead>
@@ -939,7 +1000,7 @@ export function App() {
                 <p className="fingerprint">
                   {t('debug.fingerprint')}: <code data-testid="fingerprint">{debugOpen ? game.fingerprint() : ''}</code>
                 </p>
-              </details>
+              </details>}
             </>)}
           </GameMenu>
           <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
@@ -950,9 +1011,9 @@ export function App() {
               const who = game.importSave(text);
               if (who !== null) clearPicks();
               if (who) setLocalPlayer(who);
-              if (who !== null) setSavesOpen(false);
+              if (who !== null) { resumeSpeed.current = 0; setSavesOpen(false); }
               sound.play(who === null ? 'error' : 'confirm');
-              flash(who === null ? t('start.badFile') : game.lastLoadNote() || t('app.loaded'));
+              flash(who === null ? game.lastLoadProblem() : game.lastLoadNote() || t('app.loaded'));
             });
           }} />
         </>}
@@ -1017,15 +1078,16 @@ export function App() {
               sound.play('confirm');
             });
           }}
-          onContinue={() => { void game.load().then((who) => { if (who === null) { sound.play('error'); return flash(t('app.noSave')); } clearPicks(); if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
-          onFile={(text) => { const who = game.importSave(text); if (who === null) return false; clearPicks(); if (who) setLocalPlayer(who); setStarted(true); flash(game.lastLoadNote() || t('app.loaded')); return true; }}
-          onMultiplayer={() => { setStarted(true); setScreen('mp'); }}
+          onContinue={() => { void game.load().then((who) => { if (who === null) { sound.play('error'); return flash(game.lastLoadProblem() || t('app.noSave')); } clearPicks(); if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
+          onFile={(text) => { const who = game.importSave(text); if (who === null) return game.lastLoadProblem(); clearPicks(); if (who) setLocalPlayer(who); setStarted(true); flash(game.lastLoadNote() || t('app.loaded')); return ''; }}
+          onMultiplayer={() => setScreen('mp')}
+          onSettings={() => setSettingsOpen(true)}
         />
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas countryNames={mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} control={replayMap ?? game.state.control} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
@@ -1137,14 +1199,15 @@ export function App() {
               battle={battle}
             />
           )}
-          {province && state && country && !(screen === 'diplomacy' && region && region.owner !== player) && (
+          {province && state && !(screen === 'diplomacy' && region && region.owner !== player) && (
             <section className="panel state-card" data-testid="province-panel">
-                <div className="swatch" style={{ background: `rgb(${country.colour.join(',')})` }} />
+                <div className="swatch" style={{ background: `rgb(${colourOf(ownerId)?.join(',')})` }} />
                 <div className="screen-head">
                   <h1>{state.name}</h1>
                   <CloseButton onClose={() => setSelected(0)} />
                 </div>
-                <p className="sub">{wt('hud.stateSub', { country: countryName(game.state, owner?.id ?? country.id), terrain: t(`terrain.${province.terrain}`) })}</p>
+                <p className="sub">{wt('hud.stateSub', { country: countryName(game.state, ownerId), terrain: t(`terrain.${province.terrain}`) })}</p>
+                {occupier && occupier.id !== ownerId && <p className="sub">{t('province.occupied')}: {countryName(game.state, occupier.id)}</p>}
                 {region && (
                   <div className="chips">
                     {([['workshop', region.workshops, t('state.workshops')], ['arsenal', region.arsenals, t('state.arsenals')], ['shipyard', region.shipyards ?? 0, t('state.shipyards')],
@@ -1158,8 +1221,8 @@ export function App() {
                 <details className="more">
                   <summary>{wt('hud.details')}</summary>
                 <dl>
-                  <dt>{t('province.country')}</dt>
-                  <dd data-testid="province-country">{countryName(game.state, country.id)}</dd>
+                  <dt>{t('state.owner')}</dt>
+                  <dd data-testid="province-country">{countryName(game.state, ownerId)}</dd>
                   <dt>{t('province.state')}</dt>
                   <dd>{state.name} <span className="muted">({state.id})</span></dd>
                   <dt>{t('province.stateSize')}</dt>
@@ -1182,8 +1245,6 @@ export function App() {
                   <dd>{t('province.neighbourCount', { n: province.neighbours.length })}</dd>
                   {region && owner && (
                     <>
-                      <dt>{t('state.owner')}</dt>
-                      <dd>{countryName(game.state, owner.id)}</dd>
                       {occupier && (
                         <>
                           <dt>{t('province.occupied')}</dt>
@@ -1366,9 +1427,17 @@ export function App() {
         )}
 
         <div className="map-dock" ref={mapDock}>
-          <ConfirmHost />
-          {helpOpen && <KeyHelp onClose={() => setHelpOpen(false)} />}
           <Messages state={game.state} player={player} ready={game.ready} stateName={stateName} placeName={placeName} onPlace={showPlace} onGoto={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
+        {(mode === 'states' || mode === 'provinces') && (
+          <div className="legend panel" data-testid="mode-legend">
+            <div className="legend-row">
+              {PATCHES.slice(0, 4).map((c, i) => <span key={i} className="legend-swatch" style={{ background: `rgb(${c.join(',')})` }} />)}
+              {t(`legend.${mode}`)}
+            </div>
+            <div className="legend-row"><span className="legend-swatch" style={{ background: 'rgb(18, 16, 15)' }} />{t('legend.border')}</div>
+          </div>
+        )}
+
         {mode === 'terrain' && (
           <div className="legend panel">
             {TERRAINS.map((terrain) => (
@@ -1488,7 +1557,7 @@ export function App() {
           online={online}
           ironman={game.ironman}
           onSave={(name) => game.save('manual', name)}
-          onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } clearPicks(); if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
+          onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(game.lastLoadProblem() || t('app.noSave')); return; } resumeSpeed.current = 0; clearPicks(); if (who) setLocalPlayer(who); setStarted(true); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
           onClose={() => setSavesOpen(false)}
         />
       )}
@@ -1501,6 +1570,9 @@ export function App() {
         </div>
       )}
       {notice.text && <div className={`notice${notice.bad ? ' refused' : ''}`} role={notice.bad ? 'alert' : 'status'} data-testid="notice">{notice.text}</div>}
+      {/* Last, and outside every panel, so they lie above all of them. */}
+      {helpOpen && <KeyHelp onClose={() => setHelpOpen(false)} />}
+      <ConfirmHost />
     </div>
   );
 }

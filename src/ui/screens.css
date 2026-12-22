@@ -191,7 +191,9 @@ html[data-skin]:not([data-skin='plain']) {
 .headline.tone-peace, .headline.tone-good { border-left-color: var(--good); } .headline.tone-peace .headline-kind, .headline.tone-good .headline-kind { color: var(--good); }
 @keyframes headline-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 html.calm .headline { animation: none; }
-.messages { position: relative; z-index: 4; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.messages { position: relative; z-index: 4; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; align-self: stretch; gap: 4px; }
+/* The open log stands beside the map tools, not above them, so it takes no height from the outliner. */
+.messages-body { position: absolute; right: calc(100% + 8px); bottom: 0; max-width: calc(100vw / var(--ui-scale, 1) - 16rem); }
 .messages-toggle { font-size: 0.85rem; padding: 3px 10px; }
 .messages-list { list-style: none; margin: 0; padding: 8px 10px; width: 24rem; max-height: 16rem; overflow-y: auto; scrollbar-width: thin; font-size: 0.86rem; display: flex; flex-direction: column; gap: 4px; }
 .messages-list li { padding-left: 8px; border-left: 3px solid var(--line); }
@@ -350,6 +352,8 @@ html.colour-blind.contrast { --good: #a9d0ff; --bad: #ffc56e; }
 /* Interface size: the whole interface is scaled and the map scaled back, so the map stays sharp and keeps its own zoom. */
 .app { zoom: var(--ui-scale, 1); height: calc(100vh / var(--ui-scale, 1)); }
 .map { zoom: calc(1 / var(--ui-scale, 1)); }
+/* The top bar stops growing where the window could no longer hold it (`fitScale` in settings.ts). */
+.topbar, .map-tools, .army-card { zoom: var(--bar-fit, 1); }
 
 /* Decisions: a scrolling list of cards, each with its name, its price on the button and what it does. */
 .decisions-panel { max-height: calc(100vh - 9rem); overflow-y: auto; }
@@ -655,3 +659,7 @@ label.button:hover { border-color: var(--accent); background: var(--raised-hover
 .war-summary .side-row th { text-align: left; font-weight: normal; color: var(--muted, #8a97a3); font-size: 0.85em; padding-top: 6px; }
 .design-preview { margin: 4px 0 8px; }
 .sparkline { color: #7fa6c4; vertical-align: middle; }
+
+/* A long save name is cut short rather than wrapping into a tall column. */
+.save-label { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.menu-pop .play-as select { min-width: 0; max-width: 100%; }
