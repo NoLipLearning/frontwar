@@ -32,7 +32,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   construction: {
     title: 'Building',
-    body: 'Pick a state and a building. Workshops are shared out over the queue from the top, at most twelve on any one project, so the order of the queue matters. Better roads and rail in a state make building there faster.',
+    body: 'Pick a state and a building. Workshops are shared out over the queue from the top, at most twelve on any one project, so the order of the queue matters. Better roads and rail in a state make building there faster.\n\nWith no room left for new factories, a Workshop can be converted into an Arsenal, or an Arsenal back into a Workshop. It takes no building slot, costs less than a new Arsenal, and the factory works as before until the change is done. A country on a war economy converts more cheaply than one at peace.',
     see: ['industry', 'infrastructure'],
   },
   production: {

@@ -68,6 +68,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
       if (e < 0 || e > MILLI || !rules.trade?.ships[kind]) alarm('bad-yard-efficiency', `${id} builds ${kind} at ${e} thousandths`);
     }
     if (c.construction.length > rules.maxQueueLength) alarm('queue-too-long', `${id} has ${c.construction.length} building sites`);
+    for (const p of c.construction) if (p.convert && !rules.conversions?.[p.building]) alarm('unknown-conversion', `${id} is converting a factory into ${p.building}`);
     if (c.production.length > rules.maxProductionLines) alarm('too-many-lines', `${id} has ${c.production.length} production lines`);
     if (land && c.training.length > land.rules.training.maxQueue) alarm('queue-too-long', `${id} has ${c.training.length} formations in training`);
     const stream = rules.politics?.lendLease?.stream;
