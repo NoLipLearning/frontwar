@@ -4,6 +4,7 @@ import { MAX_COOLDOWNS } from './strategy';
 import type { EconomyRules } from './economy';
 import { formationRule } from './formations';
 import type { LandData } from './land';
+import { LANDING_NEWS_CAP } from './landings';
 import { MILLI, type GameState } from './state';
 
 /**
@@ -243,6 +244,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (u.expedition && !u.volunteerOf) alarm('unknown-country', `formation ${id} is lent by nobody`);
   }
   if ((state.events?.pending.length ?? 0) > 400) alarm('unbounded', `${state.events!.pending.length} events wait for an answer`);
+  if ((state.landingNews?.length ?? 0) > LANDING_NEWS_CAP) alarm('unbounded', `${state.landingNews!.length} landing reports are kept`);
   if ((state.landings?.length ?? 0) > 500) alarm('unbounded', `${state.landings!.length} landings are being prepared`);
 
   // The game's own bookkeeping: the clock, the dice, and lists that other rules trust to be in order.

@@ -30,6 +30,12 @@ export interface BattleLog {
 
 export const newBattleLog = (): BattleLog => ({ records: [] });
 
+/** Whether something read from a save is a battle log, whole and in shape. */
+export function isBattleLog(value: unknown): value is BattleLog {
+  const records = (value as Partial<BattleLog> | null)?.records;
+  return Array.isArray(records) && records.length <= BATTLE_LOG_CAP && records.every((r) => !!r && typeof r.province === 'number' && typeof r.attacker === 'string' && typeof r.defender === 'string' && typeof r.startHour === 'number' && typeof r.endHour === 'number' && typeof r.attackers === 'number' && typeof r.defenders === 'number' && typeof r.holder === 'string');
+}
+
 /** Looks at the battles now and writes down those that have begun and ended since the last look. Once a game day is enough. */
 export function recordBattles(log: BattleLog, state: GameState, land: LandData): void {
   const open = new Map<string, BattleRecord>();
