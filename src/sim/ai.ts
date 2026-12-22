@@ -920,6 +920,8 @@ export function musterPoint(state: GameState, land: LandData, country: CountryId
 const MAIN_MOVES_A_DAY = 6;
 /** Fast formations an army that only holds gives back to the main effort in a day. */
 const FAST_SWAPS_A_DAY = 3;
+/** Fast formations each other army of the main effort sends the spearhead in a day: all of them, before the attack goes in. */
+const FAST_GATHER_A_DAY = 24;
 
 /** Formations the computer keeps in training at once while at war. */
 const TRAINING_AT_WAR = 2;
@@ -2649,7 +2651,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const slow = spear.units.filter((u) => !isFast(state, land, u));
     for (const a of main.armies) {
       if (a === spear) continue;
-      const fast = fastIn(a).slice(0, FAST_SWAPS_A_DAY);
+      const fast = fastIn(a).slice(0, FAST_GATHER_A_DAY);
       const n = Math.min(fast.length, room + slow.length);
       if (n === 0) continue;
       const swap = Math.max(0, n - room);
@@ -3109,6 +3111,11 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (target === 0 || target === army.target) return;
     const fast = army.units.filter((u) => isFast(state, land, u)).length;
     commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= SPEARHEAD_FAST ? 'spearhead' : 'broad' });
+    return;
+  }
+  // An army that has gathered its armour since its arrow was drawn attacks as a spearhead: all of it at one point.
+  if (army.style !== 'spearhead' && army.units.filter((u) => isFast(state, land, u)).length >= SPEARHEAD_FAST) {
+    commands.push({ type: 'army.arrow', country, army: army.id, target: army.target, style: 'spearhead' });
     return;
   }
   // A war to come: the army stands on the border and builds its plan until the war begins.
