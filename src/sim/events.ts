@@ -81,6 +81,63 @@ export interface EventRule {
   options: { id: string; effects: EventEffect[] }[];
   /** The option the computer, and anyone who does not answer, takes: what happened in history. */
   historical: number;
+  /**
+   * Set on the question made up for an aggressor (see `askedFirst`): the event that waits for this
+   * answer. Never set in the data. The computer always takes history here.
+   */
+  asks?: string;
+}
+
+/**
+ * A war an event would start in the name of a country it is not put to (Germany's on Poland when
+ * Poland refuses Danzig). That country is asked first, so that a player is never taken to war without
+ * a word: the event waits until it has sent the demand. The computer sends it at once, so its history
+ * runs as before.
+ */
+export function askedFirst(rule: EventRule): CountryId | undefined {
+  for (const option of rule.options) {
+    for (const e of option.effects) if (e.type === 'war' && e.attacker !== '@' && e.attacker !== rule.country && e.target === '@') return e.attacker;
+  }
+  return undefined;
+}
+
+const FIRST = 'first.';
+
+/** The question put to the aggressor before `rule`: send the demand (history), drop it, or go straight to war. */
+function firstQuestion(rule: EventRule, by: CountryId): EventRule {
+  const war = rule.options.flatMap((o) => o.effects).find((e) => e.type === 'war' && e.attacker === by)!;
+  return {
+    id: `${FIRST}${rule.id}`,
+    country: by,
+    date: rule.date,
+    asks: rule.id,
+    options: [{ id: 'demand', effects: [] }, { id: 'hold', effects: [] }, { id: 'war', effects: [{ ...war, target: rule.country } as EventEffect] }],
+    historical: 0,
+  };
+}
+
+/** The question `rule` still waits on, if any. */
+function unasked(state: GameState, rule: EventRule): EventRule | undefined {
+  const by = askedFirst(rule);
+  if (!by || !ownsLand(state, by) || state.events?.done.includes(`${FIRST}${rule.id}:demand`)) return undefined;
+  return firstQuestion(rule, by);
+}
+
+/** An event held back for good: its aggressor chose not to send the demand. */
+const dropped = (record: EventsState, rule: EventRule) => record.done.some((d) => d === `${FIRST}${rule.id}:hold` || d === `${FIRST}${rule.id}:war`);
+
+/**
+ * A saved game (the 1939 start too) may hold such an event already waiting, from before its aggressor
+ * was asked: put the question to the aggressor first. Run when a game is loaded.
+ */
+export function askFirst(state: GameState, land: LandData): void {
+  const record = state.events;
+  if (!record || !land.events) return;
+  record.pending = record.pending.map((w) => {
+    const rule = w.from === undefined ? land.events!.events.find((e) => e.id === w.event) : undefined;
+    const question = rule && unasked(state, rule);
+    return question ? { event: question.id, country: question.country, hour: w.hour } : w;
+  });
 }
 
 export type DecisionEffect =
@@ -254,6 +311,11 @@ export function eventRuleOf(land: LandData | undefined, waiting: PendingEvent): 
       historical: 1,
     };
   }
+  if (waiting.event.startsWith(FIRST)) {
+    const rule = land?.events?.events.find((e) => e.id === waiting.event.slice(FIRST.length));
+    const by = rule && askedFirst(rule);
+    return rule && by ? firstQuestion(rule, by) : undefined;
+  }
   return land?.events?.events.find((e) => e.id === waiting.event);
 }
 
@@ -273,15 +335,16 @@ export function dailyEvents(state: GameState, land: LandData, rules?: EconomyRul
     const answered = new Set(record.done.map((d) => d.slice(0, d.lastIndexOf(':'))));
     const waiting = new Set(record.pending.map((p) => p.event));
     for (const rule of data.events) {
-      if (answered.has(rule.id) || waiting.has(rule.id)) continue;
+      if (answered.has(rule.id) || waiting.has(rule.id) || dropped(record, rule)) continue;
       if (state.hour < hourOfDate(rule.date) || !ready(state, rule, land)) continue;
-      record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
+      const next = unasked(state, rule) ?? rule;
+      if (!waiting.has(next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
     }
   }
   const late = state.hour - (data?.answerDays ?? DEFAULT_ANSWER_DAYS) * HOURS_PER_DAY;
   for (const w of [...record.pending]) {
     if (w.hour > late) continue;
-    if (w.from === undefined && !data?.events.some((e) => e.id === w.event)) {
+    if (w.from === undefined && !eventRuleOf(land, w)) {
       record.pending = record.pending.filter((p) => p !== w);
       continue;
     }
@@ -322,6 +385,11 @@ export function answerPending(state: GameState, land: LandData, waiting: Pending
   if (!ownsLand(state, country)) return;
   const ctx: EffectContext = { land, rules, conditions: land.events?.conditions };
   for (const effect of rule.options[option]!.effects) applyWorldEffect(state, ctx, country, effect);
+  // The demand is sent: the country it goes to is asked at once.
+  if (rule.asks && option === 0) {
+    const next = land.events?.events.find((e) => e.id === rule.asks);
+    if (next && ready(state, next, land) && !record.pending.some((p) => p.event === next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
+  }
 }
 
 /** Whether a country may take a decision now, and if not why. */

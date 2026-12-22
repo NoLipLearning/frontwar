@@ -22,7 +22,7 @@ import { planAgendaPick } from './agenda';
 import { newReplayHistory, recordReplay, replayDue, type ReplayHistory } from './replay';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
-import { eventRuleOf } from './events';
+import { askFirst, eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
@@ -146,6 +146,7 @@ export class GameSession {
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
     this.state = state;
+    if (land) askFirst(state, land);
     this.checkpoint = { hour: state.hour, save: saveGame(state) };
     this.sampleStats();
   }
@@ -401,8 +402,10 @@ export class GameSession {
       }
       // The computer answers events put to it: history unless things have plainly turned out otherwise (relations-ai.ts).
       if (this.land && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
-        for (const waiting of [...this.state.events.pending]) {
-          if (!this.aiCountries.includes(waiting.country)) continue;
+        // One answer can put the next question at once (an aggressor's demand), so look again after each.
+        const seen = new Set<string>();
+        for (let waiting; (waiting = this.state.events.pending.find((p) => !seen.has(p.event) && this.aiCountries.includes(p.country))); ) {
+          seen.add(waiting.event);
           if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: judgeEvent(this.state, this.land, this.rules, waiting) }, this.aiSeq++);
         }
       }

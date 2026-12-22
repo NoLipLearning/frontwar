@@ -112,7 +112,7 @@ const HISTORY_BONUS = 400;
  */
 export function judgeEvent(state: GameState, land: LandData | undefined, rules: EconomyRules | undefined, waiting: PendingEvent): number {
   const rule = eventRuleOf(land, waiting);
-  if (!rule || waiting.from !== undefined) return computerAnswer(state, land, waiting);
+  if (!rule || waiting.from !== undefined || rule.asks) return computerAnswer(state, land, waiting);
   // In Free play history gets no head start: the computer picks the option it likes best.
   const bonus = state.options?.computer === 'free' ? 0 : land?.events?.aiHistoryBonus ?? HISTORY_BONUS;
   // Where the country stood and fought in history (Poland, Finland, Greece, China), it does so
