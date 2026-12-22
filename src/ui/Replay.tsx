@@ -1,20 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { dateFromHour, formatDate, replayAt, replayHour, replayLength, type ReplayHistory } from '../sim';
+import { dateFromHour, formatDate, replayHour, replayLength, type ReplayHistory } from '../sim';
 import { st } from './lang/setup.en';
-
-/**
- * Who holds each province at a moment of the replay, in the form the map takes occupied land
- * in: only provinces whose holder differs from the map's own owner are listed.
- */
-export function replayControl(history: ReplayHistory, at: number, mapOwner: (province: number) => string): Record<number, string> {
-  const holders = replayAt(history, at);
-  const control: Record<number, string> = {};
-  for (let p = 1; p < holders.length; p++) {
-    const holder = holders[p]!;
-    if (holder !== '' && holder !== mapOwner(p)) control[p] = holder;
-  }
-  return control;
-}
 
 const STEPS_PER_SECOND = [4, 12, 30];
 
