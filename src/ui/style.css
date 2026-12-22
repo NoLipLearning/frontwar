@@ -290,6 +290,8 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 .agenda-condition { margin-bottom: 8px; }
 .agenda-detail { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
 .agenda-tree { flex: 1; overflow: auto; min-width: 0; scrollbar-width: thin; padding: 4px; }
+.scroll-arrow { position: absolute; z-index: 6; transform: translateY(-50%); width: 36px; height: 64px; padding: 0; font-size: 2rem; line-height: 1; color: var(--accent); background: rgba(10, 13, 17, 0.92); border: 1px solid var(--accent); border-radius: 4px; cursor: pointer; }
+.agenda-body, .research-main { position: relative; }
 .agenda-lines { position: absolute; left: 0; top: 0; pointer-events: none; }
 .agenda-lines path { fill: none; stroke: #5b6877; stroke-width: 2; }
 .agenda-lines path.any { stroke-dasharray: 5 4; }
@@ -427,7 +429,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
 /* Portraits of real leaders and generals (public/portraits, made by tools/art/portraits.py) */
 .portrait { display: inline-block; width: 80px; height: 100px; border-radius: 2px; vertical-align: middle; object-fit: cover; }
 .portrait.small { width: 2rem; height: 2.5rem; margin-right: 0.35rem; box-shadow: 0 0 0 1px var(--accent); }
-.portrait.blank { background: #2e3a30; color: var(--accent); font-size: 0.7rem; line-height: 2.5rem; text-align: center; font-weight: 600; }
+.portrait.blank { display: inline-flex; align-items: center; justify-content: center; background: #2e3a30; color: var(--accent); font-size: 0.7rem; line-height: 2.5rem; text-align: center; font-weight: 600; }
 
 /* Art: event pictures, resource and building icons, equipment pictures (public/art, see SOURCES.txt). */
 .event-picture { display: block; width: calc(100% + 32px); margin: -14px -16px 10px; border-radius: 6px 6px 0 0; aspect-ratio: 8 / 5; object-fit: cover; border-bottom: 1px solid var(--accent); }

@@ -26,6 +26,8 @@ html[data-skin]:not([data-skin='plain']) {
     border-width: 28px; padding: 0 4px;
     border-image: var(--skin-ui-window) 48 fill / 28px stretch;
   }
+  .dock-screen.wide > .panel.panel:where(:not(.tech-tip)) { padding: 0 14px 14px; }
+  .dock-screen.wide > .panel > .screen-top { margin-left: -14px; margin-right: -14px; }
   .event-card, .outcome, .console { border-width: 24px; border-image-width: 24px; }
   .event-picture { width: calc(100% + 8px); margin: 0 -4px 10px; border-radius: 0; }
   .sound-pop, .search-hits { border-width: 14px; border-image: var(--skin-ui-tooltip) 16 fill / 14px stretch; }

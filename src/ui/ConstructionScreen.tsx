@@ -54,6 +54,8 @@ export function ConstructionScreen({ state, player, stateName, issue, buildTool,
         <div className="figure" title={`${t('economy.availableWhy')}\n${t('economy.assignedWhy', { max: RULES.maxWorkshopsPerProject })}`}><strong>{ledger.assigned}<span className="muted"> / {ledger.available}</span></strong><small>{t('economy.assigned')}</small></div>
         <div className={`figure${ledger.idle > 0 ? ' warn' : ''}`} title={t('economy.idleWhy')}><strong>{ledger.idle}</strong><small>{t('economy.idle')}</small></div>
       </div>
+      {/* With trade, the free and idle Workshops can outnumber the country's own: say how they add up. */}
+      {ledger.traded !== 0 && <p className="hint" data-testid="workshop-sum">{t(ledger.traded > 0 ? 'economy.sum' : 'economy.sumBuying', { all: ledger.workshops, needs: ledger.civilianNeeds, traded: Math.abs(ledger.traded), free: ledger.available })}</p>}
       {ledger.peaceSlowMilli < 0 && <p className="hint" title={t(ledger.peaceSlowReason ? (`economy.peaceSlowWhy.${ledger.peaceSlowReason}` as TextKey) : 'economy.peaceSlowWhy')}>{t('economy.peaceSlow', { percent: Math.round(-ledger.peaceSlowMilli / 10) })}</p>}
       <h2>{t('construct.build')}</h2>
       <div className="palette buildings" data-testid="build-palette">

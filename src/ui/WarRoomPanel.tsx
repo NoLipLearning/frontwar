@@ -40,7 +40,7 @@ function OfficerCorps({ state, land, player }: { state: GameState; land: LandDat
       <div className="officer-grid">
         {generals.map((a) => (
           <div key={a.id} className="officer-card" title={wt('officers.generalWhy', { army: armyName(a), n: a.units.length })}>
-            <Portrait name={generalName(a)} small role="general" />
+            <Portrait name={generalName(a)} small role={a.general.name ? undefined : 'general'} />
             <span className="officer-plate">{a.general.fieldMarshal && <span className="crown">♛</span>}{generalName(a)}</span>
             <small className="stars">{'★'.repeat(a.general.skill)}</small>
             <small className="muted">{armyName(a)}</small>
@@ -48,7 +48,7 @@ function OfficerCorps({ state, land, player }: { state: GameState; land: LandDat
         ))}
         {admirals.map((f) => (
           <div key={f.id} className="officer-card navy" title={wt('officers.admiralWhy', { n: fleetSize(f) })}>
-            <Portrait name={f.admiral!.name} small role="admiral" />
+            <Portrait name={f.admiral!.name} small />
             <span className="officer-plate">{f.admiral!.name}</span>
             <small className="stars">{'★'.repeat(f.admiral!.skill)}</small>
             <small className="muted">{wt('officers.fleet')}</small>

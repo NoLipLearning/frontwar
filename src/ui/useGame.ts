@@ -53,7 +53,7 @@ import { fetchFile, readJson } from './fetchFile';
 import { lastTook, note } from './perf';
 import { setRescue } from './rescue';
 import { plainReason, plainResult } from './refusals';
-import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
+import { getSave, newGameId, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
 import { saveProblemKind } from './shell';
 
@@ -293,6 +293,8 @@ export function useGame(onRefused?: (text: string) => void) {
    */
   const humanRef = useRef('');
   const ironRef = useRef('');
+  /** Which game is on screen, so each game keeps its own autosaves (src/ui/saveStore.ts). */
+  const gameIdRef = useRef(newGameId());
   const save = useCallback(async (kind: SaveKind = 'manual', name = ''): Promise<boolean> => {
     const session = netRef.current?.session ?? sessionRef.current!;
     // An ironman game has one save, written over every time, whatever kind of save was asked for.
@@ -315,7 +317,7 @@ export function useGame(onRefused?: (text: string) => void) {
     }
     try {
       // The time of saving is this computer's clock, kept beside the save and never inside the game.
-      await putSave({ kind, name, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay, battles: session.battles }, iron ? ironRef.current : undefined);
+      await putSave({ kind, name, gameId: gameIdRef.current, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay, battles: session.battles }, iron ? ironRef.current : undefined);
       kept = true;
     } catch {
       // No database in this browser (private browsing in some browsers): the simple storage has it.
@@ -330,11 +332,13 @@ export function useGame(onRefused?: (text: string) => void) {
   const problemWords = (text: string) => (saveProblemKind(text) === 'newer' ? t('saves.newer') : t('start.badFile'));
   /** Puts a saved game on the screen. `stats` is its chart history, if it came with one. */
   const noteRef = useRef('');
-  const open = useCallback((text: string, stats: unknown, replay?: unknown, id = '', battles?: unknown): void => {
+  const open = useCallback((text: string, stats: unknown, replay?: unknown, id = '', battles?: unknown, gameId?: string): void => {
     noteRef.current = saveNote(text);
     sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
     // The one save of an ironman game is written over under its own ID; any other source starts a new one.
     ironRef.current = id.startsWith('i') ? id : '';
+    // A save from before games had identifiers, or a file without one, starts a list of its own.
+    gameIdRef.current = gameId ?? newGameId();
     // A loaded game is the person's own to play: watching an earlier game does not carry into it.
     setWatching(false);
     setGameNo((n) => n + 1);
@@ -363,7 +367,7 @@ export function useGame(onRefused?: (text: string) => void) {
     }
     if (entry) {
       try {
-        open(entry.text, entry.stats, entry.replay, entry.id, entry.battles);
+        open(entry.text, entry.stats, entry.replay, entry.id, entry.battles, entry.gameId);
         return entry.country;
       } catch {
         problemRef.current = problemWords(entry.text);
@@ -407,7 +411,7 @@ export function useGame(onRefused?: (text: string) => void) {
   const exportSave = useCallback((): string => {
     const session = netRef.current?.session ?? sessionRef.current!;
     session.settle();
-    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats, replay: session.replay });
+    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats, replay: session.replay, gameId: gameIdRef.current });
   }, []);
 
   // What the crash screen saves the game with, should the interface break.
@@ -421,10 +425,10 @@ export function useGame(onRefused?: (text: string) => void) {
   const importSave = useCallback((text: string): string | null => {
     let save = '';
     try {
-      const file = JSON.parse(text) as { format?: unknown; player?: unknown; save?: unknown; stats?: unknown; replay?: unknown };
+      const file = JSON.parse(text) as { format?: unknown; player?: unknown; save?: unknown; stats?: unknown; replay?: unknown; gameId?: unknown };
       if (file.format === FILE_FORMAT && typeof file.save === 'string') {
         save = file.save;
-        open(save, file.stats, file.replay);
+        open(save, file.stats, file.replay, '', undefined, typeof file.gameId === 'string' ? file.gameId : undefined);
         return typeof file.player === 'string' ? file.player : '';
       }
     } catch {
@@ -460,6 +464,7 @@ export function useGame(onRefused?: (text: string) => void) {
    */
   const restartFrom = useCallback(async (year: number): Promise<boolean> => {
     ironRef.current = '';
+    gameIdRef.current = newGameId();
     if (year === 1939) {
       try {
         const text = await text1939();
@@ -479,6 +484,7 @@ export function useGame(onRefused?: (text: string) => void) {
 
   const restart = useCallback(() => {
     ironRef.current = '';
+    gameIdRef.current = newGameId();
     sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
     setSpeed(0);
     setGameNo((n) => n + 1);

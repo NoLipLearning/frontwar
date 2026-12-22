@@ -131,7 +131,7 @@ export function FormationsPanel({ state, player, issue, land, selectedProvince, 
   return (
     <div data-testid="formations">
       <div className="figures">
-        <div className="figure" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: ((RULES.politics && recruitableMilli(state, RULES.politics, player)) || (RULES.population?.recruitableMilli ?? 0)) / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
+        <div className="figure manpower" title={t('recruit.manpowerWhy', { recruitable: country.recruitable.toLocaleString(locale()), share: ((RULES.politics && recruitableMilli(state, RULES.politics, player)) || (RULES.population?.recruitableMilli ?? 0)) / 10, growth: rules.manpower.growthYearlyMilli / 10 })}>
           <ArtIcon id="manpower" big />
           <strong data-testid="manpower">{country.manpower.toLocaleString(locale())}</strong>
           <small>{t('recruit.manpower')}</small>
