@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ScrollArrows } from './ScrollArrows';
 import { MILLI, POOLS, allyResearchMilli, checkDoctrineBoost, doctrinePool, poolMilli, type ExperiencePoolRules, dateFromHour, daysToFinish, modelGeneration, researchPace, researchSlots, techBonus, techIndex, techStatus, type Command, type CommandResult, type GameState, type ResearchRules, type TechRule } from '../sim';
 import { effectText, researchText, rt } from './lang/research.en';
 import { ArtIcon } from './Art';
@@ -77,6 +78,7 @@ interface Tip { tech: TechRule; style: CSSProperties }
  * everything about it: every bonus and drawback, what it needs, what it leads to and how long it takes.
  */
 export function ResearchScreen({ state, player, rules, pools, issue, head, equipmentName, flash }: Props) {
+  const treeBox = useRef<HTMLDivElement>(null);
   const [branch, setBranch] = useState(rules.branches[0]!);
   const [tip, setTip] = useState<Tip | null>(null);
   const country = state.countries[player];
@@ -340,7 +342,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
               })}
             </div>
           ) : (
-          <div className="research-tree vertical" style={{ gridTemplateColumns: `4.2rem repeat(${lines.length}, minmax(10.5rem, 1fr))` }} onScroll={() => setTip(null)}>
+          <div ref={treeBox} className="research-tree vertical" style={{ gridTemplateColumns: `4.2rem repeat(${lines.length}, minmax(10.5rem, 1fr))` }} onScroll={() => setTip(null)}>
             <div className="tree-corner" style={{ gridRow: 1, gridColumn: 1 }} />
             {years.map((year) => (
               <div key={year} className={`tree-year${year <= dateFromHour(state.hour).year ? ' past' : ''}`} style={{ gridRow: yearRow(year), gridColumn: 1 }}>{year}</div>
@@ -365,6 +367,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
             })}
           </div>
           )}
+          <ScrollArrows box={treeBox} />
           <div className="research-summary">
             <div title={rt('research.modelsWhy')}>
               <h2>{rt('research.models')}</h2>

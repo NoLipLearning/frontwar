@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollArrows } from './ScrollArrows';
 import { conditionPictureUrl, goalPictureUrl } from './badges';
 import {
   HOURS_PER_DAY,
@@ -62,6 +63,7 @@ export function shownTree(tree: AgendaTree, state: GameState, player: string): A
 /** The Agenda screen: the tree, what is under way, the queue and the Conditions in force. */
 export function AgendaPanel({ state, book, player, issue, stateName, head, onNotice }: Props) {
   const [focus, setFocus] = useState('');
+  const treeBox = useRef<HTMLDivElement>(null);
   const full = treeOf(book, player);
   const agenda = agendaOf(state, player);
   const tree = full && shownTree(full, state, player);
@@ -188,7 +190,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
               </div>
             )}
           </div>
-          <div className="agenda-tree">
+          <div className="agenda-tree" ref={treeBox}>
             <div style={{ position: 'relative', width, height }}>
               <svg width={width} height={height} className="agenda-lines">
                 {tree.goals.flatMap((g) =>
@@ -230,6 +232,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
               })}
             </div>
           </div>
+          <ScrollArrows box={treeBox} />
         </div>
         <p className="sub agenda-today">{formatDate(dateFromHour(today * HOURS_PER_DAY)).replace(/^\d\d:\d\d, /, '')}</p>
       </section>

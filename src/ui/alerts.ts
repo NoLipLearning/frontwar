@@ -66,7 +66,7 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
     }
     if (fields.size > 0) add('battles', { n: fields.size });
   }
-  const offers = state.diplomacy?.offers.filter((o) => o.to === player).length ?? 0;
+  const offers = [...(state.diplomacy?.offers ?? []), ...(state.diplomacy?.peaceOffers ?? [])].filter((o) => o.to === player).length;
   if (offers > 0) add('offers', { n: offers });
   const atWar = state.wars.some((w) => w.split('|').includes(player));
   if (supply && land) {
