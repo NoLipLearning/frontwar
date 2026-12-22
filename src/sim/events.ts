@@ -67,6 +67,11 @@ export interface EventRule {
    */
   losing?: [CountryId, number][];
   /**
+   * Countries whose capital province an enemy holds ('@': the event's country). France asked for an
+   * armistice three days after Paris fell, with most of its army still in the field.
+   */
+  capitalHeld?: CountryId[];
+  /**
    * Enemies the country must be done with, as [country, thousandths]: at peace with it, or holding at
    * least that share of its ground (Germany turned east once France was beaten, not before).
    */
@@ -203,6 +208,14 @@ export function shareLost(state: GameState, land: LandData, country: CountryId):
   return own === 0 ? 0 : Math.floor((lost * MILLI) / own);
 }
 
+/** Whether a country's capital province is held by someone at war with it. */
+export function capitalHeld(state: GameState, country: CountryId): boolean {
+  const capital = state.countries[country]?.capital ?? 0;
+  if (capital === 0) return false;
+  const holder = state.control[capital];
+  return holder !== undefined && holder !== country && fighting(state, holder, country);
+}
+
 function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   const record = state.events!;
   if (!ownsLand(state, rule.country)) return false;
@@ -221,6 +234,7 @@ function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   if (rule.ideology && !rule.ideology.includes(state.politics[rule.country]?.ideology ?? '')) return false;
   if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return false;
   if (rule.losing && (!land || rule.losing.some(([c, milli]) => shareLost(state, land, c === '@' ? rule.country : c) < milli))) return false;
+  if (rule.capitalHeld?.some((c) => !capitalHeld(state, c === '@' ? rule.country : c))) return false;
   if (rule.beaten && (!land || rule.beaten.some(([c, milli]) => fighting(state, rule.country, c) && shareLost(state, land, c) < milli))) return false;
   if (rule.chanceMilli !== undefined && roll(rule.id, Math.floor(state.hour / HOURS_PER_DAY)) >= rule.chanceMilli) return false;
   return true;
