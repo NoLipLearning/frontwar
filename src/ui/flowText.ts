@@ -39,7 +39,7 @@ export function resourceLines(r: ResourceFlow): string {
 }
 
 /** A day's net change as the player reads it: never "-0". */
-export const netText = (tonnes: number) => (tonnes > 0 ? `+${kt(tonnes)}` : kt(tonnes));
+export const netText = (tonnes: number) => (Math.abs(tonnes) < 50 ? '0' : tonnes > 0 ? `+${kt(tonnes)}` : kt(tonnes));
 
 /** Who buys from the player and what each pays, one deal to a line ('' when nobody does). */
 export function buyerText(state: GameState, player: string): string {

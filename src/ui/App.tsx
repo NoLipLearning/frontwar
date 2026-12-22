@@ -170,6 +170,9 @@ export function App() {
   /** True while a window or the start screen is up: keys other than Escape then do nothing to the game. */
   const keysHeld = useRef(false);
   keysHeld.current = (!started && !online) || savesOpen || rulesOpen || modsOpen || settingsOpen;
+  // Pause and play again keeps the speed the game was running at.
+  const lastSpeed = useRef(3);
+  if (game.speed > 0) lastSpeed.current = game.speed;
   // The clock waits while Saved games is open, and goes on as it was when it is closed.
   const resumeSpeed = useRef(0);
   useEffect(() => {
@@ -284,7 +287,7 @@ export function App() {
         e.preventDefault();
       } else if (e.code === keys.pause) {
         e.preventDefault();
-        game.setSpeed(game.speed === 0 ? 3 : 0);
+        game.setSpeed(game.speed === 0 ? lastSpeed.current : 0);
       } else if (/^Digit[1-9]$/.test(e.code) && (e.ctrlKey || e.altKey || e.shiftKey) && !e.metaKey) {
         // Control groups: Ctrl (or Alt) + number keeps the picked formations; Shift + number picks them again.
         e.preventDefault();
@@ -951,6 +954,7 @@ export function App() {
         speed={game.speed}
         lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
+        resumeAt={lastSpeed.current}
         onSpeed={(n) => { if (started || online) game.setSpeed(replaying && !online ? 0 : n); }}
         playerName={game.state.countries[player] ? countryName(game.state, player) : playerCountry?.name ?? player}
         playerId={player}
