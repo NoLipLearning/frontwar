@@ -12,6 +12,8 @@ interface Props {
   speed: number;
   /** Number of speeds, not counting pause. */
   speeds: number;
+  /** The speed the play button goes back to. */
+  resumeAt?: number;
   onSpeed: (speed: number) => void;
   /** True while this computer cannot keep up with the chosen speed. */
   lagging?: boolean;
@@ -39,7 +41,7 @@ interface Props {
  * its resources and the row of screens on the left, alerts in the middle, the game clock on the right.
  * The clock is the heart of a real-time-with-pause game, so it always shows whether time is running.
  */
-export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, playerId, playerColour, onFlag, leader, resources, screens, alerts, alarm, utilities }: Props) {
+export function TopBar({ hour, speed, speeds, onSpeed, resumeAt = 3, lagging, playerName, playerId, playerColour, onFlag, leader, resources, screens, alerts, alarm, utilities }: Props) {
   const [time, date] = formatDate(dateFromHour(hour)).split(', ');
   const paused = speed === 0;
   const skinned = useSkinned();
@@ -75,7 +77,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
           <div className={`clock${paused ? ' paused' : ''}`} data-testid="clock">
             <button
               className="clock-play"
-              onClick={() => { sound.play('click'); onSpeed(paused ? 3 : 0); }}
+              onClick={() => { sound.play('click'); onSpeed(paused ? resumeAt : 0); }}
               title={paused ? t('top.resume') : t('app.pauseHint', { key: keyLabel(keys.pause) })}
               aria-label={paused ? t('top.resume') : t('app.pause')}
             >
