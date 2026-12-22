@@ -118,6 +118,11 @@ export function playBreakthrough(world: World, p: BreakthroughParams): Breakthro
       session.advance(1);
       log.push(`${text(s.hour)}: the attack begins`);
     }
+    // The arrows are drawn as soon as the armies are, so they mass where they will attack.
+    if (!begun) for (const g of groups) {
+      const army = g.army ? s.armies[g.army] : undefined;
+      if (army && g.targets.length > 0 && army.target !== CHANNEL) give({ type: 'army.arrow', country: ME, army: army.id, target: CHANNEL, style: g.style });
+    }
     if (begun) for (const g of groups) {
       const army = g.army ? s.armies[g.army] : undefined;
       if (!army || g.targets.length === 0) continue;

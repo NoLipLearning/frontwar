@@ -76,6 +76,8 @@ export interface MapPlan {
   to: number;
   selected: boolean;
   executing: boolean;
+  /** One arm of a pincer: its army and the other's, so the two arrows curve apart and meet at the target. */
+  pincer?: { id: string; partner: string };
 }
 
 export interface MapFleet {
@@ -490,10 +492,22 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           const dx = to.x - fx, dy = to.y - fy, len = Math.hypot(dx, dy) || 1;
           const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
           // A broad arrow with a slight bow, ending in a head at the target.
-          const bend = Math.min(40, len * 0.12);
+          let bend = Math.min(40, len * 0.12);
+          // A pincer's arms swing out, each away from where the other starts, and close on the point.
+          const other = plan.pincer && mapPlans.find((o) => o.pincer?.id === plan.pincer!.partner);
+          if (other && other.from.length > 0) {
+            const at = other.from.map((id) => toScreen(id, w, h));
+            const side = nx * (at.reduce((s, p) => s + p.x, 0) / at.length - fx) + ny * (at.reduce((s, p) => s + p.y, 0) / at.length - fy);
+            // Both starting in one place: the arms part by their army numbers.
+            const away = Math.abs(side) > 8 ? -Math.sign(side) : plan.pincer!.id < plan.pincer!.partner ? 1 : -1;
+            bend = away * Math.max(24, Math.min(110, len * 0.35));
+          }
           const cx = fx + dx / 2 + nx * bend, cy = fy + dy / 2 + ny * bend;
           const head = Math.max(12, Math.min(26, size * 2.2));
-          const ex = to.x - ux * head, ey = to.y - uy * head;
+          // The head points the way the curve arrives.
+          const hl = Math.hypot(to.x - cx, to.y - cy) || 1;
+          const hx = (to.x - cx) / hl, hy = (to.y - cy) / hl;
+          const ex = to.x - hx * head, ey = to.y - hy * head;
           const fill = plan.executing ? '#e0483a' : plan.selected ? '#ff7a45' : 'rgba(244, 238, 222, 0.85)';
           ctx.beginPath();
           ctx.moveTo(fx, fy);
@@ -508,8 +522,8 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           ctx.setLineDash([]);
           ctx.beginPath();
           ctx.moveTo(to.x, to.y);
-          ctx.lineTo(ex + nx * head * 0.6, ey + ny * head * 0.6);
-          ctx.lineTo(ex - nx * head * 0.6, ey - ny * head * 0.6);
+          ctx.lineTo(ex - hy * head * 0.6, ey + hx * head * 0.6);
+          ctx.lineTo(ex + hy * head * 0.6, ey - hx * head * 0.6);
           ctx.closePath();
           ctx.fillStyle = fill;
           ctx.fill();

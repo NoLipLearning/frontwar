@@ -145,6 +145,13 @@ export interface CombatRules {
    */
   rout?: { hours: number };
   /**
+   * A position gives way as a whole: once `brokenShareMilli` of the formations that held a province
+   * have broken in the battle for it, the rest fall back too, whatever organisation they have left
+   * (kept in `GameState.strain` while the battle lasts). Absent: each formation holds until it breaks
+   * itself, so the deepest stack must be ground down to its last formation.
+   */
+  collapse?: { brokenShareMilli: number };
+  /**
    * Attackers press forward while they fight: each hour of a battle they gain this share of an hour's
    * march towards the province they attack, stopping one hour short of entering it while any enemy
    * formation stands there. When the defenders break, the attackers are in at once and can catch them
@@ -1779,10 +1786,12 @@ function battleground(state: GameState, land: LandData, supply: Map<string, Supp
 }
 
 /** What a side can take: the organisation of all its formations, front and reserve, against what its front loses in an hour. */
-function hoursToStand(state: GameState, land: LandData, side: BattleSide): number {
+function hoursToStand(state: GameState, land: LandData, side: BattleSide, shareMilli = MILLI): number {
   let pool = 0, loss = 0;
   for (const id of side.engaged) { const u = state.units[id]!; pool += u.organisationMilli; loss += orgLossFor(state, land, u, side.orgLossMilli); }
   for (const id of side.reserve) pool += state.units[id]!.organisationMilli;
+  // A position that gives way as a whole stands only until that share of it has broken.
+  if (side.engaged.length + side.reserve.length > 1) pool = Math.floor((pool * shareMilli) / MILLI);
   return Math.floor((pool * MILLI) / Math.max(1, loss));
 }
 
@@ -1798,7 +1807,7 @@ export function battleForecaster(state: GameState, land: LandData, countries: Re
     const battle = fight(province, attackers, defenders);
     if (!battle) return 0;
     if (battle.defenders.engaged.length === 0) return MILLI * MILLI;
-    return Math.min(MILLI * MILLI, Math.floor((hoursToStand(state, land, battle.attackers) * MILLI) / Math.max(1, hoursToStand(state, land, battle.defenders))));
+    return Math.min(MILLI * MILLI, Math.floor((hoursToStand(state, land, battle.attackers) * MILLI) / Math.max(1, hoursToStand(state, land, battle.defenders, land.rules.combat.collapse?.brokenShareMilli))));
   };
 }
 
@@ -1913,6 +1922,7 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
   const battles = currentBattles(state, land, keep);
   if (battles.length === 0) {
     if (state.fortunes) delete state.fortunes;
+    if (state.strain) delete state.strain;
     return;
   }
   // The fortunes of war: each side's loss in each battle moves by up to luckMilli either way this hour.
@@ -1934,6 +1944,9 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
     }
     state.fortunes = kept;
   } else if (state.fortunes) delete state.fortunes;
+  // Formations broken so far in each battle for a province, forgotten with the battle.
+  const collapse = land.rules.combat.collapse;
+  const strain: Record<ProvinceId, number> = {};
   const captures: Captures = {};
   const leader = (side: BattleSide) => (side.engaged.length > 0 ? state.units[side.engaged[0]!]?.owner : undefined);
   for (const battle of battles) {
@@ -2000,16 +2013,30 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
       }
       retreatLossMilli = all > 0 && fast * MILLI >= retreat.fastShareMinMilli * all ? retreat.caughtLossMilli : retreat.lossMilli;
     }
+    let givesWay = false;
+    if (collapse) {
+      let broken = state.strain?.[battle.province] ?? 0, holding = 0;
+      for (const id of [...battle.defenders.engaged, ...battle.defenders.reserve]) {
+        const unit = state.units[id];
+        if (!unit || unit.province !== battle.province) continue;
+        if (unit.organisationMilli > 0) holding++;
+        else broken++;
+      }
+      givesWay = broken > 0 && holding > 0 && broken * MILLI >= collapse.brokenShareMilli * (broken + holding);
+      if (broken > 0 && holding > 0 && !givesWay) strain[battle.province] = broken;
+    }
     for (const id of [...battle.defenders.engaged, ...battle.defenders.reserve]) {
       const unit = state.units[id];
-      if (!unit || unit.organisationMilli > 0 || unit.province !== battle.province) continue;
+      if (!unit || (unit.organisationMilli > 0 && !givesWay) || unit.province !== battle.province) continue;
+      // One that still has its order falls back in order: only the broken are run down.
+      const inOrder = unit.organisationMilli > 0;
       const rout = land.rules.combat.rout;
-      const routed = !!rout && unit.brokenHour !== undefined && state.hour - unit.brokenHour <= rout.hours;
+      const routed = !!rout && !inOrder && unit.brokenHour !== undefined && state.hour - unit.brokenHour <= rout.hours;
       let refuge = routed ? 0 : refugeFor(state, land, unit.owner, battle, contested, retreat?.depth, (entering ??= retreat?.depth ? marchedInto(state) : NOBODY));
       let overrun = false;
       if (refuge !== 0 && retreat && retreatLossMilli > 0) {
         // Falling back under fire costs men and kit; the attackers pick up their share of it.
-        const lost = Math.min(unit.strengthMilli - 1, Math.floor((unit.strengthMilli * retreatLossMilli) / MILLI));
+        const lost = Math.min(unit.strengthMilli - 1, Math.floor((unit.strengthMilli * (inOrder ? Math.min(retreat.lossMilli, retreatLossMilli) : retreatLossMilli)) / MILLI));
         if (lost > 0) {
           const dropped: Captures = {};
           noteCapture(state, land, dropped, leader(battle.attackers), unit, lost, captureShareMilli(state, land, battle.attackers));
@@ -2038,7 +2065,7 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
           else standing.set(refuge, [unit]);
         }
         unit.province = refuge;
-        if (land.rules.combat.rout) unit.brokenHour = state.hour;
+        if (land.rules.combat.rout && !inOrder) unit.brokenHour = state.hour;
         delete unit.dugInMilli;
         unit.path = [];
         unit.progressMilli = 0;
@@ -2046,6 +2073,8 @@ export function hourlyCombat(state: GameState, land: LandData, keep?: StandingKe
       }
     }
   }
+  if (Object.keys(strain).length > 0) state.strain = strain;
+  else if (state.strain) delete state.strain;
 }
 
 /** How far, in provinces over its own side's ground, a broken formation may fall back, unless `combat.retreat.depth` says otherwise. */

@@ -114,6 +114,10 @@ export interface ArmyState {
   /** Offensive arrow: the province to drive towards, or 0 for none. */
   target: ProvinceId;
   style: ArrowStyle;
+  /** The other army of a pincer: both drive at the same `target`, and hold once the ring is closed. Absent = none. */
+  pincer?: ArmyId;
+  /** A spearhead's point of main effort: the enemy province it is massed against (see `focus`). Absent = none picked yet. */
+  focus?: ProvinceId;
   aggression: Aggression;
   /** True while the offensive runs. */
   executing: boolean;
@@ -175,9 +179,11 @@ export interface OperationRules {
    * Exploitation: formations at least `fastKmPerDay` fast, in an army on the offensive, drive on
    * through up to `provinces` provinces of empty enemy ground in one order, once they have
    * `readyOrganisationMilli` of their organisation, and do not halt before beaten enemies (under
-   * `beatenOrganisationMilli`). Absent: every attack is one province deep.
+   * `beatenOrganisationMilli`). They stay within `maxLead` provinces (over the country's own ground)
+   * of its slower formations or home ground, so the corridor behind them can be held; formations
+   * already cut off fight their way back towards it instead. Absent: every attack is one province deep.
    */
-  exploit?: { provinces: number; fastKmPerDay: number; readyOrganisationMilli: number; beatenOrganisationMilli: number };
+  exploit?: { provinces: number; fastKmPerDay: number; readyOrganisationMilli: number; beatenOrganisationMilli: number; maxLead?: number };
   /**
    * Encirclement: an army on the offensive may also attack sideways or backwards, into provinces on
    * the drive that would cut the most enemy formations off from their capital (at most `maxDepth`
@@ -187,6 +193,14 @@ export interface OperationRules {
    * only ever go towards the army's target.
    */
   encircle?: { maxDepth: number; minFormations: number; maxPocketProvinces: number; preferMilli: number };
+  /**
+   * A spearhead keeps one point of main effort: the enemy province that is the cheapest way in. It
+   * is massed there, `shareMilli` of the army on the (at most `spearheadProvinces`) front provinces
+   * round it, the fast formations first, and changes its mind only when another way in costs less by
+   * `switchMilli`. Absent: the cheapest front provinces anywhere on the line, picked afresh every
+   * round, with one formation on every other province first.
+   */
+  focus?: { shareMilli: number; switchMilli: number };
   /** For a spearhead: how many front provinces nearest the target attack. */
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
@@ -216,6 +230,39 @@ export interface OperationRules {
   command?: CommandRules;
   /** Fallback lines: a formation below `wornBelowMilli` organisation leaves the front for the line and returns above `returnAboveMilli`. Absent: no fallback lines. */
   fallback?: { wornBelowMilli: number; returnAboveMilli: number };
+}
+
+/** Takes an army out of its pincer, and its partner with it. */
+export function unlinkPincer(state: GameState, id: ArmyId): void {
+  const army = state.armies[id];
+  if (!army?.pincer) return;
+  if (state.armies[army.pincer]?.pincer === id) delete state.armies[army.pincer]!.pincer;
+  delete army.pincer;
+}
+
+/**
+ * Whether a pincer's ring is closed: the meeting province is held by the army's side and both
+ * armies have a formation in it or next to it.
+ */
+export function pincerClosed(state: GameState, land: LandData, army: ArmyState, held: readonly CountryId[], side: ReadonlySet<CountryId> = friendsOf(state, army.owner)): boolean {
+  const partner = army.pincer ? state.armies[army.pincer] : undefined;
+  if (!partner || army.target === 0 || partner.target !== army.target || !side.has(held[army.target]!)) return false;
+  const near = new Set<ProvinceId>([army.target, ...land.neighbours[army.target]!]);
+  return [army, partner].every((a) => a.units.some((u) => near.has(state.units[u]?.province ?? 0)));
+}
+
+/**
+ * What the objective means for an army this round. On its own, an army that holds its target has
+ * finished its offensive. A pincer army keeps its arrow instead, and once the ring is closed it
+ * returns true: no more attacks, hold the ring. (Should the target be lost again, it drives on.)
+ */
+function atObjective(state: GameState, land: LandData, army: ArmyState, held: readonly CountryId[]): boolean {
+  // A partner that is gone, or has no formations left, can close nothing.
+  const partner = army.pincer ? state.armies[army.pincer] : undefined;
+  if (army.pincer && (partner?.pincer !== army.id || partner.units.length === 0)) unlinkPincer(state, army.id);
+  if (army.pincer) return pincerClosed(state, land, army, held);
+  if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
+  return false;
 }
 
 export const armyId = (n: number) => `A${String(n).padStart(7, '0')}`;
@@ -504,6 +551,8 @@ export interface OperationPicture {
   contacts: Contact[];
   /** For a spearhead: the front provinces it attacks from. */
   spearhead: ProvinceId[];
+  /** For a spearhead: the enemy province it is massed against. */
+  focus?: ProvinceId;
   /** Formations wanted on each front province, matching `front`. */
   wanted: number[];
   /** Formations held back in reserve because the front's states cannot feed more (`runOperations`). */
@@ -614,6 +663,18 @@ function linePicture(state: GameState, land: LandData, army: ArmyState, held: Co
     const best = new Map<ProvinceId, number>();
     const cost = wayCost(state, land, army.owner, targetHops);
     for (const c of picture.contacts) best.set(c.own, Math.min(best.get(c.own) ?? Number.MAX_SAFE_INTEGER, cost(c.foe)));
+    if (rules.focus) {
+      let aim = 0, least = Number.MAX_SAFE_INTEGER, kept = Number.MAX_SAFE_INTEGER;
+      for (const c of picture.contacts) {
+        const n = cost(c.foe);
+        if (c.foe === army.focus) kept = n;
+        if (n < least || (n === least && c.foe < aim)) { least = n; aim = c.foe; }
+      }
+      if (kept < Number.MAX_SAFE_INTEGER && Math.floor((kept * (MILLI - rules.focus.switchMilli)) / MILLI) <= least) aim = army.focus!;
+      picture.focus = aim;
+      picture.spearhead = front.filter((p) => land.neighbours[p]!.includes(aim)).sort((a, b) => best.get(a)! - best.get(b)! || a - b).slice(0, rules.spearheadProvinces).sort((a, b) => a - b);
+      return massOnHead(picture, army.units.length, rules.focus.shareMilli, enemiesNear);
+    }
     picture.spearhead = [...front].sort((a, b) => best.get(a)! - best.get(b)! || a - b).slice(0, rules.spearheadProvinces).sort((a, b) => a - b);
     weights = front.map((p) => (picture.spearhead.includes(p) ? rules.spearheadWeight : 1));
   }
@@ -633,6 +694,18 @@ function linePicture(state: GameState, land: LandData, army: ArmyState, held: Co
   let left = n - picture.wanted.reduce((a, b) => a + b, 0);
   const order = front.map((p, i) => i).sort((a, b) => weights[b]! - weights[a]! || (enemiesNear.get(front[b]!) ?? 0) - (enemiesNear.get(front[a]!) ?? 0) || front[a]! - front[b]!);
   for (let k = 0; left > 0; k = (k + 1) % order.length, left--) picture.wanted[order[k]!]! += 1;
+  return picture;
+}
+
+/** The spearhead's places: a share of the army evenly round its point of main effort, then one on each other front province, the most pressed first, and whatever is left at the head too. */
+function massOnHead(picture: OperationPicture, n: number, shareMilli: number, enemiesNear: ReadonlyMap<ProvinceId, number>): OperationPicture {
+  const head = new Set(picture.spearhead);
+  picture.wanted = picture.front.map(() => 0);
+  const heads = picture.front.map((_, i) => i).filter((i) => head.has(picture.front[i]!));
+  const rest = picture.front.map((_, i) => i).filter((i) => !head.has(picture.front[i]!)).sort((a, b) => (enemiesNear.get(picture.front[b]!) ?? 0) - (enemiesNear.get(picture.front[a]!) ?? 0) || picture.front[a]! - picture.front[b]!);
+  const cover = Math.min(rest.length, n - Math.ceil((n * shareMilli) / MILLI));
+  for (const i of rest.slice(0, cover)) picture.wanted[i] = 1;
+  for (let k = 0; k < n - cover; k++) picture.wanted[heads[k % heads.length]!]!++;
   return picture;
 }
 
@@ -820,6 +893,13 @@ export function runOperations(state: GameState, land: LandData): void {
     if (!at) stands.set(country, (at = enemyStands(state, country)));
     return at;
   };
+  // How far ahead of its slower formations each country's ground is, and the way back for those cut off.
+  const leads = new Map<CountryId, Leads>();
+  const leadsOf = (country: CountryId) => {
+    let at = leads.get(country);
+    if (!at) leads.set(country, (at = corridorLeads(state, land, country, held, rules.exploit!)));
+    return at;
+  };
   let forecast: ReturnType<typeof battleForecaster> | undefined;
   const oddsOf = (province: ProvinceId, coming: UnitState[], defenders: UnitState[]) => {
     if (rules.forecastOdds) {
@@ -848,8 +928,8 @@ export function runOperations(state: GameState, land: LandData): void {
       for (const [c, list] of contactsOfMany(land, held, owners)) contactsByCountry.set(c, armyContacts(state, land, held, c, list));
       contacts = contactsByCountry.get(army.owner)!;
     }
-    // The objective taken: the offensive is over and the army holds where it stands.
-    if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
+    // The objective taken: the offensive is over (or, for a pincer, the ring held).
+    const ringHeld = atObjective(state, land, army, held);
     // The sector follows the army into enemy states it takes.
     if (army.plan === 'front' && army.sector.length > 0) growSector(state, land, army, rules.maxSectorStates, contacts);
     const targetHops = army.target > 0 ? targetHopsOf(land, army.target, rules.targetSearchDepth) : undefined;
@@ -891,6 +971,8 @@ export function runOperations(state: GameState, land: LandData): void {
     const surge = rules.attackSurgeMilli;
     const room = land.rules.supply ? (id: string) => surge === undefined && state.states[id]?.owner !== army.owner ? Number.MAX_SAFE_INTEGER : feeds(id) - ((countryLoad.get(id) ?? 0) - (mine.get(id) ?? 0)) : undefined;
     const picture = operationPicture(state, land, army, held, contacts, targetHops, reachOf(state, land, army, held, side), foreign, room);
+    if (picture.focus) army.focus = picture.focus;
+    else if (army.focus !== undefined) delete army.focus;
     if (picture.front.length === 0) {
       // The whole line is across the water from the army: it goes by ship.
       sailToLine(state, land, army, army.units.map((u) => state.units[u]!), wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
@@ -901,7 +983,7 @@ export function runOperations(state: GameState, land: LandData): void {
     if (army.fallback && rules.fallback) units = sendToFallback(state, land, army, units, held, rules.fallback, side);
     // Attacks first, from formations already in place, so their places count as kept.
     const attacking = new Set<UnitId>();
-    const offensive = army.plan === 'front' && army.executing && army.target > 0 && targetHops;
+    const offensive = !ringHeld && army.plan === 'front' && army.executing && army.target > 0 && targetHops;
     if (offensive) {
       committed ??= commitments(state);
       standing ??= standingUnits(state);
@@ -921,6 +1003,16 @@ export function runOperations(state: GameState, land: LandData): void {
       if (!ring) rings.set(army.owner, (ring = rules.encircle ? encirclement(state, land, army.owner, held, rules.encircle, standsOf(army.owner)) : new Set()));
       const turnIn = ring;
       const mayAttack = (own: ProvinceId, foe: ProvinceId) => far(targetHops, foe) <= far(targetHops, own) || turnIn.has(foe);
+      const leash = rules.exploit?.maxLead !== undefined ? leadsOf(army.owner) : undefined;
+      /** Whether a formation may go in at a neighbouring enemy province: not too far ahead of the army, and back towards it when cut off. */
+      const mayGo = (u: UnitState, foe: ProvinceId, sideways: boolean) => {
+        if (leash) {
+          const lead = leash.lead[u.province]!;
+          if (lead === 0) return leash.back[foe]! > 0 && leash.back[foe]! < (leash.back[u.province]! || Number.MAX_SAFE_INTEGER);
+          if (lead > rules.exploit!.maxLead! && isFast(state, land, u, rules.exploit!.fastKmPerDay)) return false;
+        }
+        return sideways ? turnIn.has(foe) : mayAttack(u.province, foe);
+      };
       // No more go at one province than fight there at full strength: the rest crowd in for nothing.
       // Attackers from several sides fight on a wider front (flanking), so more of them fit.
       const free = land.rules.combat.stacking?.freeFormations ?? Number.MAX_SAFE_INTEGER;
@@ -951,9 +1043,10 @@ export function runOperations(state: GameState, land: LandData): void {
           if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
           if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
           const ahead = !from || from.has(u.province);
-          if (!ahead && !(contactsAt.get(u.province) ?? []).some((c) => turnIn.has(c.foe))) { if (tell) behind++; continue; }
+          const alone = leash !== undefined && leash.lead[u.province] === 0;
+          if (!ahead && !alone && !(contactsAt.get(u.province) ?? []).some((c) => turnIn.has(c.foe))) { if (tell) behind++; continue; }
           const foes: ProvinceId[] = [];
-          for (const c of contactsAt.get(u.province) ?? []) if ((ahead ? mayAttack(u.province, c.foe) : turnIn.has(c.foe)) && canEnter(state, land, u.owner, c.foe) && !foes.includes(c.foe)) foes.push(c.foe);
+          for (const c of contactsAt.get(u.province) ?? []) if (mayGo(u, c.foe, !ahead) && canEnter(state, land, u.owner, c.foe) && !foes.includes(c.foe)) foes.push(c.foe);
           if (foes.length === 0) { if (tell) noWay++; continue; }
           ready.push({ u, foes });
         }
@@ -1026,7 +1119,7 @@ export function runOperations(state: GameState, land: LandData): void {
         }
         if (tell) attacked += group.length;
         for (const u of group) {
-          u.path = rules.exploit ? driveOn(state, land, u, target, held, targetHops!, turnIn, rules.exploit, standsOf(army.owner)) : [target];
+          u.path = rules.exploit ? driveOn(state, land, u, target, held, targetHops!, turnIn, rules.exploit, standsOf(army.owner), leash?.lead[u.province]) : [target];
           u.progressMilli = 0;
           u.planned = true;
           delete u.railSteps;
@@ -1041,11 +1134,11 @@ export function runOperations(state: GameState, land: LandData): void {
         if (u.path.length > 0 || u.organisationMilli < drive.readyOrganisationMilli || !isFast(state, land, u, drive.fastKmPerDay)) continue;
         let into = 0;
         for (const c of contactsAt.get(u.province) ?? []) {
-          if (standsOf(army.owner).has(c.foe) || !mayAttack(u.province, c.foe) || (committed.get(c.foe) ?? 0) > 1 || !canEnter(state, land, u.owner, c.foe)) continue;
+          if (standsOf(army.owner).has(c.foe) || !mayGo(u, c.foe, false) || (committed.get(c.foe) ?? 0) > 1 || !canEnter(state, land, u.owner, c.foe)) continue;
           if (into === 0 || far(targetHops, c.foe) < far(targetHops, into) || (far(targetHops, c.foe) === far(targetHops, into) && c.foe < into)) into = c.foe;
         }
         if (into === 0) continue;
-        u.path = driveOn(state, land, u, into, held, targetHops, turnIn, drive, standsOf(army.owner));
+        u.path = driveOn(state, land, u, into, held, targetHops, turnIn, drive, standsOf(army.owner), leash?.lead[u.province]);
         u.progressMilli = 0;
         u.planned = true;
         delete u.railSteps;
@@ -1066,6 +1159,15 @@ export function runOperations(state: GameState, land: LandData): void {
       return true;
     };
     const spare: UnitState[] = [];
+    // A spearhead's places at its point of main effort go to its fast formations first: those not
+    // there yet have theirs kept for them, and march there before anyone else is sent anywhere.
+    // (Before, places were filled in the order formations were raised, so Germany's tanks of May
+    // 1940 stood one to a province along the whole front.)
+    const point = picture.focus && rules.exploit ? new Set(picture.spearhead) : undefined;
+    const quick = (u: UnitState) => point !== undefined && isFast(state, land, u, rules.exploit!.fastKmPerDay);
+    let kept = 0;
+    if (point) for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && quick(u) && !point.has(u.province)) kept++;
+    const pointOpen = () => { let n = 0; for (const p of point!) n += Math.max(0, open.get(p) ?? 0); return n; };
     for (const u of units) {
       if (attacking.has(u.id) || u.path.length === 0) continue;
       const to = u.path[u.path.length - 1]!;
@@ -1075,7 +1177,18 @@ export function runOperations(state: GameState, land: LandData): void {
       if (u.planned && side.has(held[to]!) && !open.has(to)) { spare.push(u); continue; }
       take(to);
     }
-    for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && !take(u.province)) spare.push(u);
+    const idle = units.filter((u) => !attacking.has(u.id) && u.path.length === 0);
+    if (point) {
+      const rush: UnitState[] = [];
+      for (const u of idle) if (quick(u) && !(point.has(u.province) && take(u.province))) rush.push(u);
+      for (const u of rush) {
+        const places = new Map([...point].map((p) => [p, open.get(p) ?? 0] as const));
+        const to = nearestOpening(land, held, side, u.province, places, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
+        if (to !== 0 && to !== u.province && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) { take(to); kept--; }
+        else if (!take(u.province)) spare.push(u);
+      }
+      for (const u of idle) if (!quick(u) && !((!point.has(u.province) || pointOpen() > Math.max(0, kept)) && take(u.province))) spare.push(u);
+    } else for (const u of idle) if (!take(u.province)) spare.push(u);
     let left: UnitState[] = [];
     // Once every place on the line is taken, the rest need not search for one (the reserve).
     let openings = 0;
@@ -1123,6 +1236,44 @@ export function runOperations(state: GameState, land: LandData): void {
 
 const isFast = (state: GameState, land: LandData, u: UnitState, kmPerDay: number) => (formationRule(state, land, u.formation)?.speedKmPerDay ?? 0) >= kmPerDay;
 
+interface Leads {
+  /** By province of the country's own ground: 1 + hops from its slower formations or its side's own soil; 0 = cut off (or not its ground). */
+  lead: Int32Array;
+  /** By enemy or cut-off province: 1 + hops to ground that is not cut off; 0 = no way found within reach. */
+  back: Int32Array;
+}
+
+/** See `exploit.maxLead`: how far each province a country holds is ahead of the ground its army has behind it. */
+function corridorLeads(state: GameState, land: LandData, country: CountryId, held: readonly CountryId[], rule: NonNullable<OperationRules['exploit']>): Leads {
+  const lead = new Int32Array(land.neighbours.length), back = new Int32Array(land.neighbours.length);
+  // The ground joined to home: the country's own soil, and what its side holds next to it.
+  const side = friendsOf(state, country);
+  const joined = new Uint8Array(land.neighbours.length);
+  let ring: ProvinceId[] = [];
+  for (let p = 1; p < land.neighbours.length; p++) {
+    if (!side.has(held[p]!) || state.states[land.state[p] ?? '']?.owner !== held[p]) continue;
+    joined[p] = 1;
+    ring.push(p);
+    lead[p] = 1;
+  }
+  for (let i = 0; i < ring.length; i++) for (const n of land.neighbours[ring[i]!]!) if (!joined[n] && side.has(held[n]!)) { joined[n] = 1; ring.push(n); }
+  const home = ring;
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.owner === country && joined[u.province] && !isFast(state, land, u, rule.fastKmPerDay)) lead[u.province] = 1;
+  }
+  ring = home.filter((p) => lead[p] === 1);
+  for (let i = 0; i < ring.length; i++) for (const n of land.neighbours[ring[i]!]!) if (joined[n] && lead[n] === 0) { lead[n] = lead[ring[i]!]! + 1; ring.push(n); }
+  // The way back: out from the joined ground over enemy or cut-off ground, a dozen provinces at most.
+  let edge = home;
+  for (let d = 1; d <= 12 && edge.length > 0; d++) {
+    const next: ProvinceId[] = [];
+    for (const at of edge) for (const n of land.neighbours[at]!) if (!joined[n] && back[n] === 0) { back[n] = d + 1; next.push(n); }
+    edge = next;
+  }
+  return { lead, back };
+}
+
 /** The provinces formations at war with a country stand in (a set only asked for membership, or sorted first). */
 function enemyStands(state: GameState, country: CountryId): Set<ProvinceId> {
   const foes = new Map<CountryId, boolean>();
@@ -1137,10 +1288,12 @@ function enemyStands(state: GameState, country: CountryId): Set<ProvinceId> {
 }
 
 /** The way of an attack into `first`: for a fast formation, on through empty enemy ground, towards the target or along the ring. */
-function driveOn(state: GameState, land: LandData, u: UnitState, first: ProvinceId, held: readonly CountryId[], targetHops: Int32Array, ring: ReadonlySet<ProvinceId>, rule: NonNullable<OperationRules['exploit']>, stands: ReadonlySet<ProvinceId>): ProvinceId[] {
+function driveOn(state: GameState, land: LandData, u: UnitState, first: ProvinceId, held: readonly CountryId[], targetHops: Int32Array, ring: ReadonlySet<ProvinceId>, rule: NonNullable<OperationRules['exploit']>, stands: ReadonlySet<ProvinceId>, lead?: number): ProvinceId[] {
   const path = [first];
   if (!isFast(state, land, u, rule.fastKmPerDay)) return path;
-  while (path.length < rule.provinces) {
+  // `lead` is one more than the hops behind it (0 when cut off: then one province at a time, home).
+  const most = lead === undefined || rule.maxLead === undefined ? rule.provinces : lead === 0 ? 1 : Math.min(rule.provinces, rule.maxLead + 1 - lead);
+  while (path.length < most) {
     const at = path[path.length - 1]!;
     let best = 0, bestKey: number[] = [];
     for (const n of land.neighbours[at]!) {

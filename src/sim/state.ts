@@ -166,6 +166,8 @@ export interface GameState {
    * being fought have an entry, so it never outgrows the map. Absent when nobody is fighting.
    */
   fortunes?: Record<number, [number, number, number]>;
+  /** Defenders broken so far in each battle still going on, by province (see `combat.collapse`). */
+  strain?: Record<number, number>;
   /** Countries keyed by ID. Always iterate in sorted ID order (rule 7). */
   countries: Record<CountryId, CountryState>;
   /** States of the map keyed by ID. */
