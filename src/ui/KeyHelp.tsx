@@ -16,7 +16,7 @@ export function KeyHelp({ onClose }: { onClose: () => void }) {
       <section className="panel key-help" role="dialog" aria-label={wt('help.title')} data-testid="key-help" onClick={(e) => e.stopPropagation()}>
         <h1>{wt('help.title')}</h1>
         <div className="key-grid">
-          {KEY_ACTIONS.map((a) => <div key={a}><kbd>{keyLabel(s.keys[a])}</kbd> <span>{wt(`key.${a}`)}</span></div>)}
+          {KEY_ACTIONS.filter((a) => a !== 'console' || s.devTools).map((a) => <div key={a}><kbd>{keyLabel(s.keys[a])}</kbd> <span>{wt(`key.${a}`)}</span></div>)}
           {FIXED.map(([k, text]) => <div key={text}><kbd>{k}</kbd> <span>{wt(text as 'help.title')}</span></div>)}
         </div>
         <button onClick={onClose}>{wt('help.close')}</button>

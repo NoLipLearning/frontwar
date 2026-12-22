@@ -5,47 +5,51 @@ import { MODS_IN_USE } from '../game/setup';
 import { st } from './lang/setup.en';
 import { askConfirm } from './confirm';
 import { t } from './lang/en';
-import { DEFAULT_KEYS, KEY_ACTIONS, NEWS_GROUPS, NEWS_MODES, SKINS, TEXT_SIZES, UI_SCALES, type NewsMode, keyLabel, settings, useSettings, type KeyAction } from './settings';
+import { AUTOSAVE_DAYS, DEFAULT_KEYS, KEY_ACTIONS, NEWS_GROUPS, NEWS_MODES, SKINS, TEXT_SIZES, UI_SCALES, type NewsMode, keyLabel, fitScale, reservedKey, settings, useSettings, type KeyAction } from './settings';
 
 /** Keys, autosave and pausing on events. Kept in this browser, not in the save. */
 export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods: () => void }) {
   const s = useSettings();
   const [binding, setBinding] = useState<KeyAction | ''>('');
   const [note, setNote] = useState('');
+  // The console's key is a developer tool: listed only while those are on.
+  const actions = KEY_ACTIONS.filter((a) => a !== 'console' || s.devTools);
   useEffect(() => {
     if (binding === '') return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      // Digits, arrows, Page keys and Escape keep their fixed jobs (speed, map, groups).
-      if (/^(Digit|Arrow|Page|Numpad)|^Escape$/.test(e.code)) { setBinding(''); return; }
-      if (e.code !== 'Escape') {
-        // A key does one thing: whatever had it before swaps with this action.
-        const keys = { ...s.keys };
-        const other = KEY_ACTIONS.find((a) => a !== binding && keys[a] === e.code);
-        if (other) keys[other] = keys[binding];
-        keys[binding] = e.code;
-        settings.update({ keys });
-      }
+      // Escape, digits, arrows and Page keys keep their fixed jobs (speed, map, groups): they end the wait.
+      if (/^(Digit|Arrow|Page|Numpad)|^Escape$/.test(e.code)) { setBinding(''); setNote(''); return; }
+      // Ctrl, Shift, Alt and Tab, and anything held with them, are refused; the wait goes on.
+      if (reservedKey(e.code) || e.ctrlKey || e.metaKey || e.altKey) { setNote(wt('settings.keyRefused')); return; }
+      // A key does one thing: whatever had it before swaps with this action.
+      const keys = { ...s.keys };
+      const other = KEY_ACTIONS.find((a) => a !== binding && keys[a] === e.code);
+      if (other) keys[other] = keys[binding];
+      keys[binding] = e.code;
+      settings.update({ keys });
+      setNote('');
       setBinding('');
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [binding, s.keys]);
   return (
-    <div className="overlay" role="dialog" aria-label={wt('settings.title')} data-testid="settings">
+    <div className="overlay over-start" role="dialog" aria-label={wt('settings.title')} data-testid="settings">
       <section className="panel start-panel">
         <h1>{wt('settings.title')}</h1>
         <h2>{wt('settings.keys')}</h2>
         <p className="hint">{wt('settings.keysWhy')}</p>
         <div className="key-grid">
-          {KEY_ACTIONS.map((action) => (
+          {actions.map((action) => (
             <label key={action}>
               <span>{wt(`key.${action}`)}</span>
               <button className={binding === action ? 'active' : ''} data-testid={`key-${action}`} onClick={() => setBinding(action)}>{binding === action ? wt('settings.press') : keyLabel(s.keys[action])}</button>
             </label>
           ))}
         </div>
+        {note && binding !== '' && <p className="hint" role="status">{note}</p>}
         <button onClick={() => settings.update({ keys: DEFAULT_KEYS })}>{wt('settings.reset')}</button>
         <h2>{wt('settings.all')}</h2>
         <p className="hint">{wt('settings.allWhy')}</p>
@@ -67,10 +71,10 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
             }} />
           </label>
         </div>
-        {note && <p className="hint" role="status">{note}</p>}
+        {note && binding === '' && <p className="hint" role="status">{note}</p>}
         <h2>{wt('settings.autosave')}</h2>
         <select value={s.autosaveDays} title={wt('settings.autosaveWhy')} data-testid="autosave" onChange={(e) => settings.update({ autosaveDays: Number(e.target.value) })}>
-          {[0, 30, 90, 365].map((n) => <option key={n} value={n}>{wt(`settings.autosave.${n}`)}</option>)}
+          {AUTOSAVE_DAYS.map((n) => <option key={n} value={n}>{wt(`settings.autosave.${n}`)}</option>)}
         </select>
         <label className="tick">
           <input type="checkbox" checked={s.pauseOnEvent} onChange={(e) => settings.update({ pauseOnEvent: e.target.checked })} />
@@ -97,6 +101,7 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
             {UI_SCALES.map((n) => <option key={n} value={n}>{n}%</option>)}
           </select>
         </label>
+        {fitScale(window.innerWidth, s.textSize, s.uiScale).ui < s.uiScale && <p className="hint" data-testid="ui-scale-capped">{wt('settings.scaleCapped', { n: fitScale(window.innerWidth, s.textSize, s.uiScale).ui })}</p>}
         <label className="tick" title={st('settings.nightMapWhy')}>
           <input type="checkbox" checked={s.nightMap} data-testid="night-map" onChange={(e) => settings.update({ nightMap: e.target.checked })} />
           <span>{st('settings.nightMap')}</span>
@@ -130,8 +135,12 @@ export function SettingsPanel({ onClose, onMods }: { onClose: () => void; onMods
         <label className="tick">
           <span>{wt('settings.language')}</span>
           <select value={s.language} title={wt('settings.languageWhy')} data-testid="language" onChange={(e) => settings.update({ language: e.target.value })}>
-            {Object.values(LANGUAGES).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {Object.values(LANGUAGES).filter((l) => l.id !== 'test' || s.devTools || s.language === 'test').map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
+        </label>
+        <label className="tick" title={wt('settings.devToolsWhy')}>
+          <input type="checkbox" data-testid="dev-tools" checked={s.devTools} onChange={(e) => settings.update({ devTools: e.target.checked, ...(e.target.checked || s.language !== 'test' ? {} : { language: 'en' }) })} />
+          <span>{wt('settings.devTools')}</span>
         </label>
         <h2 title={st('news.why')}>{st('settings.news')}</h2>
         <p className="hint">{st('news.why')}</p>

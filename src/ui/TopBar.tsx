@@ -48,9 +48,12 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
   useEffect(() => {
     const el = bar.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`));
+    // The bar may be shrunk to fit (--bar-fit), which its own height does not count.
+    const measure = () => document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(el.offsetHeight * Number(getComputedStyle(el).zoom || 1))}px`);
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   return (
     <header className="topbar" ref={bar}>
@@ -117,8 +120,13 @@ export function SoundMenu() {
     const close = (e: PointerEvent) => {
       if (!(e.target as HTMLElement).closest('.sound-menu')) setOpen(false);
     };
+    // Escape closes the sliders and nothing else.
+    const escape = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); setOpen(false); }
+    };
     window.addEventListener('pointerdown', close);
-    return () => window.removeEventListener('pointerdown', close);
+    window.addEventListener('keydown', escape, true);
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', escape, true); };
   }, [open]);
   const slider = (key: 'master' | 'effects' | 'music') => (
     <label className="sound-row">
