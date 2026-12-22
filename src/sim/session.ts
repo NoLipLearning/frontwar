@@ -103,6 +103,8 @@ export class GameSession {
    * because the recorded commands already hold what the computer did.
    */
   aiCountries: string[] = [];
+  /** For test tools that play a country's armies by hand: computer orders it returns true for are not given. */
+  withhold?: (command: Command) => boolean;
   /**
    * Every this many game days the session saves a checkpoint and forgets older commands,
    * so the record stays small however long the game runs (architecture rule 9). 0 turns it off.
@@ -149,6 +151,7 @@ export class GameSession {
   }
 
   private record(command: Command, seq: number): CommandResult {
+    if (seq >= AI_SEQ_BASE && this.withhold?.(command)) return { ok: false, reason: 'Withheld by a test tool' };
     const result = applyCommand(this.state, command, this.rules, this.land);
     this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE);
     if (result.ok) this.history.push({ hour: this.state.hour, seq, command });

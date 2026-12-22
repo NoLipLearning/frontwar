@@ -10,6 +10,8 @@ export interface Cut {
   depth: number;
   /** The defender's formations left with no way overland to their capital once the drive is made. */
   formations: number;
+  /** The provinces of the drive, the first one next to the attacker's ground. */
+  drive: ProvinceId[];
   /** All the defender's formations. */
   of: number;
 }
@@ -60,7 +62,8 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     let cutOff = 0;
     for (const [q, n] of at) if (!seen[q] && !corridor[q] && enemy(q)) cutOff += n;
     const d = depthOf[to]!;
-    if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, of };
+    if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, drive: [], of };
   }
+  if (best) for (let q = best.to; q !== 0; q = parent[q]!) best.drive.unshift(q);
   return best;
 }

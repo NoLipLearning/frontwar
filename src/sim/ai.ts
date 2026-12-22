@@ -2478,7 +2478,9 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   const expedition = (t: Theatre) => {
     const r = rankOf(t);
     const milli = r >= 0 ? campaignList[r]!.expeditionMilli : undefined;
-    if (milli === undefined || t.contacts.some((c) => held[c.own] === country)) return -1;
+    // Only the country's own soil lifts the cap: one province taken from the enemy abroad used to
+    // count as home ground, and Britain then sent its whole army after the first small success.
+    if (milli === undefined || t.contacts.some((c) => held[c.own] === country && state.states[land.state[c.own]!]?.owner === country)) return -1;
     return Math.ceil((ownCount * milli) / MILLI);
   };
   const capped = new Map<Theatre, number>();

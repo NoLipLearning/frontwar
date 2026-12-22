@@ -1,12 +1,13 @@
 import type { Terrain } from './world';
 import { note, noting } from './diary';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { atWar, canEnter, controllerOf, findPath, friendsOf, holdersOf, railStepsOf, setMarching, stackingMilli, supplyCapacityMilli, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, battleForecaster, canEnter, controllerOf, findPath, friendsOf, holdersOf, railStepsOf, setMarching, stackingMilli, supplyCapacityMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import { checkLanding, checkSail, convoysInLandings, orderLanding, orderSail, sailDays, sailKm } from './landings';
 import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
+import { bestCut } from './pockets';
 
 /**
  * Armies, generals and Operations (battle plans).
@@ -158,6 +159,34 @@ export interface OperationRules {
   attackSurgeMilli?: number;
   /** Massed attacks: an army sends every formation that can reach its best point in together, then looks again (see runOperations). Absent: each formation picks its own target. */
   massAttacks?: boolean;
+  /**
+   * Odds before an attack come from the battle itself, worked out by the rules it would be fought by
+   * (`battleForecaster`), not from attack and defence figures alone, which left out armour, research,
+   * supply, air support and dug-in defenders: tanks that beat infantry in every trial were held back.
+   */
+  forecastOdds?: boolean;
+  /**
+   * With `forecastOdds`: how many formations may go in at one province, in thousandths of those that
+   * fight there without crowding. The commander tries the plain number and this one, and takes the
+   * better odds: a deeper attack is a little crowded but has fresh formations to put in.
+   */
+  deepAttackMilli?: number;
+  /**
+   * Exploitation: formations at least `fastKmPerDay` fast, in an army on the offensive, drive on
+   * through up to `provinces` provinces of empty enemy ground in one order, once they have
+   * `readyOrganisationMilli` of their organisation, and do not halt before beaten enemies (under
+   * `beatenOrganisationMilli`). Absent: every attack is one province deep.
+   */
+  exploit?: { provinces: number; fastKmPerDay: number; readyOrganisationMilli: number; beatenOrganisationMilli: number };
+  /**
+   * Encirclement: an army on the offensive may also attack sideways or backwards, into provinces on
+   * the drive that would cut the most enemy formations off from their capital (at most `maxDepth`
+   * provinces deep, and only when it would cut off at least `minFormations`), and into pockets of at
+   * most `maxPocketProvinces` provinces already cut off. Odds at a province on such a drive count
+   * `preferMilli` when it chooses where to attack (not when it asks whether to). Absent: attacks
+   * only ever go towards the army's target.
+   */
+  encircle?: { maxDepth: number; minFormations: number; maxPocketProvinces: number; preferMilli: number };
   /** For a spearhead: how many front provinces nearest the target attack. */
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
@@ -783,6 +812,27 @@ export function runOperations(state: GameState, land: LandData): void {
   const capacity = new Map<string, number>();
   // Countries with no state left that has room this round: their reserve stops looking.
   const noRoom = new Set<CountryId>();
+  // Where each country on the offensive may turn in to cut enemies off, and where its enemies stand: worked out once per round.
+  const rings = new Map<CountryId, ReadonlySet<ProvinceId>>();
+  const stands = new Map<CountryId, ReadonlySet<ProvinceId>>();
+  const standsOf = (country: CountryId) => {
+    let at = stands.get(country);
+    if (!at) stands.set(country, (at = enemyStands(state, country)));
+    return at;
+  };
+  let forecast: ReturnType<typeof battleForecaster> | undefined;
+  const oddsOf = (province: ProvinceId, coming: UnitState[], defenders: UnitState[]) => {
+    if (rules.forecastOdds) {
+      if (!forecast) {
+        const inWar = new Set<CountryId>();
+        for (const key of state.wars) for (const c of key.split('|')) inWar.add(c);
+        forecast = battleForecaster(state, land, inWar);
+      }
+      return forecast(province, coming, defenders);
+    }
+    const attack = estimatePower(state, land, coming, province, true, armies!, new Set(coming.map((m) => m.province)).size);
+    return Math.floor((attack * MILLI) / Math.max(1, estimatePower(state, land, defenders, province, false, armies!)));
+  };
   for (const id of ids) {
     const army = state.armies[id]!;
     if (army.invasion && runInvasion(state, land, army, held)) continue;
@@ -867,6 +917,10 @@ export function runOperations(state: GameState, land: LandData): void {
       armies ??= armyOfUnits(state);
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
+      let ring = rings.get(army.owner);
+      if (!ring) rings.set(army.owner, (ring = rules.encircle ? encirclement(state, land, army.owner, held, rules.encircle, standsOf(army.owner)) : new Set()));
+      const turnIn = ring;
+      const mayAttack = (own: ProvinceId, foe: ProvinceId) => far(targetHops, foe) <= far(targetHops, own) || turnIn.has(foe);
       // No more go at one province than fight there at full strength: the rest crowd in for nothing.
       // Attackers from several sides fight on a wider front (flanking), so more of them fit.
       const free = land.rules.combat.stacking?.freeFormations ?? Number.MAX_SAFE_INTEGER;
@@ -896,9 +950,10 @@ export function runOperations(state: GameState, land: LandData): void {
         for (const u of units) {
           if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
           if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
-          if (from && !from.has(u.province)) { if (tell) behind++; continue; }
+          const ahead = !from || from.has(u.province);
+          if (!ahead && !(contactsAt.get(u.province) ?? []).some((c) => turnIn.has(c.foe))) { if (tell) behind++; continue; }
           const foes: ProvinceId[] = [];
-          for (const c of contactsAt.get(u.province) ?? []) if (far(targetHops, c.foe) <= far(targetHops, u.province) && canEnter(state, land, u.owner, c.foe) && !foes.includes(c.foe)) foes.push(c.foe);
+          for (const c of contactsAt.get(u.province) ?? []) if ((ahead ? mayAttack(u.province, c.foe) : turnIn.has(c.foe)) && canEnter(state, land, u.owner, c.foe) && !foes.includes(c.foe)) foes.push(c.foe);
           if (foes.length === 0) { if (tell) noWay++; continue; }
           ready.push({ u, foes });
         }
@@ -907,24 +962,30 @@ export function runOperations(state: GameState, land: LandData): void {
         const taken = new Set<UnitId>();
         let full = false;
         for (;;) {
-          let best = 0, bestRatio = -1, bestFar = 0, bestGroup: UnitState[] = [];
+          let best = 0, bestScore = -1, bestRatio = -1, bestFar = 0, bestGroup: UnitState[] = [];
           for (const foe of candidates) {
             const space = crowdAt(foe) - (committed.get(foe) ?? 0) - (plans.get(foe)?.length ?? 0);
             const can = ready.filter((r) => !taken.has(r.u.id) && r.foes.includes(foe)).map((r) => r.u);
             if (can.length === 0) continue;
             if (space <= 0) { full = true; continue; }
-            const group = can.sort((a, b) => punch(b) - punch(a) || (a.id < b.id ? -1 : 1)).slice(0, space);
+            const strongest = can.sort((a, b) => punch(b) - punch(a) || (a.id < b.id ? -1 : 1));
+            let group = strongest.slice(0, space);
             const defenders = defendersAt(foe);
             let ratio = Number.MAX_SAFE_INTEGER;
             if (defenders.length > 0) {
-              const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[m.path.length - 1] === foe && m.path.length === 1);
+              const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[0] === foe);
               const coming = [...onTheWay, ...group];
-              const attack = estimatePower(state, land, coming, foe, true, armies, new Set(coming.map((m) => m.province)).size);
-              const defence = estimatePower(state, land, defenders, foe, false, armies);
-              ratio = Math.floor((attack * MILLI) / Math.max(1, defence));
+              ratio = oddsOf(foe, coming, defenders);
+              const deep = rules.forecastOdds && rules.deepAttackMilli ? space + Math.floor((crowdAt(foe) * (rules.deepAttackMilli - MILLI)) / MILLI) : 0;
+              if (deep > space && strongest.length > space) {
+                const more = strongest.slice(0, deep);
+                const odds = oddsOf(foe, [...onTheWay, ...more], defenders);
+                if (odds > ratio) { ratio = odds; group = more; }
+              }
             }
             const hops = far(targetHops, foe);
-            if (best === 0 || ratio > bestRatio || (ratio === bestRatio && (hops < bestFar || (hops === bestFar && foe < best)))) { best = foe; bestRatio = ratio; bestFar = hops; bestGroup = group; }
+            const score = defenders.length > 0 && turnIn.has(foe) ? Math.floor((ratio * rules.encircle!.preferMilli) / MILLI) : ratio;
+            if (best === 0 || score > bestScore || (score === bestScore && (hops < bestFar || (hops === bestFar && foe < best)))) { best = foe; bestScore = score; bestRatio = ratio; bestFar = hops; bestGroup = group; }
           }
           if (best === 0 || (army.aggression !== 'bold' && bestRatio < rules.oddsMilli[army.aggression])) break;
           plans.set(best, bestGroup);
@@ -941,7 +1002,7 @@ export function runOperations(state: GameState, land: LandData): void {
         // front leans on the weakest point that is no further away.
         let best = 0, bestKey: number[] = [];
         for (const c of contactsAt.get(u.province) ?? []) {
-          if (far(targetHops, c.foe) > far(targetHops, u.province) || !canEnter(state, land, u.owner, c.foe)) continue;
+          if (!mayAttack(u.province, c.foe) || !canEnter(state, land, u.owner, c.foe)) continue;
           const load = (plans.get(c.foe)?.length ?? 0) + (committed.get(c.foe) ?? 0);
           if (load >= crowdAt(c.foe)) { full = true; continue; }
           const key = army.style === 'spearhead'
@@ -959,15 +1020,13 @@ export function runOperations(state: GameState, land: LandData): void {
         const defenders = defendersAt(target);
         if (defenders.length > 0 && army.aggression !== 'bold') {
           // Weigh the odds as a commander would: the strength that fits on the ground, both sides.
-          const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[m.path.length - 1] === target && m.path.length === 1);
+          const onTheWay = state.marching.map((id) => state.units[id]!).filter((m) => m.owner === army.owner && m.path[0] === target);
           const coming = [...onTheWay, ...group];
-          const attack = estimatePower(state, land, coming, target, true, armies, new Set(coming.map((m) => m.province)).size);
-          const defence = estimatePower(state, land, defenders, target, false, armies);
-          if (attack * MILLI < defence * rules.oddsMilli[army.aggression]) { if (tell) refused += group.length; continue; }
+          if (oddsOf(target, coming, defenders) < rules.oddsMilli[army.aggression]) { if (tell) refused += group.length; continue; }
         }
         if (tell) attacked += group.length;
         for (const u of group) {
-          u.path = [target];
+          u.path = rules.exploit ? driveOn(state, land, u, target, held, targetHops!, turnIn, rules.exploit, standsOf(army.owner)) : [target];
           u.progressMilli = 0;
           u.planned = true;
           delete u.railSteps;
@@ -975,6 +1034,24 @@ export function runOperations(state: GameState, land: LandData): void {
           attacking.add(u.id);
           committed.set(target, (committed.get(target) ?? 0) + 1);
         }
+      }
+      // Exploitation: fast formations not yet rested enough to attack still pour into empty ground, two to a province.
+      const drive = rules.exploit;
+      if (drive) for (const u of units) {
+        if (u.path.length > 0 || u.organisationMilli < drive.readyOrganisationMilli || !isFast(state, land, u, drive.fastKmPerDay)) continue;
+        let into = 0;
+        for (const c of contactsAt.get(u.province) ?? []) {
+          if (standsOf(army.owner).has(c.foe) || !mayAttack(u.province, c.foe) || (committed.get(c.foe) ?? 0) > 1 || !canEnter(state, land, u.owner, c.foe)) continue;
+          if (into === 0 || far(targetHops, c.foe) < far(targetHops, into) || (far(targetHops, c.foe) === far(targetHops, into) && c.foe < into)) into = c.foe;
+        }
+        if (into === 0) continue;
+        u.path = driveOn(state, land, u, into, held, targetHops, turnIn, drive, standsOf(army.owner));
+        u.progressMilli = 0;
+        u.planned = true;
+        delete u.railSteps;
+        setMarching(state, u.id, true);
+        attacking.add(u.id);
+        committed.set(into, (committed.get(into) ?? 0) + 1);
       }
       if (tell) note(state.hour, army.owner, army.id, 'exec.round', { units: units.length, attacked, fighting, refused, crowded, moving, notReady, behind, noWay, target: army.target });
     }
@@ -1042,6 +1119,80 @@ export function runOperations(state: GameState, land: LandData): void {
     // Formations that cannot walk to any part of the line sail to it.
     if (left.length > 0) sailToLine(state, land, army, left, wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
   }
+}
+
+const isFast = (state: GameState, land: LandData, u: UnitState, kmPerDay: number) => (formationRule(state, land, u.formation)?.speedKmPerDay ?? 0) >= kmPerDay;
+
+/** The provinces formations at war with a country stand in (a set only asked for membership, or sorted first). */
+function enemyStands(state: GameState, country: CountryId): Set<ProvinceId> {
+  const foes = new Map<CountryId, boolean>();
+  const out = new Set<ProvinceId>();
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    let foe = foes.get(u.owner);
+    if (foe === undefined) foes.set(u.owner, (foe = atWar(state, country, u.owner)));
+    if (foe) out.add(u.province);
+  }
+  return out;
+}
+
+/** The way of an attack into `first`: for a fast formation, on through empty enemy ground, towards the target or along the ring. */
+function driveOn(state: GameState, land: LandData, u: UnitState, first: ProvinceId, held: readonly CountryId[], targetHops: Int32Array, ring: ReadonlySet<ProvinceId>, rule: NonNullable<OperationRules['exploit']>, stands: ReadonlySet<ProvinceId>): ProvinceId[] {
+  const path = [first];
+  if (!isFast(state, land, u, rule.fastKmPerDay)) return path;
+  while (path.length < rule.provinces) {
+    const at = path[path.length - 1]!;
+    let best = 0, bestKey: number[] = [];
+    for (const n of land.neighbours[at]!) {
+      if (n === u.province || path.includes(n) || stands.has(n) || !atWar(state, u.owner, held[n]!) || !canEnter(state, land, u.owner, n)) continue;
+      const hops = far(targetHops, n);
+      if (hops >= far(targetHops, at) && !ring.has(n)) continue;
+      const key = [ring.has(n) ? 0 : 1, hops, n];
+      if (best === 0 || lexLess(key, bestKey)) { best = n; bestKey = key; }
+    }
+    if (best === 0) break;
+    path.push(best);
+  }
+  return path;
+}
+
+/**
+ * Where a country on the offensive may turn sideways: the best drive to cut each neighbouring
+ * enemy's armies off from its capital, and the small pockets of enemy ground, with formations in
+ * them, that no longer join any enemy capital overland.
+ */
+function encirclement(state: GameState, land: LandData, country: CountryId, held: CountryId[], rule: NonNullable<OperationRules['encircle']>, stands: ReadonlySet<ProvinceId>): Set<ProvinceId> {
+  const out = new Set<ProvinceId>();
+  const foes = new Set<CountryId>();
+  for (const key of state.wars) {
+    const [a, b] = key.split('|') as [CountryId, CountryId];
+    if (a === country) foes.add(b);
+    else if (b === country) foes.add(a);
+  }
+  if (foes.size === 0) return out;
+  const near = new Set<CountryId>();
+  for (let p = 1; p < held.length; p++) if (held[p] === country) for (const n of land.neighbours[p]!) if (foes.has(held[n]!)) near.add(held[n]!);
+  for (const foe of [...near].sort()) {
+    const cut = bestCut(state, land, held, country, foe, rule.maxDepth);
+    if (cut && cut.formations >= rule.minFormations) for (const p of cut.drive) out.add(p);
+  }
+  const mark = new Uint8Array(held.length);
+  const queue: ProvinceId[] = [];
+  const spread = (from: number) => { for (let i = from; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) if (mark[n] === 0 && foes.has(held[n]!)) { mark[n] = 1; queue.push(n); } };
+  for (const foe of [...foes].sort()) {
+    const capital = state.countries[foe]?.capital ?? 0;
+    if (capital > 0 && held[capital] === foe && mark[capital] === 0) { mark[capital] = 1; queue.push(capital); }
+  }
+  spread(0);
+  for (const p of [...stands].sort((a, b) => a - b)) {
+    if (mark[p] !== 0 || !foes.has(held[p]!)) continue;
+    const start = queue.length;
+    mark[p] = 1;
+    queue.push(p);
+    spread(start);
+    if (queue.length - start <= rule.maxPocketProvinces) for (let i = start; i < queue.length; i++) out.add(queue[i]!);
+  }
+  return out;
 }
 
 /** Every province of an army's line, reachable on foot or not. */

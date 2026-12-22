@@ -162,6 +162,9 @@ describe('battles', () => {
   it('a broken defender chased and broken again before it can rally is routed; without the rule it only falls back', () => {
     const chase = (rout: { hours: number } | undefined) => {
       const kept = land.rules.combat.rout;
+      // The harder retreat (overrun, short falls back) also destroys chased formations; this test is about the rout rule alone.
+      const keptRetreat = land.rules.combat.retreat;
+      delete land.rules.combat.retreat;
       land.rules.combat.rout = rout;
       try {
         const { german, french } = border('plains');
@@ -189,6 +192,7 @@ describe('battles', () => {
         return state.units[defender.id] !== undefined;
       } finally {
         land.rules.combat.rout = kept;
+        land.rules.combat.retreat = keptRetreat;
       }
     };
     expect(chase({ hours: 24 * 4 })).toBe(false);
