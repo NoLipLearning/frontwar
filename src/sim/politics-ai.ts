@@ -18,6 +18,7 @@ import {
   isJustifying,
   justifyDays,
   lawAllowed,
+  neutral,
   overlordOf,
   stabilityOf,
   validatePoliticsCommand,
@@ -116,6 +117,7 @@ function heldOut(state: GameState, ai: DiplomacyAiRules, country: CountryId, lea
 }
 
 function isolated(state: GameState, ai: DiplomacyAiRules, country: CountryId): boolean {
+  if (neutral(state, country)) return true;
   if (isFree(state)) return false;
   const until = ai.commitmentsNotBefore[country];
   return until !== undefined && Math.floor(state.hour / HOURS_PER_DAY) < dayFromText(until);

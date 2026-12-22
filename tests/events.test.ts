@@ -10,13 +10,17 @@ import {
   createInitialState,
   hourOfDate,
   shareLost,
+  capitalHeld,
+  surrenderTable,
   type EconomyRules,
+  type PeaceRules,
   type EventsData,
   type LandRules,
   type TerrainRules,
   type WorldMap,
 } from '../src/sim';
 import { hasEventText } from '../src/ui/lang/events.en';
+import { factionOf, neutral, planWarEntries } from '../src/sim/politics';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
@@ -195,6 +199,34 @@ describe('the United States enters the war', () => {
     expect(session.issue({ type: 'event.answer', country: 'ITA', event: 'italy_armistice', option: 0 }).ok).toBe(true);
     expect(state.wars.some((w) => w.split('|').includes('ITA'))).toBe(false);
     expect(state.diplomacy.factions['1']!.members).not.toContain('ITA');
+  });
+
+  it('France asks for terms once the enemy holds Paris, and gives up sooner', () => {
+    const state = start();
+    const session = new GameSession(state, { ...rules, politics: land.politicsRules }, land);
+    openWar(state, 'DEU', 'FRA');
+    state.hour = day('1940-06-01');
+    state.events = { pending: [], done: [], decisions: {} };
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'fra_armistice')).toBe(false);
+    state.diplomacy.factions.allies = { id: 'allies', name: 'Allies', leader: 'GBR', members: ['FRA', 'GBR'] };
+    state.diplomacy.guarantees.push('FRA>GRC');
+    const drawn = planWarEntries(state, 'ITA', 'GRC');
+    expect([...drawn.joins, ...drawn.calls].some((e) => e.country === 'FRA')).toBe(true);
+    const paris = state.countries.FRA!.capital;
+    state.control[paris] = 'DEU';
+    expect(capitalHeld(state, 'FRA')).toBe(true);
+    const peace = read('data/rules/peace.json') as PeaceRules;
+    const before = surrenderTable(state, land, peace).get('FRA')!.limitMilli;
+    session.advance(24);
+    expect(state.events!.pending.some((p) => p.event === 'fra_armistice')).toBe(true);
+    expect(session.issue({ type: 'event.answer', country: 'FRA', event: 'fra_armistice', option: 0 }).ok).toBe(true);
+    expect(surrenderTable(state, land, peace).get('FRA')!.limitMilli).toBe(before - 300);
+    // The armistice government leaves its faction and is drawn into no new war (Vichy stayed neutral).
+    expect(factionOf(state, 'FRA')).toBeUndefined();
+    expect(neutral(state, 'FRA')).toBe(true);
+    const sides = planWarEntries(state, 'ITA', 'GRC');
+    expect([...sides.joins, ...sides.calls].some((e) => e.country === 'FRA')).toBe(false);
   });
 
   it('Germany turns on the Soviet Union only once its war with France is over', () => {

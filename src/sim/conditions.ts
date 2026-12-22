@@ -25,6 +25,8 @@ export const MODIFIERS = [
   'stabilityMilli',
   /** Flat change to war support, in thousandths. */
   'warSupportMilli',
+  /** Above 0: the country joins no faction and is drawn into no new war (an armistice government). */
+  'neutralityMilli',
 ] as const;
 export type Modifier = (typeof MODIFIERS)[number];
 /** The most (or least) the Conditions of one country may add up to for one modifier that is a share: 50%. */

@@ -115,6 +115,7 @@ export const agendaEn: Record<string, string> = {
   'modifier.stabilityMilli': '{sign}{n}% stability',
   'modifier.warSupportMilli': '{sign}{n}% war support',
   'modifier.surrenderLineMilli': '{sign}{n} points on the surrender line (gives up only after losing more)',
+  'modifier.neutralityMilli': 'Neutral: joins no faction and is drawn into no new war',
 
   // Conditions
   'condition.fra_divided_republic': 'A divided republic',
