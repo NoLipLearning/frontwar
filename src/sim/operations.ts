@@ -201,6 +201,8 @@ export interface OperationRules {
    * round, with one formation on every other province first.
    */
   focus?: { shareMilli: number; switchMilli: number };
+  /** How many formations over its share a front province may keep before they are sent along the line. Absent: none. */
+  settleExtra?: number;
   /** For a spearhead: how many front provinces nearest the target attack. */
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
@@ -1189,6 +1191,24 @@ export function runOperations(state: GameState, land: LandData): void {
       }
       for (const u of idle) if (!quick(u) && !((!point.has(u.province) || pointOpen() > Math.max(0, kept)) && take(u.province))) spare.push(u);
     } else for (const u of idle) if (!take(u.province)) spare.push(u);
+    // Formations already on the line stay there: they leave it only for a place nobody covers, or when
+    // more than `settleExtra` too many stand in one province. (Before, the shares moved a little with
+    // every province won or lost, and half of an army was always marching along the line.)
+    if (rules.settleExtra !== undefined && spare.length > 0) {
+      const covered = new Set<ProvinceId>();
+      for (const u of units) if (!attacking.has(u.id)) covered.add(u.path.length > 0 ? u.path[u.path.length - 1]! : u.province);
+      let gaps = 0;
+      for (const [p, n] of open) if (n > 0 && !covered.has(p)) gaps++;
+      const extra = new Map<ProvinceId, number>();
+      const movers: UnitState[] = [];
+      for (const u of spare) {
+        const n = (extra.get(u.province) ?? 0) + 1;
+        if (u.path.length > 0 || !open.has(u.province) || n > rules.settleExtra || movers.length < gaps) { movers.push(u); continue; }
+        extra.set(u.province, n);
+      }
+      spare.length = 0;
+      spare.push(...movers);
+    }
     let left: UnitState[] = [];
     // Once every place on the line is taken, the rest need not search for one (the reserve).
     let openings = 0;

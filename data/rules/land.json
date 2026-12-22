@@ -913,6 +913,7 @@
     "encircle": { "maxDepth": 6, "minFormations": 6, "maxPocketProvinces": 30, "preferMilli": 1300 },
     "focusNote": "A spearhead keeps one point of main effort, as the panzer corps did at Sedan: 70% of the army stands on the front provinces round the enemy province that is the cheapest way in, its fast formations first, and it moves only for another way in that is a quarter cheaper. Before, the point was picked afresh every six hours and every other front province got a formation first, so tanks stood one to a province and half the army was always marching.",
     "focus": { "shareMilli": 700, "switchMilli": 250 },
+    "settleExtra": 4,
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
     "spearheadHopFormationsNote": "A spearhead goes in where the enemy is weakest on the way to the target, as a staff picks its main effort: one province nearer the target is worth this many defending formations, each weighed by forts and ground. Without it every German spearhead drove into the Maginot Line (forts 4, 13 formations a province), the shortest way to Paris, and was refused by the odds for months.",
