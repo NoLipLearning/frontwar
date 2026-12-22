@@ -103,6 +103,25 @@ describe('trade by convoy', () => {
     expect(run().print).toBe(a.print);
   });
 
+  it('feeds industry with what it brings in: a country living on imports does not count as empty', () => {
+    const session = new GameSession(start(), rules, land);
+    const { ITA, DEU } = session.state.countries;
+    // Nothing in store, but every tonne Italy's plants burn is on order.
+    const plants = Object.values(session.state.states).filter((s) => s.owner === 'ITA').reduce((n, s) => n + s.arsenals + (s.shipyards ?? 0), 0);
+    for (const resource of ['coal', 'steel']) {
+      const tonnesDaily = plants * rules.resources[resource]!.needPerFactoryDailyTonnes;
+      ITA!.resourceStock[resource] = 0;
+      DEU!.resourceStock[resource] = tonnesDaily * 1000;
+      (ITA!.trades ??= []).push({ resource, seller: 'DEU', tonnesDaily });
+    }
+    session.advance(24 * 15);
+    expect(ITA!.industryMilli ?? MILLI).toBeGreaterThan(900);
+    // The week the ships stop, the shortage shows.
+    delete ITA!.trades;
+    session.advance(24 * 14);
+    expect(ITA!.industryMilli).toBe(rules.trade!.shortageFloorMilli);
+  });
+
   it('overland trade needs no convoys', () => {
     const session = new GameSession(start(), rules, land);
     session.state.countries.DEU!.resourceStock.coal = 10_000_000;

@@ -199,6 +199,17 @@ export class GameSession {
     if (change.hour === this.state.hour) this.applyAiChanges();
   }
 
+  /**
+   * Applies what is waiting for the hour the game stands at, as the start of the next hour would. Orders and
+   * changes of player that arrive when a machine is already at their hour apply at once; a machine that
+   * reaches that hour later calls this when it stops there, so paused machines hold the same game.
+   */
+  applyWaiting(): void {
+    this.settle();
+    this.applyAiChanges();
+    this.applyDue();
+  }
+
   private applyAiChanges(): void {
     while (this.aiChanges.length > 0 && this.aiChanges[0]!.hour <= this.state.hour) {
       const humans = new Set(this.aiChanges.shift()!.humans);

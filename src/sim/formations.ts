@@ -331,9 +331,16 @@ export function equippedMilli(rule: FormationRule, order: TrainingOrder): number
   return share;
 }
 
+/** Whether a country's new formations may take the field in a province: on its own soil or a subject's (Japan's divisions mustered in Manchukuo), while its side holds it. */
+export function musterGround(state: GameState, land: LandData, country: CountryId, province: ProvinceId): boolean {
+  const ours = (c: CountryId | undefined) => c !== undefined && (c === country || state.countries[c]?.overlord === country);
+  return ours(controllerOf(state, land, province)) && ours(state.states[land.state[province] ?? '']?.owner);
+}
+
 /** Where a trained formation takes the field: its chosen province, or the capital if that is lost. 0 if neither is held. */
 export function deployProvince(state: GameState, land: LandData, country: CountryId, order: TrainingOrder): ProvinceId {
-  if (controllerOf(state, land, order.province) === country) return order.province;
+  // The same ground the order was accepted for, and any other the country holds itself.
+  if (controllerOf(state, land, order.province) === country || musterGround(state, land, country, order.province)) return order.province;
   const capital = state.countries[country]?.capital ?? 0;
   return capital > 0 && controllerOf(state, land, capital) === country ? capital : 0;
 }
@@ -493,9 +500,7 @@ export function validateFormationCommand(state: GameState, command: FormationCom
       let units = 0;
       for (const id in state.units) if (state.units[id]!.owner === command.country) units++;
       if (units + country.training.length + command.count > land.rules.maxUnitsPerCountry) return { ok: false, reason: 'Your army is at its largest size' };
-      // Own soil, or a subject's (Japan's divisions mustered in Manchukuo).
-      const ours = (c: string | undefined) => c !== undefined && (c === command.country || state.countries[c]?.overlord === command.country);
-      if (!Number.isInteger(command.province) || !ours(controllerOf(state, land, command.province)) || !ours(state.states[land.state[command.province] ?? '']?.owner)) {
+      if (!Number.isInteger(command.province) || !musterGround(state, land, command.country, command.province)) {
         return { ok: false, reason: 'Formations take the field on your own soil or a subject\'s' };
       }
       const lacking = missingTechnology(state, land, command.country, command.template);

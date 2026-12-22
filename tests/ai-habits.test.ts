@@ -173,6 +173,19 @@ describe('the computer opponent habits', () => {
     }
   });
 
+  it('goes on building at home while land won at a peace is not settled yet', () => {
+    const state = newGameState(scenario, 3);
+    // The Soviet Union takes Finland: good roads and free slots, but nothing may be built there yet.
+    for (const id of Object.keys(state.states).filter((s) => s.startsWith('FIN-'))) {
+      state.states[id]!.owner = 'SUN';
+      state.states[id]!.infrastructure = 5;
+      state.occupation[id] = { occupier: 'SUN', complianceMilli: 0, resistanceMilli: 0, yieldMilli: 250, annexed: true } as (typeof state.occupation)[string];
+    }
+    const orders = planConstructionOrders(state, RULES, 'SUN', workshopTotals(state), { land, plan: { strategy: strategyOf(STRATEGIES, 'SUN'), posture: 'prepare' } });
+    expect(orders.length).toBeGreaterThan(0);
+    for (const c of orders) expect(c.type === 'construction.add' && c.state.startsWith('SUN-'), JSON.stringify(c)).toBe(true);
+  });
+
   it('can make the computer stronger for the great powers it plays', () => {
     const state = newGameState(scenario, 3);
     const session = new GameSession(state, RULES, land);

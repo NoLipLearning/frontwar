@@ -1,10 +1,10 @@
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, kmBetween, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
-import { validateCommand, type Command } from './commands';
+import { buildBlock, validateCommand, type Command } from './commands';
 import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY, dayFromText } from './calendar';
-import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyCapacityMilli, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState, type NavyRules } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
@@ -12,7 +12,7 @@ import { sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
 import { alliedContacts, armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
-import { equippedMilli, formationRule, lackingTechnology, missingTechnology } from './formations';
+import { equippedMilli, formationRule, lackingTechnology, missingTechnology, musterGround } from './formations';
 import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 import { note, noting } from './diary';
@@ -784,12 +784,11 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
       break;
     }
   }
-  // Not where an enemy holds ground already: a site there is likely lost before it is done.
-  if (atWarNow && round.land) {
-    const land = round.land;
-    const safe = (id: string) => (land.provincesOfState[id] ?? []).every((p) => controllerOf(state, land, p) === country);
-    for (let i = mine.length - 1; i >= 0; i--) if (!safe(mine[i]!)) mine.splice(i, 1);
-  }
+  // Only where the rules let it build: not where an enemy holds ground, nor on land won at a peace
+  // that has not settled yet. Such a state still has room and may have the best roads, and one that
+  // came first in the list took every order and had them all refused: a country that had won land
+  // built no factory again.
+  for (let i = mine.length - 1; i >= 0; i--) if (buildBlock(state, round.land, country, mine[i]!)) mine.splice(i, 1);
   const slots = new Map(mine.map((id) => [id, freeSlots(state, id)]));
   // With a strategy file, the posture in force sets how many of the new sites are Arsenals.
   let arsenalsLeft = round.plan ? arsenalSites(state, country, round.plan.strategy, round.plan.posture, wanted) : 0;
@@ -916,6 +915,51 @@ export function musterPoint(state: GameState, land: LandData, country: CountryId
   return behind || border || own.capital;
 }
 
+/** The computer musters in a state only up to this share of the formations it can feed: guests and armies passing through eat too. */
+const MUSTER_FILL_MILLI = 800;
+
+/**
+ * Where `count` more formations can be fed: the muster point while its state still has room, else the
+ * nearest province over its own ground (or a subject's) whose state has. Everything used to take the field in
+ * one province, so the United States kept 53 divisions in a state that feeds 27 and Britain and the
+ * Soviet Union did the same: half fed at home, and at war never rebuilt. With no room anywhere they go
+ * where the most is left.
+ */
+export function musterWithRoom(state: GameState, land: LandData, country: CountryId, start: ProvinceId, count: number): ProvinceId {
+  if (start === 0) return 0;
+  // Formations standing in each state or on their way to it, and those in training for it.
+  const load = new Map<string, number>();
+  const add = (p: ProvinceId, n: number) => { const s = land.state[p]; if (s) load.set(s, (load.get(s) ?? 0) + n); };
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    if (u.owner === country) add(u.path.length > 0 ? u.path[u.path.length - 1]! : u.province, 1);
+  }
+  for (const order of state.countries[country]?.training ?? []) add(order.province, 1);
+  const room = new Map<string, number>();
+  const roomIn = (p: ProvinceId) => {
+    const s = land.state[p]!;
+    let left = room.get(s);
+    if (left === undefined) room.set(s, (left = Math.floor((supplyCapacityMilli(state, land, country, s) * MUSTER_FILL_MILLI) / (MILLI * MILLI)) - (load.get(s) ?? 0)));
+    return left;
+  };
+  // Out from the muster point over ground new formations may take the field on, nearest first.
+  const seen = new Uint8Array(land.neighbours.length);
+  const ring: ProvinceId[] = [start];
+  seen[start] = 1;
+  let best = start;
+  for (let i = 0; i < ring.length; i++) {
+    const at = ring[i]!, left = roomIn(at);
+    if (left >= count) return at;
+    if (left > roomIn(best)) best = at;
+    for (const n of land.neighbours[at]!) {
+      if (seen[n]) continue;
+      seen[n] = 1;
+      if (musterGround(state, land, country, n)) ring.push(n);
+    }
+  }
+  return best;
+}
+
 /** Formations the theatres that only hold send the main effort in a day, when it is short. */
 const MAIN_MOVES_A_DAY = 6;
 /** Fast formations an army that only holds gives back to the main effort in a day. */
@@ -1032,7 +1076,7 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
     const reserve = ai.peaceReserveByPostureMilli?.[postureOf(state, country)] ?? ai.peaceManpowerReserveMilli;
     men = Math.min(men, Math.floor((own.recruitable * (MILLI - reserve)) / MILLI) - (army + own.training.length) * rule.men);
   }
-  const where = musterPoint(state, land, country);
+  const where = musterWithRoom(state, land, country, musterPoint(state, land, country), slots);
   // Armour and motorised formations first, whenever the store holds everything one needs: the
   // tanks and lorries a country builds are for these, so they are trained even when the store is
   // short of rifles for the infantry.
