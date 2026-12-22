@@ -203,7 +203,7 @@ export function ArmyBar({ state, player, armyId, picked = 0, onArmy, onNew }: { 
           <button key={a.id} className={`army-card${a.id === armyId ? ' active' : ''}${fighting ? ' fighting' : ''}`} aria-pressed={a.id === armyId} data-testid="army-card"
             title={wt('hud.armyWhy', { army: armyName(a), general: generalName(a), n: a.units.length, org, plan: (t as (k: TextKey) => string)(`outliner.plan.${a.plan}` as TextKey) }) + (picked > 0 && a.id !== armyId ? `\n${wt('hud.armyPutWhy', { n: picked })}` : '')}
             onClick={(e) => { sound.play('select'); onArmy(a.id, e.shiftKey || e.ctrlKey || e.metaKey); }}>
-            <Portrait name={a.general.name} role="general" />
+            <Portrait name={generalName(a)} role="general" />
             <span className="army-card-name">{wt('hud.armyCard', { n: ordinal(a.number), units: a.units.length })}</span>
             <span className="bar"><span style={{ width: `${org}%` }} /></span>
           </button>

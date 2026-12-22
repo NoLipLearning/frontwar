@@ -40,7 +40,7 @@ function OfficerCorps({ state, land, player }: { state: GameState; land: LandDat
       <div className="officer-grid">
         {generals.map((a) => (
           <div key={a.id} className="officer-card" title={wt('officers.generalWhy', { army: armyName(a), n: a.units.length })}>
-            <Portrait name={a.general.name} small role="general" />
+            <Portrait name={generalName(a)} small role="general" />
             <span className="officer-plate">{a.general.fieldMarshal && <span className="crown">♛</span>}{generalName(a)}</span>
             <small className="stars">{'★'.repeat(a.general.skill)}</small>
             <small className="muted">{armyName(a)}</small>
