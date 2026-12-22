@@ -45,7 +45,8 @@ import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
 import { LedgerScreen } from './LedgerScreen';
-import { ConfirmHost, askConfirm } from './confirm';
+import { ConfirmHost, askConfirm, confirming } from './confirm';
+import { outcomeSeenOnOpen } from './shell';
 import { KeyHelp } from './KeyHelp';
 import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
@@ -135,6 +136,36 @@ export function App() {
   const [outlinerOpen, setOutlinerOpen] = useState(true);
   /** The encyclopaedia page shown, '' for closed. */
   const [wikiPage, setWikiPage] = useState('basics');
+  /** Closes the window lying over the game, if one is open, and says whether one was. */
+  const closeWindow = useRef<() => boolean>(() => false);
+  closeWindow.current = () => {
+    if (helpOpen) setHelpOpen(false);
+    else if (modsOpen) setModsOpen(false);
+    else if (settingsOpen) setSettingsOpen(false);
+    else if (savesOpen) setSavesOpen(false);
+    else if (rulesOpen) setRulesOpen(false);
+    else if (replayAtStep >= 0) setReplayAtStep(-1);
+    else return false;
+    return true;
+  };
+  const replayingRef = useRef(false);
+  replayingRef.current = replayAtStep >= 0;
+  /** True while a window or the start screen is up: keys other than Escape then do nothing to the game. */
+  const keysHeld = useRef(false);
+  keysHeld.current = (!started && !online) || savesOpen || rulesOpen || modsOpen || settingsOpen;
+  // The clock waits while Saved games is open, and goes on as it was when it is closed.
+  const resumeSpeed = useRef(0);
+  useEffect(() => {
+    if (!savesOpen || online) return;
+    resumeSpeed.current = game.speed;
+    game.setSpeed(0);
+    return () => { if (resumeSpeed.current > 0) game.setSpeed(resumeSpeed.current); };
+  }, [savesOpen]);
+  // A game that starts over the network has left the start screen behind.
+  useEffect(() => { if (online) setStarted(true); }, [online]);
+  // Each game put on screen starts afresh: its own end screen, and on the start screen the newest save.
+  useEffect(() => { setOutcomeSeen(outcomeSeenOnOpen(game.state.outcome, game.state.hour)); }, [game.gameNo]);
+  useEffect(() => { if (!started) game.refreshNewest(); }, [started]);
   /** Opens a screen, or closes it when it is the one showing. */
   const toggleScreen = (id: Screen) => setScreen((now) => (now === id ? '' : id));
   const openWiki = (page: string) => { setWikiPage(page); setScreen('wiki'); };
@@ -165,6 +196,8 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // An "are you sure?" box takes the keys until it is answered.
+      if (confirming()) return;
       // Typing in a box never moves the clock.
       const target = e.target as HTMLElement | null;
       // A tick box takes the space bar only, so the other keys still work after one is clicked.
@@ -174,6 +207,15 @@ export function App() {
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       // Holding a key down does not flick a toggle back and forth.
       if (e.repeat && e.code !== keys.faster && e.code !== keys.slower && e.code !== 'NumpadAdd' && e.code !== 'NumpadSubtract') return;
+      if (e.code === 'Escape') {
+        // A window over the game closes first, and alone.
+        if (closeWindow.current()) return;
+      }
+      // On the start screen and in the other windows, the keys leave the game behind them alone.
+      if (e.code !== 'Escape' && keysHeld.current) {
+        if (e.code === keys.save || (e.code === 'KeyS' && (e.ctrlKey || e.metaKey))) e.preventDefault();
+        return;
+      }
       if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         // Ctrl+Z puts back the marches the last order replaced.
         e.preventDefault();
@@ -181,8 +223,8 @@ export function App() {
       } else if (e.code === 'KeyS' && (e.ctrlKey || e.metaKey) && !e.altKey) {
         // Ctrl+S saves, as in any other program.
         e.preventDefault();
-        void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
-      } else if (e.code === keys.console) {
+        void game.save('quick').then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+      } else if (e.code === keys.console && settings.get().devTools) {
         e.preventDefault();
         setConsoleOpen((open) => !open);
       } else if (e.code === keys.charts && plain) {
@@ -191,7 +233,10 @@ export function App() {
         pressScreen.current(SCREEN_BUTTONS.find((b) => keys[b.key] === e.code)!);
       } else if (e.code === keys.save && plain) {
         e.preventDefault();
-        void game.save().then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+        void game.save('quick').then((ok) => flash(ok ? t('app.saved') : t('saves.failed')));
+      } else if (replayingRef.current && (e.code === keys.pause || e.code === keys.faster || e.code === keys.slower || /^(Digit[1-9]|NumpadAdd|NumpadSubtract)$/.test(e.code))) {
+        // The game stands still while its replay is shown.
+        e.preventDefault();
       } else if (e.code === keys.pause) {
         e.preventDefault();
         game.setSpeed(game.speed === 0 ? 3 : 0);
@@ -228,7 +273,7 @@ export function App() {
         if (box) { e.preventDefault(); box.focus(); box.select(); }
       } else if (e.code === 'Escape') {
         // Escape lets go of whatever is open or picked; on a clear map it opens the game menu.
-        if (!busy.current) { window.dispatchEvent(new Event('frontwar:menu')); return; }
+        if (!busy.current) { if (!keysHeld.current) window.dispatchEvent(new Event('frontwar:menu')); return; }
         setScreen('');
         setDecisionsOpen(false);
         setAlarmOpen(false);
@@ -339,9 +384,11 @@ export function App() {
     () => (replaying && loaded ? replayControl(game.replay, replayAtStep, (p) => loaded.world.countries[loaded.countryIndexOf[p]!]?.id ?? '') : null),
     [replaying, replayAtStep, loaded, game.replay],
   );
+  const noticeTimer = useRef(0);
   const flash = (text: string) => {
+    window.clearTimeout(noticeTimer.current);
     setNotice(text);
-    setTimeout(() => setNotice(''), 2500);
+    noticeTimer.current = window.setTimeout(() => setNotice(''), 2500);
   };
 
   const province = loaded && selected > 0 ? loaded.world.provinces[selected - 1] : undefined;
@@ -798,7 +845,7 @@ export function App() {
         speed={game.speed}
         lagging={game.lagging}
         speeds={SPEED_HOURS_PER_SECOND.length - 1}
-        onSpeed={game.setSpeed}
+        onSpeed={(n) => { if (started || online) game.setSpeed(replaying && !online ? 0 : n); }}
         playerName={game.state.countries[player]?.name ?? playerCountry?.name ?? player}
         playerId={player}
         playerColour={playerCountry?.colour}
@@ -842,13 +889,13 @@ export function App() {
           <GameMenu>
             {(close) => (<>
               <div className="menu-list">
-                <button data-testid="menu-save" onClick={() => { close(); void game.save().then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
+                <button data-testid="menu-save" onClick={() => { close(); void game.save('quick').then((ok) => { sound.play(ok ? 'confirm' : 'error'); flash(ok ? t('app.saved') : t('saves.failed')); }); }}>{wt('hud.menu.save', { key: keyLabel(settings.get().keys.save) })}</button>
                 <button data-testid="menu-load" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); setSavesOpen(true); }}>{wt('hud.menu.saves')}</button>
-                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : undefined} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.newGame')}</button>
+                <button data-testid="menu-new" disabled={online} title={online ? t('app.notInMultiplayer') : t('app.mainMenuWhy')} onClick={() => { close(); askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { game.restart(); setStarted(false); setScreen(''); setReplayAtStep(-1); setConsoleOpen(false); sound.play('confirm'); flash(t('app.restarted')); }); }); }}>{t('app.mainMenu')}</button>
                 <button data-testid="menu-rules" title={st('rules.openWhy')} onClick={() => { close(); setRulesOpen(true); }}>{st('rules.open')}</button>
                 <button data-testid="menu-replay" title={st('replay.openWhy')} onClick={() => { close(); openReplay(); }}>{st('replay.open')}</button>
                 <button onClick={() => { close(); setSettingsOpen(true); }}>{wt('settings.open')}</button>
-                <button data-testid="open-console" title={t('app.consoleHint')} onClick={() => { close(); setConsoleOpen((o) => !o); }}>{t('app.console')}</button>
+                {settings.get().devTools && <button data-testid="open-console" title={t('app.consoleHint')} onClick={() => { close(); setConsoleOpen((o) => !o); }}>{t('app.console')}</button>}
               </div>
               {game.ready && game.state.countries[player] && (<>
                 <label className="play-as">
@@ -866,7 +913,7 @@ export function App() {
                   </label>
                 )}
               </>)}
-              <details className="debug" onToggle={(e) => setDebugOpen(e.currentTarget.open)}>
+              {settings.get().devTools && <details className="debug" onToggle={(e) => setDebugOpen(e.currentTarget.open)}>
                 <summary>{t('debug.title')}</summary>
                 <table>
                   <thead>
@@ -901,7 +948,7 @@ export function App() {
                 <p className="fingerprint">
                   {t('debug.fingerprint')}: <code data-testid="fingerprint">{debugOpen ? game.fingerprint() : ''}</code>
                 </p>
-              </details>
+              </details>}
             </>)}
           </GameMenu>
           <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
@@ -911,9 +958,9 @@ export function App() {
             picked.text().then((text) => {
               const who = game.importSave(text);
               if (who) setLocalPlayer(who);
-              if (who !== null) setSavesOpen(false);
+              if (who !== null) { resumeSpeed.current = 0; setSavesOpen(false); }
               sound.play(who === null ? 'error' : 'confirm');
-              flash(who === null ? t('start.badFile') : game.lastLoadNote() || t('app.loaded'));
+              flash(who === null ? game.lastLoadProblem() : game.lastLoadNote() || t('app.loaded'));
             });
           }} />
         </>}
@@ -975,9 +1022,10 @@ export function App() {
               sound.play('confirm');
             });
           }}
-          onContinue={() => { void game.load().then((who) => { if (who === null) return; if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
-          onFile={(text) => { const who = game.importSave(text); if (who === null) return false; if (who) setLocalPlayer(who); setStarted(true); flash(game.lastLoadNote() || t('app.loaded')); return true; }}
-          onMultiplayer={() => { setStarted(true); setScreen('mp'); }}
+          onContinue={() => { void game.load().then((who) => { if (who === null) return flash(game.lastLoadProblem() || t('app.noSave')); if (who) setLocalPlayer(who); setStarted(true); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); }}
+          onFile={(text) => { const who = game.importSave(text); if (who === null) return game.lastLoadProblem(); if (who) setLocalPlayer(who); setStarted(true); flash(game.lastLoadNote() || t('app.loaded')); return ''; }}
+          onMultiplayer={() => setScreen('mp')}
+          onSettings={() => setSettingsOpen(true)}
         />
       )}
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
@@ -1360,8 +1408,6 @@ export function App() {
         )}
 
         <div className="map-dock" ref={mapDock}>
-          <ConfirmHost />
-          {helpOpen && <KeyHelp onClose={() => setHelpOpen(false)} />}
           <Messages state={game.state} player={player} ready={game.ready} onGoto={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
         {mode === 'terrain' && (
           <div className="legend panel">
@@ -1482,7 +1528,7 @@ export function App() {
           online={online}
           ironman={game.ironman}
           onSave={(name) => game.save('manual', name)}
-          onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(t('app.noSave')); return; } if (who) setLocalPlayer(who); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
+          onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(game.lastLoadProblem() || t('app.noSave')); return; } resumeSpeed.current = 0; if (who) setLocalPlayer(who); setStarted(true); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
           onClose={() => setSavesOpen(false)}
         />
       )}
@@ -1495,6 +1541,9 @@ export function App() {
         </div>
       )}
       {notice && <div className="notice" role="status">{notice}</div>}
+      {/* Last, and outside every panel, so they lie above all of them. */}
+      {helpOpen && <KeyHelp onClose={() => setHelpOpen(false)} />}
+      <ConfirmHost />
     </div>
   );
 }

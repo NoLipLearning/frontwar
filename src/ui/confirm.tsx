@@ -12,6 +12,9 @@ export function askConfirm(text: string, onYes: () => void, yes: string = t('con
   publish();
 }
 
+/** True while the box is up: the game's keys wait for it. */
+export const confirming = () => current !== null;
+
 /** The box itself: put one in the app. Enter says yes, Escape says no. */
 export function ConfirmHost() {
   const [, tick] = useState(0);

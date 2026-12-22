@@ -1,11 +1,11 @@
 import { locale } from './lang/language';
 import { askConfirm } from './confirm';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dateFromHour, formatDate } from '../sim';
 import { t } from './lang/en';
 import { st } from './lang/setup.en';
 import { GAME_VERSION, RULES_FINGERPRINT } from '../game/version';
-import { deleteSave, listSaves, renameSave, type SaveEntry } from './saveStore';
+import { SAVE_NAME_LENGTH, deleteSave, listSaves, renameSave, type SaveEntry } from './saveStore';
 
 type Listed = Omit<SaveEntry, 'text' | 'stats' | 'replay'>;
 
@@ -34,6 +34,14 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
   const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
   const refresh = () => listSaves().then(setSaves).catch(() => { setSaves([]); setProblem(t('saves.noLibrary')); });
   useEffect(() => { void refresh(); }, []);
+  const saveNow = () => { void onSave(name.trim()).then((ok) => { setProblem(ok ? '' : t('saves.failed')); setName(''); void refresh(); }); };
+  // Enter and clicking away both keep a new name; Escape leaves the old one.
+  const dropRename = useRef(false);
+  const keepRename = () => {
+    if (renaming && !dropRename.current) void renameSave(renaming.id, renaming.text).then(refresh);
+    dropRename.current = true;
+    setRenaming(null);
+  };
   const when = (ms: number) => new Date(ms).toLocaleString(locale());
   return (
     <div className="overlay" role="dialog" aria-label={t('saves.title')} data-testid="saves">
@@ -42,8 +50,9 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
         <p className="hint">{t('saves.why')}</p>
         {ironman && <p className="hint" data-testid="saves-ironman">{st('saves.ironman')}</p>}
         <div className="build">
-          <input disabled={ironman} value={name} placeholder={t('saves.namePlaceholder')} aria-label={t('saves.name')} onChange={(e) => setName(e.target.value)} data-testid="save-name" />
-          <button className="primary" data-testid="save-now" onClick={() => { void onSave(name.trim()).then((ok) => { setProblem(ok ? '' : t('saves.failed')); setName(''); void refresh(); }); }}>{t('saves.saveNow')}</button>
+          <input disabled={ironman} value={name} placeholder={t('saves.namePlaceholder')} aria-label={t('saves.name')} maxLength={SAVE_NAME_LENGTH} onChange={(e) => setName(e.target.value)} data-testid="save-name"
+            onKeyDown={(e) => { if (e.key === 'Enter') saveNow(); else if (e.key === 'Escape') onClose(); }} />
+          <button className="primary" data-testid="save-now" onClick={saveNow}>{t('saves.saveNow')}</button>
         </div>
         {problem && <p className="bad">{problem}</p>}
         {saves === null ? <p className="muted">{t('saves.loading')}</p> : saves.length === 0 ? <p className="muted">{t('saves.none')}</p> : (
@@ -70,12 +79,12 @@ export function SavesPanel({ names, onSave, onOpen, onClose, online, onExport, o
                   <tr key={s.id}>
                     <td>
                       {renaming?.id === s.id ? (
-                        <input autoFocus value={renaming.text} aria-label={t('saves.rename')} data-testid="save-rename" maxLength={60}
+                        <input autoFocus value={renaming.text} aria-label={t('saves.rename')} data-testid="save-rename" maxLength={SAVE_NAME_LENGTH}
                           onChange={(e) => setRenaming({ id: s.id, text: e.target.value })}
-                          onBlur={() => setRenaming(null)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') { void renameSave(s.id, renaming.text).then(refresh); setRenaming(null); } else if (e.key === 'Escape') setRenaming(null); }} />
+                          onBlur={keepRename}
+                          onKeyDown={(e) => { if (e.key === 'Enter') keepRename(); else if (e.key === 'Escape') { dropRename.current = true; setRenaming(null); } }} />
                       ) : (
-                        <span title={s.kind === 'ironman' ? '' : t('saves.renameWhy')} onDoubleClick={() => s.kind !== 'ironman' && setRenaming({ id: s.id, text: s.name })}>{s.name || (s.kind === 'ironman' ? st('rules.ironman') : t(`saves.kind.${s.kind}`))}</span>
+                        <span title={s.kind === 'ironman' ? '' : t('saves.renameWhy')} className="save-label" onDoubleClick={() => { if (s.kind === 'ironman') return; dropRename.current = false; setRenaming({ id: s.id, text: s.name }); }}>{s.name || (s.kind === 'ironman' ? st('rules.ironman') : t(`saves.kind.${s.kind}`))}</span>
                       )}
                     </td>
                     <td>{names[s.country] ?? (s.country || t('saves.watching'))}</td>

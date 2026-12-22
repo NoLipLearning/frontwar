@@ -48,8 +48,9 @@ interface Props {
   /** The computer's strength: levels and what each gives the great powers it plays. */
   computerLevels: Record<string, Partial<Record<string, number>>>;
   onContinue: () => void;
-  /** Opens a save file's text. False when it is not a FrontWar save. */
-  onFile: (text: string) => boolean;
+  /** Opens a save file's text. Returns why it could not be opened, or '' when it was. */
+  onFile: (text: string) => string;
+  onSettings: () => void;
   onMultiplayer: () => void;
 }
 
@@ -100,7 +101,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
 const LOADING: Record<string, string> = { DEU: 'germany', GBR: 'united-kingdom', FRA: 'france', SUN: 'soviet-union', USA: 'united-states', ITA: 'italy', JPN: 'japan' };
 
 /** The first screen: pick a country and the rules and start, carry on a saved game, or open a save file. */
-export function StartScreen({ countries, state, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onMultiplayer }: Props) {
+export function StartScreen({ countries, state, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onSettings, onMultiplayer }: Props) {
   const [country, setCountry] = useState('DEU');
   const [problem, setProblem] = useState('');
   const [year, setYear] = useState(1936);
@@ -201,7 +202,8 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
                 {saved === '' ? t('start.continueNone') : t('start.continue', { name: nameOf(saved) })}
               </button>
               <button onClick={() => file.current?.click()} data-testid="start-file">{t('start.file')}</button>
-              <button onClick={onMultiplayer}>{t('start.multiplayer')}</button>
+              <button onClick={onMultiplayer} data-testid="start-multiplayer">{t('start.multiplayer')}</button>
+              <button onClick={onSettings} data-testid="start-settings">{wt('settings.open')}</button>
               <input
                 ref={file}
                 type="file"
@@ -211,7 +213,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
                   const picked = e.target.files?.[0];
                   e.target.value = '';
                   if (!picked) return;
-                  picked.text().then((text) => setProblem(onFile(text) ? '' : t('start.badFile')));
+                  picked.text().then((text) => setProblem(onFile(text)));
                 }}
               />
             </div>
