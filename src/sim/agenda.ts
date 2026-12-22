@@ -552,7 +552,7 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
       break;
     }
     case 'annex':
-      annexCountry(state, country, effect.country);
+      annexCountry(state, country, effect.country, map);
       break;
     case 'takeStates':
       for (const id of effect.states) transferState(state, map, id, country);
@@ -575,7 +575,7 @@ export function transferState(state: GameState, map: AgendaMap | undefined, id: 
 }
 
 /** The whole of `target` joins `country`: its states, formations, fleets, air wings and stores. */
-export function annexCountry(state: GameState, country: CountryId, target: CountryId): void {
+export function annexCountry(state: GameState, country: CountryId, target: CountryId, map?: AgendaMap): void {
   const into = state.countries[country];
   const gone = state.countries[target];
   if (!into || !gone || country === target) return;
@@ -588,6 +588,8 @@ export function annexCountry(state: GameState, country: CountryId, target: Count
   for (const p of Object.keys(state.control)) {
     const holder = state.control[Number(p)];
     if (holder === target) state.control[Number(p)] = country;
+    // Ground the new owner had already taken in the war is simply its own now.
+    if (state.control[Number(p)] === country && state.states[map?.state[Number(p)] ?? '']?.owner === country) delete state.control[Number(p)];
   }
   for (const key of sortedIds(gone.stockpile)) into.stockpile[key] = (into.stockpile[key] ?? 0) + gone.stockpile[key]!;
   for (const key of sortedIds(gone.resourceStock)) into.resourceStock[key] = (into.resourceStock[key] ?? 0) + gone.resourceStock[key]!;

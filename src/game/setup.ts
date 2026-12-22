@@ -25,6 +25,7 @@ import {
   type EventsData,
   type GameState,
   type IntelRules,
+  refreshAccess,
   type LandData,
   type LandRules,
   type NavyRules,
@@ -117,6 +118,8 @@ export function newGameState(scenario: Scenario | null, seed = 1936): GameState 
     politics: scenario?.politics,
   });
   grantStartingResearch(state, RESEARCH_RULES);
+  // Overlords and allies may march over each other's ground from the first hour, not only after the first day's round.
+  refreshAccess(state);
   return state;
 }
 
