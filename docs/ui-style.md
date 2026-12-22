@@ -226,3 +226,11 @@ colours in the shader (`setNight`) and lights towns by their people (glows from 
 - Interface size is one setting (`uiScale`, 80 to 150%) applied as a zoom on the whole screen; the map is zoomed back so it stays sharp. Size new things in the usual units and they follow.
 - The colour-blind setting (`html.colour-blind`) swaps green and red for blue and orange in `--good`, `--bad` and the supply colours. Never tell two things apart by green against red alone.
 - Every kind of news belongs to a group (`newsGroup` in `messageLog.ts`); the player sets each group to headline, log only or off in Settings or in the message log.
+
+## Refused orders and buttons that cannot be pressed
+
+- Send every order through the `issue` a screen is given. A refusal then always shows the player a short notice with a red edge and one low sound, whatever the screen does with the answer; a burst of the same refusal sounds once. The reason in the result is already in plain words, so show it as it is.
+- The simulation's reasons are turned into plain words by `src/ui/refusals.ts` from `src/ui/lang/refusals.en.ts`. A new reason in `src/sim` needs its words there, and a new kind of order a fallback in `orderText`; `tests/refusals.test.ts` names what is missing.
+- To know beforehand whether an order would work, use `checkOrder`, never `validateCommand`. Put the reasons of other checks through `plainReason`, once only.
+- A button that can be disabled has a `title` that says why while it is, before what it does: `title={tipFor(reason, what)}`. Use `''` for no reason, never `undefined`, or the hover card keeps the old words. Short reasons live in `war.en.ts` under `why.`.
+- A click that can lead nowhere (ships sent on land, a place already reached) says so too, under `refuse.`.

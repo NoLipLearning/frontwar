@@ -4,6 +4,8 @@ import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 import { EquipmentPicture } from './Art';
+import { wt } from './lang/war.en';
+import { firstReason, plainReason, tipFor } from './refusals';
 
 interface Props {
   state: GameState;
@@ -36,7 +38,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const missileRules = AIR_RULES.missiles;
   const missiles = missileRules ? state.countries[player]?.stockpile[missileRules.equipment] ?? 0 : 0;
   const salvo = missileRules ? Math.min(missiles, missileRules.maxSalvo) : 0;
-  const missileWhy = missileRules && land && target !== '' && salvo > 0 ? checkMissileLaunch(state, land, player, target, salvo) : '';
+  const missileWhy = missileRules && land && target !== '' && salvo > 0 ? plainReason(checkMissileLaunch(state, land, player, target, salvo), 'missile.launch') : '';
   const bombs = atomic ? state.countries[player]?.stockpile[atomic.equipment] ?? 0 : 0;
   const strikes = (state.atomicStrikes ?? []).filter((s) => s.country === player || s.victim === player).slice(-5).reverse();
   const xp = AIR_RULES.experience;
@@ -122,11 +124,13 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
       <h2>{t('air.wings')}</h2>
       {land && Object.keys(AIR_RULES.planes).sort().map((plane) => {
         const base = sortedIds(state.airfields).find((id) => checkWingForm(state, land, player, plane, id) === '');
-        if (!base) return null;
         const type = t(`plane.${plane}` as TextKey);
+        // Nothing in store: no button. Something in store but no wing to be had from it: the button says what is in the way.
+        if (!base && (state.countries[player]?.stockpile[plane] ?? 0) <= 0) return null;
+        const why = base ? '' : fields[0] === undefined ? wt('why.noAirfield') : plainReason(checkWingForm(state, land, player, plane, fields[0]), 'wing.form');
         return (
           <div className="build" key={plane}>
-            <button className="with-picture" title={t('air.formWingWhy', { wing: AIR_RULES.wingSize, type, base: stateName(base), days: AIR_RULES.deployDays ?? 0 })} onClick={() => issue({ type: 'wing.form', country: player, plane, base })} data-testid={`wing-form-${plane}`}>
+            <button className="with-picture" disabled={!base} title={base ? t('air.formWingWhy', { wing: AIR_RULES.wingSize, type, base: stateName(base), days: AIR_RULES.deployDays ?? 0 }) : why} onClick={() => base && issue({ type: 'wing.form', country: player, plane, base })} data-testid={`wing-form-${plane}`}>
               <EquipmentPicture id={plane} small />
               {t('air.formWing', { type })}
             </button>
@@ -139,6 +143,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
           <p className="muted" data-testid="air-target">{target === '' ? t('air.pickState') : t('air.target', { place: stateName(target), n: reach.length })}</p>
           <button
             disabled={reach.length === 0}
+            title={reach.length > 0 ? '' : target === '' ? t('air.pickState') : wt('why.noWingReach')}
             onClick={() => { for (const w of reach) fly(w, AIR_RULES.planes[w.type]!.missions[0]!); }}
             data-testid="air-send-all"
           >
@@ -170,13 +175,13 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
             })()}
             <div className="build">
               {AIR_RULES.planes[wing.type]!.missions.map((mission) => (
-                <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={target === '' ? t('air.pickState') : inRange(wing) ? t(`air.missionWhy.${mission}` as TextKey) : t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })} onClick={() => fly(wing, mission)} data-testid="wing-fly">
+                <button key={mission} disabled={!inRange(wing) || deployDaysLeft(state, wing) > 0} title={tipFor(firstReason([target === '', t('air.pickState')], [deployDaysLeft(state, wing) > 0, wt('why.deploying', { days: deployDaysLeft(state, wing) })], [!inRange(wing), t('air.outOfRange', { range: AIR_RULES.planes[wing.type]!.rangeKm })]), t(`air.missionWhy.${mission}` as TextKey))} onClick={() => fly(wing, mission)} data-testid="wing-fly">
                   <Brief3Icon id={`airmission-${mission.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`} />{t(`air.mission.${mission}` as TextKey)}
                 </button>
               ))}
-              <button disabled={wing.mission === 'rest'} onClick={() => fly(wing, 'rest')}><Brief3Icon id="airmission-rest" />{t('air.rest')}</button>
+              <button disabled={wing.mission === 'rest'} title={wing.mission === 'rest' ? wt('why.resting') : ''} onClick={() => fly(wing, 'rest')}><Brief3Icon id="airmission-rest" />{t('air.rest')}</button>
               {atomic && land && bombs > 0 && atomic.carriers.includes(wing.type) && (() => {
-                const why = target === '' ? t('air.pickState') : checkAtomicStrike(state, land, player, wing.id, target);
+                const why = target === '' ? t('air.pickState') : plainReason(checkAtomicStrike(state, land, player, wing.id, target), 'wing.atomicStrike');
                 const chance = why === '' ? atomicInterceptMilli(state, land, player, wing, target) / 10 : 0;
                 return (
                   <button
@@ -194,7 +199,7 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
                 {t('air.moveTo')}
                 <select value={wing.base} onChange={(e) => issue({ type: 'wing.rebase', country: player, wing: wing.id, base: e.target.value })} data-testid="wing-base">
                   {fields.map((id) => (
-                    <option key={id} value={id} disabled={id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id)}>{id === wing.base || !land ? stateName(id) : t('air.rebaseOption', { name: stateName(id), days: Math.max(1, Math.ceil(rebaseHours(land, AIR_RULES, wing.base, id) / 24)) })}</option>
+                    <option key={id} value={id} disabled={id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id)} title={id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id) ? wt('why.fieldFull') : ''}>{id === wing.base || !land ? stateName(id) : t('air.rebaseOption', { name: stateName(id), days: Math.max(1, Math.ceil(rebaseHours(land, AIR_RULES, wing.base, id) / 24)) })}{id !== wing.base && airfieldLoad(state, id) + wing.size > airfieldCapacity(state, AIR_RULES, id) ? ` (${wt('why.full')})` : ''}</option>
                   ))}
                 </select>
               </label>

@@ -2,6 +2,7 @@ import { locale } from './lang/language';
 import { useMemo, useState, type ReactNode } from 'react';
 import { STAT_KEYS, dateFromHour, hourFromDate, sortedIds, statSeries, type GameState, type StatKey, type StatsHistory } from '../sim';
 import { t } from './lang/en';
+import { wt } from './lang/war.en';
 
 /** Series colours for the dark interface, in fixed order. A country keeps its colour while it stays picked. */
 const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
@@ -184,6 +185,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
           <select
             value=""
             disabled={!slots.includes(null)}
+            title={slots.includes(null) ? '' : wt('why.chartFull')}
             onChange={(e) => {
               const id = e.target.value;
               if (!id) return;

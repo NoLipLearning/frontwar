@@ -60,12 +60,12 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
       <th>{label}</th>
       <td>
         <span className="stepper">
-          <button disabled={value <= 0} onClick={() => set(value - 1)} data-testid={`${testid}-down`}>−</button>
+          <button disabled={value <= 0} title={value <= 0 ? wt('why.levelMin') : ''} onClick={() => set(value - 1)} data-testid={`${testid}-down`}>−</button>
           <span className="pips" data-testid={testid} aria-label={t('intel.level', { n: value, max: rules.maxLevel })}>
             {Array.from({ length: rules.maxLevel }, (_, i) => <i key={i} className={`pip${i < value ? '' : ' off'}`} />)}
             <span className="pips-n">{value}</span>
           </span>
-          <button disabled={value >= rules.maxLevel} onClick={() => set(value + 1)} data-testid={`${testid}-up`}>+</button>
+          <button disabled={value >= rules.maxLevel} title={value >= rules.maxLevel ? wt('why.levelMax') : ''} onClick={() => set(value + 1)} data-testid={`${testid}-up`}>+</button>
         </span>
       </td>
     </tr>

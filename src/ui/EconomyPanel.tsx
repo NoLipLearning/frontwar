@@ -17,6 +17,8 @@ import { FormationsPanel } from './FormationsPanel';
 import { fleetStatus, shipList } from './NavyPanel';
 import { Portrait } from './Portrait';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
+import { wt } from './lang/war.en';
+import { checkOrder } from './refusals';
 
 export type EconomyTab = 'construction' | 'production' | 'equipment' | 'resources' | 'army' | 'armies' | 'navy' | 'politics' | 'diplomacy' | 'air' | 'intel' | 'peace';
 
@@ -82,13 +84,16 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
         <div data-testid="shipyards">
           <h2>{t('ships.title', { n: shipyardCount(state, player) })}</h2>
           <div className="palette">
-            {Object.keys(RULES.trade.ships).map((kind) => (
-              <button key={kind} disabled={shipyardCount(state, player) === 0} title={t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
+            {Object.keys(RULES.trade.ships).map((kind) => {
+              const check = shipyardCount(state, player) === 0 ? { ok: false as const, reason: wt('why.noShipyards') } : checkOrder(state, { type: 'shipyard.queue', country: player, kind }, RULES, land);
+              return (
+              <button key={kind} disabled={!check.ok} title={!check.ok ? check.reason : t('ships.costWhy', { days: shipyardCount(state, player) > 0 ? Math.ceil(RULES.trade!.ships[kind]!.costMilli / (shipyardCount(state, player) * RULES.trade!.shipyardOutputDailyMilli)) : 0 })}
                 onClick={() => issue({ type: 'shipyard.queue', country: player, kind })}>
                 <EquipmentPicture id={kind} />
                 {`ship.${kind}` in EN_KEYS ? t(`ship.${kind}` as TextKey) : kind}
               </button>
-            ))}
+              );
+            })}
           </div>
           <ol className="lines">
             {(state.countries[player]?.shipQueue ?? []).map((item, i) => (

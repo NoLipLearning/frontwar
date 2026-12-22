@@ -9,6 +9,7 @@ import { num } from './lang/language';
 import { setupText, st } from './lang/setup.en';
 import { wt } from './lang/war.en';
 import { effectiveSkin, settings, skinFolder, useSkinned } from './settings';
+import { tipFor } from './refusals';
 
 /** The countries offered as big buttons. Every other country is in the list below them. */
 const MAJORS = ['DEU', 'GBR', 'FRA', 'SUN', 'USA', 'ITA', 'JPN'];
@@ -193,7 +194,7 @@ export function StartScreen({ countries, state, agendaTrees, colourOf, saved, di
             <CountryCard id={country} name={nameOf(country)} state={state} agendaTrees={agendaTrees} colourOf={colourOf} year={year} />
             <div className="build start-actions">
               <button className="primary" onClick={() => onNew(country, false, year, setup)} data-testid="start-new">{t('start.new', { name: nameOf(country) })}</button>
-              <button disabled={ironman} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={t('start.watchWhy')} data-testid="start-watch">{t('start.watch')}</button>
+              <button disabled={ironman} onClick={() => onNew(country, true, year, { ...setup, difficulty: 'normal', ironman: false })} title={tipFor(ironman && wt('why.watchIronman'), t('start.watchWhy'))} data-testid="start-watch">{t('start.watch')}</button>
             </div>
             <h2>{t('start.carryOn')}</h2>
             <div className="build">

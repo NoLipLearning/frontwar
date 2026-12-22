@@ -3,6 +3,8 @@ import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaW
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES, RULES } from './useGame';
+import { wt } from './lang/war.en';
+import { firstReason, plainReason, tipFor } from './refusals';
 
 const CLASSES = Object.keys(NAVY_RULES.classes);
 export const shipList = (fleet: FleetState) =>
@@ -130,15 +132,15 @@ function FleetOrders({ state, land, fleet, sea, onOrder }: { state: GameState; l
           <h2>{t('mission.title')}</h2>
           <div className="build mission-buttons">
             {NAVAL_MISSIONS.filter(usable).map((k) => (
-              <button key={k} className={k === mission ? 'active' : ''} disabled={k !== 'none' && startArea.length === 0} title={t(`mission.${k}.why` as TextKey)} onClick={() => order(k, startArea)} data-testid={`mission-${k}`}>
+              <button key={k} className={k === mission ? 'active' : ''} disabled={k !== 'none' && startArea.length === 0} title={tipFor(k !== 'none' && startArea.length === 0 && wt('why.pickSea'), t(`mission.${k}.why` as TextKey))} onClick={() => order(k, startArea)} data-testid={`mission-${k}`}>
                 <Brief3Icon id={`mission-${k}`} />{t(`mission.${k}` as TextKey)}
               </button>
             ))}
           </div>
           {mission !== 'none' && (
             <div className="build">
-              <button disabled={sea <= 0 || area.includes(sea) || area.length >= m.maxAreaZones} onClick={() => order(mission, [...area, sea])} data-testid="mission-add-zone">{t('mission.addZone')}</button>
-              <button disabled={sea <= 0 || !area.includes(sea) || area.length <= 1} onClick={() => order(mission, area.filter((z) => z !== sea))}>{t('mission.removeZone')}</button>
+              <button disabled={sea <= 0 || area.includes(sea) || area.length >= m.maxAreaZones} title={firstReason([sea <= 0, wt('why.pickSea')], [area.includes(sea), wt('why.inArea')], [area.length >= m.maxAreaZones, wt('why.areaFull', { max: m.maxAreaZones })])} onClick={() => order(mission, [...area, sea])} data-testid="mission-add-zone">{t('mission.addZone')}</button>
+              <button disabled={sea <= 0 || !area.includes(sea) || area.length <= 1} title={firstReason([sea <= 0, wt('why.pickSea')], [!area.includes(sea), wt('why.notInArea')], [area.length <= 1, wt('why.lastZone')])} onClick={() => order(mission, area.filter((z) => z !== sea))}>{t('mission.removeZone')}</button>
             </div>
           )}
           <p className="hint">{t('mission.hint', { max: m.maxAreaZones })}</p>
@@ -223,7 +225,7 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
           {mine && NAVY_RULES.refit && !fleet.refitting && (
             <div className="build">
               <button disabled={checkRefit(state, land, fleet) !== ''} data-testid="fleet-refit"
-                title={checkRefit(state, land, fleet) || t('fleet.refitWhy', { share: NAVY_RULES.refit.costMilli / 10, days: refitDays(state, player, fleet), level: NAVY_RULES.refit.minBaseLevel })}
+                title={plainReason(checkRefit(state, land, fleet), 'fleet.refit') || t('fleet.refitWhy', { share: NAVY_RULES.refit.costMilli / 10, days: refitDays(state, player, fleet), level: NAVY_RULES.refit.minBaseLevel })}
                 onClick={() => onOrder({ type: 'fleet.refit', country: player, fleet: fleet.id })}>
                 {t('fleet.refit')}
               </button>
@@ -231,8 +233,8 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
           )}
           {mine && (
             <div className="build">
-              <button disabled={subs === 0 || subs === fleetSize(fleet)} title={t('fleet.splitSubsWhy')} onClick={() => onOrder({ type: 'fleet.split', country: player, fleet: fleet.id, ships: { submarine: subs } })} data-testid="fleet-split-subs">{t('fleet.splitSubs')}</button>
-              <button disabled={fleetSize(fleet) < 2} title={t('fleet.splitHalfWhy')} onClick={() => {
+              <button disabled={subs === 0 || subs === fleetSize(fleet)} title={tipFor(firstReason([subs === 0, wt('why.noSubs')], [subs === fleetSize(fleet), wt('why.onlySubs')]), t('fleet.splitSubsWhy'))} onClick={() => onOrder({ type: 'fleet.split', country: player, fleet: fleet.id, ships: { submarine: subs } })} data-testid="fleet-split-subs">{t('fleet.splitSubs')}</button>
+              <button disabled={fleetSize(fleet) < 2} title={tipFor(fleetSize(fleet) < 2 && wt('why.oneShip'), t('fleet.splitHalfWhy'))} onClick={() => {
                 const ships: Record<string, number> = {};
                 for (const k of Object.keys(fleet.ships).sort()) ships[k] = Math.floor(fleet.ships[k]! / 2);
                 if (Object.values(ships).every((n) => n === 0)) ships[Object.keys(fleet.ships).sort()[0]!] = 1;
@@ -248,8 +250,8 @@ export function NavyPanel({ state, land, player, sea, here, fleet, seaName, base
           {mine ? (
             <>
               <div className="build">
-                <button disabled={sea <= 0 || sea === fleet.sea} onClick={() => onSail(sea)} data-testid="fleet-sail">{t('fleet.sailHere')}</button>
-                <button disabled={fleet.path.length === 0} onClick={onHalt}>{t('army.stop')}</button>
+                <button disabled={sea <= 0 || sea === fleet.sea} title={firstReason([sea <= 0, wt('why.pickSea')], [sea === fleet.sea, wt('why.fleetHere')])} onClick={() => onSail(sea)} data-testid="fleet-sail">{t('fleet.sailHere')}</button>
+                <button disabled={fleet.path.length === 0} title={fleet.path.length === 0 ? wt('why.notSailing') : ''} onClick={onHalt}>{t('army.stop')}</button>
               </div>
               <p className="hint">{t('fleet.hint')}</p>
             </>

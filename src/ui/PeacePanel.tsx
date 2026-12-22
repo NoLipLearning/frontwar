@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { MILLI, modifierOf, occupationReport, troopsByState, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { PEACE_RULES } from './useGame';
+import { wt } from './lang/war.en';
 
 interface Props {
   state: GameState;
@@ -204,7 +205,7 @@ function ConferenceView({ conference, state, land, player, issue, stateName }: {
           const held = d.kind === 'take' && (land.provincesOfState[d.state] ?? []).every((p) => state.control[p] === player);
           return (
             <li key={JSON.stringify(d)} className="queue-head">
-              <button disabled={cost < 0} data-testid="peace-offer" onClick={() => setDraft([...draft, d])}>{label(d)}</button>
+              <button disabled={cost < 0} title={cost < 0 ? wt('why.demand') : ''} data-testid="peace-offer" onClick={() => setDraft([...draft, d])}>{label(d)}</button>
               <small className="muted">{cost < 0 ? t('peace.cannot') : held ? t('peace.costHeld', { cost: pts(cost) }) : t('peace.cost', { cost: pts(cost) })}</small>
             </li>
           );
