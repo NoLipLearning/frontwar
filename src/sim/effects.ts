@@ -6,7 +6,8 @@ import { areAllied, callToArms, installLeader, enemiesOf, factionOf, guarantorsO
 import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf, syncWars } from './wars';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { whitePeace } from './peace';
-import { agreeTreaty, breakTreaty, underTreaty } from './treaties';
+import { agreeTreaty, askGuarantee, breakTreaty, dropGuaranteeOffer, underTreaty } from './treaties';
+import { isPlayer } from './options';
 
 /**
  * What happens in the world when an event is answered, a decision is taken or an Agenda goal
@@ -132,12 +133,15 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
     case 'guarantee': {
       const by = me(effect.by), of = me(effect.of), key = `${by}>${of}`;
       if (by !== of && ownsLand(state, by) && ownsLand(state, of) && !isAtWar(state, by, of) && !state.diplomacy.guarantees.includes(key)) {
+        // Another country's goal or event cannot promise in a person's name: they are asked.
+        if (by !== self && isPlayer(state, by)) { askGuarantee(state, by, of, ctx.rules?.politics?.treaty?.offerDays ?? 30); break; }
         state.diplomacy.guarantees = [...state.diplomacy.guarantees, key].sort();
         logEvent(state, 'guarantee', by, of);
       }
       break;
     }
     case 'endGuarantee': {
+      dropGuaranteeOffer(state, me(effect.by), me(effect.of));
       const key = `${me(effect.by)}>${me(effect.of)}`;
       if (state.diplomacy.guarantees.includes(key)) {
         state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => g !== key);

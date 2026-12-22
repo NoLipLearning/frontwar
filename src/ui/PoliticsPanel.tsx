@@ -138,7 +138,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
       <RenameCountry name={countryName(state, player)} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
       <div className="gov-top">
         <div className="gov-leader">
-          <Portrait name={ruler} role="politician" />
+          <Portrait name={ruler} />
           <strong className="gov-plate" data-testid="head-of-government" title={t('politics.headOfGovernment')}>{p.headOfGovernment || t('politics.newGovernment')}</strong>
           {p.headOfState && p.headOfState !== p.headOfGovernment && <small className="muted gov-second" title={t('politics.headOfState')}>{p.headOfState}</small>}
         </div>

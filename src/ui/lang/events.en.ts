@@ -72,6 +72,11 @@ export const effectText: Record<string, string> = {
   'event.demand.refuse': 'Refuse: {from} gains a war goal on us',
 
   // Treaties
+  'guarantee.title': '{from} asks for our guarantee',
+  'guarantee.text': '{from} wants our promise to fight beside them if they are attacked.',
+  'guarantee.accept': 'Give the guarantee',
+  'guarantee.refuse': 'Refuse',
+  'guarantee.does': 'If you accept and {from} is attacked, you are at war with the attacker. Refusing costs nothing. With no answer by {date}, no guarantee is given.',
   'treaty.title': 'Non-aggression treaties',
   'treaty.offer': 'Offer a non-aggression treaty',
   'treaty.offerWhy': 'Costs {cost} Mandate. If {name} accepts, neither of you can declare war on the other for {years} {years:year|years} unless one breaks the treaty.',

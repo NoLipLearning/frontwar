@@ -17,7 +17,7 @@ export interface Entry {
 export const ENCYCLOPAEDIA: Record<string, Entry> = {
   basics: {
     title: 'How the game runs',
-    body: 'Time runs hour by hour while the clock is going. Press Space to pause and resume, 1 to 5 to pick a speed. Paused, you can still give every order.\n\nEverything you do is an order to your country: build, research, move an army, declare war. The computer plays every country nobody else plays, by the same rules.',
+    body: 'Time runs hour by hour while the clock is going. Press Space to pause and resume, 1 to 5 to pick a speed. Paused, you can still give every order.\n\nEverything you do is an order to your country: build, research, move an army, declare war. The computer plays every country nobody else plays, by the same rules.\n\nHow to win: hold 60% of the world (the worth of your land and industry, puppets included) and you win at once. Otherwise the largest country on the last day of the game leads, and you can play on. The War & peace screen shows the standings.',
     see: ['industry', 'armies', 'mandate', 'saves'],
   },
   mandate: {
@@ -202,7 +202,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   saves: {
     title: 'Saving',
-    body: 'Menu, Quick save (F5 or Ctrl+S) keeps the game in this browser; Menu, Saved games lists every save. Autosaves roll over, the newest three kept. Save to file keeps a game outside the browser or sends it to a friend. A save made by another version or under other rules still loads, and the game says so.',
+    body: 'Menu, Quick save (F5 or Ctrl+S) keeps the game in this browser; Menu, Saved games lists every save. Autosaves roll over, the newest three of each game kept. Save to file keeps a game outside the browser or sends it to a friend. A save made by another version or under other rules still loads, and the game says so.',
     see: ['basics'],
   },
   multiplayer: {

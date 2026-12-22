@@ -129,7 +129,7 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
             return (
               <li key={a.id}>
                 <button className={`line-card army-row${a.id === army?.id ? ' active' : ''}${fighting ? ' fighting' : ''}`} onClick={() => onPickArmy(a.id === army?.id ? '' : a.id)} data-testid="army-row">
-                  <Portrait name={generalName(a)} small role="general" noTip />
+                  <Portrait name={generalName(a)} small role={a.general.name ? undefined : 'general'} noTip />
                   <span className="line-body">
                     <span className="line-head"><strong>{armyName(a)}</strong><span className="stars">{stars(a.general.skill)}</span></span>
                     <small className="muted">{generalName(a)} · {t('ops.formations', { n: a.units.length })}</small>
@@ -151,7 +151,7 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
       {army && (
         <div className="unit" data-testid="army-details">
           <div className="leader-card">
-            <Portrait name={generalName(army)} role="general" />
+            <Portrait name={generalName(army)} role={army.general.name ? undefined : 'general'} />
             <div className="leader-facts">
               <strong className="leader-name">{armyName(army)}</strong>
               <span data-testid="army-general" title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })} style={{ cursor: 'help' }}>{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></span>

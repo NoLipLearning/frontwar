@@ -3347,6 +3347,17 @@
           "FRA"
         ]
       ],
+      "troopsIn": [
+        "FRA",
+        "BEL",
+        "NLD"
+      ],
+      "losing": [
+        [
+          "FRA",
+          50
+        ]
+      ],
       "options": [
         {
           "id": "ships",
@@ -3423,8 +3434,18 @@
       ],
       "atWar": [
         [
+          "GBR",
+          "DEU"
+        ],
+        [
           "CHN",
           "JPN"
+        ]
+      ],
+      "outOfTheFight": [
+        [
+          "FRA",
+          "DEU"
         ]
       ],
       "options": [
@@ -4736,6 +4757,8 @@
       "id": "churchill",
       "country": "GBR",
       "date": "1940-05-10",
+      "atWarAtAll": true,
+      "headOfGovernment": "Neville Chamberlain",
       "options": [
         {
           "id": "ok",
@@ -4812,6 +4835,7 @@
       "id": "reynaud",
       "country": "FRA",
       "date": "1940-03-21",
+      "headOfGovernment": "Édouard Daladier",
       "options": [
         {
           "id": "ok",
