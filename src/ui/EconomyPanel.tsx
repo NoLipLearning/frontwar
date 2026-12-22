@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import type { ReactNode } from 'react';
-import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, shipWorkDaily, yardEfficiency, baseHolder, fleetSize, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, shipWorkDaily, yardEfficiency, baseHolder, fleetSize, shipTotals, sortedIds, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { IntelPanel } from './IntelPanel';
@@ -14,6 +14,7 @@ import { lazyScreen } from './lazyScreen';
 import { Portrait } from './Portrait';
 import { LAND_RULES, NAVY_RULES, RULES } from './useGame';
 import { wt } from './lang/war.en';
+import type { BuildTool } from './buildTool';
 import { checkOrder } from './refusals';
 import { countryName, byCountryName, livingCountries } from './names';
 
@@ -57,8 +58,8 @@ interface Props {
   selectedProvince: number;
   placeName: (province: number) => string;
   /** The building picked in Construction to place on the map, or ''. */
-  buildTool: Building | '';
-  onBuildTool: (building: Building | '') => void;
+  buildTool: BuildTool | '';
+  onBuildTool: (tool: BuildTool | '') => void;
   colourOf: (id: string) => readonly [number, number, number] | undefined;
   /** The app's short notice at the bottom of the screen. */
   flash: (text: string) => void;

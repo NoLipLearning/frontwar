@@ -37,6 +37,8 @@ export interface LawRule {
   recruitableMilli?: number;
   /** Economy: share of Workshops kept busy with civilian needs (thousandths). */
   civilianNeedsMilli?: number;
+  /** Economy: change to the work it takes to convert a Workshop into an Arsenal or back (thousandths). */
+  conversionCostMilli?: number;
   /** Trade: change to construction speed (thousandths). */
   constructionMilli?: number;
   /** Trade: share of raw materials offered for export, for the trade system (thousandths). */
@@ -652,6 +654,12 @@ export function civilianNeedsFor(state: GameState, rules: PoliticsRules, country
   const p = state.politics?.[country];
   if (!p) return undefined;
   return lawRule(rules, 'economy', p.laws.economy)?.civilianNeedsMilli;
+}
+
+/** Change to the work of converting a factory from the economy law (thousandths). */
+export function conversionCostFor(state: GameState, rules: PoliticsRules, country: CountryId): number {
+  const p = state.politics?.[country];
+  return (p && lawRule(rules, 'economy', p.laws.economy)?.conversionCostMilli) || 0;
 }
 
 /** Change to Arsenal output from the conscription law (thousandths, 0 or less). */

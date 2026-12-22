@@ -55,6 +55,7 @@ import { ScreenBoundary } from './Crash';
 import { MissingFile } from './fetchFile';
 import { fetchScreens, lazyScreen } from './lazyScreen';
 import { useFresh } from './useFresh';
+import { CONVERSIONS, conversionDays, conversionWhy, conversionWork, convertsTo, toolName, toolOrder, type BuildTool } from './buildTool';
 import { checkOrder, noticeMs, plainReason, refusalGate, tipFor as whyTip } from './refusals';
 import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
 import { countryName, byCountryName, livingCountries, mapNames } from './names';
@@ -105,7 +106,7 @@ export function App() {
   const [localPlayer, setLocalPlayer] = useState('DEU');
   /** The screen open on the left ('' for none): one at a time, as the row of screen buttons picks. */
   const [screen, setScreen] = useState<Screen>('');
-  const [buildTool, setBuildTool] = useState<Building | ''>('');
+  const [buildTool, setBuildTool] = useState<BuildTool | ''>('');
   const mpOpen = screen === 'mp';
   const zoom = useRef<((factor: number) => void) | null>(null);
   const [started, setStarted] = useState(false);
@@ -764,9 +765,9 @@ export function App() {
     // Construction's build tool: every click on the map queues the picked building in that state.
     if (buildTool && screen === 'construction' && game.land && id > 0) {
       const target = game.land.state[id]!;
-      const r = game.issue({ type: 'construction.add', country: player, state: target, building: buildTool });
+      const r = game.issue(toolOrder(buildTool, player, target));
       sound.play(r.ok ? 'build' : 'error');
-      flash(r.ok ? t('construct.queued', { building: t(`building.${buildTool}`), state: stateName(target) }) : r.reason);
+      flash(r.ok ? t('construct.queued', { building: toolName(buildTool), state: stateName(target) }) : r.reason);
       return;
     }
     setSelected(id);
@@ -1414,6 +1415,17 @@ export function App() {
                           onClick={() => { const r = game.issue({ type: 'construction.add', country: player, state: region.id, building }); sound.play(r.ok ? 'build' : 'error'); }}
                         >
                           <ArtIcon id={building} />{t(`build.${building}`)}
+                        </button>
+                      );
+                    })}
+                    {CONVERSIONS.map((tool) => {
+                      const check = checkOrder(game.state, toolOrder(tool, player, region.id), RULES, game.land);
+                      const work = conversionWork(game.state, player, tool), days = conversionDays(game.state, player, tool, region.id);
+                      return (
+                        <button key={tool} disabled={!check.ok} data-testid={`convert-${tool}`}
+                          title={whyTip(!check.ok && check.reason, conversionWhy(game.state, player, tool, region.id))}
+                          onClick={() => { const r = game.issue(toolOrder(tool, player, region.id)); sound.play(r.ok ? 'build' : 'error'); }}>
+                          <ArtIcon id={convertsTo(tool)!} />{t(days < 0 ? 'convert.buttonNoCrew' : 'convert.button', { name: toolName(tool), work, days })}
                         </button>
                       );
                     })}

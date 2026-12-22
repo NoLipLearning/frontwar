@@ -142,6 +142,12 @@ export interface Habits {
    * are held by that much (a fleet in being). Absent: 2000.
    */
   fleetRunOddsMilli?: number;
+  /**
+   * Changing idle Workshops into Arsenals, at war with no room left for a new factory: it always keeps this
+   * many idle for other building, and changes none while its industry has less than this share
+   * (thousandths) of the coal and steel it needs, for Arsenals burn both. Absent: never.
+   */
+  convert?: { keepIdle: number; minIndustryMilli: number };
   /** Home defence: one fighter wing in this many flies interception over its country's raided industry and ports before any front. Absent: fronts first. */
   homeDefenceEvery?: number;
 }
@@ -510,8 +516,8 @@ export function mixOrders(state: GameState, country: CountryId, targets: Record<
 /** How many of `wanted` new sites should be Arsenals, given what is already queued. */
 export function arsenalSites(state: GameState, country: CountryId, strategy: Strategy, posture: Posture, wanted: number): number {
   const queue = state.countries[country]?.construction ?? [];
-  const queuedArsenals = queue.filter((p) => p.building === 'arsenal').length;
-  const factories = queue.filter((p) => p.building === 'arsenal' || p.building === 'workshop').length + wanted;
+  const queuedArsenals = queue.filter((p) => p.building === 'arsenal' && !p.convert).length;
+  const factories = queue.filter((p) => !p.convert && (p.building === 'arsenal' || p.building === 'workshop')).length + wanted;
   const target = Math.floor((factories * strategy.arsenalShareMilli[posture] + 999) / 1000);
   return Math.max(0, Math.min(wanted, target - queuedArsenals));
 }

@@ -124,16 +124,19 @@
       {
         "id": "civilian",
         "civilianNeedsMilli": 400,
+        "conversionCostMilli": 300,
         "stabilityMilli": 50
       },
       {
         "id": "partial_mobilisation",
         "civilianNeedsMilli": 340,
+        "conversionCostMilli": -100,
         "stabilityMilli": 0
       },
       {
         "id": "war_economy",
         "civilianNeedsMilli": 220,
+        "conversionCostMilli": -200,
         "stabilityMilli": -50,
         "needs": {
           "warSupportMilli": 500,
@@ -143,6 +146,7 @@
       {
         "id": "total_war",
         "civilianNeedsMilli": 120,
+        "conversionCostMilli": -300,
         "stabilityMilli": -100,
         "needs": {
           "atWar": true,

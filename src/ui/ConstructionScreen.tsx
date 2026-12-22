@@ -3,6 +3,7 @@ import { askConfirm } from './confirm';
 import { ArtIcon } from './Art';
 import { t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
+import { CONVERSIONS, conversionDays, conversionWhy, conversionWork, convertsTo, projectName, toolName, type BuildTool } from './buildTool';
 import { RULES } from './useGame';
 import { wt } from './lang/war.en';
 import { tipFor } from './refusals';
@@ -17,8 +18,8 @@ interface Props {
   stateName: (id: string) => string;
   issue: (command: Command) => CommandResult;
   /** The building picked to place on the map, or ''. */
-  buildTool: Building | '';
-  onBuildTool: (building: Building | '') => void;
+  buildTool: BuildTool | '';
+  onBuildTool: (tool: BuildTool | '') => void;
 }
 
 const signedPercent = (milli: number) => `${milli > 0 ? '+' : ''}${(milli / 10).toLocaleString(locale())}`;
@@ -74,7 +75,22 @@ export function ConstructionScreen({ state, player, stateName, issue, buildTool,
           );
         })}
       </div>
-      <p className={`hint${buildTool ? ' armed' : ''}`} data-testid="build-hint">{buildTool ? `${t('construct.armed', { building: t(`building.${buildTool}`) })} ${t('construct.mapKey')}` : t('construct.pick')}</p>
+      <h2>{t('construct.convert')}</h2>
+      <div className="palette buildings" data-testid="convert-palette">
+        {CONVERSIONS.map((tool) => {
+          const days = conversionDays(state, player, tool);
+          return (
+            <button key={tool} className={buildTool === tool ? 'active' : ''} aria-pressed={buildTool === tool} data-testid={`build-tool-${tool}`}
+              title={[conversionWhy(state, player, tool), speedLines].filter(Boolean).join('\n')}
+              onClick={() => onBuildTool(buildTool === tool ? '' : tool)}>
+              <ArtIcon id={convertsTo(tool)!} big />
+              <span>{toolName(tool)}</span>
+              <small className="muted">{days < 0 ? t('construct.noWorkshops') : `${t('convert.work', { work: conversionWork(state, player, tool) })}, ${ledger.idle > 0 ? t('construct.days', { n: days }) : t('construct.waitsThen', { n: days })}`}</small>
+            </button>
+          );
+        })}
+      </div>
+      <p className={`hint${buildTool ? ' armed' : ''}`} data-testid="build-hint">{buildTool ? `${t('construct.armed', { building: toolName(buildTool) })} ${t('construct.mapKey')}` : t('construct.pick')}</p>
       <h2>{t('economy.queue')}</h2>
       {ledger.projects.length === 0 && <p className="hint">{t('economy.queueEmpty')}</p>}
       <ol className="lines">
@@ -99,7 +115,7 @@ export function ConstructionScreen({ state, player, stateName, issue, buildTool,
               <span className="project-icon"><ArtIcon id={p.building} big /></span>
               <div className="line-body">
                 <div className="queue-head">
-                  <strong>{t(`building.${p.building}`)}</strong>
+                  <strong>{projectName(p)}</strong>
                   <span className="line-rate">{p.daysLeft >= 0 ? t('economy.days', { n: p.daysLeft }) : t('economy.waiting')}</span>
                 </div>
                 <div className="muted">{stateName(p.state)}</div>

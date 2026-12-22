@@ -4,7 +4,7 @@ import type { StrategyBook } from './strategy';
 import type { AnchorBook } from './anchors';
 import type { DifficultyRules } from './wartime';
 import { techBonus, withBonus, type ResearchRules } from './research';
-import { atWarAtAll, civilianNeedsFor, conscriptionOutputMilli, constructionBonusFor, stabilityEffect, type PoliticsRules } from './politics';
+import { atWarAtAll, civilianNeedsFor, conscriptionOutputMilli, constructionBonusFor, conversionCostFor, stabilityEffect, type PoliticsRules } from './politics';
 import { modifierOf, type AgendaBook } from './agenda';
 import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type RegionState, type StateId } from './state';
 import { tradeWorkshops, yardSlots, type TradeRules } from './trade';
@@ -77,6 +77,11 @@ export interface EconomyRules {
   infrastructureSpeedBonusMilli: number;
   /** `yieldsYearly`: raw materials each level makes, in thousand tonnes a year (refineries make oil). */
   buildings: Record<Building, { costMilli: number; usesSlot: boolean; maxLevel: number; yieldsYearly?: Record<ResourceId, number> }>;
+  /**
+   * Factories that can be changed over in place, by what they become: what they were, and the work it takes
+   * before the economy law's share (`conversionCostMilli` in politics.json). Absent: none can.
+   */
+  conversions?: Partial<Record<Building, { from: Building; costMilli: number }>>;
   /** Production work one Arsenal does per day at full efficiency, in thousandths. */
   arsenalOutputDailyMilli: number;
   maxProductionLines: number;
@@ -160,6 +165,28 @@ export interface ConstructionProject {
   progressMilli: number;
   /** For a naval base: the coastal province it is built in. */
   province?: number;
+  /** A factory of the state's own changed over in place (EconomyRules.conversions). Absent: a new building. */
+  convert?: true;
+}
+
+/** The work it takes a country to change a factory into `to`, in thousandths, with its economy law. 0 when it cannot be done. */
+export function conversionCostMilli(state: GameState, rules: EconomyRules, country: CountryId, to: Building): number {
+  const rule = rules.conversions?.[to];
+  if (!rule) return 0;
+  return Math.floor((rule.costMilli * (MILLI + (rules.politics ? conversionCostFor(state, rules.politics, country) : 0))) / MILLI);
+}
+
+/** The work a building site takes in all, in thousandths. */
+export function projectCostMilli(state: GameState, rules: EconomyRules, country: CountryId, project: Pick<ConstructionProject, 'building' | 'convert'>): number {
+  return project.convert ? conversionCostMilli(state, rules, country, project.building) : rules.buildings[project.building].costMilli;
+}
+
+/** How many factories of a state can still be changed into `to`, less those already queued for it. */
+export function convertible(state: GameState, rules: EconomyRules, stateId: StateId, to: Building): number {
+  const region = state.states[stateId], rule = rules.conversions?.[to];
+  if (!region || !rule) return 0;
+  const queue = state.countries[region.owner]?.construction ?? [];
+  return Math.max(0, buildingLevel(region, rule.from) - queue.filter((p) => p.convert && p.state === stateId && p.building === to).length);
 }
 
 /** Workshops a country owns across all its states. */
@@ -186,6 +213,8 @@ export function workshopTotals(state: GameState): Record<CountryId, number> {
 export interface LedgerProject {
   state: StateId;
   building: Building;
+  /** A factory changed over in place, not a new building. */
+  convert?: true;
   progressMilli: number;
   costMilli: number;
   workshops: number;
@@ -258,11 +287,12 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
     const level = state.states[project.state]?.infrastructure ?? 0;
     const speedMilli = Math.max(0, MILLI + level * rules.infrastructureSpeedBonusMilli + speed.totalMilli);
     const dailyMilli = Math.floor((assigned * rules.workshopOutputDailyMilli * speedMilli) / MILLI);
-    const costMilli = rules.buildings[project.building].costMilli;
+    const costMilli = projectCostMilli(state, rules, countryId, project);
     const remaining = costMilli - project.progressMilli;
     projects.push({
       state: project.state,
       building: project.building,
+      ...(project.convert ? { convert: true as const } : {}),
       progressMilli: project.progressMilli,
       costMilli,
       workshops: assigned,
@@ -273,12 +303,12 @@ export function economyLedger(state: GameState, rules: EconomyRules, countryId: 
   return { needsMilli, conditionSpeedMilli, peaceSlowMilli, ...(speed.peaceSlowReason ? { peaceSlowReason: speed.peaceSlowReason } : {}), workshops, civilianNeeds, traded, available, assigned: available - left, idle: left, projects };
 }
 
-/** How many of a building are already queued for a state by its owner. */
+/** How many new ones of a building are already queued for a state by its owner (a factory changed over in place is not new). */
 export function queuedCount(state: GameState, stateId: StateId, building: Building): number {
   const owner = state.states[stateId]?.owner;
   const queue = owner ? state.countries[owner]?.construction ?? [] : [];
   let count = 0;
-  for (const project of queue) if (project.state === stateId && project.building === building) count++;
+  for (const project of queue) if (project.state === stateId && project.building === building && !project.convert) count++;
   return count;
 }
 
@@ -319,8 +349,13 @@ export function dailyConstruction(state: GameState, rules: EconomyRules, ids: st
       // Work stops on ground the enemy holds in full, and starts again when it is back.
       if (enemyHeld(state, project.state)) { unfinished.push(project); return; }
       project.progressMilli += ledger.projects[i]!.dailyMilli;
-      if (project.progressMilli < rules.buildings[project.building].costMilli) {
+      if (project.progressMilli < ledger.projects[i]!.costMilli) {
         unfinished.push(project);
+      } else if (project.convert) {
+        // One factory becomes the other. Gone in the meantime: nothing to change.
+        const from = rules.conversions?.[project.building]?.from;
+        if (from === 'workshop' && target.workshops > 0) { target.workshops -= 1; target.arsenals += 1; }
+        else if (from === 'arsenal' && target.arsenals > 0) { target.arsenals -= 1; target.workshops += 1; }
       } else if (rules.buildings[project.building].maxLevel > 0 && siteLevel(state, project.state, project.building, project.province) >= rules.buildings[project.building].maxLevel) {
         // Already raised to the top while this site was being worked on (by an Agenda goal): nothing more to add.
       } else if (project.building === 'workshop') {
