@@ -720,7 +720,7 @@ export const en = {
   'ops.armyName': '{n} Army',
   'ops.general': 'General',
   'ops.traits': 'Traits',
-  'ops.noTraits': 'None yet',
+  'ops.noTraits': 'No traits yet',
   'ops.changeGeneral': 'Change general…',
   'ops.changeGeneralWhy': 'Put a general without an army in command, or let two armies change generals. Generals keep what they have learnt. The army starts its planning afresh.',
   'ops.freeGenerals': 'Without an army',

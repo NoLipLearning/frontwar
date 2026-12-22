@@ -85,6 +85,7 @@
             open = false;
             clearInterval(creep);
             clearTimeout(slow);
+            try { sessionStorage.removeItem('frontwar.fresh'); } catch (e) {}
             box.remove();
           },
           fail: function (why, detail) {
@@ -111,11 +112,22 @@
             part('why').textContent = words.offline;
           });
         };
+        // Just after an update the browser may still hold the old page, which asks for files that are gone: the
+        // page is fetched afresh and opened again by itself, once. If a file is still missing, the player is told.
+        var again = 'frontwar.fresh', fetching = false;
+        function missing(file) {
+          if (fetching) return;
+          var tried = true;
+          try { tried = !!sessionStorage.getItem(again); sessionStorage.setItem(again, '1'); } catch (e) { tried = true; }
+          if (tried) return boot.fail('file', file);
+          fetching = true;
+          fetch(location.href, { cache: 'reload' }).then(function () { location.reload(); }, function () { boot.fail('file', file); });
+        }
         window.addEventListener('error', function (e) {
           // Only until the game's code runs: from then on the game itself says what went wrong.
           if (!open || running) return;
           var t = e.target;
-          if (t && t !== window && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) boot.fail('file', t.src || t.href);
+          if (t && t !== window && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) missing(t.src || t.href);
           else if (e.message && String(e.filename).indexOf(location.origin) === 0) boot.fail('crash', e.message);
         }, true);
         if (!('noModule' in document.createElement('script')) || !window.createImageBitmap || !window.fetch) return boot.fail('old');
