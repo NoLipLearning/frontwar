@@ -1,6 +1,6 @@
 import { Brief3Icon } from './Brief3Icon';
 import { brief3Url } from './brief3';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MILLI, armyOfUnits, economyLedger, mandateGainOf, resourceLedger, shipyardCount, sortedIds, stabilityOf, warSupportOf, type GameState } from '../sim';
 import type { Alert } from './alerts';
 import { ArtIcon, ICONS } from './Art';
@@ -188,12 +188,15 @@ export function AlertRow({ alerts: all, onAlert }: { alerts: Alert[]; onAlert: (
 /** The player's armies as a row of generals along the bottom. A click picks the army and opens its plans. */
 export function ArmyBar({ state, player, armyId, picked = 0, onArmy, onNew }: { state: GameState; player: string; armyId: string; picked?: number; onArmy: (id: string, add: boolean) => void; onNew: () => void }) {
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
+  // With more armies than fit, the row scrolls: the picked army is always brought into view.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => { bar.current?.querySelector('.army-card.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [armyId]);
   const inArmy = armyOfUnits(state);
   let loose = 0;
   for (const id in state.units) if (state.units[id]!.owner === player && !inArmy.has(id)) loose++;
   if (armies.length === 0 && loose === 0) return null;
   return (
-    <div className="army-bar" role="toolbar" aria-label={t('tab.armies')} data-testid="army-bar">
+    <div ref={bar} className="army-bar" role="toolbar" aria-label={t('tab.armies')} data-testid="army-bar">
       {armies.map((a) => {
         const units = a.units.map((u) => state.units[u]).filter((u) => u !== undefined);
         const org = units.length > 0 ? Math.floor(units.reduce((n, u) => n + u.organisationMilli, 0) / units.length / 10) : 0;
@@ -202,7 +205,7 @@ export function ArmyBar({ state, player, armyId, picked = 0, onArmy, onNew }: { 
           <button key={a.id} className={`army-card${a.id === armyId ? ' active' : ''}${fighting ? ' fighting' : ''}`} aria-pressed={a.id === armyId} data-testid="army-card"
             title={wt('hud.armyWhy', { army: armyName(a), general: generalName(a), n: a.units.length, org, plan: (t as (k: TextKey) => string)(`outliner.plan.${a.plan}` as TextKey) }) + (picked > 0 && a.id !== armyId ? `\n${wt('hud.armyPutWhy', { n: picked })}` : '')}
             onClick={(e) => { sound.play('select'); onArmy(a.id, e.shiftKey || e.ctrlKey || e.metaKey); }}>
-            <Portrait name={a.general.name} role="general" />
+            <Portrait name={a.general.name} role="general" noTip />
             <span className="army-card-name">{wt('hud.armyCard', { n: ordinal(a.number), units: a.units.length })}</span>
             <span className="bar"><span style={{ width: `${org}%` }} /></span>
           </button>

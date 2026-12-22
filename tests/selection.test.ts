@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameSession, buildLandData, createInitialState, type EconomyRules, type LandRules, type TerrainRules, type WorldMap } from '../src/sim';
-import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from '../src/ui/selection';
+import { armyPick, fitIntoArmy, looseFormations, newArmyFrom, nextArmy, toggleGroup } from '../src/ui/selection';
 import { normalise } from '../src/ui/settings';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -36,6 +36,27 @@ describe('picking formations', () => {
     expect(fit.left).toBe(german.length - ops.maxUnitsPerArmy);
     expect(session.issue({ type: 'army.assign', country: 'DEU', army, units: fit.units }).ok).toBe(true);
     expect(fitIntoArmy(session.state, land, army, german).units).toEqual([]);
+  });
+
+  it('a second army from the same stack takes the rest and leaves the first army whole', () => {
+    const session = new GameSession(createInitialState({ seed: 3, countries: scenario.countries, states: scenario.states, units: scenario.units }), rules, land);
+    const stack = looseFormations(session.state, 'DEU');
+    const max = ops.maxUnitsPerArmy;
+    const first = newArmyFrom(session.state, stack, max);
+    expect(first.units).toEqual(stack.slice(0, max));
+    expect(first.left).toEqual(stack.slice(max));
+    const one = nextArmy(session.state);
+    expect(session.issue({ type: 'army.create', country: 'DEU', units: first.units }).ok).toBe(true);
+    expect(session.state.armies[one]!.units).toEqual(first.units);
+    // The whole stack is still picked: only those in no army join the second one.
+    const second = newArmyFrom(session.state, stack, max);
+    expect(second.units).toEqual(stack.slice(max, 2 * max));
+    const two = nextArmy(session.state);
+    expect(session.issue({ type: 'army.create', country: 'DEU', units: second.units }).ok).toBe(true);
+    expect(session.state.armies[one]!.units).toHaveLength(max);
+    expect(session.state.armies[two]!.units).toEqual(second.units);
+    // Picked on purpose, all from one army: they move.
+    expect(newArmyFrom(session.state, first.units.slice(0, 2), max)).toEqual({ units: first.units.slice(0, 2), left: [] });
   });
 });
 

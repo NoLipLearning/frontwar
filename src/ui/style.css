@@ -309,6 +309,8 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 [data-testid="armies"] .queue li { padding: 4px 8px; cursor: default; }
 .tabs { flex-wrap: wrap; }
 .units button.active small, .units button.active .muted { color: #3a2a0c; }
+/* A picked button is gold: red, green and orange words on it would not be readable. Rows that stay dark when picked are left out. */
+button.active:not(.army-row, .army-card, .fleet-card, .link) :is(.bad, .good, .warn) { color: inherit; }
 
 .events { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; z-index: 5; pointer-events: none; }
 .event-card h2 { margin: 0 0 8px; font-size: 1rem; }

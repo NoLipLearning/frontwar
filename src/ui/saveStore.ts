@@ -27,6 +27,8 @@ export interface SaveEntry {
   stats: unknown;
   /** Who held the map over time, for the replay viewer. Absent in saves from before it existed. */
   replay?: unknown;
+  /** The battle log. Absent in saves from before it was kept. */
+  battles?: unknown;
 }
 
 /** Autosaves kept; older ones are dropped as new ones are made. */

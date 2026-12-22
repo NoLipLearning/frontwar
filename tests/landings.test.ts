@@ -22,6 +22,7 @@ import {
   type UnitState,
   type WorldMap,
 } from '../src/sim';
+import { look, messagesSince } from '../src/ui/messageLog';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
@@ -88,6 +89,29 @@ describe('landings', () => {
     expect(unit.province).toBe(from);
     expect(unit.strengthMilli).toBeLessThan(before);
     expect(controllerOf(state, land, target)).toBe('FRA');
+  });
+
+  it('reports a landing that failed, once, and the army gives the plan up', () => {
+    const { from, target } = crossing();
+    const { state, session, unit } = setup('infantry', from);
+    const french = Object.keys(state.navalBases).map(Number).find((b) => ownerOf(b) === 'FRA')!;
+    state.fleets['F-test'] = { ...newFleet('F-test', 'FRA', french, { battleship: 4 }), sea: land.seaOf[target]! };
+    expect(session.issue({ type: 'army.create', country: 'GBR', units: [unit.id] })).toEqual({ ok: true });
+    const army = Object.values(state.armies)[0]!;
+    expect(session.issue({ type: 'army.invade', country: 'GBR', army: army.id, target })).toEqual({ ok: true });
+    let seen = look(state, 'GBR');
+    const told: string[] = [];
+    for (let day = 0; day < PREP + 15; day++) {
+      session.advance(24);
+      told.push(...messagesSince(seen, state, 'GBR', () => '').filter((m) => m.province === target).map((m) => m.text));
+      seen = look(state, 'GBR');
+    }
+    expect(state.landingNews).toHaveLength(1);
+    expect(state.landingNews![0]).toMatchObject({ country: 'GBR', unit: unit.id, target, outcome: 'beatenBack' });
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('beaten back');
+    expect(army.invasion).toBeUndefined();
+    expect(state.landings).toBeUndefined();
   });
 
   it('takes a month to prepare', () => {

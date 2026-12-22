@@ -98,10 +98,17 @@
 .army-card.fighting .army-card-name { color: var(--bad); }
 .army-plus { display: flex; align-items: center; justify-content: center; height: 5.6rem; font-size: 2rem; color: var(--accent); border: 1px dashed var(--line); }
 
-/* The generals move aside for whatever is open on the left. */
-.content:has(.dock-screen) .army-bar { left: calc(var(--dock-w) + 20px); transform: none; max-width: calc(100% - var(--dock-w) - 30rem); }
-.content:has(.dock-inspect > *) .army-bar { left: calc(var(--inspect-w) + 20px); transform: none; max-width: calc(100% - var(--inspect-w) - 30rem); }
-.content:has(.dock-screen):has(.dock-inspect > *) .army-bar { left: calc(var(--dock-w) + var(--inspect-w) + 28px); max-width: calc(100% - var(--dock-w) - var(--inspect-w) - 30rem); }
+/* Several formations picked: every one of them, with a tick to split the pick. */
+.picked-list { max-height: 15rem; overflow-y: auto; scrollbar-width: thin; }
+.picked-list li { display: flex; align-items: center; gap: 6px; }
+.picked-list li > button { flex: 1 1 auto; min-width: 0; }
+.picked-list li > input { flex: none; }
+.dock .picked-list li > button { padding: 4px 8px; font-size: 0.85rem; }
+
+/* The generals move aside for whatever is open on the left, and run as far as the map tools (13rem) on the right. */
+.content:has(.dock-screen) .army-bar { left: calc(var(--dock-w) + 20px); transform: none; max-width: calc(100% - var(--dock-w) - 13rem - 28px); }
+.content:has(.dock-inspect > *) .army-bar { left: calc(var(--inspect-w) + 20px); transform: none; max-width: calc(100% - var(--inspect-w) - 13rem - 28px); }
+.content:has(.dock-screen):has(.dock-inspect > *) .army-bar { left: calc(var(--dock-w) + var(--inspect-w) + 28px); max-width: calc(100% - var(--dock-w) - var(--inspect-w) - 13rem - 28px); }
 .army-bar { min-width: 7rem; }
 
 /* Bottom right: legend, find, zoom and map modes. */

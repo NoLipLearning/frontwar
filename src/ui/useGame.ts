@@ -21,6 +21,7 @@ import {
   type PopulationRules,
   type GameState,
   isStatsHistory,
+  isBattleLog,
   isReplayHistory,
   type LandData,
   type LandRules,
@@ -262,7 +263,7 @@ export function useGame(onRefused?: (text: string) => void) {
     }
     try {
       // The time of saving is this computer's clock, kept beside the save and never inside the game.
-      await putSave({ kind, name, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay }, iron ? ironRef.current : undefined);
+      await putSave({ kind, name, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay, battles: session.battles }, iron ? ironRef.current : undefined);
       kept = true;
     } catch {
       // No database in this browser (private browsing in some browsers): the simple storage has it.
@@ -272,13 +273,15 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** Puts a saved game on the screen. `stats` is its chart history, if it came with one. */
   const noteRef = useRef('');
-  const open = useCallback((text: string, stats: unknown, replay?: unknown, id = ''): void => {
+  const open = useCallback((text: string, stats: unknown, replay?: unknown, id = '', battles?: unknown): void => {
     noteRef.current = saveNote(text);
     sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
     // The one save of an ironman game is written over under its own ID; any other source starts a new one.
     ironRef.current = id.startsWith('i') ? id : '';
     // The replay carries on only if it ends where the save does and was made on this map.
     if (isReplayHistory(replay) && replayEnd(replay) <= sessionRef.current.state.hour && (!landRef.current || replay.first.length === landRef.current.state.length)) sessionRef.current.replay = replay;
+    // The battle log comes back with it, unless it runs past the save.
+    if (isBattleLog(battles) && battles.records.every((r) => r.startHour <= sessionRef.current!.state.hour && r.endHour <= sessionRef.current!.state.hour)) sessionRef.current.battles = battles;
     // Only history that ends where the save does belongs to it. Anything else is dropped; the charts start again from the loaded date.
     if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
       sessionRef.current.stats = stats;
@@ -293,7 +296,7 @@ export function useGame(onRefused?: (text: string) => void) {
     try {
       const entry = await getSave(id ?? (await newestSave())?.id ?? '');
       if (entry) {
-        open(entry.text, entry.stats, entry.replay, entry.id);
+        open(entry.text, entry.stats, entry.replay, entry.id, entry.battles);
         return entry.country;
       }
     } catch {

@@ -1,6 +1,7 @@
 import { Brief3Icon } from './Brief3Icon';
 import { locale } from './lang/language';
 import { airfieldCapacity, airfieldLoad, atomicInterceptMilli, checkAtomicStrike, checkWingForm, deployDaysLeft, checkMissileLaunch, currentAirBattles, rebaseHours, dateFromHour, formatDate, acesOf, planeTotals, sortedIds, wingSkill, withinKm, type Command, type CommandResult, type GameState, type LandData, type Mission, type WingState } from '../sim';
+import { useState } from 'react';
 import { t, type TextKey } from './lang/en';
 import { AIR_RULES } from './useGame';
 import { EquipmentPicture } from './Art';
@@ -34,7 +35,10 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
   const battles = currentAirBattles(state, AIR_RULES).filter((b) => b.sides.some((s) => s.country === player));
   const inRange = (wing: WingState) => !!land && target !== '' && withinKm(land, wing.base, target, AIR_RULES.planes[wing.type]?.rangeKm ?? 0);
   const fly = (wing: WingState, mission: Mission) => issue({ type: 'wing.mission', country: player, wing: wing.id, mission, target: mission === 'rest' ? '' : target });
-  const reach = wings.filter((w) => w.planes > 0 && inRange(w) && deployDaysLeft(state, w) === 0);
+  const [only, setOnly] = useState('');
+  const types = [...new Set(wings.map((w) => w.type))].sort();
+  const ofType = (w: WingState) => !types.includes(only) || w.type === only;
+  const reach = wings.filter((w) => w.planes > 0 && ofType(w) && inRange(w) && deployDaysLeft(state, w) === 0);
   const atomic = AIR_RULES.atomic;
   const missileRules = AIR_RULES.missiles;
   const missiles = missileRules ? state.countries[player]?.stockpile[missileRules.equipment] ?? 0 : 0;
@@ -142,6 +146,12 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
       {wings.length > 0 && (
         <div className="build">
           <p className="muted" data-testid="air-target">{target === '' ? t('air.pickState') : t('air.target', { place: stateName(target), n: reach.length })}</p>
+          {types.length > 1 && (
+            <select value={types.includes(only) ? only : ''} aria-label={wt('air.typeFilter')} title={wt('air.typeFilter')} onChange={(e) => setOnly(e.target.value)} data-testid="air-type">
+              <option value="">{wt('air.typeAll')}</option>
+              {types.map((id) => <option key={id} value={id}>{t(`plane.${id}.many` as TextKey)}</option>)}
+            </select>
+          )}
           <button
             disabled={reach.length === 0}
             title={reach.length > 0 ? '' : target === '' ? t('air.pickState') : wt('why.noWingReach')}
@@ -150,11 +160,11 @@ export function AirPanel({ state, player, issue, land, stateName, target, airfie
           >
             {t('air.sendAll')}
           </button>
-          <button onClick={() => { for (const w of wings) if (w.mission !== 'rest') fly(w, 'rest'); }} data-testid="air-rest-all">{t('air.restAll')}</button>
+          <button onClick={() => { for (const w of wings) if (ofType(w) && w.mission !== 'rest') fly(w, 'rest'); }} data-testid="air-rest-all">{t('air.restAll')}</button>
         </div>
       )}
       <ul className="queue">
-        {wings.map((wing) => (
+        {wings.filter(ofType).map((wing) => (
           <li key={wing.id} data-testid="wing">
             <div className="queue-head">
               <EquipmentPicture id={wing.type} small />

@@ -14,7 +14,8 @@ const HEADLINE_MS = 9000;
  * Headlines across the top of the map for the news that matters (with a sound), and the message
  * log in the corner with everything that happened lately. Kept beside the game, never in it.
  */
-export function Messages({ state, player, ready, onGoto }: { state: GameState; player: string; ready: boolean; onGoto?: (country: string) => void }) {
+export function Messages({ state, player, ready, stateName, placeName, onGoto, onPlace }: { state: GameState; player: string; ready: boolean; stateName: (id: string) => string; placeName: (province: number) => string; onGoto?: (country: string) => void; onPlace?: (province: number) => void }) {
+  const show = (m: Message) => { if (m.province) onPlace?.(m.province); else if (m.country) onGoto?.(m.country); };
   const seen = useRef<Seen | null>(null);
   const seenHour = useRef(0);
   const [log, setLog] = useState<Message[]>([]);
@@ -30,9 +31,9 @@ export function Messages({ state, player, ready, onGoto }: { state: GameState; p
     // The clock went back or leapt: another game was loaded. Never replay its old news.
     const jumped = state.hour < seenHour.current || state.hour - seenHour.current > 24 * 31;
     seenHour.current = state.hour;
-    if (!seen.current || jumped) { seen.current = look(state); setLog([]); setHeadlines([]); setUnread(0); return; }
-    const fresh = filterNews(messagesSince(seen.current, state, player, newsLine), settings.get().news);
-    seen.current = look(state);
+    if (!seen.current || jumped) { seen.current = look(state, player); setLog([]); setHeadlines([]); setUnread(0); return; }
+    const fresh = filterNews(messagesSince(seen.current, state, player, newsLine, { state: stateName, province: placeName }), settings.get().news);
+    seen.current = look(state, player);
     if (fresh.length === 0) return;
     setLog((old) => [...old, ...fresh].slice(-LOG_CAP));
     setUnread((n) => n + fresh.length);
@@ -53,7 +54,7 @@ export function Messages({ state, player, ready, onGoto }: { state: GameState; p
     <>
       <div className="headlines" aria-live="polite" data-testid="headlines">
         {headlines.map((m) => (
-          <button key={m.key} className={`headline tone-${m.tone}${m.mine ? ' mine' : ''}`} title={wt('msg.dismiss')} onClick={() => { setHeadlines((old) => old.filter((x) => x.key !== m.key)); if (m.country) onGoto?.(m.country); }}>
+          <button key={m.key} className={`headline tone-${m.tone}${m.mine ? ' mine' : ''}`} title={wt('msg.dismiss')} onClick={() => { setHeadlines((old) => old.filter((x) => x.key !== m.key)); show(m); }}>
             <span className="headline-kind">{wt(`msg.tone.${m.tone}`)}</span>
             <span className="headline-text">{m.text}</span>
           </button>
@@ -81,7 +82,7 @@ export function Messages({ state, player, ready, onGoto }: { state: GameState; p
             {[...log].reverse().map((m) => (
               <li key={m.key} className={`tone-${m.tone}${m.mine ? ' mine' : ''}`}>
                 <small className="muted">{date(m.hour)}</small>{' '}
-                {m.country && onGoto ? <button className="link" title={wt('msg.show')} onClick={() => onGoto(m.country!)}>{m.text}</button> : m.text}
+                {(m.country || m.province) && onGoto ? <button className="link" title={wt('msg.show')} onClick={() => show(m)}>{m.text}</button> : m.text}
               </li>
             ))}
           </ol>

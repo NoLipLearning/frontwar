@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createInitialState, endWar, startWar, type GameState, type PoliticsRules } from '../src/sim';
+import { createInitialState, endWar, isBattleLog, newBattleLog, newFleet, startWar, type GameState, type PoliticsRules } from '../src/sim';
 import { look, messagesSince } from '../src/ui/messageLog';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -47,5 +47,31 @@ describe('headlines and the message log', () => {
     expect(peace!.tone).toBe('peace');
     expect(peace!.mine).toBe(true);
     expect(peace!.text).toContain('DEU');
+  });
+
+  it('tell of a fleet sunk whole and of single ships lost, not of a fleet split or a change of country', () => {
+    const state = small();
+    state.fleets.F1 = newFleet('F1', 'GBR', 1, { battleship: 1, destroyer: 4 });
+    state.fleets.F2 = newFleet('F2', 'GBR', 1, { destroyer: 6 });
+    let before = look(state, 'GBR');
+    // Split in two: the same ships.
+    state.fleets.F2.ships = { destroyer: 3 };
+    state.fleets.F3 = newFleet('F3', 'GBR', 1, { destroyer: 3 });
+    expect(messagesSince(before, state, 'GBR', line)).toEqual([]);
+    before = look(state, 'GBR');
+    delete state.fleets.F1;
+    state.fleets.F2.ships = { destroyer: 2 };
+    const texts = messagesSince(before, state, 'GBR', line).map((m) => m.text);
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toContain('1 battleship, 4 destroyers');
+    expect(texts[1]).toContain('1 destroyer');
+    expect(messagesSince(before, state, 'FRA', line)).toEqual([]);
+  });
+});
+
+describe('the battle log in a save', () => {
+  it('is taken back only when it is whole', () => {
+    expect(isBattleLog(JSON.parse(JSON.stringify(newBattleLog())))).toBe(true);
+    for (const bad of [undefined, null, {}, { records: 3 }, { records: [{ province: 'x' }] }]) expect(isBattleLog(bad)).toBe(false);
   });
 });
