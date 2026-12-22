@@ -5,6 +5,7 @@ import { locale } from './lang/language';
 import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, dateFromHour, formatDate, hasNavalSuperiority, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
+import { madeUpGeneral } from './generalNames';
 import { Portrait } from './Portrait';
 import { operationOdds } from './operationOdds';
 import { wt } from './lang/war.en';
@@ -16,7 +17,7 @@ import { countryName } from './names';
 export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing' | 'fallback';
 
 export const armyName = (army: ArmyState) => t('ops.armyName', { n: ordinal(army.number) });
-export const generalName = (army: ArmyState) => (army.general.name ? army.general.name : t('ops.generalUnnamed', { army: armyName(army) }));
+export const generalName = (army: ArmyState) => army.general.name || madeUpGeneral(army.owner, army.number);
 const stars = (skill: number) => '★'.repeat(skill) + '☆'.repeat(Math.max(0, 5 - skill));
 const pct = (milli: number) => Math.round(milli / 10);
 
@@ -128,7 +129,7 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
             return (
               <li key={a.id}>
                 <button className={`line-card army-row${a.id === army?.id ? ' active' : ''}${fighting ? ' fighting' : ''}`} onClick={() => onPickArmy(a.id === army?.id ? '' : a.id)} data-testid="army-row">
-                  <Portrait name={a.general.name} small role="general" noTip />
+                  <Portrait name={generalName(a)} small role="general" noTip />
                   <span className="line-body">
                     <span className="line-head"><strong>{armyName(a)}</strong><span className="stars">{stars(a.general.skill)}</span></span>
                     <small className="muted">{generalName(a)} · {t('ops.formations', { n: a.units.length })}</small>
@@ -150,7 +151,7 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
       {army && (
         <div className="unit" data-testid="army-details">
           <div className="leader-card">
-            <Portrait name={army.general.name} role="general" />
+            <Portrait name={generalName(army)} role="general" />
             <div className="leader-facts">
               <strong className="leader-name">{armyName(army)}</strong>
               <span data-testid="army-general" title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })} style={{ cursor: 'help' }}>{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></span>
