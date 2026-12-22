@@ -1,5 +1,5 @@
 import { Brief3Icon } from './Brief3Icon';
-import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaWeather, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle } from '../sim';
+import { NAVAL_MISSIONS, canMine, checkRefit, fitGap, radarOver, refitCost, seaWeather, carrierCapacity, carrierPlanes, enemyMines, fleetAntiAir, fleetDry, fleetFuel, fleetSize, freeAdmirals, hoursToPort, minesOf, samePlace, type Command, type FleetState, type GameState, type LandData, type NavalMission, type SeaBattle, shipWorkDaily } from '../sim';
 import { duration } from './ArmyPanel';
 import { t, type TextKey } from './lang/en';
 import { NAVY_RULES, RULES } from './useGame';
@@ -36,12 +36,12 @@ interface Props {
   onOrder: (command: Command) => void;
 }
 
-/** Days a refit of a fleet would take with all the country's shipyards on it. */
+/** Days a refit of a fleet would take with the most of the country's Shipyards one ship can use. */
 function refitDays(state: GameState, player: string, fleet: FleetState): number {
   let yards = 0;
   for (const id in state.states) if (state.states[id]!.owner === player) yards += state.states[id]!.shipyards ?? 0;
   const cost = refitCost(NAVY_RULES, (kind) => RULES.trade?.ships[kind]?.costMilli ?? 0, fleet);
-  const daily = yards * (RULES.trade?.shipyardOutputDailyMilli ?? 0);
+  const daily = RULES.trade ? shipWorkDaily(RULES.trade, Math.min(yards, RULES.trade.maxYardsPerShip ?? Infinity)) : 0;
   return daily > 0 ? Math.ceil(cost / daily) : 0;
 }
 
