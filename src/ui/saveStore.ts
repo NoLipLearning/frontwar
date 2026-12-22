@@ -11,6 +11,8 @@ export type SaveKind = 'manual' | 'quick' | 'auto' | 'beforeUpdate' | 'ironman';
 export interface SaveEntry {
   id: string;
   kind: SaveKind;
+  /** Which game it belongs to, so each game keeps its own autosaves. Kept beside the save, never in the game. Absent in older saves. */
+  gameId?: string;
   /** The player's name for it (manual saves), or '' for autosaves. */
   name: string;
   /** The country it was played as ('' when watching). */
@@ -31,8 +33,10 @@ export interface SaveEntry {
   battles?: unknown;
 }
 
-/** Autosaves kept; older ones are dropped as new ones are made. */
+/** Autosaves kept for each game; older ones are dropped as new ones are made. */
 export const AUTOSAVES_KEPT = 3;
+/** Autosaves kept over all games together: the oldest go first. */
+export const AUTOSAVES_TOTAL = 15;
 /** Quick saves kept (F5, Ctrl+S, Menu), rolled over like autosaves. */
 export const QUICK_KEPT = 3;
 /** The longest name a save can have. */
@@ -78,8 +82,22 @@ export async function renameSave(id: string, name: string): Promise<void> {
 }
 export const deleteSave = (id: string) => run('readwrite', (s) => s.delete(id));
 
+/** A new game's identifier, for `SaveEntry.gameId`. */
+export const newGameId = (): string => `g${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
 /**
- * Keeps a save. Autosaves roll over (only the newest `AUTOSAVES_KEPT` stay). The first save made
+ * Which autosaves to drop once `saved` is kept: all but the newest `AUTOSAVES_KEPT` of its game, then the oldest
+ * over `AUTOSAVES_TOTAL`. `before` is the library as it was, newest first.
+ */
+export function autosavesToDrop(before: readonly { id: string; kind: SaveKind; gameId?: string }[], saved: { id: string; gameId?: string }): string[] {
+  const autos = before.filter((s) => s.kind === 'auto' && s.id !== saved.id);
+  const drop = new Set(autos.filter((s) => s.gameId === saved.gameId).slice(AUTOSAVES_KEPT - 1).map((s) => s.id));
+  for (const s of autos.filter((x) => !drop.has(x.id)).slice(AUTOSAVES_TOTAL - 1)) drop.add(s.id);
+  return [...drop];
+}
+
+/**
+ * Keeps a save. Autosaves roll over (the newest `AUTOSAVES_KEPT` of each game stay). The first save made
  * by a new version of the game also keeps a copy of the newest save from the version before.
  */
 export async function putSave(entry: Omit<SaveEntry, 'id'>, id?: string): Promise<SaveEntry> {
@@ -93,9 +111,10 @@ export async function putSave(entry: Omit<SaveEntry, 'id'>, id?: string): Promis
   // An ironman game keeps its one save under the same ID, so each save writes over the last.
   const saved: SaveEntry = { ...entry, name: entry.name.slice(0, SAVE_NAME_LENGTH), id: id ?? `${entry.kind[0]}${entry.savedAt}` };
   await run('readwrite', (s) => s.put(saved));
-  const kept = entry.kind === 'auto' ? AUTOSAVES_KEPT : entry.kind === 'quick' ? QUICK_KEPT : 0;
-  if (kept > 0) {
-    for (const s of saves.filter((x) => x.kind === entry.kind && x.id !== saved.id).slice(kept - 1)) await deleteSave(s.id);
+  if (entry.kind === 'auto') {
+    for (const old of autosavesToDrop(saves, saved)) await deleteSave(old);
+  } else if (entry.kind === 'quick') {
+    for (const s of saves.filter((x) => x.kind === 'quick' && x.id !== saved.id).slice(QUICK_KEPT - 1)) await deleteSave(s.id);
   }
   return saved;
 }

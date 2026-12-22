@@ -138,6 +138,7 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
         </>
       )}
       <h2 title={t('peace.standingsWhy', { domination: pct(rules.victory.dominationMilli), year: dateFromHour(state.endHour).year })}>{t('peace.standings')}</h2>
+      <p className="hint" data-testid="how-to-win">{t('peace.howToWin', { domination: pct(rules.victory.dominationMilli), year: dateFromHour(state.endHour).year })}</p>
       <table className="ledger plain" data-testid="standings" title={t('peace.standingsWhy', { domination: pct(rules.victory.dominationMilli), year: dateFromHour(state.endHour).year })}>
         <tbody>
           {ranking.map((s) => (

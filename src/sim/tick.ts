@@ -37,6 +37,11 @@ export const DAILY_MANDATE_MILLI = 2 * MILLI;
  * see it; without it there is no map and nothing marches.
  */
 export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledCommand>, rules: EconomyRules, land?: LandData): void {
+  for (const _ of stepHourParts(state, commands, rules, land));
+}
+
+/** The same hour in parts: each `yield` is a place where the caller may pause (GameSession.stepPart). Nothing may change the state until the last part is done. */
+export function* stepHourParts(state: GameState, commands: ReadonlyArray<ScheduledCommand>, rules: EconomyRules, land?: LandData): Generator<void, void> {
   const due = commands.filter((c) => c.hour === state.hour).sort(compareScheduled);
   begin('commands');
   for (const scheduled of due) applyCommand(state, scheduled.command, rules, land);
@@ -48,10 +53,12 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
     begin('battle plans');
     if (every > 0 && state.hour % every === 0) runOperations(state, land);
     end('battle plans');
+    yield;
     begin('combat');
     const keep: StandingKeep = {};
     hourlyCombat(state, land, keep);
     end('combat');
+    yield;
     begin('marching');
     hourlyMovement(state, land, keep);
     end('marching');
@@ -61,85 +68,107 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
     begin('sailing');
     hourlySailing(state, land);
     end('sailing');
+    yield;
   }
 
   state.hour += 1;
   if (state.hour % HOURS_PER_DAY === 0) {
     begin('politics');
-    const ids = dailyUpdate(state, rules, land);
+    const ids = yield* dailyUpdate(state, rules, land);
     end('politics');
+    yield;
     begin('shipyards');
     dailyShipyards(state, rules, land, ids);
     end('shipyards');
+    yield;
     if (land) {
       begin('intelligence');
       if (land.intel) dailyIntel(state, land.intel);
       end('intelligence');
+      yield;
       begin('supply table');
       const supply = supplyTable(state, land);
       end('supply table');
+      yield;
       begin('army supply');
       dailyArmiesWith(state, land, supply);
       end('army supply');
+      yield;
       begin('training');
       dailyTraining(state, land);
       end('training');
+      yield;
       begin('convoys');
       dailyConvoys(state, land, supply);
       end('convoys');
+      yield;
       begin('shipping');
       if (shipsByConvoy(rules, land)) {
         dailyShipping(state, rules, land, supply, ids);
         weeklyShortages(state, rules, ids);
       }
       end('shipping');
+      yield;
       begin('sea battles');
       dailyFits(state, land);
       const fought = dailySeaBattles(state, land);
       dailyRepair(state, land);
       dailyCarrierAir(state, land);
       end('sea battles');
+      yield;
       begin('naval missions');
       dailyMines(state, land);
       dailyAdmirals(state, land, fought);
       dailyNavalMissions(state, land, supply);
       end('naval missions');
+      yield;
       begin('air');
       const flown = dailyAir(state, land);
       end('air');
+      yield;
       begin('experience');
       dailyExperiencePools(state, land.rules.experiencePools);
       dailyWarExperience(state, land.rules.experiencePools, fought, flown);
       end('experience');
+      yield;
       begin('civil wars');
       dailyCivilWars(state, land);
       end('civil wars');
+      yield;
       begin('peace');
       dailyPeace(state, land);
       end('peace');
+      yield;
       begin('wars');
       if ((state.hour / HOURS_PER_DAY) % 7 === 3) weeklyWarContact(state, land, land.politicsRules?.callToArms?.quietLeaveDays ?? 0);
       end('wars');
+      yield;
       begin('armies daily');
       dailyOperations(state, land);
       end('armies daily');
+      yield;
       begin('events');
       dailyEvents(state, land, rules);
       dailyTreaties(state);
       end('events');
+      yield;
       begin('high command');
       dailyWartime(state, land, ids);
       end('high command');
+      yield;
       begin('diplomacy');
       dailyRelations(state, land.politicsRules, land);
       end('diplomacy');
+      yield;
       begin('fuel');
       dailyFuel(state, land);
       end('fuel');
+      yield;
       // Land may have changed hands since production ran: no line keeps Arsenals its country lost.
       begin('production');
       trimProductionLines(state);
       end('production');
+      yield;
     }
   }
 }
@@ -175,7 +204,7 @@ function weeklyShortages(state: GameState, rules: EconomyRules, ids: string[]): 
   if ((state.hour / HOURS_PER_DAY) % 7 === 1) dailyShortages(state, rules, ids);
 }
 
-function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): string[] {
+function* dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): Generator<void, string[]> {
   // Sorted once for the day and shared, because sorting 200 countries four times a day adds up by 2100.
   const ids = sortedIds(state.countries);
   if (rules.politics) {
@@ -192,32 +221,41 @@ function dailyUpdate(state: GameState, rules: EconomyRules, land?: LandData): st
   begin('agendas');
   dailyAgendas(state, rules.agendas, land, ids, { land, rules, conditions: land?.events?.conditions });
   end('agendas');
+  yield;
   begin('construction');
   dailyConstruction(state, rules, ids);
   end('construction');
+  yield;
   begin('production');
   dailyProduction(state, rules, ids);
   end('production');
+  yield;
   begin('resources');
   dailyResources(state, rules, state.hour / HOURS_PER_DAY - 1, ids);
   end('resources');
+  yield;
   begin('population');
   if (rules.population && isNewYear(state.hour)) yearlyPopulation(state, rules.population);
   end('population');
+  yield;
   begin('population');
   if (rules.population && (state.hour / HOURS_PER_DAY) % 30 === 0) refreshRecruitable(state, rules, rules.population, ids);
   end('population');
+  yield;
   begin('research');
   if (rules.research) dailyResearch(state, rules.research, ids);
   end('research');
+  yield;
   begin('trade');
   if (rules.trade?.relations) dailyTradeRelations(state, rules, ids);
   // With a map and shipping rules, goods travel in the shipping round after army supply instead.
   if (!shipsByConvoy(rules, land)) dailyTrade(state, ids);
   end('trade');
+  yield;
   // Goods that travel by convoy are not in yet: industry is judged after the shipping round.
   begin('trade');
   if (!shipsByConvoy(rules, land)) weeklyShortages(state, rules, ids);
   end('trade');
+  yield;
   return ids;
 }

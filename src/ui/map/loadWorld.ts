@@ -1,4 +1,6 @@
 import type { WorldMap } from '../../sim';
+import { bootStep } from '../boot';
+import { fetchFile, readBlob, readJson } from '../fetchFile';
 import { nameWorld } from '../names';
 
 export interface LoadedWorld {
@@ -31,19 +33,17 @@ export interface CountryLabel {
   bend: number;
 }
 
-const base = import.meta.env.BASE_URL;
-
 export async function loadWorld(): Promise<LoadedWorld> {
-  const [world, image] = await Promise.all([
-    fetch(`${base}map/world.json`).then((r) => {
-      if (!r.ok) throw new Error(`world.json: ${r.status}`);
-      return (r.json() as Promise<WorldMap>).then(nameWorld);
-    }),
-    loadIds(`${base}map/provinces.png`),
+  const [world, image, seas, relief] = await Promise.all([
+    fetchFile('map/world.json', readJson<WorldMap>).then((w) => { bootStep('world'); return nameWorld(w); }),
+    loadPixels('map/provinces').then(readIds),
+    // Sea zones are one grey byte per cell; read back as the red channel.
+    loadPixels('map/seas').then(readGrey),
+    loadRelief(),
   ]);
-  // Sea zones are one grey byte per cell; read back as the red channel.
-  const seas = await loadGrey(`${base}map/seas.png`);
-  const relief = await loadRelief(`${base}map/relief.png`);
+  bootStep('map');
+  // One breath for the page to say so: setting up the map keeps the browser busy for a moment.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const { ids, rivers } = image;
   if (ids.length !== world.width * world.height) throw new Error('Map image and map data do not match in size');
 
@@ -58,56 +58,66 @@ export async function loadWorld(): Promise<LoadedWorld> {
   return { world, ids, rivers, seas, relief, stateIndexOf };
 }
 
-async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Array }> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`provinces.png: ${response.status}`);
+/** A canvas nobody sees, for reading pixels back. */
+export function scratchCanvas(width: number, height: number): { canvas: OffscreenCanvas | HTMLCanvasElement; ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D } {
+  const canvas = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width, height }) : new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
+  if (!ctx) throw new Error(`No ${width} x ${height} canvas for the map`);
+  return { canvas, ctx };
+}
+
+interface Pixels { width: number; height: number; rgba: Uint8ClampedArray }
+
+async function pixelsOf(path: string): Promise<Pixels> {
+  const image = await fetchFile(path, readBlob);
   // The image stores numbers, not colours, so the browser must not adjust it.
-  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const bitmap = await createImageBitmap(image, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const { width, height } = bitmap;
+  const { ctx } = scratchCanvas(width, height);
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  const ids = new Uint16Array(canvas.width * canvas.height);
-  const rivers = new Uint8Array(ids.length);
-  for (let i = 0; i < ids.length; i++) {
-    ids[i] = rgba[i * 4]! | (rgba[i * 4 + 1]! << 8);
-    rivers[i] = rgba[i * 4 + 2]!;
+  return { width, height, rgba: ctx.getImageData(0, 0, width, height).data };
+}
+
+/**
+ * A map image as numbers. The lossless WebP is the same picture as the PNG that tools/build-map.mjs makes, in
+ * less than half the bytes (tools/art/pack_map.py); the PNG stands in for it where the WebP cannot be read.
+ */
+const loadPixels = (path: string): Promise<Pixels> => pixelsOf(`${path}.webp`).catch((error: unknown) => {
+  console.warn(`${path}.webp could not be read, so the PNG is used:`, error);
+  return pixelsOf(`${path}.png`);
+});
+
+/** Each pixel as one number, red in the lowest byte (every browser runs on little-endian machines). Four times faster than byte by byte. */
+const packed = ({ rgba }: Pixels) => new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4);
+
+function readIds(pixels: Pixels): { ids: Uint16Array; rivers: Uint8Array } {
+  const from = packed(pixels);
+  const ids = new Uint16Array(from.length);
+  const rivers = new Uint8Array(from.length);
+  for (let i = 0; i < from.length; i++) {
+    const pixel = from[i]!;
+    ids[i] = pixel & 0xffff;
+    rivers[i] = (pixel >>> 16) & 0xff;
   }
   return { ids, rivers };
 }
 
+function readGrey(pixels: Pixels): Uint8Array {
+  const from = packed(pixels);
+  const out = new Uint8Array(from.length);
+  for (let i = 0; i < from.length; i++) out[i] = from[i]! & 0xff;
+  return out;
+}
+
 /** The relief image is decoration: without it the map falls back to invented hills. */
-async function loadRelief(url: string): Promise<LoadedWorld['relief']> {
+async function loadRelief(): Promise<LoadedWorld['relief']> {
   try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const data = new Uint8Array(canvas.width * canvas.height);
-    for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4]!;
-    return { width: canvas.width, height: canvas.height, data };
+    const pixels = await pixelsOf('map/relief.png');
+    return { width: pixels.width, height: pixels.height, data: readGrey(pixels) };
   } catch {
     return null;
   }
-}
-
-async function loadGrey(url: string): Promise<Uint8Array> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  const out = new Uint8Array(canvas.width * canvas.height);
-  for (let i = 0; i < out.length; i++) out[i] = rgba[i * 4]!;
-  return out;
 }
 
 /**
