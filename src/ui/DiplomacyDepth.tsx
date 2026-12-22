@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   MILLI,
+  dateFromHour,
+  formatDate,
   areAllied,
   autonomyBand,
   autonomyOf,
@@ -24,6 +26,8 @@ import {
 import { locale } from './lang/language';
 import { dpt } from './lang/diplomacy.en';
 import { t } from './lang/en';
+import { askConfirm } from './confirm';
+import { pt } from './lang/peace.en';
 
 /**
  * Diplomacy in depth on the Diplomacy screen (src/sim/relations.ts): opinion both ways with its
@@ -65,7 +69,7 @@ export function DiplomacyDepth({ state, player, other, land, rules, issue, check
   const Button = ({ command, label, why, danger, testId }: { command: Command; label: string; why?: string; danger?: boolean; testId?: string }) => {
     const result = check(command);
     return (
-      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => issue(command)}>
+      <button className={`dip-action${danger ? ' danger' : ''}`} disabled={!result.ok} title={[why, result.ok ? '' : result.reason].filter(Boolean).join('\n')} data-testid={testId} onClick={() => (command.type === 'relations.offerPeace' ? askConfirm(pt('offer.confirm', { name: name(command.target) }), () => issue(command), pt('offer.yes')) : issue(command))}>
         <span>{label}</span>
         <span className={`dip-mark ${result.ok ? 'good' : 'bad'}`} aria-hidden="true">{result.ok ? '\u2714' : '\u2716'}</span>
       </button>
@@ -78,6 +82,7 @@ export function DiplomacyDepth({ state, player, other, land, rules, issue, check
   const improving = isImproving(state, player, other);
   const backing = isBackingRising(state, player, other);
   const offered = state.diplomacy.peaceOffers?.some((o) => o.from === player && o.to === other);
+  const refusal = [...state.diplomacy.events].reverse().find((e) => e.kind === 'peaceRefused' && e.a === other && e.b === player);
   const choices = land && !war ? demandableStates(state, land, player, other) : [];
   const picked = demand.filter((s) => choices.includes(s));
   const lentHere = Object.values(state.units).filter((u) => u.volunteerOf === player && u.expedition && u.owner === other).length;
@@ -121,6 +126,7 @@ export function DiplomacyDepth({ state, player, other, land, rules, issue, check
         )}
       </div>
       {offered && <p className="muted" data-testid="peace-waiting">{dpt('peace.waiting')}</p>}
+      {war && !offered && refusal && <p className="bad" data-testid="peace-refused">{pt('offer.refusedOn', { name: name(other), date: formatDate(dateFromHour(refusal.day * 24)).replace(/^\d\d:00, /, '') })}</p>}
 
       {choices.length > 0 && (
         <details data-testid="demand">

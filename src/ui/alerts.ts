@@ -1,5 +1,5 @@
 import { locale } from './lang/language';
-import { LAW_GROUPS, agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, validateCommand, researchSlots, shipyardCount, sortedIds, treeOf, underTreaty, yardSlots, type Command, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import { LAW_GROUPS, agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, isAtWar, validateCommand, researchSlots, shipyardCount, sortedIds, treeOf, underTreaty, yardSlots, type Command, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
 import type { FirstMove } from './firstMoves';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
@@ -107,6 +107,6 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
       }
     }
   }
-  for (const goal of state.politics[player]?.warGoals ?? []) if (!underTreaty(state, player, goal.target)) add('warGoal', { name: countryName(state, goal.target) });
+  for (const goal of state.politics[player]?.warGoals ?? []) if (!isAtWar(state, player, goal.target) && !underTreaty(state, player, goal.target)) add('warGoal', { name: countryName(state, goal.target) });
   return out;
 }

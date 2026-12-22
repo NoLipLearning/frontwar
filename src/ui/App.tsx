@@ -2,7 +2,7 @@ import { brief3Url } from './brief3';
 import type { MusicMood } from './audio/playlist';
 import { locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
-import { replayAt, atWarAtAll, optionsOf } from '../sim';
+import { replayAt, atWarAtAll, optionsOf, overlordOf } from '../sim';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { note } from './perf';
 import { ArtIcon } from './Art';
@@ -20,7 +20,9 @@ import { st } from './lang/setup.en';
 import { replayLength } from '../sim';
 import { AgendaPanel } from './AgendaPanel';
 import { NavyPanel } from './NavyPanel';
-import { describe } from './PeacePanel';
+import { PeaceCard } from './PeaceCard';
+import { lookAtPeace, peaceNews, type PeaceLook, type PeaceNews } from './peaceNews';
+import { pt } from './lang/peace.en';
 import { ChartsScreen } from './ChartsScreen';
 import { AlarmHistory } from './AlarmHistory';
 import { Console } from './Console';
@@ -131,7 +133,6 @@ export function App() {
   const [picked, setPicked] = useState<string[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
   const [outcomeSeen, setOutcomeSeen] = useState(-1);
-  const [logSeen, setLogSeen] = useState(0);
   const [armyId, setArmyId] = useState('');
   const [draw, setDraw] = useState<DrawMode>('none');
   const [draft, setDraft] = useState<(string | number)[]>([]);
@@ -190,18 +191,26 @@ export function App() {
 
   // A surrender, a treaty or the end of the game pauses play and brings the news to the front.
   const seat = game.state.conferences.find((c) => c.seats.some((s) => s.country === player) && !c.seats.find((s) => s.country === player)!.demands);
-  const lastTreaty = game.state.peaceLog.at(-1);
   useEffect(() => {
     if (!seat) return;
     game.setSpeed(0);
     setScreen('peace');
     flash(t('war.surrendered', { name: countryName(game.state, seat.loser) }));
   }, [seat?.loser, seat?.openedHour]);
+  // Your own surrender, the terms of a peace you were part of and the end of your country: the clock stops and a card says so.
+  const [peaceCard, setPeaceCard] = useState<PeaceNews | null>(null);
+  const peaceSeen = useRef<PeaceLook | null>(null);
   useEffect(() => {
-    if (!lastTreaty || lastTreaty.hour === logSeen) return;
-    setLogSeen(lastTreaty.hour);
-    if (game.state.hour - lastTreaty.hour < 48) flash(describe(lastTreaty, (id) => countryName(game.state, id), (id) => loaded?.world.states.find((s) => s.id === id)?.name ?? id));
-  }, [lastTreaty?.hour]);
+    if (!started || !game.ready || game.watching || !game.state.countries[player]) { peaceSeen.current = null; setPeaceCard(null); return; }
+    const news = peaceSeen.current ? peaceNews(peaceSeen.current, game.state, player, (p) => game.state.states[game.land?.state[p] ?? '']?.owner ?? '') : undefined;
+    // A save opened over this game: its card has nothing to do with the new one.
+    if (peaceSeen.current && (game.state.hour < peaceSeen.current.hour || peaceSeen.current.player !== player)) setPeaceCard(null);
+    peaceSeen.current = lookAtPeace(game.state, player);
+    if (!news) return;
+    if (!online) game.setSpeed(0);
+    setPeaceCard(news);
+    sound.play(news.kind === 'settled' && news.role === 'winner' ? 'peace' : 'war');
+  }, [Math.floor(game.state.hour / 24), game.state.conferences.length, game.state.peaceLog.at(-1)?.hour, player, started, game.ready, game.watching]);
   // A queued Agenda goal that could not start is dropped by the rules: say so, once.
   const dropped = game.state.agendas[player]?.skipped?.at(-1);
   const droppedSeen = useRef<string | null>(null);
@@ -1064,7 +1073,16 @@ export function App() {
         </div>
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
-        <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: countryName(game.state, player) })}</div>
+        <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: countryName(game.state, player) })}{!peaceCard && started && <> <button onClick={() => setPeaceCard({ kind: 'gone', winner: '' })}>{pt('card.pick')}</button></>}</div>
+      )}
+      {peaceCard && started && game.state.countries[player] && (
+        <PeaceCard key={player} news={peaceCard} state={game.state} player={player} stateName={stateName} agendaTrees={RULES.agendas?.countries ?? {}} online={online} ironman={game.ironman}
+          onClose={() => setPeaceCard(null)}
+          onPick={(id) => { setPeaceCard(null); setPlayer(id); setScreen(''); setUnitId(''); setPicked([]); setFleetId(''); setArmyId(''); showPlace(game.state.countries[id]?.capital ?? 0); }}
+          onLoad={() => { setPeaceCard(null); setSavesOpen(true); }}
+          onNew={() => askConfirm(t('confirm.new'), () => { void (game.ironman ? game.save() : Promise.resolve(true)).then(() => { setPeaceCard(null); game.restart(); setStarted(false); setScreen(''); sound.play('confirm'); }); })}
+          onTreaty={() => { setPeaceCard(null); setScreen('peace'); }}
+        />
       )}
       {game.ready && !started && !online && !mpOpen && Object.keys(game.state.countries).length > 0 && (
         <StartScreen
@@ -1359,10 +1377,14 @@ export function App() {
                 {region && owner && region.owner !== player && game.state.countries[player] && (
                   <div className="build" title={t('war.why')}>
                     {atWar(game.state, player, region.owner) ? (() => {
-                      const peace = checkOrder(game.state, { type: 'diplomacy.makePeace', country: player, target: region.owner }, RULES, game.land);
+                      // Peace takes two: the overlord of a colony is asked, and answers for all of its empire.
+                      const enemy = overlordOf(game.state, region.owner) || region.owner;
+                      const name = countryName(game.state, enemy);
+                      const offer = { type: 'relations.offerPeace' as const, country: player, target: enemy };
+                      const peace = checkOrder(game.state, offer, RULES, game.land);
                       return (
-                      <button data-testid="make-peace" disabled={!peace.ok} title={peace.ok ? '' : peace.reason} onClick={() => { const r = game.issue({ type: 'diplomacy.makePeace', country: player, target: region.owner }); if (r.ok) { sound.play('peace'); flash(t('war.peaceMade', { name: countryName(game.state, owner.id) })); } }}>
-                        {t('war.peace', { name: countryName(game.state, owner.id) })}
+                      <button data-testid="make-peace" disabled={!peace.ok} title={whyTip(!peace.ok && peace.reason, pt('offer.why'))} onClick={() => askConfirm(pt('offer.confirm', { name }), () => { const r = game.issue(offer); if (r.ok) { sound.play('confirm'); flash(pt('offer.sent', { name })); } }, pt('offer.yes'))}>
+                        {pt('offer.button', { name })}
                       </button>
                       );
                     })() : (() => {

@@ -49,7 +49,7 @@ export function Messages({ state, player, ready, stateName, placeName, agendas, 
     const keys = new Set(big.map((m) => m.key));
     window.setTimeout(() => setHeadlines((old) => old.filter((m) => !keys.has(m.key))), HEADLINE_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, state.conflicts.length, state.conferences.length, state.diplomacy.events.length, ready, player]);
+  }, [day, state.conflicts.length, state.conferences.length, state.peaceLog.at(-1)?.hour, state.diplomacy.events.length, ready, player]);
 
   useEffect(() => { seen.current = null; }, [player]);
 

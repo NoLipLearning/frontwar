@@ -358,6 +358,7 @@ export const refusalText: Record<string, string> = {
   'That country answers to an overlord: make demands of the overlord': 'That country answers to an overlord: make your demands of the overlord instead',
   'You are allied with that country': 'You are allied with that country',
   'You are allied with the other side': 'You are allied with the other side of that war',
+  'A truce holds with a country on the other side': 'Your truce with a country on the other side of that war still holds',
   'Already preparing as many war goals as you can': 'You are preparing as many war goals as you can: wait for one to finish or cancel it',
   'Your government needs Alarm of {1}% to prepare a war': 'Your kind of government can prepare a war only once world Alarm reaches {1}%',
   'Your government needs Alarm of {1}% to found a faction': 'Your kind of government can found a faction only once world Alarm reaches {1}%',

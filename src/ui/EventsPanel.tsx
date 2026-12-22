@@ -7,6 +7,7 @@ import { CloseButton } from './Hud';
 import { plainReason, tipFor } from './refusals';
 import { countryName as nameOf } from './names';
 import { RULES } from './useGame';
+import { pt } from './lang/peace.en';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
 
@@ -54,8 +55,9 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
   if (!data) return null;
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
   const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
+  const peaceOffers = (state.diplomacy?.peaceOffers ?? []).filter((o) => o.to === player);
   const asks = (state.diplomacy?.offers ?? []).filter((o) => o.to === player);
-  if (waiting.length === 0 && offers.length === 0 && asks.length === 0 && !decisionsOpen) return null;
+  if (waiting.length === 0 && offers.length === 0 && asks.length === 0 && peaceOffers.length === 0 && !decisionsOpen) return null;
   const countryName = (id: string) => nameOf(state, id);
   const names: Names = { country: countryName, state: stateName ?? ((id) => id), treatyDays: land?.politicsRules?.treaty?.days, conditions: { ...RULES.agendas?.conditions, ...data.conditions } };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
@@ -103,6 +105,15 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: true })}>{et('treaty.accept')}</button>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: false })}>{et('treaty.refuse')}</button>
           <p className="muted">{t('offer.treaty.does', { years: Math.round((o.days ?? land?.politicsRules?.treaty?.days ?? 1825) / 365), date: dayText(o.untilDay) })}{breaking(land?.politicsRules)}</p>
+        </section>
+      ))}
+      {peaceOffers.map((o) => (
+        <section key={`peace-${o.from}`} className="panel event-card" data-testid={`peace-offer-${o.from}`}>
+          <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-peace.webp`} alt="" loading="lazy" />
+          <h2>{pt('offer.title')}</h2>
+          <p>{pt('offer.text', { from: countryName(o.from) })}</p>
+          <button onClick={() => issue({ type: 'relations.answerPeace', country: player, from: o.from, accept: true })}>{pt('offer.accept')}</button>
+          <button onClick={() => issue({ type: 'relations.answerPeace', country: player, from: o.from, accept: false })}>{pt('offer.refuse')}</button>
         </section>
       ))}
       {decisionsOpen && (

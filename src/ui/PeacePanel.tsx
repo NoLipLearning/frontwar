@@ -1,10 +1,12 @@
 import { locale } from './lang/language';
-import { useState } from 'react';
-import { MILLI, modifierOf, occupationReport, troopsByState, dateFromHour, demandCost, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
+import { useMemo, useState } from 'react';
+import { MILLI, modifierOf, occupationReport, troopsByState, dateFromHour, demandBudget, demandCost, heldBy, overlordOf, planPeaceDemands, formatDate, puppetsOf, sortedIds, standings, statesOf, surrenderTable, type Command, type CommandResult, type Conference, type Demand, type GameState, type LandData, type PeaceRecord } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { PEACE_RULES } from './useGame';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
+import { blocsOf } from './blocs';
+import { pt } from './lang/peace.en';
 
 interface Props {
   state: GameState;
@@ -54,7 +56,7 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
   const lost = sortedIds(state.occupation).filter((id) => state.states[id]?.owner === player && state.occupation[id]!.occupier !== player);
   const me = state.countries[player];
   const puppets = puppetsOf(state, player);
-  const ranking = standings(state, land, rules).filter((s) => !state.countries[s.country]?.overlord).slice(0, 8);
+  const ranking = standings(state, land, rules).filter((s) => !overlordOf(state, s.country)).slice(0, 8);
   const occ = rules.occupation;
   const occupationWhy = t('peace.occupationWhy', {
     base: pct(occ.yieldBaseMilli),
@@ -90,17 +92,23 @@ export function PeacePanel({ state, player, issue, land, stateName }: Props) {
   };
   return (
     <div data-testid="peace">
-      <h2>{t('peace.wars')}</h2>
-      {enemies.length === 0 && <p className="muted">{t('peace.noWars')}</p>}
-      {enemies.map((enemy) => (
-        <div key={enemy} className="war">
-          <h3>{t('peace.versus', { name: name(enemy) })}</h3>
-          {bar(player)}
-          {bar(enemy)}
-        </div>
-      ))}
       {conferences.map((c) => (
         <ConferenceView key={c.loser} conference={c} state={state} land={land} player={player} issue={issue} stateName={stateName} />
+      ))}
+      <h2>{t('peace.wars')}</h2>
+      {enemies.length === 0 && <p className="muted">{t('peace.noWars')}</p>}
+      {enemies.length > 0 && bar(player)}
+      {blocsOf(state, enemies).map(({ id: enemy, subjects }) => (
+        <div key={enemy} className="war" data-testid="war-versus">
+          <h3>{t('peace.versus', { name: name(enemy) })}</h3>
+          {bar(enemy)}
+          {subjects.length > 0 && (
+            <details className="more" title={pt('bloc.subjectsWhy', { name: name(enemy), list: subjects.map(name).join(', ') })}>
+              <summary>{pt('bloc.subjects', { n: subjects.length })}</summary>
+              {subjects.map((s) => <div key={s}>{bar(s)}</div>)}
+            </details>
+          )}
+        </div>
       ))}
       {(occupied.length > 0 || lost.length > 0) && (
         <>
@@ -183,31 +191,38 @@ function ConferenceView({ conference, state, land, player, issue, stateName }: {
     deadline: formatDate(dateFromHour(conference.deadlineHour)),
   });
   const send = () => issue({ type: 'peace.submit', country: player, loser, demands: draft });
+  // What the list costs so far, and the land as it would stand after it: everything on offer is priced from there.
+  const budget = useMemo(() => demandBudget(state, land, rules, loser, player, seat.pointsMilli, draft), [state, state.hour, loser, player, seat.pointsMilli, draft]);
+  const unsent = seat.demands !== null ? JSON.stringify(seat.demands) !== JSON.stringify(draft) : draft.length > 0;
   return (
     <section className="conference" data-testid="conference">
       <h2 title={why}>{t('peace.conference', { name: name(loser) })}</h2>
-      <p title={why}>{t('peace.points', { points: pts(seat.pointsMilli) })}</p>
+      <p title={why} data-testid="peace-budget">{pt('table.budget', { spent: pts(seat.pointsMilli - budget.leftMilli), points: pts(seat.pointsMilli), left: pts(budget.leftMilli) })}</p>
+      <p className="muted">{pt('table.deadline', { date: formatDate(dateFromHour(conference.deadlineHour)) })}</p>
       <p className="muted">{t('peace.seats', { list: conference.seats.map((s) => `${name(s.country)} (${pts(s.pointsMilli)})`).join(', ') })}</p>
       <h3>{t('peace.yourDemands')}</h3>
       {draft.length === 0 && <p className="muted">{t('peace.noDemands')}</p>}
       <ol className="demands">
         {draft.map((d, i) => (
-          <li key={i}>
-            {label(d)} <button onClick={() => setDraft(draft.filter((_, j) => j !== i))}>{t('peace.remove')}</button>
+          <li key={i} className={budget.costs[i]! < 0 ? 'bad' : ''} title={budget.costs[i]! < 0 ? pt('table.tooDearWhy') : ''}>
+            {label(d)} <small className={budget.costs[i]! < 0 ? 'bad' : 'muted'}>{budget.costs[i]! >= 0 ? t('peace.cost', { cost: pts(budget.costs[i]!) }) : pt('table.draftTooDear', { cost: pts(Math.max(0, demandCost(budget.after, land, rules, loser, player, d))) })}</small> <button onClick={() => setDraft(draft.filter((_, j) => j !== i))}>{t('peace.remove')}</button>
           </li>
         ))}
       </ol>
-      <button className="primary" data-testid="peace-submit" onClick={send}>{t('peace.submit')}</button>
-      {seat.demands !== null && <p className="muted">{t('peace.sent')} {conference.seats.some((s) => s.demands === null) ? t('peace.waiting') : ''}</p>}
+      <button className="primary" data-testid="peace-submit" onClick={send}>{t('peace.submit')}</button>{' '}
+      <button data-testid="peace-advise" title={pt('table.adviseWhy')} onClick={() => setDraft(planPeaceDemands(state, land, rules, conference, player))}>{pt('table.advise')}</button>
+      {unsent && <p className="bad" data-testid="peace-unsent">{pt('table.unsent')}</p>}
+      {seat.demands !== null && !unsent && <p className="muted">{t('peace.sent')} {conference.seats.some((s) => s.demands === null) ? t('peace.waiting') : ''}</p>}
       <h3 title={costWhy}>{t('peace.offer')}</h3>
       <ul className="queue offers" title={costWhy}>
         {offers.filter((d) => !draft.some((x) => same(x, d))).map((d) => {
-          const cost = demandCost(state, land, rules, loser, player, d);
-          const held = d.kind === 'take' && (land.provincesOfState[d.state] ?? []).every((p) => state.control[p] === player);
+          const cost = demandCost(budget.after, land, rules, loser, player, d);
+          const held = d.kind === 'take' && heldBy(state, land, d.state, player);
+          const dear = cost > budget.leftMilli;
           return (
             <li key={JSON.stringify(d)} className="queue-head">
-              <button disabled={cost < 0} title={cost < 0 ? wt('why.demand') : ''} data-testid="peace-offer" onClick={() => setDraft([...draft, d])}>{label(d)}</button>
-              <small className="muted">{cost < 0 ? t('peace.cannot') : held ? t('peace.costHeld', { cost: pts(cost) }) : t('peace.cost', { cost: pts(cost) })}</small>
+              <button disabled={cost < 0} className={dear ? 'too-dear' : ''} title={cost < 0 ? wt('why.demand') : dear ? pt('table.tooDearWhy') : ''} data-testid="peace-offer" onClick={() => setDraft([...draft, d])}>{label(d)}</button>
+              <small className={dear ? 'bad' : 'muted'}>{cost < 0 ? t('peace.cannot') : dear ? pt('table.tooDear', { cost: pts(cost), left: pts(budget.leftMilli) }) : held ? t('peace.costHeld', { cost: pts(cost) }) : t('peace.cost', { cost: pts(cost) })}</small>
             </li>
           );
         })}

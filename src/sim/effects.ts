@@ -3,7 +3,7 @@ import { startCondition, type Modifiers } from './agenda';
 import type { EconomyRules } from './economy';
 import { addUnit, removeUnit, setMarching, unitCount, type LandData } from './land';
 import { areAllied, callToArms, installLeader, enemiesOf, factionOf, guarantorsOf, isAtWar, joinLeaderWars, logEvent, logLand, overlordOf, shiftPopularity, startWar, subjectsOf } from './politics';
-import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf } from './wars';
+import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf, syncWars } from './wars';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { whitePeace } from './peace';
 import { agreeTreaty, breakTreaty, underTreaty } from './treaties';
@@ -305,7 +305,9 @@ function joinWarsOf(state: GameState, who: CountryId, of: CountryId): void {
   for (const conflict of conflictsOf(state, of)) {
     const side = sideOf(conflict, of)!;
     if (sideOf(conflict, who) || conflict[otherSide(side)].some((f) => areAllied(state, who, f))) continue;
-    joinWar(state, conflict.id, who, side, 'event');
+    joinWar(state, conflict.id, who, side, 'event', false);
+    for (const sub of subjectsOf(state, who)) if (!sideOf(conflict, sub)) joinWar(state, conflict.id, sub, side, 'subject', false);
+    syncWars(state);
   }
 }
 
