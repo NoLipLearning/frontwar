@@ -1,6 +1,6 @@
 import { brief3Url } from './brief3';
 import type { MusicMood } from './audio/playlist';
-import { locale } from './lang/language';
+import { language, locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
 import { replayAt, atWarAtAll, optionsOf, overlordOf } from '../sim';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -13,60 +13,68 @@ import { ArmyPanel, duration, unitName } from './ArmyPanel';
 import { ArmiesPanel, armyName, type DrawMode } from './ArmiesPanel';
 import { PickedPanel } from './PickedPanel';
 import { EconomyPanel, type EconomyTab } from './EconomyPanel';
-import { MultiplayerPanel } from './MultiplayerPanel';
-import { GameRulesPanel } from './GameRules';
 import { ReplayBar } from './Replay';
 import { st } from './lang/setup.en';
 import { replayLength } from '../sim';
-import { AgendaPanel } from './AgendaPanel';
 import { NavyPanel } from './NavyPanel';
 import { PeaceCard } from './PeaceCard';
 import { lookAtPeace, peaceNews, type PeaceLook, type PeaceNews } from './peaceNews';
 import { pt } from './lang/peace.en';
-import { ChartsScreen } from './ChartsScreen';
-import { AlarmHistory } from './AlarmHistory';
-import { Console } from './Console';
 import { TerrainEffects } from './TerrainEffects';
 import { SoundMenu, TopBar } from './TopBar';
 import { AlertRow, ArmyBar, CloseButton, GameMenu, LeaderChip, MapTools, ResourceStrip, SCREEN_BUTTONS, ScreenButtons, ScreenHead, WIDE_SCREENS, type Screen, type ScreenButton } from './Hud';
 import { StatePeople } from './StatePeople';
-import { SupplyScreen } from './SupplyScreen';
 import { sound } from './audio/sound';
-import { ResearchScreen } from './ResearchScreen';
 import { HoverCards } from './HoverCard';
 import { Messages } from './Messages';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { MapCanvas, type MapBase, type MapFleet, type MapHover, type MapPlan, type MapUnit } from './map/MapCanvas';
 import type { LoadedWorld } from './map/loadWorld';
 import { PATCHES, controlKey, countryColour, holdingOf, ownersKey, type Holding } from './map/holding';
-import { supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
+import { NoWebGL, supplyColours as supplyPalette, TERRAIN_COLOURS, industryColour, peopleColour, supplyColour, type MapMode } from './map/renderer';
 import { INTEL_RULES, RESEARCH_RULES, RULES, SPEED_HOURS_PER_SECOND, TERRAIN_RULES, useGame } from './useGame';
 import { showEstimate } from './IntelPanel';
-import { WarRoomPanel } from './WarRoomPanel';
 import { recordEquipment } from './equipmentHistory';
-import { SettingsPanel } from './SettingsPanel';
-import { SavesPanel } from './SavesPanel';
 import { ALL_MODES, STATE_MODES, buildRoomColour, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
-import { LedgerScreen } from './LedgerScreen';
 import { ConfirmHost, askConfirm, confirming } from './confirm';
 import { outcomeSeenOnOpen } from './shell';
-import { KeyHelp } from './KeyHelp';
-import { ModsPanel } from './ModsPanel';
 import { Outliner } from './Outliner';
 import { IconLabel } from './SkinIcon';
 import { SearchBox, type SearchHit } from './SearchBox';
-import { Briefing, Encyclopaedia } from './Encyclopaedia';
 import { alertsFor } from './alerts';
 import { FIRST_MOVES_DAYS, SET_UP, firstMoves } from './firstMoves';
 import { checkAchievements } from './achievements';
+import { autosaveStep, type AutosaveMark } from './autosave';
 import { settings, keyLabel, useSettings } from './settings';
 import { wt } from './lang/war.en';
 import { at } from './lang/agendas.en';
+import { Briefing, Encyclopaedia } from './Encyclopaedia';
+import { bootDone, bootFail, bootStep, bootTip } from './boot';
+import { ScreenBoundary } from './Crash';
+import { MissingFile } from './fetchFile';
+import { fetchScreens, lazyScreen } from './lazyScreen';
+import { useFresh } from './useFresh';
 import { checkOrder, noticeMs, plainReason, refusalGate, tipFor as whyTip } from './refusals';
 import { armyPick, fitIntoArmy, looseFormations, toggleGroup } from './selection';
 import { countryName, byCountryName, livingCountries, mapNames } from './names';
 import { CountryOptions } from './CountryOptions';
+
+/** Screens whose code is not needed to start: fetched once the game is on the screen (lazyScreen.tsx). */
+const AgendaPanel = lazyScreen(() => import('./AgendaPanel').then((m) => m.AgendaPanel));
+const AlarmHistory = lazyScreen(() => import('./AlarmHistory').then((m) => m.AlarmHistory));
+const ChartsScreen = lazyScreen(() => import('./ChartsScreen').then((m) => m.ChartsScreen));
+const Console = lazyScreen(() => import('./Console').then((m) => m.Console));
+const GameRulesPanel = lazyScreen(() => import('./GameRules').then((m) => m.GameRulesPanel));
+const KeyHelp = lazyScreen(() => import('./KeyHelp').then((m) => m.KeyHelp));
+const LedgerScreen = lazyScreen(() => import('./LedgerScreen').then((m) => m.LedgerScreen));
+const ModsPanel = lazyScreen(() => import('./ModsPanel').then((m) => m.ModsPanel));
+const MultiplayerPanel = lazyScreen(() => import('./MultiplayerPanel').then((m) => m.MultiplayerPanel));
+const ResearchScreen = lazyScreen(() => import('./ResearchScreen').then((m) => m.ResearchScreen));
+const SavesPanel = lazyScreen(() => import('./SavesPanel').then((m) => m.SavesPanel));
+const SettingsPanel = lazyScreen(() => import('./SettingsPanel').then((m) => m.SettingsPanel));
+const SupplyScreen = lazyScreen(() => import('./SupplyScreen').then((m) => m.SupplyScreen));
+const WarRoomPanel = lazyScreen(() => import('./WarRoomPanel').then((m) => m.WarRoomPanel));
 
 const MODES: MapMode[] = ALL_MODES;
 
@@ -189,7 +197,14 @@ export function App() {
   const [visited, setVisited] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => { if (movesFor && screen) setVisited((v) => (v.has(screen) ? v : new Set([...v, screen]))); }, [movesFor, screen]);
   const [focus, setFocus] = useState({ province: 0, n: 0 });
-  const [tip] = useState(() => 1 + Math.floor(Math.random() * 8));
+  // The loading screen (index.html) goes once there is a world to show; then the rest of the screens are fetched.
+  useEffect(() => bootTip(wt('loading.tip', { tip: wt(`tip.${1 + Math.floor(Math.random() * 8)}`) })), []);
+  const opened = game.ready && loaded !== null;
+  useEffect(() => {
+    if (!opened) return;
+    bootDone();
+    void fetchScreens();
+  }, [opened]);
   const startWorkshops = useRef(0);
   game.setPlayer(player);
 
@@ -395,6 +410,11 @@ export function App() {
   const onAlert = (id: string) => {
     if (id === 'event' || id === 'mandateDecision') setDecisionsOpen(true);
     else if (id === 'firstMoves') setBriefingFor(player);
+    else if (id === 'offers') {
+      setScreen('diplomacy');
+      // The offers head the screen; a screen already open and scrolled down goes back to them.
+      requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('[data-testid="diplomacy-offers"]')?.scrollIntoView({ block: 'nearest' })));
+    }
     else if (id === 'supply') { setMode('supply'); setScreen('supply'); }
     else if ((id === 'battles' || id === 'invaded') && game.land) {
       // The map goes to the fighting, or to the first piece of your land that is lost.
@@ -403,7 +423,7 @@ export function App() {
       showPlace((id === 'battles' ? hot : lost) ?? 0);
       setScreen('war');
     }
-    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', offers: 'diplomacy', shipyards: 'navy', mandateAdvisor: 'politics', mandateLaw: 'politics' } as Record<string, Screen>)[id] ?? 'war');
+    else setScreen(({ research: 'research', agenda: 'agenda', conference: 'peace', workshops: 'construction', arsenals: 'production', manpower: 'army', loose: 'armies', oil: 'resources', warGoal: 'diplomacy', idleArsenals: 'production', equipment: 'production', shipyards: 'navy', mandateAdvisor: 'politics', mandateLaw: 'politics' } as Record<string, Screen>)[id] ?? 'war');
   };
   const playerCountry = loaded?.world.countries.find((c) => c.id === player);
   /** A country's map colour. */
@@ -463,7 +483,9 @@ export function App() {
   const lights = useMemo(() => (loaded ? loaded.world.states.map((s) => game.state.states[s.id]?.population ?? 0) : []), [loaded, lightsMonth, game.ready]);
   const peopleColours = loaded && mode === 'people' ? loaded.world.states.map((s) => peopleColour(game.state.states[s.id]?.population ?? 0)) : [];
   // Supply: worked out only while it is on screen.
-  const supplyLines = game.land ? supplyTable(game.state, game.land) : undefined;
+  // While the clock runs the supply lines and the alerts are worked out about twice a second, not at every redraw; at once after an order and when paused.
+  const nowKey = [game.state, game.land, player, game.orders, game.speed === 0 ? game.state.hour : -1];
+  const supplyLines = useFresh(() => (game.land ? supplyTable(game.state, game.land) : undefined), nowKey);
   const seaLines = supplyLines ? [...supplyLines.values()].filter((l) => l.country === player && l.link === 'sea') : [];
   const supplyColours =
     loaded && game.land && supplyLines && mode === 'supply'
@@ -845,17 +867,17 @@ export function App() {
   const unitArmy = unit ? armyOfUnits(game.state).get(unit.id) : undefined;
   const moves = started && movesFor === player ? firstMoves(game.state, RULES, RESEARCH_RULES, player, visited) : [];
   const remind = game.state.hour < (game.state.startHour ?? 0) + FIRST_MOVES_DAYS * 24 ? moves : [];
-  const alerts = started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines, remind) : [];
+  const alerts = useFresh(() => (started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines, remind) : []), [...nowKey, started, game.ready, language(), remind.map((m) => `${m.id}${m.done}`).join()]);
   // Once a game day: achievements, autosave.
   const today = Math.floor(game.state.hour / 24);
-  // Calls to arms, faction offers and treaty offers are cards too, and stop the clock the same way.
-  const waitingEvents = (game.state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player).length + (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
+  // Calls to arms, faction offers, peace offers and treaty offers are cards too, and stop the clock the same way.
+  const waitingEvents = (game.state.diplomacy?.peaceOffers ?? []).filter((o) => o.to === player).length + (game.state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player).length + (game.state.diplomacy?.guaranteeOffers ?? []).filter((o) => o.to === player).length + (game.state.events?.pending ?? []).filter((e) => e.country === player).length + (game.state.diplomacy?.offers ?? []).filter((o) => o.to === player).length;
   useEffect(() => {
     if (waitingEvents > 0 && settings.get().pauseOnEvent && !online) game.setSpeed(0);
   }, [waitingEvents]);
   // Pause when your country is pulled into a war, or when the first battle of a fight starts.
   const warsNow = game.state.wars.filter((w) => w.split('|').includes(player)).length;
-  const fightingNow = alerts.some((a) => a.id === 'battles');
+  const fightingNow = started && game.ready && Object.values(game.state.units).some((u) => u.owner === player && u.lastCombatHour >= 0 && u.lastCombatHour >= game.state.hour - 2);
   const prevWars = useRef(warsNow);
   const prevFighting = useRef(fightingNow);
   useEffect(() => {
@@ -872,10 +894,28 @@ export function App() {
       sound.play('confirm');
       flash(wt('achievements.unlocked', { name: wt(`achievement.${id}`) }));
     }
+  }, [today, started]);
+  // Autosaves go by the days since the last one, not by the calendar: at high speed one redraw can pass several days.
+  const autosaved = useRef<AutosaveMark | null>(null);
+  useEffect(() => {
     // An ironman game saves itself at least once a month, whatever the setting.
     const every = game.ironman ? Math.min(settings.get().autosaveDays || 30, 30) : settings.get().autosaveDays;
-    if (!online && every > 0 && today > 0 && today % every === 0 && game.speed > 0) void game.save('auto');
-  }, [today, started]);
+    const next = autosaveStep(autosaved.current, game.gameNo, today, every, started && !online && !game.watching && game.speed > 0);
+    autosaved.current = next.mark;
+    if (next.due) void game.save('auto');
+  }, [today, started, game.gameNo]);
+  // Each game put on the screen (new, continued, loaded, or a country picked) opens looking at the player's
+  // capital. Only the map moves: nothing is selected and no panel opens.
+  const lookedAt = useRef('');
+  useEffect(() => {
+    if (!started) { lookedAt.current = ''; return; }
+    if (!loaded) return;
+    const key = `${game.gameNo}|${player}`;
+    const home = game.state.countries[player]?.capital ?? 0;
+    if (lookedAt.current === key || home <= 0) return;
+    lookedAt.current = key;
+    setFocus((f) => ({ province: home, n: f.n + 1 }));
+  }, [started, loaded, game.gameNo, player]);
   // The map's hover cards, box select and weather marks.
   const battleSet = new Set(battles.map((b) => b.province));
   const tipFor = (target: MapHover) => (!loaded || !started ? '' : mapTip(target, {
@@ -894,6 +934,7 @@ export function App() {
     flash(next.length > 0 ? t('select.count', { n: next.length }) : wt('select.emptyBox'));
   };
   const skies = loaded && game.land?.terrainRules.weather ? loaded.world.states.map((s) => { const sky = skyOf(game.state, game.land, s.id); return sky === 'clear' ? '' : sky; }) : [];
+  const onMapFailed = (error: unknown) => bootFail(error instanceof MissingFile ? 'file' : error instanceof NoWebGL ? 'webgl' : 'map', error instanceof Error ? error.message : String(error));
   const onLoaded = (data: LoadedWorld) => {
     setLoaded(data);
     game.setWorld(data.world);
@@ -1108,8 +1149,6 @@ export function App() {
               if (!ok) return flash(wt('start.1939Missing'));
               setLocalPlayer(country);
               clearPicks();
-              const home = game.state.countries[country]?.capital ?? 0;
-              if (home > 0) setFocus((f) => ({ province: home, n: f.n + 1 }));
               game.setWatching(watch);
               // The rules first: an ironman game refuses nothing here, since none of these is a cheat.
               const standard = !setup.ironman && setup.agendas === 'historical' && setup.play === 'historical' && setup.endYear === optionsOf(game.state).endYear;
@@ -1144,7 +1183,7 @@ export function App() {
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mapMode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mapMode} selected={selected} onSelect={(id, add) => { if (id !== 0) sound.play('click'); pick(id, add); }} onDouble={pickSameKind} onLoaded={onLoaded} onFailed={onMapFailed} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         {briefingFor && !screen && started && game.state.countries[briefingFor] && (
@@ -1154,6 +1193,7 @@ export function App() {
           {screen !== '' && (
             /* A new screen starts at its top: without the key the last one's scroll position carried over. */
             <div key={screen} className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
+              <ScreenBoundary name={screen} head={head}>
               {screen === 'mp' ? (
                 <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} issue={game.issue} />
               ) : screen === 'wiki' ? (
@@ -1165,7 +1205,7 @@ export function App() {
               ) : screen === 'ledger' ? (
                 <LedgerScreen state={game.state} land={game.land} player={player} intel={INTEL_RULES} intelOn={intelOn} head={head} onPick={(id) => showPlace(game.state.countries[id]?.capital ?? 0)} />
               ) : screen === 'charts' ? (
-                <ChartsScreen state={game.state} stats={game.stats} player={player} head={head} />
+                <ChartsScreen state={game.state} stats={game.stats} player={player} intel={INTEL_RULES} intelOn={intelOn} head={head} />
               ) : screen === 'supply' ? (
                 game.land && supplyLines && <SupplyScreen state={game.state} land={game.land} player={player} lines={supplyLines} stateName={stateName} portName={baseName} issue={game.issue} flash={flash} head={head}
                   onState={(id) => showPlace(game.land!.provincesOfState[id]?.[0] ?? 0)} />
@@ -1198,6 +1238,7 @@ export function App() {
               )}
             />
               )}
+              </ScreenBoundary>
             </div>
           )}
           <div className="dock-inspect">
@@ -1624,14 +1665,6 @@ export function App() {
           onOpen={(id) => askConfirm(t('confirm.load'), () => { void game.load(id).then((who) => { if (who === null) { sound.play('error'); flash(game.lastLoadProblem() || t('app.noSave')); return; } resumeSpeed.current = 0; clearPicks(); if (who) setLocalPlayer(who); setStarted(true); setSavesOpen(false); sound.play('confirm'); flash(game.lastLoadNote() || t('app.loaded')); }); })}
           onClose={() => setSavesOpen(false)}
         />
-      )}
-      {(!game.ready || !loaded) && (
-        <div className="loading" data-testid="loading" role="status">
-          <h1>{wt('loading.title')}</h1>
-          <div className="loading-bar"><span /></div>
-          <p>{wt(game.ready ? 'loading.map' : 'loading.scenario')}</p>
-          <p className="muted">{wt('loading.tip', { tip: wt(`tip.${tip}`) })}</p>
-        </div>
       )}
       {notice.text && <div className={`notice${notice.bad ? ' refused' : ''}`} role={notice.bad ? 'alert' : 'status'} data-testid="notice">{notice.text}</div>}
       {/* Last, and outside every panel, so they lie above all of them. */}

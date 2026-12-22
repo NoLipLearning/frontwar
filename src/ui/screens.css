@@ -90,6 +90,10 @@ html[data-skin]:not([data-skin='plain']) {
 .figure .art-icon { position: absolute; right: 6px; top: 6px; margin: 0; width: 1.7rem; height: 1.7rem; opacity: 0.9; }
 .figure strong { font-size: 1.45rem; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .figure strong .muted { font-size: 0.95rem; font-weight: 400; }
+/* "40 / 1,500" convoys needs two columns. */
+.figure.convoys { grid-column: span 2; }
+/* A manpower figure runs to eight or nine characters: its icon sits below it, not over it. */
+.figure.manpower .art-icon { top: auto; bottom: 4px; }
 .figure small { color: var(--muted); font-size: 0.76rem; line-height: 1.15; }
 .figure.warn { border-color: var(--accent); }
 .figure.warn strong { color: var(--accent); }
@@ -442,8 +446,9 @@ html[data-skin] .agenda-card.done, html .agenda-card.done { background: none; }
 .agenda-tree .agenda-card { background: none !important; border: none !important; border-image: none !important; box-shadow: none !important; }
 .agenda-tree .agenda-card .goal-badge { z-index: 1; }
 .agenda-tree .agenda-card .plate { min-height: 2.6rem; justify-content: center; }
-html .agenda-tree .agenda-card .goal-badge { width: 58px; height: 58px; margin-left: -29px; }
-.agenda-tree .agenda-card .plate { padding-top: 7px; }
+html .agenda-tree .agenda-card .goal-badge { width: 52px; height: 52px; margin-left: -26px; }
+.agenda-tree .agenda-card { justify-content: flex-start; }
+.agenda-tree .agenda-card .plate { margin-top: 48px; min-height: 60px; padding-top: 6px; }
 
 /* Production: resource strip and two-row line blocks (HoI4-like) */
 .prod-resources { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 4px 6px; background: rgba(0,0,0,.35); border: 1px solid rgba(200,170,110,.35); }

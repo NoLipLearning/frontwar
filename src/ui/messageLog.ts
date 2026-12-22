@@ -1,8 +1,9 @@
-import { enemyHeld, sortedIds, type GameState, type LandingNews, type PoliticalEvent } from '../sim';
+import { enemyHeld, isAtWar, sortedIds, type GameState, type LandingNews, type PoliticalEvent } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { wt } from './lang/war.en';
 import type { NewsGroup, NewsMode } from './settings';
 import { countryName } from './names';
+import { mergeNews } from './mergeNews';
 import { treatyKey, treatyLine } from './peaceNews';
 
 export type Tone = 'war' | 'peace' | 'bad' | 'good' | 'info' | 'done';
@@ -104,11 +105,11 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
   let from = events.length;
   while (from > 0 && sig(events[from - 1]) !== before.lastEvent) from--;
   // The last news seen has dropped off the list (or there was none): everything on it is new, but never a whole old list.
-  const fresh = before.lastEvent === '' || from > 0 ? events.slice(from) : events.slice(-5);
+  const fresh = mergeNews(before.lastEvent === '' || from > 0 ? events.slice(from) : events.slice(-5), (c) => (c === player ? 0 : state.countries[c]?.overlord ? 2 : 1));
   for (const e of fresh) {
     const mine = e.a === player || e.b === player;
     if (SMALL.includes(e.kind) && !mine) continue;
-    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: GAINS.includes(e.kind) && mine ? (e.b === player ? 'good' : 'bad') : TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind), country: e.a === player ? e.b : e.a });
+    out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: GAINS.includes(e.kind) && mine ? (e.b === player ? 'good' : 'bad') : TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind) || (e.kind === 'joinedWar' && !state.countries[e.a]?.overlord && isAtWar(state, e.a, player)), group: newsGroup(e.kind), country: e.a === player ? e.b : e.a });
   }
   const name = (id: string) => countryName(state, id);
   for (const loser of state.conferences.map((c) => c.loser)) {

@@ -18,6 +18,8 @@ interface Props {
   /** A double click on a province; `visible` says whether another province is inside the map window now. */
   onDouble?: (province: number, visible: (province: number) => boolean) => void;
   onLoaded: (world: LoadedWorld) => void;
+  /** The map cannot be shown: a file did not arrive, or the browser cannot draw it. */
+  onFailed: (error: unknown) => void;
   /** Filled with the map's zoom (a factor above 1 zooms in), for the app's zoom buttons. */
   zoom?: { current: ((factor: number) => void) | null };
   /** Workshops per state, in world order, for the industry map mode. */
@@ -140,7 +142,7 @@ const MIN_DETAIL = 0.5;
 /** The map is drawn sharp again this long (milliseconds) after it stops moving, or three slow frames if longer. */
 const SHARP_AFTER_MS = 180;
 
-export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, industry, countryNames, people, supply, units, route, onOrder, battles, battleOdds, holding, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, onFailed, industry, countryNames, people, supply, units, route, onOrder, battles, battleOdds, holding, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -156,12 +158,20 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
+  /** Goes up when the graphics card gives the picture back after taking it away (sleep, a driver restart): the map is set up again where it was. */
+  const [round, setRound] = useState(0);
+  const kept = useRef<{ data: LoadedWorld; view: MapView } | null>(null);
   const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setHolding(h: Holding): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void; setNames(n: Record<string, string>): void; setLights(v: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let cleanup = () => {};
-    loadWorld()
+    const surface = glCanvas.current!;
+    const onLost = (e: Event) => { e.preventDefault(); setStatus('loading'); };
+    const onRestored = () => setRound((n) => n + 1);
+    surface.addEventListener('webglcontextlost', onLost);
+    surface.addEventListener('webglcontextrestored', onRestored);
+    (kept.current ? Promise.resolve(kept.current.data) : loadWorld())
       .then((data) => {
         if (cancelled) return;
         const canvas = glCanvas.current!;
@@ -169,12 +179,14 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         const renderer = new MapRenderer(canvas, data);
         const { world, ids, seas } = data;
         const W = world.width, H = world.height;
-        const view: MapView = { cx: 0, cy: 0, zoom: START.zoom };
+        const again = kept.current;
+        const view: MapView = again ? again.view : { cx: 0, cy: 0, zoom: START.zoom };
+        kept.current = { data, view };
         // Two kinds of redraw. `dirty`: the ground itself (moved, zoomed, recoloured, hovered), which runs the
         // whole map shader on the graphics card. `counters`: only the layer drawn over it (formations, fleets,
         // arrows, the selection box), which is far cheaper. Most changes while the clock runs are counters only.
         let selectedId = 0, hoverId = 0, dirty = true, counters = false, frame = 0;
-        void renderer.loadTextures(import.meta.env.BASE_URL).then((ok) => { if (ok && !cancelled) dirty = true; });
+        void renderer.loadTextures().then((ok) => { if (ok && !cancelled) dirty = true; });
         let mapUnits: MapUnit[] = [], mapRoute: number[] = [], mapBattles: number[] = [], mapOdds: number[] = [];
         let mapBases: MapBase[] = [];
         let mapPlans: MapPlan[] = [], mapMarks: number[] = [];
@@ -183,8 +195,10 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         // Miller projection, matching tools/build-map.mjs.
         const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
         const scale = W / (2 * Math.PI);
-        view.cx = ((START.lon + 180) / 360) * W;
-        view.cy = (miller(world.projection.latTop) - miller(START.lat)) * scale;
+        if (!again) {
+          view.cx = ((START.lon + 180) / 360) * W;
+          view.cy = (miller(world.projection.latTop) - miller(START.lat)) * scale;
+        }
 
         const clamp = () => {
           const h = canvas.clientHeight || 1;
@@ -1152,7 +1166,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         frame = requestAnimationFrame(loop);
         setStatus('ready');
         if (zoom) zoom.current = (f) => api.current?.zoomBy(f);
-        onLoaded(data);
+        if (!again) onLoaded(data);
 
         cleanup = () => {
           cancelAnimationFrame(frame);
@@ -1172,15 +1186,19 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         };
       })
       .catch((error: unknown) => {
-        if (!cancelled) setStatus(error instanceof Error ? error.message : String(error));
+        if (cancelled) return;
+        setStatus(error instanceof Error ? error.message : String(error));
+        onFailed(error);
       });
     return () => {
       cancelled = true;
+      surface.removeEventListener('webglcontextlost', onLost);
+      surface.removeEventListener('webglcontextrestored', onRestored);
       cleanup();
     };
-    // The map is set up once; later changes go through the effects below.
+    // The map is set up once (and again only when the graphics card lost it); later changes go through the effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [round]);
 
   useEffect(() => api.current?.setMode(mode), [mode]);
   useEffect(() => api.current?.setSelected(selected), [selected]);

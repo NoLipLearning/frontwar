@@ -215,6 +215,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   if (state.diplomacy.offers.length > 500) alarm('unbounded', `${state.diplomacy.offers.length} diplomatic offers are waiting`);
   for (const id of Object.keys(state.strategy ?? {})) if (!state.countries[id]) alarm('unbounded', `the computer keeps a plan for ${id}, which is gone`);
   for (const id of Object.keys(state.strategy ?? {})) if (Object.keys(state.strategy![id]!.cooldowns ?? {}).length > MAX_COOLDOWNS) alarm('unbounded', `the computer remembers more than ${MAX_COOLDOWNS} targets to wait on for ${id}`);
+  if ((state.diplomacy.guaranteeOffers?.length ?? 0) > 500) alarm('unbounded', `${state.diplomacy.guaranteeOffers!.length} guarantee requests are waiting`);
   if ((state.diplomacy.treatyOffers?.length ?? 0) > 500) alarm('unbounded', `${state.diplomacy.treatyOffers!.length} treaty offers are waiting`);
   for (const [key, until] of Object.entries(state.diplomacy.treaties ?? {})) {
     const [a, b] = key.split('|');
@@ -258,6 +259,10 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!Array.isArray(f) || f.length !== 3 || !f.every(whole) || Math.abs(f[1]) > MILLI || Math.abs(f[2]) > MILLI) { alarm('bad-dice', `the fortunes of the battle for province ${p} are ${JSON.stringify(f)}`); break; }
   }
   for (let i = 1; i < state.marching.length; i++) if (state.marching[i - 1]! >= state.marching[i]!) { alarm('out-of-order', `the list of marching formations is out of order at ${state.marching[i]}`); break; }
+  for (const id in state.countries) {
+    const reserve = state.countries[id]!.reserveGenerals ?? [];
+    if (new Set(reserve.map((g) => g.name)).size !== reserve.length || reserve.some((g) => g.name === '' || !whole(g.skill))) alarm('general', `${id}'s reserve generals are ${JSON.stringify(reserve.map((g) => g.name))}`);
+  }
   const armyOf: Record<string, string> = {};
   for (const id in state.armies) {
     const g = state.armies[id]!.general;

@@ -22,6 +22,7 @@ import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type Treaty
 import { applyResistanceCommand, isResistanceCommand, validateResistanceCommand, type ResistanceCommand } from './resistance';
 import { applyOptionsCommand, applyPlayersCommand, isOptionsCommand, isPlayersCommand, validateOptionsCommand, type OptionsCommand, type PlayersCommand } from './options';
 import { applyRelationsCommand, isRelationsCommand, validateRelationsCommand, type RelationsCommand } from './relations';
+import { applyGeneralCommand, isGeneralCommand, recallGeneral, validateGeneralCommand, type GeneralCommand } from './generals';
 import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCommand, type WartimeCommand } from './wartime';
 
 /**
@@ -150,6 +151,7 @@ export type Command =
   | FormationCommand
   /** Field marshals, army orders, volunteers, military access and difficulty: see wartime.ts. */
   | WartimeCommand
+  | GeneralCommand
   /** Game rules chosen at set-up (ironman, how the computer picks Agendas, the last year): see options.ts. */
   | OptionsCommand
   | PlayersCommand
@@ -219,6 +221,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
   if (state.options?.ironman && isCheat(command)) return { ok: false, reason: 'Cheats are off in an ironman game' };
   if (isOptionsCommand(command)) return validateOptionsCommand(state, command);
   if (isPlayersCommand(command)) return { ok: true };
+  if (isGeneralCommand(command)) return validateGeneralCommand(state, command, land);
   if (isWartimeCommand(command)) return validateWartimeCommand(state, command, land, rules.difficulty);
   if (isTreatyCommand(command)) return validateTreatyCommand(state, rules.politics, command);
   if (isStrategyCommand(command)) return validateStrategyCommand(state, command);
@@ -713,6 +716,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     applyPlayersCommand(state, command);
     return { ok: true };
   }
+  if (isGeneralCommand(command)) {
+    applyGeneralCommand(state, command, land);
+    return { ok: true };
+  }
   if (isWartimeCommand(command)) {
     applyWartimeCommand(state, command, land, rules.difficulty);
     return { ok: true };
@@ -917,7 +924,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'army.create': {
       state.nextArmyId += 1;
       country.armiesRaised += 1;
-      const army = newArmy(armyId(state.nextArmyId), command.country, country.armiesRaised, nextGeneral(state, land!, command.country));
+      const army = newArmy(armyId(state.nextArmyId), command.country, country.armiesRaised, recallGeneral(state, command.country, nextGeneral(state, land!, command.country)));
       state.armies[army.id] = army;
       addUnitsToArmy(state, army, command.units);
       break;

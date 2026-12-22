@@ -30,7 +30,7 @@ export const DEFAULT_END_YEAR = 2100;
 import { emptyDiplomacy, setupPolitics, type DiplomacyState, type PoliticsSetup, type PoliticsState } from './politics';
 import type { AgendaState } from './agenda';
 import type { CivilWarRecord } from './civilwar';
-import type { ArmyId, ArmyState } from './operations';
+import type { ArmyId, ArmyState, General } from './operations';
 import type { ExperiencePools } from './experience';
 import type { Conflict } from './wars';
 
@@ -102,6 +102,8 @@ export interface CountryState {
   training: TrainingOrder[];
   /** Command power, in thousandths: spent on field marshals, generals' traits and army orders. Absent = none yet. */
   commandMilli?: number;
+  /** Named generals relieved of their armies, as they were, by name (generals.ts). Absent = none. */
+  reserveGenerals?: General[];
   /** How the country rules the land it occupies (peace rules, `occupation.laws`). Absent = the default law. */
   occupationLaw?: string;
   /** Men standing guard over occupied land, taken from manpower. Absent = none. */

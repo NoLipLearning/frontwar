@@ -6,7 +6,8 @@ import { areAllied, callToArms, installLeader, enemiesOf, factionOf, guarantorsO
 import { conflictsOf, joinWar, leaveAllWars, otherSide, sideOf, syncWars } from './wars';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
 import { whitePeace } from './peace';
-import { agreeTreaty, breakTreaty, underTreaty } from './treaties';
+import { agreeTreaty, askGuarantee, breakTreaty, dropGuaranteeOffer, underTreaty } from './treaties';
+import { isPlayer } from './options';
 
 /**
  * What happens in the world when an event is answered, a decision is taken or an Agenda goal
@@ -132,12 +133,15 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
     case 'guarantee': {
       const by = me(effect.by), of = me(effect.of), key = `${by}>${of}`;
       if (by !== of && ownsLand(state, by) && ownsLand(state, of) && !isAtWar(state, by, of) && !state.diplomacy.guarantees.includes(key)) {
+        // Another country's goal or event cannot promise in a person's name: they are asked.
+        if (by !== self && isPlayer(state, by)) { askGuarantee(state, by, of, ctx.rules?.politics?.treaty?.offerDays ?? 30); break; }
         state.diplomacy.guarantees = [...state.diplomacy.guarantees, key].sort();
         logEvent(state, 'guarantee', by, of);
       }
       break;
     }
     case 'endGuarantee': {
+      dropGuaranteeOffer(state, me(effect.by), me(effect.of));
       const key = `${me(effect.by)}>${me(effect.of)}`;
       if (state.diplomacy.guarantees.includes(key)) {
         state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => g !== key);
@@ -146,7 +150,7 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       break;
     }
     case 'joinFactionOf':
-      joinFactionOf(state, ctx.rules, me(effect.country), me(effect.of));
+      joinFactionOf(state, ctx.rules, me(effect.country), me(effect.of), self);
       break;
     case 'joinWarsOf':
       joinWarsOf(state, me(effect.country), me(effect.of));
@@ -284,9 +288,17 @@ export function effectWar(state: GameState, rules: EconomyRules | undefined, a: 
   startWar(state, rules?.politics, a, b, { limited, why: 'event' });
 }
 
-function joinFactionOf(state: GameState, rules: EconomyRules | undefined, who: CountryId, of: CountryId): void {
+function joinFactionOf(state: GameState, rules: EconomyRules | undefined, who: CountryId, of: CountryId, self: CountryId): void {
   const faction = factionOf(state, of);
   if (!faction || factionOf(state, who) || !ownsLand(state, who) || faction.members.some((m) => isAtWar(state, who, m))) return;
+  // A person who leads the faction is asked, unless it was their own goal or event that brought the newcomer in.
+  if (faction.leader !== self && isPlayer(state, faction.leader)) {
+    const d = state.diplomacy, limits = rules?.politics?.faction;
+    if (limits && d.offers.length < limits.maxOffers && !d.offers.some((o) => o.faction === faction.id && (o.from === who || o.to === who))) {
+      d.offers.push({ id: ++d.nextOfferId, kind: 'request', from: who, to: faction.leader, faction: faction.id, untilDay: Math.floor(state.hour / HOURS_PER_DAY) + limits.offerDays });
+    }
+    return;
+  }
   faction.members = [...faction.members, who].sort();
   // The newcomer joins its leader's wars; the faction is called to the newcomer's own.
   joinLeaderWars(state, faction, who);

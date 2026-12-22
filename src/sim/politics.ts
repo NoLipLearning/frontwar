@@ -2,9 +2,9 @@ import { HOURS_PER_DAY } from './calendar';
 import { workshopTotals } from './economy';
 import { modifierOf } from './conditions';
 import { isPlayer } from './options';
-import { MILLI, sortedIds, type CountryId, type GameState } from './state';
+import { MILLI, sortedIds, type CountryId, type GameState, enemyHeld } from './state';
 import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type Conflict, type WarReason, type WarSide } from './wars';
-import { treatyBreakWait, underTreaty, type TreatyOffer, type TreatyRules } from './treaties';
+import { treatyBreakWait, underTreaty, type GuaranteeOffer, TreatyOffer, type TreatyRules } from './treaties';
 import type { LendLeaseStreamRules } from './shipping';
 import type { PeaceOffer, RelationsRules } from './relations';
 
@@ -349,6 +349,8 @@ export interface DiplomacyState {
   embargoes?: string[];
   /** Treaties offered and not yet answered. Absent when none; capped by the treaty rules. */
   treatyOffers?: TreatyOffer[];
+  /** Guarantees a person has been asked for and not yet answered (src/sim/treaties.ts). */
+  guaranteeOffers?: GuaranteeOffer[];
   /** Remembered opinion, by "FROM>TO" (what FROM thinks of TO), in thousandths of a point; fades daily (src/sim/relations.ts). Absent when none. */
   opinion?: Record<string, number>;
   /** Standing orders to improve relations, as "FROM>TO", sorted. Absent when none. */
@@ -857,7 +859,7 @@ export function startWar(state: GameState, rules: PoliticsRules | undefined, att
   syncWars(state);
   if (state.diplomacy) {
     logEvent(state, 'war', attacker, target);
-    for (const e of plan.joins) if (!overlordOf(state, e.country)) logEvent(state, 'joinedWar', e.country, e.side === 'attackers' ? attacker : target);
+    for (const e of plan.joins) if (!overlordOf(state, e.country)) logEvent(state, 'joinedWar', e.country, e.side === 'attackers' ? attacker : target, e.side === 'attackers' ? target : attacker);
     if (rules) for (const e of plan.calls) callToArms(state, rules, id, e.side === 'attackers' ? attacker : target, e.country, e.side);
     // Guarantees between enemies end.
     state.diplomacy.guarantees = state.diplomacy.guarantees.filter((g) => {
@@ -905,7 +907,7 @@ function answerCall(state: GameState, rules: PoliticsRules, offer: Offer): void 
   joinWar(state, conflict.id, offer.to, side, 'called', false);
   for (const sub of subjectsOf(state, offer.to)) if (!sideOf(conflict, sub)) joinWar(state, conflict.id, sub, side, 'subject', false);
   syncWars(state);
-  logEvent(state, 'joinedWar', offer.to, leaderOf(conflict, side));
+  logEvent(state, 'joinedWar', offer.to, leaderOf(conflict, side), leaderOf(conflict, otherSide(side)));
   const f = factionOf(state, offer.to);
   // A faction leader joining a war for its own faction brings no one else: the side's leader
   // already called that faction. Only a leader of another faction calls its own members in.
@@ -975,11 +977,27 @@ export function factionWaitDays(state: GameState, rules: PoliticsRules, country:
   return Math.max(0, left + rules.faction.rejoinWaitDays - today(state));
 }
 
+/** Holds some ground of its own, still has an army, or governs from exile. */
+function standing(state: GameState, country: CountryId): boolean {
+  if (state.diplomacy.exiles?.[country]) return true;
+  for (const id in state.states) if (state.states[id]!.owner === country && !enemyHeld(state, id)) return true;
+  for (const id in state.units) if (state.units[id]!.owner === country) return true;
+  return false;
+}
+
+/** A government that has lost all its ground and fights on from abroad. */
+export function governsFromExile(state: GameState, country: CountryId): boolean {
+  if (!state.diplomacy.exiles?.[country]) return false;
+  for (const id in state.states) if (state.states[id]!.owner === country && !enemyHeld(state, id)) return false;
+  return true;
+}
+
 function canJoinFaction(state: GameState, rules: PoliticsRules, country: CountryId, faction: Faction): Result {
   if (!state.countries[country]) return no('No such country');
   if (overlordOf(state, country)) return no('That country answers to an overlord');
   if (neutral(state, country)) return no('Bound by an armistice to stay neutral');
   if (factionOf(state, country)) return no('Already in a faction');
+  if (!standing(state, country)) return no('A conquered country with no land or army cannot join a faction');
   const wait = factionWaitDays(state, rules, country);
   if (wait > 0) return no(`Left a faction recently: ${wait} more days before it may join one`);
   if (faction.members.length >= rules.faction.maxMembers) return no('The faction is full');

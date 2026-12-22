@@ -81,6 +81,14 @@ Other screens follow the same parts: big figures at the top (`.figures`), cards 
 (`.palette`). Construction's palette arms a build tool: every click on the map then queues that
 building in the clicked state, until Escape.
 
+## Loading and errors
+
+The loading screen is in `index.html` and uses the same colours written out (no style sheet has arrived
+yet). It names the step it is at, shows a tip, and never leaves a blank page: a failure says in one plain
+sentence what is wrong and what to do, with Try again; the technical reason is behind "Details". An error in
+a screen shows a panel in that screen's place with Try again, and the map and clock carry on. Only when the
+game itself cannot be drawn does the crash screen take over, and its first button saves the game.
+
 ## The clock
 
 `src/ui/TopBar.tsx`. Space pauses and resumes, keys 1 to 5 pick a speed, plus and minus step
