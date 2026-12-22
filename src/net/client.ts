@@ -204,6 +204,8 @@ export class NetClient {
         this.send({ type: 'check', hour, parts });
       }
     }
+    // Caught up with the clock: what the others applied on arrival, standing here already, applies here too.
+    if (ran > 0 && session.state.hour === this.until) session.applyWaiting();
     if (session.state.hour !== this.reportedHour) {
       this.reportedHour = session.state.hour;
       this.send({ type: 'at', hour: session.state.hour });

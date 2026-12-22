@@ -210,6 +210,33 @@ describe('the session record for long games', () => {
   });
 });
 
+describe('a machine that reaches a pause late', () => {
+  it('holds the same game as one that was already there when the news came', () => {
+    /** A client whose server says only what the test says. */
+    const machine = () => {
+      const client = new NetClient('ws://nowhere', 'Ada', undefined, { makeSession: (snapshot) => GameSession.fromSnapshot(snapshot, rules, land), onChange: () => {} },
+        class { readyState = 0; onopen = null; onmessage = null; onclose = null; onerror = null; send() {} close() {} } as never);
+      clients.push(client);
+      const hear = (message: unknown) => (client as unknown as { receive: (m: unknown) => void }).receive(message);
+      const game = new GameSession(start(), rules, land);
+      game.aiCountries = ['DEU', 'FRA', 'POL'];
+      hear({ type: 'begin', snapshot: game.snapshot() });
+      return { client, hear };
+    };
+    const news = [{ type: 'control', hour: 3, humans: ['DEU', 'POL'] }, { type: 'command', hour: 3, seq: 0, command: { type: 'country.rename', country: 'POL', name: 'Renamed' } }];
+    const early = machine(), late = machine();
+    early.hear({ type: 'go', until: 3 });
+    early.client.pump();
+    for (const m of news) early.hear(m);
+    for (const m of news) late.hear(m);
+    late.hear({ type: 'go', until: 3 });
+    late.client.pump();
+    expect(late.client.session!.state.countries.POL!.name).toBe('Renamed');
+    expect(late.client.session!.aiCountries).toEqual(early.client.session!.aiCountries);
+    expect(late.client.session!.fingerprint()).toBe(early.client.session!.fingerprint());
+  });
+});
+
 describe('the pause vote', () => {
   it('keeps a pause until whoever called it, or most of the table, plays on', async () => {
     const host = join('Ann');
