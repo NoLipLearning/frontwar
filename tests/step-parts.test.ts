@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameSession, loadGame, type WorldMap } from '../src/sim';
+import { GameSession, loadGame, saveGame, type WorldMap } from '../src/sim';
 import { RULES, buildLand, type Scenario } from '../src/game/setup';
 
 const read = <T>(file: string) => JSON.parse(readFileSync(file, 'utf8')) as T;
@@ -51,5 +51,26 @@ describe('an hour played in parts', () => {
     a.advance(24);
     b.advance(24);
     expect(b.fingerprint()).toBe(a.fingerprint());
+  }, 60_000);
+
+  it('saves safely when asked in the middle of a day\'s end', () => {
+    const whole = war(), parts = war();
+    let text = '';
+    for (const stop of [3, 20, 60, 150]) {
+      parts.advance(23 - (parts.state.hour % 24));
+      for (let i = 0; i < stop; i++) parts.stepPart();
+      if (!parts.midHour) parts.stepPart();
+      expect(parts.midHour).toBe(true);
+      // What the interface's save, save file and crash rescue do: finish the hour, then write the state.
+      parts.settle();
+      whole.advance(parts.state.hour - whole.state.hour);
+      text = saveGame(parts.state);
+      expect(text === saveGame(whole.state)).toBe(true);
+    }
+    const loaded = new GameSession(loadGame(text), RULES, parts.land);
+    loaded.aiCountries = Object.keys(loaded.state.countries);
+    loaded.advance(24 * 5);
+    whole.advance(24 * 5);
+    expect(loaded.fingerprint()).toBe(whole.fingerprint());
   }, 60_000);
 });
