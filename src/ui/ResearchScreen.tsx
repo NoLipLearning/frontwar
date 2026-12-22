@@ -170,6 +170,14 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
     );
   };
 
+  /** A tall card hung from the bottom of a low technology must not run off the top. */
+  const keepOnScreen = (el: HTMLDivElement | null) => {
+    if (!el || el.getBoundingClientRect().top >= 8) return;
+    const scale = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+    el.style.bottom = 'auto';
+    el.style.top = `${8 / scale}px`;
+  };
+
   /** The hover card: everything a technology does, needs and leads to. */
   const tipCard = (tech: TechRule) => {
     const status = techStatus(state, rules, player, tech.id);
@@ -181,7 +189,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
     const leads = rules.techs.filter((t) => t.requires.includes(tech.id));
     const others = tech.path ? [...new Set(rules.techs.filter((t) => t.path && t.path.group === tech.path!.group && t.path.name !== tech.path!.name).map((t) => rt(`path.${t.path!.name}`)))] : [];
     return (
-      <div id="tech-tip" className="tech-tip panel" role="tooltip" style={tip!.style} data-testid="tech-tip">
+      <div id="tech-tip" className="tech-tip panel" role="tooltip" style={tip!.style} ref={keepOnScreen} data-testid="tech-tip">
         <div className="tech-tip-head">
           <TechArt picture={techPicture(tech)} id={tech.id} big />
           <div>

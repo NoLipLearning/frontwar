@@ -661,3 +661,4 @@ label.button:hover { border-color: var(--accent); background: var(--raised-hover
 /* A long save name is cut short rather than wrapping into a tall column. */
 .save-label { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .menu-pop .play-as select { min-width: 0; max-width: 100%; }
+.designer { scroll-margin-top: 6rem; }
