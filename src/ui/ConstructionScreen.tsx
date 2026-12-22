@@ -72,7 +72,7 @@ export function ConstructionScreen({ state, player, stateName, issue, buildTool,
           );
         })}
       </div>
-      <p className={`hint${buildTool ? ' armed' : ''}`} data-testid="build-hint">{buildTool ? t('construct.armed', { building: t(`building.${buildTool}`) }) : t('construct.pick')}</p>
+      <p className={`hint${buildTool ? ' armed' : ''}`} data-testid="build-hint">{buildTool ? `${t('construct.armed', { building: t(`building.${buildTool}`) })} ${t('construct.mapKey')}` : t('construct.pick')}</p>
       <h2>{t('economy.queue')}</h2>
       {ledger.projects.length === 0 && <p className="hint">{t('economy.queueEmpty')}</p>}
       <ol className="lines">

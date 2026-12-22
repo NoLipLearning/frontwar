@@ -43,7 +43,7 @@ import { WarRoomPanel } from './WarRoomPanel';
 import { recordEquipment } from './equipmentHistory';
 import { SettingsPanel } from './SettingsPanel';
 import { SavesPanel } from './SavesPanel';
-import { ALL_MODES, STATE_MODES, skyOf, type ModeContext } from './mapModes';
+import { ALL_MODES, STATE_MODES, buildRoomColour, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
 import { LedgerScreen } from './LedgerScreen';
 import { ConfirmHost, askConfirm, confirming } from './confirm';
@@ -490,6 +490,10 @@ export function App() {
   const stateMode = STATE_MODES[mode];
   const modeContext: ModeContext = { state: game.state, land: game.land, player, intelOn };
   if (loaded && stateMode) supplyColours.push(...loaded.world.states.map((s) => stateMode.colour(s.id, modeContext)));
+  // With the build tool armed the map shows where there is room, whatever map mode is chosen.
+  const building = screen === 'construction' && buildTool && game.land && loaded ? buildTool : '';
+  const mapMode: MapMode = building ? 'build' : mode;
+  if (building) supplyColours.splice(0, supplyColours.length, ...loaded!.world.states.map((s) => buildRoomColour(game.state, RULES, game.land!, player, s.id, building)));
   const blurred = (country: string, field: IntelField) => (intelOn(country)?.levels[field] ?? 100) < INTEL_RULES.contactBlurBelow;
   const contact = game.land && intelCtx ? contactProvinces(game.state, game.land, player) : new Set<number>();
   const ownSeas = new Set(sortedIds(game.state.fleets).map((id) => game.state.fleets[id]!).filter((f) => f.owner === player && f.sea > 0).map((f) => f.sea));
@@ -841,7 +845,7 @@ export function App() {
   const battleSet = new Set(battles.map((b) => b.province));
   const tipFor = (target: MapHover) => (!loaded || !started ? '' : mapTip(target, {
     state: game.state, land: game.land, world: loaded.world, player, intel: INTEL_RULES, supply: supplyLines,
-    inContact: (p) => contact.has(p), level: (c, field) => intelOn(c)?.levels[field] ?? 0, blurred, ownSeas, battles: battleSet,
+    inContact: (p) => contact.has(p), level: (c, field) => intelOn(c)?.levels[field] ?? 0, blurred, ownSeas, battles: battleSet, build: screen === 'construction' ? buildTool : '',
   }));
   const onBox = (provinces: number[], add: boolean) => {
     const inside = new Set(provinces);
@@ -1078,7 +1082,7 @@ export function App() {
       <main className={`content${wide ? ' wide-open' : ''}`} style={wide ? ({ '--dock-w': wide } as CSSProperties) : undefined}>
         {alarmOpen && game.state.diplomacy && <AlarmHistory state={game.state} log={game.alarmLog} onClose={() => setAlarmOpen(false)} />}
         <EventsPanel state={game.state} land={game.land} player={player} issue={game.issue} decisionsOpen={decisionsOpen} onCloseDecisions={() => setDecisionsOpen(false)} stateName={stateName} />
-        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
+        <MapCanvas countryNames={replaying ? Object.fromEntries(Object.keys(game.state.countries).map((id) => [id, countryName(game.state, id)])) : mapNames(game.state)} lights={replaying ? [] : lights} tipFor={tipFor} onBox={onBox} skies={replaying ? [] : skies} zoom={zoom} focus={focus} plans={replaying ? [] : mapPlans} marks={marks} mode={mapMode} selected={selected} onSelect={(id) => { if (id !== 0) sound.play('click'); pick(id); }} onDouble={pickSameKind} onLoaded={onLoaded} industry={industry} people={peopleColours} supply={supplyColours} units={replaying ? [] : mapUnits} route={replaying ? [] : route} onOrder={march} battles={replaying ? [] : battles.map((b) => b.province)} battleOdds={replaying ? [] : battleOdds} holding={replayMap ?? holding} bases={replaying ? [] : mapBases} fleets={replaying ? [] : [...atSea.values()]} seaRoute={seaRoute} seaBattles={replaying ? [] : seaBattles.map((b) => b.sea)} convoyRoutes={mode === 'supply' ? seaLines.map((l) => l.route) : []} />
         {replaying && <ReplayBar history={game.replay} at={replayAtStep} onAt={(n) => setReplayAtStep((now) => (n < 0 ? Math.min(now + 1, Math.max(0, replayLength(game.replay) - 1)) : n))} onClose={() => setReplayAtStep(-1)} />}
 
         <div className="dock">
