@@ -2,7 +2,7 @@ import { Brief3Icon } from './Brief3Icon';
 import { FormationOverview } from './FormationOverview';
 import { askConfirm } from './confirm';
 import { locale } from './lang/language';
-import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, dateFromHour, formatDate, hasNavalSuperiority, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
+import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, freeGenerals, dateFromHour, formatDate, hasNavalSuperiority, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 import { madeUpGeneral } from './generalNames';
@@ -155,6 +155,23 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
             <div className="leader-facts">
               <strong className="leader-name">{armyName(army)}</strong>
               <span data-testid="army-general" title={t('ops.generalWhy', { atk: (ops.skillAttackMilli / 10) * (army.general.skill - 1), def: (ops.skillDefenceMilli / 10) * (army.general.skill - 1), per: ops.skillAttackMilli / 10 })} style={{ cursor: 'help' }}>{generalName(army)} <span className="stars">{stars(army.general.skill)}</span></span>
+              <select value="" data-testid="change-general" title={t('ops.changeGeneralWhy')} onChange={(e) => {
+                const [how, id] = [e.target.value.slice(0, 1), e.target.value.slice(2)];
+                if (how === 'g') run({ type: 'army.appoint', country: player, army: army.id, general: id }, t('ops.generalChanged', { name: id }));
+                if (how === 'a') run({ type: 'army.swapGeneral', country: player, army: army.id, from: id }, t('ops.generalChanged', { name: generalName(state.armies[id]!) }));
+              }}>
+                <option value="">{t('ops.changeGeneral')}</option>
+                {freeGenerals(state, land, player).length > 0 && (
+                  <optgroup label={t('ops.freeGenerals')}>
+                    {freeGenerals(state, land, player).map((g) => <option key={g.name} value={`g:${g.name}`}>{t('ops.generalOption', { name: g.name, skill: g.skill })}</option>)}
+                  </optgroup>
+                )}
+                {armies.length > 1 && (
+                  <optgroup label={t('ops.swapGenerals')}>
+                    {armies.filter((a) => a.id !== army.id && a.general.name !== '').map((a) => <option key={a.id} value={`a:${a.id}`}>{t('ops.generalOptionArmy', { name: generalName(a), skill: a.general.skill, army: armyName(a) })}</option>)}
+                  </optgroup>
+                )}
+              </select>
               <div className="chips" data-testid="army-traits">
                 {(army.general.traits ?? []).length === 0
                   ? <small className="muted">{t('ops.noTraits')}</small>

@@ -257,6 +257,10 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!Array.isArray(f) || f.length !== 3 || !f.every(whole) || Math.abs(f[1]) > MILLI || Math.abs(f[2]) > MILLI) { alarm('bad-dice', `the fortunes of the battle for province ${p} are ${JSON.stringify(f)}`); break; }
   }
   for (let i = 1; i < state.marching.length; i++) if (state.marching[i - 1]! >= state.marching[i]!) { alarm('out-of-order', `the list of marching formations is out of order at ${state.marching[i]}`); break; }
+  for (const id in state.countries) {
+    const reserve = state.countries[id]!.reserveGenerals ?? [];
+    if (new Set(reserve.map((g) => g.name)).size !== reserve.length || reserve.some((g) => g.name === '' || !whole(g.skill))) alarm('general', `${id}'s reserve generals are ${JSON.stringify(reserve.map((g) => g.name))}`);
+  }
   const armyOf: Record<string, string> = {};
   for (const id in state.armies) {
     const g = state.armies[id]!.general;

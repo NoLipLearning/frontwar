@@ -1,3 +1,4 @@
+import { isPlayer } from './options';
 import { HOURS_PER_DAY } from './calendar';
 import type { Modifiers } from './agenda';
 import { freeSlots, type EconomyRules } from './economy';
@@ -53,6 +54,8 @@ export interface EventRule {
   after?: string[];
   /** Earlier answers that rule it out, as `event:option`. */
   notAfter?: string[];
+  /** Agenda goals a person must have reached first, as [country, goal]: what the event tells of is theirs to do. Asked only of countries people play; the computer keeps history's date. */
+  playerGoal?: [CountryId, string][];
   /** States the event's country must still own. */
   owns?: StateId[];
   /** States that must be owned by a given country, as [state, country]. */
@@ -294,6 +297,7 @@ function ready(state: GameState, rule: EventRule, land?: LandData): boolean {
   if (rule.until && state.hour >= hourOfDate(rule.until) + HOURS_PER_DAY) return false;
   if (rule.exists?.some((c) => !ownsLand(state, c))) return false;
   if (rule.gone?.some((c) => ownsLand(state, c))) return false;
+  if (rule.playerGoal?.some(([c, goal]) => isPlayer(state, c) && !state.agendas[c]?.done.includes(goal))) return false;
   if (rule.atPeace?.some(([a, b]) => fighting(state, a, b))) return false;
   if (rule.atWar?.some(([a, b]) => !fighting(state, a, b))) return false;
   if (rule.atWarAtAll !== undefined && atWarAtAll(state, rule.country) !== rule.atWarAtAll) return false;
