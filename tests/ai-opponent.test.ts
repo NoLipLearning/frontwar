@@ -17,6 +17,8 @@ import {
   formationRule,
   productionTargets,
   musterPoint,
+  musterWithRoom,
+  supplyCapacityMilli,
   planGuardOrders,
   planRearOrders,
   planOperations,
@@ -432,6 +434,18 @@ describe('the computer musters where it can fight', () => {
     expect(land.state[point]!.startsWith('JPN')).toBe(false);
     session.issue({ type: 'ai.plan', country: 'DEU', posture: 'prepare', rival: 'POL' });
     expect(musterPoint(state, land, 'DEU')).toBe(berlin);
+  });
+
+  it('in the next state with room once the muster state holds all it can feed', () => {
+    const empty = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: [] });
+    const capital = empty.countries.USA!.capital;
+    const home = land.state[capital]!;
+    expect(musterWithRoom(empty, land, 'USA', capital, 1)).toBe(capital);
+    const fed = Math.floor(supplyCapacityMilli(empty, land, 'USA', home) / 1000);
+    const state = createInitialState({ seed: 4, countries: scenario.countries, states: scenario.states, units: Array.from({ length: fed }, () => ({ owner: 'USA', formation: 'infantry', province: capital })) });
+    const next = musterWithRoom(state, land, 'USA', capital, 1);
+    expect(land.state[next]).not.toBe(home);
+    expect(state.states[land.state[next]!]!.owner).toBe('USA');
   });
 });
 

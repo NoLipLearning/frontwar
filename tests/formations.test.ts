@@ -5,6 +5,7 @@ import {
   MILLI,
   STATE_VERSION,
   buildLandData,
+  deployProvince,
   createInitialState,
   deriveFormation,
   formationRule,
@@ -97,6 +98,18 @@ describe('recruiting', () => {
     return { session, state, country, province, before };
   };
   const full = () => ({ ...land.rules.formations.infantry!.equipment });
+
+  it('takes the field on a subject\'s soil when it was ordered there, not back in the capital', () => {
+    const { session, state } = setup();
+    state.countries.XMC!.overlord = 'JPN';
+    const there = provinceOf('XMC');
+    ok(session, { type: 'training.add', country: 'JPN', template: 'infantry', province: there, count: 1 });
+    const order = state.countries.JPN!.training[0]!;
+    expect(deployProvince(state, land, 'JPN', order)).toBe(there);
+    // Once the subject is its own master, the division forms up at home.
+    state.countries.XMC!.overlord = '';
+    expect(deployProvince(state, land, 'JPN', order)).toBe(state.countries.JPN!.capital);
+  });
 
   it('takes the men at once and the equipment as it trains, then takes the field', () => {
     const { session, state, country, province, before } = train(full());
