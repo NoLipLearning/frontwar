@@ -14,7 +14,6 @@ import {
   recruitableThousands,
   moraleEffect,
   stabilityOf,
-  validateCommand,
   warSupportOf,
   type AdvisorRule,
   type Breakdown,
@@ -30,6 +29,9 @@ import { ArtIcon } from './Art';
 import { Brief3Icon } from './Brief3Icon';
 import { conditionPictureUrl, goalPictureUrl } from './badges';
 import { at } from './lang/agendas.en';
+import { checkOrder, plainReason } from './refusals';
+import { wt } from './lang/war.en';
+import { countryName } from './names';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
 export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
@@ -108,9 +110,9 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const stability = stabilityOf(state, rules, player);
   const warSupport = warSupportOf(state, rules, player);
   const gain = mandateGainOf(state, rules, player);
-  const overlord = p.overlord ? state.countries[p.overlord]?.name ?? p.overlord : '';
+  const overlord = p.overlord ? countryName(state, p.overlord) : '';
   const election = p.ideology === 'democratic' && p.nextElectionDay >= 0 ? dateFromHour(p.nextElectionDay * 24) : null;
-  const check = (command: Command) => validateCommand(state, command, RULES);
+  const check = (command: Command) => checkOrder(state, command, RULES);
   const conditions = agendaOf(state, player).conditions;
   const [open, setOpen] = useState<string>('');
   const agenda = agendaOf(state, player);
@@ -131,7 +133,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const ruler = p.headOfGovernment || p.headOfState;
   return (
     <div data-testid="politics" className="gov">
-      <RenameCountry name={country.name} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
+      <RenameCountry name={countryName(state, player)} onRename={(name) => issue({ type: 'country.rename', country: player, name })} />
       <div className="gov-top">
         <div className="gov-leader">
           <Portrait name={ruler} role="politician" />
@@ -222,7 +224,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
             const current = p.laws[group] === law.id;
             const result = current ? { ok: true as const } : check({ type: 'politics.setLaw', country: player, group, law: law.id });
             const allowed = lawAllowed(state, rules, player, law);
-            const why = !allowed.ok ? allowed.reason : !result.ok ? result.reason : '';
+            const why = !allowed.ok ? plainReason(allowed.reason, 'politics.setLaw') : !result.ok ? result.reason : '';
             return (
               <button key={law.id} className={`gov-option${current ? ' active' : ''}`} disabled={!current && !result.ok} aria-pressed={current} title={[lawEffects(law), why].filter(Boolean).join('\n')} data-testid={`law-${law.id}`}
                 onClick={() => { if (!current) { issue({ type: 'politics.setLaw', country: player, group, law: law.id }); setOpen(''); } }}>
@@ -289,7 +291,7 @@ function RenameCountry({ name, onRename }: { name: string; onRename: (name: stri
   return (
     <form className="rename-row" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <input autoFocus value={draft} maxLength={60} aria-label={st('rename.label')} data-testid="rename-input" onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setDraft(null); }} />
-      <button className="primary" type="submit" disabled={draft.trim() === '' || draft.trim() === name} data-testid="rename-save">{st('rename.save')}</button>
+      <button className="primary" type="submit" disabled={draft.trim() === '' || draft.trim() === name} title={draft.trim() === '' ? wt('why.nameEmpty') : draft.trim() === name ? wt('why.nameSame') : ''} data-testid="rename-save">{st('rename.save')}</button>
       <button type="button" onClick={() => setDraft(null)}>{st('rename.cancel')}</button>
       {problem && <span className="bad">{problem}</span>}
     </form>

@@ -1,4 +1,5 @@
 import type { LoadedWorld } from './loadWorld';
+import { PATCHES, countryColour, patchNumbers, type Holding } from './holding';
 
 import { TERRAINS, type Terrain } from '../../sim';
 import { settings } from '../settings';
@@ -6,6 +7,9 @@ import { settings } from '../settings';
 export type MapMode = 'political' | 'ideology' | 'diplomacy' | 'terrain' | 'industry' | 'people' | 'supply' | 'states' | 'provinces' | 'resources' | 'infrastructure' | 'air' | 'naval' | 'occupation' | 'factions' | 'intel' | 'weather';
 /** Map modes coloured state by state from a list supplied by the interface. */
 const LISTED: ReadonlyArray<MapMode> = ['supply', 'ideology', 'diplomacy', 'resources', 'infrastructure', 'air', 'naval', 'occupation', 'factions', 'intel', 'weather'];
+
+/** The night look is for the plain map of countries only: a map mode with a legend keeps its colours as the legend shows them. */
+export const nightIn = (mode: MapMode): boolean => mode === 'political';
 
 /** Map colours for each kind of ground. */
 export const TERRAIN_COLOURS: Record<Terrain, [number, number, number]> = {
@@ -50,6 +54,7 @@ export interface MapView {
 }
 
 const PALETTE_WIDTH = 4096;
+const PALETTE_ROWS = 5;
 
 const VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -128,12 +133,14 @@ int seaAt(vec2 p) {
 }
 ivec2 metaOf(int id) {
   vec4 m = texelFetch(u_palette, ivec2(id, 1), 0) * 255.0 + 0.5;
-  return ivec2(int(m.r) + int(m.g) * 256, int(m.b));
+  return ivec2(int(m.r) + int(m.g) * 256, int(m.b) + int(m.a) * 256);
 }
 // Row 2 of the palette: the province's ground colour, and in alpha how rugged it is.
 vec4 groundOf(int id) { return texelFetch(u_palette, ivec2(id, 2), 0); }
 // Row 3: which layer of the painted ground the province uses.
 float layerOf(int id) { return floor(texelFetch(u_palette, ivec2(id, 3), 0).r * 255.0 + 0.5); }
+// Row 4: on occupied ground the owner's colour, with alpha 1; elsewhere alpha 0.
+vec4 ownedOf(int id) { return texelFetch(u_palette, ivec2(id, 4), 0); }
 // The painted ground repeats every TEX_CELLS map cells.
 const float TEX_CELLS = 128.0;
 vec3 paintedGround(vec2 raw, float layer) { return texture(u_tex, vec3(raw / TEX_CELLS, layer)).rgb; }
@@ -252,6 +259,12 @@ void main() {
       groundColour = mix(groundColour, vec3(0.80, 0.78, 0.74), smoothstep(0.55, 0.95, h0) * rugged * 0.6);
     }
     vec3 paint = texelFetch(u_palette, ivec2(id, 0), 0).rgb;
+    // Occupied ground: the holder's colour, striped with the owner's.
+    vec4 owned = ownedOf(id);
+    if (owned.a > 0.5) {
+      float across = abs(fract((raw.x + raw.y) * zoom / 13.0) - 0.5) * 2.0;
+      paint = mix(paint, owned.rgb, smoothstep(0.58, 0.72, across));
+    }
     colour = mix(groundColour, paint, u_blend) * relief;
 
     if (provEdge) colour = mix(colour, colour * 0.74, smoothstep(1.3, 2.6, zoom));
@@ -314,11 +327,11 @@ void main() {
   }
   if (coast) colour = mix(colour, vec3(0.05, 0.07, 0.09), 0.72);
   if (selEdge) colour = vec3(0.98, 0.80, 0.36);
-  // The night look: every colour cooled towards moonlit blue and darkened, with country colours still told apart.
+  // The night look: a light moonlit cooling, so country colours are still told apart.
   if (u_night > 0.5) {
     float l = dot(colour, vec3(0.299, 0.587, 0.114));
-    vec3 cool = colour * vec3(0.64, 0.74, 0.98);
-    colour = mix(cool, vec3(l) * vec3(0.50, 0.64, 0.95), 0.16) * 0.9 + vec3(0.008, 0.018, 0.045);
+    vec3 cool = colour * vec3(0.78, 0.84, 0.98);
+    colour = mix(cool, vec3(l) * vec3(0.60, 0.72, 0.95), 0.06) * 0.94 + vec3(0.004, 0.010, 0.026);
   }
   // Paper grain and a soft darkening towards the screen edges.
   colour *= 0.975 + 0.05 * hash12(floor(gl_FragCoord.xy / max(1.0, u_dpr)));
@@ -332,7 +345,7 @@ export class MapRenderer {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private paletteTexture: WebGLTexture;
-  private palette = new Uint8Array(PALETTE_WIDTH * 4 * 4);
+  private palette = new Uint8Array(PALETTE_WIDTH * PALETTE_ROWS * 4);
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private mode: MapMode = 'political';
   /** Workshops per state, in the order of the world's state list. Used by the industry map mode. */
@@ -341,14 +354,21 @@ export class MapRenderer {
   private supply: [number, number, number][] = [];
   /** A colour per state, in the order of the world's state list. Used by the people map mode. */
   private people: [number, number, number][] = [];
-  /** Country index of the occupier, for provinces held by someone other than their owner. */
-  private control: Record<number, number> = {};
+  /** Who holds and who owns each province today; the map file's 1936 owners until the game says. */
+  private holding: Holding;
+  /** A number for each country met so far, for the shader to tell one from the next at a border. */
+  private countryNumbers = new Map<string, number>();
+  /** Patch colours of the States and Provinces maps, worked out when first shown. */
+  private patches: { states: number[]; provinces: number[] } | null = null;
+  private night = false;
 
   constructor(private canvas: HTMLCanvasElement, private data: LoadedWorld) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
     if (!gl) throw new Error('This browser does not support WebGL2, which the map needs.');
     this.gl = gl;
     const { world, ids } = data;
+    const first = ['', ...world.provinces.map((p) => world.states[data.stateIndexOf[p.id]!]!.country)];
+    this.holding = { holders: first, owners: first };
     if (world.provinces.length >= PALETTE_WIDTH) throw new Error('Too many provinces for the palette');
     if (Math.max(world.width, world.height) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) {
       throw new Error('This graphics card cannot hold the map image.');
@@ -419,29 +439,33 @@ export class MapRenderer {
 
   setMode(mode: MapMode): void {
     this.mode = mode;
-    const { world, stateIndexOf, countryIndexOf } = this.data;
+    const { world, stateIndexOf } = this.data;
+    const { holders, owners } = this.holding;
     const pal = this.palette;
+    const patches = mode === 'states' || mode === 'provinces' ? this.patchColours()[mode] : null;
     for (const province of world.provinces) {
       const id = province.id;
       const s = stateIndexOf[id]!;
-      const c = this.control[id] ?? countryIndexOf[id]!;
+      const holder = holders[id] ?? '', owner = owners[id] ?? '';
+      const c = this.countryNumber(holder);
       const [r, g, b] =
-        mode === 'terrain' ? TERRAIN_COLOURS[province.terrain] : mode === 'industry' ? industryColour(this.industry[s] ?? 0) : LISTED.includes(mode) ? this.supply[s] ?? SUPPLY_NONE : mode === 'people' ? this.people[s] ?? SUPPLY_NONE : world.countries[c]!.colour;
-      // Vary the country's colour a little per state or province so they can be told apart.
-      let shade = 1;
-      if (mode === 'states') shade = 0.78 + (hash(s + 1) % 1000) / 1000 * 0.44;
-      if (mode === 'provinces') shade = 0.74 + (hash(id * 7919) % 1000) / 1000 * 0.52;
+        patches ? PATCHES[patches[mode === 'states' ? s : id]!]!
+        : mode === 'terrain' ? TERRAIN_COLOURS[province.terrain]
+        : mode === 'industry' ? industryColour(this.industry[s] ?? 0)
+        : mode === 'people' ? this.people[s] ?? SUPPLY_NONE
+        : LISTED.includes(mode) ? this.supply[s] ?? SUPPLY_NONE
+        : countryColour(world, holder);
       const o = id * 4;
-      const tone = mode === 'terrain' || mode === 'industry' || mode === 'people' || LISTED.includes(mode) ? (v: number) => v : soften;
-      pal[o] = tone(r * shade);
-      pal[o + 1] = tone(g * shade);
-      pal[o + 2] = tone(b * shade);
+      const tone = mode === 'political' ? soften : (v: number) => v;
+      pal[o] = tone(r);
+      pal[o + 1] = tone(g);
+      pal[o + 2] = tone(b);
       pal[o + 3] = 255;
       const m = (PALETTE_WIDTH + id) * 4;
       pal[m] = s & 255;
       pal[m + 1] = s >> 8;
-      pal[m + 2] = c;
-      pal[m + 3] = 255;
+      pal[m + 2] = c & 255;
+      pal[m + 3] = c >> 8;
       const gi = (PALETTE_WIDTH * 2 + id) * 4;
       const ground = GROUND[province.terrain] ?? GROUND.plains;
       pal[gi] = ground.colour[0];
@@ -451,24 +475,47 @@ export class MapRenderer {
       const li = (PALETTE_WIDTH * 3 + id) * 4;
       pal[li] = Math.max(0, TERRAINS.indexOf(province.terrain));
       pal[li + 3] = 255;
+      const oi = (PALETTE_WIDTH * 4 + id) * 4;
+      const occupied = mode === 'political' && owner !== '' && owner !== holder;
+      const [or, og, ob] = occupied ? countryColour(world, owner) : SUPPLY_NONE;
+      pal[oi] = soften(or);
+      pal[oi + 1] = soften(og);
+      pal[oi + 2] = soften(ob);
+      pal[oi + 3] = occupied ? 255 : 0;
     }
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.paletteTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE_WIDTH, PALETTE_ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
     gl.useProgram(this.program);
     gl.uniform1f(this.uniforms.u_blend!, BLEND[mode]);
+    gl.uniform1f(this.uniforms.u_night!, this.night && nightIn(mode) ? 1 : 0);
   }
 
-  /** The night look (Settings, Night map): cooler, darker colours. */
+  private countryNumber(id: string): number {
+    let n = this.countryNumbers.get(id);
+    if (n === undefined) this.countryNumbers.set(id, (n = this.countryNumbers.size));
+    return n;
+  }
+
+  private patchColours(): { states: number[]; provinces: number[] } {
+    if (this.patches) return this.patches;
+    const { world, stateIndexOf } = this.data;
+    const around = world.states.map(() => new Set<number>());
+    for (const p of world.provinces) for (const n of p.neighbours) around[stateIndexOf[p.id]!]!.add(stateIndexOf[n]!);
+    return (this.patches = { states: patchNumbers(around.map((x) => [...x])), provinces: patchNumbers([[], ...world.provinces.map((p) => p.neighbours)]) });
+  }
+
+  /** The night look (Settings, Night map): cooler, darker colours on the map of countries. */
   setNight(on: boolean): void {
+    this.night = on;
     this.gl.useProgram(this.program);
-    this.gl.uniform1f(this.uniforms.u_night!, on ? 1 : 0);
+    this.gl.uniform1f(this.uniforms.u_night!, on && nightIn(this.mode) ? 1 : 0);
   }
 
-  /** Shows occupied provinces in the occupier's colour. */
-  setControl(control: Record<number, number>): void {
-    this.control = control;
+  /** Who holds and owns each province today: colours, borders and the stripes of occupied ground. */
+  setHolding(holding: Holding): void {
+    this.holding = holding;
     this.setMode(this.mode);
   }
 
@@ -621,11 +668,4 @@ export function supplyColour(supplyMilli: number | undefined, lowMilli: number, 
 /** Mutes raw colours towards a printed-map look. */
 function soften(value: number): number {
   return Math.max(0, Math.min(255, Math.round(value * 0.66 + 52)));
-}
-
-function hash(n: number): number {
-  let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
-  x ^= x >>> 13;
-  x = Math.imul(x, 0xc2b2ae35);
-  return (x ^ (x >>> 16)) >>> 0;
 }

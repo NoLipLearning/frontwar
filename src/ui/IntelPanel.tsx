@@ -7,6 +7,7 @@ import {
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { INTEL_RULES } from './useGame';
 import { wt } from './lang/war.en';
+import { countryName } from './names';
 
 interface Props {
   state: GameState;
@@ -45,7 +46,7 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
   const rules = INTEL_RULES;
   const context = intelContext(state, land, player);
   const target = picked !== '' && picked !== player ? picked : mapCountry !== player ? mapCountry : '';
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const setBudget = (bureau: number, counter: number) => issue({ type: 'intel.budget', country: player, bureau, counter });
   const watch = new Set<string>([...context.neighbours, ...GREAT_POWERS, ...Object.keys(me.codesBroken)]);
   for (const id of sortedIds(state.countries)) if (atWar(state, player, id)) watch.add(id);
@@ -60,12 +61,12 @@ export function IntelPanel({ state, player, issue, land, mapCountry }: Props) {
       <th>{label}</th>
       <td>
         <span className="stepper">
-          <button disabled={value <= 0} onClick={() => set(value - 1)} data-testid={`${testid}-down`}>−</button>
+          <button disabled={value <= 0} title={value <= 0 ? wt('why.levelMin') : ''} onClick={() => set(value - 1)} data-testid={`${testid}-down`}>−</button>
           <span className="pips" data-testid={testid} aria-label={t('intel.level', { n: value, max: rules.maxLevel })}>
             {Array.from({ length: rules.maxLevel }, (_, i) => <i key={i} className={`pip${i < value ? '' : ' off'}`} />)}
             <span className="pips-n">{value}</span>
           </span>
-          <button disabled={value >= rules.maxLevel} onClick={() => set(value + 1)} data-testid={`${testid}-up`}>+</button>
+          <button disabled={value >= rules.maxLevel} title={value >= rules.maxLevel ? wt('why.levelMax') : ''} onClick={() => set(value + 1)} data-testid={`${testid}-up`}>+</button>
         </span>
       </td>
     </tr>

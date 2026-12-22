@@ -1,4 +1,5 @@
 import type { WorldMap } from '../../sim';
+import { nameWorld } from '../names';
 
 export interface LoadedWorld {
   world: WorldMap;
@@ -10,14 +11,13 @@ export interface LoadedWorld {
   seas: Uint8Array;
   /** Real elevation at a quarter of the map's size, one byte a cell (0 sea level, 255 high mountains), or null when the image is missing. */
   relief: { width: number; height: number; data: Uint8Array } | null;
-  /** For each province ID: index of its state and country in the world lists. */
+  /** For each province ID: index of its state in the world's list. */
   stateIndexOf: Uint16Array;
-  countryIndexOf: Uint16Array;
-  labels: CountryLabel[];
 }
 
 export interface CountryLabel {
-  name: string;
+  /** The country's ID. */
+  id: string;
   x: number;
   y: number;
   /** Rough width of the country's main body, in map grid cells. */
@@ -37,7 +37,7 @@ export async function loadWorld(): Promise<LoadedWorld> {
   const [world, image] = await Promise.all([
     fetch(`${base}map/world.json`).then((r) => {
       if (!r.ok) throw new Error(`world.json: ${r.status}`);
-      return r.json() as Promise<WorldMap>;
+      return (r.json() as Promise<WorldMap>).then(nameWorld);
     }),
     loadIds(`${base}map/provinces.png`),
   ]);
@@ -49,18 +49,13 @@ export async function loadWorld(): Promise<LoadedWorld> {
 
   const stateIndex: Record<string, number> = {};
   world.states.forEach((s, i) => (stateIndex[s.id] = i));
-  const countryIndex: Record<string, number> = {};
-  world.countries.forEach((c, i) => (countryIndex[c.id] = i));
 
   const count = world.provinces.length + 1;
   const stateIndexOf = new Uint16Array(count);
-  const countryIndexOf = new Uint16Array(count);
   for (const p of world.provinces) {
-    const s = stateIndex[p.state] ?? 0;
-    stateIndexOf[p.id] = s;
-    countryIndexOf[p.id] = countryIndex[world.states[s]!.country] ?? 0;
+    stateIndexOf[p.id] = stateIndex[p.state] ?? 0;
   }
-  return { world, ids, rivers, seas, relief, stateIndexOf, countryIndexOf, labels: buildLabels(world, countryIndexOf) };
+  return { world, ids, rivers, seas, relief, stateIndexOf };
 }
 
 async function loadIds(url: string): Promise<{ ids: Uint16Array; rivers: Uint8Array }> {
@@ -115,14 +110,18 @@ async function loadGrey(url: string): Promise<Uint8Array> {
   return out;
 }
 
-/** One name per country, placed on the middle of its largest connected landmass. */
-function buildLabels(world: WorldMap, countryIndexOf: Uint16Array): CountryLabel[] {
+/**
+ * Where to print each country's name: one per country in `owners` (by province number), on the middle of its
+ * largest connected landmass. Takes a few milliseconds, so the map works it out only when owners change.
+ */
+export function buildLabels(world: WorldMap, owners: readonly string[]): CountryLabel[] {
   const provinces = world.provinces;
   const seen = new Uint8Array(provinces.length + 1);
-  const best: ({ area: number; members: number[] } | undefined)[] = world.countries.map(() => undefined);
+  const best = new Map<string, { area: number; members: number[] }>();
   for (const start of provinces) {
     if (seen[start.id]) continue;
-    const country = countryIndexOf[start.id]!;
+    const country = owners[start.id];
+    if (!country) continue;
     const members: number[] = [];
     let area = 0;
     const queue = [start.id];
@@ -133,18 +132,17 @@ function buildLabels(world: WorldMap, countryIndexOf: Uint16Array): CountryLabel
       members.push(id);
       area += p.area;
       for (const n of p.neighbours) {
-        if (!seen[n] && countryIndexOf[n] === country) {
+        if (!seen[n] && owners[n] === country) {
           seen[n] = 1;
           queue.push(n);
         }
       }
     }
-    const current = best[country];
-    if (!current || area > current.area) best[country] = { area, members };
+    const current = best.get(country);
+    if (!current || area > current.area) best.set(country, { area, members });
   }
   const labels: CountryLabel[] = [];
-  best.forEach((body, i) => {
-    if (!body) return;
+  best.forEach((body, country) => {
     let sx = 0, sy = 0, minX = Infinity, maxX = -Infinity;
     for (const id of body.members) {
       const p = provinces[id - 1]!;
@@ -164,9 +162,10 @@ function buildLabels(world: WorldMap, countryIndexOf: Uint16Array): CountryLabel
     }
     const span = Math.max(maxX - minX, Math.sqrt(body.area));
     const x = (nearest.x + cx) / 2, y = (nearest.y + cy) / 2;
-    labels.push({ name: world.countries[i]!.name, x, y, span, ...shapeOf(body.members.map((id) => provinces[id - 1]!), x, y, world.width) });
+    labels.push({ id: country, x, y, span, ...shapeOf(body.members.map((id) => provinces[id - 1]!), x, y, world.width) });
   });
-  return labels;
+  // Larger countries first: where two names would overlap, the first one drawn stays.
+  return labels.sort((a, b) => b.span - a.span || (a.id < b.id ? -1 : 1));
 }
 
 /**

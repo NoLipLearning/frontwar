@@ -3,8 +3,9 @@ import { HoverCardBox, type Tip } from '../HoverCard';
 import { t } from '../lang/en';
 import { titleFontReady } from '../fonts';
 import { effectiveSkin, settings, skinFolder } from '../settings';
-import { loadWorld, type LoadedWorld } from './loadWorld';
-import { MapRenderer, type MapMode, type MapView } from './renderer';
+import type { Holding } from './holding';
+import { buildLabels, loadWorld, type CountryLabel, type LoadedWorld } from './loadWorld';
+import { MapRenderer, nightIn, type MapMode, type MapView } from './renderer';
 import { timed } from '../perf';
 
 interface Props {
@@ -21,6 +22,8 @@ interface Props {
   zoom?: { current: ((factor: number) => void) | null };
   /** Workshops per state, in world order, for the industry map mode. */
   industry: number[];
+  /** The name of every country that owns land today; a country without one gets no name on the map. */
+  countryNames: Record<string, string>;
   /** A colour per state, in world order, for the people map mode. */
   people: [number, number, number][];
   /** A colour per state, in world order, for the supply map mode. */
@@ -35,8 +38,8 @@ interface Props {
   battles: number[];
   /** For each battle, how it goes for the player from 0 (lost) to 100 (won); -1 where the player is not in it. */
   battleOdds?: number[];
-  /** Occupied provinces and the ID of the country holding each. */
-  control: Record<number, string>;
+  /** Who holds and who owns each province now. A new object means it changed; undefined before the game has a map. */
+  holding: Holding | undefined;
   /** Naval bases, with the ships lying at each. */
   bases: MapBase[];
   /** Fleets at sea, one entry per country per sea zone. */
@@ -135,7 +138,7 @@ const MIN_DETAIL = 0.5;
 /** The map is drawn sharp again this long (milliseconds) after it stops moving, or three slow frames if longer. */
 const SHARP_AFTER_MS = 180;
 
-export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, industry, countryNames, people, supply, units, route, onOrder, battles, battleOdds, holding, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -151,7 +154,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void; setLights(v: number[]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setHolding(h: Holding): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void; setNames(n: Record<string, string>): void; setLights(v: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,7 +246,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           if (settings.get().nightMap === night) return;
           night = settings.get().nightMap;
           renderer.setNight(night);
-          dirty = true;
+          if (nightIn(renderer.getMode())) dirty = true;
         });
         void titleFontReady.then(() => { counters = true; });
         // Pictures for the unit symbols and the counter plate from the interface skin, when one is on.
@@ -356,7 +359,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           }
         };
 
-        const bySize = [...data.labels].sort((a, b) => b.span - a.span || (a.name < b.name ? -1 : 1));
+        // Where the names go, largest country first; worked out again only when owners change (setHolding).
+        let countryLabels: CountryLabel[] = [], labelled: readonly string[] | null = null;
+        let names: Record<string, string> = {};
         const drawLabels = () => {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -370,10 +375,13 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.lineJoin = 'round';
-          if (night) drawLights(ctx, w, h);
+          const dark = night && nightIn(renderer.getMode());
+          if (dark) drawLights(ctx, w, h);
           const placed: { x: number; y: number; w: number; h: number }[] = [];
-          for (const label of bySize) {
-            const text = label.name.toUpperCase();
+          for (const label of countryLabels) {
+            const shown = names[label.id];
+            if (!shown) continue;
+            const text = shown.toUpperCase();
             // As on a printed atlas: the name runs along the country's long axis, bends with it and fills
             // most of its length, in widely spaced capitals; names too small or too large to help are left out.
             const across = label.thick * view.zoom;
@@ -406,8 +414,8 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
                 glyphs.push({ x: sx + u * cos - v * sin, y: sy + u * sin + v * cos, a: label.angle + Math.atan(2 * k * u), c });
                 along += widths[i]! + gap;
               });
-              const fill = night ? 'rgba(14, 22, 36, 0.62)' : 'rgba(20, 22, 26, 0.5)';
-              const edge = night ? 'rgba(206, 220, 236, 0.62)' : 'rgba(244, 238, 222, 0.7)';
+              const fill = dark ? 'rgba(14, 22, 36, 0.62)' : 'rgba(20, 22, 26, 0.5)';
+              const edge = dark ? 'rgba(206, 220, 236, 0.62)' : 'rgba(244, 238, 222, 0.7)';
               ctx.lineJoin = 'round';
               for (const pass of [0, 1]) {
                 for (const g of glyphs) {
@@ -1121,8 +1129,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
             dirty = true;
           },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
-          setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
-          setPeople: (v) => { renderer.setPeople(v); dirty = true; },
+          setIndustry: (v) => { renderer.setIndustry(v); if (renderer.getMode() === 'industry') dirty = true; },
+          setNames: (v) => { names = v; counters = true; },
+          setPeople: (v) => { renderer.setPeople(v); if (renderer.getMode() === 'people') dirty = true; },
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
           setUnits: (u, r, b, o) => { mapUnits = u; mapRoute = r; mapBattles = b; mapOdds = o ?? []; counters = true; },
           setBases: (b) => { mapBases = b; counters = true; },
@@ -1130,14 +1139,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           setSkies: (v) => { mapSkies = v; counters = true; },
           setLights: (v) => { mapLights = v; counters = true; },
           setNavy: (f, r, b, c) => { mapFleets = f; mapSeaRoute = r; mapSeaBattles = b; mapConvoyRoutes = c; counters = true; },
-          setControl: (c) => {
-            const index: Record<number, number> = {};
-            const where = new Map(world.countries.map((x, i) => [x.id, i]));
-            for (const id in c) {
-              const i = where.get(c[id]!);
-              if (i !== undefined) index[id] = i;
-            }
-            renderer.setControl(index);
+          setHolding: (h) => {
+            renderer.setHolding(h);
+            if (h.owners !== labelled) countryLabels = buildLabels(world, (labelled = h.owners));
             dirty = true;
           },
         };
@@ -1181,15 +1185,17 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   useEffect(() => { if (focus && focus.province > 0) api.current?.centreOn(focus.province); }, [focus?.n]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
+  const namesKey = Object.entries(countryNames).map((e) => e.join(':')).join(',');
+  useEffect(() => { if (namesKey) api.current?.setNames(countryNames); }, [namesKey, status]);
   const peopleKey = people.map((c) => c.join('.')).join(',');
   useEffect(() => api.current?.setPeople(people), [peopleKey, status]);
   const supplyKey = supply.map((c) => c.join('.')).join(',');
   useEffect(() => api.current?.setSupply(supply), [supplyKey, status]);
-  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}${u.hidden ? 1 : 0}`).join(',') + '|' + route.join(',') + '|' + battles.join(',') + '|' + (battleOdds ?? []).join(',');
+  const unitsKey = units.map((u) => `${u.province}:${u.count}:${u.formation}:${u.selected ? 1 : 0}${u.marching ? 1 : 0}${u.hidden ? 1 : 0}${u.colour.join('.')}`).join(',') + '|' + route.join(',') + '|' + battles.join(',') + '|' + (battleOdds ?? []).join(',');
   useEffect(() => api.current?.setUnits(units, route, battles, battleOdds), [unitsKey, status]);
-  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour[0]}:${b.air ? 1 : 0}${b.hidden ? 1 : 0}`).join(',');
+  const basesKey = bases.map((b) => `${b.province}:${b.ships}:${b.colour.join('.')}:${b.air ? 1 : 0}${b.hidden ? 1 : 0}`).join(',');
   useEffect(() => api.current?.setBases(bases), [basesKey, status]);
-  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour[0]}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}${f.hidden ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
+  const navyKey = fleets.map((f) => `${f.sea}:${f.ships}:${f.colour.join('.')}:${f.selected ? 1 : 0}${f.sailing ? 1 : 0}${f.hidden ? 1 : 0}`).join(',') + '|' + seaRoute.join(',') + '|' + seaBattles.join(',') + '|' + convoyRoutes.map((r) => r.join('>')).join(',');
   useEffect(() => api.current?.setNavy(fleets, seaRoute, seaBattles, convoyRoutes), [navyKey, status]);
   const plansKey = plans.map((p) => `${p.pairs.map((x) => x.join('>')).join(',')}|${p.line.join(',')}|${p.from.join(',')}>${p.to}|${p.selected ? 1 : 0}${p.executing ? 1 : 0}`).join(';') + '#' + marks.join(',');
   useEffect(() => api.current?.setPlans(plans, marks), [plansKey, status]);
@@ -1197,8 +1203,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   useEffect(() => api.current?.setSkies(skies ?? []), [skiesKey, status]);
   const lightsKey = (lights ?? []).map((n) => Math.round(n / 50_000)).join(',');
   useEffect(() => api.current?.setLights(lights ?? []), [lightsKey, status]);
-  const controlKey = Object.keys(control).map((id) => `${id}:${control[Number(id)]}`).join(',');
-  useEffect(() => api.current?.setControl(control), [controlKey, status]);
+  useEffect(() => { if (holding) api.current?.setHolding(holding); }, [holding, status]);
 
   return (
     <div className="map">

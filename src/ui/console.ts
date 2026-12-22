@@ -1,5 +1,6 @@
 import { hourFromDate, sortedIds, type Command, type EconomyRules, type GameState, type LandData } from '../sim';
 import { consoleText as T, ct } from './lang/console.en';
+import { countryName, livingCountries } from './names';
 
 /** What the console needs to read to understand a line. It never changes anything itself. */
 export interface ConsoleContext {
@@ -34,7 +35,9 @@ export function findCountry(state: GameState, typed: string): string | undefined
   if (state.countries[upper]) return upper;
   const lower = text.toLowerCase();
   const ids = sortedIds(state.countries);
-  return ids.find((id) => state.countries[id]!.name.toLowerCase() === lower) ?? ids.find((id) => state.countries[id]!.name.toLowerCase().startsWith(lower));
+  // The name on the screen first, then the modern one ("thailand" finds Siam).
+  const shown = (id: string) => countryName(state, id).toLowerCase(), stock = (id: string) => state.countries[id]!.name.toLowerCase();
+  return ids.find((id) => shown(id) === lower) ?? ids.find((id) => shown(id).startsWith(lower)) ?? ids.find((id) => stock(id) === lower) ?? ids.find((id) => stock(id).startsWith(lower));
 }
 
 function findState(ctx: ConsoleContext, typed: string): string | undefined {
@@ -85,8 +88,9 @@ export function parseConsole(line: string, ctx: ConsoleContext): ConsoleAction {
       return { ...say(), fingerprint: true };
     case 'countries': {
       const filter = args.join(' ').toLowerCase();
-      const ids = sortedIds(ctx.state.countries).filter((id) => !filter || id.toLowerCase().includes(filter) || ctx.state.countries[id]!.name.toLowerCase().includes(filter));
-      return say(ids.map((id) => `${id} ${ctx.state.countries[id]!.name}`).join(' · ') || ct(T.noCountry, { value: filter }));
+      const alive = livingCountries(ctx.state);
+      const ids = sortedIds(ctx.state.countries).filter((id) => alive.has(id)).filter((id) => !filter || id.toLowerCase().includes(filter) || countryName(ctx.state, id).toLowerCase().includes(filter));
+      return say(ids.map((id) => `${id} ${countryName(ctx.state, id)}`).join(' · ') || ct(T.noCountry, { value: filter }));
     }
     case 'formations':
       return say(Object.keys(ctx.land?.rules.formations ?? {}).join(', '));
@@ -165,7 +169,7 @@ export function parseConsole(line: string, ctx: ConsoleContext): ConsoleAction {
     case 'play': {
       const country = findCountry(ctx.state, args.join(' '));
       if (!country) return say(ct(T.noCountry, { value: args.join(' ') }));
-      return { lines: [ct(T.nowPlaying, { name: ctx.state.countries[country]!.name })], commands: [], tag: country };
+      return { lines: [ct(T.nowPlaying, { name: countryName(ctx.state, country) })], commands: [], tag: country };
     }
     case 'run': {
       const days = whole(args[0]);

@@ -131,6 +131,11 @@ export class GameSession {
    * whether the computer gave it. Only for counting and logging: it must never change the game.
    */
   onCommand?: (command: Command, ok: boolean, byComputer: boolean) => void;
+  /**
+   * Told when a player's scheduled command (multiplayer) turns out to be refused at its hour, though it was fine
+   * when it was sent. Only for telling the player: it must never change the game.
+   */
+  onRefused?: (command: Command, reason: string) => void;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -194,7 +199,10 @@ export class GameSession {
     if (!this.pending.some((c) => c.hour === hour)) return;
     const due = this.pending.filter((c) => c.hour === hour).sort(compareScheduled);
     this.pending = this.pending.filter((c) => c.hour !== hour);
-    for (const scheduled of due) applyCommand(this.state, scheduled.command, this.rules, this.land);
+    for (const scheduled of due) {
+      const result = applyCommand(this.state, scheduled.command, this.rules, this.land);
+      if (!result.ok && scheduled.seq < AI_SEQ_BASE) this.onRefused?.(scheduled.command, result.reason);
+    }
   }
 
   /** Advances the game by a number of hours. */

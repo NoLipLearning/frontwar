@@ -4,6 +4,7 @@ import { t } from './lang/en';
 import { rt } from './lang/research.en';
 import { armyName, generalName } from './ArmiesPanel';
 import { ENTRIES, entryTitle } from './Encyclopaedia';
+import { countryName, livingCountries } from './names';
 import capitalsCsv from '../../data/history/capitals_1936.csv?raw';
 
 /** Capital cities of 1936 ("Warsaw", "Paris") by country, from the history data. */
@@ -34,9 +35,13 @@ export function searchAll(query: string, { state, land, player, research, states
   if (q.length < 2) return [];
   const hits: SearchHit[] = [];
   const has = (text: string) => text.toLowerCase().includes(q);
+  const alive = livingCountries(state);
   for (const id of sortedIds(state.countries)) {
     const c = state.countries[id]!;
-    if (has(c.name)) hits.push({ kind: 'country', id, label: c.name, province: c.capital || undefined });
+    if (!alive.has(id)) continue;
+    const label = countryName(state, id);
+    // The modern name finds the country too ("Thailand" for Siam).
+    if (has(label) || has(c.name)) hits.push({ kind: 'country', id, label, province: c.capital || land?.provincesOfState[sortedIds(state.states).find((x) => state.states[x]!.owner === id) ?? '']?.[0] });
   }
   for (const c of CAPITAL_CITIES) {
     const country = state.countries[c.country];
