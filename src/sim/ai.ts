@@ -3114,9 +3114,8 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     return;
   }
   // An army that has gathered its armour since its arrow was drawn attacks as a spearhead: all of it at one point.
-  if (army.style !== 'spearhead' && army.units.filter((u) => isFast(state, land, u)).length >= SPEARHEAD_FAST) {
+  if (strategy?.habits?.armourSpearhead === true && army.style !== 'spearhead' && army.units.filter((u) => isFast(state, land, u)).length >= SPEARHEAD_FAST) {
     commands.push({ type: 'army.arrow', country, army: army.id, target: army.target, style: 'spearhead' });
-    return;
   }
   // A war to come: the army stands on the border and builds its plan until the war begins.
   if (notYet) {

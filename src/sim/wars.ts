@@ -106,7 +106,7 @@ function holdsGround(state: GameState, country: CountryId): boolean {
   return false;
 }
 
-/** Takes a country out of one war. A leader who leaves hands the side to the member who joined first. */
+/** Takes a country out of one war. A leader who leaves hands the side to the member who joined first; a subject leads only when nobody else is left. */
 export function leaveWar(state: GameState, id: number, country: CountryId, sync = true): void {
   const conflict = conflictById(state, id);
   if (!conflict) return;
@@ -119,7 +119,7 @@ export function leaveWar(state: GameState, id: number, country: CountryId, sync 
   if (conflict[side].length === 0) {
     state.conflicts = state.conflicts.filter((c) => c.id !== id);
   } else if (leaderOf(conflict, side) === country) {
-    const next = conflict[side][0]!;
+    const next = conflict[side].find((c) => !state.countries[c]?.overlord) ?? conflict[side][0]!;
     if (side === 'attackers') conflict.attackerLeader = next;
     else conflict.defenderLeader = next;
     conflict.why[next] = 'leader';

@@ -1,6 +1,7 @@
-import { dateFromHour, factionOf, weatherAt, type GameState, type IntelReport, type LandData } from '../sim';
+import { dateFromHour, factionOf, freeSlots, weatherAt, type Building, type EconomyRules, type GameState, type IntelReport, type LandData } from '../sim';
 import { RULES } from '../game/setup';
 import type { MapMode } from './map/renderer';
+import { checkOrder } from './refusals';
 
 /**
  * Map modes coloured state by state from the game, gathered in one place: what each shows, the
@@ -160,3 +161,11 @@ export function skyOf(state: GameState, land: LandData | undefined, stateId: str
 
 /** Every map mode, in the order of the buttons, with the key that picks it (Alt and the key). */
 export const ALL_MODES: MapMode[] = ['political', 'diplomacy', 'factions', 'ideology', 'terrain', 'weather', 'supply', 'infrastructure', 'resources', 'industry', 'people', 'air', 'naval', 'occupation', 'intel', 'states', 'provinces'];
+
+/** Green where the building can be queued (brighter with more room), red where it cannot, grey abroad. */
+export function buildRoomColour(state: GameState, rules: EconomyRules, land: LandData, player: string, stateId: string, building: Building): Rgb {
+  if (state.states[stateId]?.owner !== player) return NONE;
+  if (!checkOrder(state, { type: 'construction.add', country: player, state: stateId, building }, rules, land).ok) return [150, 60, 50];
+  const room = rules.buildings[building].usesSlot ? Math.min(5, freeSlots(state, stateId)) : 3;
+  return [110 - room * 14, 120 + room * 22, 70];
+}

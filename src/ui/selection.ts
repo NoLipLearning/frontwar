@@ -4,7 +4,7 @@
  * Pure helpers over the game state, so they can be tested without a browser. They only read state; orders still go
  * through commands.
  */
-import { armyCapacity, sortedIds, type GameState, type LandData } from '../sim';
+import { armyCapacity, armyId, armyOfUnits, sortedIds, type GameState, type LandData } from '../sim';
 
 /** What is picked after Shift and a click on a stack: its formations join, or leave when every one of them was in already. */
 export function toggleGroup(now: readonly string[], stack: readonly string[]): string[] {
@@ -18,6 +18,21 @@ export function looseFormations(state: GameState, player: string): string[] {
   const inArmy = new Set<string>();
   for (const id in state.armies) for (const u of state.armies[id]!.units) inArmy.add(u);
   return sortedIds(state.units).filter((id) => state.units[id]!.owner === player && !inArmy.has(id));
+}
+
+/** The ID the next army raised will have (`army.create` counts up before it names it). */
+export const nextArmy = (state: GameState): string => armyId(state.nextArmyId + 1);
+
+/**
+ * Which of the picked formations a new army takes: those in no army first, at most `max`, so raising several armies
+ * from one stack never empties the last one. Only when every one of them is in an army already are they moved.
+ * `left` are the picked ones in no army that did not fit, ready for the next army.
+ */
+export function newArmyFrom(state: GameState, picked: readonly string[], max: number): { units: string[]; left: string[] } {
+  const inArmy = armyOfUnits(state);
+  const loose = picked.filter((id) => !inArmy.has(id));
+  const from = loose.length > 0 ? loose : picked;
+  return { units: from.slice(0, max), left: loose.slice(max) };
 }
 
 /** The living formations of an army, as a pick. */

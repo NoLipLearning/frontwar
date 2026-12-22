@@ -58,6 +58,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
   const landing = unit ? state.landings?.find((l) => l.unit === unit.id) : undefined;
   return (
     <section className="panel army" data-testid="army-panel">
+      {battle && <BattleReport state={state} land={land} player={player} battle={battle} placeName={placeName} />}
       {selectedProvince > 0 && (
         <>
           <h2>{t('army.here')}</h2>
@@ -237,16 +238,30 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
           )}
         </div>
       )}
-      {battle && (
-        <div className="unit battle" data-testid="battle">
-          <h2>{t('battle.title', { place: placeName(battle.province) })}</h2>
-          <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}{battle.night && <span data-testid="battle-night" title={t('battle.nightWhy', { attack: Math.abs(land.rules.combat.night?.attackMilli ?? 0) / 10, air: Math.abs(land.rules.combat.night?.airMilli ?? 0) / 10 })}>{' '}{t('battle.night')}</span>}{battle.flankProvinces > 0 && ` ${t('battle.flank', { n: battle.flankProvinces + 1, width: battle.attackWidth, bonus: Math.floor(((battle.attackWidth - battle.width) * 100) / Math.max(1, battle.width)), base: battle.width })}`}</p>
-          <Side label={t('battle.attacking')} side={battle.attackers} foe={battle.defenders} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
-          <Side label={t('battle.defending')} side={battle.defenders} foe={battle.attackers} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
-          {battle.defenders.engaged.length === 0 && <p className="hint">{t('battle.swept')}</p>}
-        </div>
-      )}
     </section>
+  );
+}
+
+/** A battle as it stands: who fights whom, who is ahead, and what each side brings. */
+export function BattleReport({ state, land, player, battle, placeName }: { state: GameState; land: LandData; player: string; battle: Battle; placeName: (province: number) => string }) {
+  const everyone = (side: BattleSide) => [...side.engaged, ...side.reserve].map((id) => state.units[id]).filter((u) => u !== undefined);
+  const names = (side: BattleSide) => [...new Set(everyone(side).map((u) => u.owner))].map((id) => countryName(state, id)).join(', ');
+  const left = (side: BattleSide) => everyone(side).reduce((n, u) => n + u.organisationMilli, 0);
+  const a = left(battle.attackers), d = left(battle.defenders);
+  const share = a + d > 0 ? Math.round((a * 100) / (a + d)) : 50;
+  const ahead = share >= 55 ? battle.attackers : share <= 45 ? battle.defenders : undefined;
+  const standing = ahead ? wt('battle.ahead', { names: names(ahead), n: ahead === battle.attackers ? share : 100 - share }) : wt('battle.even');
+  const inIt = (side: BattleSide) => everyone(side).some((u) => u.owner === player);
+  const tone = !ahead || (!inIt(battle.attackers) && !inIt(battle.defenders)) ? 'hint' : inIt(ahead) ? 'good' : 'bad';
+  return (
+    <div className="unit battle" data-testid="battle">
+      <h2>{t('battle.title', { place: placeName(battle.province) })}</h2>
+      <p className="hint" style={{ marginBottom: 6 }}>{t('battle.width', { terrain: t(`terrain.${battle.terrain}` as TextKey), width: battle.width })}{battle.night && <span data-testid="battle-night" title={t('battle.nightWhy', { attack: Math.abs(land.rules.combat.night?.attackMilli ?? 0) / 10, air: Math.abs(land.rules.combat.night?.airMilli ?? 0) / 10 })}>{' '}{t('battle.night')}</span>}{battle.flankProvinces > 0 && ` ${t('battle.flank', { n: battle.flankProvinces + 1, width: battle.attackWidth, bonus: Math.floor(((battle.attackWidth - battle.width) * 100) / Math.max(1, battle.width)), base: battle.width })}`}</p>
+      <p className={tone} data-testid="battle-standing" title={wt('battle.standingWhy')}>{standing}</p>
+      <Side label={wt('battle.attackers', { names: names(battle.attackers) })} side={battle.attackers} foe={battle.defenders} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
+      <Side label={wt('battle.defenders', { names: names(battle.defenders) })} side={battle.defenders} foe={battle.attackers} state={state} cap={land.rules.combat.maxBonusMilli ?? 0} />
+      {battle.defenders.engaged.length === 0 && <p className="hint">{t('battle.swept')}</p>}
+    </div>
   );
 }
 

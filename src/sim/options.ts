@@ -30,6 +30,24 @@ export type OptionsCommand = {
 
 export const isOptionsCommand = (command: { type: string }): command is OptionsCommand => command.type === 'game.setOptions';
 
+/**
+ * Says which countries people play (`GameState.players`), so the rules can ask a person where the computer is simply
+ * told: a treaty from another country's Agenda goal becomes an offer, and a computer country weighs a person's
+ * proposals more strictly. Given by the session itself (never by a screen or the network), and recorded like any
+ * command so a replay knows it too. A game the computer plays alone never has one.
+ */
+export interface PlayersCommand { type: 'game.players'; country: CountryId; players: CountryId[] }
+
+export const isPlayersCommand = (command: { type: string }): command is PlayersCommand => command.type === 'game.players';
+
+/** Whether a person plays this country. */
+export const isPlayer = (state: GameState, country: CountryId): boolean => state.players?.includes(country) ?? false;
+
+export function applyPlayersCommand(state: GameState, command: PlayersCommand): void {
+  if (command.players.length > 0) state.players = [...command.players].sort();
+  else delete state.players;
+}
+
 type Result = { ok: true } | { ok: false; reason: string };
 
 export function validateOptionsCommand(state: GameState, command: OptionsCommand): Result {

@@ -11,7 +11,7 @@ import type { GameOptions } from './options';
 import type { TradeDeal } from './trade';
 import type { Licence } from './traderelations';
 import type { LendLeaseShipment } from './shipping';
-import type { Landing } from './landings';
+import type { Landing, LandingNews } from './landings';
 import type { FormationId, UnitId, UnitState } from './land';
 import { fleetId, newFleet, type FleetId, type FleetState, type StartingFleet } from './navy';
 import { newWing, wingId, type AtomicStrikeRecord, type StartingWing, type WingId, type WingState } from './air';
@@ -160,6 +160,8 @@ export interface GameState {
    * games saved before it existed, where the computer has no luck.
    */
   aiSeed?: number;
+  /** Countries played by people, in ID order (src/sim/options.ts). Absent when the computer plays them all, and in older saves until the game goes on. */
+  players?: CountryId[];
   /**
    * The fortunes of battle, by the province fought over: the hour they are drawn again, and the
    * attackers' and defenders' fortune in thousandths (land.json combat.fortune). Only battles
@@ -232,6 +234,8 @@ export interface GameState {
   strategy?: Record<CountryId, StrategicPlan>;
   /** Landings being prepared, in the order they were ordered. Absent when none. */
   landings?: Landing[];
+  /** Landings and voyages that lately came to nothing, oldest first, for the player to be told. Absent until the first. */
+  landingNews?: LandingNews[];
   /** Difficulty: a country's handicap or head start, as modifiers added to its Conditions. Absent when nobody has one. */
   handicaps?: Record<CountryId, { level: string; modifiers: Partial<Record<string, number>> }>;
   /** The hour the game began, when it did not begin on 1 January 1936. */

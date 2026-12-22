@@ -9,9 +9,8 @@ import {
   MILLI,
   dateFromHour,
   lawAllowed,
-  mandateGainOf,
+  mandateFlow,
   recruitableMilli,
-  recruitableThousands,
   moraleEffect,
   stabilityOf,
   warSupportOf,
@@ -23,15 +22,18 @@ import {
   type LawRule,
 } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
-import { POLITICS_RULES, RULES } from './useGame';
+import { POLITICS_RULES, RULES, INTEL_RULES } from './useGame';
+import { mandateText } from './flowText';
 import { Portrait } from './Portrait';
 import { ArtIcon } from './Art';
 import { Brief3Icon } from './Brief3Icon';
 import { conditionPictureUrl, goalPictureUrl } from './badges';
 import { at } from './lang/agendas.en';
+import { askConfirm } from './confirm';
 import { checkOrder, plainReason } from './refusals';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
+import { overlordName } from './peaceNews';
 
 /** Colours of the four ideologies, used in the support bar and the Ideology map mode. */
 export const IDEOLOGY_COLOURS: Record<string, [number, number, number]> = {
@@ -109,8 +111,8 @@ export function PoliticsPanel({ state, player, issue }: Props) {
   const rules = POLITICS_RULES;
   const stability = stabilityOf(state, rules, player);
   const warSupport = warSupportOf(state, rules, player);
-  const gain = mandateGainOf(state, rules, player);
-  const overlord = p.overlord ? countryName(state, p.overlord) : '';
+  const gain = mandateFlow(state, rules, INTEL_RULES, player);
+  const overlord = overlordName(state, player);
   const election = p.ideology === 'democratic' && p.nextElectionDay >= 0 ? dateFromHour(p.nextElectionDay * 24) : null;
   const check = (command: Command) => checkOrder(state, command, RULES);
   const conditions = agendaOf(state, player).conditions;
@@ -181,7 +183,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
         <button onClick={() => go('diplomacy')} title={t('gov.subjectsWhy')}>{t('gov.subjects')}</button>
       </div>
       <div className="figures two">
-        <div className="figure" title={`${t('politics.mandateWhy', { cap: num(rules.mandate.capMilli) })}\n${explain(gain, 'mandate')}`}>
+        <div className="figure" title={`${t('politics.mandateWhy', { cap: num(rules.mandate.capMilli) })}\n${mandateText(state, gain.parts)}`}>
           <ArtIcon id="mandate" big />
           <strong data-testid="mandate">{num(country.mandateMilli)} <span className={gain.totalMilli >= 0 ? 'good' : 'bad'}>{gain.totalMilli >= 0 ? '+' : ''}{num(gain.totalMilli)}</span></strong>
           <small>{t('politics.mandate')}</small>
@@ -198,9 +200,9 @@ export function PoliticsPanel({ state, player, issue }: Props) {
           <div className="bar"><div style={{ width: `${warSupport.totalMilli / 10}%` }} /></div>
           <small>{t('politics.warSupport')}</small>
         </div>
-        <div className="figure" title={t('politics.recruitableWhy', { share: pct(recruitableMilli(state, rules, player)), people: p.populationThousands.toLocaleString(locale()) })}>
+        <div className="figure" title={t('politics.recruitableWhy', { share: pct(recruitableMilli(state, rules, player) || (RULES.population?.recruitableMilli ?? 0)), ready: country.manpower.toLocaleString(locale()) })}>
           <ArtIcon id="manpower" big />
-          <strong>{recruitableThousands(state, rules, player).toLocaleString(locale())}k</strong>
+          <strong data-testid="recruitable">{country.recruitable.toLocaleString(locale())}</strong>
           <small>{t('politics.recruitable')}</small>
         </div>
       </div>
@@ -243,7 +245,7 @@ export function PoliticsPanel({ state, player, issue }: Props) {
             <Portrait name={advisorName(id)} small role="politician" />
             {advisorIcon[id] && <span className="gov-card-icon"><Brief3Icon id={`advisor-${id}`} fallback={<ArtIcon id={advisorIcon[id]!} />} /></span>}
             <small>{advisorName(id)}</small>
-            <button className="link" onClick={() => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id })}>{t('politics.dismiss')}</button>
+            <button className="link" onClick={() => askConfirm(t('confirm.dismiss', { name: advisorName(id), n: Math.round((rules.advisors.find((a) => a.id === id)?.costMilli ?? 0) / 1000) }), () => issue({ type: 'politics.dismissAdvisor', country: player, advisor: id }), t('politics.dismiss'))}>{t('politics.dismiss')}</button>
           </div>
         ) : (
           <button key={`free${i}`} className={`gov-slot card empty${open === 'advisor' ? ' active' : ''}`} data-testid="advisor-slot" title={t('gov.hireWhy')} onClick={() => setOpen(open === 'advisor' ? '' : 'advisor')}>

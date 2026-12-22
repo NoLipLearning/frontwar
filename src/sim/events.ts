@@ -3,8 +3,8 @@ import type { Modifiers } from './agenda';
 import { freeSlots, type EconomyRules } from './economy';
 import { applyWorldEffect, demandEventId, ownsLand, transferStates, wouldYield, type EffectContext, type WorldEffect } from './effects';
 import { warKey, type LandData } from './land';
-import { factionOf, logEvent, overlordOf } from './politics';
-import { MILLI, type CountryId, type GameState, type StateId } from './state';
+import { factionOf, logEvent, logLand, overlordOf } from './politics';
+import { MILLI, enemyHeld, sortedIds, type CountryId, type GameState, type StateId } from './state';
 
 /**
  * Events and decisions.
@@ -81,6 +81,63 @@ export interface EventRule {
   options: { id: string; effects: EventEffect[] }[];
   /** The option the computer, and anyone who does not answer, takes: what happened in history. */
   historical: number;
+  /**
+   * Set on the question made up for an aggressor (see `askedFirst`): the event that waits for this
+   * answer. Never set in the data. The computer always takes history here.
+   */
+  asks?: string;
+}
+
+/**
+ * A war an event would start in the name of a country it is not put to (Germany's on Poland when
+ * Poland refuses Danzig). That country is asked first, so that a player is never taken to war without
+ * a word: the event waits until it has sent the demand. The computer sends it at once, so its history
+ * runs as before.
+ */
+export function askedFirst(rule: EventRule): CountryId | undefined {
+  for (const option of rule.options) {
+    for (const e of option.effects) if (e.type === 'war' && e.attacker !== '@' && e.attacker !== rule.country && e.target === '@') return e.attacker;
+  }
+  return undefined;
+}
+
+const FIRST = 'first.';
+
+/** The question put to the aggressor before `rule`: send the demand (history), drop it, or go straight to war. */
+function firstQuestion(rule: EventRule, by: CountryId): EventRule {
+  const war = rule.options.flatMap((o) => o.effects).find((e) => e.type === 'war' && e.attacker === by)!;
+  return {
+    id: `${FIRST}${rule.id}`,
+    country: by,
+    date: rule.date,
+    asks: rule.id,
+    options: [{ id: 'demand', effects: [] }, { id: 'hold', effects: [] }, { id: 'war', effects: [{ ...war, target: rule.country } as EventEffect] }],
+    historical: 0,
+  };
+}
+
+/** The question `rule` still waits on, if any. */
+function unasked(state: GameState, rule: EventRule): EventRule | undefined {
+  const by = askedFirst(rule);
+  if (!by || !ownsLand(state, by) || state.events?.done.includes(`${FIRST}${rule.id}:demand`)) return undefined;
+  return firstQuestion(rule, by);
+}
+
+/** An event held back for good: its aggressor chose not to send the demand. */
+const dropped = (record: EventsState, rule: EventRule) => record.done.some((d) => d === `${FIRST}${rule.id}:hold` || d === `${FIRST}${rule.id}:war`);
+
+/**
+ * A saved game (the 1939 start too) may hold such an event already waiting, from before its aggressor
+ * was asked: put the question to the aggressor first. Run when a game is loaded.
+ */
+export function askFirst(state: GameState, land: LandData): void {
+  const record = state.events;
+  if (!record || !land.events) return;
+  record.pending = record.pending.map((w) => {
+    const rule = w.from === undefined ? land.events!.events.find((e) => e.id === w.event) : undefined;
+    const question = rule && unasked(state, rule);
+    return question ? { event: question.id, country: question.country, hour: w.hour } : w;
+  });
 }
 
 export type DecisionEffect =
@@ -254,6 +311,11 @@ export function eventRuleOf(land: LandData | undefined, waiting: PendingEvent): 
       historical: 1,
     };
   }
+  if (waiting.event.startsWith(FIRST)) {
+    const rule = land?.events?.events.find((e) => e.id === waiting.event.slice(FIRST.length));
+    const by = rule && askedFirst(rule);
+    return rule && by ? firstQuestion(rule, by) : undefined;
+  }
   return land?.events?.events.find((e) => e.id === waiting.event);
 }
 
@@ -273,15 +335,16 @@ export function dailyEvents(state: GameState, land: LandData, rules?: EconomyRul
     const answered = new Set(record.done.map((d) => d.slice(0, d.lastIndexOf(':'))));
     const waiting = new Set(record.pending.map((p) => p.event));
     for (const rule of data.events) {
-      if (answered.has(rule.id) || waiting.has(rule.id)) continue;
+      if (answered.has(rule.id) || waiting.has(rule.id) || dropped(record, rule)) continue;
       if (state.hour < hourOfDate(rule.date) || !ready(state, rule, land)) continue;
-      record.pending.push({ event: rule.id, country: rule.country, hour: state.hour });
+      const next = unasked(state, rule) ?? rule;
+      if (!waiting.has(next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
     }
   }
   const late = state.hour - (data?.answerDays ?? DEFAULT_ANSWER_DAYS) * HOURS_PER_DAY;
   for (const w of [...record.pending]) {
     if (w.hour > late) continue;
-    if (w.from === undefined && !data?.events.some((e) => e.id === w.event)) {
+    if (w.from === undefined && !eventRuleOf(land, w)) {
       record.pending = record.pending.filter((p) => p !== w);
       continue;
     }
@@ -309,7 +372,7 @@ export function answerPending(state: GameState, land: LandData, waiting: Pending
       // The land asked for goes, from whichever of the asked country and its subjects holds it now.
       const states = waiting.states ?? [];
       for (const holder of [country, ...Object.keys(state.politics).filter((c) => overlordOf(state, c) === country).sort()]) {
-        transferStates(state, land, holder, states.filter((s) => state.states[s]?.owner === holder), waiting.from);
+        logLand(state, holder, waiting.from, transferStates(state, land, holder, states.filter((s) => state.states[s]?.owner === holder), waiting.from));
       }
       logEvent(state, 'demandMet', country, waiting.from);
     } else {
@@ -322,6 +385,11 @@ export function answerPending(state: GameState, land: LandData, waiting: Pending
   if (!ownsLand(state, country)) return;
   const ctx: EffectContext = { land, rules, conditions: land.events?.conditions };
   for (const effect of rule.options[option]!.effects) applyWorldEffect(state, ctx, country, effect);
+  // The demand is sent: the country it goes to is asked at once.
+  if (rule.asks && option === 0) {
+    const next = land.events?.events.find((e) => e.id === rule.asks);
+    if (next && ready(state, next, land) && !record.pending.some((p) => p.event === next.id)) record.pending.push({ event: next.id, country: next.country, hour: state.hour });
+  }
 }
 
 /** Whether a country may take a decision now, and if not why. */
@@ -334,7 +402,7 @@ export function decisionCheck(state: GameState, land: LandData | undefined, coun
   if (rule.from && state.hour < hourOfDate(rule.from)) return { ok: false, reason: `Not before ${rule.from}` };
   if (rule.until && state.hour >= hourOfDate(rule.until) + HOURS_PER_DAY) return { ok: false, reason: `Only until ${rule.until}` };
   if (rule.alarmAtLeast !== undefined && (state.diplomacy?.alarmMilli ?? 0) < rule.alarmAtLeast) return { ok: false, reason: `Needs Alarm of ${rule.alarmAtLeast / 10}%` };
-  if (c.mandateMilli < rule.costMilli) return { ok: false, reason: 'Not enough Mandate' };
+  // What no amount of Mandate would change comes first.
   if (rule.atWarOnly && !atWarAtAll(state, country)) return { ok: false, reason: 'Only in wartime' };
   if (rule.atPeaceOnly && atWarAtAll(state, country)) return { ok: false, reason: 'Only in peacetime' };
   const last = state.events?.decisions[`${country}|${id}`];
@@ -342,8 +410,48 @@ export function decisionCheck(state: GameState, land: LandData | undefined, coun
   if (last !== undefined && state.hour < last + rule.cooldownDays * HOURS_PER_DAY) {
     return { ok: false, reason: `Can be taken again in ${Math.ceil((last + rule.cooldownDays * HOURS_PER_DAY - state.hour) / HOURS_PER_DAY)} days` };
   }
+  if (c.mandateMilli < rule.costMilli) return { ok: false, reason: 'Not enough Mandate' };
   if (c.capital === 0 || state.states[land!.state[c.capital]!]?.owner !== country) return { ok: false, reason: 'Needs your capital' };
+  // A decision that only builds is refused when it would build nothing, so no Mandate is spent for nothing.
+  if (rule.effects.every(isBuilding) && !rule.effects.some((e) => siteFor(state, land!, country, e) !== null)) {
+    const coast = rule.effects.some((e) => e.type === 'shipyard' || (e.type === 'level' && e.building === 'coastalForts'));
+    return { ok: false, reason: coast ? 'No coastal state of yours has room for it' : 'No state of yours has room for it' };
+  }
   return { ok: true, rule };
+}
+
+type Effect = DecisionRule['effects'][number];
+const isBuilding = (e: Effect) => e.type === 'arsenal' || e.type === 'workshop' || e.type === 'shipyard' || e.type === 'infrastructure' || e.type === 'forts' || e.type === 'level';
+
+/**
+ * Where a decision's building goes, or null for nowhere. Factories go to the capital's state, or with
+ * no room there (or no coast, for a Shipyard) to the country's state with most room. Levels are raised
+ * in the capital's state; coastal forts, with the capital inland, on its first coast with room.
+ */
+function siteFor(state: GameState, land: LandData, country: CountryId, effect: Effect): StateId | null {
+  const capital = land.state[state.countries[country]!.capital]!;
+  const coastal = (id: StateId) => (land.provincesOfState[id] ?? []).some((p) => land.seaOf[p]! > 0);
+  const mine = () => sortedIds(state.states).filter((id) => state.states[id]!.owner === country && !enemyHeld(state, id));
+  const under5 = (id: StateId, key: 'infrastructure' | 'forts' | 'antiAir' | 'radar' | 'coastalForts' | 'refineries') => (state.states[id]![key] ?? 0) < 5;
+  switch (effect.type) {
+    case 'arsenal': case 'workshop': case 'shipyard': {
+      const fits = (id: StateId) => freeSlots(state, id) > 0 && (effect.type !== 'shipyard' || coastal(id));
+      if (fits(capital)) return capital;
+      // Sorted by ID first, so equal room goes to the lowest.
+      return mine().filter(fits).sort((a, b) => freeSlots(state, b) - freeSlots(state, a))[0] ?? null;
+    }
+    case 'infrastructure': return under5(capital, 'infrastructure') ? capital : null;
+    case 'forts': {
+      const named = (effect.states ?? []).filter((id) => state.states[id]?.owner === country);
+      return (named.length > 0 ? named.sort() : [capital]).find((id) => under5(id, 'forts')) ?? null;
+    }
+    case 'level': {
+      if (effect.building !== 'coastalForts') return under5(capital, effect.building) ? capital : null;
+      const fits = (id: StateId) => coastal(id) && under5(id, 'coastalForts');
+      return fits(capital) ? capital : mine().find(fits) ?? null;
+    }
+    default: return null;
+  }
 }
 
 /** Takes a decision the caller has checked. */
@@ -352,19 +460,18 @@ export function takeDecision(state: GameState, land: LandData, country: CountryI
   c.mandateMilli -= rule.costMilli;
   (state.events ??= empty()).decisions[`${country}|${rule.id}`] = state.hour;
   const region = state.states[land.state[c.capital]!]!;
-  // Sites already queued there count, so the queue can never finish past the state's room.
-  const room = () => freeSlots(state, land.state[c.capital]!) > 0;
   const ctx: EffectContext = { land, rules, conditions: land.events?.conditions };
   for (const effect of rule.effects) {
+    const site = isBuilding(effect) ? siteFor(state, land, country, effect) : null;
     switch (effect.type) {
       case 'arsenal':
-        if (room()) region.arsenals += 1;
+        if (site) state.states[site]!.arsenals += 1;
         break;
       case 'workshop':
-        if (room()) region.workshops += 1;
+        if (site) state.states[site]!.workshops += 1;
         break;
       case 'shipyard':
-        if (room()) region.shipyards = (region.shipyards ?? 0) + 1;
+        if (site) state.states[site]!.shipyards = (state.states[site]!.shipyards ?? 0) + 1;
         break;
       case 'infrastructure':
         region.infrastructure = Math.min(5, region.infrastructure + 1);
@@ -374,9 +481,11 @@ export function takeDecision(state: GameState, land: LandData, country: CountryI
         for (const r of named.length > 0 ? named.map((id) => state.states[id]!) : [region]) r.forts = Math.min(5, (r.forts ?? 0) + 1);
         break;
       }
-      case 'level':
-        region[effect.building] = Math.min(5, (region[effect.building] ?? 0) + 1);
+      case 'level': {
+        const at = site ? state.states[site] : undefined;
+        if (at) at[effect.building] = Math.min(5, (at[effect.building] ?? 0) + 1);
         break;
+      }
       default:
         applyWorldEffect(state, ctx, country, effect);
     }
