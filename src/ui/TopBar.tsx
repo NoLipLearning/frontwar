@@ -5,7 +5,7 @@ import { sound } from './audio/sound';
 import { t } from './lang/en';
 import { Flag } from './Flag';
 import { SkinIcon } from './SkinIcon';
-import { useSkinned } from './settings';
+import { keyLabel, useSettings, useSkinned } from './settings';
 
 interface Props {
   hour: number;
@@ -55,6 +55,7 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
+  const keys = useSettings().keys;
   return (
     <header className="topbar" ref={bar}>
       <div className="nation">
@@ -75,12 +76,12 @@ export function TopBar({ hour, speed, speeds, onSpeed, lagging, playerName, play
             <button
               className="clock-play"
               onClick={() => { sound.play('click'); onSpeed(paused ? 3 : 0); }}
-              title={paused ? t('top.resume') : t('app.pauseHint')}
+              title={paused ? t('top.resume') : t('app.pauseHint', { key: keyLabel(keys.pause) })}
               aria-label={paused ? t('top.resume') : t('app.pause')}
             >
               {skinned ? <SkinIcon name={paused ? 'play' : 'pause'} /> : paused ? '▶' : '❚❚'}
             </button>
-            <div className="clock-face" title={t('top.clockWhy')}>
+            <div className="clock-face" title={t('top.clockWhy', { pause: keyLabel(keys.pause), faster: keyLabel(keys.faster), slower: keyLabel(keys.slower) })}>
               <div className="date" data-testid="date">{date}</div>
               <div className="clock-sub">
                 <span className="clock-hour">{time}</span>

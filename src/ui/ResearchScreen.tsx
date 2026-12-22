@@ -4,6 +4,7 @@ import { effectText, researchText, rt } from './lang/research.en';
 import { ArtIcon } from './Art';
 import { brief3Or } from './brief3';
 import { branchPicture, pictureFile, techPicture, type TechPicture } from './techPictures';
+import { plainReason } from './refusals';
 
 interface Props {
   state: GameState;
@@ -146,7 +147,7 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
         data-testid={`tech-${tech.id}`}
         aria-disabled={status !== 'available'}
         aria-describedby={tip?.tech.id === tech.id ? 'tech-tip' : undefined}
-        onClick={() => { if (status === 'available') start(tech); }}
+        onClick={() => start(tech)}
         onMouseEnter={(e) => showTip(tech, e.currentTarget)}
         onFocus={(e) => showTip(tech, e.currentTarget)}
         onMouseLeave={() => setTip(null)}
@@ -267,9 +268,9 @@ export function ResearchScreen({ state, player, rules, pools, issue, head, equip
                   <div className="queue-head">
                     <strong>{name(tech.id)}</strong>
                     {pools && doctrinePool(pools, rules, tech.id) && (() => {
-                      const why = checkDoctrineBoost(state, pools, rules, player, tech.id);
+                      const why = plainReason(checkDoctrineBoost(state, pools, rules, player, tech.id), 'experience.doctrine');
                       return (
-                        <button disabled={why !== null} data-testid="research-xp-boost" title={why ?? rt('research.boostWhy', { cost: pools.doctrine.cost, pool: rt(`research.xpPool.${doctrinePool(pools, rules, tech.id)}`), share: pools.doctrine.shareMilli / 10 })}
+                        <button disabled={why !== ''} data-testid="research-xp-boost" title={why || rt('research.boostWhy', { cost: pools.doctrine.cost, pool: rt(`research.xpPool.${doctrinePool(pools, rules, tech.id)}`), share: pools.doctrine.shareMilli / 10 })}
                           onClick={() => { const r = issue({ type: 'experience.doctrine', country: player, tech: tech.id }); if (!r.ok) flash(r.reason); }}>
                           {rt('research.boost', { cost: pools.doctrine.cost })}
                         </button>

@@ -1,3 +1,5 @@
+import { fill } from './language';
+
 /** Text for the test console. Commands themselves stay in English on every language. */
 export const consoleText = {
   title: 'Console',
@@ -6,7 +8,7 @@ export const consoleText = {
   off: 'The console is off in multiplayer games.',
   unknown: 'Unknown command "{cmd}". Type help for the list.',
   done: 'Done.',
-  running: 'Running {days} days...',
+  running: 'Running {days} {days:day|days}...',
   ran: 'Ran to {date}.',
   past: 'That date has already passed. The console can only go forward.',
   badDate: 'Write the date as year-month-day, for example 1939-09-01.',
@@ -41,5 +43,5 @@ export const consoleText = {
 } as const;
 
 export function ct(text: string, values: Record<string, string | number> = {}): string {
-  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return fill(text, values);
 }

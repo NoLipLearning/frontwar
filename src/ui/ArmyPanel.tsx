@@ -3,6 +3,9 @@ import { MILLI, formationRule, hoursToArrive, sortedIds, stepCost, supplyPortCap
 import { t, type TextKey } from './lang/en';
 import { designName } from './FormationsPanel';
 import { LAND_RULES } from './useGame';
+import { wt } from './lang/war.en';
+import { firstReason, tipFor } from './refusals';
+import { countryName } from './names';
 
 export const unitName = (state: GameState, unit: UnitState) => t('army.name', { kind: designName(state, unit.formation), n: Number(unit.id.slice(1)) });
 
@@ -50,6 +53,8 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
   const next = unit?.path[0];
   const step = unit && next !== undefined ? stepCost(land, rule, unit.province, next) : null;
   const mine = unit?.owner === player;
+  /** Why the picked place is no destination for this formation, or ''. */
+  const noPlace = firstReason([selectedProvince === 0, wt('why.pickPlace')], [selectedProvince === unit?.province, wt('why.standingThere')]);
   const landing = unit ? state.landings?.find((l) => l.unit === unit.id) : undefined;
   return (
     <section className="panel army" data-testid="army-panel">
@@ -68,7 +73,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                 <li key={u.id}>
                   <button className={u.id === unit?.id ? 'active' : ''} onClick={() => onPick(u.id)} data-testid="unit-row">
                     <span>{unitName(state, u)}</span>
-                    <span className="muted">{state.countries[u.owner]?.name}</span>
+                    <span className="muted">{countryName(state, u.owner)}</span>
                   </button>
                 </li>
               ))}
@@ -82,7 +87,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
           <h1>{unitName(state, unit)}</h1>
           <dl>
             <dt>{t('army.country')}</dt>
-            <dd>{state.countries[unit.owner]?.name}</dd>
+            <dd>{countryName(state, unit.owner)}</dd>
             <dt>{t('ops.inArmy')}</dt>
             <dd data-testid="unit-army">{armyLabel || t('ops.noArmy')}</dd>
             <dt>{t('army.at')}</dt>
@@ -188,10 +193,10 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
           {mine ? (
             <>
               <div className="build">
-                <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onMarch(selectedProvince)} data-testid="unit-march">
+                <button disabled={selectedProvince === 0 || selectedProvince === unit.province} title={noPlace} onClick={() => onMarch(selectedProvince)} data-testid="unit-march">
                   {t('army.marchHere')}
                 </button>
-                <button disabled={unit.path.length === 0} onClick={onStop}>{t('army.stop')}</button>
+                <button disabled={unit.path.length === 0} title={unit.path.length === 0 ? wt('why.notMarching') : ''} onClick={onStop}>{t('army.stop')}</button>
                 {land.rules.redeploy && onByTrain && (
                   <button className={byTrain ? 'active' : ''} aria-pressed={byTrain} onClick={onByTrain} title={t('army.byTrainTip', { perLevel: land.rules.redeploy.kmPerInfrastructure ?? land.rules.redeploy.kmPerDay, max: land.rules.redeploy.kmPerDay })} data-testid="unit-by-train">
                     {t(byTrain ? 'army.byTrainOn' : 'army.byTrainOff')}
@@ -208,16 +213,16 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                     </>
                   ) : (
                     <>
-                      <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('sea')} title={t('landing.seaWhy', { days: land.rules.landings.seaPrepDays, convoys: land.rules.landings.convoysPerLanding, ratio: Math.floor((land.rules.landings.navalSuperiorityMilli ?? 1000) / 10) })} data-testid="unit-land-sea">
+                      <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('sea')} title={tipFor(noPlace, t('landing.seaWhy', { days: land.rules.landings.seaPrepDays, convoys: land.rules.landings.convoysPerLanding, ratio: Math.floor((land.rules.landings.navalSuperiorityMilli ?? 1000) / 10) }))} data-testid="unit-land-sea">
                         {t('landing.sea')}
                       </button>
                       {land.rules.landings.ship && state.ports.includes(unit.province) && (
-                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province || !state.ports.includes(selectedProvince)} onClick={() => onLand('ship')} title={t('landing.shipWhy', { days: land.rules.landings.ship.prepDays, km: land.rules.landings.ship.kmPerDay, convoys: land.rules.landings.ship.convoys, org: Math.floor(land.rules.landings.ship.arriveOrgMilli / 10), lost: Math.floor(land.rules.landings.ship.sunkStrengthMilli / 10) })} data-testid="unit-sail">
+                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province || !state.ports.includes(selectedProvince)} onClick={() => onLand('ship')} title={tipFor(noPlace || (!state.ports.includes(selectedProvince) && wt('why.needPort')), t('landing.shipWhy', { days: land.rules.landings.ship.prepDays, km: land.rules.landings.ship.kmPerDay, convoys: land.rules.landings.ship.convoys, org: Math.floor(land.rules.landings.ship.arriveOrgMilli / 10), lost: Math.floor(land.rules.landings.ship.sunkStrengthMilli / 10) }))} data-testid="unit-sail">
                           {t('landing.ship')}
                         </button>
                       )}
                       {land.rules.landings.paratroopers.includes(unit.formation) && (
-                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('air')} title={t('landing.airWhy', { days: land.rules.landings.airPrepDays, km: land.rules.landings.dropRangeKm, air: Math.floor((land.rules.landings.airSuperiorityMilli ?? 0) / 10) })} data-testid="unit-land-air">
+                        <button disabled={selectedProvince === 0 || selectedProvince === unit.province} onClick={() => onLand('air')} title={tipFor(noPlace, t('landing.airWhy', { days: land.rules.landings.airPrepDays, km: land.rules.landings.dropRangeKm, air: Math.floor((land.rules.landings.airSuperiorityMilli ?? 0) / 10) }))} data-testid="unit-land-air">
                           {t('landing.air')}
                         </button>
                       )}

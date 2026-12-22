@@ -30,15 +30,15 @@ export const diplomacyText: Record<string, string> = {
 
   'improve.start': 'Improve relations ({cost} Mandate a day)',
   'improve.stop': 'Stop improving relations',
-  'improve.why': 'Each day costs {cost} Mandate and raises what they remember of us by {gain}, up to +{max}. At most {n} countries at once.',
+  'improve.why': 'Each day costs {cost} Mandate and raises what they remember of us by {gain}, up to +{max}. At most {n} {n:country|countries} at once.',
 
   'demand.title': 'Demand land',
   'demand.pick': 'States you can demand: their land on your border, or your own home ground.',
-  'demand.button': 'Demand {n} states ({cost} Mandate)',
-  'demand.why': 'They give the land up, or refuse and you get a war goal on them. Raises Alarm by {alarm}%, and they will remember it ({insult}). At most {max} states at once.',
+  'demand.button': 'Demand {n} {n:state|states} ({cost} Mandate)',
+  'demand.why': 'They give the land up, or refuse and you get a war goal on them. Raises Alarm by {alarm}%, and they will remember it ({insult}). At most {max} {max:state|states} at once.',
 
   'peace.offer': 'Offer white peace',
-  'peace.offerWhy': 'The war between you ends with no terms: ground held goes back to its owners and a truce follows. They decide; a country winning on the map refuses. Not in a war\'s first {days} days.',
+  'peace.offerWhy': 'The war between you ends with no terms: ground held goes back to its owners and a truce follows. They decide; a country winning on the map refuses. Not in a war\'s first {days} {days:day|days}.',
   'peace.waiting': 'Your offer of peace waits for an answer.',
   'peace.offers': 'Peace offered to us',
   'peace.offerLine': '{from} offers a white peace',
@@ -49,10 +49,10 @@ export const diplomacyText: Record<string, string> = {
   'rising.on': 'We back a rising here.',
 
   'expedition.title': 'Expeditionary force',
-  'expedition.send': 'Lend {n} formations',
+  'expedition.send': 'Lend {n} {n:formation|formations}',
   'expedition.why': 'Formations outside any army serve under {name} until called home or until you no longer fight a common enemy. You may lend {left} more (half your army). Their losses are made good from {name}\'s stores.',
   'expedition.recall': 'Call home ({n})',
-  'expedition.lent': '{n} of our formations serve under {name}.',
+  'expedition.lent': '{n} of our formations {n:serves|serve} under {name}.',
 
   'subject.title': 'Subject',
   'subject.autonomy': 'Autonomy {n}%: {band}',

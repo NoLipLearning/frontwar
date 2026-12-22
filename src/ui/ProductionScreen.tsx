@@ -5,6 +5,9 @@ import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { locale } from './lang/language';
 import { RULES } from './useGame';
 import { opinionWhy } from './tradeOpinion';
+import { wt } from './lang/war.en';
+import { checkOrder, tipFor } from './refusals';
+import { countryName } from './names';
 
 const number = (milli: number) => (milli / MILLI).toLocaleString(locale(), { maximumFractionDigits: 1 });
 const whole = (n: number) => n.toLocaleString(locale());
@@ -27,6 +30,7 @@ export function lineMaterialsWhy(equipment: string, arsenals: number, materialMi
  */
 export function ProductionScreen({ state, player, land, issue }: { state: GameState; player: string; land: LandData | undefined; issue: (command: Command) => CommandResult }) {
   const production = productionLedger(state, RULES, player);
+  const noIdle = production.idle === 0 ? wt('why.noIdle') : '';
   const equipment = new Map(equipmentLedger(state, RULES, land, player).map((e) => [e.equipment, e]));
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
   const cap = lineEfficiencyCap(state, RULES, player);
@@ -76,14 +80,14 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                   <span className="bar"><span style={{ width: `${Math.min(100, (line.efficiencyMilli * 100) / Math.max(1, cap))}%` }} /></span>
                   <small>{pct}%</small>
                 </span>
-                <button disabled={line.arsenals === 0} aria-label={t('production.fewer')} title={t('production.fewer')}
+                <button disabled={line.arsenals === 0} aria-label={t('production.fewer')} title={tipFor(line.arsenals === 0 && wt('why.noArsenalsHere'), t('production.fewer'))}
                   onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals - 1 })}>−</button>
                 <b className="prod-count" title={`${line.arsenals} ${t('production.arsenals')}`}>{line.arsenals}</b>
-                <button disabled={production.idle === 0} aria-label={t('production.more')} title={t('production.more')}
+                <button disabled={production.idle === 0} aria-label={t('production.more')} title={tipFor(noIdle, t('production.more'))}
                   onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + 1 })}>+</button>
-                <button disabled={i === 0} aria-label={t('production.up')} title={t('production.up')}
+                <button disabled={i === 0} aria-label={t('production.up')} title={tipFor(i === 0 && wt('why.first'), t('production.up'))}
                   onClick={() => issue({ type: 'production.move', country: player, from: i, to: i - 1 })}>▲</button>
-                <button disabled={i === production.lines.length - 1} aria-label={t('production.down')} title={t('production.down')}
+                <button disabled={i === production.lines.length - 1} aria-label={t('production.down')} title={tipFor(i === production.lines.length - 1 && wt('why.last'), t('production.down'))}
                   onClick={() => issue({ type: 'production.move', country: player, from: i, to: i + 1 })}>▼</button>
                 <button aria-label={t('production.copy')} title={t('production.copyWhy')} data-testid="copy-line"
                   onClick={() => { const at = production.lines.length; if (issue({ type: 'production.addLine', country: player, equipment: line.equipment }).ok) issue({ type: 'production.setArsenals', country: player, index: at, arsenals: Math.min(line.arsenals, production.idle) }); }}>⧉</button>
@@ -108,8 +112,8 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
                   </span>
                   {line.materialMilli !== undefined && <small className="bad" data-testid={`short-${line.equipment}`}>{t('production.materialShort', { n: Math.round(line.materialMilli / 10) })}</small>}
                   <span className="prod-quick">
-                    <button disabled={production.idle === 0} title={t('production.addFive')} onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + Math.min(5, production.idle) })}>+5</button>
-                    <button disabled={production.idle === 0} title={t('production.addTen')} onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + Math.min(10, production.idle) })}>+10</button>
+                    <button disabled={production.idle === 0} title={tipFor(noIdle, t('production.addFive'))} onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + Math.min(5, production.idle) })}>+5</button>
+                    <button disabled={production.idle === 0} title={tipFor(noIdle, t('production.addTen'))} onClick={() => issue({ type: 'production.setArsenals', country: player, index: i, arsenals: line.arsenals + Math.min(10, production.idle) })}>+10</button>
                   </span>
                   {RULES.lineSwitch && (
                     <select className="line-switch" value="" aria-label={t('production.switch')} title={t('production.switchWhy', { keep: RULES.lineSwitch.keepMilli / 10, family: RULES.lineSwitch.familyKeepMilli / 10 })}
@@ -132,10 +136,12 @@ export function ProductionScreen({ state, player, land, issue }: { state: GameSt
         {Object.keys(RULES.equipment).map((id) => {
           const locked = !canProduce(state, RULES, player, id);
           const licence = licenceFor(state, player, id);
+          const add = checkOrder(state, { type: 'production.addLine', country: player, equipment: id }, RULES);
+          const blocked = add.ok ? '' : add.reason;
           const e = equipment.get(id);
-          const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: state.countries[licence.from]?.name ?? licence.from, n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
+          const label = locked ? t('production.needsResearch', { name: equipmentName(id) }) : licence ? t('production.licensedWhy', { name: equipmentName(id), from: countryName(state, licence.from), n: (RULES.trade?.relations?.licence.costMilli ?? 0) / 10 }) : running.has(id) ? t('production.already', { name: equipmentName(id) }) : t('production.startWhy', { name: equipmentName(id), stock: whole(e?.stock ?? 0), missing: whole(e?.missing ?? 0) });
           return (
-            <button key={id} disabled={locked} title={label} data-testid={`add-line-${id}`} className={e && e.shortfall > 0 ? 'short' : ''}
+            <button key={id} disabled={locked || blocked !== ''} title={tipFor(locked ? '' : blocked, label)} data-testid={`add-line-${id}`} className={e && e.shortfall > 0 ? 'short' : ''}
               onClick={() => issue({ type: 'production.addLine', country: player, equipment: id })}>
               <EquipmentPicture id={id} />
               <span>{equipmentName(id)}</span>
@@ -155,7 +161,7 @@ function LicenceSection({ state, player, issue, equipmentName, done }: { state: 
   const held = state.countries[player]?.licences ?? [];
   const relations = RULES.trade!.relations!;
   const locked = Object.keys(RULES.equipment).filter((id) => { const needs = RULES.equipment[id]!.requires; return !!needs && !done.includes(needs) && !licenceFor(state, player, id); });
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   return (
     <>
       <h2 title={t('licence.why', { n: relations.licence.costMilli / 10, max: relations.licence.maxPerCountry })}>{t('licence.title', { n: held.length, max: relations.licence.maxPerCountry })}</h2>

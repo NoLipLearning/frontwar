@@ -4,6 +4,7 @@ import { checkMod, modWarnings, readModList, writeModList, type Mod, type ModLis
 import { wt } from './lang/war.en';
 import { st } from './lang/setup.en';
 import guide from '../../docs/modding.md?raw';
+import { tipFor } from './refusals';
 
 /**
  * The Mods screen: add a mod file, turn mods on and off, put them in order, and see why one cannot
@@ -67,15 +68,15 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
                 const unknown = modWarnings(m, BASE_BOOKS);
                 return (
                   <tr key={m.id}>
-                    <td><input type="checkbox" aria-label={wt('mods.turnOn', { name: m.name })} checked={on} disabled={problems.length > 0} onChange={() => save({ ...list, on: on ? list.on.filter((x) => x !== m.id) : [...list.on, m.id] })} /></td>
+                    <td><input type="checkbox" aria-label={wt('mods.turnOn', { name: m.name })} checked={on} disabled={problems.length > 0} title={problems.length > 0 ? wt('why.modBroken') : ''} onChange={() => save({ ...list, on: on ? list.on.filter((x) => x !== m.id) : [...list.on, m.id] })} /></td>
                     <td><strong>{m.name}</strong> <small>{m.version}</small>{m.description && <div className="muted">{m.description}</div>}</td>
                     <td className={problems.length > 0 ? 'bad' : ''}>
                       {problems.length > 0 ? <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul> : MODS_IN_USE.some((u) => u.id === m.id) ? wt('mods.inUse') : on ? wt('mods.afterReload') : wt('mods.off')}
                       {unknown.length > 0 && <div className="hint" data-testid="mod-unknown">{wt('mods.unknown', { names: unknown.join(', ') })}</div>}
                     </td>
                     <td>
-                      <button disabled={i === 0} title={wt('mods.upWhy')} aria-label={wt('mods.up')} onClick={() => move(i, -1)}>↑</button>
-                      <button disabled={i === list.mods.length - 1} title={wt('mods.upWhy')} aria-label={wt('mods.down')} onClick={() => move(i, 1)}>↓</button>
+                      <button disabled={i === 0} title={tipFor(i === 0 && wt('why.first'), wt('mods.upWhy'))} aria-label={wt('mods.up')} onClick={() => move(i, -1)}>↑</button>
+                      <button disabled={i === list.mods.length - 1} title={tipFor(i === list.mods.length - 1 && wt('why.last'), wt('mods.upWhy'))} aria-label={wt('mods.down')} onClick={() => move(i, 1)}>↓</button>
                       <button className="danger" onClick={() => save({ mods: list.mods.filter((x) => x.id !== m.id), on: list.on.filter((x) => x !== m.id) })}>{wt('mods.remove')}</button>
                     </td>
                   </tr>
@@ -91,7 +92,7 @@ export function ModsPanel({ onClose, online }: { onClose: () => void; online: bo
         }} />
         <div className="build">
           <button data-testid="mod-add" onClick={() => file.current?.click()}>{wt('mods.add')}</button>
-          <button className="primary" disabled={!changed || online} title={online ? wt('mods.notOnline') : ''} data-testid="mod-reload" onClick={() => location.reload()}>{wt('mods.reload')}</button>
+          <button className="primary" disabled={!changed || online} title={online ? wt('mods.notOnline') : !changed ? wt('why.noChange') : ''} data-testid="mod-reload" onClick={() => location.reload()}>{wt('mods.reload')}</button>
           <button data-testid="mod-guide" title={wt('mods.guideWhy')} onClick={() => {
             const link = document.createElement('a');
             link.href = URL.createObjectURL(new Blob([guide], { type: 'text/markdown' }));
