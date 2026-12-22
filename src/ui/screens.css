@@ -122,6 +122,7 @@ html[data-skin]:not([data-skin='plain']) {
 .palette button:disabled .equipment-picture { filter: grayscale(1) brightness(0.7); }
 .palette button.short { border-color: var(--bad); }
 .palette small { font-size: 0.72rem; }
+.palette button.active .muted { color: inherit; }
 html[data-skin]:not([data-skin='plain']) {
   .line-arsenals button { border-width: 6px; border-image-width: 6px; }
   .palette button { border-width: 8px; border-image-width: 8px; padding: 2px 0; }

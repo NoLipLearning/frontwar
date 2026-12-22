@@ -66,6 +66,7 @@ export function lawEffects(law: LawRule): string {
   const out: string[] = [];
   if (law.recruitableMilli !== undefined) out.push(t('lawEffect.recruitable', { n: pct(law.recruitableMilli) }));
   if (law.civilianNeedsMilli !== undefined) out.push(t('lawEffect.civilian', { n: pct(law.civilianNeedsMilli) }));
+  if (law.conversionCostMilli) out.push(t('lawEffect.conversion', { n: `${law.conversionCostMilli > 0 ? '+' : ''}${pct(law.conversionCostMilli)}` }));
   if (law.constructionMilli) out.push(t('lawEffect.construction', { n: `${law.constructionMilli > 0 ? '+' : ''}${pct(law.constructionMilli)}` }));
   if (law.outputMilli) out.push(t('lawEffect.output', { n: `${law.outputMilli > 0 ? '+' : ''}${pct(law.outputMilli)}` }));
   if (law.exportMilli !== undefined) out.push(t('lawEffect.export', { n: pct(law.exportMilli) }));

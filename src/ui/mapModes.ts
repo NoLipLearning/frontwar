@@ -1,6 +1,7 @@
-import { dateFromHour, factionOf, freeSlots, weatherAt, type Building, type EconomyRules, type GameState, type IntelReport, type LandData } from '../sim';
+import { convertible, dateFromHour, factionOf, freeSlots, weatherAt, type Building, type EconomyRules, type GameState, type IntelReport, type LandData } from '../sim';
 import { RULES } from '../game/setup';
 import type { MapMode } from './map/renderer';
+import { convertsTo, toolOrder, type BuildTool } from './buildTool';
 import { checkOrder } from './refusals';
 
 /**
@@ -163,9 +164,10 @@ export function skyOf(state: GameState, land: LandData | undefined, stateId: str
 export const ALL_MODES: MapMode[] = ['political', 'diplomacy', 'factions', 'ideology', 'terrain', 'weather', 'supply', 'infrastructure', 'resources', 'industry', 'people', 'air', 'naval', 'occupation', 'intel', 'states', 'provinces'];
 
 /** Green where the building can be queued (brighter with more room), red where it cannot, grey abroad. */
-export function buildRoomColour(state: GameState, rules: EconomyRules, land: LandData, player: string, stateId: string, building: Building): Rgb {
+export function buildRoomColour(state: GameState, rules: EconomyRules, land: LandData, player: string, stateId: string, tool: BuildTool): Rgb {
   if (state.states[stateId]?.owner !== player) return NONE;
-  if (!checkOrder(state, { type: 'construction.add', country: player, state: stateId, building }, rules, land).ok) return [150, 60, 50];
-  const room = rules.buildings[building].usesSlot ? Math.min(5, freeSlots(state, stateId)) : 3;
+  if (!checkOrder(state, toolOrder(tool, player, stateId), rules, land).ok) return [150, 60, 50];
+  const to = convertsTo(tool);
+  const room = to ? Math.min(5, convertible(state, rules, stateId, to)) : rules.buildings[tool as Building].usesSlot ? Math.min(5, freeSlots(state, stateId)) : 3;
   return [110 - room * 14, 120 + room * 22, 70];
 }

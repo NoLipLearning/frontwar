@@ -1,7 +1,7 @@
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { buildBlock, validateCommand, type Command } from './commands';
-import { arsenalTotals, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
+import { arsenalTotals, convertible, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, supplyCapacityMilli, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
@@ -693,6 +693,23 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
       wanted--;
     }
   }
+  // At war with no room left and Workshops still idle: change some of them into Arsenals, up to the
+  // share of Arsenals its strategy wants for the posture in force.
+  const change = round.plan?.strategy.habits?.convert;
+  if (change && wanted > 0 && (round.plan!.posture === 'war' || round.plan!.posture === 'defend') && (own.industryMilli ?? MILLI) >= change.minIndustryMilli) {
+    const underway = own.construction.filter((p) => p.convert).length;
+    let works = 0, arms = 0;
+    for (const id of mine) { works += state.states[id]!.workshops; arms += state.states[id]!.arsenals; }
+    const share = Math.floor(((works + arms) * round.plan!.strategy.arsenalShareMilli[round.plan!.posture]) / MILLI);
+    let count = Math.min(wanted, ledger.idle - change.keepIdle - underway, share - arms - underway);
+    for (const id of mine) {
+      for (let n = convertible(state, rules, id, 'arsenal'); n > 0 && count > 0; n--) {
+        commands.push({ type: 'construction.add', country, state: id, building: 'arsenal', convert: true });
+        count--;
+        wanted--;
+      }
+    }
+  }
   // No room left for factories: better roads in the states with the most industry.
   const maxRoads = rules.buildings.infrastructure.maxLevel;
   const queuedRoads = new Set(own.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
@@ -720,7 +737,7 @@ function withoutRefused(state: GameState, rules: EconomyRules, commands: Command
   for (const command of commands) {
     if (command.type !== 'construction.add' || !validateCommand(state, command, rules, land).ok) continue;
     kept.push(command);
-    queue.push({ state: command.state, building: command.building, progressMilli: 0 });
+    queue.push({ state: command.state, building: command.building, progressMilli: 0, ...(command.convert ? { convert: true as const } : {}) });
   }
   queue.length = before;
   return kept;

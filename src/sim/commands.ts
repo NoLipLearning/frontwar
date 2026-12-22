@@ -1,4 +1,4 @@
-import { BUILDINGS, arsenalTotals, blendedEfficiency, freeSlots, navalBaseSite, queuedAt, siteLevel, switchedEfficiency, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
+import { BUILDINGS, arsenalTotals, blendedEfficiency, convertible, freeSlots, navalBaseSite, queuedAt, siteLevel, switchedEfficiency, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
 import { addUnit, atWar, canEnter, railStepsOf, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, rebaseHours, withinKm, type Mission, type PlaneId, type WingId } from './air';
@@ -33,7 +33,7 @@ import { applyWartimeCommand, armyCapacity, isWartimeCommand, validateWartimeCom
 export type Command =
   | { type: 'country.spendMandate'; country: CountryId; amountMilli: number; reason: string }
   | { type: 'country.rename'; country: CountryId; name: string }
-  | { type: 'construction.add'; country: CountryId; state: StateId; building: Building }
+  | { type: 'construction.add'; country: CountryId; state: StateId; building: Building; /** Change a factory of the state over in place instead of building a new one. */ convert?: true }
   | { type: 'construction.cancel'; country: CountryId; index: number }
   | { type: 'construction.move'; country: CountryId; from: number; to: number }
   /** A new line at the end of the list, with `arsenals` of the idle Arsenals on it (fewer when fewer are idle; absent: none). */
@@ -251,6 +251,11 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (blocked) return { ok: false, reason: blocked };
       if (!BUILDINGS.includes(command.building)) return { ok: false, reason: 'Unknown building' };
       if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };
+      if (command.convert) {
+        if (!rules.conversions?.[command.building]) return { ok: false, reason: 'Only Workshops and Arsenals can be converted' };
+        if (convertible(state, rules, command.state, command.building) <= 0) return { ok: false, reason: 'No factory left to convert in that state' };
+        return { ok: true };
+      }
       const rule = rules.buildings[command.building];
       if (rule.usesSlot && freeSlots(state, command.state) <= 0) return { ok: false, reason: 'No free building slots in that state' };
       if ((command.building === 'shipyard' || command.building === 'coastalFort') && land && !(land.provincesOfState[command.state] ?? []).some((p) => land.seaOf[p]! > 0)) {
@@ -734,7 +739,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       country.name = command.name;
       break;
     case 'construction.add':
-      country.construction.push({ state: command.state, building: command.building, progressMilli: 0, ...(command.building === 'navalBase' && land ? { province: navalBaseSite(state, land, command.state) } : {}) });
+      country.construction.push({ state: command.state, building: command.building, progressMilli: 0, ...(command.convert ? { convert: true as const } : {}), ...(command.building === 'navalBase' && land ? { province: navalBaseSite(state, land, command.state) } : {}) });
       break;
     case 'construction.cancel':
       country.construction.splice(command.index, 1);

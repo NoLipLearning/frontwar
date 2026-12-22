@@ -1,4 +1,4 @@
-import { MILLI, armyOfUnits, estimate, fleetSize, formationRule, freeSlots, stateSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, weatherOf, type Building, type GameState, type IntelRules, type LandData, type SupplyLine, type WorldMap } from '../sim';
+import { MILLI, armyOfUnits, convertible, estimate, fleetSize, formationRule, freeSlots, stateSlots, hoursToArrive, sortedIds, supplyCapacityMilli, supplyKey, weatherOf, type Building, type GameState, type IntelRules, type LandData, type SupplyLine, type WorldMap } from '../sim';
 import { armyName, generalName } from './ArmiesPanel';
 import { duration, unitName } from './ArmyPanel';
 import { showEstimate } from './IntelPanel';
@@ -7,6 +7,7 @@ import { locale } from './lang/language';
 import type { MapHover } from './map/MapCanvas';
 import { countryName } from './names';
 import { RULES } from '../game/setup';
+import { convertsTo, toolName, toolOrder, type BuildTool } from './buildTool';
 import { checkOrder } from './refusals';
 
 /**
@@ -17,7 +18,7 @@ import { checkOrder } from './refusals';
  */
 export interface TipContext {
   /** The building the construction tool holds, or ''. */
-  build?: Building | '';
+  build?: BuildTool | '';
   state: GameState;
   land: LandData | undefined;
   world: WorldMap;
@@ -58,10 +59,11 @@ function stateTip(provinceId: number, { state, land, world, player, supply, buil
   if (owner) lines.push(row(t('state.owner'), countryName(state, owner.id)));
   // With the build tool armed, room comes first.
   if (build && land && region?.owner === player) {
-    const check = checkOrder(state, { type: 'construction.add', country: player, state: region.id, building: build }, RULES, land);
-    const free = RULES.buildings[build].usesSlot ? t('construct.room', { free: Math.max(0, freeSlots(state, region.id)), slots: stateSlots(state, region.id) }) : '';
+    const check = checkOrder(state, toolOrder(build, player, region.id), RULES, land);
+    const to = convertsTo(build);
+    const free = to ? t('convert.left', { n: convertible(state, RULES, region.id, to) }) : RULES.buildings[build as Building].usesSlot ? t('construct.room', { free: Math.max(0, freeSlots(state, region.id)), slots: stateSlots(state, region.id) }) : '';
     if (free) lines.push(free);
-    lines.push(check.ok ? t('construct.clickToBuild', { building: t(`building.${build}`) }) : check.reason);
+    lines.push(check.ok ? t('construct.clickToBuild', { building: toolName(build) }) : check.reason);
   }
   const holder = state.countries[state.control[provinceId] ?? ''];
   if (holder && holder !== owner) lines.push(row(t('province.occupied'), countryName(state, holder.id)));

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { armyOfUnits, sortedIds, type GameState, type LandData } from '../sim';
+import { armyOfUnits, projectCostMilli, sortedIds, type GameState, type LandData } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { armyName, whyNoAttack } from './ArmiesPanel';
 import { operationRoute, theatreOf } from './operationRoute';
+import { projectName } from './buildTool';
 import { RULES } from './useGame';
 import { wt } from './lang/war.en';
 
@@ -100,8 +101,8 @@ export function Outliner({ state, land, player, stateName, onArmy, onFleet, onPl
       )))}
       {section('building', country.construction.length, country.construction.map((c, i) => (
         <li key={`${c.state}-${i}`}>
-          <button className="link" onClick={() => onPlace(firstProvince(c.state))}>{name(`building.${c.building}`)}</button>
-          <small> {stateName(c.state)} · {Math.min(100, Math.floor((c.progressMilli * 100) / Math.max(1, RULES.buildings[c.building]?.costMilli ?? 1)))}%</small>
+          <button className="link" onClick={() => onPlace(firstProvince(c.state))}>{projectName(c)}</button>
+          <small> {stateName(c.state)} · {Math.min(100, Math.floor((c.progressMilli * 100) / Math.max(1, projectCostMilli(state, RULES, player, c))))}%</small>
         </li>
       )))}
       {section('lines', country.production.length, country.production.map((l, i) => (
