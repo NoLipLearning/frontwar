@@ -9,6 +9,8 @@ import {
   findPath,
   hoursToArrive,
   loadGame,
+  railKmPerDay,
+  railStepsOf,
   saveGame,
   stepCost,
   type EconomyRules,
@@ -92,6 +94,51 @@ describe('marching', () => {
     expect(unit.province).toBe(target);
     expect(unit.path).toEqual([]);
     expect(session.state.marching).toEqual([]);
+  });
+
+  it('goes by train over its own ground, many times faster, and stops being on the train on arrival', () => {
+    const walk = new GameSession(start(), rules, land), ride = new GameSession(start(), rules, land);
+    const a = german(walk.state), b = german(ride.state);
+    const target = farGermanProvince(a.province);
+    const path = findPath(walk.state, land, 'DEU', a.formation, a.province, target)!;
+    expect(walk.issue({ type: 'unit.move', country: 'DEU', unit: a.id, path }).ok).toBe(true);
+    expect(ride.issue({ type: 'unit.move', country: 'DEU', unit: b.id, path, rail: true }).ok).toBe(true);
+    // At peace every step is its own ground with no enemy near: all of it by train.
+    expect(b.railSteps).toBe(path.length);
+    const hours = hoursToArrive(land, a);
+    let rode = 0;
+    while (b.path.length > 0 && rode < hours) { ride.advance(1); rode++; }
+    expect(b.province).toBe(target);
+    expect(rode * 3).toBeLessThan(hours);
+    expect(b.railSteps).toBeUndefined();
+    // Not across a border: the train runs only on its own ground.
+    const foreign = land.neighbours[target]!.find((n) => ownerOf(n) !== 'DEU');
+    if (foreign !== undefined) expect(ride.issue({ type: 'unit.move', country: 'DEU', unit: b.id, path: [foreign], rail: true }).ok).toBe(false);
+  });
+
+  it('rides as fast as the railways of each state allow, and not where there are none', () => {
+    const state = start();
+    const unit = german(state);
+    const path = findPath(state, land, 'DEU', unit.formation, unit.province, farGermanProvince(unit.province))!;
+    const rail = land.rules.redeploy!;
+    const first = state.states[land.state[path[0]!]!]!;
+    first.infrastructure = 4;
+    expect(railKmPerDay(state, land, rail, path[0]!)).toBe(Math.min(rail.kmPerDay, 4 * rail.kmPerInfrastructure!));
+    first.infrastructure = 1;
+    expect(railKmPerDay(state, land, rail, path[0]!)).toBe(rail.kmPerInfrastructure);
+    // A state with no infrastructure has no railway: the march starts on foot.
+    first.infrastructure = 0;
+    expect(railStepsOf(state, land, 'DEU', path)).toBe(0);
+  });
+
+  it('tells the time to arrive by train as well as on foot', () => {
+    const state = start();
+    const unit = german(state);
+    unit.path = findPath(state, land, 'DEU', unit.formation, unit.province, farGermanProvince(unit.province))!;
+    const walking = hoursToArrive(land, unit, state);
+    unit.railSteps = railStepsOf(state, land, 'DEU', unit.path);
+    expect(unit.railSteps).toBeGreaterThan(0);
+    expect(hoursToArrive(land, unit, state)).toBeLessThan(walking);
   });
 
   it('is faster for motorised and armoured formations', () => {

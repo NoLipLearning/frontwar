@@ -37,6 +37,8 @@ export const MODIFIERS = [
   'defenceMilli',
   /** Moves the country's surrender line: 100 means it gives up only once 10 points more of its worth is lost. */
   'surrenderLineMilli',
+  /** Above 0: the country joins no faction and is drawn into no new war (an armistice government). */
+  'neutralityMilli',
 ] as const;
 export type Modifier = (typeof MODIFIERS)[number];
 /** The most (or least) the Conditions of one country may add up to for one modifier that is a share: 50%. */

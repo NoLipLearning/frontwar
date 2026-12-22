@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -26,7 +26,7 @@ import { eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
-import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, type Strategy } from './strategy';
+import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, withLeadersHold, type Strategy } from './strategy';
 
 /**
  * Sequence numbers for the computer's own commands start here, so within one hour every
@@ -128,6 +128,11 @@ export class GameSession {
    * whether the computer gave it. Only for counting and logging: it must never change the game.
    */
   onCommand?: (command: Command, ok: boolean, byComputer: boolean) => void;
+  /**
+   * Told when a player's scheduled command (multiplayer) turns out to be refused at its hour, though it was fine
+   * when it was sent. Only for telling the player: it must never change the game.
+   */
+  onRefused?: (command: Command, reason: string) => void;
 
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
@@ -193,7 +198,10 @@ export class GameSession {
     if (!this.pending.some((c) => c.hour === hour)) return;
     const due = this.pending.filter((c) => c.hour === hour).sort(compareScheduled);
     this.pending = this.pending.filter((c) => c.hour !== hour);
-    for (const scheduled of due) applyCommand(this.state, scheduled.command, this.rules, this.land);
+    for (const scheduled of due) {
+      const result = applyCommand(this.state, scheduled.command, this.rules, this.land);
+      if (!result.ok && scheduled.seq < AI_SEQ_BASE) this.onRefused?.(scheduled.command, result.reason);
+    }
   }
 
   /** A strategy with today's pressure from the Timeline layer put in, for Historical play (not in Free play, nor without anchors). */
@@ -233,7 +241,8 @@ export class GameSession {
    * work in a world war (every country's plans, then every daily rule), so the interface spreads its
    * parts over several frames and the map keeps moving in between. `advance` runs the very same parts in
    * the very same order, so the game that comes out is identical. Between parts the state is half-way
-   * through an hour: whoever reads or changes it calls `settle` first (every command does).
+   * through an hour, though each part leaves it whole: a screen may be drawn from it, but whoever changes it,
+   * saves it or compares it calls `settle` first (commands, snapshots and fingerprints do so themselves).
    */
   stepPart(): boolean {
     this.underWay ??= this.hourParts();
@@ -310,7 +319,9 @@ export class GameSession {
           const strategy = book ? strategyOf(book, country) : undefined;
           const plan = strategy ? { strategy, posture: postureOf(this.state, country) } : undefined;
           begin('computer: planEconomyOrders');
-          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, divisionNeeds, plan)) put(command);
+          // The lines follow what the country's own infantry design is made of, which is what it trains.
+          const ownNeeds = this.land && strategy?.designs ? formationRule(this.state, this.land, designFor(this.state, this.land, country, 'infantry', strategy.designs))?.equipment : undefined;
+          for (const command of planEconomyOrders(this.state, country, arsenals, this.rules, ownNeeds ?? divisionNeeds, plan)) put(command);
           end('computer: planEconomyOrders');
           yield;
           begin('computer: planPoliticsOrders');
@@ -489,7 +500,7 @@ export class GameSession {
         for (const country of [...this.aiCountries].sort()) {
           if (!fighting.has(country)) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(strategyOf(book, country), country) : undefined)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined)) this.record(command, this.aiSeq++);
           for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           yield;
@@ -507,7 +518,7 @@ export class GameSession {
             end('computer: planGuardOrders');
             yield;
             begin('computer: planLandingOrders');
-            for (const command of planLandingOrders(this.state, this.land, country, round, book ? strategyOf(book, country) : undefined)) this.record(command, this.aiSeq++);
+            for (const command of planLandingOrders(this.state, this.land, country, round, book ? withLeadersHold(this.state, book, country, strategyOf(book, country)) : undefined)) this.record(command, this.aiSeq++);
             end('computer: planLandingOrders');
             yield;
             begin('computer: planDropOrders');

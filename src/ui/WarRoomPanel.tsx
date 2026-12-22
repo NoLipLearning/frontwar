@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import { useState } from 'react';
-import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, fleetSize, poolMilli, sortedIds, supplyTable, validateCommand, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
+import { armyCapacity, collaborationCase, commandPower, enemiesOf, dateFromHour, formatDate, garrisonNeeds, hasAccess, occupationLawOf, fleetSize, poolMilli, sortedIds, supplyTable, volunteerLimits, type ArmyState, type BattleLog, type Command, type CommandResult, type EconomyRules, type GameState, type LandData } from '../sim';
 import { ArtIcon } from './Art';
 import { WarSummary } from './WarSummary';
 import { Portrait } from './Portrait';
@@ -9,6 +9,8 @@ import { ACHIEVEMENTS, medalUrl, unlockedAchievements } from './achievements';
 import type { Alert } from './alerts';
 import { wt } from './lang/war.en';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
+import { checkOrder, tipFor } from './refusals';
+import { countryName } from './names';
 
 const pts = (milli: number) => Math.floor(milli / 1000);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -64,6 +66,8 @@ export function HighCommand({ state, land, player, army, issue, flash, onPlanLan
   if (!ops || !cmd) return null;
   const have = commandPower(state, player);
   const run = (command: Command) => { const r = issue(command); if (!r.ok) flash(r.reason); };
+  /** Why something costing this much command power is out of reach, or ''. */
+  const short = (cost: number) => (have < cost ? wt('why.commandPower', { cost: pts(cost), have: pts(have) }) : '');
   const day = Math.floor(state.hour / 24);
   const landings = land.rules.landings;
   return (
@@ -76,7 +80,7 @@ export function HighCommand({ state, land, player, army, issue, flash, onPlanLan
           {army.general.fieldMarshal ? (
             <span className="good" data-testid="is-marshal">{wt('command.marshal')}</span>
           ) : (
-            <button data-testid="promote" disabled={have < cmd.promoteCostMilli} title={wt('command.promoteWhy', { units: armyCapacity(land, { general: { fieldMarshal: true } }), base: ops.maxUnitsPerArmy, atk: cmd.marshalAttackMilli / 10, def: cmd.marshalDefenceMilli / 10 })} onClick={() => run({ type: 'army.promote', country: player, army: army.id })}>
+            <button data-testid="promote" disabled={have < cmd.promoteCostMilli} title={tipFor(short(cmd.promoteCostMilli), wt('command.promoteWhy', { units: armyCapacity(land, { general: { fieldMarshal: true } }), base: ops.maxUnitsPerArmy, atk: cmd.marshalAttackMilli / 10, def: cmd.marshalDefenceMilli / 10 }))} onClick={() => run({ type: 'army.promote', country: player, army: army.id })}>
               {wt('command.promote', { cost: pts(cmd.promoteCostMilli) })}
             </button>
           )}
@@ -86,14 +90,14 @@ export function HighCommand({ state, land, player, army, issue, flash, onPlanLan
             Object.keys(cmd.orders).sort().map((id) => {
               const o = cmd.orders[id]!;
               return (
-                <button key={id} data-testid={`order-${id}`} disabled={have < o.costMilli} title={wt(`order.${id}.why`, { n: (o.attackMilli ?? o.defenceMilli ?? o.planningSpeedMilli ?? 0) / 10, days: o.days })} onClick={() => run({ type: 'army.order', country: player, army: army.id, order: id })}>
+                <button key={id} data-testid={`order-${id}`} disabled={have < o.costMilli} title={tipFor(short(o.costMilli), wt(`order.${id}.why`, { n: (o.attackMilli ?? o.defenceMilli ?? o.planningSpeedMilli ?? 0) / 10, days: o.days }))} onClick={() => run({ type: 'army.order', country: player, army: army.id, order: id })}>
                   {wt('command.order', { name: wt(`order.${id}`), cost: pts(o.costMilli) })}
                 </button>
               );
             })
           )}
           {ops.traits && (army.general.traits?.length ?? 0) < cmd.maxTraits && (
-            <select value="" data-testid="teach-trait" disabled={have < cmd.traitCostMilli} onChange={(e) => e.target.value && run({ type: 'army.trait', country: player, army: army.id, trait: e.target.value })}>
+            <select value="" data-testid="teach-trait" disabled={have < cmd.traitCostMilli} title={short(cmd.traitCostMilli)} onChange={(e) => e.target.value && run({ type: 'army.trait', country: player, army: army.id, trait: e.target.value })}>
               <option value="">{wt('command.teach', { cost: pts(cmd.traitCostMilli) })}</option>
               {Object.keys(ops.traits).sort().filter((id) => !army.general.traits?.includes(id)).map((id) => <option key={id} value={id}>{wt(`trait.${id}`)}</option>)}
             </select>
@@ -157,7 +161,7 @@ function Shipping({ state, land, player, name, run }: { state: GameState; land: 
 export function WarRoomPanel({ head, state, land, rules, player, army, alerts, battles, issue, flash, placeName, onSelect, onPlanLanding }: Props) {
   const [target, setTarget] = useState('');
   const me = state.countries[player]!;
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   const run = (command: Command, done?: string) => { const r = issue(command); flash(r.ok ? done ?? '' : r.reason); };
   const peace = land.peace;
   const laws = peace?.occupation.laws;
@@ -175,7 +179,7 @@ export function WarRoomPanel({ head, state, land, rules, player, army, alerts, b
   const cases = collab && peace
     ? enemiesOf(state, player).sort()
         .filter((id) => all[id] === undefined)
-        .map((id) => ({ id, held: collaborationCase(state, land, peace, player, id), check: validateCommand(state, { type: 'occupation.collaborate', country: player, target: id }, rules, land) }))
+        .map((id) => ({ id, held: collaborationCase(state, land, peace, player, id), check: checkOrder(state, { type: 'occupation.collaborate', country: player, target: id }, rules, land) }))
         .filter((c) => c.held.states > 0)
     : [];
   const hosts: Record<string, number> = {};
@@ -259,11 +263,11 @@ export function WarRoomPanel({ head, state, land, rules, player, army, alerts, b
             <div className="build">
               {(() => {
                 const units = loose.slice(0, Math.max(1, canSend));
-                const check = validateCommand(state, { type: 'volunteers.send', country: player, target, units }, rules, land);
+                const check = checkOrder(state, { type: 'volunteers.send', country: player, target, units }, rules, land);
                 return <button data-testid="send-volunteers" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => run({ type: 'volunteers.send', country: player, target, units }, wt('volunteers.sent', { name: name(target) }))}>{wt('volunteers.send', { n: units.length, name: name(target) })}</button>;
               })()}
               {(() => {
-                const check = validateCommand(state, { type: 'access.ask', country: player, target }, rules, land);
+                const check = checkOrder(state, { type: 'access.ask', country: player, target }, rules, land);
                 return <button data-testid="ask-access" disabled={!check.ok} title={check.ok ? '' : check.reason} onClick={() => run({ type: 'access.ask', country: player, target }, wt('access.granted'))}>{wt('access.ask', { name: name(target) })}</button>;
               })()}
               {(state.diplomacy.accessGrants ?? []).includes(`${target}>${player}`) ? (

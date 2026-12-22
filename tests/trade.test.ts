@@ -7,6 +7,7 @@ import {
   createInitialState,
   currentBattles,
   economyLedger,
+  resourceLedger,
   shipWorkDaily,
   shipyardCount,
   yardSlots,
@@ -220,5 +221,20 @@ describe('equipment', () => {
     state.wings = { W1: { ...(Object.values(state.wings)[0] ?? { id: 'W1', mission: 'rest', target: '', base: '' }), id: 'W1', owner: 'DEU', type: 'fighter', planes: 60, size: 100 } as (typeof state.wings)[string] };
     const fighters = equipmentLedger(state, rules, land, 'DEU').find((e) => e.equipment === 'fighter')!;
     expect(fighters).toMatchObject({ inUse: 60, missing: 40 });
+  });
+
+  it('burns coal and steel in Arsenals and Shipyards only: a new Workshop adds no need, a new Arsenal does', () => {
+    expect(rules.resourceUsers).toBe('military');
+    const state = start();
+    const need = () => resourceLedger(state, rules, 'USA').find((r) => r.resource === 'steel')!.needDaily;
+    const before = need();
+    const id = Object.keys(state.states).sort().find((k) => state.states[k]!.owner === 'USA')!;
+    state.states[id]!.workshops += 1;
+    expect(need()).toBe(before);
+    state.states[id]!.arsenals += 1;
+    expect(need()).toBe(before + rules.resources.steel!.needPerFactoryDailyTonnes);
+    // In 1936 the United States makes the steel its Arsenals and Shipyards need.
+    const steel = resourceLedger(state, rules, 'USA').find((r) => r.resource === 'steel')!;
+    expect(steel.balanceDaily).toBeGreaterThan(0);
   });
 });

@@ -281,13 +281,17 @@
     }
   },
   "lendLease": {
-    "note": "A country can give equipment, or raw materials (aluminium, chromium, rubber, tungsten, coal, steel, oil), from its store to a country that is at war, as long as the two are not at war with each other. A shipment is a stream: it leaves the sender's store over stream.streamDays days and travels like trade (overland where it can, otherwise by sea in the sender's convoys, one convoy for every stream.itemsPerConvoyDaily items a day, a quarter more per 1,000 km). Raiders on the route sink convoys and the arms on board. The stream stops when the receiver makes peace or goes to war with the sender. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked. Raw materials take convoys as trade does. The computer also sends ai.rawShareMilli of each raw material in ai.rawKinds of which it holds over ai.rawOverMilli thousandths (three times) what the friend holds and none is already on its way there, of at most ai.maxKinds kinds.",
+    "note": "A country can give equipment, or raw materials (aluminium, chromium, rubber, tungsten, coal, steel, oil), from its store to a country that is at war, as long as the two are not at war with each other. A shipment is a stream: it leaves the sender's store over stream.streamDays days and travels like trade (overland where it can, otherwise by sea in the sender's convoys, one convoy for every stream.itemsPerConvoyDaily items a day, a quarter more per 1,000 km). Raiders on the route sink convoys and the arms on board. The stream stops when the receiver makes peace or goes to war with the sender. From the map, one shipment is shipmentShareMilli thousandths of every kind in store. The computer, while at peace and once Alarm reaches ai.minAlarmMilli, sends ai.shareMilli of what it holds above ai.keep of each kind, of at most ai.maxKinds kinds a month, to the largest country of its own ideology that was attacked. Raw materials take convoys as trade does. The computer also sends ai.rawShareMilli of each raw material in ai.rawKinds of which it holds over ai.rawOverMilli thousandths (three times) what the friend holds and none is already on its way there, of at most ai.maxKinds kinds. At war, it arms instead a partner fighting one of its own enemies (and not at war with it, owning land, nobody's subject), the partners taking turns month by month, largest industry first: ai.atWar.shareMilli of what it holds above ai.atWar.keep, unless an enemy stands on its own ground.",
     "shipmentShareMilli": 100,
     "ai": {
       "minAlarmMilli": 400,
       "keep": 2000,
       "shareMilli": 200,
       "maxKinds": 3,
+      "atWar": {
+        "shareMilli": 100,
+        "keep": 3000
+      },
       "rawShareMilli": 50,
       "rawOverMilli": 3000,
       "rawKinds": [
@@ -404,6 +408,8 @@
         }
       ],
       "driftDailyMilli": 1,
+      "tributeCapDailyMilli": 1000,
+      "tributeCapNote": "An overlord takes at most 1 Mandate a day from all its subjects together, about what Britain took from India, Burma and its other large colonies, so an empire of many small colonies (the 1936 map draws over a hundred) is not paid more for every island. FrontWar's own value.",
       "targetBaseMilli": 250,
       "targetIndustryScaleMilli": 750,
       "targetOverlordAtWarMilli": 100,

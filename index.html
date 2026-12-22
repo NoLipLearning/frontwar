@@ -7,11 +7,6 @@
     <meta name="description" content="{{boot.description}}" />
     <meta name="theme-color" content="#12161a" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <!-- Asked for at once, side by side with the game's code, instead of one after another once it runs. -->
-    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%scenario/1936.json" />
-    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%map/world.json" />
-    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%map/provinces.webp" />
-    <link rel="preload" as="fetch" crossorigin href="%BASE_URL%map/seas.webp" />
     <!-- The loading screen: on the page before any other file has arrived, so its look and its few lines of code are here. -->
     <style>
       html { background: #12161a; }
@@ -22,7 +17,7 @@
         background: linear-gradient(rgba(10, 13, 17, 0.55), rgba(10, 13, 17, 0.88)), url(%BASE_URL%art/title/title.webp) center / cover, #12161a;
       }
       #boot h1 { margin: 0; padding-left: 0.3em; font: 600 clamp(2rem, 7vw, 3.4rem)/1.2 Oswald, 'Arial Narrow', 'Liberation Sans Narrow', sans-serif; letter-spacing: 0.3em; color: #d6a548; }
-      #boot h2 { margin: 0; font-size: 1.25rem; }
+      #boot .boot-head { font-size: 1.25rem; font-weight: 600; }
       #boot p { margin: 0; max-width: 36rem; }
       #boot .boot-bar { width: min(420px, 76vw); height: 8px; background: #0e1114; border: 1px solid #333d48; border-radius: 4px; overflow: hidden; }
       #boot .boot-bar span { display: block; height: 100%; width: 100%; background: #d6a548; transform-origin: left; transform: scaleX(0.03); transition: transform 0.5s ease-out; }
@@ -44,7 +39,7 @@
       <p data-boot="tip" class="boot-tip"></p>
       <p data-boot="slow" hidden>{{boot.slow}}</p>
       <div data-boot="failed" role="alert" hidden>
-        <h2>{{boot.failed}}</h2>
+        <p class="boot-head" role="heading" aria-level="2">{{boot.failed}}</p>
         <p data-boot="why" style="margin: 10px 0 18px"></p>
         <button type="button" data-boot="retry" data-testid="boot-retry">{{boot.retry}}</button>
         <details data-boot="more" style="margin-top: 18px"><summary>{{boot.detail}}</summary><span data-boot="detail"></span></details>
@@ -75,6 +70,7 @@
         var creep = setInterval(function () { show(shown + (goal - shown) * 0.04); }, 250);
         var slow = setTimeout(function () { if (open && !failed) part('slow').hidden = false; }, 20000);
         var boot = window.frontwarBoot = {
+          files: {},
           get failed() { return failed; },
           step: function (id, share, next) {
             if (failed || !open) return;
@@ -128,6 +124,12 @@
         if (!gl) return boot.fail('webgl');
         var lose = gl.getExtension('WEBGL_lose_context');
         if (lose) lose.loseContext();
+        // The big files are asked for now, side by side with the game's code, instead of one after another once
+        // it runs. src/ui/fetchFile.ts picks them up from here.
+        ['scenario/1936.json', 'map/world.json', 'map/provinces.webp', 'map/seas.webp'].forEach(function (path) {
+          boot.files[path] = fetch('%BASE_URL%' + path);
+          boot.files[path].catch(function () {});
+        });
       })();
     </script>
     <div id="root"></div>

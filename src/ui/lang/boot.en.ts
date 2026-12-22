@@ -1,4 +1,4 @@
-import { fill, localise } from './language';
+import { fill, localise } from './language.ts';
 
 /**
  * The words of the loading screen, the screens shown when the game cannot load, and the one shown when it

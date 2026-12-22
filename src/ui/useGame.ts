@@ -47,9 +47,10 @@ function readTokens(): Record<string, string> {
   }
 }
 import { bootFail, bootStep } from './boot';
-import { fetchFile } from './fetchFile';
+import { fetchFile, readJson } from './fetchFile';
 import { lastTook, note } from './perf';
 import { setRescue } from './rescue';
+import { plainReason, plainResult } from './refusals';
 import { getSave, newestSave, putSave, type SaveKind } from './saveStore';
 import { t } from './lang/en';
 
@@ -103,8 +104,13 @@ export { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_R
  * Connects the interface to a game session. The interface only reads state and
  * sends commands. The session moves to a background thread once the simulation
  * does enough work to need it.
+ *
+ * `onRefused` is told, in plain words, about every order of the player's that the game refuses, whichever screen
+ * sent it. The computer's orders never pass through here.
  */
-export function useGame() {
+export function useGame(onRefused?: (text: string) => void) {
+  const refusedRef = useRef(onRefused);
+  refusedRef.current = onRefused;
   const sessionRef = useRef<GameSession>(null);
   if (sessionRef.current === null) sessionRef.current = new GameSession(newState(null), RULES);
   const scenarioRef = useRef<Scenario | null>(null);
@@ -113,12 +119,13 @@ export function useGame() {
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  /** Counts orders given, so what the screens keep between redraws (useFresh.ts) is worked out again after one. */
+  const ordersRef = useRef(0);
   const netRef = useRef<NetClient | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchFile('scenario/1936.json')
-      .then((r) => r.json() as Promise<Scenario>)
+    fetchFile('scenario/1936.json', readJson<Scenario>)
       .then((scenario) => {
         if (cancelled) return;
         scenarioRef.current = scenario;
@@ -164,7 +171,7 @@ export function useGame() {
       behind = owed > most ? Math.min(LAG_TURNS * 2, behind + 1) : Math.max(0, behind - 1);
       owed = Math.min(owed, most);
       setLagging(behind >= LAG_TURNS);
-      // The screens show whole hours only, and get a turn of their own, apart from the game's work.
+      // The screens get a turn of their own, between two hours and apart from the game's work.
       if (!session.midHour && session.state.hour !== drawnHour && started - lastDraw >= Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) {
         lastDraw = started;
         drawnHour = session.state.hour;
@@ -191,13 +198,22 @@ export function useGame() {
   /**
    * Sends a command. It takes effect at once when paused, so the screen never lags behind a click.
    * In multiplayer it goes to the server, which gives it an hour on every machine.
+   * This one keeps the simulation's own words for a refusal and tells nobody: for the test console, which prints them.
    */
-  const issue = useCallback((command: Command): CommandResult => {
+  const issueQuietly = useCallback((command: Command): CommandResult => {
     const net = netRef.current;
     const result = net?.session ? net.submit(command) : sessionRef.current!.issue(command);
+    ordersRef.current++;
     redraw();
     return result;
   }, []);
+
+  /** Sends one of the player's orders. A refusal always reaches the player, and comes back in plain words. */
+  const issue = useCallback((command: Command): CommandResult => {
+    const result = plainResult(command, issueQuietly(command));
+    if (!result.ok) refusedRef.current?.(result.reason);
+    return result;
+  }, [issueQuietly]);
 
   /** Opens a multiplayer room (no code) or joins a friend's (with their code). */
   const connect = useCallback((url: string, name: string, room?: string, password?: string) => {
@@ -209,9 +225,13 @@ export function useGame() {
         session.checkpointEveryDays = 365;
         // Cheats would be refused by the other machines and split the game: off for everyone.
         session.allowCheats = false;
+        // An order can be overtaken by events between being sent and its hour: the player who gave it is told.
+        session.onRefused = (command, reason) => {
+          if (command.country === netRef.current?.country) refusedRef.current?.(plainReason(reason, command.type));
+        };
         return session;
       },
-      onChange: redraw,
+      onChange: () => { ordersRef.current++; redraw(); },
     }, undefined, {
       game: GAME_VERSION,
       rules: RULES_FINGERPRINT,
@@ -248,6 +268,7 @@ export function useGame() {
    * Saves the game into the save library (and the simple browser storage, as a fallback for
    * Continue). Autosaves roll over; manual saves stay until deleted. False when nothing was kept.
    */
+  const humanRef = useRef('');
   const ironRef = useRef('');
   const save = useCallback(async (kind: SaveKind = 'manual', name = ''): Promise<boolean> => {
     const session = netRef.current?.session ?? sessionRef.current!;
@@ -359,6 +380,26 @@ export function useGame() {
     }
   }, [open]);
 
+  /** The 1939 start's save, fetched once. */
+  const text1939Ref = useRef<string | null>(null);
+  const text1939 = useCallback(async (): Promise<string | null> => {
+    if (text1939Ref.current === null) {
+      const file = await fetchFile('scenario/1939.json', readJson<{ format?: string; save?: string }>);
+      if (file.format !== 'frontwar-start' || typeof file.save !== 'string') return null;
+      text1939Ref.current = file.save;
+    }
+    return text1939Ref.current;
+  }, []);
+  /** The 1939 start to look at on the start screen, or null when it cannot be fetched. The game itself is untouched. */
+  const start1939 = useCallback(async (): Promise<GameState | null> => {
+    try {
+      const text = await text1939();
+      return text === null ? null : loadGame(text);
+    } catch {
+      return null;
+    }
+  }, [text1939]);
+
   /**
    * Starts a new game in 1936 or on the eve of war in 1939. The 1939 start is a prepared game
    * (public/scenario/1939.json, built by tools/build-1939.ts), fetched when first asked for.
@@ -367,9 +408,9 @@ export function useGame() {
     ironRef.current = '';
     if (year === 1939) {
       try {
-        const file = (await (await fetchFile('scenario/1939.json')).json()) as { format?: string; save?: string };
-        if (file.format !== 'frontwar-start' || typeof file.save !== 'string') return false;
-        sessionRef.current = new GameSession(loadGame(file.save), RULES, landRef.current);
+        const text = await text1939();
+        if (text === null) return false;
+        sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
       } catch {
         return false;
       }
@@ -439,16 +480,21 @@ export function useGame() {
   const net = netRef.current;
   const online = net?.session ?? null;
   const session = online ?? sessionRef.current;
-  // The screens never see an hour half played.
-  session.settle();
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   // In multiplayer the server decides who the computer plays, the same on every machine.
   session.logBattles = true;
-  if (!online) session.aiCountries = Object.keys(session.state.countries).filter((id) => watching || id !== playerRef.current);
+  // A redraw may fall between two parts of an hour (GameSession.stepPart). Reading the state then is harmless,
+  // but who the computer plays changes only between hours.
+  const human = watching ? '' : playerRef.current;
+  if (!online && (human !== humanRef.current || !session.midHour)) {
+    session.settle();
+    humanRef.current = human;
+    session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== human);
+  }
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
   const airfieldNames: Record<string, string[]> = {};
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
+  return { orders: ordersRef.current, replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, net, connect, disconnect, startMultiplayer };
 }

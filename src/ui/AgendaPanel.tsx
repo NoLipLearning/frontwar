@@ -22,6 +22,7 @@ import {
 import { at } from './lang/agendas.en';
 import { describeWorldEffect } from './lang/events.en';
 import { rt } from './lang/research.en';
+import { countryName as nameOf } from './names';
 
 const CARD_W = 150;
 const CARD_H = 108;
@@ -49,7 +50,7 @@ export function AgendaPanel({ state, book, player, issue, stateName, head, onNot
   const [focus, setFocus] = useState('');
   const tree = treeOf(book, player);
   const agenda = agendaOf(state, player);
-  const countryName = (id: string) => state.countries[id]?.name ?? id;
+  const countryName = (id: string) => nameOf(state, id);
   if (!tree) return null;
   const goalName = (id: string) => at(`goal.${id}`);
 

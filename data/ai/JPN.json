@@ -55,6 +55,9 @@
   }
  ],
  "habits": {
-  "marineShareMilli": 150
+  "marineShareMilli": 150,
+  "stockpileDays": { "prepare": 365, "war": 180 },
+  "stockpileFillDays": 365,
+  "stockpileNote": "Japan laid in imported oil, ores and rubber from 1937 against a cut-off."
  }
 }

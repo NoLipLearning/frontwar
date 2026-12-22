@@ -23,6 +23,8 @@ interface Props {
   zoom?: { current: ((factor: number) => void) | null };
   /** Workshops per state, in world order, for the industry map mode. */
   industry: number[];
+  /** The name of every country that owns land today; a country without one gets no name on the map. */
+  countryNames: Record<string, string>;
   /** A colour per state, in world order, for the people map mode. */
   people: [number, number, number][];
   /** A colour per state, in world order, for the supply map mode. */
@@ -135,7 +137,7 @@ const MIN_DETAIL = 0.5;
 /** The map is drawn sharp again this long (milliseconds) after it stops moving, or three slow frames if longer. */
 const SHARP_AFTER_MS = 180;
 
-export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, onFailed, industry, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
+export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, selected, onSelect, onDouble, onLoaded, onFailed, industry, countryNames, people, supply, units, route, onOrder, battles, battleOdds, control, bases, fleets, seaRoute, seaBattles, convoyRoutes, plans, marks }: Props) {
   const orderRef = useRef(onOrder);
   orderRef.current = onOrder;
   // Read through a ref, because what a click does changes while drawing plans.
@@ -151,7 +153,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | string>('loading');
-  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void; setLights(v: number[]): void } | null>(null);
+  const api = useRef<{ setMode(m: MapMode): void; setSelected(id: number): void; zoomBy(f: number): void; setIndustry(v: number[]): void; setSupply(v: [number, number, number][]): void; setPeople(v: [number, number, number][]): void; setUnits(u: MapUnit[], r: number[], b: number[], o?: number[]): void; setControl(c: Record<number, string>): void; setBases(b: MapBase[]): void; setNavy(f: MapFleet[], r: number[], b: number[], c: number[][]): void; setPlans(p: MapPlan[], m: number[]): void; centreOn(id: number): void; setSkies(s: string[]): void; setNames(n: Record<string, string>): void; setLights(v: number[]): void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -357,6 +359,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
         };
 
         const bySize = [...data.labels].sort((a, b) => b.span - a.span || (a.name < b.name ? -1 : 1));
+        let names: Record<string, string> | null = null;
         const drawLabels = () => {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -373,7 +376,9 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           if (night) drawLights(ctx, w, h);
           const placed: { x: number; y: number; w: number; h: number }[] = [];
           for (const label of bySize) {
-            const text = label.name.toUpperCase();
+            const shown = names ? names[label.id] : label.name;
+            if (!shown) continue;
+            const text = shown.toUpperCase();
             // As on a printed atlas: the name runs along the country's long axis, bends with it and fills
             // most of its length, in widely spaced capitals; names too small or too large to help are left out.
             const across = label.thick * view.zoom;
@@ -1110,6 +1115,7 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
           },
           zoomBy: (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f),
           setIndustry: (v) => { renderer.setIndustry(v); dirty = true; },
+          setNames: (v) => { names = v; dirty = true; },
           setPeople: (v) => { renderer.setPeople(v); dirty = true; },
           setSupply: (v) => { renderer.setSupply(v); dirty = true; },
           setUnits: (u, r, b, o) => { mapUnits = u; mapRoute = r; mapBattles = b; mapOdds = o ?? []; counters = true; },
@@ -1171,6 +1177,8 @@ export function MapCanvas({ lights, tipFor, onBox, skies, zoom, focus, mode, sel
   useEffect(() => { if (focus && focus.province > 0) api.current?.centreOn(focus.province); }, [focus?.n]);
   const industryKey = industry.join(',');
   useEffect(() => api.current?.setIndustry(industry), [industryKey, status]);
+  const namesKey = Object.entries(countryNames).map((e) => e.join(':')).join(',');
+  useEffect(() => { if (namesKey) api.current?.setNames(countryNames); }, [namesKey, status]);
   const peopleKey = people.map((c) => c.join('.')).join(',');
   useEffect(() => api.current?.setPeople(people), [peopleKey, status]);
   const supplyKey = supply.map((c) => c.join('.')).join(',');

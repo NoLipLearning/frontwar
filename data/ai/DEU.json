@@ -61,7 +61,10 @@
  ],
  "habits": {
   "levySavingMilli": 300,
-  "armourSpearhead": true
+  "armourSpearhead": true,
+  "stockpileDays": { "prepare": 365, "war": 180 },
+  "stockpileFillDays": 365,
+  "stockpileNote": "The Four Year Plan (1936) laid in imported ores: at the outbreak of war Germany held months of chrome, tungsten and other alloying ores. Prepare: a year of the shortfall; at war, half a year where sellers can be found."
  },
  "decisionsPerMonth": 2,
  "offensive": {

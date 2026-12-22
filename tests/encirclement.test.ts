@@ -64,6 +64,45 @@ describe('encirclement', () => {
     session.issue({ type: 'diplomacy.makePeace', country: 'FRA', target: 'DEU' });
     expect(supplyLineOf(supplyTable(state, land), land, trapped)!.pocket).toBeUndefined();
   });
+
+  it('starves a small pocket until it surrenders, but not a large one', () => {
+    const pocketRule = land.rules.supply.pocket!;
+    const trap = (maxProvinces: number) => {
+      const { pocket } = inland();
+      const { session, state, units } = setup([{ owner: 'FRA', formation: 'infantry', province: pocket }]);
+      session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+      for (const n of land.neighbours[pocket]!) state.control[n] = 'DEU';
+      expect(supplyLineOf(supplyTable(state, land), land, units[0]!)!.pocketProvinces).toBe(1);
+      land.rules.supply.pocket = { ...pocketRule, maxProvinces };
+      try {
+        session.advance(24 * 14);
+      } finally {
+        land.rules.supply.pocket = pocketRule;
+      }
+      return { state, id: units[0]!.id };
+    };
+    // About twelve days at 6% a day takes a full formation under 30%.
+    const small = trap(pocketRule.maxProvinces);
+    expect(small.state.units[small.id]).toBeUndefined();
+    // A stretch of ground larger than the rule's lives off the land: the formation wastes only to the floor.
+    const large = trap(0);
+    expect(large.state.units[large.id]!.strengthMilli).toBeGreaterThanOrEqual(land.rules.supply.attritionFloorMilli!);
+  });
+
+  it("does not cut off ground that touches a friend's ground it may march through", () => {
+    // As Japan's formations in north China next to Manchukuo: ringed by the enemy but for one
+    // province a friend holds, they are fed over the friend's ground and are no pocket.
+    const { pocket } = inland();
+    const { session, state, units } = setup([{ owner: 'FRA', formation: 'infantry', province: pocket }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    const [gate, ...rest] = land.neighbours[pocket]!;
+    for (const n of rest) state.control[n] = 'DEU';
+    state.control[gate!] = 'GBR';
+    // Without the right to march through, the friend's province is a wall like any other.
+    expect(supplyLineOf(supplyTable(state, land), land, units[0]!)!.pocket).toBe(true);
+    state.diplomacy!.access = { ...(state.diplomacy!.access ?? {}), 'FRA>GBR': 1 };
+    expect(supplyLineOf(supplyTable(state, land), land, units[0]!)!.pocket).toBeUndefined();
+  });
 });
 
 describe('armour', () => {

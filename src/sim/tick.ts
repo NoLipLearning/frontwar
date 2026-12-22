@@ -40,7 +40,7 @@ export function stepHour(state: GameState, commands: ReadonlyArray<ScheduledComm
   for (const _ of stepHourParts(state, commands, rules, land));
 }
 
-/** The same hour in parts: each `yield` is a place where the caller may pause (GameSession.stepPart). Nothing may read or change the state until the last part is done. */
+/** The same hour in parts: each `yield` is a place where the caller may pause (GameSession.stepPart). Nothing may change the state until the last part is done. */
 export function* stepHourParts(state: GameState, commands: ReadonlyArray<ScheduledCommand>, rules: EconomyRules, land?: LandData): Generator<void, void> {
   const due = commands.filter((c) => c.hour === state.hour).sort(compareScheduled);
   begin('commands');

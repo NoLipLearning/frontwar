@@ -1,6 +1,7 @@
 import type { GameState, PoliticalEvent } from '../sim';
 import { wt } from './lang/war.en';
 import type { NewsGroup, NewsMode } from './settings';
+import { countryName } from './names';
 
 export type Tone = 'war' | 'peace' | 'bad' | 'good' | 'info';
 
@@ -53,7 +54,7 @@ const SMALL: PoliticalEvent['kind'][] = ['law', 'advisor'];
 
 export function look(state: GameState): Seen {
   const wars: Record<number, string> = {};
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   for (const c of state.conflicts) wars[c.id] = `${name(c.attackerLeader)}|${name(c.defenderLeader)}|${[...c.attackers, ...c.defenders].join(',')}`;
   return { lastEvent: sig(state.diplomacy.events[state.diplomacy.events.length - 1]), wars, conferences: state.conferences.map((c) => c.loser) };
 }
@@ -74,7 +75,7 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
     if (SMALL.includes(e.kind) && !mine) continue;
     out.push({ key: `e${sig(e)}`, hour: e.day * 24, text: line(state, e), tone: TONES[e.kind] ?? 'info', mine, big: mine || WORLD_NEWS.includes(e.kind), group: newsGroup(e.kind), country: e.a === player ? e.b : e.a });
   }
-  const name = (id: string) => state.countries[id]?.name ?? id;
+  const name = (id: string) => countryName(state, id);
   for (const loser of state.conferences.map((c) => c.loser)) {
     if (before.conferences.includes(loser)) continue;
     out.push({ key: `s${loser}${state.hour}`, hour: state.hour, text: wt(loser === player ? 'msg.surrenderYou' : 'msg.surrender', { name: name(loser) }), tone: loser === player ? 'bad' : 'peace', mine: loser === player, big: true, group: 'peace', country: loser });

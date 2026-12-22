@@ -1,5 +1,5 @@
 import { scratchCanvas, type LoadedWorld } from './loadWorld';
-import { fetchFile } from '../fetchFile';
+import { fetchFile, readBlob } from '../fetchFile';
 
 import { TERRAINS, type Terrain } from '../../sim';
 import { settings } from '../settings';
@@ -507,8 +507,7 @@ export class MapRenderer {
     const size = 512;
     try {
       const layers = await Promise.all(names.map(async (name) => {
-        const response = await fetchFile(`art/textures/${name}.webp`);
-        const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+        const bitmap = await createImageBitmap(await fetchFile(`art/textures/${name}.webp`, readBlob), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
         const { ctx } = scratchCanvas(size, size);
         ctx.drawImage(bitmap, 0, 0);
         bitmap.close();

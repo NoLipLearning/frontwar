@@ -11,6 +11,7 @@ function CrashScreen({ reason }: { reason: string }) {
   const [busy, setBusy] = useState(false);
   const playing = rescue()?.playing() ?? false;
   const save = () => {
+    if (busy) return;
     setBusy(true);
     const failed = () => { setBusy(false); setProblem(bt('crash.saveFailed')); };
     Promise.resolve().then(() => rescue()!.save(bt('crash.saveName'))).then((ok) => { if (ok) location.reload(); else failed(); }, failed);
@@ -34,7 +35,7 @@ function CrashScreen({ reason }: { reason: string }) {
         <p>{bt(playing ? 'crash.text' : 'crash.noGame')}</p>
         {problem !== '' && <p className="bad" role="alert">{problem}</p>}
         <div className="build">
-          {playing && <button className="primary" autoFocus disabled={busy} onClick={save} data-testid="crash-save">{bt('crash.save')}</button>}
+          {playing && <button className="primary" autoFocus aria-busy={busy} onClick={save} data-testid="crash-save">{bt('crash.save')}</button>}
           {playing && <button onClick={download} data-testid="crash-download">{bt('crash.download')}</button>}
           <button onClick={() => location.reload()} data-testid="crash-reload">{bt(playing ? 'crash.reload' : 'crash.reloadPlain')}</button>
         </div>

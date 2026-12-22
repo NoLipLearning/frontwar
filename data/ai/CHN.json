@@ -8,9 +8,9 @@
    "fighter": 5
   },
   "war": {
-   "infantry_kit": 67,
-   "artillery": 15,
-   "support_kit": 15,
+   "infantry_kit": 87,
+   "artillery": 5,
+   "support_kit": 5,
    "fighter": 3
   }
  },
@@ -28,5 +28,29 @@
  "attitudes": {
   "JPN": -90
  },
- "treaties": []
+ "treaties": [],
+ "designsNote": "China's divisions were riflemen with few guns: in 1937 most of some 180 divisions had no artillery battalion and no engineers or signals (guns were kept in a few independent artillery regiments). With the standard design (two artillery battalions, engineers and recon) China, which makes almost no support equipment, kept 20,000 rifles and tens of millions of men idle and stood at 6 to 12 formations from 1938 against Japan's 50 to 80. With one artillery battalion per division, the guns ran short first and held back every refill (7,152 formation-days in the 1936-39 diary, seed 1939), so the army fell from 48 formations to 10 in 1939. Its divisions are now riflemen only; the factories make rifles (war production).",
+ "designs": [
+  {
+   "name": "Chinese Infantry Division",
+   "replaces": "infantry",
+   "battalions": {
+    "infantry": 9
+   },
+   "support": {}
+  },
+  {
+   "name": "Chinese Infantry Division (anti-tank)",
+   "replaces": "infantry_at",
+   "battalions": {
+    "infantry": 8,
+    "anti_tank": 1
+   },
+   "support": {}
+  }
+ ],
+ "offensiveNote": "China's strategy from the Nanyue conference (November 1938): a protracted war of attrition, trading space for time and avoiding decisive battles; its great offensives were few (Taierzhuang 1938 with a large local superiority, the 1939-40 Winter Offensive, which failed at great cost). It attacks at about two to one (800, where 400 is equal infantry on open ground), like France's methodical battle. With the even odds every other army uses, China attacked on 30% of its army-days and its rifle-short divisions bled under 30% strength: even with rifle-only divisions it fell from 51 formations in 1940 to none by July 1941 and gave up (probe, seed 1939). With these odds it held 68 to 83 formations to 1942 in the same game.",
+ "offensive": {
+  "oddsMilli": 800
+ }
 }

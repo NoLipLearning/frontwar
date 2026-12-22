@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { MILLI, supplyPortCapacity, techBonus, validateCommand, type Command, type CommandResult, type GameState, type LandData, type SupplyLine } from '../sim';
+import { MILLI, supplyPortCapacity, techBonus, type Command, type CommandResult, type GameState, type LandData, type SupplyLine } from '../sim';
 import { ArtIcon } from './Art';
 import { sound } from './audio/sound';
 import { t } from './lang/en';
 import { locale } from './lang/language';
 import { RULES } from './useGame';
+import { checkOrder } from './refusals';
 
 interface Props {
   state: GameState;
@@ -97,7 +98,7 @@ export function SupplyScreen({ state, land, player, lines, stateName, portName, 
         {mine.map((l) => {
           const tone = l.supplyMilli >= MILLI ? 'good' : l.supplyMilli < rules.lowSupplyMilli ? 'bad' : 'warn';
           const build: Command = { type: 'construction.add', country: player, state: l.state, building: 'infrastructure' };
-          const check = validateCommand(state, build, RULES, land);
+          const check = checkOrder(state, build, RULES, land);
           return (
             <div key={l.state} className={`line-card supply-card ${tone}`} data-testid="supply-state">
               <button className="supply-name link" title={t('supplyScreen.showWhy')} onClick={() => onState(l.state)}>

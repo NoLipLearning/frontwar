@@ -5,6 +5,8 @@ import { st } from './lang/setup.en';
 import type { NetClient } from '../net/client';
 import { t } from './lang/en';
 import { defaultServerUrl } from './useGame';
+import { wt } from './lang/war.en';
+import { byCountryName, playableCountries, countryName as nameOf } from './names';
 
 const NAME_KEY = 'frontwar.playerName';
 const SERVER_KEY = 'frontwar.server';
@@ -54,7 +56,7 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
           {t('mp.code')} <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} data-testid="mp-code" />
         </label>
         <div className="row">
-          <button disabled={code.length !== 4} onClick={() => go(code)} data-testid="mp-join">{t('mp.join')}</button>
+          <button disabled={code.length !== 4} title={code.length !== 4 ? wt('why.roomCode') : ''} onClick={() => go(code)} data-testid="mp-join">{t('mp.join')}</button>
         </div>
         <details>
           <summary>{t('mp.serverSettings')}</summary>
@@ -68,10 +70,10 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
   }
 
   const taken = new Map(net.players.filter((p) => p.country !== '').map((p) => [p.country, p.name]));
-  const countries = sortedIds(state.countries)
-    .map((id) => ({ id, name: state.countries[id]!.name }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const countryName = (id: string) => (id ? state.countries[id]?.name ?? id : t('mp.watching'));
+  // The countries worth playing, and any already taken or picked (a game under way may have outgrown the list).
+  const listed = playableCountries(state);
+  const countries = byCountryName(state, [...new Set([...listed, ...[...taken.keys(), net.country].filter((id) => state.countries[id])])]).map((id) => ({ id, name: nameOf(state, id) }));
+  const countryName = (id: string) => (id ? nameOf(state, id) : t('mp.watching'));
 
   return (
     <section className="panel mp" data-testid="multiplayer">
@@ -133,7 +135,7 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
           <select value={net.country} onChange={(e) => net.pick(e.target.value)} data-testid="mp-country">
             <option value="">{t('mp.watching')}</option>
             {countries.map((c) => (
-              <option key={c.id} value={c.id} disabled={taken.has(c.id) && c.id !== net.country}>
+              <option key={c.id} value={c.id} disabled={taken.has(c.id) && c.id !== net.country} title={taken.has(c.id) && c.id !== net.country ? wt('why.taken', { name: taken.get(c.id) ?? '' }) : ''}>
                 {c.name}
                 {taken.has(c.id) && c.id !== net.country ? ` (${taken.get(c.id)})` : ''}
               </option>

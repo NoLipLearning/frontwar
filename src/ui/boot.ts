@@ -8,6 +8,8 @@ export type BootStep = 'code' | 'scenario' | 'world' | 'map';
 export type BootFailure = 'file' | 'webgl' | 'old' | 'map' | 'crash';
 
 interface Boot {
+  /** Files the page asked for before the game's code arrived, by path. */
+  files: Record<string, Promise<Response>>;
   readonly failed: boolean;
   step(id: string, share: number, next: number): void;
   tip(text: string): void;
@@ -19,6 +21,14 @@ const page = (): Boot | undefined => (typeof window === 'undefined' ? undefined 
 
 /** How far the bar stands when each step begins, and how far it may creep before the next. */
 const SHARES: Record<BootStep, [number, number]> = { code: [0.45, 0.55], scenario: [0.55, 0.75], world: [0.75, 0.85], map: [0.85, 0.98] };
+
+/** The answer to a file the page has already asked for, once: whoever takes it reads it. */
+export function bootFile(path: string): Promise<Response> | undefined {
+  const files = page()?.files;
+  const answer = files?.[path];
+  if (files) delete files[path];
+  return answer;
+}
 
 export const bootFailed = () => page()?.failed ?? false;
 export const bootStep = (step: BootStep) => page()?.step(step, ...SHARES[step]);
