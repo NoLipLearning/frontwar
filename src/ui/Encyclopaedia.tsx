@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react';
+import { SET_UP, type FirstMove, type FirstMoveId } from './firstMoves';
 import { t } from './lang/en';
+import { st } from './lang/setup.en';
+import { countryAbout } from './StartScreen';
 import { BRIEFINGS, ENCYCLOPAEDIA } from './lang/encyclopaedia.en';
 
 /** Every encyclopaedia page, by ID, in the order of the contents list. */
@@ -43,22 +46,36 @@ export function Encyclopaedia({ page, head }: Props) {
   );
 }
 
-/** The opening briefing for a country with its own Agenda tree: its situation and three sensible first moves. */
-export function Briefing({ country, name, onClose, onMore }: { country: string; name: string; onClose: () => void; onMore: () => void }) {
-  const b = BRIEFINGS[country];
-  if (!b) return null;
+/** The opening briefing: the country's situation, the first moves as buttons that open their screens (ticked once done), and advice for the long run. */
+export function Briefing({ country, name, year, moves, onMove, onClose, onDismiss, onMore }: { country: string; name: string; year: number; moves: FirstMove[]; onMove: (id: FirstMoveId) => void; onClose: () => void; onDismiss: () => void; onMore: () => void }) {
+  // The countries' own briefings tell of 1936; a later start has moved on from them.
+  const b = year === 1936 ? BRIEFINGS[country] : undefined;
   return (
-    <div className="overlay" role="dialog" aria-label={t('briefing.title', { name })} data-testid="briefing">
-      <section className="panel start-panel">
-        <h1>{t('briefing.title', { name })}</h1>
-        <p>{b.situation}</p>
-        <h2>{t('briefing.moves')}</h2>
-        <ol>{b.moves.map((m) => <li key={m}>{m}</li>)}</ol>
+    <section className="panel briefing" aria-label={t('briefing.title', { name, year })} data-testid="briefing">
+        <h1>{t('briefing.title', { name, year })}</h1>
+        <p>{b?.situation ?? (year === 1936 ? countryAbout(country, name) : st('country.note1939'))}</p>
+        {moves.length > 0 && (
+          <>
+            <h2>{t('briefing.first')}</h2>
+            <ol className="first-moves" data-testid="first-moves">
+              {moves.map((m, i) => (
+                <li key={m.id}>
+                  <button className={m.done ? 'done' : ''} title={t(`briefing.do.${m.id}Why`)} onClick={() => onMove(m.id)} data-testid={`move-${m.id}`}>
+                    <span className="move-mark" aria-label={m.done ? t('briefing.done') : undefined}>{m.done ? '✓' : i + 1}</span>
+                    <span>{t(`briefing.do.${m.id}`)}{SET_UP.includes(m.id) && <small className="muted">{t('briefing.setUp')}</small>}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="hint">{t('briefing.back')}</p>
+          </>
+        )}
+        {b && <><h2>{t('briefing.moves')}</h2><ul>{b.moves.map((m) => <li key={m}>{m}</li>)}</ul></>}
         <div className="build">
           <button className="primary" onClick={onClose} data-testid="briefing-close">{t('briefing.go')}</button>
+          {moves.length > 0 && <button onClick={onDismiss} title={t('briefing.dismissWhy')} data-testid="briefing-dismiss">{t('briefing.dismiss')}</button>}
           <button onClick={onMore}>{t('briefing.more')}</button>
         </div>
-      </section>
-    </div>
+    </section>
   );
 }

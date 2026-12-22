@@ -24,11 +24,11 @@ import { formationRule } from './formations';
 import { dateFromHour } from './calendar';
 import { HOURS_PER_DAY } from './calendar';
 import { atWar, setMarching, warKey, type LandData } from './land';
-import { logEvent, warSupportOf } from './politics';
+import { logEvent, truceInWar, warSupportOf } from './politics';
 import { modifierOf } from './agenda';
 import { randomInt } from './rng';
 import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from './state';
-import { leaveAllWars, makePeaceBetween } from './wars';
+import { conflictById, conflictsOf, leaveAllWars, leaveWar, makePeaceBetween, sideOf, syncWars } from './wars';
 import type { ProvinceId } from './world';
 import type { CivilWarRules } from './civilwar';
 import { goIntoExile } from './wartime';
@@ -239,10 +239,28 @@ export interface PeaceResult {
   costMilli: number;
 }
 
+/** A demand a conference turned down: it cost more than the winner had left ('cost'), or what it asked for was no longer there ('gone'). */
+export interface PeaceRefusal {
+  country: CountryId;
+  demand: Demand;
+  why: 'cost' | 'gone';
+}
+
+/** No record keeps more refusals than this for one winner. */
+export const MAX_REFUSALS = 12;
+
 export interface PeaceRecord {
   hour: number;
   loser: CountryId;
   results: PeaceResult[];
+  /** What each winner had to spend and spent, most points first. Only peace conferences have it, not border wars. */
+  seats?: { country: CountryId; pointsMilli: number; spentMilli: number }[];
+  /** Demands made and not granted. */
+  refused?: PeaceRefusal[];
+  /** Winners whose own demands all failed, so their advisers chose for them. */
+  advised?: CountryId[];
+  /** Subjects of the loser that answer to someone else now. */
+  passed?: { country: CountryId; to: CountryId }[];
 }
 
 export interface Occupation {
@@ -321,6 +339,13 @@ export function whitePeace(state: GameState, land: LandData | undefined, a: Coun
   const until = Math.floor(state.hour / 24) + truceDays;
   // The peace holds for a while: neither may attack the other again before the truce runs out.
   for (const key of makePeaceBetween(state, sideA, sideB)) if (truceDays > 0 && state.diplomacy) (state.diplomacy.truces ??= {})[key] = until;
+  // Calls to a war against the other side of this peace are void: the truce forbids answering them.
+  if (truceDays > 0 && state.diplomacy?.offers) {
+    state.diplomacy.offers = state.diplomacy.offers.filter((o) => {
+      const conflict = o.kind === 'callToArms' ? conflictById(state, o.war!) : undefined;
+      return !conflict || !truceInWar(state, o.to, conflict, o.side!);
+    });
+  }
   if (!land) return;
   for (const p of Object.keys(state.control)) {
     const holder = state.control[Number(p)]!;
@@ -473,9 +498,13 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
     }
   }
   const conf = rules.conference;
-  const seats: ConferenceSeat[] = winners.map((c) => ({
+  // Subjects speak through their overlord: it sits at the table with the ground they hold, and they get no seat of their own.
+  const speaker = (c: CountryId) => { const lord = state.countries[c]!.overlord; return lord && winners.includes(lord) ? lord : c; };
+  const blocMilli: Record<CountryId, number> = {};
+  for (const c of winners) blocMilli[speaker(c)] = (blocMilli[speaker(c)] ?? 0) + (heldMilli[c] ?? 0);
+  const seats: ConferenceSeat[] = winners.filter((c) => speaker(c) === c).map((c) => ({
     country: c,
-    pointsMilli: Math.floor((total * MILLI * conf.joinShareMilli) / MILLI) + Math.floor(((heldMilli[c] ?? 0) * conf.heldValueMilli) / MILLI),
+    pointsMilli: Math.floor((total * MILLI * conf.joinShareMilli) / MILLI) + Math.floor((blocMilli[c]! * conf.heldValueMilli) / MILLI),
     demands: null,
   }));
   // Friends still fighting take in those who get away.
@@ -487,16 +516,82 @@ export function capitulate(state: GameState, land: LandData, rules: PeaceRules, 
   // Its armies are gone with their formations: an army must never list a formation that no longer exists.
   for (const id of sortedIds(state.armies)) if (state.armies[id]!.owner === loser) delete state.armies[id];
   if (state.landings) state.landings = state.landings.filter((l) => state.units[l.unit]);
+  subjectsGiveUp(state, loser);
   leaveAllWars(state, loser);
-  // Ground it held abroad goes back to its owners. Its puppets go their own way.
+  // Ground it held abroad goes back to its owners. Its subjects wait with it for the peace.
   for (const p of Object.keys(state.control)) if (state.control[Number(p)] === loser) delete state.control[Number(p)];
-  for (const c of puppetsOf(state, loser)) state.countries[c]!.overlord = '';
   // A puppet that surrenders on its own is cut loose: its overlord failed to protect it, and the winners decide its fate.
   state.countries[loser]!.overlord = '';
   state.conferences.push({ loser, openedHour: state.hour, deadlineHour: state.hour + conf.deadlineDays * 24, seats });
 }
 
+/**
+ * What a country's subjects do when it gives up. With its government in exile they fight on under
+ * the host, as the Dutch and Belgian colonies did beside Britain; otherwise they leave its wars
+ * with it, and the peace decides who they answer to (`passSubjects`).
+ */
+function subjectsGiveUp(state: GameState, loser: CountryId): void {
+  const host = state.diplomacy?.exiles?.[loser] ?? '';
+  for (const c of puppetsOf(state, loser)) {
+    for (const conflict of conflictsOf(state, c)) {
+      if (host && sideOf(conflict, host) === sideOf(conflict, c)) { conflict.why[c] = conflict.why[c] === 'leader' ? 'leader' : 'subject'; continue; }
+      leaveWar(state, conflict.id, c, false);
+    }
+    if (host && c !== host) state.countries[c]!.overlord = host;
+  }
+  syncWars(state);
+}
+
+/** The winner holding at least half of a country's provinces, or ''. */
+function mainHolder(state: GameState, land: LandData, country: CountryId, winners: ReadonlySet<CountryId>): CountryId {
+  const held: Record<CountryId, number> = {};
+  let all = 0;
+  for (const id of statesOf(state, country)) {
+    for (const p of land.provincesOfState[id] ?? []) {
+      all++;
+      const c = state.control[p];
+      const top = c === undefined ? '' : winners.has(c) ? c : state.countries[c]?.overlord ?? '';
+      if (winners.has(top)) held[top] = (held[top] ?? 0) + 1;
+    }
+  }
+  let best = '';
+  for (const c of sortedIds(held)) if (best === '' || held[c]! > held[best]!) best = c;
+  return best !== '' && held[best]! * 2 >= all ? best : '';
+}
+
+/**
+ * The loser's subjects follow it into the peace. A subject mostly in one winner's hands goes to that
+ * winner. The others stay with a loser that is still its own master, follow one made a puppet to its
+ * new overlord, and go to the winner who gained most when it is gone. With no such winner they are free.
+ */
+function passSubjects(state: GameState, land: LandData, loser: CountryId, winners: ReadonlySet<CountryId>, results: PeaceResult[]): { country: CountryId; to: CountryId }[] {
+  const lord = state.countries[loser]!.overlord;
+  const spent: Record<CountryId, number> = {};
+  for (const r of results) spent[r.country] = (spent[r.country] ?? 0) + r.costMilli;
+  let heir = '';
+  for (const c of sortedIds(spent)) if (!state.countries[c]?.overlord && (heir === '' || spent[c]! > spent[heir]!)) heir = c;
+  const passed: { country: CountryId; to: CountryId }[] = [];
+  for (const c of puppetsOf(state, loser)) {
+    const to = mainHolder(state, land, c, winners) || lord || (isAlive(state, loser) ? loser : heir);
+    // The ground held in it is given back: the peace covers it too.
+    for (const id of statesOf(state, c)) {
+      for (const p of land.provincesOfState[id] ?? []) if (state.control[p] !== undefined && !atWar(state, c, state.control[p]!)) delete state.control[p];
+      const occ = state.occupation[id];
+      if (occ && !occ.annexed && !atWar(state, c, occ.occupier)) delete state.occupation[id];
+    }
+    if (to === loser || to === c) continue;
+    state.countries[c]!.overlord = to;
+    passed.push({ country: c, to });
+  }
+  return passed;
+}
+
 // ---------------------------------------------------------------- the conference
+
+/** Whether a winner, with its subjects, holds every province of a state. */
+export function heldBy(state: GameState, land: LandData, id: StateId, winner: CountryId): boolean {
+  return (land.provincesOfState[id] ?? []).every((p) => { const c = state.control[p]; return c === winner || (c !== undefined && state.countries[c]?.overlord === winner); });
+}
 
 /** What a demand costs the winner now, in thousandths of worth, or -1 when it cannot be granted. */
 export function demandCost(state: GameState, land: LandData, rules: PeaceRules, loser: CountryId, winner: CountryId, demand: Demand): number {
@@ -508,7 +603,7 @@ export function demandCost(state: GameState, land: LandData, rules: PeaceRules, 
     case 'take': {
       if (state.states[demand.state]?.owner !== loser) return -1;
       const cost = stateWorth(state, land, rules, demand.state) * MILLI;
-      const held = (land.provincesOfState[demand.state] ?? []).every((p) => state.control[p] === winner);
+      const held = heldBy(state, land, demand.state, winner);
       return held ? Math.floor((cost * conf.heldDiscountMilli) / MILLI) : cost;
     }
     case 'annex':
@@ -523,6 +618,36 @@ export function demandCost(state: GameState, land: LandData, rules: PeaceRules, 
       return freed.length === 0 ? -1 : Math.floor((sum(freed) * conf.liberateCostMilli) / MILLI);
     }
   }
+}
+
+/**
+ * What a winner's list of demands would cost it with nobody else at the table, read only: each
+ * demand's cost, or -1 for one it could not be given, and the points left. `after` is the land as it
+ * would stand then, so the interface can price what is still on offer with `demandCost`.
+ */
+export function demandBudget(state: GameState, land: LandData, rules: PeaceRules, loser: CountryId, winner: CountryId, pointsMilli: number, demands: Demand[]): { costs: number[]; leftMilli: number; after: GameState } {
+  const after: GameState = { ...state, states: { ...state.states }, countries: { ...state.countries } };
+  const costs = demands.map(() => -1);
+  let leftMilli = pointsMilli;
+  for (let progress = true; progress; ) {
+    progress = false;
+    for (let i = 0; i < demands.length; i++) {
+      if (costs[i]! >= 0) continue;
+      const d = demands[i]!;
+      const cost = after.countries[loser]!.overlord !== '' ? -1 : demandCost(after, land, rules, loser, winner, d);
+      if (cost < 0 || cost > leftMilli) continue;
+      costs[i] = cost;
+      leftMilli -= cost;
+      if (d.kind === 'puppet') after.countries[loser] = { ...after.countries[loser]!, overlord: winner };
+      else for (const id of statesOf(after, loser)) {
+        if (d.kind === 'take' ? id !== d.state : d.kind === 'liberate' && after.states[id]!.core !== d.country) continue;
+        after.states[id] = { ...after.states[id]!, owner: d.kind === 'liberate' ? d.country : winner };
+      }
+      progress = true;
+      break;
+    }
+  }
+  return { costs, leftMilli, after };
 }
 
 export function transfer(state: GameState, land: LandData, id: StateId, to: CountryId): void {
@@ -580,31 +705,69 @@ function grant(state: GameState, land: LandData, rules: PeaceRules, loser: Count
   }
 }
 
-/** Settles a conference: winners take turns, most points first, each granted its next demand it can afford. */
+/**
+ * Settles a conference. Winners take turns, most points first, each granted the first of its
+ * demands it can pay for. A demand that costs too much stays on its list and is tried again every
+ * turn, since annexing or a puppet gets cheaper as others take land. Making the loser a puppet ends
+ * the conference, so it waits until nobody can be granted anything else. A winner that asked for
+ * something and got nothing at all has its advisers choose.
+ */
 export function settleConference(state: GameState, land: LandData, rules: PeaceRules, conference: Conference): PeaceRecord {
   const order = [...conference.seats].sort((a, b) => b.pointsMilli - a.pointsMilli || (a.country < b.country ? -1 : 1));
   const plans = order.map((seat) => (seat.demands ?? planPeaceDemands(state, land, rules, conference, seat.country)).slice(0, rules.conference.maxDemands));
   const left = order.map((seat) => seat.pointsMilli);
-  const cursor = order.map(() => 0);
+  const got = order.map(() => 0);
   const results: PeaceResult[] = [];
+  const refused: PeaceRefusal[] = [];
   const loser = conference.loser;
-  for (let progress = true; progress; ) {
-    progress = false;
-    order.forEach((seat, i) => {
-      // Once the loser is made a puppet, its remaining land is its overlord's to look after: nothing more is taken.
-      if (state.countries[loser]!.overlord !== '') return;
-      while (cursor[i]! < plans[i]!.length) {
-        const demand = plans[i]![cursor[i]!++]!;
-        const cost = demandCost(state, land, rules, loser, seat.country, demand);
-        if (cost < 0 || cost > left[i]!) continue;
-        grant(state, land, rules, loser, seat.country, demand);
-        left[i]! -= cost;
-        results.push({ country: seat.country, demand, costMilli: cost });
+  const give = (i: number, demand: Demand, cost: number) => {
+    const country = order[i]!.country;
+    grant(state, land, rules, loser, country, demand);
+    left[i]! -= cost;
+    got[i]!++;
+    results.push({ country, demand, costMilli: cost });
+    plans[i]!.splice(plans[i]!.indexOf(demand), 1);
+  };
+  /** The first demand on a winner's list it can pay for now. */
+  const next = (i: number) => {
+    for (const demand of plans[i]!) {
+      const cost = demandCost(state, land, rules, loser, order[i]!.country, demand);
+      if (cost >= 0 && cost <= left[i]!) return { demand, cost };
+    }
+    return undefined;
+  };
+  const rounds = () => {
+    for (let progress = true; progress; ) {
+      progress = false;
+      let puppet = -1;
+      order.forEach((_, i) => {
+        const n = next(i);
+        if (!n) return;
+        if (n.demand.kind === 'puppet') { if (puppet < 0) puppet = i; return; }
+        give(i, n.demand, n.cost);
         progress = true;
-        break;
-      }
-    });
-  }
+      });
+      if (progress || puppet < 0) continue;
+      const n = next(puppet)!;
+      give(puppet, n.demand, n.cost);
+      return;
+    }
+  };
+  const asked = conference.seats.filter((s) => s.demands !== null && s.demands.length > 0).map((s) => s.country);
+  rounds();
+  const refuse = () => order.forEach((seat, i) => {
+    if (!asked.includes(seat.country)) return;
+    for (const demand of plans[i]!.slice(0, MAX_REFUSALS)) refused.push({ country: seat.country, demand, why: demandCost(state, land, rules, loser, seat.country, demand) > left[i]! ? 'cost' : 'gone' });
+  });
+  refuse();
+  const advised: CountryId[] = [];
+  order.forEach((seat, i) => {
+    plans[i] = [];
+    if (got[i] || !asked.includes(seat.country) || state.countries[loser]!.overlord !== '' || !isAlive(state, loser)) return;
+    plans[i] = planPeaceDemands(state, land, rules, conference, seat.country);
+    advised.push(seat.country);
+  });
+  if (advised.length > 0) rounds();
   // What nobody took is handed back to the loser.
   for (const p of Object.keys(state.control)) {
     const owner = state.states[land.state[Number(p)] ?? '']?.owner;
@@ -615,11 +778,14 @@ export function settleConference(state: GameState, land: LandData, rules: PeaceR
   endCollaboration(state, loser);
   const touched = new Set<CountryId>([loser, ...results.map((r) => r.country), ...results.flatMap((r) => (r.demand.kind === 'liberate' ? [r.demand.country] : []))]);
   for (const c of [...touched].sort()) fixCapital(state, land, rules, c);
-  if (!isAlive(state, loser)) {
-    state.countries[loser]!.overlord = '';
-    for (const c of puppetsOf(state, loser)) state.countries[c]!.overlord = '';
-  }
-  return { hour: state.hour, loser, results };
+  if (!isAlive(state, loser)) state.countries[loser]!.overlord = '';
+  const passed = passSubjects(state, land, loser, new Set(order.map((x) => x.country)), results);
+  const record: PeaceRecord = { hour: state.hour, loser, results, seats: order.map((x, i) => ({ country: x.country, pointsMilli: x.pointsMilli, spentMilli: x.pointsMilli - left[i]! })) };
+  if (refused.length > 0) record.refused = refused;
+  const helped = advised.filter((c) => got[order.findIndex((x) => x.country === c)]! > 0);
+  if (helped.length > 0) record.advised = helped;
+  if (passed.length > 0) record.passed = passed;
+  return record;
 }
 
 /**
@@ -640,7 +806,7 @@ export function planPeaceDemands(state: GameState, land: LandData, rules: PeaceR
   const held = left
     .map((id) => {
       const provinces = land.provincesOfState[id] ?? [];
-      const mine = provinces.filter((p) => state.control[p] === country).length;
+      const mine = provinces.filter((p) => { const c = state.control[p]; return c === country || (c !== undefined && state.countries[c]?.overlord === country); }).length;
       return { id, share: Math.floor((mine * MILLI) / (provinces.length || 1)), worth: stateWorth(state, land, rules, id) };
     })
     .filter((x) => x.share > 0)

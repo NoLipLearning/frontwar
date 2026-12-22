@@ -251,8 +251,8 @@ export const BRIEFINGS: Record<string, { situation: string; moves: [string, stri
     moves: ['Hold the interior with lines on rivers and hills; trade space for time.', 'Build Workshops where the enemy cannot reach.', 'Look for friends abroad who can send arms.'],
   },
   ITA: {
-    situation: 'Italy has ambitions around the Mediterranean, a sizeable navy and a thin industry.',
-    moves: ['Build industry before adventures; a long war will be fought with what you make.', 'Keep the sea lanes to Africa open.', 'Choose your friends early: Italy is strongest in a faction.'],
+    situation: 'Italy starts the game at war with Ethiopia. It has ambitions around the Mediterranean, a sizeable navy and a thin industry.',
+    moves: ['Finish the war in Ethiopia: form an army, let it face Ethiopia and start an offensive. It sails to Eritrea or Somalia on its own.', 'Build industry before the next adventure; a long war will be fought with what you make.', 'Choose your friends early: Italy is strongest in a faction.'],
   },
   ESP: {
     situation: 'Spain is a divided republic on the edge of civil war, with old mines and little modern industry.',

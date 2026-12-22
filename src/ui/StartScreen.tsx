@@ -22,6 +22,9 @@ export const COUNTRY_LEVELS: Record<string, 'gentle' | 'steady' | 'hard' | 'very
   TUR: 'gentle', YUG: 'hard', ROU: 'steady', BGR: 'steady', GRC: 'hard', HUN: 'steady', CAN: 'gentle', AUS: 'gentle', NZL: 'gentle', ZAF: 'gentle',
 };
 
+/** With fewer Workshops and Arsenals together than this, a country can build and arm next to nothing for years. */
+export const WEAK_INDUSTRY = 5;
+
 /** Years offered for the end of the game. 2100 is the standard: no early end. */
 export const END_YEARS = [1948, 1950, 1955, 1965, 2100];
 
@@ -52,8 +55,9 @@ interface Props {
   /** The computer's strength: levels and what each gives the great powers it plays. */
   computerLevels: Record<string, Partial<Record<string, number>>>;
   onContinue: () => void;
-  /** Opens a save file's text. False when it is not a FrontWar save. */
-  onFile: (text: string) => boolean;
+  /** Opens a save file's text. Returns why it could not be opened, or '' when it was. */
+  onFile: (text: string) => string;
+  onSettings: () => void;
   onMultiplayer: () => void;
 }
 
@@ -69,7 +73,9 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
   const stat = (key: (typeof STAT_KEYS)[number]) => row?.[STAT_KEYS.indexOf(key)] ?? 0;
   const faction = factionOf(state, id);
   const tree = agendaTrees[id];
-  const level = COUNTRY_LEVELS[id] ?? 'steady';
+  const weak = stat('workshops') + stat('arsenals') < WEAK_INDUSTRY;
+  const rated = COUNTRY_LEVELS[id] ?? 'steady';
+  const level = weak && rated !== 'veryHard' ? 'hard' : rated;
   return (
     <div className="country-card" data-testid="country-card">
       <div className="country-card-head">
@@ -80,6 +86,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
         </div>
       </div>
       <p className="country-about" data-testid="country-about">{countryAbout(id, name)}</p>
+      {weak && <p className="country-weak" data-testid="country-weak">{st('country.weak', { workshops: stat('workshops'), arsenals: stat('arsenals') })}</p>}
       {politics && (
         <div className="country-leader">
           <Portrait name={politics.headOfGovernment} small role="politician" />
@@ -104,7 +111,7 @@ function CountryCard({ id, name, state, agendaTrees, colourOf, year }: { id: str
 const LOADING: Record<string, string> = { DEU: 'germany', GBR: 'united-kingdom', FRA: 'france', SUN: 'soviet-union', USA: 'united-states', ITA: 'italy', JPN: 'japan' };
 
 /** The first screen: pick a country and the rules and start, carry on a saved game, or open a save file. */
-export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onMultiplayer }: Props) {
+export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colourOf, saved, difficulties, computerLevels, onNew, onContinue, onFile, onSettings, onMultiplayer }: Props) {
   const [country, setCountry] = useState('DEU');
   const [problem, setProblem] = useState('');
   const [year, setYear] = useState(1936);
@@ -219,7 +226,8 @@ export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colour
                 {saved === '' ? t('start.continueNone') : t('start.continue', { name: nameOf(saved) })}
               </button>
               <button onClick={() => file.current?.click()} data-testid="start-file">{t('start.file')}</button>
-              <button onClick={onMultiplayer}>{t('start.multiplayer')}</button>
+              <button onClick={onMultiplayer} data-testid="start-multiplayer">{t('start.multiplayer')}</button>
+              <button onClick={onSettings} data-testid="start-settings">{wt('settings.open')}</button>
               <input
                 ref={file}
                 type="file"
@@ -229,7 +237,7 @@ export function StartScreen({ state: state1936, stateOf1939, agendaTrees, colour
                   const picked = e.target.files?.[0];
                   e.target.value = '';
                   if (!picked) return;
-                  picked.text().then((text) => setProblem(onFile(text) ? '' : t('start.badFile')));
+                  picked.text().then((text) => setProblem(onFile(text)));
                 }}
               />
             </div>

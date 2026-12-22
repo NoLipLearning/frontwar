@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { armyOfUnits, sortedIds, type GameState, type LandData } from '../sim';
 import { t, type TextKey } from './lang/en';
-import { armyName } from './ArmiesPanel';
+import { armyName, whyNoAttack } from './ArmiesPanel';
+import { operationRoute, theatreOf } from './operationRoute';
 import { RULES } from './useGame';
+import { wt } from './lang/war.en';
 
 interface Props {
   state: GameState;
@@ -48,6 +50,9 @@ export function Outliner({ state, land, player, stateName, onArmy, onFleet, onPl
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
   const inArmy = armyOfUnits(state);
   const loose = sortedIds(state.units).filter((id) => state.units[id]!.owner === player && !inArmy.has(id)).length;
+  // Worked out only while an offensive runs: whether it can get to the enemy at all.
+  const theatre = land && armies.some((a) => a.executing) ? theatreOf(state, land, player) : undefined;
+  const stuck = (a: (typeof armies)[number]) => (theatre && land && a.executing ? whyNoAttack(state, a, operationRoute(state, land, a, theatre)) : '');
   const fleets = sortedIds(state.fleets).map((id) => state.fleets[id]!).filter((f) => f.owner === player);
   const wings = sortedIds(state.wings).map((id) => state.wings[id]!).filter((w) => w.owner === player);
   const section = (key: Section, count: number, body: React.ReactNode) => (
@@ -70,7 +75,7 @@ export function Outliner({ state, land, player, stateName, onArmy, onFleet, onPl
               <button className="link" title={t('outliner.armyWhy', { plan: name(`outliner.plan.${a.plan}`), org: pct(org) })} onClick={() => { onArmy(a.id); if (units[0]) onPlace(units[0].province); }}>
                 {armyName(a)}
               </button>
-              <small> {t('ops.formations', { n: a.units.length })}{fighting ? ` · ${t('outliner.fighting')}` : ''}{a.executing ? ` · ${t('outliner.attacking')}` : ''}</small>
+              <small> {t('ops.formations', { n: a.units.length })}{fighting ? ` · ${t('outliner.fighting')}` : ''}{a.executing ? (stuck(a) ? <span className="bad" title={stuck(a)}> · {wt('outliner.stuck')}</span> : ` · ${t('outliner.attacking')}`) : ''}</small>
               <div className="bar"><div style={{ width: pct(org) }} /></div>
             </li>
           );

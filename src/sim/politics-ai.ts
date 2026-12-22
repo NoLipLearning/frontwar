@@ -29,7 +29,8 @@ import {
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { conflictById, leaderOf, otherSide } from './wars';
-import { earnedOpinion } from './relations';
+import { isPlayer } from './options';
+import { earnedOpinion, opinionOf } from './relations';
 import { bestFreeWar, freeWarScores } from './freeplay';
 import type { LandData } from './land';
 import { treatyBreakWait, underTreaty, wouldSignTreaty } from './treaties';
@@ -158,6 +159,16 @@ export function wouldAnswerCall(state: GameState, rules: PoliticsRules, country:
   return ours * MILLI >= theirs * call.minSideRatioMilli;
 }
 
+/** Why a country will not have a person's faction or application, for the news: it keeps out of factions, the world is still too calm, or it thinks too little of them. */
+export type JoinDoubt = 'aloof' | 'calm' | 'opinion';
+function joinDoubt(state: GameState, rules: PoliticsRules, country: CountryId, offer: Offer): JoinDoubt | undefined {
+  const ai = rules.ai;
+  const me = state.politics[country];
+  if (!ai || !me || offer.kind === 'callToArms') return undefined;
+  if (offer.kind === 'invite' && isolated(state, ai, country)) return 'aloof';
+  return state.diplomacy.alarmMilli < (ai.joinMinAlarmMilli[me.ideology] ?? 0) ? 'calm' : 'opinion';
+}
+
 /** Answers to the faction offers and calls to arms waiting for this country. Cheap: run daily. */
 export function planOfferAnswers(state: GameState, rules: PoliticsRules, country: CountryId): Command[] {
   const out: Command[] = [];
@@ -167,7 +178,8 @@ export function planOfferAnswers(state: GameState, rules: PoliticsRules, country
     let accept = false;
     if (offer.kind === 'callToArms') accept = wouldAnswerCall(state, rules, country, offer);
     else if (faction) accept = offer.kind === 'invite' ? wouldJoin(state, rules, country, faction.leader) : wouldAdmit(state, rules, country, offer.from);
-    out.push({ type: 'diplomacy.answer', country, offer: offer.id, accept });
+    const why = !accept && isPlayer(state, offer.from) ? joinDoubt(state, rules, country, offer) : undefined;
+    out.push({ type: 'diplomacy.answer', country, offer: offer.id, accept, ...(why ? { why } : {}) });
     if (accept) break; // one yes a day; later offers may no longer fit
   }
   return out;
@@ -420,17 +432,43 @@ function stillStanding(state: GameState, country: CountryId): boolean {
   return holder === undefined || holder === country || !isAtWar(state, country, holder);
 }
 
+/** It will not tie its hands towards a country it means to attack, now or later. */
+function meansWarOn(state: GameState, rules: PoliticsRules, country: CountryId, target: CountryId): boolean {
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  return hasWarGoal(state, country, target) || isJustifying(state, country, target) || (!isFree(state) && (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore)));
+}
+
+/** Why a country turns down a treaty a person proposes: we threaten it, it has plans of its own, we are rivals, it thinks too little of us, or it has nothing to fear from us. */
+export type TreatyDoubt = 'threat' | 'plans' | 'rival' | 'opinion' | 'weak';
+
+/**
+ * What stands in the way of `country` signing a treaty that a person playing `from` proposes, or undefined when it
+ * would sign. Stricter than the computer countries are with one another (`wouldSignTreaty`), whose treaties follow
+ * history: a person must not be able to sign away every threat in a week. `seeks`: the country's own strategy wants it.
+ */
+export function treatyDoubt(state: GameState, rules: PoliticsRules, country: CountryId, from: CountryId, seeks: boolean, land?: LandData, armies = armySizes(state)): TreatyDoubt | undefined {
+  if (hasWarGoal(state, from, country) || isJustifying(state, from, country)) return 'threat';
+  if (meansWarOn(state, rules, country, from)) return 'plans';
+  if (seeks) return undefined;
+  if (state.strategy?.[country]?.rival === from) return 'rival';
+  if (rules.relations && opinionOf(state, rules.relations, country, from, rules.ai, land).totalMilli < (rules.treaty?.playerMinOpinionMilli ?? -MILLI * MILLI)) return 'opinion';
+  return wouldSignTreaty(state, country, from, armies, () => false) ? undefined : 'weak';
+}
+
 /** Answers to treaty offers waiting for this country. Run daily, like faction answers. */
-export function planTreatyAnswers(state: GameState, rules: PoliticsRules, country: CountryId, seeks: (from: CountryId) => boolean = () => false): Command[] {
+export function planTreatyAnswers(state: GameState, rules: PoliticsRules, country: CountryId, seeks: (from: CountryId) => boolean = () => false, land?: LandData): Command[] {
   const offers = (state.diplomacy.treatyOffers ?? []).filter((o) => o.to === country);
   if (offers.length === 0) return [];
   const armies = armySizes(state);
-  const day = Math.floor(state.hour / HOURS_PER_DAY);
-  // It will not tie its hands towards a country it means to attack, now or later.
-  const wants = (target: CountryId) =>
-    hasWarGoal(state, country, target) || isJustifying(state, country, target) || (!isFree(state) && (rules.ai?.ambitions ?? []).some((a) => a.country === country && a.target === target && day + 365 >= dayFromText(a.notBefore)));
+  const wants = (target: CountryId) => meansWarOn(state, rules, country, target);
   // A treaty its own strategy seeks is signed whatever the odds, unless it means to attack.
-  return offers.map((o) => ({ type: 'treaty.answer', country, from: o.from, accept: (seeks(o.from) && !wants(o.from)) || wouldSignTreaty(state, country, o.from, armies, wants) }) as Command);
+  return offers.map((o): Command => {
+    if (isPlayer(state, o.from)) {
+      const why = treatyDoubt(state, rules, country, o.from, seeks(o.from), land, armies);
+      return { type: 'treaty.answer', country, from: o.from, accept: !why, ...(why ? { why } : {}) };
+    }
+    return { type: 'treaty.answer', country, from: o.from, accept: (seeks(o.from) && !wants(o.from)) || wouldSignTreaty(state, country, o.from, armies, wants) };
+  });
 }
 
 /**

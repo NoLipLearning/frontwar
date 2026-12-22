@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { newReplayHistory, type PoliticalEvent } from '../src/sim';
+import { newReplayHistory, replayAt, type PoliticalEvent } from '../src/sim';
 import { FLAG_BANDS, FLAG_CHARGES, FLAG_DESIGNS, flagDesign } from '../src/ui/Flag';
 import { FLAG_FILES } from '../src/ui/flags1936';
-import { replayControl } from '../src/ui/Replay';
 import { COUNTRY_LEVELS, END_YEARS, countryAbout } from '../src/ui/StartScreen';
 import { setupText } from '../src/ui/lang/setup.en';
 import { filterNews, newsGroup, type Message } from '../src/ui/messageLog';
@@ -81,22 +80,21 @@ describe('news settings', () => {
     expect(newsGroup('law' as PoliticalEvent['kind'])).toBe('other');
   });
   it('hides what is switched off and keeps log-only news out of the headlines', () => {
-    const news = { wars: 'headline', peace: 'log', treaties: 'off', threats: 'headline', other: 'headline' } as const;
+    const news = { wars: 'headline', peace: 'log', treaties: 'off', threats: 'headline', own: 'headline', other: 'headline' } as const;
     const out = filterNews([message('wars', true), message('peace', true), message('treaties', true), message('other', false)], news);
     expect(out.map((m) => [m.group, m.big])).toEqual([['wars', true], ['peace', false], ['other', false]]);
   });
 });
 
 describe('the replay on the map', () => {
-  it('lists only provinces held by someone other than their owner on the map', () => {
+  it('says who held every province at each step', () => {
     const history = newReplayHistory();
     history.countries = ['POL', 'DEU'];
     history.firstHour = 0;
     history.first = [-1, 0, 0, 1];
     history.last = [-1, 0, 1, 1];
     history.frames = [{ hour: 168, changes: [2, 1] }];
-    const owner = (p: number) => (p === 3 ? 'DEU' : 'POL');
-    expect(replayControl(history, 0, owner)).toEqual({});
-    expect(replayControl(history, 1, owner)).toEqual({ 2: 'DEU' });
+    expect(replayAt(history, 0)).toEqual(['', 'POL', 'POL', 'DEU']);
+    expect(replayAt(history, 1)).toEqual(['', 'POL', 'DEU', 'DEU']);
   });
 });

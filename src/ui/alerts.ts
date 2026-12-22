@@ -1,5 +1,6 @@
 import { locale } from './lang/language';
-import { agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, validateCommand, researchSlots, sortedIds, treeOf, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import { LAW_GROUPS, agendaOf, economyLedger, equipmentLedger, productionLedger, enemiesOf, garrisonNeeds, isAtWar, validateCommand, researchSlots, shipyardCount, sortedIds, treeOf, underTreaty, yardSlots, type Command, type EconomyRules, type GameState, type LandData, type ResearchRules, type SupplyLine } from '../sim';
+import type { FirstMove } from './firstMoves';
 import { wt } from './lang/war.en';
 import { countryName } from './names';
 
@@ -9,14 +10,30 @@ export interface Alert {
 }
 
 /**
+ * What piled-up Mandate could be spent on now, as an alert ID, or '' while there is too little or nothing to
+ * buy: an advisor while there is a free place, then (with twice a law's price in hand) a law or a decision.
+ */
+export function mandateUse(state: GameState, land: LandData | undefined, rules: EconomyRules, player: string): '' | 'mandateAdvisor' | 'mandateLaw' | 'mandateDecision' {
+  const politics = rules.politics;
+  const mandate = state.countries[player]?.mandateMilli ?? 0;
+  if (!politics || mandate < politics.lawChangeCostMilli) return '';
+  const can = (command: Command) => validateCommand(state, command, rules, land).ok;
+  if (politics.advisors.some((a) => can({ type: 'politics.hireAdvisor', country: player, advisor: a.id }))) return 'mandateAdvisor';
+  if (mandate < politics.lawChangeCostMilli * 2) return '';
+  if (LAW_GROUPS.some((group) => politics.laws[group].some((law) => can({ type: 'politics.setLaw', country: player, group, law: law.id })))) return 'mandateLaw';
+  return land?.events?.decisions.some((d) => can({ type: 'decision.take', country: player, decision: d.id })) ? 'mandateDecision' : '';
+}
+
+/**
  * What needs the player's attention right now. Worked out fresh from the state each time it is
  * shown: nothing is stored, so alerts can never go stale or change the game.
  */
-export function alertsFor(state: GameState, land: LandData | undefined, rules: EconomyRules, research: ResearchRules, player: string, supply?: Map<string, SupplyLine>): Alert[] {
+export function alertsFor(state: GameState, land: LandData | undefined, rules: EconomyRules, research: ResearchRules, player: string, supply?: Map<string, SupplyLine>, moves: FirstMove[] = []): Alert[] {
   const me = state.countries[player];
   if (!me) return [];
   const out: Alert[] = [];
   const add = (id: string, values: Record<string, string | number> = {}) => out.push({ id, text: wt(`alert.${id}`, values) });
+  if (moves.some((m) => !m.done)) add('firstMoves', { done: moves.filter((m) => m.done).length, n: moves.length });
   if (state.events?.pending.some((p) => p.country === player)) add('event');
   if (state.conferences.some((c) => c.seats.some((s) => s.country === player && s.demands === null))) add('conference');
   const slots = researchSlots(state, research, player).total - me.research.active.length;
@@ -28,6 +45,15 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
   if (me.production.length === 0 && sortedIds(state.states).some((id) => state.states[id]!.owner === player && state.states[id]!.arsenals > 0)) add('arsenals');
   const idleArsenals = productionLedger(state, rules, player).idle;
   if (me.production.length > 0 && idleArsenals > 0) add('idleArsenals', { n: idleArsenals });
+  const yards = shipyardCount(state, player);
+  if (rules.trade && yards > 0) {
+    const working = yardSlots(rules.trade, yards, me.shipQueue?.length ?? 0).reduce((sum, n) => sum + n, 0);
+    // Yards beyond what the slips can take are no fault of the player's.
+    const most = yardSlots(rules.trade, yards, rules.trade.maxShipQueue).reduce((sum, n) => sum + n, 0);
+    if (most > working) add('shipyards', { n: most - working });
+  }
+  const spend = mandateUse(state, land, rules, player);
+  if (spend) add(spend, { n: Math.floor((me.mandateMilli - 1) / 50_000) * 50 });
   if (land) {
     const short = equipmentLedger(state, rules, land, player).filter((e) => e.shortfall > 0).length;
     if (short > 0) add('equipment', { n: short });
@@ -81,6 +107,6 @@ export function alertsFor(state: GameState, land: LandData | undefined, rules: E
       }
     }
   }
-  for (const goal of state.politics[player]?.warGoals ?? []) add('warGoal', { name: countryName(state, goal.target) });
+  for (const goal of state.politics[player]?.warGoals ?? []) if (!isAtWar(state, player, goal.target) && !underTreaty(state, player, goal.target)) add('warGoal', { name: countryName(state, goal.target) });
   return out;
 }

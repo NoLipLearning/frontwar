@@ -114,7 +114,7 @@ export function ChartsScreen({ state, stats, player, head }: Props) {
           ))}
         </div>
         <p className="hint">{t(`stat.${metric}.hint`)}</p>
-        {n < 2 && <p className="notice" data-testid="charts-early">{t('charts.early', { days: stats.gapDays })}</p>}
+        {n < 2 && <p className="hint" data-testid="charts-early">{t('charts.early', { days: stats.gapDays })}</p>}
         <div className="chart-wrap">
           <svg viewBox={`0 0 ${W} ${H}`} className="chart" onMouseMove={onMove} onMouseLeave={() => setHover(null)} data-testid="chart">
             {[0, 0.25, 0.5, 0.75, 1].map((f) => (

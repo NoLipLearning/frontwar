@@ -22,7 +22,7 @@ import { planAgendaPick } from './agenda';
 import { newReplayHistory, recordReplay, replayDue, type ReplayHistory } from './replay';
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
-import { eventRuleOf } from './events';
+import { askFirst, eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
@@ -101,7 +101,16 @@ export class GameSession {
    * computer players, so their orders never cross the network. A replay leaves it empty,
    * because the recorded commands already hold what the computer did.
    */
-  aiCountries: string[] = [];
+  get aiCountries(): string[] { return this.computers; }
+  set aiCountries(ids: string[]) {
+    this.computers = ids;
+    // An empty list is a replay or a bare session: who plays what is then already in the record or not known.
+    if (ids.length === 0) return;
+    const computers = new Set(ids);
+    const players = sortedIds(this.state.countries).filter((id) => !computers.has(id));
+    if (players.join() !== (this.state.players ?? []).join()) this.record({ type: 'game.players', country: players[0] ?? ids[0]!, players }, this.nextSeq++);
+  }
+  private computers: string[] = [];
   /**
    * Every this many game days the session saves a checkpoint and forgets older commands,
    * so the record stays small however long the game runs (architecture rule 9). 0 turns it off.
@@ -137,6 +146,7 @@ export class GameSession {
   /** `land` is the map as armies see it. It can be supplied once the map has loaded. */
   constructor(state: GameState, readonly rules: EconomyRules, public land?: LandData) {
     this.state = state;
+    if (land) askFirst(state, land);
     this.checkpoint = { hour: state.hour, save: saveGame(state) };
     this.sampleStats();
   }
@@ -449,8 +459,10 @@ export class GameSession {
       }
       // The computer answers events put to it: history unless things have plainly turned out otherwise (relations-ai.ts).
       if (this.land && this.aiCountries.length > 0 && hour % HOURS_PER_DAY === 0 && this.state.events?.pending.length) {
-        for (const waiting of [...this.state.events.pending]) {
-          if (!this.aiCountries.includes(waiting.country)) continue;
+        // One answer can put the next question at once (an aggressor's demand), so look again after each.
+        const seen = new Set<string>();
+        for (let waiting; (waiting = this.state.events.pending.find((p) => !seen.has(p.event) && this.aiCountries.includes(p.country))); ) {
+          seen.add(waiting.event);
           if (eventRuleOf(this.land, waiting)) this.record({ type: 'event.answer', country: waiting.country, event: waiting.event, option: judgeEvent(this.state, this.land, this.rules, waiting) }, this.aiSeq++);
         }
       }
@@ -486,7 +498,7 @@ export class GameSession {
       if (this.rules.politics?.treaty && this.state.diplomacy.treatyOffers?.length && hour % HOURS_PER_DAY === 0) {
         const ai = new Set(this.aiCountries);
         const to = [...new Set(this.state.diplomacy.treatyOffers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
-        for (const country of to) for (const command of planTreatyAnswers(this.state, this.rules.politics, country, (from) => !!this.rules.strategy && seeksTreaty(this.state, strategyOf(this.rules.strategy, country), from))) this.record(command, this.aiSeq++);
+        for (const country of to) for (const command of planTreatyAnswers(this.state, this.rules.politics, country, (from) => !!this.rules.strategy && seeksTreaty(this.state, strategyOf(this.rules.strategy, country), from), this.land)) this.record(command, this.aiSeq++);
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         // Only countries at war have orders to give: most of the world is at peace most of the time.

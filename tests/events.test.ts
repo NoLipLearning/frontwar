@@ -12,6 +12,7 @@ import {
   shareLost,
   capitalHeld,
   surrenderTable,
+  askedFirst,
   type EconomyRules,
   type PeaceRules,
   type EventsData,
@@ -254,5 +255,68 @@ describe('the United States enters the war', () => {
     for (const p of french.slice(0, Math.ceil(french.length / 2))) state.control[p] = 'DEU';
     session.advance(24);
     expect(state.events!.pending.some((p) => p.event === 'barbarossa')).toBe(true);
+  });
+});
+
+describe('the aggressor is asked before a war is started in its name', () => {
+  // The eve of Danzig, without playing the years before it.
+  const eve = (humans: string[]) => {
+    const state = start();
+    state.hour = day('1939-08-30');
+    state.events = { pending: [], done: events.events.filter((e) => e.date < '1939-08-31').map((e) => `${e.id}:${e.options[e.historical]!.id}`), decisions: {} };
+    const session = new GameSession(state, rules, land);
+    session.aiCountries = Object.keys(state.countries).filter((id) => !humans.includes(id));
+    return session;
+  };
+  const waiting = (s: GameSession) => (s.state.events?.pending ?? []).map((p) => `${p.event}>${p.country}`);
+  const atWar = (s: GameSession) => s.state.wars.includes('DEU|POL');
+
+  it('goes as in history on the day when the computer plays both', () => {
+    const session = eve([]);
+    session.advance(day('1939-08-31') - session.state.hour);
+    expect(atWar(session)).toBe(false);
+    session.advance(1);
+    expect(atWar(session)).toBe(true);
+    expect(session.state.events!.done).toContain('danzig:refuse');
+  });
+
+  it('asks a human Germany first: no war without its word, and holding back ends the matter', () => {
+    const session = eve(['DEU']);
+    session.advance(day('1939-09-10') - session.state.hour);
+    expect(waiting(session)).toContain('first.danzig>DEU');
+    expect(waiting(session)).not.toContain('danzig>POL');
+    expect(atWar(session)).toBe(false);
+    expect(session.issue({ type: 'event.answer', country: 'DEU', event: 'first.danzig', option: 1 })).toEqual({ ok: true });
+    session.advance(20 * 24);
+    expect(waiting(session).filter((w) => w.includes('danzig'))).toEqual([]);
+    expect(atWar(session)).toBe(false);
+  });
+
+  it('puts the demand to Poland once Germany sends it, or goes straight to war', () => {
+    const sent = eve(['DEU']);
+    sent.advance(day('1939-08-31') - sent.state.hour);
+    sent.issue({ type: 'event.answer', country: 'DEU', event: 'first.danzig', option: 0 });
+    expect(waiting(sent)).toContain('danzig>POL');
+    sent.advance(1);
+    expect(atWar(sent)).toBe(true);
+    const struck = eve(['DEU']);
+    struck.advance(day('1939-08-31') - struck.state.hour);
+    struck.issue({ type: 'event.answer', country: 'DEU', event: 'first.danzig', option: 2 });
+    expect(atWar(struck)).toBe(true);
+  });
+
+  it('asks Germany first in a saved game that already had Poland waiting (the 1939 start)', () => {
+    const state = start();
+    state.hour = day('1939-08-31');
+    state.events = { pending: [{ event: 'danzig', country: 'POL', hour: state.hour }], done: [], decisions: {} };
+    const session = new GameSession(state, rules, land);
+    expect(waiting(session)).toEqual(['first.danzig>DEU']);
+  });
+
+  it('leaves no event that takes a country to war without asking it', () => {
+    for (const e of events.events) {
+      const attackers = e.options.flatMap((o) => o.effects).flatMap((f) => (f.type === 'war' && f.attacker !== '@' && f.attacker !== e.country ? [[f.attacker, f.target]] : []));
+      for (const [by, target] of attackers) expect([askedFirst(e), target], e.id).toEqual([by, '@']);
+    }
   });
 });

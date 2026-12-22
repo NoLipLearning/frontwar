@@ -123,6 +123,26 @@ function checkNew(value: unknown, path: string, problems: string[]): void {
   else if (Array.isArray(value)) value.forEach((v, i) => checkNew(v, `${path}[${i}]`, problems));
 }
 
+/** The settings a mod writes that nothing in the game reads under that name: most often a slip of the pen. */
+export function modWarnings(mod: unknown, books: Record<BookId, unknown>): string[] {
+  if (!isObject(mod)) return [];
+  const out: string[] = [];
+  for (const key of Object.keys(mod)) if (!['id', 'name', 'version', 'description', 'changes', 'text'].includes(key)) out.push(key);
+  const walk = (base: unknown, patch: unknown, path: string): void => {
+    if (out.length >= MAX_PROBLEMS || !isObject(base) || !isObject(patch)) return;
+    // A table of like entries (technologies, buildings) takes new names; so does an empty one.
+    const values = Object.values(base);
+    const table = values.length === 0 || (values.length >= 2 && values.every(isObject));
+    for (const key of Object.keys(patch)) {
+      if (base[key] === undefined) {
+        if (!table && patch[key] !== null) out.push(`${path}.${key}`);
+      } else walk(base[key], patch[key], `${path}.${key}`);
+    }
+  };
+  if (isObject(mod.changes)) for (const book of BOOKS) walk(books[book], mod.changes[book], `changes.${book}`);
+  return out.slice(0, MAX_PROBLEMS);
+}
+
 /** Everything wrong with a mod against the game's own rule books; empty when it can be used. */
 export function checkMod(mod: unknown, books: Record<BookId, unknown>): string[] {
   const problems: string[] = [];

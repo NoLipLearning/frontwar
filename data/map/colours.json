@@ -1,0 +1,15 @@
+{
+  "note": "The colour of a country wherever the game shows one: the map, counters, cards and drawn flags. Our own muted, period-style choices, set apart from their neighbours' (tests/map-holding.test.ts checks it). Used in place of the colours in public/map/world.json when the game draws (src/ui/map/holding.ts); a country not listed keeps the map file's colour unless it is too close to a neighbour's.",
+  "colours": {
+    "DEU": [88, 94, 100], "GBR": [222, 116, 128], "FRA": [62, 104, 208], "ITA": [62, 160, 64], "SUN": [146, 30, 28],
+    "USA": [60, 152, 144], "JPN": [236, 200, 174], "CHN": [176, 190, 74], "POL": [240, 176, 190],
+    "AUT": [236, 236, 230], "CSK": [70, 186, 182], "HUN": [150, 100, 66], "ROU": [238, 180, 52], "YUG": [98, 92, 178],
+    "BGR": [120, 176, 90], "GRC": [112, 188, 228], "ALB": [168, 60, 108], "TUR": [204, 220, 172],
+    "ESP": [234, 196, 72], "ESP_R": [150, 80, 186], "PRT": [40, 130, 110], "IRL": [92, 186, 92],
+    "NLD": [240, 140, 44], "BEL": [222, 204, 116], "LUX": [120, 216, 226], "CHE": [170, 62, 52],
+    "DNK": [186, 76, 118], "NOR": [148, 110, 92], "SWE": [238, 212, 92], "FIN": [212, 224, 238],
+    "EST": [82, 148, 206], "LVA": [150, 90, 168], "LTU": [198, 198, 100],
+    "XMC": [210, 128, 54], "XCC": [156, 44, 84], "MNG": [122, 132, 188], "THA": [90, 170, 120], "IRN": [70, 130, 116], "AFG": [150, 116, 150], "SAU": [206, 206, 150], "EGY": [226, 206, 116], "ETH": [130, 96, 150], "IND": [196, 110, 78],
+    "CAN": [206, 104, 92], "MEX": [112, 158, 84], "BRA": [84, 166, 96], "ARG": [128, 184, 224], "CHL": [176, 80, 92], "AUS": [206, 150, 74], "NZL": [120, 150, 190], "ZAF": [204, 124, 88]
+  }
+}

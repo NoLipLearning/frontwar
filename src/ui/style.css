@@ -241,12 +241,20 @@ button.danger:hover { background: #5a1f19; }
 .conference { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
 .demands { margin: 4px 0 8px 18px; padding: 0; }
 .demands li { margin: 2px 0; }
+.offers button.too-dear { opacity: 0.65; }
+.peace-overlay { z-index: 24; }
+.peace-card { max-height: calc(100vh - var(--topbar-h, 108px) - 40px); overflow-y: auto; }
+.peace-card .event-picture { max-height: 180px; object-fit: cover; }
+.peace-card h1 { font-size: 1.5rem; }
+.peace-card ul { margin: 4px 0 8px; padding-left: 20px; }
+.peace-card .build { margin-top: 14px; }
+.subject-row td { color: var(--muted); }
 .offers button { text-align: left; }
 .log { margin: 4px 0; padding-left: 16px; font-size: 0.75rem; }
 tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
-.outcome { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; min-width: 360px; }
+.outcome { position: absolute; top: calc(var(--topbar-h, 108px) + 12px); max-height: calc(100% - var(--topbar-h, 108px) - 24px); overflow-y: auto; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; min-width: 360px; }
 .outcome h1 { margin: 0 0 8px; }
-.fallen { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 19; }
+.fallen { position: absolute; top: calc(var(--topbar-h, 108px) + 12px); left: 50%; transform: translateX(-50%); z-index: 19; }
 
 /* Politics and diplomacy */
 .tabs { flex-wrap: wrap; }
@@ -309,8 +317,11 @@ tr.mine th, tr.mine td { color: var(--accent, #e8c46a); }
 [data-testid="armies"] .queue li { padding: 4px 8px; cursor: default; }
 .tabs { flex-wrap: wrap; }
 .units button.active small, .units button.active .muted { color: #3a2a0c; }
+/* A picked button is gold: red, green and orange words on it would not be readable. Rows that stay dark when picked are left out. */
+button.active:not(.army-row, .army-card, .fleet-card, .link) :is(.bad, .good, .warn) { color: inherit; }
 
-.events { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; z-index: 5; pointer-events: none; }
+.events { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; z-index: 5; pointer-events: none; max-height: calc(100% - 24px); overflow-y: auto; }
+.events > * { flex: none; pointer-events: auto; }
 .event-card h2 { margin: 0 0 8px; font-size: 1rem; }
 .event-card button { display: block; width: 100%; margin: 6px 0; text-align: left; }
 /* Charts screen */
@@ -349,6 +360,8 @@ button.small { padding: 0 7px; font-size: 0.85rem; }
 .start-panel { width: min(560px, 100%); }
 .start-panel h1 { margin: 0; font-size: 2rem; letter-spacing: 0.04em; }
 .start-panel h2 { margin: 16px 0 6px; font-size: 1rem; }
+/* Settings and Mods can be opened from the start screen, so they lie over it. */
+.overlay.over-start { z-index: 32; }
 .start-panel button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 
 /* War room, settings and the crash screen (the loading screen is in index.html) */

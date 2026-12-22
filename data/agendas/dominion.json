@@ -302,6 +302,12 @@
    "exclusive": [
     "dom_stand_with_britain"
    ],
+   "available": [
+    {
+     "type": "alarmAtLeast",
+     "milli": 400
+    }
+   ],
    "effects": [
     {
      "type": "leaveFaction",

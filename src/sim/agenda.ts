@@ -16,6 +16,7 @@ import { MILLI, sortedIds, type CountryId, type GameState, type StateId } from '
 import { applyWorldEffect, type EffectContext, type WorldEffect } from './effects';
 import { freeSlots, type Building, type EquipmentId, type ResourceId } from './economy';
 import { leaveAllWars } from './wars';
+import { logEvent, logLand } from './politics';
 import { aiLuck } from './strategy';
 import { addResearchBoost } from './research';
 
@@ -164,6 +165,16 @@ export interface AgendaState {
   /** Goals completed or skipped. Bounded by the size of the tree. */
   done: string[];
   conditions: ActiveCondition[];
+  /** Queued goals dropped because their conditions did not hold when their turn came: the latest few. */
+  skipped?: { goal: string; day: number }[];
+}
+
+const MAX_SKIPPED = 3;
+
+/** The conditions of a goal that do not hold now: it can be queued, but is dropped if they still fail when it would start. */
+export function unmetChecks(state: GameState, country: CountryId, goal: AgendaGoal): AgendaCheck[] {
+  if ((goal.bypass?.length ?? 0) > 0 && allHold(state, country, goal.bypass)) return [];
+  return (goal.available ?? []).filter((c) => !checkHolds(state, country, c));
 }
 
 export function treeOf(book: AgendaBook, country: CountryId): AgendaTree | undefined {
@@ -370,7 +381,10 @@ function startNext(state: GameState, book: AgendaBook, country: CountryId, agend
     const ahead = new Set(agenda.done);
     if (!(goal.requires ?? []).every((group) => group.some((g) => ahead.has(g)))) continue;
     if ((goal.exclusive ?? []).some((g) => ahead.has(g))) continue;
-    if (!allHold(state, country, goal.available) && !bypassed(state, country, goal)) continue;
+    if (!allHold(state, country, goal.available) && !bypassed(state, country, goal)) {
+      agenda.skipped = [...(agenda.skipped ?? []), { goal: next, day: today(state) }].slice(-MAX_SKIPPED);
+      continue;
+    }
     startGoal(state, book, country, agenda, next);
   }
   pruneQueue(state, book, country, agenda);
@@ -552,10 +566,18 @@ function applyEffect(state: GameState, book: AgendaBook, map: AgendaMap | undefi
       break;
     }
     case 'annex':
-      annexCountry(state, country, effect.country);
+      if (Object.values(state.states).some((r) => r.owner === effect.country)) {
+        annexCountry(state, country, effect.country, map);
+        logEvent(state, 'annexed', effect.country, country);
+      }
       break;
     case 'takeStates':
-      for (const id of effect.states) transferState(state, map, id, country);
+      {
+        const taken: Record<CountryId, StateId[]> = {};
+        for (const id of effect.states) { const from = state.states[id]?.owner; if (from && from !== country) (taken[from] ??= []).push(id); }
+        for (const id of effect.states) transferState(state, map, id, country);
+        for (const from of sortedIds(taken)) logLand(state, from, country, taken[from]!);
+      }
       break;
     default:
       applyWorldEffect(state, ctx ?? {}, country, effect);
@@ -575,7 +597,7 @@ export function transferState(state: GameState, map: AgendaMap | undefined, id: 
 }
 
 /** The whole of `target` joins `country`: its states, formations, fleets, air wings and stores. */
-export function annexCountry(state: GameState, country: CountryId, target: CountryId): void {
+export function annexCountry(state: GameState, country: CountryId, target: CountryId, map?: AgendaMap): void {
   const into = state.countries[country];
   const gone = state.countries[target];
   if (!into || !gone || country === target) return;
@@ -588,6 +610,8 @@ export function annexCountry(state: GameState, country: CountryId, target: Count
   for (const p of Object.keys(state.control)) {
     const holder = state.control[Number(p)];
     if (holder === target) state.control[Number(p)] = country;
+    // Ground the new owner had already taken in the war is simply its own now.
+    if (state.control[Number(p)] === country && state.states[map?.state[Number(p)] ?? '']?.owner === country) delete state.control[Number(p)];
   }
   for (const key of sortedIds(gone.stockpile)) into.stockpile[key] = (into.stockpile[key] ?? 0) + gone.stockpile[key]!;
   for (const key of sortedIds(gone.resourceStock)) into.resourceStock[key] = (into.resourceStock[key] ?? 0) + gone.resourceStock[key]!;

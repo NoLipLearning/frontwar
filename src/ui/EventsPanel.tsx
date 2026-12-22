@@ -1,26 +1,65 @@
-import type { Command, CommandResult, DecisionRule, EventsData, GameState, LandData } from '../sim';
-import { decisionCheck, eventRuleOf } from '../sim';
+import type { Command, CommandResult, DecisionRule, EventsData, GameState, LandData, PoliticsRules } from '../sim';
+import { conflictById, dateFromHour, decisionCheck, eventRuleOf, factionOf } from '../sim';
 import { t, type TextKey } from './lang/en';
 import { describeWorldEffect, et, eventKey, type Names } from './lang/events.en';
 import { decisionPictureUrl, eventPictureUrl } from './eventPictures';
 import { CloseButton } from './Hud';
 import { plainReason, tipFor } from './refusals';
 import { countryName as nameOf } from './names';
+import { RULES } from './useGame';
+import { pt } from './lang/peace.en';
 
 const DECISION_GROUPS = ['national', 'war', 'peace', 'general'] as const;
 
 /** The heading a decision is listed under: its country's own, war, peace, or for anyone at any time. */
 const decisionGroup = (d: DecisionRule): (typeof DECISION_GROUPS)[number] => (d.countries ? 'national' : d.atWarOnly ? 'war' : d.atPeaceOnly ? 'peace' : 'general');
 
-/** Events put to the player, as cards with a button per answer, treaty offers, and the menu of decisions. */
+const dayText = (day: number) => {
+  const d = dateFromHour(day * 24);
+  return `${d.day}.${d.month}.${d.year}`;
+};
+
+/** What it takes to get out of a treaty once signed. */
+const breaking = (rules?: PoliticsRules) => (rules?.treaty ? ` ${t('offer.treaty.breaking', { days: rules.treaty.minBreakDays ?? 0, n: rules.treaty.breakMandateMilli / 1000, stability: Math.abs(rules.treaty.breakStabilityMilli) / 10 })}` : '');
+
+/** One call to arms, faction invitation or request to join, with what each answer does and its last day. */
+function OfferCard({ state, rules, player, offer, issue }: { state: GameState; rules?: PoliticsRules; player: string; offer: GameState['diplomacy']['offers'][number]; issue: (c: Command) => CommandResult }) {
+  const name = (id: string) => nameOf(state, id);
+  const conflict = offer.kind === 'callToArms' ? conflictById(state, offer.war ?? -1) : undefined;
+  const faction = state.diplomacy.factions[offer.faction];
+  const enemy = conflict ? name(offer.side === 'attackers' ? conflict.defenderLeader : conflict.attackerLeader) : '';
+  const values = { from: name(offer.from), enemy, faction: faction?.name ?? '', leader: faction ? name(faction.leader) : '' };
+  const cost = offer.kind === 'callToArms' && !offer.renewed && factionOf(state, player)?.members.includes(offer.from) ? (rules?.callToArms?.declineCostMilli ?? 0) / 1000 : 0;
+  const answers = [
+    { accept: true, label: t(`offer.${offer.kind}.accept` as TextKey, values), does: t(`offer.${offer.kind}.acceptDoes` as TextKey, values) },
+    { accept: false, label: t(`offer.${offer.kind}.refuse` as TextKey, values), does: offer.kind === 'callToArms' && cost > 0 ? t('offer.callToArms.refuseCosts', { n: cost }) : t(`offer.${offer.kind}.refuseDoes` as TextKey, values) },
+  ];
+  return (
+    <section className="panel event-card" data-testid={`offer-card-${offer.kind}`}>
+      <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-diplomacy.webp`} alt="" loading="lazy" />
+      <h2>{t(`offer.${offer.kind}.title` as TextKey, values)}</h2>
+      {answers.map((a) => (
+        <div key={String(a.accept)}>
+          <button onClick={() => issue({ type: 'diplomacy.answer', country: player, offer: offer.id, accept: a.accept })}>{a.label}</button>
+          <p className="muted">{a.does}</p>
+        </div>
+      ))}
+      <p className="muted">{t('offer.until', { date: dayText(offer.untilDay) })}</p>
+    </section>
+  );
+}
+
+/** Events put to the player, as cards with a button per answer, calls to arms, faction and treaty offers, and the menu of decisions. */
 export function EventsPanel({ state, land, player, issue, decisionsOpen, onCloseDecisions, stateName }: { state: GameState; land?: LandData; player: string; issue: (c: Command) => CommandResult; decisionsOpen: boolean; onCloseDecisions?: () => void; stateName?: (id: string) => string }) {
   const data: EventsData | undefined = land?.events;
   if (!data) return null;
   const waiting = (state.events?.pending ?? []).filter((p) => p.country === player);
   const offers = (state.diplomacy?.treatyOffers ?? []).filter((o) => o.to === player);
-  if (waiting.length === 0 && offers.length === 0 && !decisionsOpen) return null;
+  const peaceOffers = (state.diplomacy?.peaceOffers ?? []).filter((o) => o.to === player);
+  const asks = (state.diplomacy?.offers ?? []).filter((o) => o.to === player);
+  if (waiting.length === 0 && offers.length === 0 && asks.length === 0 && peaceOffers.length === 0 && !decisionsOpen) return null;
   const countryName = (id: string) => nameOf(state, id);
-  const names: Names = { country: countryName, state: stateName ?? ((id) => id) };
+  const names: Names = { country: countryName, state: stateName ?? ((id) => id), treatyDays: land?.politicsRules?.treaty?.days, conditions: { ...RULES.agendas?.conditions, ...data.conditions } };
   // Decisions only for this country, its government and its time are listed; the rest would only clutter.
   const open = data.decisions.filter((d) => {
     if (d.countries && !d.countries.includes(player)) return false;
@@ -33,15 +72,18 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
       {waiting.map((w) => {
         const rule = eventRuleOf(land, w);
         if (!rule) return null;
-        const k = eventKey(w.event);
-        const values = { from: countryName(w.from ?? ''), list: (w.states ?? []).map(names.state).join(', ') };
+        // The question put to an aggressor before an event has one set of text for all of them.
+        const asked = rule.asks ? data.events.find((e) => e.id === rule.asks) : undefined;
+        const k = asked ? 'first' : eventKey(w.event);
+        const values = { from: countryName(w.from ?? ''), list: (w.states ?? []).map(names.state).join(', '), target: countryName(asked?.country ?? ''), matter: asked ? et(`event.${asked.id}.title`) : '' };
         return (
           <section key={w.event} className="panel event-card" data-testid={`event-${w.event}`}>
-            <img className="event-picture" src={eventPictureUrl(w.event)} alt="" loading="lazy" />
+            <img className="event-picture" src={eventPictureUrl(asked?.id ?? w.event)} alt="" loading="lazy" />
             <h2>{et(`event.${k}.title`, values)}</h2>
             <p>{et(`event.${k}.text`, values)}</p>
             {rule.options.map((o, i) => {
               const effects = o.effects.map((e) => describeWorldEffect(e, player, names));
+              if (i === 0 && asked) effects.unshift(et('effect.w.asks', values));
               if (i === 0 && w.from) effects.unshift(et('effect.w.transferStates', { list: values.list, to: values.from }));
               const why = [...(effects.length > 0 ? effects : [et('effect.w.nothing')]), ...(i === rule.historical && !w.from ? [t('events.historical')] : [])].join('\n');
               return (
@@ -54,6 +96,7 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
           </section>
         );
       })}
+      {asks.map((o) => <OfferCard key={`offer-${o.id}`} state={state} rules={land?.politicsRules} player={player} offer={o} issue={issue} />)}
       {offers.map((o) => (
         <section key={`treaty-${o.from}`} className="panel event-card" data-testid={`treaty-${o.from}`}>
           <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-diplomacy.webp`} alt="" loading="lazy" />
@@ -61,6 +104,16 @@ export function EventsPanel({ state, land, player, issue, decisionsOpen, onClose
           <p>{et('treaty.offered', { from: countryName(o.from) })}</p>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: true })}>{et('treaty.accept')}</button>
           <button onClick={() => issue({ type: 'treaty.answer', country: player, from: o.from, accept: false })}>{et('treaty.refuse')}</button>
+          <p className="muted">{t('offer.treaty.does', { years: Math.round((o.days ?? land?.politicsRules?.treaty?.days ?? 1825) / 365), date: dayText(o.untilDay) })}{breaking(land?.politicsRules)}</p>
+        </section>
+      ))}
+      {peaceOffers.map((o) => (
+        <section key={`peace-${o.from}`} className="panel event-card" data-testid={`peace-offer-${o.from}`}>
+          <img className="event-picture" src={`${import.meta.env.BASE_URL}art/events/event-peace.webp`} alt="" loading="lazy" />
+          <h2>{pt('offer.title')}</h2>
+          <p>{pt('offer.text', { from: countryName(o.from) })}</p>
+          <button onClick={() => issue({ type: 'relations.answerPeace', country: player, from: o.from, accept: true })}>{pt('offer.accept')}</button>
+          <button onClick={() => issue({ type: 'relations.answerPeace', country: player, from: o.from, accept: false })}>{pt('offer.refuse')}</button>
         </section>
       ))}
       {decisionsOpen && (

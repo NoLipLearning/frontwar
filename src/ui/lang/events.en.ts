@@ -1,5 +1,5 @@
 import { fill, locale, localise } from './language';
-import type { WorldEffect } from '../../sim';
+import type { Modifiers, WorldEffect } from '../../sim';
 import { en } from './en';
 import { at } from './agendas.en';
 import { eventStory } from './events-story.en';
@@ -31,6 +31,12 @@ export const effectText: Record<string, string> = {
   'effect.w.convoysWord': 'convoys',
   'effect.w.demand': '{from} demands {list} from its owner, who may give way or refuse',
   'effect.w.transferStates': '{list} go to {to}',
+  'effect.w.asks': '{target} is asked, and may give way or refuse. A refusal means war.',
+  'event.first.title': '{matter}: our word first',
+  'event.first.text': 'Nothing has been sent to {target} yet. If we send the demand, they must give way or be at war with us. If we hold back, the matter is dropped for good.',
+  'event.first.demand': 'Send the demand',
+  'event.first.hold': 'Hold back',
+  'event.first.war': 'Declare war at once',
   'effect.w.annexedBy': '{country} becomes part of {to}',
   'effect.w.raise': '{n} new {formation} {n:formation|formations} at the capital{who}',
   'effect.w.manpower': '{sign}{n} {n:man|men} for the army',
@@ -42,14 +48,14 @@ export const effectText: Record<string, string> = {
   'effect.w.endCondition': 'Ends the Condition {name}',
   'effect.w.days': '{n} {n:day|days}',
   'effect.w.forGood': 'until ended',
-  'effect.w.arsenal': 'One more Arsenal in the capital\'s state, if there is room',
-  'effect.w.workshop': 'One more Workshop in the capital\'s state, if there is room',
-  'effect.w.shipyard': 'One more Shipyard in the capital\'s state, if there is room',
+  'effect.w.arsenal': 'One more Arsenal in the capital\'s state, or where there is most room',
+  'effect.w.workshop': 'One more Workshop in the capital\'s state, or where there is most room',
+  'effect.w.shipyard': 'One more Shipyard on the capital\'s coast, or on your coast with most room',
   'effect.w.infrastructure': 'One more level of infrastructure in the capital\'s state',
   'effect.w.forts': 'One more level of forts in the capital\'s state',
   'effect.w.level.antiAir': 'One more level of anti-aircraft guns in the capital\'s state',
   'effect.w.level.radar': 'One more level of radar in the capital\'s state',
-  'effect.w.level.coastalForts': 'One more level of coastal forts in the capital\'s state',
+  'effect.w.level.coastalForts': 'One more level of coastal forts on the capital\'s coast, or your first other coast',
   'effect.w.level.refineries': 'One more refinery in the capital\'s state',
   'effect.w.resource': '{sign}{n} thousand tonnes of {resource} a year',
   'effect.w.nothing': 'Nothing changes',
@@ -119,6 +125,13 @@ export interface Names {
   state: (id: string) => string;
   /** Days a treaty runs when an effect does not say. */
   treatyDays?: number;
+  /** What each Condition does, so an answer that brings one can say so. */
+  conditions?: Record<string, Modifiers>;
+}
+
+/** What a Condition does, one line for each figure it moves. */
+export function describeModifiers(mods: Modifiers): string[] {
+  return Object.entries(mods).map(([key, milli]) => at(`modifier.${key}`, { sign: sign(milli!), n: key === 'dailyMandateMilli' ? Math.abs(milli!) / 1000 : Math.abs(milli!) / 10 }));
 }
 
 /** One line in plain words for an effect. `self` is the country '@' stands for. */
@@ -153,7 +166,7 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
       const parts = [x.government && et('effect.w.leader.government', { name: x.government }), x.state && et('effect.w.leader.state', { name: x.state }), x.ideology && et('effect.w.leader.ideology', { name: et(`ideology.${x.ideology}`) })].filter(Boolean);
       return et('effect.w.leader', { who: parts.join(', ') }) + who(x.country);
     }
-    case 'condition': return et('effect.w.condition', { name: et(`condition.${x.condition}`), length: x.days > 0 ? et('effect.w.days', { n: x.days }) : et('effect.w.forGood') }) + who(x.country);
+    case 'condition': return et('effect.w.condition', { name: et(`condition.${x.condition}`), length: x.days > 0 ? et('effect.w.days', { n: x.days }) : et('effect.w.forGood') }) + who(x.country) + (names.conditions?.[x.condition] ? `: ${describeModifiers(names.conditions[x.condition]!).join(', ')}` : '');
     case 'endCondition': return et('effect.w.endCondition', { name: et(`condition.${x.condition}`) });
   }
   const other = e as { type: string; building?: string; resource?: string; amount?: number };

@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY } from './calendar';
-import { atWarAtAll, factionOf, isAtWar, logEvent, overlordOf, type PoliticsRules } from './politics';
+import { atWarAtAll, factionOf, isAtWar, logEvent, overlordOf, tellDecline, tellNoAnswer, type PoliticsRules } from './politics';
+import { isPlayer } from './options';
 import { MILLI, type CountryId, type GameState } from './state';
 
 /**
@@ -28,19 +29,23 @@ export interface TreatyRules {
   breakAlarmMilli: number;
   /** A treaty cannot be broken in its first this many days. Absent = it can be broken at once. */
   minBreakDays?: number;
+  /** What a computer country must think of a person's country (opinion, thousandths) to sign what that person proposes. */
+  playerMinOpinionMilli?: number;
 }
 
 export interface TreatyOffer {
   from: CountryId;
   to: CountryId;
   untilDay: number;
+  /** How long the treaty would run, when not the rules' length. */
+  days?: number;
 }
 
 export type TreatyCommand =
   /** Offer a non-aggression treaty to another country. */
   | { type: 'treaty.offer'; country: CountryId; target: CountryId }
   /** Answer an offer from `from`. */
-  | { type: 'treaty.answer'; country: CountryId; from: CountryId; accept: boolean }
+  | { type: 'treaty.answer'; country: CountryId; from: CountryId; accept: boolean; /** Why the computer declined, for the news (`TreatyDoubt`). */ why?: string }
   /** Tear up the treaty with `target`, so war becomes possible. */
   | { type: 'treaty.break'; country: CountryId; target: CountryId };
 
@@ -91,6 +96,19 @@ export function signTreaty(state: GameState, a: CountryId, b: CountryId, days: n
   d.treatyOffers = (d.treatyOffers ?? []).filter((o) => pair(o.from, o.to) !== pair(a, b));
   if (d.treatyOffers.length === 0) delete d.treatyOffers;
   logEvent(state, 'treaty', a, b);
+}
+
+/**
+ * The two agree on a treaty through an event or an Agenda goal of `self`'s. A person on the other side is asked:
+ * the treaty becomes an open offer. Anyone else signs at once.
+ */
+export function agreeTreaty(state: GameState, self: CountryId, a: CountryId, b: CountryId, days: number, offerDays: number): void {
+  const asked = [a, b].find((c) => c !== self && isPlayer(state, c));
+  if (!asked) return signTreaty(state, a, b, days);
+  const from = asked === a ? b : a;
+  if (from === asked || isAtWar(state, a, b)) return;
+  const offers = state.diplomacy.treatyOffers ?? [];
+  if (!offers.some((o) => pair(o.from, o.to) === pair(a, b))) state.diplomacy.treatyOffers = [...offers, { from, to: asked, untilDay: today(state) + offerDays, days }];
 }
 
 /** Ends the treaty between the two. `by` pays for it if rules are given; an event or a war may end one for free. */
@@ -164,11 +182,14 @@ export function applyTreatyCommand(state: GameState, rules: PoliticsRules, comma
       state.countries[command.country]!.mandateMilli -= r.offerCostMilli;
       d.treatyOffers = [...(d.treatyOffers ?? []), { from: command.country, to: command.target, untilDay: today(state) + r.offerDays }];
       break;
-    case 'treaty.answer':
+    case 'treaty.answer': {
+      const offer = (d.treatyOffers ?? []).find((o) => o.from === command.from && o.to === command.country);
       d.treatyOffers = (d.treatyOffers ?? []).filter((o) => !(o.from === command.from && o.to === command.country));
       if (d.treatyOffers.length === 0) delete d.treatyOffers;
-      if (command.accept) signTreaty(state, command.from, command.country, r.days);
+      if (command.accept) signTreaty(state, command.from, command.country, offer?.days ?? r.days);
+      else tellDecline(state, command.country, command.from, 'treaty', command.why);
       break;
+    }
     case 'treaty.break':
       breakTreaty(state, r, command.country, command.target);
       break;
@@ -181,6 +202,7 @@ export function dailyTreaties(state: GameState): void {
   if (!d || (!d.treaties && !d.treatyOffers && !d.treatySigned)) return;
   const day = today(state);
   if (d.treatyOffers) {
+    for (const o of d.treatyOffers) if (o.untilDay <= day && state.countries[o.to]) tellNoAnswer(state, o.to, o.from, 'treaty');
     d.treatyOffers = d.treatyOffers.filter((o) => o.untilDay > day && state.countries[o.from] && state.countries[o.to]);
     if (d.treatyOffers.length === 0) delete d.treatyOffers;
   }

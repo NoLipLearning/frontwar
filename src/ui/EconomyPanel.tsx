@@ -1,6 +1,6 @@
 import { locale } from './lang/language';
 import type { ReactNode } from 'react';
-import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, shipWorkDaily, yardEfficiency, baseHolder, fleetSize, resourceLedger, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
+import { MILLI, bestSeller, exportShareMilli, dealWorkshops, shipyardCount, shipWorkDaily, yardEfficiency, baseHolder, fleetSize, shipTotals, sortedIds, type Building, type Command, type CommandResult, type GameState, type LandData } from '../sim';
 import { en as EN_KEYS, t, type TextKey } from './lang/en';
 import { ArtIcon, EquipmentPicture } from './Art';
 import { IntelPanel } from './IntelPanel';
@@ -60,6 +60,8 @@ interface Props {
   buildTool: Building | '';
   onBuildTool: (building: Building | '') => void;
   colourOf: (id: string) => readonly [number, number, number] | undefined;
+  /** The app's short notice at the bottom of the screen. */
+  flash: (text: string) => void;
 }
 
 /** A raw material's name. */
@@ -69,7 +71,7 @@ const resourceName = (id: string) => (`resource.${id}` in EN_KEYS ? t(`resource.
 const kt = (tonnes: number) => (tonnes / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 /** The country's Workshops and what they are building, with the cause of every number on hover. */
-export function EconomyPanel({ state, player, tab, head, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, diplomacyTarget, armies, selectedProvince, placeName, buildTool, onBuildTool, colourOf }: Props) {
+export function EconomyPanel({ state, player, tab, head, stateName, issue, land, baseName, seaName, fleetId, onPickFleet, convoysInUse, airTarget, airfieldNames, mapCountry, diplomacyTarget, armies, selectedProvince, placeName, buildTool, onBuildTool, colourOf, flash }: Props) {
   const equipmentName = (id: string) => (`equipment.${id}` in EN_KEYS ? t(`equipment.${id}` as TextKey) : id);
   /** Shipyards that can work on one ship: all of the country's, up to the limit for one hull. */
   const yards = Math.min(shipyardCount(state, player), RULES.trade?.maxYardsPerShip ?? Infinity);
@@ -82,7 +84,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
       {tab === 'diplomacy' && <DiplomacyPanel state={state} player={player} issue={issue} target={diplomacyTarget} colourOf={colourOf} land={land} stateName={stateName} />}
       {tab === 'armies' && armies}
       {tab === 'equipment' && <EquipmentScreen state={state} land={land} player={player} />}
-      {tab === 'army' && <FormationsPanel state={state} player={player} issue={issue} land={land} selectedProvince={selectedProvince} placeName={placeName} />}
+      {tab === 'army' && <FormationsPanel state={state} player={player} flash={flash} issue={issue} land={land} selectedProvince={selectedProvince} placeName={placeName} />}
       {tab === 'air' && <AirPanel state={state} player={player} issue={issue} land={land} stateName={stateName} target={airTarget} airfieldNames={airfieldNames} />}
       {tab === 'navy' && <Navy state={state} player={player} issue={issue} land={land} baseName={baseName} seaName={seaName} fleetId={fleetId} onPickFleet={onPickFleet} convoysInUse={convoysInUse} />}
       {tab === 'navy' && RULES.trade && (
@@ -124,7 +126,7 @@ export function EconomyPanel({ state, player, tab, head, stateName, issue, land,
         </div>
       )}
       {tab === 'navy' && <p className="hint">{t('navy.note')}</p>}
-      {tab === 'resources' && <TradeScreen state={state} player={player} issue={issue} colourOf={colourOf} embargoes={<EmbargoSection state={state} player={player} issue={issue} />} />}
+      {tab === 'resources' && <TradeScreen state={state} player={player} land={land} issue={issue} colourOf={colourOf} embargoes={<EmbargoSection state={state} player={player} issue={issue} />} />}
       {tab === 'production' && <ProductionScreen state={state} player={player} land={land} issue={issue} />}
       {tab === 'construction' && <ConstructionScreen state={state} player={player} stateName={stateName} issue={issue} buildTool={buildTool} onBuildTool={onBuildTool} />}
     </section>

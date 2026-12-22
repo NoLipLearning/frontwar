@@ -1,4 +1,4 @@
-import { setLanguage } from './lang/language';
+import { LANGUAGES, setLanguage } from './lang/language';
 import { useSyncExternalStore } from 'react';
 
 /** Things a key can do. The names are also the text keys (`key.<action>` in war.en.ts). */
@@ -41,6 +41,8 @@ export interface Settings {
   skin: string;
   /** The night map: cooler, darker colours with the lights of towns, as at a command post after dark. */
   nightMap: boolean;
+  /** Shows the tools for testing the game: the console and its key, the test controls and the stretched test language. */
+  devTools: boolean;
 }
 
 /** Skins offered in Settings. Each is a folder of pictures in public/art/ui/<name>/ with the file names in tools/art/ui-spec.json. */
@@ -55,19 +57,25 @@ export const TEXT_SIZES = [85, 100, 115, 130, 150, 175, 200];
 export const UI_SCALES = [80, 90, 100, 110, 125, 150];
 
 /** The kinds of news the message log sorts what happens into. The names are also text keys (`news.group.<id>` in setup.en.ts). */
-export const NEWS_GROUPS = ['wars', 'peace', 'treaties', 'threats', 'other'] as const;
+export const NEWS_GROUPS = ['wars', 'peace', 'treaties', 'threats', 'own', 'other'] as const;
 export type NewsGroup = (typeof NEWS_GROUPS)[number];
 export const NEWS_MODES = ['headline', 'log', 'off'] as const;
 export type NewsMode = (typeof NEWS_MODES)[number];
-const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'headline', treaties: 'headline', threats: 'headline', other: 'headline' };
+const DEFAULT_NEWS: Record<NewsGroup, NewsMode> = { wars: 'headline', peace: 'headline', treaties: 'headline', threats: 'headline', own: 'headline', other: 'headline' };
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = { pause: 'Space', faster: 'Equal', slower: 'Minus', charts: 'KeyC', console: 'Backquote', warRoom: 'KeyI', research: 'KeyW', agenda: 'KeyA', decisions: 'KeyD', save: 'F5', politics: 'KeyQ', diplomacy: 'KeyE', trade: 'KeyR', construction: 'KeyT', production: 'KeyY', recruit: 'KeyU', navy: 'KeyN', air: 'KeyF', intel: 'KeyG', ledger: 'KeyL', outliner: 'KeyO', wiki: 'KeyH', mapMode: 'KeyM', find: 'Slash', home: 'Home', idle: 'Period', help: 'F1' };
 /** Raised when the default keys change (2: the screen keys in a row, Q W E R T Y U I). */
 const KEYS_VERSION = 2;
 /** Raised when the default way of picking formations changes (1: a plain left drag boxes formations). */
 const SELECT_VERSION = 1;
-const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: true, selectVersion: SELECT_VERSION, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true };
+const DEFAULTS: Settings = { keys: DEFAULT_KEYS, keysVersion: KEYS_VERSION, autosaveDays: 90, pauseOnEvent: true, pauseOnWar: true, pauseOnBattle: false, textSize: 100, highContrast: false, calm: false, dragSelects: true, selectVersion: SELECT_VERSION, edgeScroll: true, language: 'en', skin: 'chatgpt', uiScale: 100, colourBlind: false, news: DEFAULT_NEWS, nightMap: true, devTools: false };
 const KEY = 'frontwar.settings';
+
+/** The choices offered for the days between autosaves. */
+export const AUTOSAVE_DAYS = [0, 30, 90, 365];
+
+/** Keys that keep their own jobs, or only work held down with another, and so are never bound to an action. */
+export const reservedKey = (code: string) => /^(Digit|Arrow|Page|Numpad|Control|Shift|Alt|Meta|OS)|^(Escape|Tab|ContextMenu|CapsLock)$/.test(code);
 
 /** Settings from saved or imported text, every missing or odd part replaced by its default. Unknown names are dropped. */
 export function normalise(saved: Partial<Settings>): Settings {
@@ -76,9 +84,26 @@ export function normalise(saved: Partial<Settings>): Settings {
     if (k in saved && typeof saved[k] === typeof DEFAULTS[k]) (known as Record<string, unknown>)[k] = saved[k];
   }
   saved = known;
-  {
-    return { ...DEFAULTS, ...saved, uiScale: UI_SCALES.includes(saved.uiScale ?? 0) ? saved.uiScale! : 100, news: { ...DEFAULT_NEWS, ...(saved.news ?? {}) }, selectVersion: SELECT_VERSION, dragSelects: saved.selectVersion === SELECT_VERSION ? saved.dragSelects ?? DEFAULTS.dragSelects : DEFAULTS.dragSelects, keysVersion: KEYS_VERSION, keys: saved.keysVersion === KEYS_VERSION ? { ...DEFAULT_KEYS, ...(saved.keys ?? {}) } : DEFAULT_KEYS };
+  const keys = { ...DEFAULT_KEYS };
+  if (saved.keysVersion === KEYS_VERSION) {
+    for (const action of KEY_ACTIONS) {
+      const code: unknown = saved.keys?.[action];
+      if (typeof code === 'string' && code !== '' && !reservedKey(code)) keys[action] = code;
+    }
   }
+  const news = { ...DEFAULT_NEWS };
+  for (const group of NEWS_GROUPS) {
+    const mode = saved.news?.[group];
+    if (mode !== undefined && NEWS_MODES.includes(mode)) news[group] = mode;
+  }
+  const out: Settings = { ...DEFAULTS, ...saved, keys, news, keysVersion: KEYS_VERSION, selectVersion: SELECT_VERSION, dragSelects: saved.selectVersion === SELECT_VERSION ? saved.dragSelects ?? DEFAULTS.dragSelects : DEFAULTS.dragSelects };
+  // A figure or name the game does not offer would leave it unreadable: the default stands instead.
+  if (!(out.textSize >= TEXT_SIZES[0]! && out.textSize <= TEXT_SIZES.at(-1)!)) out.textSize = DEFAULTS.textSize;
+  if (!UI_SCALES.includes(out.uiScale)) out.uiScale = DEFAULTS.uiScale;
+  if (!AUTOSAVE_DAYS.includes(out.autosaveDays)) out.autosaveDays = DEFAULTS.autosaveDays;
+  if (!ALL_SKINS.includes(out.skin)) out.skin = DEFAULTS.skin;
+  if (!Object.hasOwn(LANGUAGES, out.language)) out.language = DEFAULTS.language;
+  return out;
 }
 
 function read(): Settings {
@@ -91,6 +116,8 @@ function read(): Settings {
 
 let current = read();
 applyLook(current);
+// A narrower or wider window changes what fits.
+if (typeof window !== 'undefined') window.addEventListener('resize', () => applyLook(current));
 const listeners = new Set<() => void>();
 
 export const settings = {
@@ -150,6 +177,18 @@ export function skinFolder(skin: string): string {
   return typeof document === 'undefined' ? rel : new URL(rel, document.baseURI).href;
 }
 
+/**
+ * The sizes a window of this width can take. The interface as a whole stops growing where the screen
+ * would no longer hold it (never below 100%, so choosing a small size still works everywhere). The top
+ * bar is held further in, so large text never pushes its clock and buttons off the screen: `bar` is
+ * what it is shrunk by, while every other panel keeps the full text size.
+ */
+export function fitScale(width: number, textSize: number, uiScale: number): { ui: number; bar: number } {
+  const ui = Math.min(uiScale, Math.max(100, Math.floor(width / 12)));
+  const bar = Math.min(1, Math.max(100, width / 11.5) / ((ui * textSize) / 100));
+  return { ui, bar };
+}
+
 /** Puts the look settings on the page: text size, contrast, motion, skin and language. */
 export function applyLook(s: Settings): void {
   setLanguage(s.language);
@@ -160,7 +199,9 @@ export function applyLook(s: Settings): void {
   root.classList.toggle('calm', s.calm);
   root.classList.toggle('colour-blind', s.colourBlind);
   // The interface is scaled as a whole and the map scaled back, so the map keeps its sharpness and its own zoom.
-  root.style.setProperty('--ui-scale', String(s.uiScale / 100));
+  const fit = fitScale(typeof window === 'undefined' ? 1920 : window.innerWidth, s.textSize, s.uiScale);
+  root.style.setProperty('--ui-scale', String(fit.ui / 100));
+  root.style.setProperty('--bar-fit', String(fit.bar));
   const skin = effectiveSkin(s);
   root.dataset.skin = skin;
   const folder = skinFolder(skin);
@@ -177,5 +218,7 @@ export const useSkinned = () => effectiveSkin(useSettings()) !== 'plain';
 
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get);
 
-/** A key as people know it: "W" for KeyW, "5" for Digit5. */
-export const keyLabel = (code: string) => code.replace(/^Key|^Digit/, '').replace('Backquote', '`').replace('Equal', '=').replace('Minus', '-');
+const KEY_NAMES: Record<string, string> = { Backquote: '`', Equal: '=', Minus: '-', Slash: '/', Backslash: '\\', IntlBackslash: '\\', Period: '.', Comma: ',', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']' };
+
+/** A key as people know it: "W" for KeyW, "5" for Digit5, "/" for Slash, "Page Up" for PageUp. */
+export const keyLabel = (code: string) => KEY_NAMES[code] ?? code.replace(/^Key|^Digit/, '').replace(/([a-z])([A-Z])/g, '$1 $2');

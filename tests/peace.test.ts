@@ -256,6 +256,66 @@ describe('peace conference', () => {
     expect(east.some((id) => land.provincesOfState[id]!.some((p) => state.control[p] !== undefined))).toBe(false);
   });
 
+  it('a demand too dear at first is tried again, one that stays too dear is reported, and nobody leaves with nothing by mistake', () => {
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'SUN', target: 'POL' });
+    session.advance(week);
+    const [west, ...east] = statesOf(state, 'POL');
+    overrun(state, 'POL', 'DEU', [west!]);
+    overrun(state, 'POL', 'SUN', east);
+    session.advance(day);
+    // Only an annexation it cannot pay for: the advisers take what Germany holds, and the record says why.
+    session.issue({ type: 'peace.submit', country: 'DEU', loser: 'POL', demands: [{ kind: 'annex' }] });
+    session.issue({ type: 'peace.submit', country: 'SUN', loser: 'POL', demands: [] });
+    session.advance(day);
+    const record = state.peaceLog.at(-1)!;
+    expect(state.states[west!]!.owner).toBe('DEU');
+    expect(record.refused).toEqual([{ country: 'DEU', demand: { kind: 'annex' }, why: 'cost' }]);
+    expect(record.advised).toEqual(['DEU']);
+    const seat = record.seats!.find((x) => x.country === 'DEU')!;
+    expect(seat.spentMilli).toBeGreaterThan(0);
+    expect(seat.spentMilli).toBeLessThanOrEqual(seat.pointsMilli);
+  });
+
+  it('a puppet made by one winner waits for what the others can still pay for', () => {
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'POL' });
+    session.issue({ type: 'diplomacy.declareWar', country: 'SUN', target: 'POL' });
+    session.advance(week);
+    const [west, ...east] = statesOf(state, 'POL');
+    overrun(state, 'POL', 'DEU', [west!]);
+    overrun(state, 'POL', 'SUN', east);
+    session.advance(day);
+    session.issue({ type: 'peace.submit', country: 'SUN', loser: 'POL', demands: [{ kind: 'puppet' }] });
+    session.issue({ type: 'peace.submit', country: 'DEU', loser: 'POL', demands: [{ kind: 'take', state: west! }] });
+    session.advance(day);
+    expect(state.states[west!]!.owner).toBe('DEU');
+    expect(state.countries.POL!.overlord).toBe('SUN');
+  });
+
+  it('subjects leave the war with their overlord, answer to whoever takes it over, and have no seat of their own', () => {
+    for (const [demand, lord] of [['annex', 'DEU'], ['puppet', 'DEU'], ['none', 'DNK']] as const) {
+      const { state, session } = setup();
+      state.countries.GRL!.overlord = 'DNK';
+      state.countries.FRO!.overlord = 'DNK';
+      state.countries.TWN!.overlord = 'DEU';
+      startWar(state, undefined, 'DEU', 'DNK');
+      expect(state.wars).toContain('DEU|GRL');
+      expect(state.wars).toContain('GRL|TWN');
+      session.advance(week);
+      overrun(state, 'DNK', 'DEU');
+      session.advance(day);
+      expect(state.wars).toEqual([]);
+      expect(state.conferences[0]!.seats.map((x) => x.country)).toEqual(['DEU']);
+      session.issue({ type: 'peace.submit', country: 'DEU', loser: 'DNK', demands: demand === 'none' ? [] : [{ kind: demand }] });
+      session.advance(day);
+      expect(state.countries.GRL!.overlord).toBe(lord);
+      expect(state.countries.FRO!.overlord).toBe(lord);
+      expect(state.peaceLog.at(-1)!.passed?.map((x) => x.country)).toEqual(demand === 'none' ? undefined : ['FRO', 'GRL']);
+    }
+  });
+
   it('settles at the deadline with the advisers choosing for winners who did not', () => {
     const { state, session } = beaten('LUX', 'BEL');
     session.advance(peace.conference.deadlineDays * day + day);

@@ -1,12 +1,12 @@
 /**
  * The save library: every saved game kept in this browser, in its database (IndexedDB), which
  * holds far more than the few megabytes of simple browser storage. Saves are named, the last few
- * autosaves roll over, and a copy is kept from before each update of the game, so a bad update
+ * autosaves and quick saves roll over, and a copy is kept from before each update of the game, so a bad update
  * can be walked back. Files can still be exported to keep them outside the browser.
  */
 
 /** 'ironman' is the one save of an ironman game: it is written over, never added to. */
-export type SaveKind = 'manual' | 'auto' | 'beforeUpdate' | 'ironman';
+export type SaveKind = 'manual' | 'quick' | 'auto' | 'beforeUpdate' | 'ironman';
 
 export interface SaveEntry {
   id: string;
@@ -27,10 +27,16 @@ export interface SaveEntry {
   stats: unknown;
   /** Who held the map over time, for the replay viewer. Absent in saves from before it existed. */
   replay?: unknown;
+  /** The battle log. Absent in saves from before it was kept. */
+  battles?: unknown;
 }
 
 /** Autosaves kept; older ones are dropped as new ones are made. */
 export const AUTOSAVES_KEPT = 3;
+/** Quick saves kept (F5, Ctrl+S, Menu), rolled over like autosaves. */
+export const QUICK_KEPT = 3;
+/** The longest name a save can have. */
+export const SAVE_NAME_LENGTH = 60;
 /** Copies kept from before an update of the game. */
 export const BEFORE_UPDATE_KEPT = 2;
 
@@ -68,7 +74,7 @@ export const getSave = (id: string) => run<SaveEntry | undefined>('readonly', (s
 /** Gives a save a new name (manual saves and autosaves alike; the game inside is untouched). */
 export async function renameSave(id: string, name: string): Promise<void> {
   const old = await getSave(id);
-  if (old) await run('readwrite', (s) => s.put({ ...old, name: name.trim().slice(0, 60) }));
+  if (old) await run('readwrite', (s) => s.put({ ...old, name: name.trim().slice(0, SAVE_NAME_LENGTH) }));
 }
 export const deleteSave = (id: string) => run('readwrite', (s) => s.delete(id));
 
@@ -85,10 +91,11 @@ export async function putSave(entry: Omit<SaveEntry, 'id'>, id?: string): Promis
     for (const s of saves.filter((x) => x.kind === 'beforeUpdate').slice(BEFORE_UPDATE_KEPT - 1)) await deleteSave(s.id);
   }
   // An ironman game keeps its one save under the same ID, so each save writes over the last.
-  const saved: SaveEntry = { ...entry, id: id ?? `${entry.kind[0]}${entry.savedAt}` };
+  const saved: SaveEntry = { ...entry, name: entry.name.slice(0, SAVE_NAME_LENGTH), id: id ?? `${entry.kind[0]}${entry.savedAt}` };
   await run('readwrite', (s) => s.put(saved));
-  if (entry.kind === 'auto') {
-    for (const s of saves.filter((x) => x.kind === 'auto').slice(AUTOSAVES_KEPT - 1)) await deleteSave(s.id);
+  const kept = entry.kind === 'auto' ? AUTOSAVES_KEPT : entry.kind === 'quick' ? QUICK_KEPT : 0;
+  if (kept > 0) {
+    for (const s of saves.filter((x) => x.kind === entry.kind && x.id !== saved.id).slice(kept - 1)) await deleteSave(s.id);
   }
   return saved;
 }

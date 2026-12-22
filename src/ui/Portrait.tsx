@@ -54,15 +54,15 @@ export function genericPortrait(name: string, role: PortraitRole): string {
 /**
  * A real person's portrait from an archive photo. Without one, a made-up face of the right kind
  * when the role is known (the tooltip says it is a stand-in), else a plain name card.
- * The tooltip names the photo's author and licence.
+ * The tooltip names the photo's author and licence; `noTip` leaves it out, where the card around the picture has a tooltip of its own.
  */
-export function Portrait({ name, small = false, role }: { name: string; small?: boolean; role?: PortraitRole }) {
+export function Portrait({ name, small = false, role, noTip = false }: { name: string; small?: boolean; role?: PortraitRole; noTip?: boolean }) {
   const all = usePortraits();
   const p = name ? all[name] : undefined;
   const cls = small ? 'portrait small' : 'portrait';
   if (!p) {
     if (name && role) {
-      return <img className={`${cls} stand-in`} src={`${import.meta.env.BASE_URL}portraits/${genericPortrait(name, role)}`} alt={name} title={`${name}\n${t('portrait.standIn')}`} loading="lazy" />;
+      return <img className={`${cls} stand-in`} src={`${import.meta.env.BASE_URL}portraits/${genericPortrait(name, role)}`} alt={name} title={noTip ? undefined : `${name}\n${t('portrait.standIn')}`} loading="lazy" />;
     }
     const initials = name
       .split(/\s+/)
@@ -78,5 +78,5 @@ export function Portrait({ name, small = false, role }: { name: string; small?: 
   }
   const src = `${import.meta.env.BASE_URL}portraits/${small ? 'small/' : ''}${p.file}`;
   const credit = t('portrait.credit', { author: p.author || t('portrait.unknownAuthor'), licence: p.licence, year: p.year || '?' });
-  return <img className={cls} src={src} alt={name} title={`${name}\n${credit}`} loading="lazy" />;
+  return <img className={cls} src={src} alt={name} title={noTip ? undefined : `${name}\n${credit}`} loading="lazy" />;
 }

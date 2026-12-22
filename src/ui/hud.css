@@ -53,7 +53,7 @@
 .dock { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 4; max-width: calc(100% - 16px); }
 .content { --dock-w: 27rem; --inspect-w: 21rem; }
 .dock-screen { width: var(--dock-w); max-width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.dock-screen > .panel { overflow-y: auto; scrollbar-width: thin; height: 100%; margin: 0; border-radius: 0; border: 0; border-right: 2px solid #8c7136; padding: 0 12px 14px; background: #12161b; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45); }
+.dock-screen > .panel:where(:not(.tech-tip)) { overflow-y: auto; scrollbar-width: thin; height: 100%; margin: 0; border-radius: 0; border: 0; border-right: 2px solid #8c7136; padding: 0 12px 14px; background: #12161b; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45); }
 .dock-inspect { margin: 8px 0; }
 .dock-inspect { width: var(--inspect-w); max-width: 100%; max-height: 100%; align-self: flex-end; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; pointer-events: none; }
 /* The top of a screen: a banner with the screen's picture, name and key, then its tabs. It stays put while the screen scrolls. */
@@ -98,10 +98,17 @@
 .army-card.fighting .army-card-name { color: var(--bad); }
 .army-plus { display: flex; align-items: center; justify-content: center; height: 5.6rem; font-size: 2rem; color: var(--accent); border: 1px dashed var(--line); }
 
-/* The generals move aside for whatever is open on the left. */
-.content:has(.dock-screen) .army-bar { left: calc(var(--dock-w) + 20px); transform: none; max-width: calc(100% - var(--dock-w) - 30rem); }
-.content:has(.dock-inspect > *) .army-bar { left: calc(var(--inspect-w) + 20px); transform: none; max-width: calc(100% - var(--inspect-w) - 30rem); }
-.content:has(.dock-screen):has(.dock-inspect > *) .army-bar { left: calc(var(--dock-w) + var(--inspect-w) + 28px); max-width: calc(100% - var(--dock-w) - var(--inspect-w) - 30rem); }
+/* Several formations picked: every one of them, with a tick to split the pick. */
+.picked-list { max-height: 15rem; overflow-y: auto; scrollbar-width: thin; }
+.picked-list li { display: flex; align-items: center; gap: 6px; }
+.picked-list li > button { flex: 1 1 auto; min-width: 0; }
+.picked-list li > input { flex: none; }
+.dock .picked-list li > button { padding: 4px 8px; font-size: 0.85rem; }
+
+/* The generals move aside for whatever is open on the left, and run as far as the map tools (13rem) on the right. */
+.content:has(.dock-screen) .army-bar { left: calc(var(--dock-w) + 20px); transform: none; max-width: calc(100% - var(--dock-w) - 13rem - 28px); }
+.content:has(.dock-inspect > *) .army-bar { left: calc(var(--inspect-w) + 20px); transform: none; max-width: calc(100% - var(--inspect-w) - 13rem - 28px); }
+.content:has(.dock-screen):has(.dock-inspect > *) .army-bar { left: calc(var(--dock-w) + var(--inspect-w) + 28px); max-width: calc(100% - var(--dock-w) - var(--inspect-w) - 13rem - 28px); }
 .army-bar { min-width: 7rem; }
 
 /* Bottom right: legend, find, zoom and map modes. */
@@ -154,9 +161,8 @@ html[data-skin]:not([data-skin='plain']) {
   .flag-colour { border-radius: 0; }
   .flag-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .hud-left { display: contents; }
-  /* Every figure stays reachable: the strip scrolls sideways (wheel over it) when the window is too narrow. */
-  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; min-width: 0; scrollbar-width: none; }
-  .hud-strip::-webkit-scrollbar { display: none; }
+  /* Every figure stays in sight: the strip runs onto a second row when the window is too narrow. */
+  .hud-strip { grid-column: 2 / span 2; grid-row: 1; gap: 2px; flex-wrap: wrap; min-width: 0; }
   .hud-screens { grid-column: 2; grid-row: 2; }
   .hud-middle { grid-column: 3; grid-row: 2; justify-content: flex-start; }
   .hud-right { grid-column: 4; grid-row: 1 / span 2; }
@@ -213,7 +219,7 @@ html[data-skin]:not([data-skin='plain']) {
   .menu-pop { border-width: 14px; border-image: var(--skin-ui-tooltip) 16 fill / 14px stretch; }
 
   /* Left: the open screen in a dark column, a thin bronze edge on its right. */
-  .dock-screen > .panel { border: 0; border-right: 1px solid #8c7136; border-image: none; padding: 0 10px 14px; background: linear-gradient(90deg, #0f1317, #12171c); box-shadow: 4px 0 14px rgba(0, 0, 0, 0.55); }
+  .dock-screen > .panel:where(:not(.tech-tip)) { border: 0; border-right: 1px solid #8c7136; border-image: none; padding: 0 10px 14px; background: linear-gradient(90deg, #0f1317, #12171c); box-shadow: 4px 0 14px rgba(0, 0, 0, 0.55); }
   .screen-top { margin: 0 -10px 8px; background: #0f1317; }
   .screen-head { gap: 8px; padding: 5px 8px 5px 6px; background: linear-gradient(180deg, #232a31 0%, #161b20 100%); border-bottom: 1px solid #8c7136; box-shadow: inset 0 -1px 0 #000; }
   .screen-head-icon { width: 2.1rem; height: 2.1rem; }
@@ -326,7 +332,7 @@ html[data-skin='plain'] {
 
 /* Wide screens (Research, the Agenda, the Ledger, Charts, the Encyclopaedia): the same left panel, as wide as it needs. */
 .content.wide-open .dock-inspect, .content.wide-open .army-bar { display: none; }
-.dock-screen.wide > .panel { display: flex; flex-direction: column; width: 100%; max-width: none; }
+.dock-screen.wide > .panel:where(:not(.tech-tip)) { display: flex; flex-direction: column; width: 100%; max-width: none; }
 .dock-screen.wide > .panel > .screen-top { flex: none; }
 .dock-screen .research.panel, .dock-screen .agenda.panel, .dock-screen .charts.panel { width: 100%; max-width: none; gap: 0; }
 .dock-screen .research-head { margin: 0 0 8px; gap: 18px; }
@@ -365,7 +371,7 @@ html[data-skin='plain'] {
   html[data-skin]:not([data-skin='plain']) .hud-res { padding-right: 6px; }
 }
 /* Wide screens keep a margin on the left, so lists and their bullets do not touch the frame. */
-.dock-screen.wide > .panel { padding-left: 14px; padding-right: 14px; }
+.dock-screen.wide > .panel:where(:not(.tech-tip)) { padding-left: 14px; padding-right: 14px; }
 .dock-screen .agenda-side { padding-left: 4px; }
 .screen-head.has-banner { background-size: cover; background-position: center; }
 .modes .art-icon, .mission-buttons .art-icon, .gov-option .art-icon { width: 1.3rem; height: 1.3rem; margin: 0 4px 0 0; vertical-align: middle; }
