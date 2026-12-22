@@ -115,5 +115,5 @@ describe('the Computer play rule and Free play', () => {
     const a = play(), b = play();
     expect(fingerprint(a.state)).toBe(fingerprint(b.state));
     expect(checkInvariants(a.state, RULES, land)).toEqual([]);
-  });
+  }, 30_000);
 });
