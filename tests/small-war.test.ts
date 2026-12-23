@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongBorder, cutBorder, keepSectors, planHomecoming } from '../src/sim/ai';
+import { alongBorder, cutBorder, keepSectors, mendSectors, planHomecoming } from '../src/sim/ai';
 import { atWar, findPath, newArmy, setMarching, type GameSession, type LandData, type UnitState } from '../src/sim';
 import { leaveAllWars } from '../src/sim/wars';
 import { fillNearest, runOperations } from '../src/sim/operations';
@@ -56,6 +56,25 @@ describe('sectors that stay put', () => {
     expect(grown[2]).toEqual(['e', 'f']);
     // One army with nearly everything: no keeping that.
     expect(keepSectors(border, [['a'], ['b', 'c', 'd', 'e', 'f'], []], 400, 1800)).toBeNull();
+  });
+});
+
+describe('stretches that broke up', () => {
+  const border = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((state) => ({ state, length: 2 }));
+  it('are mended by moving only what has to move', () => {
+    // The first army also holds one state at the far end: only that one changes hands.
+    const sectors = [['a', 'b', 'h'], ['c', 'd', 'e'], ['f', 'g']];
+    expect(keepSectors(border, sectors, 400, 1800)).toBeNull();
+    expect(mendSectors(border, sectors, [0, 0, 0], 400, 1800)).toEqual([['a', 'b'], ['c', 'd', 'e'], ['f', 'g', 'h']]);
+  });
+  it('gives an army with nothing left the stretch where it stands, whatever its place in the list', () => {
+    const mended = mendSectors(border, [['e', 'f', 'g', 'h'], [], ['a', 'b', 'c', 'd']], [0, 7, 0], 400, 1800)!;
+    expect(mended[2]!.slice(0, 2)).toEqual(['a', 'b']);
+    expect(mended[1]!.at(-1)).toBe('h');
+    expect(mended.flat().sort()).toEqual(border.map((b) => b.state));
+  });
+  it('cannot be mended when there are more armies than states', () => {
+    expect(mendSectors(border.slice(0, 1), [['a'], []], [0, 0], 400, 1800)).toBeNull();
   });
 });
 

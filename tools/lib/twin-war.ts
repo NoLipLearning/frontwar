@@ -151,6 +151,8 @@ export interface WarFigures {
   redraws: number;
   /** Provinces of a sector that changed, a day and army (thousandths of the sector). */
   sectorChurn: number;
+  /** The part of that churn that is a jump: ground still on the border, taken from one army while it stood there. */
+  jumped: number;
   battles: number;
   battleHours: { median: number; mean: number; p90: number };
   /** Battles the attackers won, as a share. */
@@ -165,7 +167,7 @@ export class WarWatch {
   private live = new Map<number, { began: number; seen: number; holder: string }>();
   private hoursOf: number[] = [];
   private wins = 0;
-  private sums = { unitDays: 0, marching: 0, attacking: 0, inBattle: 0, atFront: 0, nearFront: 0, hungry: 0, fed: 0, armyDays: 0, redraws: 0, churn: 0 };
+  private sums = { unitDays: 0, marching: 0, attacking: 0, inBattle: 0, atFront: 0, nearFront: 0, hungry: 0, fed: 0, armyDays: 0, redraws: 0, churn: 0, jumped: 0 };
   private days = 0;
   private before: Set<string>;
   private readonly sectors = new Map<string, string>();
@@ -261,6 +263,10 @@ export class WarWatch {
         const old = new Set(was.split(' ')), fresh = sector.split(' ');
         const gone = [...old].filter((s) => !fresh.includes(s)).length;
         sums.churn += gone / Math.max(1, old.size);
+        // Gone because the war moved on is as it should be; gone while the enemy is still there is a jump.
+        const foes = this.sides.filter((x) => x !== a.owner && atWar(state, a.owner, x));
+        const border = (st: string) => (land.provincesOfState[st] ?? []).some((p) => held[p] === a.owner && land.neighbours[p]!.some((n) => foes.includes(held[n]!)));
+        sums.jumped += [...old].filter((x) => x !== '' && !fresh.includes(x) && fresh[0] !== '' && border(x)).length / Math.max(1, old.size);
       }
       this.sectors.set(id, sector);
     }
@@ -284,6 +290,7 @@ export class WarWatch {
       marching: sums.marching / n, attacking: sums.attacking / n, inBattle: sums.inBattle / n, atFront: sums.atFront / n, nearFront: sums.nearFront / n, hungry: sums.hungry / n, fed: sums.fed / n,
       redraws: (sums.redraws * 30) / Math.max(1, sums.armyDays),
       sectorChurn: (1000 * sums.churn) / Math.max(1, sums.armyDays),
+      jumped: (1000 * sums.jumped) / Math.max(1, sums.armyDays),
       battles: hours.length,
       battleHours: { median: at(0.5), mean: Math.round(hours.reduce((a, b) => a + b, 0) / Math.max(1, hours.length)), p90: at(0.9) },
       won: this.wins / Math.max(1, hours.length),
@@ -324,7 +331,7 @@ export function describe(f: WarFigures): string {
   return [
     `${f.days} days of war, formations ${f.formations}, marching ${pc(f.marching)}, attacking ${pc(f.attacking)}, in battle ${pc(f.inBattle)}`,
     `at the front ${pc(f.atFront)}, within 3 ${pc(f.nearFront)}, fed ${pc(f.fed)}, hungry ${pc(f.hungry)}`,
-    `redraws ${f.redraws.toFixed(1)} a month and army, sector churn ${f.sectorChurn.toFixed(0)}`,
+    `redraws ${f.redraws.toFixed(1)} a month and army, sector churn ${f.sectorChurn.toFixed(0)}, of it jumps ${f.jumped.toFixed(0)}`,
     `battles ${f.battles}, median ${f.battleHours.median} h, mean ${f.battleHours.mean}, 9 in 10 under ${f.battleHours.p90}, won ${pc(f.won)}`,
     `lost ${JSON.stringify(f.lost)}, ground ${JSON.stringify(f.taken)}`,
   ].join('\n  ');

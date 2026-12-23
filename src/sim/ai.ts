@@ -2431,6 +2431,66 @@ export function keepSectors(border: readonly { state: string; length: number }[]
 }
 
 /**
+ * Stretches that no longer do (one scattered over the border, one with hardly any of it left) are mended by
+ * moving as little as possible: the armies keep their order along the border (`places`: where one with nothing
+ * left on it stands), and of all ways to cut it between them in that order into stretches of a fair length,
+ * the one is taken that leaves most ground with the army already there; of equals, the more even one.
+ * Null when there is no such way. (Before, one army's trouble had the whole border cut afresh: in the small
+ * war that was where 19 of every 20 jumps of a front came from.)
+ */
+export function mendSectors(border: readonly { state: string; length: number }[], sectors: readonly (readonly string[])[], places: readonly number[], leastMilli: number, mostMilli: number): string[][] | null {
+  const n = sectors.length, m = border.length;
+  if (n === 0 || m < n) return null;
+  const claims = sectors.map((s) => new Set(s));
+  // An army's place in the line: the middle of its longest run along the border.
+  const middle = claims.map((c, i) => {
+    let best = 0, at = places[i]! * 2;
+    for (let k = 0; k < m; k++) {
+      if (!c.has(border[k]!.state)) continue;
+      const from = k;
+      let length = 0;
+      while (k < m && c.has(border[k]!.state)) length += border[k++]!.length;
+      if (length > best) { best = length; at = from + k - 1; }
+    }
+    return at;
+  });
+  const order = sectors.map((_, i) => i).sort((a, b) => middle[a]! - middle[b]! || a - b);
+  const upTo = [0];
+  for (const b of border) upTo.push(upTo[upTo.length - 1]! + b.length);
+  const total = upTo[m]!;
+  const cut = (least: number, most: number): string[][] | null => {
+    // For the first armies of the order on the first k states: the ground kept, the unevenness, and where the last begins.
+    let row: ({ kept: number; uneven: number } | undefined)[] = [{ kept: 0, uneven: 0 }];
+    const begins: number[][] = [];
+    for (const i of order) {
+      const keeps = [0];
+      for (const b of border) keeps.push(keeps[keeps.length - 1]! + (claims[i]!.has(b.state) ? b.length : 0));
+      const next: typeof row = [], begin: number[] = [];
+      for (let k = 1; k <= m; k++) for (let j = 0; j < k; j++) {
+        const before = row[j], length = upTo[k]! - upTo[j]!;
+        if (!before || (n > 1 && total > 2 * n && (length * n * MILLI < total * least || length * n * MILLI > total * most))) continue;
+        const kept = before.kept + keeps[k]! - keeps[j]!, uneven = before.uneven + Math.abs(length * n - total), known = next[k];
+        if (known && (known.kept > kept || (known.kept === kept && known.uneven <= uneven))) continue;
+        next[k] = { kept, uneven };
+        begin[k] = j;
+      }
+      row = next;
+      begins.push(begin);
+    }
+    if (!row[m]) return null;
+    const out: string[][] = sectors.map(() => []);
+    for (let a = n - 1, k = m; a >= 0; a--) {
+      const j = begins[a]![k]!;
+      out[order[a]!] = border.slice(j, k).map((b) => b.state);
+      k = j;
+    }
+    return out;
+  };
+  // Mended well inside the limits when it can be, so that the next province won does not call for it again.
+  return cut(Math.floor((leastMilli + MILLI) / 2), Math.floor((mostMilli + MILLI) / 2)) ?? cut(leastMilli, mostMilli);
+}
+
+/**
  * Formations change army rather than place: those of a theatre's armies are dealt out again, each army
  * keeping its number, to the armies whose stretch of the border they stand on or nearest to. Done only
  * for formations that save a walk of `EXCHANGE_KM` or more between them. Fast formations stay with the
@@ -3176,7 +3236,9 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // Without that (an army with no stretch yet, or one left with hardly any) it is shared out afresh, in the
     // order the armies stand along it, or in the order of the objectives a campaign gives them.
     const placed = mine.every((a) => a.plan === 'front' && a.sector.length > 0);
-    const kept = placed ? keepSectors(border, mine.map((a) => a.sector), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
+    const had = mine.map((a) => a.sector);
+    const whole = placed ? keepSectors(border, had, SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
+    const kept = whole ?? (placed ? mendSectors(border, had, mine.map((a) => standingPlace(state, land, border, a)), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
     // (Before, the armies stood in the order they happened to be in: an army sent at Kyiv was given
     // Estonia's border, one sent at Leningrad Galicia's.)
     const byAxis = campaigns?.axisSectors === true && mine.length > 1 && mine.some((a) => objectiveOf.has(a.id));
@@ -3261,7 +3323,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       }
       if (stale) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
-        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: army.sector.length === 0 ? 'it faced the whole border' : !kept ? 'the border was shared out afresh' : lacks.length > 0 ? `it lacked ${lacks.join(' ')}` : 'a neighbour took over part of it', sector: sector.join(' ') });
+        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: army.sector.length === 0 ? 'it faced the whole border' : !kept ? 'the border was shared out afresh' : !whole ? 'the stretches were mended' : lacks.length > 0 ? `it lacked ${lacks.join(' ')}` : 'a neighbour took over part of it', sector: sector.join(' ') });
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       // Power against power: the theatre's armies against the enemy's power near the border there.
