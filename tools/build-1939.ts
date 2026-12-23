@@ -12,10 +12,10 @@
  *
  *   npm run build-1939            (options after `--`: --seed 1; --out file writes elsewhere)
  *
- * The start is one played-out game, so its dice matter: over eight seeds Japan reached 1939 with 22 to
- * 40 formations and China with 22 to 63. The default seed is the one whose armies were closest to
- * history (Japan 40, about 41 divisions in 1939; China 52; December 2026). After a rule change that
- * moves the armies, build a few seeds and choose again on the armies, not on how a later war goes.
+ * The start is one played-out game, so its dice matter: over eight seeds (before PR 156) Japan
+ * reached 1939 with 22 to 40 formations and China with 22 to 63. The default seed is the one whose armies were closest to
+ * history (Japan 41, as in 1939; China 47; December 2026). After a rule change that moves the armies,
+ * build a few seeds and choose again on the armies, not on how a later war goes.
  *
  * Run it again whenever rules or data change enough to matter. The file is a normal save, so
  * older ones keep loading through the save migrations.
