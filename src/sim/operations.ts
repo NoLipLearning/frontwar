@@ -8,6 +8,7 @@ import { formationRule } from './formations';
 import { checkLanding, checkSail, closedStrait, convoysInLandings, hasNavalSuperiority, orderLanding, orderSail, portsTowards, sailDays, sailKm } from './landings';
 import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
+import { isPlayer } from './options';
 import { bestCut, formationsAt } from './pockets';
 
 /**
@@ -144,6 +145,8 @@ export interface OperationRules {
   maxLineProvinces: number;
   /** How often, in hours, armies look over their plans and give their formations orders. */
   executeEveryHours: number;
+  /** The same for countries the computer plays: a multiple of `executeEveryHours`. Absent: as often as people's. */
+  computerEveryHours?: number;
   /** Planning gained a day, and the most there can be, at skill 1; and what each further level of skill adds to each. */
   planningDailyMilli: number;
   planningMaxMilli: number;
@@ -982,7 +985,9 @@ function march(state: GameState, land: LandData, unit: UnitState, to: ProvinceId
 export function runOperations(state: GameState, land: LandData): void {
   const rules = land.rules.operations;
   if (!rules) return;
-  const ids = sortedIds(state.armies);
+  // Between the computer's own rounds only the armies of countries people play are looked at.
+  const everyones = rules.computerEveryHours === undefined || state.hour % rules.computerEveryHours === 0;
+  const ids = sortedIds(state.armies).filter((id) => everyones || isPlayer(state, state.armies[id]!.owner));
   if (ids.length === 0) return;
   const held = holders(state, land);
   const contactsByCountry = new Map<CountryId, Contact[]>();
@@ -1012,16 +1017,24 @@ export function runOperations(state: GameState, land: LandData): void {
   const rings = new Map<CountryId, ReadonlySet<ProvinceId>>();
   const stands = new Map<CountryId, ReadonlySet<ProvinceId>>();
   let placed: ReturnType<typeof formationsAt> | undefined;
+  let soil: (CountryId | undefined)[] | undefined;
+  // Which stretch of joined ground each province of a side lies in: worked out once for each country.
+  const pieces = new Map<CountryId, Int32Array>();
+  const piecesOf = (country: CountryId) => {
+    let at = pieces.get(country);
+    if (!at) pieces.set(country, (at = groundPieces(land, held, sideOf(country))));
+    return at;
+  };
   const standsOf = (country: CountryId) => {
     let at = stands.get(country);
-    if (!at) stands.set(country, (at = enemyStands(state, country)));
+    if (!at) stands.set(country, (at = enemyStands(state, country, (placed ??= formationsAt(state)))));
     return at;
   };
   // How far ahead of its slower formations each country's ground is, and the way back for those cut off.
   const leads = new Map<CountryId, Leads>();
   const leadsOf = (country: CountryId) => {
     let at = leads.get(country);
-    if (!at) leads.set(country, (at = corridorLeads(state, land, country, held, rules.exploit!)));
+    if (!at) leads.set(country, (at = corridorLeads(state, land, country, held, rules.exploit!, (soil ??= soilOf(state, land)))));
     return at;
   };
   let forecast: ReturnType<typeof battleForecaster> | undefined;
@@ -1105,7 +1118,7 @@ export function runOperations(state: GameState, land: LandData): void {
     else if (army.focus !== undefined) delete army.focus;
     if (picture.front.length === 0) {
       // The whole line is across the water from the army: it goes by ship.
-      sailToLine(state, land, army, army.units.map((u) => state.units[u]!), wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
+      sailToLine(state, land, army, army.units.map((u) => state.units[u]!), wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }), piecesOf(army.owner));
       continue;
     }
     let units = army.units.map((u) => state.units[u]!);
@@ -1437,7 +1450,7 @@ export function runOperations(state: GameState, land: LandData): void {
       left = still;
     }
     // Formations that cannot walk to any part of the line sail to it.
-    if (left.length > 0) sailToLine(state, land, army, left, wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
+    if (left.length > 0) sailToLine(state, land, army, left, wholeLine(state, land, army, held, contacts), held, side, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }), piecesOf(army.owner));
   }
 }
 
@@ -1451,14 +1464,14 @@ interface Leads {
 }
 
 /** See `exploit.maxLead`: how far each province a country holds is ahead of the ground its army has behind it. */
-function corridorLeads(state: GameState, land: LandData, country: CountryId, held: readonly CountryId[], rule: NonNullable<OperationRules['exploit']>): Leads {
+function corridorLeads(state: GameState, land: LandData, country: CountryId, held: readonly CountryId[], rule: NonNullable<OperationRules['exploit']>, soil: readonly (CountryId | undefined)[]): Leads {
   const lead = new Int32Array(land.neighbours.length), back = new Int32Array(land.neighbours.length);
   // The ground joined to home: the country's own soil, and what its side holds next to it.
   const side = friendsOf(state, country);
   const joined = new Uint8Array(land.neighbours.length);
   let ring: ProvinceId[] = [];
   for (let p = 1; p < land.neighbours.length; p++) {
-    if (!side.has(held[p]!) || state.states[land.state[p] ?? '']?.owner !== held[p]) continue;
+    if (soil[p] !== held[p] || !side.has(held[p]!)) continue;
     joined[p] = 1;
     ring.push(p);
     lead[p] = 1;
@@ -1481,16 +1494,30 @@ function corridorLeads(state: GameState, land: LandData, country: CountryId, hel
   return { lead, back };
 }
 
-/** The provinces formations at war with a country stand in (a set only asked for membership, or sorted first). */
-function enemyStands(state: GameState, country: CountryId): Set<ProvinceId> {
-  const foes = new Map<CountryId, boolean>();
-  const out = new Set<ProvinceId>();
-  for (const id in state.units) {
-    const u = state.units[id]!;
-    let foe = foes.get(u.owner);
-    if (foe === undefined) foes.set(u.owner, (foe = atWar(state, country, u.owner)));
-    if (foe) out.add(u.province);
+/** The owner of each province's state. */
+function soilOf(state: GameState, land: LandData): (CountryId | undefined)[] {
+  const out: (CountryId | undefined)[] = new Array(land.neighbours.length).fill(undefined);
+  for (const id in state.states) for (const p of land.provincesOfState[id] ?? []) out[p] = state.states[id]!.owner;
+  return out;
+}
+
+/** Numbers the stretches of a side's ground that hang together overland, from 1; 0 = not the side's. */
+function groundPieces(land: LandData, held: readonly CountryId[], side: ReadonlySet<CountryId>): Int32Array {
+  const out = new Int32Array(land.neighbours.length);
+  let n = 0;
+  for (let p = 1; p < out.length; p++) {
+    if (out[p] !== 0 || !side.has(held[p]!)) continue;
+    out[p] = ++n;
+    const queue = [p];
+    for (let i = 0; i < queue.length; i++) for (const q of land.neighbours[queue[i]!]!) if (out[q] === 0 && side.has(held[q]!)) { out[q] = n; queue.push(q); }
   }
+  return out;
+}
+
+/** The provinces formations at war with a country stand in (a set only asked for membership, or sorted first). */
+function enemyStands(state: GameState, country: CountryId, placed: ReadonlyMap<CountryId, ReadonlyMap<ProvinceId, number>>): Set<ProvinceId> {
+  const out = new Set<ProvinceId>();
+  for (const [owner, at] of placed) if (atWar(state, country, owner)) for (const p of at.keys()) out.add(p);
   return out;
 }
 
@@ -1580,12 +1607,17 @@ function seaThreat(state: GameState, country: CountryId, ships: number): boolean
   return false;
 }
 
-function sailToLine(state: GameState, land: LandData, army: ArmyState, units: UnitState[], line: readonly ProvinceId[], held: CountryId[], side: ReadonlySet<CountryId>, marks: SearchMarks): void {
+function sailToLine(state: GameState, land: LandData, army: ArmyState, units: UnitState[], line: readonly ProvinceId[], held: CountryId[], side: ReadonlySet<CountryId>, marks: SearchMarks, pieces: Int32Array): void {
   const ship = land.rules.landings?.ship;
   if (!ship || !land.navy || line.length === 0) return;
   const boarding = new Set((state.landings ?? []).map((l) => l.unit));
   const idle = units.filter((u) => u.path.length === 0 && !boarding.has(u.id)).sort((a, b) => (a.id < b.id ? -1 : 1));
   if (idle.length === 0) return;
+  // Everyone stands on ground joined to the line: nobody sails (the usual case, told without a search).
+  if (line.every((p) => pieces[p] !== 0)) {
+    const joined = new Set(line.map((p) => pieces[p]!));
+    if (idle.every((u) => joined.has(pieces[u.province]!))) return;
+  }
   // Ports of its own side: it boards in one and comes ashore in another (an ally's will do).
   const ports = state.ports.filter((p) => (land.seaOf[p] ?? 0) > 0 && side.has(held[p]!));
   if (ports.length === 0) return;

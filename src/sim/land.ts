@@ -78,6 +78,11 @@ export interface SupplyRules {
   capacityPerInfrastructure: number;
   /** Formations more a state feeds for a country that holds a commercial port in it. Absent: none. */
   portCapacity?: number;
+  /**
+   * Formations fight on what they were fed at midnight, carried with them for the day. Absent or false: a
+   * battle works out the supply of every country in it afresh each hour.
+   */
+  carriedDaily?: boolean;
   /** Share of capacity available in a state owned by someone else. */
   foreignGroundMilli: number;
   /**
@@ -374,6 +379,8 @@ export interface UnitState {
   organisationMilli: number;
   /** The last hour it fought, or -1. Organisation only returns after a day of quiet. */
   lastCombatHour: number;
+  /** The share of its supply it was fed at the last midnight, in thousandths, when that was not all of it (supply.carriedDaily). */
+  fedMilli?: number;
   /** Provinces still to march through, nearest first. Empty when standing still. */
   path: ProvinceId[];
   /** Thousandths of an hour already marched towards the next province. */
@@ -1521,7 +1528,7 @@ export function stackingMilli(combat: CombatRules, formations: number): number {
   return cut > 0 ? -cut : 0;
 }
 
-function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine>, units: UnitState[], width: number, strengthOf: (u: UnitState) => GroundStrength, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean, defending = false): BattleSide {
+function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLine> | undefined, units: UnitState[], width: number, strengthOf: (u: UnitState) => GroundStrength, planOf: (u: UnitState) => number, dry?: (u: UnitState) => boolean, defending = false): BattleSide {
   const side: BattleSide = { engaged: [], reserve: [], power: 0, air: { milli: 0, points: 0, shareMilli: MILLI }, intelMilli: 0, orgLossMilli: 0, fortuneMilli: 0, hardnessMilli: 0, piercingMilli: 0, armourMilli: 0, antiAirMilli: 0, fieldAntiAirMilli: 0, lowAirMilli: 0, breakthroughPerWidthMilli: 0, breakthroughMilli: 0, shoreMilli: 0, shorePoints: 0, nightAirMilli: 0, lines: [] };
   const stackMilli = stackingMilli(land.rules.combat, units.length);
   let hard = 0, pierce = 0, guns = 0, breakthrough = 0;
@@ -1531,7 +1538,7 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     const ground = strengthOf(unit);
     const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0, digMilli = 0, nightMilli = 0 } = ground;
     const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli + digMilli + nightMilli + stackMilli);
-    const supplyMilli = supplyOf(supply, land, unit);
+    const supplyMilli = supply ? supplyOf(supply, land, unit) : unit.fedMilli ?? MILLI;
     let fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli, defending)) / MILLI);
     // Tanks and lorries with no fuel left fight at a fraction of their strength.
     if (dry?.(unit)) fed = Math.floor((fed * (land.rules.supply.outOfFuelMilli ?? MILLI)) / MILLI);
@@ -1647,7 +1654,7 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
     for (const u of attackers) inBattle.add(u.owner);
     for (const u of standing!.get(province)!) inBattle.add(u.owner);
   }
-  const fight = battleground(state, land, supplyTable(state, land, inBattle));
+  const fight = battleground(state, land, land.rules.supply?.carriedDaily ? undefined : supplyTable(state, land, inBattle));
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
     const battle = fight(province, attackers, standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner))));
@@ -1661,7 +1668,7 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
  * a commander only thinks about (`forecastOdds`). What several battles share (planes overhead, fleets,
  * armies) is built once. With `planning`, the dark and the battle's fortunes, which pass, are left out.
  */
-function battleground(state: GameState, land: LandData, supply: Map<string, SupplyLine>, planning = false): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[]) => Battle | undefined {
+function battleground(state: GameState, land: LandData, supply: Map<string, SupplyLine> | undefined, planning = false): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[]) => Battle | undefined {
   const combat = land.rules.combat;
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
@@ -1856,7 +1863,7 @@ function hoursToStand(state: GameState, land: LandData, side: BattleSide, shareM
  * 1000 = both would break at the same hour, 2000 = the defenders break in half the time.
  */
 export function battleForecaster(state: GameState, land: LandData, countries: ReadonlySet<CountryId>): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[]) => number {
-  const fight = battleground(state, land, supplyTable(state, land, countries), true);
+  const fight = battleground(state, land, land.rules.supply?.carriedDaily ? undefined : supplyTable(state, land, countries), true);
   return (province, attackers, defenders) => {
     const battle = fight(province, attackers, defenders);
     if (!battle) return 0;
@@ -2243,6 +2250,8 @@ export function dailyArmiesWith(state: GameState, land: LandData, table: Map<str
     const unit = state.units[id]!;
     const line = supplyLineOf(table, land, unit);
     const supply = line?.supplyMilli ?? MILLI;
+    if (rules.carriedDaily && supply < MILLI) unit.fedMilli = supply;
+    else if (unit.fedMilli !== undefined) delete unit.fedMilli;
     const rested = unit.lastCombatHour <= state.hour - 24;
     // A formation that stands still digs in; one on the march starts again.
     const dig = combat.digIn;

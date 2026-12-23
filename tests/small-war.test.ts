@@ -115,6 +115,48 @@ describe('filling the line', () => {
   });
 });
 
+describe('how often armies get their orders', () => {
+  /** The hours of two days at which an army with an idle formation behind the line is sent to it. */
+  const answered = (players: string[], hour: number) => {
+    const { session, land } = small();
+    const { state } = session;
+    const mine = Object.values(state.units).filter((u) => u.owner === WEST) as UnitState[];
+    mine[0]!.province = at(5, 8);
+    const army = newArmy('A9000001', WEST, 1, { name: 'Test', skill: 1 } as never);
+    army.units = [mine[0]!.id];
+    Object.assign(army, { plan: 'front', enemy: EAST });
+    state.armies = { [army.id]: army };
+    if (players.length > 0) state.players = players;
+    state.hour = hour;
+    runOperations(state, land);
+    return mine[0]!.path.length > 0;
+  };
+  it('is twice a day for the computer and every six hours for a person', () => {
+    expect([12, 18, 24].map((h) => answered([], h))).toEqual([true, false, true]);
+    expect([12, 18, 24].map((h) => answered([WEST], h))).toEqual([true, true, true]);
+  });
+});
+
+describe('what formations fight on', () => {
+  it('is what they were fed at midnight, noted only when it fell short', () => {
+    const { session, land } = small();
+    const { state } = session;
+    session.aiCountries = [];
+    const mine = Object.values(state.units).filter((u) => u.owner === WEST) as UnitState[];
+    // Far more in one province than its state can feed; one alone at home.
+    for (const u of mine.slice(1)) { u.province = at(9, 8); u.path = []; }
+    mine[0]!.province = at(1, 1);
+    session.advance(24 - (state.hour % 24));
+    expect(mine[5]!.fedMilli).toBeLessThan(1000);
+    expect(mine[0]!.fedMilli).toBeUndefined();
+    // Spread out again, they are fed in full the next midnight and nothing is kept.
+    mine.forEach((u, i) => { u.province = at(i % 10, i % 16); u.path = []; });
+    session.advance(24);
+    expect(mine.filter((u) => u.fedMilli !== undefined).length).toBeLessThan(mine.length / 4);
+    expect(land.rules.supply.carriedDaily).toBe(true);
+  });
+});
+
 describe('trains', () => {
   /** A formation of the west in the far corner, told by its army to march across the country past an enemy beside its first step. */
   const march = (board: boolean) => {
