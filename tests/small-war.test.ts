@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongBorder, cutBorder, keepSectors, mendSectors, planHomecoming } from '../src/sim/ai';
+import { alongBorder, cutBorder, keepSectors, mendSectors, shareSectors, planHomecoming } from '../src/sim/ai';
 import { atWar, findPath, newArmy, setMarching, type GameSession, type LandData, type UnitState } from '../src/sim';
 import { leaveAllWars } from '../src/sim/wars';
 import { fillNearest, runOperations } from '../src/sim/operations';
@@ -112,6 +112,24 @@ describe('filling the line', () => {
     };
     expect(behind(false)).toBe(at(11, 8));
     expect(behind(true)).not.toBe(at(11, 8));
+  });
+});
+
+describe('more armies than states on a border', () => {
+  const border = ['A', 'B', 'C'].map((state, k) => ({ state, length: k === 1 ? 6 : 3 }));
+  it('share them, the longest having the most, and nobody is left without', () => {
+    const cut = shareSectors(border, [[], [], [], [], []], [0, 0, 0, 0, 0], ['a', 'b', 'c', 'd', 'e']);
+    const on = (id: string) => cut.filter((s) => s[0] === id).length;
+    expect(cut.every((s) => s.length === 1)).toBe(true);
+    for (const b of border) expect(on(b.state)).toBeGreaterThan(0);
+  });
+  it('stay where they are from day to day, whatever order they are asked in', () => {
+    const now = [['A'], ['B'], ['B'], ['B'], ['C']], ids = ['a', 'b', 'c', 'd', 'e'];
+    expect(shareSectors(border, now, [2, 2, 2, 2, 2], ids)).toEqual(now);
+    expect(shareSectors(border, [...now].reverse(), [0, 0, 0, 0, 0], [...ids].reverse())).toEqual([...now].reverse());
+  });
+  it('move only the nearest army when a state stands empty', () => {
+    expect(shareSectors(border, [['A'], ['A'], ['B'], ['B'], ['B']], [0, 0, 0, 0, 0], ['a', 'b', 'c', 'd', 'e'])).toEqual([['A'], ['A'], ['C'], ['B'], ['B']]);
   });
 });
 

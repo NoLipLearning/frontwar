@@ -2528,6 +2528,49 @@ export function mendSectors(border: readonly { state: string; length: number }[]
 }
 
 /**
+ * The stretches of more armies than the border has states: each stands on one state, and some states have
+ * several armies, the more the longer their part of the border. An army keeps the state it has; one moves
+ * only where a state would stand empty, or where two more stand than the state's fair part, and then the army
+ * nearest to where it is needed goes. (Before, such a border was cut afresh every day: in June 1941 Germany's
+ * eight armies on five states of the Soviet border changed places daily, and that was over four-fifths of all its jumps.)
+ */
+export function shareSectors(border: readonly { state: string; length: number }[], sectors: readonly (readonly string[])[], places: readonly number[], ids: readonly string[]): string[][] {
+  const m = border.length;
+  // Each state's fair part of the armies: one, and the rest one at a time where the most border is left to each.
+  const fair = border.map(() => 1);
+  for (let left = sectors.length - m; left > 0; left--) {
+    let at = 0;
+    for (let k = 1; k < m; k++) if (border[k]!.length * fair[at]! > border[at]!.length * fair[k]!) at = k;
+    fair[at]!++;
+  }
+  // Where each army is: the longest state of its stretch still on the border, else where it stands.
+  const on = sectors.map((s, i) => {
+    let at = -1;
+    for (let k = 0; k < m; k++) if (s.includes(border[k]!.state) && (at < 0 || border[k]!.length > border[at]!.length)) at = k;
+    return at >= 0 ? at : Math.max(0, Math.min(m - 1, places[i]!));
+  });
+  const count = border.map((_, k) => on.filter((x) => x === k).length);
+  for (let moves = 0; moves < sectors.length * 2; moves++) {
+    // Where an army is missed most, and which of the armies on too full a state is nearest to it.
+    let to = 0;
+    for (let k = 1; k < m; k++) if (count[k]! - fair[k]! < count[to]! - fair[to]!) to = k;
+    const full = Math.max(...count.map((c, k) => c - fair[k]!));
+    if (count[to]! > 0 && full < 2) break;
+    let from = -1;
+    for (let i = 0; i < on.length; i++) {
+      if (count[on[i]!]! - fair[on[i]!]! < (count[to] === 0 ? 1 : 2)) continue;
+      const by = from < 0 ? -1 : Math.abs(on[i]! - to) - Math.abs(on[from]! - to);
+      if (by < 0 || (by === 0 && ids[i]! < ids[from]!)) from = i;
+    }
+    if (from < 0) break;
+    count[on[from]!]!--;
+    on[from] = to;
+    count[to]!++;
+  }
+  return on.map((k) => [border[k]!.state]);
+}
+
+/**
  * Formations change army rather than place: those of a theatre's armies are dealt out again, each army
  * keeping its number, to the armies whose stretch of the border they stand on or nearest to. Done only
  * for formations that save a walk of `EXCHANGE_KM` or more between them. Fast formations stay with the
@@ -3295,16 +3338,19 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // order the armies stand along it, or in the order of the objectives a campaign gives them.
     const placed = mine.every((a) => a.plan === 'front' && a.sector.length > 0);
     const had = mine.map((a) => a.sector);
-    const whole = placed ? keepSectors(border, had, SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
-    const kept = whole ?? (placed ? mendSectors(border, had, mine.map((a) => standingPlace(state, land, border, a)), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
     // (Before, the armies stood in the order they happened to be in: an army sent at Kyiv was given
     // Estonia's border, one sent at Leningrad Galicia's.)
     const byAxis = campaigns?.axisSectors === true && mine.length > 1 && mine.some((a) => objectiveOf.has(a.id));
+    const placeOf = (a: ArmyState) => {
+      const goal = byAxis ? objectiveOf.get(a.id)?.province : undefined;
+      return goal !== undefined ? placeNear(land, border, land.state[goal]!) : standingPlace(state, land, border, a);
+    };
+    // More armies than states of border: some states have several, and nobody is left without one.
+    const crowd = mine.length > border.length && border.length > 0;
+    const whole = crowd ? shareSectors(border, had, mine.map(placeOf), mine.map((a) => a.id)) : placed ? keepSectors(border, had, SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
+    const kept = whole ?? (placed ? mendSectors(border, had, mine.map((a) => standingPlace(state, land, border, a)), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
     if (!kept) {
-      const at = new Map(mine.map((a) => {
-        const goal = byAxis ? objectiveOf.get(a.id)?.province : undefined;
-        return [a.id, goal !== undefined ? placeNear(land, border, land.state[goal]!) : standingPlace(state, land, border, a)] as const;
-      }));
+      const at = new Map(mine.map((a) => [a.id, placeOf(a)] as const));
       mine.sort((a, b) => at.get(a.id)! - at.get(b.id)! || (a.id < b.id ? -1 : 1));
     }
     const drawn = kept ?? cutBorder(border, mine.length);
