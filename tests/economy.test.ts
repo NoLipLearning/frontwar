@@ -211,7 +211,7 @@ describe('the real 1936 scenario', () => {
     // The real speed budget is `npm run speed`; this only catches a runaway.
     expect(performance.now() - began).toBeLessThan(90000);
     expect(session.state.countries.DEU!.construction).toEqual([]);
-  }, 60000);
+  }, 120000);
 });
 
 describe('building only on land that is fully your own', () => {
