@@ -54,7 +54,7 @@ export function effectScore(state: GameState, armies: Record<CountryId, number>,
       return e.ideology === ideology ? Math.floor(e.milli / 2) : -Math.floor(e.milli / 2);
     case 'mandate':
       return Math.floor(e.amountMilli / MILLI);
-    case 'manpower': case 'equipment': case 'raise': case 'convoys': case 'command': case 'resource':
+    case 'manpower': case 'equipment': case 'raise': case 'convoys': case 'command': case 'resource': case 'infrastructureIn':
       return 20;
     case 'give':
       return -30;

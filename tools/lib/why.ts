@@ -285,7 +285,7 @@ function fill(code: string, data: DiaryData, extra: Record<string, string> = {})
 
 /** Plain words for the offensive reason codes, grouped as the summary counts them. */
 const BUCKET: Record<string, string> = {
-  'off.go': 'attacking', 'off.running': 'attacking',
+  'off.go': 'attacking', 'off.rolling': 'attacking', 'off.running': 'attacking',
   'off.wait.odds': 'waiting: odds too poor', 'off.wait.plan': 'waiting: plan not ready', 'off.wait.contact': 'waiting: not touching the enemy toward its target', 'off.wait.war': 'waiting on the border: war not begun',
   'off.hold.short': 'holding: short of men', 'off.halt.short': 'holding: short of men',
   'off.hold.holding': 'holding: not the main effort', 'off.halt.holding': 'holding: not the main effort',

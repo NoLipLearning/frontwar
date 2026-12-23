@@ -77,6 +77,7 @@ export const DIARY_CODES: Record<string, string> = {
   'off.wait.plan': 'Waits: plan {planMilli} of {needMilli} built (odds {attack} against {defence}, needs {oddsMilli})',
   'off.wait.odds': 'Waits: odds too poor ({attack} against {defence}, needs {oddsMilli})',
   'off.go': 'Goes: {attack} against {defence} (needs {oddsMilli}){rush}',
+  'off.rolling': 'Goes straight on to its next target, {target}',
   'off.counter': 'Counter-attacks: the enemy next to it is worn out; aims at its own {target}',
   'air.rebase': 'Air wing moves from {from} to {to} to reach the busiest front, {front}',
   // An army carrying out its offensive (runOperations, every round of orders).

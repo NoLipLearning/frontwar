@@ -220,6 +220,19 @@ export interface OffensiveStyle {
    * that only hold send it what they have beyond their `holdMilli` share, a few a day.
    */
   mainWantMilli?: number;
+  /**
+   * An army goes when it has the odds at its best point (one enemy province, with the formations
+   * that can reach it), not against everything that stands next to it: a front is broken at one
+   * point. Each attack is still weighed on its own before it goes in. Absent: against all of it.
+   */
+  pointOdds?: boolean;
+  /** Only the nearest army turns back to clear a pocket or a landing on the country's own ground. Absent: every army does. */
+  clearNearest?: boolean;
+  /**
+   * Momentum: an army that fought within this many days and has reached its target gets the next
+   * one and goes on the same day, without building its plan up again. Absent: it stops to plan.
+   */
+  momentumDays?: number;
 }
 
 /** The default strategy and each country's own (only what differs from the default). */

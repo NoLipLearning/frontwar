@@ -10,7 +10,7 @@ import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } 
 import { landWorth, type PopulationRules } from './population';
 import { enemyHeld, sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
-import { alliedContacts, armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
+import { alliedContacts, armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, targetHopsOf, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology, musterGround } from './formations';
 import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
@@ -112,6 +112,10 @@ export interface CampaignBook {
    * (thousandths) of what its theatre needs to hold, and gives up the rest. Absent: a full army each.
    */
   holdKeepMilli?: number;
+  /** Every stretch of the main effort's front in its campaign is fought as one theatre. Absent: each stretch by itself, and only one attacks. */
+  wholeFront?: boolean;
+  /** The armies of a theatre stand along the border in the order their campaign's objectives lie. Absent: in the order they happen to stand. */
+  axisSectors?: boolean;
 }
 
 /**
@@ -2577,6 +2581,19 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const was = sameAs(stored);
     if (was && !was.coming && worthy.includes(was) && (foe(was) || !foe(main)) && order(was) <= order(main)) { main = was; mainWhy = 'kept: the plan stays'; }
   }
+  // The other stretches of the same front in the same campaign are part of the main effort: they
+  // share its armies out, and none of them only holds.
+  if (campaigns?.wholeFront && !main.coming && rankOf(main) >= 0) {
+    const group = (t: Theatre) => base(t.id).split('@')[0]!;
+    const parts = list.filter((t) => t !== main && !t.coming && group(t) === group(main) && rankOf(t) === rankOf(main) && reachable(t));
+    for (const t of parts) {
+      main.contacts.push(...t.contacts);
+      for (const e of t.enemies) if (!main.enemies.includes(e)) main.enemies.push(e);
+      main.share += t.share;
+      list.splice(list.indexOf(t), 1);
+    }
+    if (parts.length > 0) main.strength = facingPower(new Set(main.enemies), main.contacts);
+  }
   if (main.id !== stored) {
     commands.push({ type: 'ai.main', country, theatre: main.id });
     if (noting() && (!stored || base(stored) !== base(main.id))) {
@@ -2885,6 +2902,23 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
     const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));
     states.sort((a, b) => (spanLon >= spanLat ? lon(a) - lon(b) : lat(b) - lat(a)) || (a < b ? -1 : 1));
+    // An army with an objective of the campaign takes the stretch that leads there: the armies stand
+    // along the border in the order their objectives lie. (Before, they stood in the order they
+    // happened to be in: an army sent at Kyiv was given Estonia's border, one sent at Leningrad
+    // Galicia's, and 15 to 20 of every 24 formations were always marching.)
+    const byAxis = campaigns?.axisSectors === true && mine.length > 1 && mine.some((a) => objectiveOf.has(a.id));
+    if (byAxis) {
+      const along = (s: string) => (spanLon >= spanLat ? lon(s) : -lat(s));
+      const place = (a: ArmyState) => {
+        const goal = objectiveOf.get(a.id)?.province;
+        if (goal !== undefined) return along(land.state[goal]!);
+        let sum = 0;
+        for (const u of a.units) sum += along(land.state[state.units[u]!.province]!);
+        return a.units.length > 0 ? Math.trunc(sum / a.units.length) : 0;
+      };
+      const at = new Map(mine.map((a) => [a.id, place(a)] as const));
+      mine.sort((a, b) => at.get(a.id)! - at.get(b.id)! || centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+    }
     // Several armies split the border into sectors of about the same length in provinces facing
     // the enemy (not in states: one state can face the enemy with a single province, another with ten).
     const facing = new Map<string, Set<ProvinceId>>();
@@ -2911,7 +2945,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // army keeps the stretch it already holds most of, so the armies do not change places back and
     // forth as the enemy shifts formations along the line.
     const slot = mine.map((_, i) => i);
-    if (t === main && mine.length > 1 && ops.spearheadHopFormations !== undefined) {
+    if (t === main && !byAxis && mine.length > 1 && ops.spearheadHopFormations !== undefined) {
       const fastCount = mine.map((a) => a.units.filter((u) => isFast(state, land, u)).length);
       let punch = 0;
       for (let i = 1; i < mine.length; i++) if (fastCount[i]! > fastCount[punch]!) punch = i;
@@ -3152,6 +3186,25 @@ function planFallback(land: LandData, army: ArmyState, contacts: readonly Contac
   commands.push({ type: 'army.fallback', country: army.owner, army: army.id, provinces: wanted });
 }
 
+/** Whether none of the country's other armies on a front stands nearer to a province (ties to the lowest ID). */
+function nearestArmy(state: GameState, land: LandData, army: ArmyState, province: ProvinceId): boolean {
+  const i = land.stateIndex[land.state[province]!]!;
+  const far = (a: ArmyState) => {
+    let lon = 0, lat = 0;
+    for (const id of a.units) { const j = land.stateIndex[land.state[state.units[id]!.province]!]!; lon += land.stateLon[j] ?? 0; lat += land.stateLat[j] ?? 0; }
+    const dx = Math.trunc(lon / a.units.length) - (land.stateLon[i] ?? 0), dy = Math.trunc(lat / a.units.length) - (land.stateLat[i] ?? 0);
+    return dx * dx + dy * dy;
+  };
+  const mine = far(army);
+  for (const id in state.armies) {
+    const a = state.armies[id]!;
+    if (a.owner !== army.owner || a.id === army.id || a.units.length === 0 || a.plan !== 'front') continue;
+    const d = far(a);
+    if (d < mine || (d === mine && a.id < army.id)) return false;
+  }
+  return true;
+}
+
 /**
  * The province of the army's own country's states that one of `foes` landed on (held, and cut off by land from any ground
  * that is not the army's country's), nearest the army's formations (0 when none): the computer clears a landing on its
@@ -3218,6 +3271,8 @@ function counterTarget(state: GameState, land: LandData, army: ArmyState, foes: 
   return target > 0 && count > 0 && organisation <= worn * count ? target : 0;
 }
 
+/** Average organisation, in thousandths, an army needs to go straight on to its next target (`momentumDays`). */
+const ROLLING_ORGANISATION = 400;
 /** Provinces deep into enemy ground, beyond the border, whose formations a holding theatre counts against it. */
 const HOLD_DEPTH = 4;
 
@@ -3233,12 +3288,17 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   const waiting = (p: ProvinceId) => coolingDown(state, country, land.state[p] ?? '');
   // Its own ground that this theatre's enemies landed on is taken back first, nearest the army first: without this, Germany's
   // armies aimed at Paris while British and Indian formations landed in Lower Saxony and Mecklenburg stayed for years.
-  const homeLost = ownGroundLost(state, land, army, foes, held, waiting);
+  const cutOff = ownGroundLost(state, land, army, foes, held, waiting);
+  const homeLost = cutOff > 0 && style.clearNearest && !nearestArmy(state, land, army, cutOff) ? 0 : cutOff;
   const ownTarget = army.target > 0 && state.states[land.state[army.target] ?? '']?.owner === country;
   // The campaign's objective for this army (Historical play), once its own ground is clear.
   const goal = objective && homeLost === 0 && held[objective.province] !== country && !waiting(objective.province) ? objective.province : 0;
   // Its own ground that an enemy holds, aimed at by a counter-attack, stays the target until taken back.
   const retaking = ownTarget && foes.has(held[army.target] ?? '');
+  // Still in its stride: it took its last target in the last few days, and it is not spent.
+  let rested = 0;
+  for (const id of army.units) rested += state.units[id]!.organisationMilli;
+  const rolling = style.momentumDays !== undefined && army.tookHour !== undefined && state.hour - army.tookHour <= style.momentumDays * HOURS_PER_DAY && rested >= ROLLING_ORGANISATION * army.units.length;
   const offGoal = goal > 0 && army.target !== goal && land.state[army.target] !== land.state[goal] && !retaking;
   if (army.target === 0 || held[army.target] === country || (!army.executing && waiting(army.target)) || (homeLost > 0 && !ownTarget) || offGoal) {
     // The capital, unless an attack on it broke down lately; else the enemy's most industrial state it still holds that is not waited on.
@@ -3263,6 +3323,10 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (target === 0 || target === army.target) return;
     const fast = army.units.filter((u) => isFast(state, land, u)).length;
     commands.push({ type: 'army.arrow', country, army: army.id, target, style: fast >= SPEARHEAD_FAST ? 'spearhead' : 'broad' });
+    if (!army.executing && rolling && !notYet && !holding && !shortOfMen(state, country, strategy) && !enemies.some((e) => heldBack(state, strategy, e))) {
+      commands.push({ type: 'army.execute', country, army: army.id, on: true });
+      if (noting()) note(state.hour, country, army.id, 'off.rolling', { target });
+    }
     return;
   }
   // An army that has gathered its armour since its arrow was drawn attacks as a spearhead: all of it at one point.
@@ -3361,6 +3425,24 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
     if (noting()) note(state.hour, country, army.id, 'off.wait.contact', { target: army.target });
     return;
   }
+  // The one point where it stands best.
+  if (style.pointOdds && defence > 0) {
+    let bestAttack = 0, bestDefence = 0;
+    // Only where its orders would let it attack: no farther from the target than its own ground.
+    const hops = targetHopsOf(land, army.target, ops.targetSearchDepth);
+    const far = (p: ProvinceId) => hops[p]! < 0 ? Number.MAX_SAFE_INTEGER : hops[p]!;
+    for (const p of [...near].sort((a, b) => a - b)) {
+      if (!foes.has(held[p]!)) continue;
+      const there = (round.unitsAt.get(p) ?? []).map((id) => state.units[id]!).filter((u) => u && foes.has(u.owner));
+      if (there.length === 0) continue;
+      const coming = army.units.map((id) => state.units[id]!).filter((u) => land.neighbours[p]!.includes(u.province) && far(p) <= far(u.province));
+      if (coming.length === 0) continue;
+      const a = estimatePower(state, land, coming, p, true, armies, new Set(coming.map((u) => u.province)).size);
+      const d = Math.max(1, estimatePower(state, land, there, p, false, armies));
+      if (bestDefence === 0 || a * bestDefence > bestAttack * d) { bestAttack = a; bestDefence = d; }
+    }
+    if (bestDefence > 0) { attack = bestAttack; defence = bestDefence; }
+  }
   // The Timeline layer's last resort counts in the army's own reckoning of its strength.
   const support = campaignAttack(state, country, foes);
   if (support > 0) attack = Math.trunc((attack * (MILLI + support)) / MILLI);
@@ -3380,7 +3462,7 @@ function planOffensive(state: GameState, land: LandData, army: ArmyState, enemie
   // taking Beijing.)
   const rushOdds = strategy?.habits?.rushOddsMilli ?? 0;
   // A counter-attack goes at once: the chance passes as the enemy rests.
-  const rush = countering || (rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds);
+  const rush = countering || rolling || (rushOdds > 0 && attack * MILLI * MILLI >= defence * odds * rushOdds);
   // An attacking army is balanced: its formations go in where they match what faces them. (Bold,
   // going in everywhere whatever the odds, was tried for armies far stronger than their enemy and
   // dropped: they bled on forts and rivers, Japan's army wasted away in China and Helsinki fell.)

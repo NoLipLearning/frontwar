@@ -830,6 +830,136 @@
       "historical": 0
     },
     {
+      "id": "otto_programme",
+      "country": "DEU",
+      "date": "1940-10-01",
+      "until": "1941-12-31",
+      "exists": [
+        "SUN"
+      ],
+      "atPeace": [
+        [
+          "DEU",
+          "SUN"
+        ]
+      ],
+      "beaten": [
+        [
+          "FRA",
+          400
+        ]
+      ],
+      "options": [
+        {
+          "id": "build",
+          "effects": [
+            {
+              "type": "mandate",
+              "amountMilli": -25000
+            },
+            {
+              "type": "infrastructureIn",
+              "states": [
+                "POL-003",
+                "POL-004",
+                "POL-005",
+                "POL-006",
+                "POL-007",
+                "POL-009",
+                "LTU-002"
+              ],
+              "levels": 1
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "effects": []
+        }
+      ],
+      "historical": 0,
+      "note": "The Otto programme rebuilt the railways and roads of occupied Poland for the war in the east. Source: feldgrau.com/dreichsbahn.html (84 trains a day eastward in 1939, 220 in June 1941; begun October 1940, goals met 15 June 1941)."
+    },
+    {
+      "id": "otto_programme_done",
+      "country": "DEU",
+      "date": "1941-06-15",
+      "after": [
+        "otto_programme:build"
+      ],
+      "options": [
+        {
+          "id": "open",
+          "effects": [
+            {
+              "type": "infrastructureIn",
+              "states": [
+                "POL-003",
+                "POL-004",
+                "POL-005",
+                "POL-006",
+                "POL-007",
+                "POL-009",
+                "LTU-002"
+              ],
+              "levels": 1
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "Source: feldgrau.com/dreichsbahn.html (84 trains a day eastward in 1939, 220 in June 1941; begun October 1940, goals met 15 June 1941)."
+    },
+    {
+      "id": "warnings_from_the_border",
+      "country": "SUN",
+      "date": "1941-05-15",
+      "until": "1941-11-30",
+      "exists": [
+        "DEU"
+      ],
+      "atPeace": [
+        [
+          "SUN",
+          "DEU"
+        ]
+      ],
+      "after": [
+        "pact:sign"
+      ],
+      "options": [
+        {
+          "id": "no_provocation",
+          "effects": [
+            {
+              "type": "condition",
+              "condition": "sun_caught_unready",
+              "days": 190
+            }
+          ]
+        },
+        {
+          "id": "full_alert",
+          "effects": [
+            {
+              "type": "mandate",
+              "amountMilli": -50000
+            },
+            {
+              "type": "stability",
+              "milli": -50
+            },
+            {
+              "type": "alarm",
+              "milli": 20
+            }
+          ]
+        }
+      ],
+      "historical": 0,
+      "note": "Stalin refused the army's plans of May 1941 to deploy against the German build-up, and forbade manning the forward positions; the border districts were caught at peace strength, their new mechanised corps without lorries or trained crews. The Condition runs to late November 1941, when the front before Moscow held. Its size is a game value set by tests, not a historical figure. See David Glantz, Stumbling Colossus: The Red Army on the Eve of World War (1998)."
+    },
+    {
       "id": "barbarossa",
       "country": "DEU",
       "date": "1941-06-22",
@@ -4911,22 +5041,46 @@
       "note": "France asked for an armistice on 17 June 1940, three days after Paris fell, with most of its army still in the field and the south and the empire unconquered: Reynaud resigned and Petain's cabinet sought terms. Without this the computer's France lost Paris and a quarter of its provinces, then held a frozen line for a year with over 100 formations and full war support, and Germany never turned east (probes, seeds 1 and 4, 2026-12-22). The condition lowers the surrender line and keeps the armistice government out of factions and new wars (Vichy stayed neutral until 1944: without it the rump France stayed in the British faction and was called into Germany's Balkan war in April 1941); a player may fight on instead.",
       "country": "FRA",
       "date": "1939-09-01",
-      "atWar": [["FRA", "DEU"]],
-      "capitalHeld": ["@"],
+      "atWar": [
+        [
+          "FRA",
+          "DEU"
+        ]
+      ],
+      "capitalHeld": [
+        "@"
+      ],
       "options": [
         {
           "id": "armistice",
           "effects": [
-            { "type": "condition", "condition": "fra_defeatism", "days": 1460 },
-            { "type": "leaveFaction", "country": "@" },
-            { "type": "leader", "government": "Philippe Pétain", "ifLeader": "Paul Reynaud" }
+            {
+              "type": "condition",
+              "condition": "fra_defeatism",
+              "days": 1460
+            },
+            {
+              "type": "leaveFaction",
+              "country": "@"
+            },
+            {
+              "type": "leader",
+              "government": "Philippe Pétain",
+              "ifLeader": "Paul Reynaud"
+            }
           ]
         },
         {
           "id": "fight_on",
           "effects": [
-            { "type": "warSupport", "milli": 100 },
-            { "type": "stability", "milli": -100 }
+            {
+              "type": "warSupport",
+              "milli": 100
+            },
+            {
+              "type": "stability",
+              "milli": -100
+            }
           ]
         }
       ],
@@ -6086,6 +6240,10 @@
     },
     "esp_republic_resolve": {
       "surrenderLineMilli": 300
+    },
+    "sun_caught_unready": {
+      "attackMilli": -250,
+      "defenceMilli": -300
     }
   }
 }

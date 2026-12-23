@@ -57,6 +57,7 @@ export const effectText: Record<string, string> = {
   'effect.w.level.radar': 'One more level of radar in the capital\'s state',
   'effect.w.level.coastalForts': 'One more level of coastal forts on the capital\'s coast, or your first other coast',
   'effect.w.level.refineries': 'One more refinery in the capital\'s state',
+  'effect.w.infrastructureIn': '+{n} infrastructure in the states you own among {list}',
   'effect.w.resource': '{sign}{n} thousand tonnes of {resource} a year',
   'effect.w.nothing': 'Nothing changes',
   'ideology.own': 'the government\'s ideology',
@@ -158,6 +159,7 @@ export function describeWorldEffect(e: WorldEffect | { type: string; [k: string]
     case 'peace': return x.b === undefined ? et('effect.w.peaceAll', { a: c(x.a) }) : et('effect.w.peace', { a: c(x.a), b: c(x.b) });
     case 'give': return et('effect.w.give', { n: x.amount, what: x.equipment ? at(`equipment.${x.equipment}`) : et('effect.w.convoysWord'), to: c(x.to) });
     case 'resource': return et('effect.w.resource', { sign: sign(x.amount), n: Math.abs(x.amount), resource: x.resource });
+    case 'infrastructureIn': return et('effect.w.infrastructureIn', { n: x.levels, list: x.states.map(names.state).join(', ') });
     case 'demand': return et('effect.w.demand', { from: c(x.from), list: x.states.map(names.state).join(', ') });
     case 'transferStates': return et('effect.w.transferStates', { list: x.states.map(names.state).join(', '), to: c(x.to) });
     case 'annexedBy': return et('effect.w.annexedBy', { country: c(x.country), to: c(x.to) });
