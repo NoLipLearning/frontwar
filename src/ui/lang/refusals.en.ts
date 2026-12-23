@@ -113,7 +113,7 @@ export const refusalText: Record<string, string> = {
   'There are no trains': 'Formations cannot travel by train in this game',
   'Trains run only over your own or allied ground with railways, away from the enemy': 'Trains run only over your own or allied ground with railways, away from the enemy: march instead',
   'Bad order': 'That order could not be read: try it again',
-  'Sea landings start from a port you hold': 'A landing from the sea starts from a port: move the formation to one of your ports first',
+  "Sea landings start from a port of your own or your side's": 'A landing from the sea starts from a port: move the formation to one of your ports, or an ally\'s, first',
   'The target must be on the coast': 'Pick a place on the coast',
   'Needs {1} free convoys as transports': 'You need {1} free {1:convoy|convoys} to carry it: build convoys or free some from trade and supply',
   'Only paratroopers can jump': 'Only paratroopers can land by air',

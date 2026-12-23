@@ -28,7 +28,7 @@ import { intelCostMilli } from './intel';
 /** How far, in provinces, a formation looks for somewhere to fight. */
 const SEARCH_DEPTH = 14;
 /** A formation rests until it has this much organisation back. */
-const READY_ORGANISATION_MILLI = 600;
+export const READY_ORGANISATION_MILLI = 600;
 /** Attackers wanted for each defender before an attack goes in. */
 const ODDS = 2;
 
@@ -193,7 +193,7 @@ export function aiRound(state: GameState, land: LandData): AiRound {
 }
 
 /** The round to use: the one given if it is for this hour, else a new one. */
-function roundFor(state: GameState, land: LandData, round?: AiRound): AiRound {
+export function roundFor(state: GameState, land: LandData, round?: AiRound): AiRound {
   return round && round.hour === state.hour ? round : aiRound(state, land);
 }
 
@@ -1326,6 +1326,14 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   const ports = new Set(state.ports);
   const busy = new Set(preparing.map((l) => l.unit));
   for (const guard of portGuards(state, land, country, ownArmyOf(state, country), round).values()) busy.add(guard);
+  let reserved = 0;
+  // A landing force (planInvasionOrders) keeps its formations and the transports they will need.
+  for (const id in state.armies) {
+    const army = state.armies[id]!;
+    if (army.owner !== country || !army.invasion) continue;
+    for (const u of army.units) if (!busy.has(u)) { busy.add(u); reserved++; }
+  }
+  if (reserved > 0) free = Math.min(free, Math.floor((own.convoys - convoysInLandings(state, land, country)) / Math.max(1, rules.convoysPerLanding)) - reserved);
   // Enemy ports with nobody in them, then the rest of the enemy's empty coast: a country that
   // guards every port can still be landed on beside one.
   const defended = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).some((id) => foes.has(state.units[id]?.owner ?? ''));
@@ -2213,7 +2221,8 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     for (const e of c.enemies) if (state.countries[e] && !enemySet.has(e) && e !== country) { coming.add(e); buildingUp.add(e); }
   }
   const commands: Command[] = [];
-  const armies = idsWhere(state.armies, (a) => a.owner === country).map((id) => state.armies[id]!);
+  // An army preparing a sea landing (planInvasionOrders) has its orders until it is ashore.
+  const armies = idsWhere(state.armies, (a) => a.owner === country && !a.invasion).map((id) => state.armies[id]!);
   const inArmy = ownArmyOf(state, country);
   const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
   const guards = new Set(portGuards(state, land, country, inArmy, round).values());

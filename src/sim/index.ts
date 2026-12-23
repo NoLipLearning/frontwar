@@ -11,6 +11,7 @@ export * from './world';
 export * from './terrain';
 export * from './land';
 export * from './ai';
+export * from './invasions';
 export * from './navy';
 export * from './missions';
 export * from './air';

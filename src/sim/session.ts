@@ -23,6 +23,7 @@ import { newReplayHistory, recordReplay, replayDue, type ReplayHistory } from '.
 import { sortedIds, type CountryId, type GameState } from './state';
 import { newBattleLog, recordBattles, type BattleLog } from './battlelog';
 import { askFirst, eventRuleOf } from './events';
+import { planInvasionOrders } from './invasions';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
@@ -576,6 +577,10 @@ export class GameSession {
             begin('computer: planGuardOrders');
             for (const command of planGuardOrders(this.state, this.land, country, round)) this.record(command, this.aiSeq++);
             end('computer: planGuardOrders');
+            yield;
+            begin('computer: planInvasionOrders');
+            for (const command of planInvasionOrders(this.state, this.land, country, round, book ? withLeadersHold(this.state, book, country, strategyOf(book, country)) : undefined)) this.record(command, this.aiSeq++);
+            end('computer: planInvasionOrders');
             yield;
             begin('computer: planLandingOrders');
             for (const command of planLandingOrders(this.state, this.land, country, round, book ? withLeadersHold(this.state, book, country, strategyOf(book, country)) : undefined)) this.record(command, this.aiSeq++);

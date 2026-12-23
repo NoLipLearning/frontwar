@@ -11,7 +11,7 @@ import { seaWeather } from './navy';
 /**
  * Landings from the sea and drops by parachute, kept simple.
  *
- * - A sea landing starts from a port the country holds and goes to an enemy coast. It ties up
+ * - A sea landing starts from a port of the country's side (its own or an ally's) and goes to an enemy coast. It ties up
  *   convoys as transports while it is prepared, and goes in after `seaPrepDays` (a month). It
  *   needs naval superiority off the target when it goes in: if enemy warships are there, the
  *   country's own must be `navalSuperiorityMilli` of theirs or the landing is beaten back with losses.
@@ -69,7 +69,29 @@ export interface LandingRules {
     guardShareMilli: number;
     guardMax: number;
     guardsPerRound: number;
+    /** Landing forces: a whole army put ashore together (`planInvasionOrders`). Absent: only single formations land. */
+    force?: LandingForceRules;
   };
+}
+
+/** How the computer picks a landing force and where it lands; see `forceNote` in data/rules/land.json. */
+export interface LandingForceRules {
+  /** Formations a force needs at least and takes at most. */
+  minUnits: number;
+  maxUnits: number;
+  /** Unguarded beaches (the target and the coast beside it) a landing needs. */
+  minBeaches: number;
+  /** Landing forces prepared at a time. */
+  atOnce: number;
+  /** Days after which a force that has not sailed gives up. */
+  giveUpDays: number;
+  /** Points of a coast: for each open beach, for an unguarded port at hand, less for each enemy formation near and each province to the enemy's capital. */
+  beachPoints: number;
+  portPoints: number;
+  nearFoePoints: number;
+  inlandHopPoints: number;
+  /** Kilometres of sea that cost one point. */
+  kmPerPoint: number;
 }
 
 export interface Landing {
@@ -195,7 +217,7 @@ export function checkLanding(state: GameState, land: LandData | undefined, count
   const holder = controllerOf(state, land, target);
   if (!holder || !atWar(state, country, holder)) return 'The target must be held by a country you are at war with';
   if (by === 'sea') {
-    if (!state.ports.includes(unit.province) || controllerOf(state, land, unit.province) !== country) return 'Sea landings start from a port you hold';
+    if (!state.ports.includes(unit.province) || !friendlyGround(state, country, controllerOf(state, land, unit.province))) return "Sea landings start from a port of your own or your side's";
     if (!land.seaOf[target]) return 'The target must be on the coast';
     if (state.countries[country]!.convoys - convoysInLandings(state, land, country) < rules.convoysPerLanding) return `Needs ${rules.convoysPerLanding} free convoys as transports`;
   } else {
@@ -276,8 +298,10 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     if (!unit) continue;
     if (landing.by === 'ship') { arriveByShip(state, land, unit, landing.target); continue; }
     const holder = controllerOf(state, land, landing.target);
-    // Peace was made, or the target is already ours: nothing to do.
-    if (!holder || !atWar(state, unit.owner, holder)) continue;
+    // The beach was taken by those who landed just before (or by its side meanwhile): the rest of the force comes ashore behind them.
+    const behind = landing.by === 'sea' && friendlyGround(state, unit.owner, holder);
+    // Peace was made, or a drop's target is already ours: nothing to do.
+    if (!holder || (!behind && !atWar(state, unit.owner, holder))) continue;
     if (landing.by === 'sea') {
       if (!hasNavalSuperiority(state, land, unit.owner, land.seaOf[landing.target]!)) {
         unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.repulsedStrengthLossMilli);
@@ -314,7 +338,7 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     unit.organisationMilli = Math.min(unit.organisationMilli, Math.min(MILLI, Math.max(0, arriving + covered - forts * rules.orgLossPerFortMilli)));
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.
-    takeControl(state, land, unit);
+    if (!behind) takeControl(state, land, unit);
     ashore.add(unit.id);
   }
   dropFailedPlans(state, failed, ashore);

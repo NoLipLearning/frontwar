@@ -1505,27 +1505,47 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
       if (state.landings.length === 0) delete state.landings;
     }
     delete army.invasion;
-    // Taken by this army: it takes the fight inland against the country whose coast it landed on.
-    const owner = state.states[land.state[invasion.target]!]?.owner ?? '';
-    if (holder === army.owner && army.plan === 'none' && owner !== '' && atWar(state, army.owner, owner)) {
-      Object.assign(army, { plan: 'front', enemy: owner, sector: [], line: [], target: 0, executing: false });
+    // Taken by this army: it takes the fight inland, against the enemy who holds most of the ground
+    // around the beach (on occupied soil that is not the country the coast belongs to).
+    if (holder === army.owner && army.plan === 'none') {
+      const around = new Map<CountryId, number>();
+      for (const n of land.neighbours[invasion.target]!) if (held[n] !== '' && atWar(state, army.owner, held[n]!)) around.set(held[n]!, (around.get(held[n]!) ?? 0) + 1);
+      const owner = state.states[land.state[invasion.target]!]?.owner ?? '';
+      const enemy = [...around.keys()].sort((a, b) => around.get(b)! - around.get(a)! || (a < b ? -1 : 1))[0] ?? (owner !== '' && atWar(state, army.owner, owner) ? owner : '');
+      if (enemy !== '') Object.assign(army, { plan: 'front', enemy, sector: [], line: [], target: 0, executing: false });
     }
     return false;
   }
   // The target and the enemy coast beside it on the same sea, to spread the landing over.
   const sea = land.seaOf[invasion.target]!;
   const beside = land.neighbours[invasion.target]!.filter((n) => land.seaOf[n] === sea && held[n] !== '' && held[n] !== army.owner && atWar(state, army.owner, held[n]!)).sort((a, b) => a - b);
-  const targets = [invasion.target, ...beside.slice(0, plan.spreadProvinces)];
+  // Nobody can land where enemy troops stand: the open beaches are taken, and the guarded ones only when there is no other.
+  const guarded = new Set<ProvinceId>();
+  const near = new Set([invasion.target, ...beside]);
+  for (const id in state.units) { const u = state.units[id]!; if (near.has(u.province) && atWar(state, army.owner, u.owner)) guarded.add(u.province); }
+  const all = [invasion.target, ...beside];
+  const openBeaches = all.filter((p) => !guarded.has(p));
+  const targets = (openBeaches.length > 0 ? openBeaches : all).slice(0, 1 + plan.spreadProvinces);
   const waitFor = invasion.since + rules.seaPrepDays * HOURS_PER_DAY;
   let goHour = Math.max(waitFor, ...pending.map((l) => l.readyHour));
   const busy = new Set(pending.map((l) => l.unit));
+  // Those ashore: on the coast the plan was drawn for, held by the army's country now.
+  const coast = new Set([invasion.target, ...land.neighbours[invasion.target]!.filter((n) => land.seaOf[n] === sea)]);
+  const landed = (u: UnitState) => state.hour >= waitFor && coast.has(u.province) && held[u.province] === army.owner;
+  if (pending.length === 0 && army.units.some((id) => state.units[id] && landed(state.units[id]!))) {
+    // The landing is made: the army takes the fight inland, and anyone left behind follows by ship.
+    delete army.invasion;
+    if (army.plan === 'none') Object.assign(army, { plan: 'front', enemy: holder, sector: [], line: [], target: 0, executing: false });
+    return false;
+  }
+  const side = friendsOf(state, army.owner);
   const ports = new Map<ProvinceId, number>();
-  for (const p of state.ports) if (held[p] === army.owner) ports.set(p, army.units.length);
+  for (const p of state.ports) if (side.has(held[p]!) && (land.seaOf[p] ?? 0) > 0) ports.set(p, army.units.length);
   let k = pending.length;
   for (const id of army.units) {
     const u = state.units[id];
     // Ashore already, or waiting in port for the ships.
-    if (!u || busy.has(id) || held[u.province] !== army.owner) continue;
+    if (!u || busy.has(id) || !side.has(held[u.province]!) || landed(u)) continue;
     if (u.path.length > 0) continue;
     if (ports.has(u.province)) {
       const target = targets[k % targets.length]!;
@@ -1534,19 +1554,12 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
       goHour = Math.max(goHour, state.hour + plan.minPrepDays * HOURS_PER_DAY);
       k++;
     } else {
-      const to = nearestOpening(land, held, new Set([army.owner]), u.province, ports);
-      if (to !== 0) march(state, land, u, to);
+      const to = nearestOpening(land, held, side, u.province, ports);
+      if (to !== 0) march(state, land, u, to, held);
     }
   }
   // They sail together: every landing of the plan goes in at the latest hour any of them is ready.
   for (const l of state.landings ?? []) if (mine.has(l.unit)) l.readyHour = goHour;
-  const ashore = army.units.some((u) => state.units[u] && held[state.units[u]!.province] !== army.owner);
-  if (k === 0 && ashore && state.hour >= waitFor) {
-    // The landing is made: the army takes the fight inland.
-    delete army.invasion;
-    if (army.plan === 'none') Object.assign(army, { plan: 'front', enemy: holder, sector: [], line: [], target: 0, executing: false });
-    return false;
-  }
   return true;
 }
 
