@@ -1,3 +1,4 @@
+import { foesOf, inAnyWar } from './warlist';
 import { isPlayer } from './options';
 import { HOURS_PER_DAY } from './calendar';
 import type { Modifiers } from './agenda';
@@ -236,15 +237,11 @@ export function hourOfDate(date: string): number {
 }
 
 function fighting(state: GameState, a: CountryId, b: CountryId): boolean {
-  return state.wars.includes(warKey(a, b));
+  return foesOf(state, a).has(b);
 }
 
 function atWarAtAll(state: GameState, c: CountryId): boolean {
-  for (const w of state.wars) {
-    const bar = w.indexOf('|');
-    if (w.slice(0, bar) === c || w.slice(bar + 1) === c) return true;
-  }
-  return false;
+  return inAnyWar(state, c);
 }
 
 function sameFaction(state: GameState, a: CountryId, b: CountryId): boolean {

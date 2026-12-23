@@ -1,3 +1,4 @@
+import { foesOf } from './warlist';
 import type { Terrain } from './world';
 import { note, noting } from './diary';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
@@ -116,6 +117,8 @@ export interface ArmyState {
   style: ArrowStyle;
   /** The other army of a pincer: both drive at the same `target`, and hold once the ring is closed. Absent = none. */
   pincer?: ArmyId;
+  /** With `pincer`: the hour the two were first sent out together. */
+  pincerHour?: number;
   /** A spearhead's point of main effort: the enemy province it is massed against (see `focus`). Absent = none picked yet. */
   focus?: ProvinceId;
   aggression: Aggression;
@@ -251,8 +254,10 @@ export interface OperationRules {
 export function unlinkPincer(state: GameState, id: ArmyId): void {
   const army = state.armies[id];
   if (!army?.pincer) return;
-  if (state.armies[army.pincer]?.pincer === id) delete state.armies[army.pincer]!.pincer;
+  const partner = state.armies[army.pincer];
+  if (partner?.pincer === id) { delete partner.pincer; delete partner.pincerHour; }
   delete army.pincer;
+  delete army.pincerHour;
 }
 
 /**
@@ -455,19 +460,14 @@ export function contactsOf(land: LandData, held: CountryId[], country: CountryId
  * the ally, as the British did in France in 1939 and the Italians in Russia in 1942. In province
  * order. `own` is the country's own contacts.
  */
-export function alliedContacts(state: GameState, land: LandData, held: readonly CountryId[], country: CountryId, own: readonly Contact[], friends: ReadonlySet<CountryId> = friendsOf(state, country)): Contact[] {
+export function alliedContacts(state: GameState, land: LandData, held: readonly CountryId[], country: CountryId, own: readonly Contact[], friends: ReadonlySet<CountryId> = friendsOf(state, country), edges?: readonly ProvinceId[]): Contact[] {
   if (friends.size <= 1) return [];
-  const enemies = new Set<CountryId>();
-  for (const w of state.wars) {
-    const [a, b] = w.split('|') as [CountryId, CountryId];
-    if (a === country) enemies.add(b);
-    else if (b === country) enemies.add(a);
-  }
+  const enemies = new Set(foesOf(state, country));
   if (enemies.size === 0) return [];
   // The enemies it already faces from home ground need no ally's help.
   const capital = state.countries[country]?.capital ?? 0;
   const home = new Uint8Array(held.length);
-  if (capital > 0 && held[capital] === country) {
+  if (own.length > 0 && capital > 0 && held[capital] === country) {
     home[capital] = 1;
     const queue = [capital];
     while (queue.length > 0) for (const n of land.neighbours[queue.pop()!]!) if (!home[n] && held[n] === country) { home[n] = 1; queue.push(n); }
@@ -483,9 +483,13 @@ export function alliedContacts(state: GameState, land: LandData, held: readonly 
   for (const c of own) if (home[c.own]) enemies.delete(c.enemy);
   if (enemies.size === 0 && forward.size === 0) return [];
   const out: Contact[] = [];
-  for (let p = 1; p < held.length; p++) {
+  const count = edges ? edges.length : held.length;
+  let last: CountryId = country, isFriend = false;
+  for (let i = edges ? 0 : 1; i < count; i++) {
+    const p = edges ? edges[i]! : i;
     const h = held[p]!;
-    if (h === country || !friends.has(h)) continue;
+    if (h !== last) { last = h; isFriend = h !== country && friends.has(h); }
+    if (!isFriend) continue;
     const facing = forward.has(land.state[p]!) ? all : enemies;
     if (facing.size === 0) continue;
     for (const n of land.neighbours[p]!) if (facing.has(held[n]!)) out.push({ own: p, foe: n, enemy: held[n]! });
@@ -493,10 +497,20 @@ export function alliedContacts(state: GameState, land: LandData, held: readonly 
   return out;
 }
 
+/** The provinces with a neighbour somebody else holds, in ID order: the only ones two countries can face each other from. */
+function edgesOf(land: LandData, held: readonly CountryId[]): ProvinceId[] {
+  const out: ProvinceId[] = [];
+  for (let p = 1; p < held.length; p++) {
+    const h = held[p], near = land.neighbours[p]!;
+    for (let i = 0; i < near.length; i++) if (held[near[i]!] !== h) { out.push(p); break; }
+  }
+  return out;
+}
+
 /** Every place an army of `country` may face an enemy from: its own ground's contacts, then its allies' (`alliedContacts`). */
-export function armyContacts(state: GameState, land: LandData, held: readonly CountryId[], country: CountryId, own?: readonly Contact[], friends?: ReadonlySet<CountryId>): Contact[] {
+export function armyContacts(state: GameState, land: LandData, held: readonly CountryId[], country: CountryId, own?: readonly Contact[], friends?: ReadonlySet<CountryId>, edges?: readonly ProvinceId[]): Contact[] {
   const mine = own ?? contactsOf(land, held as CountryId[], country);
-  const allied = alliedContacts(state, land, held, country, mine, friends);
+  const allied = alliedContacts(state, land, held, country, mine, friends, edges);
   return allied.length > 0 ? [...mine, ...allied] : [...mine];
 }
 
@@ -981,7 +995,8 @@ export function runOperations(state: GameState, land: LandData): void {
         const a = state.armies[other]!;
         if (a.plan !== 'none' && a.units.length > 0 && !contactsByCountry.has(a.owner)) owners.add(a.owner);
       }
-      for (const [c, list] of contactsOfMany(land, held, owners)) contactsByCountry.set(c, armyContacts(state, land, held, c, list, sideOf(c)));
+      const edges = edgesOf(land, held);
+      for (const [c, list] of contactsOfMany(land, held, owners)) contactsByCountry.set(c, armyContacts(state, land, held, c, list, sideOf(c), edges));
       contacts = contactsByCountry.get(army.owner)!;
     }
     // The objective taken: the offensive is over (or, for a pincer, the ring held).
@@ -1417,12 +1432,7 @@ function driveOn(state: GameState, land: LandData, u: UnitState, first: Province
  */
 function encirclement(state: GameState, land: LandData, country: CountryId, held: CountryId[], rule: NonNullable<OperationRules['encircle']>, stands: ReadonlySet<ProvinceId>): Set<ProvinceId> {
   const out = new Set<ProvinceId>();
-  const foes = new Set<CountryId>();
-  for (const key of state.wars) {
-    const [a, b] = key.split('|') as [CountryId, CountryId];
-    if (a === country) foes.add(b);
-    else if (b === country) foes.add(a);
-  }
+  const foes = foesOf(state, country);
   if (foes.size === 0) return out;
   const near = new Set<CountryId>();
   for (let p = 1; p < held.length; p++) if (held[p] === country) for (const n of land.neighbours[p]!) if (foes.has(held[n]!)) near.add(held[n]!);

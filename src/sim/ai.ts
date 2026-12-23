@@ -1,3 +1,4 @@
+import { foesOf, inAnyWar } from './warlist';
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, kmBetween, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { buildBlock, validateCommand, type Command } from './commands';
@@ -7,6 +8,7 @@ import { HOURS_PER_DAY, dayFromText } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyCapacityMilli, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState, type NavyRules } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
+import { planPincers } from './pincer-ai';
 import { landWorth, type PopulationRules } from './population';
 import { enemyHeld, sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
@@ -83,6 +85,8 @@ export interface Campaign {
   axes?: string[][];
   /** The axis of the main thrust (index into `axes`): its army is the spearhead and gets the armour first. */
   main?: number;
+  /** Pairs of armies this campaign sends out to close rings, instead of `offensive.pincers.most`. */
+  pincers?: number;
   /** Allies whose ground the campaign's armies move up onto once the enemy attacks them. */
   forward?: CountryId[];
   /** At most this share (thousandths) of the country's formations fights in the campaign's theatres on allies' ground (Britain's expeditionary force). */
@@ -168,12 +172,7 @@ function idsWhere<T>(record: Record<string, T>, keep: (value: T, id: string) => 
 /** The countries at war with `country` (that still exist), in ID order, read off the list of wars. */
 function warEnemies(state: GameState, country: CountryId): CountryId[] {
   const out: CountryId[] = [];
-  for (const key of state.wars) {
-    const bar = key.indexOf('|');
-    const a = key.slice(0, bar), b = key.slice(bar + 1);
-    const other = a === country ? b : b === country ? a : undefined;
-    if (other !== undefined && other !== country && state.countries[other]) out.push(other);
-  }
+  for (const other of foesOf(state, country)) if (other !== country && state.countries[other]) out.push(other);
   return out.sort();
 }
 
@@ -278,7 +277,7 @@ function nearestEnemyGround(state: GameState, land: LandData, unit: UnitState, w
 
 /** Orders for one country's idle formations for the coming day. Empty when it is at peace. */
 export function planArmyOrders(state: GameState, land: LandData, country: CountryId, worthRules?: PopulationRules, given?: AiRound): Command[] {
-  if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return [];
+  if (!inAnyWar(state, country)) return [];
   const round = roundFor(state, land, given);
   const foes = enemiesOf(round, country);
   const worthOfState = new Map<string, number>();
@@ -753,7 +752,7 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   const ledger = economyLedger(state, rules, country, totals, round.traded);
   let wanted = Math.min(rules.maxQueueLength - own.construction.length, Math.ceil(ledger.idle / rules.maxWorkshopsPerProject));
   if (wanted <= 0) return [];
-  const atWarNow = state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`));
+  const atWarNow = inAnyWar(state, country);
   const building: Building = atWarNow || state.hour >= (rules.aiArsenalsFromDay ?? Infinity) * HOURS_PER_DAY ? 'arsenal' : 'workshop';
   // `round` carries what a whole round of countries shares, so it is worked out once.
   const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
@@ -1067,7 +1066,7 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
   const own = state.countries[country];
   if (!own || own.capital === 0) return [];
   const ai = land.rules.training.ai;
-  const war = state.wars.some((w) => w.split('|').includes(country));
+  const war = inAnyWar(state, country);
   const infantry = designFor(state, land, country, 'infantry', round.designs, named);
   const rule = formationRule(state, land, infantry);
   if (!rule) return [];
@@ -1509,11 +1508,13 @@ export function planPeaceOrders(state: GameState, land: LandData, country: Count
   if (!days || !since || state.countries[country]?.overlord !== '') return [];
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   const commands: Command[] = [];
+  if (!inAnyWar(state, country)) return [];
   for (const key of state.wars) {
     // The first-named country of each war speaks for it, so an offer is made once.
-    const [first, other] = key.split('|') as [string, string];
-    if (first !== country || !computer.has(other) || state.countries[other]?.overlord !== '') continue;
-    if (day - (since[key] ?? day) < days || held.has(key) || coalitionFighting(state, first, other, held)) continue;
+    if (!key.startsWith(`${country}|`)) continue;
+    const other = key.slice(country.length + 1);
+    if ( !computer.has(other) || state.countries[other]?.overlord !== '') continue;
+    if (day - (since[key] ?? day) < days || held.has(key) || coalitionFighting(state, country, other, held)) continue;
     commands.push({ type: 'diplomacy.makePeace', country, target: other });
     if (noting()) note(state.hour, country, other, 'plan.peace', { target: other, days: day - (since[key] ?? day), why: 'stalemate: neither holds ground of the other' });
   }
@@ -2734,9 +2735,9 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // Thin armies of the main effort join up, one a day: an army of six judges every attack hopeless
   // where one of twenty-four would go. Its formations go to the others the next day.
   if (keep !== undefined && main.armies.length > 1) {
-    const thin = [...main.armies].sort((a, b) => a.units.length - b.units.length || (a.id < b.id ? 1 : -1))[0]!;
+    const thin = [...main.armies].filter((a) => a.pincer === undefined).sort((a, b) => a.units.length - b.units.length || (a.id < b.id ? 1 : -1))[0]!;
     const room = main.armies.reduce((n, a) => (a === thin ? n : n + Math.max(0, size - a.units.length)), 0);
-    if (thin.units.length < size && room >= thin.units.length) {
+    if (thin && thin.units.length < size && room >= thin.units.length) {
       commands.push({ type: 'army.disband', country, army: thin.id });
       main.armies.splice(main.armies.indexOf(thin), 1);
       armies.splice(armies.indexOf(thin), 1);
@@ -2885,7 +2886,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     }
   }
   for (const t of list) {
-    const mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+    let mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
     if (mine.length === 0) continue;
     // One enemy is faced by name; several are faced together, as every enemy along the theatre's
     // states. Whom the armies face changes as little as it can, since a new enemy starts their plan
@@ -2898,6 +2899,15 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const enemy = t.coming ? t.enemies[0]!
       : t.enemies.length === 1 ? (faced === '' ? '' : t.enemies[0]!)
       : faced !== undefined && faced !== '' && t.enemies.includes(faced) && count(faced) * 3 >= t.contacts.length * 2 ? faced : '';
+    // Pairs of armies sent out to close a ring have their own fronts and orders; the rest share the border.
+    if (style.pincers && t === main && !t.coming && mine.length > 1 && !(postureOf(state, country) === 'defend' && rankOf(main) < 0)
+      && !shortOfMen(state, country, strategy) && !t.enemies.some((e) => heldBack(state, strategy, e))) {
+      const most = (rankOf(main) >= 0 ? campaignList[rankOf(main)]!.pincers : undefined) ?? style.pincers.most;
+      const out = planPincers(state, land, country, mine, t.enemies, enemy, held, { ...style.pincers, most }, commands);
+      for (const a of mine) if (out.has(a.id)) planFallback(land, a, t.contacts, held, commands);
+      mine = mine.filter((a) => !out.has(a.id));
+      if (mine.length === 0) continue;
+    }
     const states = [...new Set(t.contacts.map((c) => land.state[c.own]!))];
     const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
     const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));

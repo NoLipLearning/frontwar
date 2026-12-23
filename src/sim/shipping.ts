@@ -15,6 +15,7 @@
  *   `streamDays`, and stops when the receiver is no longer at war, or goes to war with the sender.
  */
 
+import { inAnyWar } from './warlist';
 import { HOURS_PER_DAY } from './calendar';
 import type { EconomyRules, EquipmentId, ResourceId } from './economy';
 import { atWar, raidTable, routeLossMilli, seaDistances, sinkConvoys, type LandData, type RaidTable, type SupplyLine } from './land';
@@ -77,11 +78,6 @@ function holders(state: GameState, land: LandData): string[] {
   return held;
 }
 
-/** Whether a country is in any war. */
-function inAnyWar(state: GameState, country: CountryId): boolean {
-  for (const w of state.wars) if (w.split('|').includes(country)) return true;
-  return false;
-}
 
 const componentCache = new WeakMap<string[], Map<string, Set<number>>>();
 
@@ -226,7 +222,7 @@ export function freeConvoys(state: GameState, supply: Map<string, SupplyLine> | 
 /** Whether a lend-lease shipment can still go on: the receiver is at war, and not with the sender. */
 export function shipmentOpen(state: GameState, sender: CountryId, to: CountryId): boolean {
   if (!state.countries[to] || atWar(state, sender, to)) return false;
-  return state.wars.some((w) => w.split('|').includes(to));
+  return inAnyWar(state, to);
 }
 
 /**

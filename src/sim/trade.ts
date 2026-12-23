@@ -1,3 +1,4 @@
+import { foesOf } from './warlist';
 import { nextShip, postureOf, strategyOf } from './strategy';
 import { HOURS_PER_DAY } from './calendar';
 import { afterBombing, materialNeeds, resourcePlants, resourceLedger, resourceTotals, tonnesPerUnit, type EconomyRules, type ResourceId, type ResourceTotals } from './economy';
@@ -129,7 +130,7 @@ export function checkDeal(state: GameState, rules: EconomyRules, buyer: CountryI
   if (!trade || !trade.tonnesPerWorkshop[deal.resource]) return 'That cannot be traded';
   if (!Number.isInteger(deal.tonnesDaily) || deal.tonnesDaily <= 0) return 'Amount must be a positive whole number';
   if (deal.seller === buyer || !state.countries[deal.seller]) return 'Unknown seller';
-  if (state.wars.includes(warKey(buyer, deal.seller))) return 'You are at war with them';
+  if (foesOf(state, buyer).has(deal.seller)) return 'You are at war with them';
   const refusal = refusesToSell(state, rules, deal.seller, buyer);
   if (refusal) return refusal;
   const deals = state.countries[buyer]!.trades ?? [];
@@ -147,7 +148,7 @@ export function bestSeller(state: GameState, rules: EconomyRules, buyer: Country
   let best = { seller: '', spare: 0 }, bestScore = 0;
   const min = rules.trade?.relations?.opinion.minToSellMilli;
   for (const id of ids) {
-    if (id === buyer || state.wars.includes(warKey(buyer, id))) continue;
+    if (id === buyer || foesOf(state, buyer).has(id)) continue;
     const spare = table[id]?.[resource] ?? 0;
     if (spare <= 0 || hasEmbargo(state, id, buyer)) continue;
     let score = spare;
@@ -167,7 +168,7 @@ export function dailyTrade(state: GameState, ids: string[] = sortedIds(state.cou
     const buyer = state.countries[id]!;
     if (!buyer.trades?.length) continue;
     // War ends a deal, and so does an embargo by the seller.
-    buyer.trades = buyer.trades.filter((d) => state.countries[d.seller] && !state.wars.includes(warKey(id, d.seller)) && !hasEmbargo(state, d.seller, id));
+    buyer.trades = buyer.trades.filter((d) => state.countries[d.seller] && !foesOf(state, id).has(d.seller) && !hasEmbargo(state, d.seller, id));
     for (const deal of buyer.trades) {
       const store = state.countries[deal.seller]!.resourceStock;
       const sent = Math.min(deal.tonnesDaily, store[deal.resource] ?? 0);

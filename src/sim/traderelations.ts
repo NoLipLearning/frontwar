@@ -1,3 +1,4 @@
+import { foesOf, inAnyWar } from './warlist';
 import type { Command } from './commands';
 import type { EconomyRules, EquipmentId } from './economy';
 import { warKey } from './land';
@@ -98,10 +99,8 @@ export function tradeOpinion(state: GameState, rules: EconomyRules, seller: Coun
   if (ideology !== 0) parts.push({ key: 'ideology', milli: ideology });
   if (state.strategy?.[seller]?.rival === buyer) parts.push({ key: 'rival', milli: r.rivalMilli });
   // At war with one of the seller's close friends.
-  for (const war of state.wars) {
-    const [x, y] = war.split('|') as [string, string];
-    const foe = x === buyer ? y : y === buyer ? x : '';
-    if (foe && foe !== seller && closeFriends(state, seller, foe)) { parts.push({ key: 'enemyOfFriend', milli: r.enemyOfFriendMilli }); break; }
+  for (const foe of foesOf(state, buyer)) {
+    if (foe !== seller && closeFriends(state, seller, foe)) { parts.push({ key: 'enemyOfFriend', milli: r.enemyOfFriendMilli }); break; }
   }
   return { totalMilli: parts.reduce((s, p) => s + p.milli, 0), parts };
 }
@@ -171,7 +170,7 @@ export function checkLicence(state: GameState, rules: EconomyRules, country: Cou
   if (isPlayer(state, country) && !armsMaker(state, rules, from)) return 'They have no arms industry to learn from';
   if (licenceFor(state, country, equipment)) return 'You already hold a licence for it';
   if ((own.licences?.length ?? 0) >= relations.licence.maxPerCountry) return 'You hold too many licences';
-  if (state.wars.includes(warKey(country, from))) return 'You are at war with them';
+  if (foesOf(state, country).has(from)) return 'You are at war with them';
   if (embargoBetween(state, country, from)) return 'There is an embargo between you';
   if (tradeOpinion(state, rules, from, country).totalMilli < relations.opinion.minToLicenseMilli) return 'They will not license it to you';
   return '';
@@ -189,7 +188,7 @@ export function dailyTradeRelations(state: GameState, rules: EconomyRules, ids: 
     if (!own.licences) continue;
     own.licences = own.licences.filter((l) => {
       const requires = rules.equipment[l.equipment]?.requires;
-      return state.countries[l.from] && !state.wars.includes(warKey(id, l.from)) && !embargoBetween(state, id, l.from) && !!requires && !own.research.done.includes(requires);
+      return state.countries[l.from] && !foesOf(state, id).has(l.from) && !embargoBetween(state, id, l.from) && !!requires && !own.research.done.includes(requires);
     });
     if (own.licences.length === 0) delete own.licences;
   }
@@ -247,13 +246,10 @@ export function planTradeRelationsOrders(state: GameState, rules: EconomyRules, 
   const wanted = new Set<CountryId>();
   for (const h of relations.historical ?? []) if (h.country === country && today >= h.from && state.countries[h.target]) wanted.add(h.target);
   // Kept through the country's own wars too, so joining a war does not lift and re-impose them.
-  for (const war of state.wars) {
-    const [a, b] = war.split('|') as [string, string];
-    if (a === country || b === country) continue;
+  for (const friend in state.countries) {
+    if (friend === country || !inAnyWar(state, friend) || !closeFriends(state, country, friend)) continue;
     // A close friend's enemy: the side that is not the friend, when only one side is a friend.
-    const fa = closeFriends(state, country, a), fb = closeFriends(state, country, b);
-    if (fa && !fb) wanted.add(b);
-    if (fb && !fa) wanted.add(a);
+    for (const foe of foesOf(state, friend)) if (foe !== country && !closeFriends(state, country, foe)) wanted.add(foe);
   }
   for (const target of [...wanted].sort()) if (!hasEmbargo(state, country, target)) commands.push({ type: 'trade.embargo', country, target, on: true });
   for (const key of state.diplomacy.embargoes ?? []) {
