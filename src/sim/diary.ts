@@ -78,6 +78,8 @@ export const DIARY_CODES: Record<string, string> = {
   'off.wait.odds': 'Waits: odds too poor ({attack} against {defence}, needs {oddsMilli})',
   'off.go': 'Goes: {attack} against {defence} (needs {oddsMilli}){rush}',
   'off.rolling': 'Goes straight on to its next target, {target}',
+  'pincer.start': 'Sent out with {with} to close a ring at {target}: {caught} formations inside, {guards} on its {provinces} provinces',
+  'pincer.end': 'Its pincer with {with} ends after {day} days: {why}',
   'off.counter': 'Counter-attacks: the enemy next to it is worn out; aims at its own {target}',
   'air.rebase': 'Air wing moves from {from} to {to} to reach the busiest front, {front}',
   // An army carrying out its offensive (runOperations, every round of orders).

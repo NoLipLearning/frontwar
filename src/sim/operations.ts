@@ -117,6 +117,8 @@ export interface ArmyState {
   style: ArrowStyle;
   /** The other army of a pincer: both drive at the same `target`, and hold once the ring is closed. Absent = none. */
   pincer?: ArmyId;
+  /** With `pincer`: the hour the two were first sent out together. */
+  pincerHour?: number;
   /** A spearhead's point of main effort: the enemy province it is massed against (see `focus`). Absent = none picked yet. */
   focus?: ProvinceId;
   aggression: Aggression;
@@ -252,8 +254,10 @@ export interface OperationRules {
 export function unlinkPincer(state: GameState, id: ArmyId): void {
   const army = state.armies[id];
   if (!army?.pincer) return;
-  if (state.armies[army.pincer]?.pincer === id) delete state.armies[army.pincer]!.pincer;
+  const partner = state.armies[army.pincer];
+  if (partner?.pincer === id) { delete partner.pincer; delete partner.pincerHour; }
   delete army.pincer;
+  delete army.pincerHour;
 }
 
 /**

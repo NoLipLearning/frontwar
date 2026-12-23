@@ -971,9 +971,11 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     }
     case 'army.pincer': {
       const [a, b] = command.armies;
+      // The same two armies sent at a new meeting point are still the same pincer.
+      const since = state.armies[a]!.pincer === b ? state.armies[a]!.pincerHour : undefined;
       for (const [id, partner] of [[a, b], [b, a]] as const) {
         unlinkPincer(state, id);
-        Object.assign(state.armies[id]!, { target: command.target, style: 'spearhead' });
+        Object.assign(state.armies[id]!, { target: command.target, style: 'spearhead', pincerHour: since ?? state.hour });
         state.armies[id]!.pincer = partner;
       }
       break;

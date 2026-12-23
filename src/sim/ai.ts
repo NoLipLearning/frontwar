@@ -8,6 +8,7 @@ import { HOURS_PER_DAY, dayFromText } from './calendar';
 import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyCapacityMilli, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState, type NavyRules } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
+import { planPincers } from './pincer-ai';
 import { landWorth, type PopulationRules } from './population';
 import { enemyHeld, sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
@@ -84,6 +85,8 @@ export interface Campaign {
   axes?: string[][];
   /** The axis of the main thrust (index into `axes`): its army is the spearhead and gets the armour first. */
   main?: number;
+  /** Pairs of armies this campaign sends out to close rings, instead of `offensive.pincers.most`. */
+  pincers?: number;
   /** Allies whose ground the campaign's armies move up onto once the enemy attacks them. */
   forward?: CountryId[];
   /** At most this share (thousandths) of the country's formations fights in the campaign's theatres on allies' ground (Britain's expeditionary force). */
@@ -2732,9 +2735,9 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // Thin armies of the main effort join up, one a day: an army of six judges every attack hopeless
   // where one of twenty-four would go. Its formations go to the others the next day.
   if (keep !== undefined && main.armies.length > 1) {
-    const thin = [...main.armies].sort((a, b) => a.units.length - b.units.length || (a.id < b.id ? 1 : -1))[0]!;
+    const thin = [...main.armies].filter((a) => a.pincer === undefined).sort((a, b) => a.units.length - b.units.length || (a.id < b.id ? 1 : -1))[0]!;
     const room = main.armies.reduce((n, a) => (a === thin ? n : n + Math.max(0, size - a.units.length)), 0);
-    if (thin.units.length < size && room >= thin.units.length) {
+    if (thin && thin.units.length < size && room >= thin.units.length) {
       commands.push({ type: 'army.disband', country, army: thin.id });
       main.armies.splice(main.armies.indexOf(thin), 1);
       armies.splice(armies.indexOf(thin), 1);
@@ -2883,7 +2886,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     }
   }
   for (const t of list) {
-    const mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+    let mine = t.armies.sort((a, b) => centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
     if (mine.length === 0) continue;
     // One enemy is faced by name; several are faced together, as every enemy along the theatre's
     // states. Whom the armies face changes as little as it can, since a new enemy starts their plan
@@ -2896,6 +2899,15 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const enemy = t.coming ? t.enemies[0]!
       : t.enemies.length === 1 ? (faced === '' ? '' : t.enemies[0]!)
       : faced !== undefined && faced !== '' && t.enemies.includes(faced) && count(faced) * 3 >= t.contacts.length * 2 ? faced : '';
+    // Pairs of armies sent out to close a ring have their own fronts and orders; the rest share the border.
+    if (style.pincers && t === main && !t.coming && mine.length > 1 && !(postureOf(state, country) === 'defend' && rankOf(main) < 0)
+      && !shortOfMen(state, country, strategy) && !t.enemies.some((e) => heldBack(state, strategy, e))) {
+      const most = (rankOf(main) >= 0 ? campaignList[rankOf(main)]!.pincers : undefined) ?? style.pincers.most;
+      const out = planPincers(state, land, country, mine, t.enemies, enemy, held, { ...style.pincers, most }, commands);
+      for (const a of mine) if (out.has(a.id)) planFallback(land, a, t.contacts, held, commands);
+      mine = mine.filter((a) => !out.has(a.id));
+      if (mine.length === 0) continue;
+    }
     const states = [...new Set(t.contacts.map((c) => land.state[c.own]!))];
     const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
     const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));

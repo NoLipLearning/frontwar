@@ -6,6 +6,7 @@
 //
 // Nothing here changes the world: it only produces Commands (architecture rule 3).
 
+import type { PincerHabit } from './pincer-ai';
 import { HOURS_PER_DAY, dayFromText } from './calendar';
 import type { Command } from './commands';
 import { atWar } from './land';
@@ -233,6 +234,8 @@ export interface OffensiveStyle {
    * one and goes on the same day, without building its plan up again. Absent: it stops to plan.
    */
   momentumDays?: number;
+  /** Pincers: pairs of armies sent out to close a ring round enemy armies (src/sim/pincer-ai.ts). Absent: none. */
+  pincers?: PincerHabit;
 }
 
 /** The default strategy and each country's own (only what differs from the default). */
