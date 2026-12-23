@@ -77,6 +77,17 @@
       "maxLevel": 10
     }
   },
+  "conversions": {
+    "arsenal": {
+      "note": "Changing a factory over to the other kind, in place: no building slot needed, and it works as before until the change is done. A Workshop becomes an Arsenal for 55% of the work of a new one; the way back costs more than a new Arsenal. The economy law makes both dearer or cheaper (politics.json, conversionCostMilli).",
+      "from": "workshop",
+      "costMilli": 3600000
+    },
+    "workshop": {
+      "from": "arsenal",
+      "costMilli": 7500000
+    }
+  },
   "arsenalOutputDailyMilli": 3000,
   "maxProductionLines": 20,
   "lineEfficiencyStartMilli": 100,

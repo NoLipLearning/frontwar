@@ -41,6 +41,8 @@ export const refusalText: Record<string, string> = {
   'Unknown building': 'That cannot be built in this game',
   'The construction queue is full': 'The construction queue is full: wait for something to finish or cancel a project',
   'No free building slots in that state': 'That state has no free building slots left: pick another state',
+  'Only Workshops and Arsenals can be converted': 'Only Workshops and Arsenals can be changed into each other',
+  'No factory left to convert in that state': 'That state has no factory of that kind left to convert: pick another state',
   'Shipyards need a coast': 'Shipyards can only be built in a state on the coast',
   'Coastal forts need a coast': 'Coastal forts can only be built in a state on the coast',
   'Naval bases need a coast': 'Naval bases can only be built in a state on the coast',
