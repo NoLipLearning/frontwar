@@ -8,7 +8,7 @@ import { formationRule } from './formations';
 import { checkLanding, checkSail, closedStrait, convoysInLandings, hasNavalSuperiority, orderLanding, orderSail, portsTowards, sailDays, sailKm } from './landings';
 import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
-import { bestCut } from './pockets';
+import { bestCut, formationsAt } from './pockets';
 
 /**
  * Armies, generals and Operations (battle plans).
@@ -1011,6 +1011,7 @@ export function runOperations(state: GameState, land: LandData): void {
   // Where each country on the offensive may turn in to cut enemies off, and where its enemies stand: worked out once per round.
   const rings = new Map<CountryId, ReadonlySet<ProvinceId>>();
   const stands = new Map<CountryId, ReadonlySet<ProvinceId>>();
+  let placed: ReturnType<typeof formationsAt> | undefined;
   const standsOf = (country: CountryId) => {
     let at = stands.get(country);
     if (!at) stands.set(country, (at = enemyStands(state, country)));
@@ -1129,7 +1130,7 @@ export function runOperations(state: GameState, land: LandData): void {
       const defendersAt = (p: ProvinceId) => (standing!.get(p) ?? []).filter((d) => atWar(state, army.owner, d.owner));
       const plans = new Map<ProvinceId, UnitState[]>();
       let ring = rings.get(army.owner);
-      if (!ring) rings.set(army.owner, (ring = rules.encircle ? encirclement(state, land, army.owner, held, rules.encircle, standsOf(army.owner)) : new Set()));
+      if (!ring) rings.set(army.owner, (ring = rules.encircle ? encirclement(state, land, army.owner, held, rules.encircle, standsOf(army.owner), () => (placed ??= formationsAt(state))) : new Set()));
       const turnIn = ring;
       const mayAttack = (own: ProvinceId, foe: ProvinceId) => far(targetHops, foe) <= far(targetHops, own) || turnIn.has(foe);
       const leash = rules.exploit?.maxLead !== undefined ? leadsOf(army.owner) : undefined;
@@ -1520,14 +1521,19 @@ function driveOn(state: GameState, land: LandData, u: UnitState, first: Province
  * enemy's armies off from its capital, and the small pockets of enemy ground, with formations in
  * them, that no longer join any enemy capital overland.
  */
-function encirclement(state: GameState, land: LandData, country: CountryId, held: CountryId[], rule: NonNullable<OperationRules['encircle']>, stands: ReadonlySet<ProvinceId>): Set<ProvinceId> {
+function encirclement(state: GameState, land: LandData, country: CountryId, held: CountryId[], rule: NonNullable<OperationRules['encircle']>, stands: ReadonlySet<ProvinceId>, formations: () => Map<CountryId, Map<ProvinceId, number>>): Set<ProvinceId> {
   const out = new Set<ProvinceId>();
   const foes = foesOf(state, country);
   if (foes.size === 0) return out;
   const near = new Set<CountryId>();
   for (let p = 1; p < held.length; p++) if (held[p] === country) for (const n of land.neighbours[p]!) if (foes.has(held[n]!)) near.add(held[n]!);
   for (const foe of [...near].sort()) {
-    const cut = bestCut(state, land, held, country, foe, rule.maxDepth);
+    // A country with fewer formations than a pocket must hold can never give one.
+    const standing = formations().get(foe);
+    let total = 0;
+    if (standing) for (const n of standing.values()) total += n;
+    if (total < rule.minFormations) continue;
+    const cut = bestCut(state, land, held, country, foe, rule.maxDepth, standing);
     if (cut && cut.formations >= rule.minFormations) for (const p of cut.drive) out.add(p);
   }
   const mark = new Uint8Array(held.length);

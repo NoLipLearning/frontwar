@@ -16,16 +16,33 @@ export interface Cut {
   of: number;
 }
 
+/** How many formations each country has in each province, for asking about several defenders at once. */
+export function formationsAt(state: GameState): Map<CountryId, Map<ProvinceId, number>> {
+  const out = new Map<CountryId, Map<ProvinceId, number>>();
+  for (const id in state.units) {
+    const u = state.units[id]!;
+    let mine = out.get(u.owner);
+    if (!mine) out.set(u.owner, (mine = new Map()));
+    mine.set(u.province, (mine.get(u.province) ?? 0) + 1);
+  }
+  return out;
+}
+
 /**
  * The best pocket to be had: for each province the defender's side holds within `maxDepth` of
  * the attacker's ground, the shortest drive to it (the lowest IDs on the way); with the provinces
  * of that drive taken, how many of the defender's formations would be left with no way to their
  * capital over ground their side holds. The most cut off wins, then the shorter drive, then the
- * lower ID. Undefined when the defender has no capital it holds.
+ * lower ID. Undefined when the defender has no capital it holds. `standing`: the defender's formations by
+ * province (`formationsAt`), when the caller has them.
  */
-export function bestCut(state: GameState, land: LandData, held: readonly (CountryId | undefined)[], attacker: CountryId, defender: CountryId, maxDepth: number): Cut | undefined {
+export function bestCut(state: GameState, land: LandData, held: readonly (CountryId | undefined)[], attacker: CountryId, defender: CountryId, maxDepth: number, standing?: ReadonlyMap<ProvinceId, number>): Cut | undefined {
   const capital = state.countries[defender]?.capital ?? 0;
   if (capital === 0 || held[capital] !== defender) return undefined;
+  const at = standing ?? formationsAt(state).get(defender) ?? new Map<ProvinceId, number>();
+  let of = 0;
+  for (const n of at.values()) of += n;
+  if (of === 0) return undefined;
   // Which provinces an enemy holds, asked of each holder once.
   const hostile = new Map<CountryId | undefined, number>([[undefined, 0], ['', 0], [attacker, 0], [defender, 1]]);
   const foe = new Uint8Array(land.neighbours.length);
@@ -36,10 +53,6 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     foe[q] = yes;
   }
   const enemy = (q: ProvinceId) => foe[q] === 1;
-  const at = new Map<ProvinceId, number>();
-  let of = 0;
-  for (const u of Object.values(state.units)) if (u.owner === defender) { at.set(u.province, (at.get(u.province) ?? 0) + 1); of++; }
-  if (of === 0) return undefined;
   const count = land.neighbours.length;
   const parent = new Int32Array(count).fill(-1);
   const depthOf = new Int32Array(count);
@@ -141,12 +154,14 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     }
     return gone;
   };
+  const drive: ProvinceId[] = [];
   for (const to of order.sort((a, b) => a - b)) {
     // A drive cuts ground in two only where it ends at the edge of the enemy's ground: at the sea, or against ground that is not his.
     if (to === capital || (land.seaOf[to]! === 0 && land.neighbours[to]!.every(enemy))) continue;
-    corridor.fill(0);
+    // (Only the last drive's marks to wipe, not the whole map's.)
+    for (const q of drive) corridor[q] = 0;
     let through = false;
-    const drive: ProvinceId[] = [];
+    drive.length = 0;
     for (let q = to; q !== 0; q = parent[q]!) { corridor[q] = 1; drive.push(q); if (q === capital) through = true; }
     if (through) continue;
     if (staysJoined(drive, corridor)) {
