@@ -2352,8 +2352,8 @@ function placeNear(land: LandData, border: readonly { state: string; place: numb
 
 /** The state in the middle of an army: that of its formation in the middle of the list by longitude, or of its sector while it is empty ('' without one). */
 function midState(state: GameState, land: LandData, army: ArmyState): string {
-  if (army.units.length === 0) return army.sector[army.sector.length >> 1] ?? '';
-  const at = army.units.map((u) => land.state[state.units[u]!.province]!);
+  const at = army.units.filter((u) => state.units[u]).map((u) => land.state[state.units[u]!.province]!);
+  if (at.length === 0) return army.sector[army.sector.length >> 1] ?? '';
   const lon = (id: string) => land.stateLon[land.stateIndex[id]!] ?? 0;
   at.sort((a, b) => lon(a) - lon(b) || (a < b ? -1 : 1));
   return at[at.length >> 1]!;
@@ -2361,16 +2361,17 @@ function midState(state: GameState, land: LandData, army: ArmyState): string {
 
 /** Where an army stands along a border: the average of its formations' places. */
 function standingPlace(state: GameState, land: LandData, border: readonly { state: string; place: number }[], army: ArmyState): number {
-  if (army.units.length === 0) return 0;
+  const units = army.units.filter((u) => state.units[u]);
+  if (units.length === 0) return 0;
   const known = new Map<string, number>();
   let sum = 0;
-  for (const u of army.units) {
+  for (const u of units) {
     const id = land.state[state.units[u]!.province]!;
     let place = known.get(id);
     if (place === undefined) known.set(id, (place = placeNear(land, border, id)));
     sum += place;
   }
-  return Math.floor(sum / army.units.length);
+  return Math.floor(sum / units.length);
 }
 
 /**
@@ -2455,7 +2456,7 @@ function exchangeFormations(state: GameState, land: LandData, country: CountryId
   const room = new Map<string, number>();
   let anyAway = false;
   for (const a of list) for (const u of a.units) {
-    if (moved.has(u) || isFast(state, land, u)) continue;
+    if (!state.units[u] || moved.has(u) || isFast(state, land, u)) continue;
     from.set(u, a);
     room.set(a.id, (room.get(a.id) ?? 0) + 1);
     anyAway ||= away(land.state[state.units[u]!.province]!, a) >= EXCHANGE_KM;
@@ -3349,7 +3350,7 @@ export function planHomecoming(state: GameState, land: LandData, country: Countr
     standing.set(at, (standing.get(at) ?? 0) + 1);
   }
   const room = new Map(homes.map((id) => [id, Math.max(1, supplyCapacityMilli(state, land, country, id))]));
-  for (const unit of army.units.map((id) => state.units[id]!).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+  for (const unit of army.units.map((id) => state.units[id]).filter((u): u is UnitState => u !== undefined).sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (unit.volunteerOf || homes.includes(land.state[unit.province]!) || state.landings?.some((l) => l.unit === unit.id)) continue;
     // Where one formation more leaves the ground most to spare.
     let best = '', bestLoad = Number.MAX_SAFE_INTEGER;

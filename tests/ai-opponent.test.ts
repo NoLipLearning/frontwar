@@ -322,9 +322,11 @@ describe('the computer keeps its fronts steady', () => {
     // Drawn afresh, the first army would take Silesia's two states; the second holds one of them.
     a!.sector = ['DEU-010']; b!.sector = ['DEU-009', 'DEU-006', 'DEU-011'];
     expect(planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front')).toEqual([]);
-    // A state that neither holds is still drawn in.
+    // A state that neither holds is still drawn in, by one of the two; the other keeps its front.
     b!.sector = ['DEU-006', 'DEU-011'];
-    expect(planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front').map((c) => c.army)).toEqual([a!.id]);
+    const drawn = planOperations(state, land, 'DEU', undefined, strategy).filter((c) => c.type === 'army.front') as { sector: string[] }[];
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0]!.sector).toContain('DEU-009');
   });
 });
 
