@@ -14,6 +14,7 @@ find out why.
 |---|---|---|
 | Did my change break anything? | `npm test` | about a minute |
 | **Does each system behave sensibly on its own?** Start here before any history game. | `npm run sense` | seconds |
+| **Do armies move, hold a front and fight sensibly**, with no history to blame? Before tuning any country. | `npm run twin` | about a minute for 4 seeds |
 | What value does a setting really have, for each country? | `npm run knob -- offensive.oddsMilli` | seconds |
 | What did my change do to the game? | `npm run balance -- --quick` | under a minute |
 | Is the game balanced and believable overall? | `npm run balance` | about three minutes |
@@ -164,6 +165,12 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 - A new yardstick from history: one entry in `data/ai/league.json`.
 - A new column in the metrics: `STOCK_COLUMNS` or `FLOW_COLUMNS` in `tools/lib/metrics.ts`.
 - Shared code for the tools is in `tools/lib/`; `tests/testtools.test.ts` checks the tools themselves.
+
+## The small war: `npm run twin`
+
+`npm run twin -- --seeds 4 --days 180 [--west 2000] [--plains] [--infantry N] [--armour N] [--infrastructure N] [--set path=value ...]` plays a war between two made-up countries that are equal in everything (`tools/lib/twin-war.ts`): the same map turned half round, the same armies, no history, events, Agendas or campaign plans. Whatever goes wrong here is a fault of the rules of movement and battle, not of a country's plan or numbers, so look here first and tune a country only once this behaves. `--west 2000` makes the western army twice as large (it should win).
+
+It prints the share of formation-days spent marching, attacking and in battle, how many stood at the front, how many were hungry, how often armies were given another front, how long battles took and how many the attackers won, and what the formations of attacking armies were doing at each round of orders. With `--save FILE --sides DEU,SUN --days 30` it takes the same measures of a real war from a saved game. Results of one seed vary a great deal (ground gained in June 1941 ran from -3 to +10 provinces over ten games with the same rules), so compare rules over ten games or more.
 
 ## The quick war test
 

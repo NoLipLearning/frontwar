@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { alongBorder, cutBorder, keepSectors, planHomecoming } from '../src/sim/ai';
 import { atWar, findPath, newArmy, setMarching, type GameSession, type LandData, type UnitState } from '../src/sim';
 import { leaveAllWars } from '../src/sim/wars';
+import { fillNearest, runOperations } from '../src/sim/operations';
 import { strategyOf } from '../src/sim/strategy';
 import { RULES } from '../src/game/setup';
 import { EAST, WEST, twinWar, watchWar } from '../tools/lib/twin-war';
@@ -58,6 +59,43 @@ describe('sectors that stay put', () => {
   });
 });
 
+describe('filling the line', () => {
+  it('sends the nearest formation to a gap, and leaves those in place alone', () => {
+    const { session, land } = small();
+    const held = land.neighbours.map(() => WEST);
+    const [far, near, settled] = Object.values(session.state.units).filter((u) => u.owner === WEST) as UnitState[];
+    // Raised first but far off; raised second and next to the gap; standing in its place on the line.
+    far!.province = at(0, 5); near!.province = at(9, 5); settled!.province = at(11, 8);
+    const marks = { mark: new Int32Array(land.neighbours.length), round: 0 };
+    const fill = (open: [number, number][]) => [...fillNearest(land, held, new Set([WEST]), [far!, near!], [settled!], new Map(open), new Set([at(11, 8)]), marks)].sort();
+    expect(fill([[at(11, 5), 1]])).toEqual([[near!.id, at(11, 5)]]);
+    expect(fill([[at(11, 5), 1], [at(2, 5), 1]])).toEqual([[far!.id, at(2, 5)], [near!.id, at(11, 5)]].sort());
+  });
+
+  it('keeps the place of a formation that is attacking', () => {
+    const behind = (attackersHold: boolean) => {
+      const { session, land } = small();
+      const { state } = session;
+      session.aiCountries = [];
+      const [a, b] = Object.values(state.units).filter((u) => u.owner === WEST) as UnitState[];
+      const foe = Object.values(state.units).find((u) => u.owner === EAST)!;
+      state.units = { [a!.id]: a!, [b!.id]: b!, [foe.id]: foe };
+      a!.province = at(11, 8); b!.province = at(10, 8); foe.province = at(12, 8);
+      a!.path = [at(12, 8)];
+      state.marching = [a!.id];
+      const army = newArmy('A9000001', WEST, 1, { name: 'Test', skill: 1 } as never);
+      army.units = [a!.id, b!.id];
+      Object.assign(army, { plan: 'front', enemy: EAST });
+      state.armies = { [army.id]: army };
+      land.rules = { ...land.rules, operations: { ...land.rules.operations!, attackersHold } };
+      runOperations(state, land);
+      return b!.path[b!.path.length - 1];
+    };
+    expect(behind(false)).toBe(at(11, 8));
+    expect(behind(true)).not.toBe(at(11, 8));
+  });
+});
+
 describe('trains', () => {
   /** A formation of the west in the far corner, told by its army to march across the country past an enemy beside its first step. */
   const march = (board: boolean) => {
@@ -89,7 +127,7 @@ describe('trains', () => {
 });
 
 describe('after the war', () => {
-  it('sends the armies home and gives up their front, but keeps one watching a rival', () => {
+  it('sends the armies home and gives up their front', () => {
     const { session, land } = small();
     const { state } = session;
     session.advance(24 * 10);

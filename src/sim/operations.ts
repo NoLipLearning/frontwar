@@ -894,7 +894,7 @@ function nearestOpening(land: LandData, held: CountryId[], side: ReadonlySet<Cou
  * (Before, formations chose in the order they were raised: the first in the list walked to the gap,
  * however far off, past others standing beside it, and the next then filled the hole it had left.)
  */
-function fillNearest(land: LandData, held: readonly CountryId[], side: ReadonlySet<CountryId>, must: readonly UnitState[], may: readonly UnitState[], open: ReadonlyMap<ProvinceId, number>, covered: ReadonlySet<ProvinceId>, marks: SearchMarks): Map<UnitId, ProvinceId> {
+export function fillNearest(land: LandData, held: readonly CountryId[], side: ReadonlySet<CountryId>, must: readonly UnitState[], may: readonly UnitState[], open: ReadonlyMap<ProvinceId, number>, covered: ReadonlySet<ProvinceId>, marks: SearchMarks): Map<UnitId, ProvinceId> {
   const out = new Map<UnitId, ProvinceId>();
   const places = [...open.keys()].filter((p) => open.get(p)! > 0 && (must.length > 0 || !covered.has(p))).sort((a, b) => a - b);
   if (places.length === 0 || must.length + may.length === 0) return out;
