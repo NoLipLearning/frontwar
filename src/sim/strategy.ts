@@ -100,6 +100,8 @@ export interface Habits {
    * it (or is justifying one), against that neighbour's formations. Most of the army, as a rule.
    */
   borderWatchMilli: number;
+  /** Armies left facing a country the war with which is over give that front up, and at peace ride home (`planHomecoming`). */
+  homecoming?: boolean;
   /**
    * Rival watch: at peace, against a neighbour it counts a strong rival (an attitude of
    * `rivalWatchAttitude` or below in its strategy file), the formations it keeps facing that

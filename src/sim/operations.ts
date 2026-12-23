@@ -216,9 +216,15 @@ export interface OperationRules {
    * round, with one formation on every other province first. `broadShareMilli`: a broad front
    * masses this share at a point of its own too, each army of a country at a different one. Absent: spread evenly.
    */
-  focus?: { shareMilli: number; switchMilli: number; broadShareMilli?: number };
+  focus?: { shareMilli: number; switchMilli: number; broadShareMilli?: number; marchMilli?: number };
   /** How many formations over its share a front province may keep before they are sent along the line. Absent: none. */
   settleExtra?: number;
+  /** Places on the line go to the nearest formations, matched over the whole army (fillNearest). Without it formations choose in the order they were raised. */
+  nearestFill?: boolean;
+  /** Formations attacking out of a province still hold their place in it until they have won and moved on. */
+  attackersHold?: boolean;
+  /** Every formation of a spearhead army in touch with the enemy may join its attacks, not only those beside the point of main effort. */
+  wholeLineAttacks?: boolean;
   /** For a spearhead: how many front provinces nearest the target attack. */
   spearheadProvinces: number;
   /** Extra weight a spearhead province gets when spreading formations. */
@@ -702,9 +708,19 @@ function linePicture(state: GameState, land: LandData, army: ArmyState, held: Co
       const taken = new Set<ProvinceId>();
       if (broad) for (const id in state.armies) { const a = state.armies[id]!; if (a.id !== army.id && a.owner === army.owner && a.focus) taken.add(a.focus); }
       const open = broad && picture.contacts.some((c) => !taken.has(c.foe));
+      // What it costs to gather there: formations of the army that would still have to walk to stand next to it.
+      const gather = rules.focus.marchMilli ?? 0;
+      const beside = new Map<ProvinceId, number>();
+      if (gather > 0) {
+        const at = new Map<ProvinceId, number>();
+        for (const id of army.units) { const p = state.units[id]!.province; at.set(p, (at.get(p) ?? 0) + 1); }
+        for (const c of picture.contacts) beside.set(c.foe, (beside.get(c.foe) ?? 0) + (at.get(c.own) ?? 0));
+      }
+      const wantedThere = Math.ceil((army.units.length * (broad ? rules.focus.broadShareMilli! : rules.focus.shareMilli)) / MILLI);
+      const short = (foe: ProvinceId) => Math.max(0, wantedThere - (beside.get(foe) ?? 0)) * gather;
       for (const c of picture.contacts) {
         if (open && taken.has(c.foe)) continue;
-        const n = cost(c.foe);
+        const n = cost(c.foe) + short(c.foe);
         if (c.foe === army.focus) kept = n;
         if (n < least || (n === least && c.foe < aim)) { least = n; aim = c.foe; }
       }
@@ -869,6 +885,49 @@ function nearestOpening(land: LandData, held: CountryId[], side: ReadonlySet<Cou
   }
   // No opening can be reached over home ground (an exclave, say): stay put.
   return 0;
+}
+
+/**
+ * Who goes to which open place on the line: the nearest pair first, then the next nearest, over the
+ * whole army. Formations with no place (`must`) take any open one; those already standing on the line
+ * (`may`) leave it only for a place nobody covers, and only when none without a place is as near.
+ * (Before, formations chose in the order they were raised: the first in the list walked to the gap,
+ * however far off, past others standing beside it, and the next then filled the hole it had left.)
+ */
+function fillNearest(land: LandData, held: readonly CountryId[], side: ReadonlySet<CountryId>, must: readonly UnitState[], may: readonly UnitState[], open: ReadonlyMap<ProvinceId, number>, covered: ReadonlySet<ProvinceId>, marks: SearchMarks): Map<UnitId, ProvinceId> {
+  const out = new Map<UnitId, ProvinceId>();
+  const places = [...open.keys()].filter((p) => open.get(p)! > 0 && (must.length > 0 || !covered.has(p))).sort((a, b) => a - b);
+  if (places.length === 0 || must.length + may.length === 0) return out;
+  const at = new Map<ProvinceId, { u: UnitState; settled: boolean }[]>();
+  for (const [list, settled] of [[must, false], [may, true]] as const) for (const u of list) {
+    const here = at.get(u.province);
+    if (here) here.push({ u, settled });
+    else at.set(u.province, [{ u, settled }]);
+  }
+  const pairs: { d: number; settled: boolean; u: UnitState; p: ProvinceId }[] = [];
+  for (const p of places) {
+    const round = ++marks.round;
+    marks.mark[p] = round;
+    let ring = [p], found = 0;
+    for (let d = 0; d < 80 && ring.length > 0 && found < at.size; d++) {
+      const next: ProvinceId[] = [];
+      for (const q of ring) {
+        const here = at.get(q);
+        if (here) { found++; for (const h of here) if (!h.settled || !covered.has(p)) pairs.push({ d, settled: h.settled, u: h.u, p }); }
+        for (const n of land.neighbours[q]!) if (marks.mark[n] !== round && side.has(held[n]!)) { marks.mark[n] = round; next.push(n); }
+      }
+      ring = next;
+    }
+  }
+  pairs.sort((a, b) => a.d - b.d || (a.settled ? 1 : 0) - (b.settled ? 1 : 0) || a.p - b.p || (a.u.id < b.u.id ? -1 : 1));
+  const left = new Map(open), filled = new Set(covered);
+  for (const { settled, u, p } of pairs) {
+    if (out.has(u.id) || left.get(p)! <= 0 || (settled && filled.has(p))) continue;
+    out.set(u.id, p);
+    left.set(p, left.get(p)! - 1);
+    filled.add(p);
+  }
+  return out;
 }
 
 /** The nearest province of the country's own, from `from`, in a state that `fits`; 0 when none is in reach. */
@@ -1112,7 +1171,7 @@ export function runOperations(state: GameState, land: LandData): void {
         for (const u of units) {
           if (u.path.length > 0) { if (tell) { const to = held[u.path[u.path.length - 1]!]!; if (to !== army.owner && atWar(state, army.owner, to)) fighting++; else moving++; } continue; }
           if (u.organisationMilli < rules.readyOrganisationMilli) { if (tell) notReady++; continue; }
-          const ahead = !from || from.has(u.province);
+          const ahead = !from || rules.wholeLineAttacks === true || from.has(u.province);
           const alone = leash !== undefined && leash.lead[u.province] === 0;
           if (!ahead && !alone && !(contactsAt.get(u.province) ?? []).some((c) => turnIn.has(c.foe))) { if (tell) behind++; continue; }
           const foes: ProvinceId[] = [];
@@ -1255,7 +1314,12 @@ export function runOperations(state: GameState, land: LandData): void {
     let kept = 0;
     if (point) for (const u of units) if (!attacking.has(u.id) && u.path.length === 0 && quick(u) && !point.has(u.province)) kept++;
     const pointOpen = () => { let n = 0; for (const p of point!) n += Math.max(0, open.get(p) ?? 0); return n; };
+    // A formation going in at the enemy still stands in its place until the battle is won, and holds
+    // it (rules.attackersHold). (Before, an attack left its places open for the days it lasted, and the
+    // rest of the army set off along the line to fill them.)
+    const goingIn = (u: UnitState) => rules.attackersHold === true && u.path.length > 0 && !side.has(held[u.path[0]!]!);
     for (const u of units) {
+      if (goingIn(u)) { take(u.province); continue; }
       if (attacking.has(u.id) || u.path.length === 0) continue;
       const to = u.path[u.path.length - 1]!;
       // Sent by the plan to a place on its own side that is no longer part of this front (the army
@@ -1276,12 +1340,38 @@ export function runOperations(state: GameState, land: LandData): void {
       }
       for (const u of idle) if (!quick(u) && !((!point.has(u.province) || pointOpen() > Math.max(0, kept)) && take(u.province))) spare.push(u);
     } else for (const u of idle) if (!take(u.province)) spare.push(u);
-    // Formations already on the line stay there: they leave it only for a place nobody covers, or when
+    // Formations and places are matched nearest first, over the whole army (rules.nearestFill): see fillNearest.
+    if (rules.nearestFill) {
+      const covered = new Set<ProvinceId>();
+      for (const u of units) if (goingIn(u)) covered.add(u.province); else if (!attacking.has(u.id)) covered.add(u.path.length > 0 ? u.path[u.path.length - 1]! : u.province);
+      const extra = new Map<ProvinceId, number>();
+      const must: UnitState[] = [], may: UnitState[] = [];
+      for (const u of spare) {
+        const n = (extra.get(u.province) ?? 0) + 1;
+        if (u.path.length > 0 || !open.has(u.province) || n > (rules.settleExtra ?? 0)) { must.push(u); continue; }
+        extra.set(u.province, n);
+        may.push(u);
+      }
+      const sent = fillNearest(land, held, side, must, may, open, covered, (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
+      spare.length = 0;
+      for (const u of must) {
+        const to = sent.get(u.id);
+        // (Resting in place counts as arrived; one still walking there carries on.)
+        if (to === undefined) { spare.push(u); continue; }
+        if (to === u.province) { u.path = []; u.progressMilli = 0; delete u.railSteps; setMarching(state, u.id, false); take(to); continue; }
+        if (march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) take(to);
+        else spare.push(u);
+      }
+      for (const u of may) {
+        const to = sent.get(u.id);
+        if (to !== undefined && march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) take(to);
+      }
+    } else // Formations already on the line stay there: they leave it only for a place nobody covers, or when
     // more than `settleExtra` too many stand in one province. (Before, the shares moved a little with
     // every province won or lost, and half of an army was always marching along the line.)
     if (rules.settleExtra !== undefined && spare.length > 0) {
       const covered = new Set<ProvinceId>();
-      for (const u of units) if (!attacking.has(u.id)) covered.add(u.path.length > 0 ? u.path[u.path.length - 1]! : u.province);
+      for (const u of units) if (goingIn(u)) covered.add(u.province); else if (!attacking.has(u.id)) covered.add(u.path.length > 0 ? u.path[u.path.length - 1]! : u.province);
       let gaps = 0;
       for (const [p, n] of open) if (n > 0 && !covered.has(p)) gaps++;
       const extra = new Map<ProvinceId, number>();
@@ -1663,6 +1753,12 @@ function growSector(state: GameState, land: LandData, army: ArmyState, cap: numb
     // Ground taken beyond the sector joins it: when it faces a sector state, or lies next to one
     // (the first provinces taken inside an enemy state border the army's own starting states).
     if (sector.has(foe) || land.neighbours[c.own]!.some((n) => sector.has(land.state[n]!))) add.add(own);
+  }
+  // Not what another of the country's armies facing the same enemy has already: two armies claiming the
+  // same states wandered into each other's stretches as both advanced.
+  if (add.size > 0) for (const id in state.armies) {
+    const other = state.armies[id]!;
+    if (other.id !== army.id && other.owner === army.owner && other.plan === 'front' && other.enemy === army.enemy) for (const s of other.sector) add.delete(s);
   }
   if (add.size === 0) return;
   // Ground the army has taken: the states it holds that were enemy states before. Cap by dropping the states touching no contact.

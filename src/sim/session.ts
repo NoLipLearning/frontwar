@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor, buildingUpOn, type CampaignBook } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planHomecoming, frontsLeftOver, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor, buildingUpOn, type CampaignBook } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -529,6 +529,19 @@ export class GameSession {
         const ai = new Set(this.aiCountries);
         const to = [...new Set(this.state.diplomacy.treatyOffers.map((o) => o.to))].filter((c) => ai.has(c)).sort();
         for (const country of to) for (const command of planTreatyAnswers(this.state, this.rules.politics, country, (from) => !!this.rules.strategy && seeksTreaty(this.state, strategyOf(this.rules.strategy, country), from), this.land)) this.record(command, this.aiSeq++);
+      }
+      // The armies of a war that is over: home, or free for another front.
+      if (this.land && this.rules.strategy && hour % HOURS_PER_DAY === 0) {
+        const book = this.rules.strategy, fighting = countriesAtWar(this.state);
+        let round: AiRound | undefined;
+        begin('computer: planHomecoming');
+        for (const country of [...this.aiCountries].sort()) {
+          if (!this.state.countries[country] || !frontsLeftOver(this.state, country, fighting.has(country))) continue;
+          round ??= aiRound(this.state, this.land);
+          for (const command of planHomecoming(this.state, this.land, country, round, strategyOf(book, country), this.campaignsOf(country)?.list)) this.record(command, this.aiSeq++);
+        }
+        end('computer: planHomecoming');
+        yield;
       }
       if (this.land && this.aiCountries.length > 0 && this.state.wars.length > 0 && hour % HOURS_PER_DAY === 0) {
         // Only countries at war have orders to give: most of the world is at peace most of the time.

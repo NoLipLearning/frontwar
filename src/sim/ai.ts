@@ -1,11 +1,11 @@
 import { foesOf, inAnyWar } from './warlist';
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
-import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, kmBetween, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
+import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, kmBetween, kmSquaredBetween, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { buildBlock, validateCommand, type Command } from './commands';
 import { arsenalTotals, convertible, economyLedger, freeSlots, type Building, type EconomyRules } from './economy';
 import { canProduce } from './traderelations';
 import { HOURS_PER_DAY, dayFromText } from './calendar';
-import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyCapacityMilli, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, canEnter, controllerOf, findPath, railStepsOf, friendsOf, supplyCapacityMilli, supplyTable, warKey, type LandData, type UnitId, type UnitState } from './land';
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState, type NavyRules } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { planPincers } from './pincer-ai';
@@ -336,6 +336,14 @@ export function planArmyOrders(state: GameState, land: LandData, country: Countr
   return commands;
 }
 
+/** Formations outside an army join one within this many kilometres; further off, this many or more form an army of their own. */
+const LOOSE_NEAR_KM = 800;
+const LOOSE_ARMY_LEAST = 6;
+/** Formations are dealt out again between a theatre's armies when it saves them this many kilometres of walking together. */
+const EXCHANGE_KM = 150;
+/** A sector is drawn afresh once it is shorter or longer than these shares of an even one. */
+const SECTOR_LEAST_MILLI = 400;
+const SECTOR_MOST_MILLI = 1800;
 /** Enemy-held places on its own ground the computer clears at once, and how far it looks for formations to send. */
 const REAR_TARGETS = 8;
 const REAR_SEARCH_DEPTH = 12;
@@ -457,6 +465,17 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
   }
   const alerts: ProvinceId[] = [];
   const raided = new Set<ProvinceId>();
+  // Whether a patch opens onto the enemy's own country, or onto more enemy-held ground than a pocket has.
+  const joinedToFront = (patch: readonly ProvinceId[]) => {
+    const seen = new Set(patch), queue = [...patch];
+    for (let i = 0; i < queue.length; i++) for (const n of land.neighbours[queue[i]!]!) {
+      if (seen.has(n) || !foes.has(held[n]!)) continue;
+      if (state.states[land.state[n]!]?.owner === held[n] || seen.size - patch.length >= POCKET_MAX_PROVINCES) return true;
+      seen.add(n);
+      queue.push(n);
+    }
+    return false;
+  };
   for (const id of statesOwned) {
     for (const start of land.provincesOfState[id] ?? []) {
       if (!isTarget(start) || seenPatch.has(start)) continue;
@@ -471,9 +490,14 @@ function rearThreatsNow(state: GameState, land: LandData, country: CountryId, ro
           patch.push(n);
         }
       }
-      if (raiders <= REAR_MAX_RAIDERS) for (const p of patch) raided.add(p);
+      // Ground the enemy took from the front inwards, still joined to its own, is the front: its armies'
+      // business. (Before, a corner of a home state lost to three formations or fewer counted as a raid:
+      // the front lost those provinces and fell apart into pieces, and formations were taken out of the
+      // armies all along it to walk up to a dozen provinces to that one place and back.)
+      const raid = raiders <= REAR_MAX_RAIDERS && !joinedToFront(patch);
+      if (raid) for (const p of patch) raided.add(p);
       if (patch.some((p) => nearCapital.has(p))) alerts.push(...patch);
-      else if (raiders <= REAR_MAX_RAIDERS) targets.push(...patch);
+      else if (raid) targets.push(...patch);
     }
   }
   // Pockets in land it holds beyond its own states (occupied land): a few enemy formations left
@@ -2254,6 +2278,216 @@ export function planResearchOrders(state: GameState, rules: ResearchRules, count
 }
 
 /**
+ * The states along a border in the order the line runs, with each one's place on it (hops from one
+ * end) and the number of its provinces that face the enemy. The order is found by walking the line
+ * itself. (Before, states were sorted west to east or north to south, whichever way the border was
+ * longer: one bulge turned the order round, and every army was given strips from all over the front.)
+ */
+export function alongBorder(land: LandData, contacts: readonly { own: ProvinceId; foe: ProvinceId }[]): { state: string; place: number; length: number }[] {
+  const foesOf = new Map<ProvinceId, ProvinceId[]>(), ownsOf = new Map<ProvinceId, ProvinceId[]>();
+  for (const c of contacts) {
+    const f = foesOf.get(c.own), o = ownsOf.get(c.foe);
+    if (f) f.push(c.foe); else foesOf.set(c.own, [c.foe]);
+    if (o) o.push(c.own); else ownsOf.set(c.foe, [c.own]);
+  }
+  const front = [...foesOf.keys()].sort((a, b) => a - b);
+  // Hops along the line from one of its provinces: to a neighbour on the line, or one facing the same enemy province.
+  const walk = (from: ProvinceId) => {
+    const dist = new Map<ProvinceId, number>([[from, 0]]);
+    const queue = [from];
+    let last = from;
+    for (let i = 0; i < queue.length; i++) {
+      const at = queue[i]!, d = dist.get(at)! + 1;
+      const next = [...land.neighbours[at]!.filter((n) => foesOf.has(n)), ...foesOf.get(at)!.flatMap((f) => ownsOf.get(f)!)];
+      for (const n of next) if (!dist.has(n)) { dist.set(n, d); queue.push(n); }
+      if (dist.get(at)! > dist.get(last)! || (dist.get(at) === dist.get(last) && at < last)) last = at;
+    }
+    return { dist, last };
+  };
+  const seen = new Set<ProvinceId>();
+  const pieces: Map<ProvinceId, number>[] = [];
+  for (const p of front) {
+    if (seen.has(p)) continue;
+    const piece = walk(walk(p).last).dist;
+    for (const q of piece.keys()) seen.add(q);
+    pieces.push(piece);
+  }
+  pieces.sort((a, b) => b.size - a.size);
+  const sums = new Map<string, { sum: number; length: number }>();
+  const at = (id: string) => land.stateIndex[id]!;
+  pieces.forEach((piece, k) => {
+    // A stretch apart from the longest one (a pocket, a corner across a lake) takes the place of the state nearest to it there.
+    const line = k === 0 ? [] : [...sums.keys()].sort();
+    for (const [p, d] of piece) {
+      const id = land.state[p]!;
+      let place = d * MILLI;
+      if (k > 0) {
+        const far = (o: string) => Math.abs(land.stateLon[at(o)]! - land.stateLon[at(id)]!) + Math.abs(land.stateLat[at(o)]! - land.stateLat[at(id)]!);
+        let near = line[0]!;
+        for (const o of line) if (far(o) < far(near)) near = o;
+        const n = sums.get(near)!;
+        place = Math.floor(n.sum / n.length);
+      }
+      const sum = sums.get(id);
+      if (sum) { sum.sum += place; sum.length++; }
+      else sums.set(id, { sum: place, length: 1 });
+    }
+  });
+  return [...sums].map(([state, v]) => ({ state, place: Math.floor(v.sum / v.length), length: v.length })).sort((a, b) => a.place - b.place || (a.state < b.state ? -1 : 1));
+}
+
+/** The place along a border nearest to a state: its own when it lies on it, else that of the border state nearest by position. */
+function placeNear(land: LandData, border: readonly { state: string; place: number }[], id: string): number {
+  const i = land.stateIndex[id];
+  let best = 0, least = Number.MAX_SAFE_INTEGER;
+  if (i === undefined) return 0;
+  for (const b of border) {
+    if (b.state === id) return b.place;
+    const j = land.stateIndex[b.state]!;
+    const d = Math.abs(land.stateLon[j]! - land.stateLon[i]!) + Math.abs(land.stateLat[j]! - land.stateLat[i]!);
+    if (d < least) { least = d; best = b.place; }
+  }
+  return best;
+}
+
+/** The state in the middle of an army: that of its formation in the middle of the list by longitude, or of its sector while it is empty ('' without one). */
+function midState(state: GameState, land: LandData, army: ArmyState): string {
+  if (army.units.length === 0) return army.sector[army.sector.length >> 1] ?? '';
+  const at = army.units.map((u) => land.state[state.units[u]!.province]!);
+  const lon = (id: string) => land.stateLon[land.stateIndex[id]!] ?? 0;
+  at.sort((a, b) => lon(a) - lon(b) || (a < b ? -1 : 1));
+  return at[at.length >> 1]!;
+}
+
+/** Where an army stands along a border: the average of its formations' places. */
+function standingPlace(state: GameState, land: LandData, border: readonly { state: string; place: number }[], army: ArmyState): number {
+  if (army.units.length === 0) return 0;
+  const known = new Map<string, number>();
+  let sum = 0;
+  for (const u of army.units) {
+    const id = land.state[state.units[u]!.province]!;
+    let place = known.get(id);
+    if (place === undefined) known.set(id, (place = placeNear(land, border, id)));
+    sum += place;
+  }
+  return Math.floor(sum / army.units.length);
+}
+
+/**
+ * Shares a border out between armies in the order they stand along it, each about the same length in provinces.
+ * Every army gets at least one state while there are enough.
+ */
+export function cutBorder(border: readonly { state: string; length: number }[], armies: number): string[][] {
+  const total = border.reduce((n, b) => n + b.length, 0);
+  const out: string[][] = [];
+  let at = 0, run = 0;
+  for (let k = 1; k <= armies; k++) {
+    const mine: string[] = [], last = border.length - (armies - k);
+    while (at < last && (mine.length === 0 || k === armies || (2 * run + border[at]!.length) * armies <= 2 * k * total)) { run += border[at]!.length; mine.push(border[at++]!.state); }
+    out.push(mine);
+  }
+  return out;
+}
+
+/**
+ * The sectors of armies that already have theirs, brought up to date as the line moves: each keeps the
+ * border states it holds, and a new state, or one two of them claim, goes to the army next to it. Null
+ * when the border has to be shared out afresh: an army without a stretch, stretches run into each
+ * other, or one with less than `leastMilli` or more than `mostMilli` of an even share.
+ */
+export function keepSectors(border: readonly { state: string; length: number }[], sectors: readonly (readonly string[])[], leastMilli: number, mostMilli: number): string[][] | null {
+  const n = sectors.length;
+  const claims = sectors.map((s) => new Set(s));
+  const owner = border.map((b) => { const who: number[] = []; claims.forEach((c, i) => { if (c.has(b.state)) who.push(i); }); return who; });
+  const length = sectors.map(() => 0);
+  const given = border.map(() => -1);
+  owner.forEach((who, k) => { if (who.length === 1) { given[k] = who[0]!; length[who[0]!]! += border[k]!.length; } });
+  const give = (k: number, i: number) => { given[k] = i; length[i]! += border[k]!.length; };
+  // Two claims, or none: the army holding the nearest state along the line that may have it (the one before on a tie).
+  const nearest = (k: number, who: readonly number[] | null) => {
+    for (let d = 1; d < border.length; d++) for (const j of [k - d, k + d]) {
+      const i = given[j];
+      if (i !== undefined && i >= 0 && owner[j]!.length === 1 && (who === null || who.includes(i))) return i;
+    }
+    return who === null ? -1 : who[0]!;
+  };
+  for (const disputed of [true, false]) for (let k = 0; k < border.length; k++) {
+    if (given[k]! >= 0 || (owner[k]!.length > 1) !== disputed) continue;
+    const i = nearest(k, disputed ? owner[k]! : null);
+    if (i < 0) return null;
+    give(k, i);
+  }
+  // Stretches that have run into each other are no stretches any more.
+  for (let i = 0; i < n; i++) {
+    let first = -1, last = -1, count = 0;
+    given.forEach((g, k) => { if (g === i) { if (first < 0) first = k; last = k; count++; } });
+    if (last - first + 1 > 2 * count + 1) return null;
+  }
+  const total = border.reduce((m, b) => m + b.length, 0);
+  // (An even share of a short border may be less than a state: then one state is enough.)
+  for (const l of length) if (l === 0 || (n > 1 && total > 2 * n && (l * n * MILLI < total * leastMilli || l * n * MILLI > total * mostMilli))) return null;
+  return sectors.map((_, i) => border.filter((_b, k) => given[k] === i).map((b) => b.state));
+}
+
+/**
+ * Formations change army rather than place: those of a theatre's armies are dealt out again, each army
+ * keeping its number, to the armies whose stretch of the border they stand on or nearest to. Done only
+ * for formations that save a walk of `EXCHANGE_KM` or more between them. Fast formations stay with the
+ * army they were gathered in. (Before, an army given another stretch marched its 24 divisions there,
+ * past the 24 that were marching the other way.)
+ */
+function exchangeFormations(state: GameState, land: LandData, country: CountryId, armies: readonly ArmyState[], sectors: ReadonlyMap<string, readonly string[]>, moved: ReadonlySet<UnitId>): Command[] {
+  const list = armies.filter((a) => (sectors.get(a.id)?.length ?? 0) > 0);
+  if (list.length < 2) return [];
+  const known = new Map<string, number>();
+  /** How far a state is from an army's stretch: 0 on it. */
+  const away = (at: string, army: ArmyState) => {
+    const key = `${at}>${army.id}`;
+    let km = known.get(key);
+    if (km === undefined) {
+      km = Number.MAX_SAFE_INTEGER;
+      for (const id of sectors.get(army.id)!) km = Math.min(km, id === at ? 0 : Math.max(1, kmBetween(land, at, id) ?? Number.MAX_SAFE_INTEGER));
+      known.set(key, km);
+    }
+    return km;
+  };
+  const from = new Map<UnitId, ArmyState>();
+  const room = new Map<string, number>();
+  let anyAway = false;
+  for (const a of list) for (const u of a.units) {
+    if (moved.has(u) || isFast(state, land, u)) continue;
+    from.set(u, a);
+    room.set(a.id, (room.get(a.id) ?? 0) + 1);
+    anyAway ||= away(land.state[state.units[u]!.province]!, a) >= EXCHANGE_KM;
+  }
+  if (!anyAway) return [];
+  const pairs: { u: UnitId; to: ArmyState; km: number; stays: boolean }[] = [];
+  for (const [u, a] of from) for (const to of list) if ((room.get(to.id) ?? 0) > 0) pairs.push({ u, to, km: away(land.state[state.units[u]!.province]!, to), stays: to === a });
+  pairs.sort((x, y) => x.km - y.km || (x.stays === y.stays ? 0 : x.stays ? -1 : 1) || (x.to.id < y.to.id ? -1 : x.to.id > y.to.id ? 1 : x.u < y.u ? -1 : 1));
+  const dealt = new Map<UnitId, ArmyState>();
+  for (const { u, to } of pairs) {
+    if (dealt.has(u) || room.get(to.id)! <= 0) continue;
+    dealt.set(u, to);
+    room.set(to.id, room.get(to.id)! - 1);
+  }
+  const joining = new Map<string, UnitId[]>(), leaving: UnitId[] = [];
+  let saved = 0;
+  for (const [u, to] of dealt) {
+    const a = from.get(u)!;
+    if (a === to) continue;
+    const at = land.state[state.units[u]!.province]!;
+    saved += away(at, a) - away(at, to);
+    leaving.push(u);
+    const joins = joining.get(to.id);
+    if (joins) joins.push(u);
+    else joining.set(to.id, [u]);
+  }
+  if (saved < EXCHANGE_KM) return [];
+  // Out of their old armies first, so that no army is ever over its size.
+  return [{ type: 'army.release', country, units: leaving.sort() }, ...[...joining.keys()].sort().map((army): Command => ({ type: 'army.assign', country, army, units: joining.get(army)!.sort() }))];
+}
+
+/**
  * The computer's use of armies and Operations, once a day while its country is at war.
  * - Formations outside an army join one: existing armies are topped up, then new ones are raised,
  *   grouped west to east so each army stands together.
@@ -2314,13 +2548,39 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       if (home) added.set(home.id, [...(added.get(home.id) ?? []), u.id]);
       else left.push(u);
     }
+    // Each joins the nearest army with room. (Before, they filled the armies in the order these were
+    // raised, wherever they stood: in June 1941 infantry released on the Soviet border went to the
+    // armies in France, and divisions in France to the armies on the Soviet border, day after day.)
+    const pairs: { d: number; army: ArmyState; u: UnitState }[] = [];
+    const spots = new Map<string, string>();
+    for (const army of armies) { const at = midState(state, land, army); if (at !== '') spots.set(army.id, at); }
+    const known = new Map<string, number>();
+    for (const u of left) for (const army of armies) {
+      if (roomOf(army) <= 0) continue;
+      const here = land.state[u.province]!, there = spots.get(army.id) ?? here, key = `${here}>${there}`;
+      let d = known.get(key);
+      if (d === undefined) known.set(key, (d = kmSquaredBetween(land, here, there) ?? Number.MAX_SAFE_INTEGER));
+      pairs.push({ d, army, u });
+    }
+    pairs.sort((a, b) => a.d - b.d || (a.army.id < b.army.id ? -1 : a.army.id > b.army.id ? 1 : a.u.id < b.u.id ? -1 : 1));
+    const placedNow = new Set<UnitId>();
+    // While the country may raise another army, one gathers from those too far from any with room.
+    const far = armies.length < ops.maxArmiesPerCountry && left.length >= LOOSE_ARMY_LEAST ? LOOSE_NEAR_KM * LOOSE_NEAR_KM : Number.MAX_SAFE_INTEGER;
+    for (const { d, army, u } of pairs) {
+      if (d > far) break;
+      if (placedNow.has(u.id) || roomOf(army) <= 0) continue;
+      placedNow.add(u.id);
+      added.set(army.id, [...(added.get(army.id) ?? []), u.id]);
+    }
+    const apart = left.filter((u) => !placedNow.has(u.id));
+    left.length = 0;
+    left.push(...apart);
     let at = 0;
-    for (const army of armies) {
-      const room = roomOf(army);
-      if (room <= 0 || at >= left.length) continue;
-      const units = left.slice(at, at + room).map((u) => u.id);
-      at += units.length;
-      added.set(army.id, [...(added.get(army.id) ?? []), ...units]);
+    if (left.length < LOOSE_ARMY_LEAST) for (const { army, u } of pairs) {
+      if (placedNow.has(u.id) || roomOf(army) <= 0) continue;
+      placedNow.add(u.id);
+      added.set(army.id, [...(added.get(army.id) ?? []), u.id]);
+      left.splice(left.indexOf(u), 1);
     }
     for (const army of armies) {
       const units = added.get(army.id);
@@ -2899,6 +3159,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const enemy = t.coming ? t.enemies[0]!
       : t.enemies.length === 1 ? (faced === '' ? '' : t.enemies[0]!)
       : faced !== undefined && faced !== '' && t.enemies.includes(faced) && count(faced) * 3 >= t.contacts.length * 2 ? faced : '';
+    const everyone = mine;
     // Pairs of armies sent out to close a ring have their own fronts and orders; the rest share the border.
     if (style.pincers && t === main && !t.coming && mine.length > 1 && !(postureOf(state, country) === 'defend' && rankOf(main) < 0)
       && !shortOfMen(state, country, strategy) && !t.enemies.some((e) => heldBack(state, strategy, e))) {
@@ -2908,45 +3169,24 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       mine = mine.filter((a) => !out.has(a.id));
       if (mine.length === 0) continue;
     }
-    const states = [...new Set(t.contacts.map((c) => land.state[c.own]!))];
-    const lon = (s: string) => land.stateLon[land.stateIndex[s]!]!, lat = (s: string) => land.stateLat[land.stateIndex[s]!]!;
-    const spanLon = Math.max(...states.map(lon)) - Math.min(...states.map(lon)), spanLat = Math.max(...states.map(lat)) - Math.min(...states.map(lat));
-    states.sort((a, b) => (spanLon >= spanLat ? lon(a) - lon(b) : lat(b) - lat(a)) || (a < b ? -1 : 1));
-    // An army with an objective of the campaign takes the stretch that leads there: the armies stand
-    // along the border in the order their objectives lie. (Before, they stood in the order they
-    // happened to be in: an army sent at Kyiv was given Estonia's border, one sent at Leningrad
-    // Galicia's, and 15 to 20 of every 24 formations were always marching.)
+    const border = alongBorder(land, t.contacts);
+    const states = border.map((b) => b.state);
+    // Armies that already share this border keep their stretches, which follow the line as it moves.
+    // Without that (an army with no stretch yet, or one left with hardly any) it is shared out afresh, in the
+    // order the armies stand along it, or in the order of the objectives a campaign gives them.
+    const placed = mine.every((a) => a.plan === 'front' && a.sector.length > 0);
+    const kept = placed ? keepSectors(border, mine.map((a) => a.sector), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
+    // (Before, the armies stood in the order they happened to be in: an army sent at Kyiv was given
+    // Estonia's border, one sent at Leningrad Galicia's.)
     const byAxis = campaigns?.axisSectors === true && mine.length > 1 && mine.some((a) => objectiveOf.has(a.id));
-    if (byAxis) {
-      const along = (s: string) => (spanLon >= spanLat ? lon(s) : -lat(s));
-      const place = (a: ArmyState) => {
-        const goal = objectiveOf.get(a.id)?.province;
-        if (goal !== undefined) return along(land.state[goal]!);
-        let sum = 0;
-        for (const u of a.units) sum += along(land.state[state.units[u]!.province]!);
-        return a.units.length > 0 ? Math.trunc(sum / a.units.length) : 0;
-      };
-      const at = new Map(mine.map((a) => [a.id, place(a)] as const));
-      mine.sort((a, b) => at.get(a.id)! - at.get(b.id)! || centre(a) - centre(b) || (a.id < b.id ? -1 : 1));
+    if (!kept) {
+      const at = new Map(mine.map((a) => {
+        const goal = byAxis ? objectiveOf.get(a.id)?.province : undefined;
+        return [a.id, goal !== undefined ? placeNear(land, border, land.state[goal]!) : standingPlace(state, land, border, a)] as const;
+      }));
+      mine.sort((a, b) => at.get(a.id)! - at.get(b.id)! || (a.id < b.id ? -1 : 1));
     }
-    // Several armies split the border into sectors of about the same length in provinces facing
-    // the enemy (not in states: one state can face the enemy with a single province, another with ten).
-    const facing = new Map<string, Set<ProvinceId>>();
-    for (const c of t.contacts) {
-      const s = land.state[c.own]!;
-      let set = facing.get(s);
-      if (!set) facing.set(s, (set = new Set()));
-      set.add(c.own);
-    }
-    const length = states.reduce((n, s) => n + facing.get(s)!.size, 0);
-    const cuts: number[] = [0];
-    for (let k = 1, run = 0, at = 0; k < mine.length; k++) {
-      // The cut falls after the state that takes the running length past this army's share, leaving at least one state for each army still to come.
-      while (at < states.length - (mine.length - k) && (run + facing.get(states[at]!)!.size) * mine.length <= k * length) run += facing.get(states[at++]!)!.size;
-      if (at === cuts[k - 1] && at < states.length - (mine.length - k)) run += facing.get(states[at++]!)!.size;
-      cuts.push(at);
-    }
-    cuts.push(states.length);
+    const drawn = kept ?? cutBorder(border, mine.length);
     // The main effort: the army with the most fast formations takes the sector where the enemy's
     // line is weakest (its thinnest held province, weighed by forts and ground), changing places
     // with the army whose sector that was. Without this the armour went wherever its army stood on
@@ -2955,7 +3195,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // army keeps the stretch it already holds most of, so the armies do not change places back and
     // forth as the enemy shifts formations along the line.
     const slot = mine.map((_, i) => i);
-    if (t === main && !byAxis && mine.length > 1 && ops.spearheadHopFormations !== undefined) {
+    if (!kept && t === main && !byAxis && mine.length > 1 && ops.spearheadHopFormations !== undefined) {
       const fastCount = mine.map((a) => a.units.filter((u) => isFast(state, land, u)).length);
       let punch = 0;
       for (let i = 1; i < mine.length; i++) if (fastCount[i]! > fastCount[punch]!) punch = i;
@@ -2977,51 +3217,42 @@ export function planOperations(state: GameState, land: LandData, country: Countr
           return n;
         };
         const weakest = (i: number) => {
-          const part = new Set(states.slice(cuts[i]!, cuts[i + 1]!));
+          const part = new Set(drawn[i]!);
           let low = Number.MAX_SAFE_INTEGER;
           for (const c of t.contacts) if (part.has(land.state[c.own]!) && foes.has(c.enemy)) low = Math.min(low, heldAt(c.foe));
           return low;
         };
         const army = mine[punch]!;
         const fresh = army.plan !== 'front' || army.enemy !== enemy || army.sector.length === 0;
-        const own = new Set(army.sector);
-        const overlap = (i: number) => states.slice(cuts[i]!, cuts[i + 1]!).reduce((n, id) => n + (own.has(id) ? 1 : 0), 0);
-        let best = 0;
-        for (let i = 1; i < mine.length; i++) if (fresh ? weakest(i) < weakest(best) : overlap(i) > overlap(best)) best = i;
-        // A stretch held far more thinly than its own (by a third) draws it away even so.
-        if (!fresh) {
-          let thin = 0;
-          for (let i = 1; i < mine.length; i++) if (weakest(i) < weakest(thin)) thin = i;
-          if (weakest(thin) * 3 < weakest(best) * 2) best = thin;
-        }
+        // Once it has a stretch it stays near it: the armies do not change places as the enemy shifts formations along the line.
+        let best = punch;
+        if (fresh) for (let i = 0; i < mine.length; i++) if (weakest(i) < weakest(best)) best = i;
         slot[punch] = best;
         slot[best] = punch;
       }
     }
+    const sectors = new Map<string, readonly string[]>();
     mine.forEach((army, i) => {
       // One army takes the whole border; several split it into sectors of roughly equal length.
-      let sector = mine.length === 1 ? (enemy === '' ? states : []) : states.slice(cuts[slot[i]!]!, cuts[slot[i]! + 1]!);
+      // "The whole border" (no sector) only for the one army that faces this enemy at all: where the border
+      // is in several stretches, an army alone on its own takes that one. (Before, it took every stretch,
+      // and as an army with no sector was never given another, armies that had once been alone, or had
+      // watched the border in peacetime, each faced the whole front for the rest of the war: all eight
+      // Soviet armies of June 1941. Their main efforts jumped from end to end of it, 24 formations after each.)
+      const alone = mine.length === 1 && enemy !== '' && !armies.some((a) => a !== army && a.plan === 'front' && a.enemy === enemy) && !list.some((o) => o !== t && o.enemies.includes(enemy));
+      let sector = alone ? [] : drawn[slot[i]!]!;
       // Across the sea (a beachhead, an ally's front) a border too short for a sector each is shared:
       // an army left without one would wait at home for the whole war, as the American armies did
       // in every game before this (82 to 100% of their formation-weeks far from any enemy).
       if (sector.length === 0 && mine.length > 1 && !reachable(t)) sector = states;
       sector = sector.slice(0, ops.maxSectorStates);
       if ((mine.length > 1 || enemy === '') && sector.length === 0) return;
-      // A sector drawn for an earlier border goes stale (a conquered state is no longer a front):
-      // redraw it so the army faces where the enemy is now. The same enemy keeps the plan built,
-      // so the army goes on with its offensive.
-      // Ground the army took grows its sector as it advances (growSector in operations.ts): that is
-      // not stale while it still touches the enemy. Stale is a drawn state missing from the sector,
-      // or a sector state that no longer touches the enemy here; else the two fight every day and
-      // the army's formations walk back and forth between the old places and the new.
-      // A drawn state that a neighbouring army of this theatre already holds is not missing: as the
-      // border shifts by a province, the cut between two armies moves back and forth, and redrawing
-      // on each move had their formations marching between the two for half the war.
-      const kept = new Set(army.sector);
-      for (const other of mine) if (other !== army && other.plan === 'front' && other.enemy === enemy) for (const id of other.sector) kept.add(id);
-      const live = new Set<string>();
-      for (const c of t.contacts) { live.add(land.state[c.own]!); live.add(land.state[c.foe]!); }
-      const stale = army.sector.length > 0 && (sector.some((id) => !kept.has(id)) || army.sector.some((id) => !live.has(id)));
+      sectors.set(army.id, sector);
+      // Redrawn only when its stretch of the border has changed. States it holds that the enemy no
+      // longer touches do no harm: they drop out with the next change.
+      const had = new Set(army.sector), touching = new Set(states);
+      const lacks = sector.filter((id) => !had.has(id));
+      const stale = army.sector.length === 0 ? sector.length > 0 : sector.length > 0 && (lacks.length > 0 || army.sector.some((id) => touching.has(id) && !sector.includes(id)));
       if (army.plan !== 'front' || army.enemy !== enemy || (enemy === '' && army.sector.length === 0)) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
         if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: army.plan !== 'front' ? 'it had no front' : army.enemy !== enemy ? `its enemy changed from ${army.enemy || 'all'} to ${enemy || 'all'}` : 'it had no sector', sector: sector.join(' ') });
@@ -3029,7 +3260,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       }
       if (stale) {
         commands.push({ type: 'army.front', country, army: army.id, enemy, sector });
-        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: sector.some((id) => !kept.has(id)) ? `it lacked ${sector.filter((id) => !kept.has(id)).join(' ')}` : `${army.sector.filter((id) => !live.has(id)).join(' ')} no longer touches the enemy`, sector: sector.join(' ') });
+        if (noting()) note(state.hour, country, army.id, 'army.redraw', { why: army.sector.length === 0 ? 'it faced the whole border' : !kept ? 'the border was shared out afresh' : lacks.length > 0 ? `it lacked ${lacks.join(' ')}` : 'a neighbour took over part of it', sector: sector.join(' ') });
       }
       // A theatre that is not the main effort holds, unless its armies outnumber the enemy there.
       // Power against power: the theatre's armies against the enemy's power near the border there.
@@ -3047,6 +3278,92 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       planOffensive(state, land, army, enemy !== '' ? [enemy, ...t.enemies.filter((e) => e !== enemy)] : t.enemies, round, commands, strategy, holding, t.coming, objectiveOf.get(army.id));
       planFallback(land, army, t.contacts, round.held, commands);
     });
+    if (everyone.length > 1) {
+      const moved = new Set<UnitId>();
+      for (const c of commands) if (c.type === 'army.release' || c.type === 'army.assign') for (const u of c.units) moved.add(u);
+      // A pair closing a ring takes over the formations standing at its shoulders too.
+      for (const a of everyone) if (!mine.includes(a)) sectors.set(a.id, a.sector);
+      for (const c of commands) if (c.type === 'army.front' && everyone.some((a) => a.id === c.army) && !mine.some((a) => a.id === c.army)) sectors.set(c.army, c.sector);
+      commands.push(...exchangeFormations(state, land, country, everyone, sectors, moved));
+    }
+  }
+  return commands;
+}
+
+/**
+ * The neighbours a country at peace keeps an eye on: those holding a war goal on it or justifying
+ * one, else the rivals its strategy file names.
+ */
+function borderThreats(state: GameState, land: LandData, country: CountryId, round: AiRound, strategy?: Strategy): { threats: CountryId[]; goal: (id: CountryId) => boolean; rivalMilli: number } {
+  const habits = strategy?.habits;
+  const held = round.held;
+  const touching = new Set<CountryId>();
+  for (const p of round.provincesOf.get(country) ?? []) for (const n of land.neighbours[p]!) if (held[n] !== country && held[n] !== '') touching.add(held[n]!);
+  const goal = (id: CountryId) => {
+    const p = state.politics[id];
+    return !!(p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country));
+  };
+  const rivalMilli = habits?.rivalWatchMilli ?? 0;
+  const rival = (id: CountryId) => rivalMilli > 0 && !friendsOf(state, country).has(id) && (strategy?.attitudes?.[id] ?? 0) <= (habits?.rivalWatchAttitude ?? -50);
+  // A neighbour holding a war goal on it is the danger of the day: rivals are watched only while there is none
+  // (Poland faced the Soviet border with both its armies when Germany, justifying a war on it, attacked).
+  const pressing = [...touching].filter(goal);
+  const threats = pressing.length > 0 ? pressing : [...touching].filter(rival);
+  return { threats, goal, rivalMilli };
+}
+
+/** Whether a country has an army with a front against someone it is not at war with (`planHomecoming` looks closer). */
+export function frontsLeftOver(state: GameState, country: CountryId, fighting: boolean): boolean {
+  for (const id in state.armies) {
+    const a = state.armies[id]!;
+    if (a.owner === country && a.plan === 'front' && (a.enemy === '' ? !fighting : !atWar(state, country, a.enemy))) return true;
+  }
+  return false;
+}
+
+/**
+ * After a war the computer's armies come home. An army whose front faces a country it is no longer
+ * at war with, that it does not watch and is not about to fight, gives that front up: one army a day.
+ * While the country is at war elsewhere the army is free for the next theatre and stands where it is;
+ * at peace its formations ride home and spread over the country's own states, each to where the ground
+ * has most to spare to feed it. (Before, nobody planned for a country once its war was over: a winner's
+ * armies stood in the beaten country, facing it, for the rest of the game.)
+ */
+export function planHomecoming(state: GameState, land: LandData, country: CountryId, given?: AiRound, strategy?: Strategy, campaigns?: readonly Campaign[]): Command[] {
+  if (!land.rules.operations || !strategy?.habits?.homecoming) return [];
+  const round = roundFor(state, land, given);
+  const peace = enemiesOf(round, country).size === 0;
+  const today = Math.floor(state.hour / HOURS_PER_DAY);
+  if (campaigns?.some((c) => buildingUpOn(c, today))) return [];
+  const own = state.politics[country];
+  const facing = new Set<CountryId>([...(own?.warGoals ?? []).map((g) => g.target), ...(own?.justifying ?? []).map((j) => j.target), ...borderThreats(state, land, country, round, strategy).threats]);
+  const army = idsWhere(state.armies, (a) => a.owner === country && !a.invasion && a.plan === 'front' && (a.enemy === '' ? peace : !atWar(state, country, a.enemy) && !facing.has(a.enemy))).map((id) => state.armies[id]!)[0];
+  if (!army) return [];
+  const commands: Command[] = [{ type: 'army.clearPlan', country, army: army.id }];
+  if (noting()) note(state.hour, country, army.id, 'army.home', { enemy: army.enemy === '' ? 'everyone' : army.enemy, how: peace ? 'it goes home' : 'it is free for another front' });
+  if (!peace) return commands;
+  const homes = land.stateIds.filter((id) => state.states[id]?.core === country && state.states[id]!.owner === country);
+  const standing = new Map<string, number>();
+  for (const id of round.unitsOf.get(country) ?? []) {
+    const u = state.units[id]!, at = land.state[u.path[u.path.length - 1] ?? u.province]!;
+    standing.set(at, (standing.get(at) ?? 0) + 1);
+  }
+  const room = new Map(homes.map((id) => [id, Math.max(1, supplyCapacityMilli(state, land, country, id))]));
+  for (const unit of army.units.map((id) => state.units[id]!).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (unit.volunteerOf || homes.includes(land.state[unit.province]!) || state.landings?.some((l) => l.unit === unit.id)) continue;
+    // Where one formation more leaves the ground most to spare.
+    let best = '', bestLoad = Number.MAX_SAFE_INTEGER;
+    for (const id of homes) {
+      const load = Math.floor((((standing.get(id) ?? 0) + 1) * MILLI * MILLI) / room.get(id)!);
+      if (load < bestLoad) { best = id; bestLoad = load; }
+    }
+    const to = land.provincesOfState[best]?.find((p) => round.held[p] === country);
+    if (to === undefined) continue;
+    const path = findPath(state, land, country, unit.formation, unit.province, to, 'friendly');
+    // No way home over its own side's ground (an army across the sea): it stays.
+    if (!path || path.length === 0 || path.length > land.rules.maxPathLength) continue;
+    standing.set(best, (standing.get(best) ?? 0) + 1);
+    commands.push({ type: 'unit.move', country, unit: unit.id, path, ...(railStepsOf(state, land, country, path, round.held) > 0 ? { rail: true } : {}) });
   }
   return commands;
 }
@@ -3067,19 +3384,7 @@ export function planBorderWatchOrders(state: GameState, land: LandData, country:
   // A campaign building up owns the armies (planArmyOrders gathers them on that border).
   const today = Math.floor(state.hour / HOURS_PER_DAY);
   if (campaigns?.some((c) => buildingUpOn(c, today))) return [];
-  const held = round.held;
-  const touching = new Set<CountryId>();
-  for (const p of round.provincesOf.get(country) ?? []) for (const n of land.neighbours[p]!) if (held[n] !== country && held[n] !== '') touching.add(held[n]!);
-  const goal = (id: CountryId) => {
-    const p = state.politics[id];
-    return !!(p?.warGoals.some((g) => g.target === country) || p?.justifying.some((j) => j.target === country));
-  };
-  const rivalMilli = habits.rivalWatchMilli ?? 0;
-  const rival = (id: CountryId) => rivalMilli > 0 && !friendsOf(state, country).has(id) && (strategy?.attitudes?.[id] ?? 0) <= (habits.rivalWatchAttitude ?? -50);
-  // A neighbour holding a war goal on it is the danger of the day: rivals are watched only while there is none
-  // (Poland faced the Soviet border with both its armies when Germany, justifying a war on it, attacked).
-  const pressing = [...touching].filter(goal);
-  const threats = pressing.length > 0 ? pressing : [...touching].filter(rival);
+  const { threats, goal, rivalMilli } = borderThreats(state, land, country, round, strategy);
   if (threats.length === 0) return [];
   // The most numerous threat first.
   const strength = (id: CountryId) => round.unitsOf.get(id)?.length ?? 0;
