@@ -8,7 +8,7 @@ import { atWar, canEnter, controllerOf, findPath, friendsOf, supplyCapacityMilli
 import { baseHolder, checkRefit, findSeaPath, fitGap, fleetAttack, fleetSea, fleetSize, type FleetState, type NavyRules } from './navy';
 import { enemyMines, freeAdmirals, landingZones, samePlace, type NavalMission } from './missions';
 import { landWorth, type PopulationRules } from './population';
-import { sortedIds, type CountryId, type GameState } from './state';
+import { enemyHeld, sortedIds, type CountryId, type GameState } from './state';
 import { availableTechs, chosenPath, researchSlots, type ResearchRules, type TechRule } from './research';
 import { alliedContacts, armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
@@ -1539,6 +1539,8 @@ const MAIN_FRONT_AIR_WEIGHT = 3;
 const ATTACK_AIR_WEIGHT = 4;
 /** Wings a country moves to new airfields in one week, at most. */
 const MAX_AIR_REBASES = 6;
+/** Worn wings of one type that wait for replacements at a time, when the others may fly as they are (wornFlyMilli). */
+const WINGS_REFILLING = 2;
 /** How far submarines and escort groups look for convoy lanes from their home zone, in sea zones. */
 const RAID_REACH = 5;
 const ESCORT_REACH = 4;
@@ -1939,7 +1941,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     if (enemies.includes(holder)) pushing[land.stateIndex[land.state[to]!]!]!++;
   }
   // States where the two armies touch, busiest first.
-  const fronts: { id: string; score: number }[] = [];
+  const fronts: { id: string; score: number; main?: true }[] = [];
   land.stateIds.forEach((id, i) => {
     if (own[i] === 0 && hostile[i] === 0) return;
     const near = land.stateNeighbours[i]!;
@@ -1956,7 +1958,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     }
     for (const f of fronts) {
       const i = land.stateIndex[f.id]!;
-      if (onMain.has(i) || land.stateNeighbours[i]!.some((n) => onMain.has(n))) f.score *= MAIN_FRONT_AIR_WEIGHT;
+      if (onMain.has(i) || land.stateNeighbours[i]!.some((n) => onMain.has(n))) { f.score *= MAIN_FRONT_AIR_WEIGHT; f.main = true; }
     }
   }
   fronts.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
@@ -1968,7 +1970,8 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     if (fields) return fields;
     fields = [];
     for (const id of Object.keys(state.airfields).sort()) {
-      if (state.states[id]?.owner !== country || state.occupation[id]) continue;
+      // Conquered ground the country now owns has airfields too, unsettled or not; only an enemy standing on it shuts them.
+      if (state.states[id]?.owner !== country || enemyHeld(state, id)) continue;
       fields.push({ id, room: airfieldCapacity(state, rules, id) - airfieldLoad(state, id) });
     }
     return fields;
@@ -2040,6 +2043,8 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
   };
   const every = habits?.homeDefenceEvery ?? 0;
   let fighters = 0;
+  /** Worn wings waiting on the ground for replacements, by type. */
+  const refilling = new Map<string, number>();
   // Fighters kept at home whatever the fronts need (homeFightersMilli): Britain held most of Fighter
   // Command back from France in 1940. They wait on interception over the richest home industry.
   const homeShare = habits?.homeFightersMilli ?? 0;
@@ -2060,8 +2065,19 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const restBelow = habits?.restWingBelowMilli ?? 0, flyAbove = habits?.flyWingAboveMilli ?? restBelow;
     const strength = wing.size > 0 ? Math.floor((wing.planes * MILLI) / wing.size) : MILLI;
     const worn = strength < restBelow || (wing.mission === 'rest' && strength < flyAbove && (stock?.[wing.type] ?? 0) > 0);
+    // Replacements reach only a few wings at a time, so only the first worn ones of a type wait for
+    // them. The rest would sit on the ground for good, and fly for the main effort as they are,
+    // down to wornFlyMilli. (Before, three-quarters of the German aircraft stood parked at 39% of
+    // strength all through the summer of 1941.)
+    let spent = false;
+    if (worn && habits?.wornFlyMilli !== undefined && strength >= habits.wornFlyMilli) {
+      const waiting = refilling.get(wing.type) ?? 0;
+      if (waiting < WINGS_REFILLING) refilling.set(wing.type, waiting + 1);
+      else spent = true;
+    }
     // A wing still deploying or ferrying to a new base cannot take a mission yet.
-    const ready = !!rule && wing.planes > 0 && !worn && deployDaysLeft(state, wing) === 0;
+    const landed = !!rule && wing.planes > 0 && deployDaysLeft(state, wing) === 0;
+    const ready = landed && !worn;
     const reach = (id: string) => withinKm(land, wing.base, id, rule!.rangeKm);
     const can = (m: Mission) => ready && rule!.missions.includes(m);
     if (keepHome > 0 && can('interception')) {
@@ -2075,7 +2091,7 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     }
     // Home defence: one fighter wing in a few looks to its own country's raided industry and ports first.
     const guard = can('interception') && every > 0 && fighters++ % every === every - 1 ? underRaid().find((f) => reach(f.id)) : undefined;
-    const front = !guard && !shipKiller && ready && mission ? fronts.find((f) => reach(f.id)) : undefined;
+    const front = !guard && !shipKiller && (ready || (spent && landed)) && mission ? fronts.find((f) => (ready || f.main) && reach(f.id)) : undefined;
     // Transports feed cut-off formations: stay on a target while it still needs the lift, and count what wings already on it carry.
     let airTarget: string | undefined;
     if (can('airSupply')) {
@@ -2093,8 +2109,8 @@ export function planAirOrders(state: GameState, land: LandData, country: Country
     const raid = !front && !port && rules.bombing && can('bombing') ? industry().find((f) => (state.states[f.id]!.bombedMilli ?? 0) < rules.bombing!.maxDamageMilli && reach(f.id)) : undefined;
     const naval = !front && !airTarget && !port && !raid && can('navalStrike') ? targets().navalStrike.find((f) => reach(f.id)) : undefined;
     // A ground-war wing out of reach of the busiest front moves closer instead of flying elsewhere.
-    const top = fronts[0];
-    if (rebaseDay && ready && mission && !shipKiller && !guard && !airTarget && top && !reach(top.id) && rebased < MAX_AIR_REBASES) {
+    const top = spent ? fronts.find((f) => f.main) : fronts[0];
+    if (rebaseDay && (ready || (spent && landed)) && mission && !shipKiller && !guard && !airTarget && top && !reach(top.id) && rebased < MAX_AIR_REBASES) {
       let pick: { id: string; room: number } | undefined, best = 0;
       for (const f of ownFields()) {
         if (f.room < wing.size || f.id === wing.base || !withinKm(land, f.id, top.id, rule!.rangeKm)) continue;
@@ -2422,6 +2438,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // a few British formations standing between them make their ground touch). Contacts join when
   // our provinces, or theirs, are the same or neighbours.
   const theatres = new Map<string, Theatre>();
+  const named = new Map<string, number>();
   for (const [group, cs] of grouped) {
     const parent = cs.map((_, i) => i);
     const find = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
@@ -2436,12 +2453,19 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     const parts = new Map<number, Contact[]>();
     cs.forEach((c, i) => { const r = find(i); const list = parts.get(r); if (list) list.push(c); else parts.set(r, [c]); });
     const pieces = [...parts.values()].map((list) => ({ list, first: Math.min(...list.map((c) => c.own)) })).sort((a, b) => a.first - b.first);
-    pieces.forEach((piece, k) => {
-      const id = pieces.length === 1 ? group : `${group}#${k}`;
+    pieces.forEach((piece) => {
       const count = new Map<CountryId, number>();
       for (const c of piece.list) count.set(c.enemy, (count.get(c.enemy) ?? 0) + 1);
       // Enemies with the longest border in this stretch first (the arrow points at the first).
       const enemies = [...count.keys()].sort((x, y) => count.get(y)! - count.get(x)! || (x < y ? -1 : 1));
+      // A stretch goes by the enemy that stands there, not by the first of a group of allies: once
+      // the wars of 1941 joined up, the front against the Red Army was called "FRA#6", and the
+      // Luftwaffe flew to France because the main effort carried that name.
+      const area = group.split('@')[1];
+      const name = area === undefined ? enemies[0]! : `${enemies[0]!}@${area}`;
+      const nth = named.get(name) ?? 0;
+      named.set(name, nth + 1);
+      const id = nth === 0 ? name : `${name}#${nth}`;
       const strength = facingPower(new Set(enemies), piece.list);
       theatres.set(id, { id, enemies, contacts: piece.list, strength, armies: [], share: 0, coming: enemies.every((e) => coming.has(e)) });
     });

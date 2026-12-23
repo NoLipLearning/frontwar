@@ -39,6 +39,17 @@ describe('a war being prepared', () => {
     expect(mainOf(start('FRA'), { leadMilli: 500 })).toBe('FRA');
   });
 
+  it('goes by the name of the enemy on that front, not of the first of a group of allies', () => {
+    // Once the ground of France and Poland touches (here: a French foothold in Poland) they are one
+    // group. Its front in Poland used to be called "FRA#1", and the air force flew to France.
+    const state = loadGame(save);
+    const inside = Object.keys(land.state).map(Number).find((p) => land.state[p]!.startsWith('POL') && land.neighbours[p]!.length > 3 && land.neighbours[p]!.every((n) => land.state[n]?.startsWith('POL')))!;
+    state.control[inside] = 'FRA';
+    state.wars = [...state.wars, 'DEU|FRA', 'DEU|POL'].sort();
+    const main = mainOf(state, { list: [{ id: 'poland', enemies: ['POL'] }, { id: 'west', enemies: ['FRA'] }] });
+    expect(main === 'unchanged' ? state.strategy!.DEU!.main : main).toMatch(/^POL/);
+  });
+
   it('takes the spare formations of an army that only holds a small front', () => {
     const state = start();
     const holder = german(state)[0]!;

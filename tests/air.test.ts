@@ -351,6 +351,40 @@ describe('forming new wings', () => {
     expect(order()).toMatchObject({ mission: 'superiority' });
   });
 
+  it('worn wings beyond the few being refilled fly for the main effort as they are', () => {
+    const worn = { owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' };
+    const { state, land, session } = setup([worn, worn, worn], [{ owner: 'AAA', formation: 'infantry', province: 1 }, { owner: 'BBB', formation: 'infantry', province: 2 }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    for (const wing of Object.values(state.wings)) wing.planes = 39;
+    const flying = (main: string, extra: Partial<Habits>) => {
+      state.strategy = { AAA: { posture: 'war', rival: 'BBB', main } } as unknown as typeof state.strategy;
+      return planAirOrders(state, land, 'AAA', { restWingBelowMilli: 400, flyWingAboveMilli: 700, ...extra } as Habits).filter((c) => c.type === 'wing.mission' && c.mission === 'superiority').length;
+    };
+    // Without the rule all three wait on the ground, however long the aircraft take to come.
+    expect(flying('BBB', {})).toBe(0);
+    // Two wait for replacements, the third flies where the main effort is, and only there.
+    expect(flying('BBB', { wornFlyMilli: 200 })).toBe(1);
+    expect(flying('CCC', { wornFlyMilli: 200 })).toBe(0);
+    // Below the last mark it stays down too.
+    for (const wing of Object.values(state.wings)) wing.planes = 19;
+    expect(flying('BBB', { wornFlyMilli: 200 })).toBe(0);
+  });
+
+  it('the computer moves wings to airfields in conquered ground it owns, but not under the enemy', () => {
+    const { state, land, session } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }], [{ owner: 'AAA', formation: 'infantry', province: 2 }, { owner: 'BBB', formation: 'infantry', province: 3 }, { owner: 'BBB', formation: 'infantry', province: 3 }]);
+    session.issue({ type: 'diplomacy.declareWar', country: 'AAA', target: 'BBB' });
+    // The wing's range does not reach the front from A-1; B-1 now belongs to A, not yet settled.
+    land.air = { ...land.air!, planes: { ...land.air!.planes, fighter: { ...land.air!.planes.fighter!, rangeKm: 2000 } } };
+    state.states['B-1']!.owner = 'AAA';
+    state.airfields['B-1'] = 2;
+    state.hour = 24 * 7;
+    const moves = () => planAirOrders(state, land, 'AAA').filter((c) => c.type === 'wing.rebase');
+    state.occupation['B-1'] = { occupier: 'AAA', annexed: true } as unknown as (typeof state.occupation)[string];
+    expect(moves()).toMatchObject([{ base: 'B-1' }]);
+    state.occupation['B-1'] = { occupier: 'BBB' } as unknown as (typeof state.occupation)[string];
+    expect(moves()).toEqual([]);
+  });
+
   it('is done by the computer once a wing\'s worth of aircraft is in store', () => {
     const { state, land } = setup([{ owner: 'AAA', type: 'fighter', planes: 100, base: 'A-1' }]);
     state.countries.AAA!.stockpile.fighter = 99;

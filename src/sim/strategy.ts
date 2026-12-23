@@ -156,6 +156,11 @@ export interface Habits {
   restWingBelowMilli?: number;
   flyWingAboveMilli?: number;
   /**
+   * Worn wings beyond the few being refilled fly for the main effort all the same while they keep
+   * at least this share of their aircraft. Absent: they wait on the ground, however long it takes.
+   */
+  wornFlyMilli?: number;
+  /**
    * Fleets: a fleet runs for port from enemies in its waters with more than this many
    * thousandths of the strength its side has there, and stays in port while its home waters
    * are held by that much (a fleet in being). Absent: 2000.
