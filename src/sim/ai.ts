@@ -3336,8 +3336,10 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // Armies that already share this border keep their stretches, which follow the line as it moves.
     // Without that (an army with no stretch yet, or one left with hardly any) it is shared out afresh, in the
     // order the armies stand along it, or in the order of the objectives a campaign gives them.
-    const placed = mine.every((a) => a.plan === 'front' && a.sector.length > 0);
-    const had = mine.map((a) => a.sector);
+    const had = mine.map((a) => (a.plan === 'front' ? a.sector : []));
+    const placed = had.every((x) => x.length > 0);
+    // An army or two new to the border are let in between the others, who keep what they can; mostly new ones share it out.
+    const known = 2 * had.filter((x) => x.length > 0).length > had.length;
     // (Before, the armies stood in the order they happened to be in: an army sent at Kyiv was given
     // Estonia's border, one sent at Leningrad Galicia's.)
     const byAxis = campaigns?.axisSectors === true && mine.length > 1 && mine.some((a) => objectiveOf.has(a.id));
@@ -3348,7 +3350,7 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // More armies than states of border: some states have several, and nobody is left without one.
     const crowd = mine.length > border.length && border.length > 0;
     const whole = crowd ? shareSectors(border, had, mine.map(placeOf), mine.map((a) => a.id)) : placed ? keepSectors(border, had, SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
-    const kept = whole ?? (placed ? mendSectors(border, had, mine.map((a) => standingPlace(state, land, border, a)), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
+    const kept = whole ?? (known ? mendSectors(border, had, mine.map(placeOf), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
     if (!kept) {
       const at = new Map(mine.map((a) => [a.id, placeOf(a)] as const));
       mine.sort((a, b) => at.get(a.id)! - at.get(b.id)! || (a.id < b.id ? -1 : 1));
