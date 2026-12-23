@@ -669,6 +669,10 @@
     {
      "type": "warSupport",
      "milli": 50
+    },
+    {
+     "type": "endCondition",
+     "condition": "gbr_lost_generation"
     }
    ],
    "ai": 42

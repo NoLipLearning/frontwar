@@ -73,7 +73,9 @@ describe('the computer opponent habits', () => {
 
   it('watches the border of a neighbour that holds a war goal on it, and trains for the threat', () => {
     const state = newGameState(scenario, 3);
-    const s = strategyOf(STRATEGIES, 'POL');
+    // Without its watch on strong rivals (tested below), Poland at peace and unthreatened keeps no armies on a border.
+    const own = strategyOf(STRATEGIES, 'POL');
+    const s = { ...own, habits: { ...own.habits!, rivalWatchMilli: 0 } };
     expect(planBorderWatchOrders(state, land, 'POL', aiRound(state, land), s)).toEqual([]);
     expect(threatAtPeace(state, 'POL', habits)).toBe(0);
     state.politics['DEU']!.warGoals.push({ target: 'POL', untilDay: 9999 });
@@ -94,6 +96,23 @@ describe('the computer opponent habits', () => {
     for (const kind of ['infantry_kit', 'artillery', 'support_kit']) pol.stockpile[kind] = 100_000;
     expect(planTrainingOrders(state, land, 'POL', { factories: 0, army: 0, habits }).length).toBeGreaterThan(0);
     expect(planTrainingOrders(state, land, 'POL', { factories: 0, army: 0 }).length).toBe(0);
+  });
+
+  it('at peace, watches the border of a strong rival, but not while a campaign gathers its armies', () => {
+    const state = newGameState(scenario, 3);
+    const s = strategyOf(STRATEGIES, 'FRA');
+    expect(s.attitudes.DEU! <= (s.habits!.rivalWatchAttitude ?? -50)).toBe(true);
+    const orders = planBorderWatchOrders(state, land, 'FRA', aiRound(state, land), s);
+    expect(orders.some((c) => c.type === 'army.create')).toBe(true);
+    for (const c of orders) applyCommand(state, c, RULES, land);
+    const next = planBorderWatchOrders(state, land, 'FRA', aiRound(state, land), s);
+    expect(next.some((c) => c.type === 'army.front' && c.enemy === 'DEU')).toBe(true);
+    // No watch on rivals at all when the habit is off.
+    const fresh = newGameState(scenario, 3);
+    expect(planBorderWatchOrders(fresh, land, 'FRA', aiRound(fresh, land), { ...s, habits: { ...s.habits!, rivalWatchMilli: 0 } })).toEqual([]);
+    // A campaign building up owns the armies: the watch leaves them alone.
+    const gathering = [{ id: 'test', enemies: ['DEU'], buildUp: '1936-01-01' }];
+    expect(planBorderWatchOrders(fresh, land, 'FRA', aiRound(fresh, land), s, gathering)).toEqual([]);
   });
 
   it('raises armoured and motorised formations first when the tanks and lorries are in store', () => {

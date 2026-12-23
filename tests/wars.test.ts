@@ -28,7 +28,7 @@ const rules: EconomyRules = { ...(read('data/rules/economy.json') as EconomyRule
 const names = ['DEU', 'POL', 'GBR', 'FRA', 'ITA', 'SUN', 'NLD', 'CAN', 'JPN', 'CHN', 'USA'];
 
 function small(setup: { factions?: Array<{ name: string; leader: string; members: string[] }>; guarantees?: Array<[string, string]>; pacts?: Array<[string, string]> } = {}): GameState {
-  return createInitialState({
+  const state = createInitialState({
     seed: 1,
     countries: names.map((id) => ({ id, name: id })),
     politics: {
@@ -38,12 +38,22 @@ function small(setup: { factions?: Array<{ name: string; leader: string; members
       pacts: setup.pacts,
     },
   } as never);
+  // One state each: a country with no ground left is called into no war.
+  for (const id of names) state.states[`${id}-001`] = { id: `${id}-001`, owner: id, workshops: 1, arsenals: 0, infrastructure: 1, slots: 4, resources: {} } as never;
+  return state;
 }
 
 const allies = { name: 'Allies', leader: 'GBR', members: ['CAN', 'FRA', 'GBR'] };
 const axis = { name: 'Axis', leader: 'DEU', members: ['DEU', 'ITA'] };
 
 describe('wars are records with two sides', () => {
+  it('a country with no ground left and no government in exile is not called in', () => {
+    const state = small({ factions: [allies, axis], guarantees: [['GBR', 'POL'], ['FRA', 'POL']] });
+    delete state.states['FRA-001'];
+    const id = startWar(state, politics, 'DEU', 'POL');
+    const war = state.conflicts.find((c) => c.id === id)!;
+    expect(war.defenders.slice().sort()).toEqual(['GBR', 'POL']);
+  });
   it('Poland 1939: the guarantors join, the Low Countries stay out, Britain calls its faction', () => {
     const state = small({ factions: [allies, axis], guarantees: [['GBR', 'POL'], ['FRA', 'POL'], ['GBR', 'NLD']] });
     const id = startWar(state, politics, 'DEU', 'POL');

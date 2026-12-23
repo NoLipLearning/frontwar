@@ -338,6 +338,40 @@
       "historical": 1
     },
     {
+      "id": "albania_terms",
+      "country": "ITA",
+      "date": "1939-04-14",
+      "atWar": [
+        [
+          "ITA",
+          "ALB"
+        ]
+      ],
+      "beaten": [
+        [
+          "ALB",
+          400
+        ]
+      ],
+      "options": [
+        {
+          "id": "accept",
+          "effects": [
+            {
+              "type": "annexedBy",
+              "to": "@",
+              "country": "ALB"
+            }
+          ]
+        },
+        {
+          "id": "fight",
+          "effects": []
+        }
+      ],
+      "historical": 0
+    },
+    {
       "id": "pact",
       "country": "SUN",
       "date": "1939-08-23",
@@ -452,7 +486,7 @@
     {
       "id": "karelia",
       "country": "FIN",
-      "date": "1939-10-05",
+      "date": "1939-11-26",
       "exists": [
         "SUN"
       ],
@@ -862,6 +896,21 @@
               "type": "war",
               "attacker": "@",
               "target": "USA"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "GBR"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "NLD"
+            },
+            {
+              "type": "war",
+              "attacker": "@",
+              "target": "IDN"
             }
           ]
         },
@@ -5663,7 +5712,7 @@
         },
         {
           "type": "condition",
-          "condition": "deu_westwall",
+          "condition": "fra_maginot_extension",
           "days": 0
         }
       ]
@@ -5979,6 +6028,9 @@
       "defenceMilli": 50
     },
     "deu_westwall": {
+      "defenceMilli": 50
+    },
+    "fra_maginot_extension": {
       "defenceMilli": 50
     },
     "jpn_southern_resources": {

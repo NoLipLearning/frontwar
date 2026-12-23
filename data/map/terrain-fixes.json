@@ -1,0 +1,10 @@
+{
+  "note": "Provinces whose terrain the Natural Earth classes get wrong for warfare, set by hand after the map is built (tools/build-map.mjs). Each says why. FrontWar's own reading of the geography.",
+  "fixes": [
+    {
+      "province": 185,
+      "terrain": "forest",
+      "why": "The Belgian Ardennes: wooded hills of 400-700 m with roads through them, classed as a mountain range in the source. German armour crossed them in three days in May 1940; as mountain (defence +25%, width 60) they were the strongest ground in the west."
+    }
+  ]
+}

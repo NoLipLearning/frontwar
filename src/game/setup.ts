@@ -12,6 +12,7 @@ import terrainJson from '../../data/rules/terrain.json';
 import politicsJson from '../../data/rules/politics.json';
 import diplomacyAiJson from '../../data/rules/diplomacy-ai.json';
 import { AGENDAS } from './agendaBook';
+import { applyStartingConditions } from '../sim/agenda';
 import { activeMods, applyMods, type BookId, type Mod } from './mods';
 import { STRATEGIES } from './strategyBook';
 import anchorsJson from '../../data/ai/anchors.json';
@@ -118,6 +119,7 @@ export function newGameState(scenario: Scenario | null, seed = 1936): GameState 
     politics: scenario?.politics,
   });
   grantStartingResearch(state, RESEARCH_RULES);
+  if (scenario) applyStartingConditions(state, AGENDAS);
   // Overlords and allies may march over each other's ground from the first hour, not only after the first day's round.
   refreshAccess(state);
   return state;

@@ -67,7 +67,14 @@
     "ITA": "Latin Bloc",
     "default": "Alliance of {leader}"
   },
+  "leaningsFromNote": "A leaning listed here waits until this date before the country asks to join: the United States declared common cause with Britain in the Declaration by United Nations of 1 January 1942, not before, and would otherwise be called into Britain's war in 1939.",
+  "leaningsFrom": {
+    "USA": "1942-01-01"
+  },
   "leanings": {
+    "USA": [
+      "GBR"
+    ],
     "ITA": [
       "DEU"
     ],
@@ -181,7 +188,7 @@
     {
       "country": "SUN",
       "target": "FIN",
-      "notBefore": "1939-10-01"
+      "notBefore": "1939-11-30"
     },
     {
       "country": "ITA",
@@ -230,18 +237,34 @@
     {
       "country": "JPN",
       "target": "USA",
-      "notBefore": "1941-10-01",
+      "notBefore": "1941-12-07",
+      "note": "Japan struck the United States, Britain and the Netherlands together on 7-8 December 1941; Britain and the Netherlands may follow while the war with the United States is on (whileAtWar). The Netherlands Indies (IDN) are attacked themselves once the Netherlands has fallen and they stand alone (an ambition skips a target with an overlord). The war goals are justified ahead so that they are ready on the day. The Soviet attack on Finland follows the shots at Mainila (26 November 1939) and the invasion of 30 November.",
       "minRatioMilli": 0
     },
     {
       "country": "JPN",
       "target": "GBR",
-      "notBefore": "1941-10-01",
-      "minRatioMilli": 0
+      "notBefore": "1941-12-07",
+      "minRatioMilli": 0,
+      "whileAtWar": true
+    },
+    {
+      "country": "JPN",
+      "target": "NLD",
+      "notBefore": "1941-12-07",
+      "minRatioMilli": 0,
+      "whileAtWar": true
+    },
+    {
+      "country": "JPN",
+      "target": "IDN",
+      "notBefore": "1941-12-07",
+      "minRatioMilli": 0,
+      "whileAtWar": true
     }
   ],
   "callToArms": {
-    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. A guarantor of the caller adds guarantorBonusMilli (it is asked, not bound, only when already at war elsewhere; Britain and France were at peace in 1939, but a guarantee is a promise kept). An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941). A key COUNTRY>ENEMY keeps it out of the war against that enemy only: Germany never joined Japan's war on China; China declared war on Germany on 9 December 1941.",
+    "note": "How the computer answers a call to arms: affinity with the caller's government plus faction and leaning bonuses must reach acceptMilli, Alarm must reach joinMinAlarmMilli for its ideology, and the side it would join must be at least minSideRatioMilli as strong (army count) as the other. A guarantor of the caller adds guarantorBonusMilli (it is asked, not bound, only when already at war elsewhere; Britain and France were at peace in 1939, but a guarantee is a promise kept). An attacking side already unneededRatioMilli times as strong as its enemies gets no help. notBefore keeps a country out until a date, from the historical record: Italy declared war on 10 June 1940 after turning down the call in September 1939; Hungary (20 November 1940), Romania (23 November 1940) and Bulgaria (1 March 1941) signed the Tripartite Pact on those days; Japan fought none of Germany's European wars before Pearl Harbor (7 December 1941). A key COUNTRY>ENEMY keeps it out of the war against that enemy only: Germany never joined Japan's war on China; China declared war on Germany on 9 December 1941. Japan and the Soviet Union kept their neutrality pact (April 1941) until the Soviet declaration of 8 August 1945, whoever called them.",
     "acceptMilli": 700,
     "factionLeaderBonusMilli": 500,
     "factionMemberBonusMilli": 200,
@@ -255,7 +278,9 @@
       "HUN": "1940-11-20",
       "ITA": "1940-06-10",
       "JPN": "1941-12-07",
-      "ROU": "1940-11-23"
+      "JPN>SUN": "1945-08-08",
+      "ROU": "1940-11-23",
+      "SUN>JPN": "1945-08-08"
     }
   },
   "opinionWeightMilli": 5,

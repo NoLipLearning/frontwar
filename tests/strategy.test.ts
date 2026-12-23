@@ -12,7 +12,7 @@ const DAY = 24;
 
 describe('strategy files', () => {
   it('give every major power its own wishes over the default, with sane numbers', () => {
-    for (const id of ['DEU', 'ITA', 'JPN', 'SUN', 'GBR', 'FRA', 'USA', 'CHN', 'POL']) {
+    for (const id of ['DEU', 'ITA', 'JPN', 'SUN', 'GBR', 'FRA', 'USA', 'CHN', 'POL', 'FIN', 'ROU', 'HUN', 'BGR', 'GRC', 'YUG', 'NLD', 'BEL']) {
       const s = strategyOf(STRATEGIES, id);
       expect(STRATEGIES.countries[id], id).toBeDefined();
       for (const mix of [s.production.peace, s.production.war]) for (const [kind, weight] of Object.entries(mix)) {
@@ -23,7 +23,7 @@ describe('strategy files', () => {
       for (const other of [...Object.keys(s.attitudes), ...s.treaties.map((t) => t.with)]) expect(scenario.countries.some((c) => c.id === other), `${id} ${other}`).toBe(true);
       for (const p of ['build', 'prepare', 'war', 'defend'] as const) expect(s.arsenalShareMilli[p]).toBeLessThanOrEqual(1000);
     }
-    expect(strategyOf(STRATEGIES, 'BEL')).toBe(STRATEGIES.default);
+    expect(strategyOf(STRATEGIES, 'SWE')).toBe(STRATEGIES.default);
   });
 
   it('share Arsenals out by weight, with every Arsenal given', () => {

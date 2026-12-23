@@ -92,7 +92,8 @@ describe('trade by convoy', () => {
       raider.ships = { submarine: 20 };
       raider.sea = deal.route![Math.floor(deal.route!.length / 2)]!;
       const before = session.state.countries.JPN!.convoys;
-      session.advance(24 * 3);
+      // A route loses at most half a percent of its convoys a day in a zone: give it a season.
+      session.advance(24 * 90);
       return { deal: session.state.countries.JPN!.trades![0]!, sunk: session.state.countries.JPN!.convoysSunk, before, after: session.state.countries.JPN!.convoys, print: fingerprint(session.state) };
     };
     const a = run();

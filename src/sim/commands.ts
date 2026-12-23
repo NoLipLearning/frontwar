@@ -1,6 +1,6 @@
 import { BUILDINGS, arsenalTotals, blendedEfficiency, convertible, freeSlots, navalBaseSite, queuedAt, siteLevel, switchedEfficiency, type Building, type EconomyRules, type EquipmentId, type ResourceId } from './economy';
 import { planWay, startShipment } from './shipping';
-import { addUnit, atWar, canEnter, railStepsOf, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
+import { friendsOf, addUnit, atWar, canEnter, railStepsOf, setMarching, unitCount, stepCost, warKey, type LandData, type UnitId } from './land';
 import { airfieldCapacity, airfieldLoad, atomicStrike, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, formWing, launchMissiles, rebaseHours, withinKm, type Mission, type PlaneId, type WingId } from './air';
 import { baseHolder, checkRefit, enterPort, findSeaPath, fleetSea, refitCost, type FleetId } from './navy';
 import { applyFleetOrder, checkFleetOrder, endMission, type NavalMission } from './missions';
@@ -9,7 +9,7 @@ import { applyFormationCommand, formationRule, validateFormationCommand, type Fo
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
 import { researchSlots, startResearch, stopResearch, techIndex, techStatus } from './research';
 import { dropGoal, pickGoal, validateDrop, validatePick } from './agenda';
-import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle } from './operations';
+import { AGGRESSIONS, ARROW_STYLES, addUnitsToArmy, armyId, newArmy, nextGeneral, releaseUnits, type Aggression, type ArmyId, type ArrowStyle, unlinkPincer } from './operations';
 import type { ProvinceId, SeaId } from './world';
 import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, isPoliticsCommand, validatePoliticsCommand, type PoliticsCommand } from './politics';
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
@@ -115,6 +115,8 @@ export type Command =
   /** Draw an offensive arrow from an army's front to a target province (0 removes it). */
   | { type: 'army.arrow'; country: CountryId; army: ArmyId; target: ProvinceId; style: ArrowStyle }
   /** Take away an army's plan. Its formations stay where they are. */
+  /** Two armies drive at one province behind the enemy from two sides. */
+  | { type: 'army.pincer'; country: CountryId; armies: [ArmyId, ArmyId]; target: ProvinceId }
   | { type: 'army.clearPlan'; country: CountryId; army: ArmyId }
   /** Start or halt an army's offensive. */
   | { type: 'army.execute'; country: CountryId; army: ArmyId; on: boolean }
@@ -522,6 +524,22 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
       if (new Set([...army.units, ...command.units]).size > armyCapacity(land!, army)) return { ok: false, reason: `An army can hold at most ${armyCapacity(land!, army)} formations` };
       return { ok: true };
     }
+    case 'army.pincer': {
+      if (!land?.rules.operations) return { ok: false, reason: 'The map is not loaded' };
+      const { armies, target } = command;
+      if (!Array.isArray(armies) || armies.length !== 2 || armies[0] === armies[1]) return { ok: false, reason: 'A pincer takes two different armies' };
+      if (!Number.isInteger(target) || target <= 0 || !land.neighbours[target]) return { ok: false, reason: 'No such province' };
+      const holder = state.control[target] ?? state.states[land.state[target]!]?.owner ?? '';
+      if (holder === '' || friendsOf(state, command.country).has(holder)) return { ok: false, reason: 'The meeting point must be on ground the enemy holds' };
+      for (const id of armies) {
+        const army = state.armies[id];
+        if (!army || army.owner !== command.country) return { ok: false, reason: 'No such army' };
+        if (army.units.length === 0) return { ok: false, reason: 'Both armies need formations' };
+        if (army.plan !== 'front') return { ok: false, reason: 'Give both armies a front before drawing a pincer' };
+        if (army.enemy === '' ? !atWar(state, command.country, holder) : army.enemy !== holder) return { ok: false, reason: 'The meeting point must be held by the enemy both armies face' };
+      }
+      return { ok: true };
+    }
     case 'army.disband':
     case 'army.front':
     case 'army.line':
@@ -923,12 +941,13 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       releaseUnits(state, command.units);
       break;
     case 'army.disband':
+      unlinkPincer(state, command.army);
       delete state.armies[command.army];
       break;
     case 'army.front': {
       const army = state.armies[command.army]!;
       // Facing the same enemy again keeps the planning done; a new enemy starts it afresh.
-      if (army.plan !== 'front' || army.enemy !== command.enemy) { army.planningMilli = 0; army.target = 0; army.executing = false; }
+      if (army.plan !== 'front' || army.enemy !== command.enemy) { army.planningMilli = 0; army.target = 0; army.executing = false; unlinkPincer(state, army.id); }
       army.plan = 'front';
       army.enemy = command.enemy;
       army.sector = [...command.sector].sort();
@@ -938,17 +957,29 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     case 'army.line': {
       const army = state.armies[command.army]!;
       if (army.plan !== 'line') army.planningMilli = 0;
+      unlinkPincer(state, army.id);
       Object.assign(army, { plan: 'line', enemy: '', sector: [], line: [...command.provinces], target: 0, executing: false });
       break;
     }
     case 'army.arrow': {
       const army = state.armies[command.army]!;
+      unlinkPincer(state, army.id);
       army.target = command.target;
       army.style = command.style;
       if (command.target === 0) army.executing = false;
       break;
     }
+    case 'army.pincer': {
+      const [a, b] = command.armies;
+      for (const [id, partner] of [[a, b], [b, a]] as const) {
+        unlinkPincer(state, id);
+        Object.assign(state.armies[id]!, { target: command.target, style: 'spearhead' });
+        state.armies[id]!.pincer = partner;
+      }
+      break;
+    }
     case 'army.clearPlan':
+      unlinkPincer(state, command.army);
       Object.assign(state.armies[command.army]!, { plan: 'none', enemy: '', sector: [], line: [], target: 0, executing: false, planningMilli: 0 });
       break;
     case 'army.execute':

@@ -93,6 +93,11 @@ export interface CountryState {
   manpower: number;
   /** Men the country could call up in all; manpower grows each month by a share of this. */
   recruitable: number;
+  /**
+   * Men killed, wounded past return or taken prisoner since the last 1 January: they no longer come
+   * forward to serve (`dailyTraining`), and leave the population at the next yearly round.
+   */
+  fallen?: number;
   /** Formations in training, oldest first. Capped by the land rules. */
   training: TrainingOrder[];
   /** Command power, in thousandths: spent on field marshals, generals' traits and army orders. Absent = none yet. */
@@ -165,6 +170,8 @@ export interface GameState {
    * being fought have an entry, so it never outgrows the map. Absent when nobody is fighting.
    */
   fortunes?: Record<number, [number, number, number]>;
+  /** Defenders broken so far in each battle still going on, by province (see `combat.collapse`). */
+  strain?: Record<number, number>;
   /** Countries keyed by ID. Always iterate in sorted ID order (rule 7). */
   countries: Record<CountryId, CountryState>;
   /** States of the map keyed by ID. */

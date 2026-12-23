@@ -50,6 +50,7 @@ export const eventStory: Record<string, string> = {
   "condition.foreign_advisers": "Foreign military advisers",
   "condition.martial_law": "Martial law",
   "condition.deu_westwall": "The western wall",
+  "condition.fra_maginot_extension": "The Maginot line extended",
   "condition.jpn_southern_resources": "Southern resource drive",
   "condition.ita_mare_nostrum": "Our sea",
   "condition.sun_industry_east": "Industry moving east",

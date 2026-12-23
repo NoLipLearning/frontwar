@@ -125,6 +125,11 @@ export const refusalText: Record<string, string> = {
   'No landing to call off': 'There is no landing to call off',
 
   // Armies and their plans.
+  'A pincer takes two different armies': 'A pincer needs two different armies',
+  'The meeting point must be on ground the enemy holds': 'The two armies must meet on ground the enemy holds',
+  'Both armies need formations': 'Both armies need formations first',
+  'Give both armies a front before drawing a pincer': 'Give both armies a front first, then draw the pincer',
+  'The meeting point must be held by the enemy both armies face': 'The meeting point must belong to the enemy both armies face',
   'No such army': 'That army no longer exists',
   'No formations chosen': 'Pick at least one formation outside an army first',
   'A country can have at most {1} armies': 'You have the most armies allowed ({1}): stand one down first',
@@ -450,6 +455,7 @@ export const orderText: Record<string, string> = {
   'agenda.drop': 'That goal could not be dropped',
   'agenda.pick': 'That goal cannot be started right now',
   'army.aggression': 'The army could not be given that setting',
+  'army.pincer': 'The pincer cannot be drawn like that',
   'army.arrow': 'The offensive could not be drawn there',
   'army.assign': 'Those formations could not be put into the army',
   'army.clearPlan': 'The army\'s plan could not be cleared',

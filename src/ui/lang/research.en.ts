@@ -29,6 +29,7 @@ export const researchText: Record<string, string> = {
   'research.paceNormal': 'normal pace.',
   'research.paceAhead': '{pct}% more time for working on it before {year}.',
   'research.paceBehind': '{pct}% less time because it is past {year} and others already know how.',
+  'research.paceConditions': ' Conditions change it by {pct}%.',
   'research.paceSpeed': ' Research speed adds {pct}%.',
   'research.paceAlly': ' Allies in your faction add {pct}%.',
   'research.paceBoost': ' An Agenda research bonus adds {pct}%.',

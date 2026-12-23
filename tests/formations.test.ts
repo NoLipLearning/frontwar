@@ -190,6 +190,19 @@ describe('recruiting', () => {
     expect(loss).toBeLessThanOrEqual(60);
   });
 
+  it('raiders sink only so much in a zone each day, however many routes cross it', () => {
+    const { state } = setup();
+    state.wars.push('FRA|GBR');
+    const raid = new Map([['r|GBR|-5', 1000], ['e|FRA|-5', 200]]);
+    const first = routeLossMilli(state, raid, 'FRA', [-5, -6], 100);
+    const second = routeLossMilli(state, raid, 'FRA', [-5], 100);
+    expect(first).toBe(800);
+    expect(second).toBe(0);
+    // However strong the raiders, a route loses at most its share of the convoys sailing it in a zone.
+    const swarm = new Map([['r|GBR|-5', 100000]]);
+    expect(routeLossMilli(state, swarm, 'FRA', [-5], 30, 5)).toBe(150);
+  });
+
   it('a glutted line gives up Arsenals to the kind that is short', () => {
     const needs = { rifles: 100, guns: 10 };
     const store = { rifles: 1000, guns: 10 };
@@ -204,6 +217,19 @@ describe('recruiting', () => {
     const calm = { rifles: 10, guns: 10 };
     leanToScarce(calm, { rifles: 700, guns: 60 }, needs, 20, 8000);
     expect(calm).toEqual({ rifles: 10, guns: 10 });
+  });
+
+  it('a line given extra Arsenals keeps them until its store catches up, so lines do not swing monthly', () => {
+    const needs = { rifles: 100, guns: 10, kits: 10 };
+    // Guns got 4 extra Arsenals last month and their store is still behind: they keep them.
+    const held = { rifles: 10, guns: 5, kits: 5 };
+    leanToScarce(held, { rifles: 1000, guns: 50, kits: 400 }, needs, 20, 0, { rifles: 6, guns: 9, kits: 5 });
+    expect(held.guns).toBe(9);
+    expect(held.rifles + held.guns + held.kits).toBe(20);
+    // Caught up: the plain share comes back.
+    const back = { rifles: 10, guns: 5, kits: 5 };
+    leanToScarce(back, { rifles: 1000, guns: 900, kits: 1000 }, needs, 20, 0, { rifles: 6, guns: 9, kits: 5 });
+    expect(back.guns).toBe(5);
   });
 
   it('the computer arms at peace once the world is uneasy, within what its industry, men and equipment allow', () => {
@@ -239,7 +265,10 @@ describe('recruiting', () => {
     const half: Record<string, number> = {};
     for (const kind in infantry.equipment) half[kind] = Math.ceil(infantry.equipment[kind]! / 2);
     own.training.push({ template: 'infantry', province: own.capital, daysLeft: 0, equipment: half });
-    expect(planTrainingOrders(state, land, 'DEU')).toEqual([{ type: 'training.deploy', country: 'DEU', index: 0 }]);
+    // It goes out, and new divisions take its place in the same month.
+    const orders = planTrainingOrders(state, land, 'DEU');
+    expect(orders[0]).toEqual({ type: 'training.deploy', country: 'DEU', index: 0 });
+    expect(orders.slice(1).some((c) => c.type === 'training.add')).toBe(true);
   });
 });
 

@@ -409,6 +409,34 @@ export function mustSurrender(rules: PeaceRules, line: Surrender): boolean {
   return line.pressureMilli >= line.limitMilli && line.warDays >= (rules.surrender.minWarDays ?? 0);
 }
 
+/** What decides one country's surrender, without the map: the inputs `surrenderTable` reads from the game. */
+export interface SurrenderInputs {
+  /** Share of its worth held by enemies, thousandths. */
+  lostShareMilli: number;
+  capitalLost: boolean;
+  /** A collaboration government sits in its land. */
+  collaborator: boolean;
+  /** War support, thousandths; undefined without politics (the flat line). */
+  warSupportMilli: number | undefined;
+  inCivilWar: boolean;
+  /** Conditions that move the line (China's space for time). */
+  lineModifierMilli: number;
+}
+
+/**
+ * One country's surrender pressure and line from its inputs alone: a pure function, so a test bench
+ * can sweep it over every war support, share lost and capital without playing a game.
+ */
+export function surrenderPoint(rules: PeaceRules, i: SurrenderInputs): { pressureMilli: number; limitMilli: number; wornSupportMilli: number | undefined } {
+  const pressureMilli = i.lostShareMilli + (i.capitalLost ? rules.surrender.capitalLostMilli : 0) + (i.collaborator ? (rules.occupation.collaboration?.surrenderMilli ?? 0) : 0);
+  // War weariness: land and capital lost wear down the will the line is worked out from.
+  const tired = rules.surrender.weariness;
+  const support = i.warSupportMilli;
+  const worn = support === undefined || !tired || i.inCivilWar ? support : Math.max(0, support - Math.floor((i.lostShareMilli * tired.perShareLostMilli) / MILLI) - (i.capitalLost ? tired.capitalMilli : 0));
+  // A people that will trade space for time (China's Condition from 1937) gives up later.
+  return { pressureMilli, limitMilli: surrenderLine(rules, worn) + i.lineModifierMilli, wornSupportMilli: worn };
+}
+
 /** Surrender pressure for every country at war, worked out in one pass over the map. */
 export function surrenderTable(state: GameState, land: LandData, rules: PeaceRules): Map<CountryId, Surrender> {
   const table = new Map<CountryId, Surrender>();
@@ -434,15 +462,18 @@ export function surrenderTable(state: GameState, land: LandData, rules: PeaceRul
     const capital = state.countries[line.country]?.capital ?? 0;
     const holder = capital > 0 ? state.control[capital] : undefined;
     line.capitalLost = holder !== undefined && atWar(state, line.country, holder);
-    line.pressureMilli = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth) + (line.capitalLost ? rules.surrender.capitalLostMilli : 0) + (collaboratorOf(state, line.country) ? (rules.occupation.collaboration?.surrenderMilli ?? 0) : 0);
     const support = land.politicsRules && state.politics[line.country] ? warSupportOf(state, land.politicsRules, line.country).totalMilli : undefined;
     const inCivilWar = state.civilWars?.some((w) => w.parent === line.country || w.rebel === line.country) ?? false;
-    // War weariness: land and capital lost wear down the will the line is worked out from.
-    const tired = rules.surrender.weariness;
-    const lostShare = line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth);
-    const worn = support === undefined || !tired || inCivilWar ? support : Math.max(0, support - Math.floor((lostShare * tired.perShareLostMilli) / MILLI) - (line.capitalLost ? tired.capitalMilli : 0));
-    // A people that will trade space for time (China's Condition from 1937) gives up later.
-    line.limitMilli = surrenderLine(rules, worn) + modifierOf(state, line.country, 'surrenderLineMilli');
+    const point = surrenderPoint(rules, {
+      lostShareMilli: line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth),
+      capitalLost: line.capitalLost,
+      collaborator: !!collaboratorOf(state, line.country),
+      warSupportMilli: support,
+      inCivilWar,
+      lineModifierMilli: modifierOf(state, line.country, 'surrenderLineMilli'),
+    });
+    line.pressureMilli = point.pressureMilli;
+    line.limitMilli = point.limitMilli;
     // A side in a civil war breaks sooner (below, once the war has run long enough).
     if (civil !== undefined && inCivilWar) civilSides.push(line);
     if (support !== undefined) line.warSupportMilli = support;
@@ -1076,8 +1107,16 @@ export function dailyPeace(state: GameState, land: LandData): void {
   const rules = land.peace;
   if (!rules) return;
   dailyOccupation(state, land, rules);
+  if (state.wars.length === 0) for (const c of sortedIds(state.politics)) delete state.politics[c]!.lostShareMilli;
   if (state.wars.length > 0) {
     const table = surrenderTable(state, land, rules);
+    // War weariness for tomorrow's war support: the share of each country's worth enemies hold.
+    for (const c of sortedIds(state.politics)) {
+      const line = table.get(c), p = state.politics[c]!;
+      const share = line && line.lostMilli > 0 ? (line.worth === 0 ? MILLI : Math.floor(line.lostMilli / line.worth)) : 0;
+      if (share > 0) p.lostShareMilli = share;
+      else delete p.lostShareMilli;
+    }
     settleBorderWars(state, land, rules, table);
     for (const c of [...table.keys()].sort()) {
       if (mustSurrender(rules, table.get(c)!) && state.wars.some((key) => key.split('|').includes(c))) capitulate(state, land, rules, c);

@@ -1,3 +1,4 @@
+import { formationRule } from '../src/sim/formations';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -122,8 +123,8 @@ describe('battles', () => {
     const [battle] = currentBattles(state, land);
     expect(battle!.attackers.power).toBe(120);
     expect(battle!.defenders.power).toBe(100);
-    expect(battle!.defenders.orgLossMilli).toBe(9);
-    expect(battle!.attackers.orgLossMilli).toBe(6);
+    expect(battle!.defenders.orgLossMilli).toBe(8);
+    expect(battle!.attackers.orgLossMilli).toBe(7);
     session.advance(24 * 10);
     const defender = units[2]!;
     expect(state.units[defender.id]).toBeDefined();
@@ -132,6 +133,10 @@ describe('battles', () => {
     expect(defender.strengthMilli).toBeLessThan(1000);
     expect(units[0]!.province).toBe(french);
     expect(controllerOf(state, land, french)).toBe('DEU');
+    // The men both sides lost are counted as fallen: they will not come forward to serve again.
+    const men = formationRule(state, land, 'infantry')!.men;
+    expect(state.countries.FRA!.fallen).toBeGreaterThanOrEqual(Math.floor((men * (1000 - defender.strengthMilli)) / 1000) - 1);
+    expect(state.countries.DEU!.fallen ?? 0).toBeGreaterThan(0);
   });
 
   it('a British formation broken on French ground falls back over it instead of surrendering', () => {
@@ -157,6 +162,9 @@ describe('battles', () => {
   it('a broken defender chased and broken again before it can rally is routed; without the rule it only falls back', () => {
     const chase = (rout: { hours: number } | undefined) => {
       const kept = land.rules.combat.rout;
+      // The harder retreat (overrun, short falls back) also destroys chased formations; this test is about the rout rule alone.
+      const keptRetreat = land.rules.combat.retreat;
+      delete land.rules.combat.retreat;
       land.rules.combat.rout = rout;
       try {
         const { german, french } = border('plains');
@@ -184,6 +192,7 @@ describe('battles', () => {
         return state.units[defender.id] !== undefined;
       } finally {
         land.rules.combat.rout = kept;
+        land.rules.combat.retreat = keptRetreat;
       }
     };
     expect(chase({ hours: 24 * 4 })).toBe(false);

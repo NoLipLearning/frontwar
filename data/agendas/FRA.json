@@ -63,6 +63,10 @@
      "branch": "industry",
      "milli": 500,
      "uses": 2
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_aging_works"
     }
    ],
    "ai": 40
@@ -115,6 +119,10 @@
      "type": "condition",
      "condition": "fra_national_union",
      "days": 0
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_divided_republic"
     }
    ],
    "ai": 5
@@ -139,6 +147,10 @@
      "type": "equipment",
      "equipment": "artillery",
      "amount": 200
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_aging_works"
     }
    ],
    "ai": 5
@@ -275,6 +287,10 @@
      "type": "condition",
      "condition": "fra_war_footing",
      "days": 0
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_divided_republic"
     }
    ],
    "ai": 60
@@ -351,6 +367,10 @@
      "type": "equipment",
      "equipment": "support_kit",
      "amount": 150
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_hollow_classes"
     }
    ],
    "ai": 20
@@ -450,6 +470,10 @@
     {
      "type": "stability",
      "milli": -80
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_divided_republic"
     }
    ],
    "ai": 0
@@ -477,6 +501,10 @@
     {
      "type": "stability",
      "milli": -80
+    },
+    {
+     "type": "endCondition",
+     "condition": "fra_divided_republic"
     }
    ],
    "ai": 0

@@ -1,0 +1,34 @@
+{
+ "note": "Greece: neutral under Metaxas, guaranteed by Britain and France (April 1939); threw back Italy's invasion in 1940-41 from the Epirus mountains until Germany came in April 1941. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  }
+ },
+ "ships": {
+  "destroyer": 1,
+  "submarine": 1
+ },
+ "arsenalShareMilli": {
+  "build": 200,
+  "prepare": 650,
+  "war": 850,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 400,
+ "attitudes": {
+  "ITA": -60,
+  "BGR": -40,
+  "GBR": 40,
+  "TUR": 20
+ }
+}

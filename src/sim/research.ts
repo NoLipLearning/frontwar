@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY, hourOfYearStart } from './calendar';
 import { factionOf } from './politics';
+import { modifierOf } from './conditions';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 
 /**
@@ -253,6 +254,8 @@ export interface ResearchPace {
   allyMilli: number;
   /** Research speed from an Agenda goal's bonus on this project, in thousandths. */
   boostMilli: number;
+  /** Research speed from the country's Conditions (may be negative), in thousandths. */
+  conditionMilli: number;
   /** Work done per day, in thousandths of a slot-day. */
   dailyMilli: number;
   costMilli: number;
@@ -263,9 +266,10 @@ export function researchPace(state: GameState, rules: ResearchRules, country: Co
   const aheadMilli = days > 0 ? Math.min(rules.aheadMaxMilli, Math.floor((days * rules.aheadPerYearMilli) / DAYS_PER_YEAR)) : 0;
   const behindMilli = days < 0 ? Math.min(rules.behindMaxMilli, Math.floor((-days * rules.behindPerYearMilli) / DAYS_PER_YEAR)) : 0;
   const speedMilli = techBonus(state, country, 'research.speed');
+  const conditionMilli = modifierOf(state, country, 'researchSpeedMilli');
   const timeMilli = Math.max(1, MILLI + aheadMilli - behindMilli);
-  const dailyMilli = Math.max(1, Math.floor((MILLI * (MILLI + speedMilli + allyMilli + boostMilli)) / timeMilli));
-  return { aheadMilli, behindMilli, speedMilli, allyMilli, boostMilli, dailyMilli, costMilli: tech.days * MILLI };
+  const dailyMilli = Math.max(1, Math.floor((MILLI * Math.max(100, MILLI + speedMilli + allyMilli + boostMilli + conditionMilli)) / timeMilli));
+  return { aheadMilli, behindMilli, speedMilli, allyMilli, boostMilli, conditionMilli, dailyMilli, costMilli: tech.days * MILLI };
 }
 
 /** Whole days left on a project at today's pace. */

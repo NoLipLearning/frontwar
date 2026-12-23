@@ -10,7 +10,7 @@ export type EventPicture = 'air' | 'crisis' | 'diplomacy' | 'election' | 'indust
 const BY_KIND: Record<Exclude<EventPicture, 'crisis'>, string[]> = {
   war: ['china_incident', 'barbarossa', 'italy_enters', 'nomonhan', 'khasan', 'greek_no', 'franco_thai', 'no_pasaran', 'germany_usa', 'south_africa_war', 'canada_war', 'australia_war', 'new_zealand_war', 'india_war', 'mexico_war', 'brazil_war', 'turkey_declares', 'argentina_declares', 'romania_east', 'hungary_east', 'low_countries'],
   mobilisation: ['rhineland', 'high_command_1938', 'us_draft', 'canada_conscription', 'militia_columns', 'international_brigades', 'blue_division'],
-  occupation: ['anschluss', 'prague', 'memel', 'albania', 'eastern_poland', 'baltic_ltu', 'baltic_est', 'baltic_lva', 'bessarabia', 'ruthenia', 'denmark', 'iran_north', 'indochina_bases'],
+  occupation: ['anschluss', 'prague', 'memel', 'albania', 'albania_terms', 'eastern_poland', 'baltic_ltu', 'baltic_est', 'baltic_lva', 'bessarabia', 'ruthenia', 'denmark', 'iran_north', 'indochina_bases'],
   landing: ['norway', 'army_of_africa'],
   evacuation: ['little_ships', 'chinese_capital'],
   'winter-front': ['karelia', 'finland_continuation'],

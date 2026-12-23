@@ -39,6 +39,18 @@ export function note(hour: number, country: string, subject: string, code: strin
  * Figures ending in `Milli` are thousandths.
  */
 export const DIARY_CODES: Record<string, string> = {
+  // The country's posture and rival (planStrategyOrders, monthly; only when they change).
+  'plan.aims': 'Posture {posture} against {rival}, was {was} ({why})',
+  // Declaring war (planPoliticsOrders, monthly), and an ambition it is not yet strong enough for.
+  'plan.war': 'Declares war on {target} ({why}; {ours} formations against {theirs}, needs {needMilli})',
+  'plan.warWait': 'Holds off a war on {target}: {why} ({ours} formations against {theirs}, needs {needMilli})',
+  // Landings from the sea (planLandingOrders, weekly at war).
+  'plan.landing': 'Sends formation {unit} to land at province {target} ({state}, held by {enemy})',
+  'plan.crossing': 'No landing this week: {why}',
+  // Peace by the stalemate rule (planPeaceOrders, monthly).
+  'plan.peace': 'Offers peace to {target} after {days} days: {why}',
+  // The main effort moved to another theatre (planOperations), and why.
+  'plan.change': 'Main effort moves from {from} to {to}: {why}',
   // The country's war plan (planOperations, daily at war).
   'plan.theatres': 'Theatres: {list}. Main effort: {main} ({why})',
   // An army's plan (planOperations, daily at war).
@@ -62,6 +74,8 @@ export const DIARY_CODES: Record<string, string> = {
   'off.wait.plan': 'Waits: plan {planMilli} of {needMilli} built (odds {attack} against {defence}, needs {oddsMilli})',
   'off.wait.odds': 'Waits: odds too poor ({attack} against {defence}, needs {oddsMilli})',
   'off.go': 'Goes: {attack} against {defence} (needs {oddsMilli}){rush}',
+  'off.counter': 'Counter-attacks: the enemy next to it is worn out; aims at its own {target}',
+  'air.rebase': 'Air wing moves from {from} to {to} to reach the busiest front, {front}',
   // An army carrying out its offensive (runOperations, every round of orders).
   'exec.round': 'Of {units}: {attacked} attacked, {fighting} still attacking, {refused} held back by odds, {crowded} crowded out, {moving} marching on own ground, {notReady} not rested, {behind} behind the spearhead, {noWay} had no enemy between them and {target}',
   // A defender broken in battle (land.ts, hourly): it falls back to its own ground nearby, or with none within reach it surrenders.

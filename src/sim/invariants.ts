@@ -170,6 +170,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
     if (!state.countries[a.owner]) alarm('unknown-country', `army ${id} belongs to ${a.owner}, which does not exist`);
     if (a.fallback && (a.fallback.length === 0 || a.fallback.length > (land?.rules.operations?.maxLineProvinces ?? 80))) alarm('army-plan', `army ${id} has a fallback line of ${a.fallback.length} provinces`);
     if (a.invasion && (!Number.isInteger(a.invasion.target) || a.invasion.target <= 0 || a.invasion.since > state.hour)) alarm('army-plan', `army ${id} plans a landing on ${a.invasion.target} from hour ${a.invasion.since}`);
+    if (a.pincer !== undefined && (state.armies[a.pincer]?.pincer !== id || state.armies[a.pincer]!.owner !== a.owner)) alarm('army-plan', `army ${id} is in a pincer with ${a.pincer}, which is not in one with it`);
     for (const u of a.units) if (state.units[u]?.owner !== a.owner) alarm('ghost', `army ${id} of ${a.owner} lists formation ${u}, which ${state.units[u] ? `belongs to ${state.units[u]!.owner}` : 'no longer exists'}`);
   }
 
@@ -253,6 +254,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   // The game's own bookkeeping: the clock, the dice, and lists that other rules trust to be in order.
   if (!whole(state.hour) || state.hour < 0) alarm('bad-clock', `the game hour is ${state.hour}`);
   if (!whole(state.rngState) || state.rngState < 0 || state.rngState > 0xffffffff) alarm('bad-dice', `the state of the dice is ${state.rngState}`);
+  for (const p in state.strain ?? {}) if (!whole(state.strain![p]!) || state.strain![p]! <= 0) { alarm('bad-dice', `the battle for province ${p} has ${state.strain![p]} broken defenders`); break; }
   for (const p in state.fortunes ?? {}) {
     const f = state.fortunes![p]!;
     if (!Array.isArray(f) || f.length !== 3 || !f.every(whole) || Math.abs(f[1]) > MILLI || Math.abs(f[2]) > MILLI) { alarm('bad-dice', `the fortunes of the battle for province ${p} are ${JSON.stringify(f)}`); break; }
@@ -275,6 +277,7 @@ export function checkInvariants(state: GameState, rules: EconomyRules, land?: La
   for (const id in state.countries) {
     const c = state.countries[id]!;
     if (c.recruitable < 0) alarm('negative-manpower', `${id} could call up ${c.recruitable} men in all`);
+    if ((c.fallen ?? 0) < 0) alarm('negative-manpower', `${id} has ${c.fallen} fallen men`);
     for (const line of c.production) if (line.arsenals < 0 || line.progressMilli < 0 || line.efficiencyMilli < 0 || (line.materialMilli !== undefined && (line.materialMilli < 0 || line.materialMilli >= MILLI))) alarm('bad-line', `${id}'s line of ${line.equipment}: ${line.arsenals} Arsenals, progress ${line.progressMilli}, efficiency ${line.efficiencyMilli}, materials ${line.materialMilli}`);
     for (const order of c.training) {
       if (order.daysLeft < 0) alarm('bad-training', `${id} has a formation with ${order.daysLeft} days of training left`);

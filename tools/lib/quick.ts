@@ -4,8 +4,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULES } from '../../src/game/setup';
-import { GameSession, HOURS_PER_DAY, atWar, dateFromHour, dayFromText, loadGame, saveGame, sortedIds, type GameState } from '../../src/sim';
+import { GameSession, HOURS_PER_DAY, atWar, effectWar, dateFromHour, dayFromText, loadGame, saveGame, sortedIds, type GameState } from '../../src/sim';
 import { computerGame, type World } from './world';
+import { applySets } from './knobs';
 
 export type QuickWar = 'france' | 'soviet';
 
@@ -19,14 +20,16 @@ interface WarSpec {
   /** The yardstick window for the report: the capital should fall between these dates. */
   from: string;
   to: string;
+  /** The day the war is forced on with --force when it has not begun by itself (the historical day). */
+  begins: string;
 }
 
 export const WARS: Record<QuickWar, WarSpec> = {
-  france: { cut: '1940-03-01', until: '1940-10-01', attacker: 'DEU', defender: 'FRA', from: '1940-04-01', to: '1940-10-01' },
-  soviet: { cut: '1941-06-01', until: '1942-03-01', attacker: 'DEU', defender: 'SUN', from: '1941-09-01', to: '1942-03-01' },
+  france: { cut: '1940-03-01', until: '1940-10-01', attacker: 'DEU', defender: 'FRA', from: '1940-04-01', to: '1940-10-01', begins: '1940-05-10' },
+  soviet: { cut: '1941-06-01', until: '1942-03-01', attacker: 'DEU', defender: 'SUN', from: '1941-09-01', to: '1942-03-01', begins: '1941-06-22' },
 };
 
-export interface QuickParams { war: QuickWar; seed: number; sets: string[]; fresh?: boolean; until?: string }
+export interface QuickParams { war: QuickWar; seed: number; sets: string[]; fresh?: boolean; until?: string; force?: boolean }
 export interface QuickResult {
   seed: number;
   /** The date the defender's capital was held by the attacker, or '' if it never was. */
@@ -48,23 +51,7 @@ const text = (hour: number) => {
   return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 };
 
-/** Sets `a.b.c=value` on the rules: `rules.` is the economy rule book, `land.` the map and its land rules. */
-export function applySets(world: World, sets: string[]): void {
-  const roots: Record<string, unknown> = { rules: RULES, land: world.land };
-  for (const s of sets) {
-    const eq = s.indexOf('=');
-    if (eq < 0) throw new Error(`--set needs path=value, got "${s}"`);
-    const path = s.slice(0, eq).split('.');
-    const value = JSON.parse(s.slice(eq + 1));
-    let at = roots[path[0]!] as Record<string, unknown> | undefined;
-    if (!at) throw new Error(`--set path must start with rules. or land., got "${s}"`);
-    for (const key of path.slice(1, -1)) {
-      if (typeof at[key] !== 'object' || at[key] === null) at[key] = {};
-      at = at[key] as Record<string, unknown>;
-    }
-    at[path[path.length - 1]!] = value;
-  }
-}
+export { applySets } from './knobs';
 
 function held(state: GameState, world: World, owner: string, by: string): number {
   let n = 0;
@@ -96,7 +83,12 @@ export function playQuick(world: World, p: QuickParams): QuickResult {
   const start = session.state.hour;
   const end = dayFromText(p.until ?? spec.until) * HOURS_PER_DAY;
   let fell = '', held3 = 0, held6 = 0;
+  const begins = dayFromText(spec.begins) * HOURS_PER_DAY;
   while (session.state.hour < end) {
+    // --force: the war starts on its historical day even if the computer has not begun it (Barbarossa
+    // waits for France to fall), so the war itself can be measured. A tool's change to the state:
+    // the game is no longer one the computer would have played.
+    if (p.force && session.state.hour >= begins && !atWar(session.state, spec.attacker, spec.defender)) effectWar(session.state, RULES, spec.attacker, spec.defender, false);
     session.advance(HOURS_PER_DAY);
     const s = session.state;
     const cap = s.countries[spec.defender]?.capital ?? 0;

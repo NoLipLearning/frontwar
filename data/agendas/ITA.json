@@ -49,6 +49,10 @@
     {
      "type": "warSupport",
      "milli": 50
+    },
+    {
+     "type": "endCondition",
+     "condition": "ita_abyssinian_drain"
     }
    ],
    "ai": 50

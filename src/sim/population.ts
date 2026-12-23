@@ -106,6 +106,16 @@ export function isNewYear(hour: number): boolean {
 
 /** The yearly round: every state grows, then its rates take a step along the transition. */
 export function yearlyPopulation(state: GameState, rules: PopulationRules): void {
+  // The year's fallen leave the people of the country's own states, by their size.
+  for (const id of sortedIds(state.countries)) {
+    const c = state.countries[id]!;
+    const fallen = c.fallen ?? 0;
+    if (fallen <= 0) continue;
+    const home = (sortedIds(state.states) as StateId[]).filter((s) => state.states[s]!.owner === id && state.states[s]!.core === id);
+    const total = home.reduce((n, s) => n + state.states[s]!.population, 0);
+    if (total > 0) for (const s of home) { const r = state.states[s]!; r.population = Math.max(0, r.population - Math.floor((fallen * r.population) / total)); }
+    delete c.fallen;
+  }
   for (const id of sortedIds(state.states) as StateId[]) {
     const s = state.states[id]!;
     s.population = Math.max(0, s.population + yearlyGrowth(s));

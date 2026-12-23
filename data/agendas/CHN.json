@@ -239,6 +239,10 @@
     {
      "type": "researchSlot",
      "count": 1
+    },
+    {
+     "type": "endCondition",
+     "condition": "chn_poor_country"
     }
    ],
    "ai": 42
@@ -490,6 +494,10 @@
      "type": "equipment",
      "equipment": "support_kit",
      "amount": 200
+    },
+    {
+     "type": "endCondition",
+     "condition": "chn_warlord_armies"
     }
    ],
    "ai": 41

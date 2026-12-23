@@ -13,13 +13,17 @@ find out why.
 | Question | Command | Takes |
 |---|---|---|
 | Did my change break anything? | `npm test` | about a minute |
+| **Does each system behave sensibly on its own?** Start here before any history game. | `npm run sense` | seconds |
+| What value does a setting really have, for each country? | `npm run knob -- offensive.oddsMilli` | seconds |
 | What did my change do to the game? | `npm run balance -- --quick` | under a minute |
 | Is the game balanced and believable overall? | `npm run balance` | about three minutes |
 | Who wins this battle, and why? | `npm run battle` | seconds |
 | Where does a country's strength come from, month by month? | `npm run metrics` | a few minutes |
 | Does the computer follow history? | `npm run league` | several minutes |
 | Does one war come out right (Paris, Moscow)? | `npm run quick -- --war france --seeds 8` | 35 seconds for 4 seeds |
+| Can a well-played attack win (May 1940)? | `npm run breakthrough -- --seeds 4` | longer than the quick war |
 | **Why** did a war go wrong? What was each army doing, and why? | `npm run why -- --war soviet --seeds 2` | about a minute |
+| Did the computer **decide** the right things (main effort, army at the border, objectives, landings, wars on time)? | `npm run decisions -- --games 4` | about 10 minutes for whole 1939-45 games |
 | Do long games stay sane? | `npm run soak` | long |
 | Is the game still the same on every machine? | `npm run determinism` | minutes |
 | Is it fast enough? | `npm run speed` | minutes |
@@ -27,6 +31,54 @@ find out why.
 
 Games are played several at once, one per processor (`--jobs 4` sets how many; `--jobs 1` plays
 them one after another). A game's result never depends on what runs beside it.
+
+## Sense checks: `npm run sense`
+
+Judge a rule by the system it belongs to, not by whether Paris fell in 1940. Each sense check builds
+the smallest situation that answers one question (a pure function for surrender and air losses, a
+hand-made state for war support, the battle lab for land battles) and states which way a sound rule
+must push: "a beaten army is badly hurt", "losing land lowers war support", "the stronger air force
+loses a smaller share". A failing check names the rule to look at. The checks are in
+`tools/lib/sense.ts`; add one beside any new rule.
+
+- `npm run sense` runs all of them (about 8 seconds) and writes `reports/sense.md`.
+- `-- --only surrender` runs one system or check; `-- --runs 100` fights more battles per check.
+- `-- --set land.rules.combat.fortune.milli=600` tries a number; run before and after a rule change.
+
+What the checks cover today: battles (the stronger side wins, no cliff between a near-even and a
+lopsided fight, the loser bleeds more, a beaten line is destroyed when pursued, waves of fresh
+formations break a dug-in line, forts count in mountains), destroying armies (a ringed stack starves or
+surrenders, a formation with no way back is destroyed, armour drives deep through a gap), surrender (will to fight moves the
+breaking point, the capital matters but is not everything, no instant collapse), war support (lost
+land wears it down), manpower (the fallen do not come forward again), air losses (the bigger air force loses a smaller share), the map (links both
+ways, Gibraltar and the Turkish Straits are great-river crossings) and the 1939 start (great powers at
+peace man their strong rivals' borders). Checks that still fail are open problems, listed in the report
+with where to look.
+
+## Map edits by hand
+
+The map is built from Natural Earth by `tools/build-map.mjs`; three small data files change it where the
+fighting needs it, each applied by the build and by its own script on the shipped map without a rebuild:
+
+- `data/map/province-splits.json`: provinces cut smaller (Belgium, the Netherlands and northeast France,
+  where 1940 was fought), `node tools/split-provinces.mjs`. Old IDs stay on one part; new parts get new
+  IDs at the end; `splitDone` in `world.json` stops a split from running twice.
+- `data/map/terrain-fixes.json`: a province's terrain set by hand (the Ardennes as forest).
+- `data/map/strait-crossings.json`: land links across a strait marked as great rivers,
+  `node tools/apply-straits.mjs`.
+
+After any of them rebuild the 1939 start (`npm run build-1939`) and play quick wars with `--fresh`.
+
+## Settings that do what they say
+
+Every tool's `--set path=value` (quick, why, sense, knob) now stops with a message when the path is
+not a number the rules have (with near names suggested), or when the value changes type, and prints
+`old -> new` for each setting. `path?=value` creates an optional rule on purpose (one left out of the
+data, such as `land.rules.combat.rout`). The computer's strategy is the default file with each
+country's own file on top, so `rules.strategy.default.X` does nothing for a country whose file sets X:
+the tool warns and names them, and `rules.strategy.*.X=value` sets the default and every such country.
+`npm run knob -- offensive.oddsMilli` lists the value each country really plays with and where it comes
+from; `npm run knob -- land.rules.combat.fortune` prints any rule.
 
 ## The balance report: `npm run balance`
 
@@ -115,7 +167,11 @@ A sanity alarm is always a bug. When a new system adds state, add its checks.
 
 ## The quick war test
 
-`npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
+`npm run quick -- --war france|soviet --seeds N [--set path=value ...] [--until YYYY-MM-DD] [--fresh] [--force]` plays one war from a saved world just before it (France from 1 March 1940, the Soviet war from 1 June 1941), one seed per processor, and stops when the capital falls or the window ends. It prints, per seed, when the capital fell, how many provinces the attacker held three and six months in, and the formation counts. `--set` changes a rule after the save (paths start with `rules.`, for example `rules.strategy.countries.DEU.offensive.oddsMilli=250`, or `land.`), so a number can be tried without replaying 1936. The first run of a seed builds its save from the 1939 start (about a minute and a half) and keeps it in `reports/quick/`; use `--fresh` after changing any rule that matters before the cut date. `--force` starts the war on its historical day (10 May 1940, 22 June 1941) when the computer has not begun it by then (Barbarossa waits for France to fall), so the war itself can be measured; such a game is no longer one the computer would have played. It is a way to compare settings quickly; confirm a change with `npm run league` before merging.
+
+## The scripted breakthrough: `npm run breakthrough`
+
+`npm run breakthrough -- --seeds 4 [--seed N] [--set path=value ...] [--until YYYY-MM-DD] [--fresh] [--short]` plays May 1940 with Germany's armies following a hand-written attack (`tools/lib/breakthrough.ts`) and the computer playing everyone else. It asks whether the rules let a well-played attack win, apart from whether the computer can find one. Pass mark: 30 or more Allied formations destroyed within 60 days and France out of the war by 10 August 1940, in most seeds. It prints, per seed, when the Channel and Paris were reached, when France left the war and how many formations each side lost. It uses the same saved worlds as `npm run quick` (`--fresh` makes them again).
 
 ## Why a game went wrong: `npm run why`
 
@@ -129,6 +185,12 @@ Outcome numbers (the league, the quick war test) say *that* something went wrong
 - **Forces, monthly**: formations on each side, the attacker's average strength, the objective, and the defender's will to fight: its war support (with whatever lowers it) and its surrender pressure against its surrender line. With `--through` the game plays on after the objective falls, until the defender gives up (leaves the war) or the window ends, to see why a beaten country fights on.
 
 Add a note wherever the computer decides something new: a code and its words in `DIARY_CODES`, then `if (noting()) note(...)` at the decision, with every `{name}` of the words among its figures (the test checks this).
+
+## Decision checks: `npm run decisions`
+
+The league asks what happened; this asks what the computer decided, so a failed outcome points at the first decision that went wrong. `tools/lib/decisions.ts` (`DecisionWatch`) listens to the diary, watches the computer's orders and looks at the map daily, and scores the checks in `data/ai/decisions.json` (the bars are data, beside the yardsticks in `data/ai/league.json`): main effort on the enemy history named in each window; planned wars starting in their window; the attacker's army within three provinces of the enemy on the war's first day; each objective chain (Kyiv, Leningrad, Moscow; Beijing, Nanking) aimed at by its day; plans staying put (main-effort changes, fronts redrawn, releases per month at war); formations idle far from any enemy; armies attacking when told to go; landings ordered for the overseas wars; no stalemate peace between great powers before May 1945. Dated checks are for Historical play. Defence, fighting power and air are not measured yet: each comes with its build step.
+
+`npm run decisions -- --games 4 --seed 1 --start 1939|1936 --until 1945-05-01` writes `reports/decisions/summary.md` (how often each check passed), `seed-N.md` (each game's scorecard with its figures) and `results.json`. Another tool can score its own games: make a `DecisionWatch(land)`, call `begin(session)`, hand it to the simulation as the diary (or forward notes to it), pass `GameSession.onCommand` to `command`, call `day(session)` after each game day and `finish(state)` at the end; `values` are plain numbers (`dec.<C>.<check>[.<enemy>]` = 1 or 0, `.value` the figure, `dec.<check>.threshold` the bar).
 
 ## The offline lab: `npm run lab:pack`
 

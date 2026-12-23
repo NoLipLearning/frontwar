@@ -473,6 +473,10 @@
     {
      "type": "researchSlot",
      "count": 1
+    },
+    {
+     "type": "endCondition",
+     "condition": "jpn_young_industry"
     }
    ],
    "ai": 44

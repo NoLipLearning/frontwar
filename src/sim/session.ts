@@ -1,5 +1,5 @@
 import { planDoctrineBoosts } from './experience';
-import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor } from './ai';
+import { aiRound, type AiRound, planBorderWatchOrders, planCounterIntelOrders, planRearOrders, planCommandOrders, planArmyOrders, planAtomicOrders, planMissileOrders, planEconomyOrders, planOperations, planAirOrders, planFleetOrders, planGuardOrders, planIntelOrders, planLandingOrders, planDropOrders, planPeaceOrders, planResearchOrders, planTrainingOrders, planConstructionOrders, designFor, buildingUpOn, type CampaignBook } from './ai';
 import { alarmDue, newAlarmLog, recordAlarm, type AlarmLog } from './alarmlog';
 import { measureCountries, newStatsHistory, recordStats, statsDue, type StatsHistory } from './stats';
 import { factoryTotals, researchSlots } from './research';
@@ -26,6 +26,7 @@ import { askFirst, eventRuleOf } from './events';
 import { judgeEvent, planRelationsOrders, relationsMonthly } from './relations-ai';
 import { anchorPressure, backstopAttack } from './anchors';
 import { countryNeighbours } from './freeplay';
+import { powerByCountry } from './power';
 import { decisionOrders, seeksTreaty, formationCounts, planStrategyOrders, postureOf, strategyOf, treatyOfferOrders, withLeadersHold, type Strategy } from './strategy';
 
 /**
@@ -75,7 +76,7 @@ function countriesAtWar(state: GameState): Set<CountryId> {
  */
 /** Orders that cannot change any state's workshops, bombing damage, owner or occupation, so the industry totals stay as they were. */
 const KEEPS_WORKSHOPS: ReadonlySet<string> = new Set([
-  'ai.plan', 'ai.cooldown', 'ai.campaign', 'politics.hireAdvisor', 'politics.dismissAdvisor', 'politics.setLaw',
+  'ai.plan', 'ai.cooldown', 'ai.campaign', 'ai.main', 'politics.hireAdvisor', 'politics.dismissAdvisor', 'politics.setLaw',
   'diplomacy.askToJoin', 'diplomacy.createFaction', 'diplomacy.justify', 'diplomacy.cancelJustify', 'diplomacy.guarantee', 'diplomacy.endGuarantee', 'diplomacy.invite', 'diplomacy.leaveFaction', 'diplomacy.lendLease', 'diplomacy.stopLendLease',
   'intel.budget', 'intel.decrypt', 'intel.focus', 'research.start', 'research.stop', 'treaty.offer', 'template.create', 'training.add', 'training.deploy',
 ]);
@@ -111,6 +112,8 @@ export class GameSession {
     if (players.join() !== (this.state.players ?? []).join()) this.record({ type: 'game.players', country: players[0] ?? ids[0]!, players }, this.nextSeq++);
   }
   private computers: string[] = [];
+  /** For test tools that play a country's armies by hand: computer orders it returns true for are not given. */
+  withhold?: (command: Command) => boolean;
   /**
    * Every this many game days the session saves a checkpoint and forgets older commands,
    * so the record stays small however long the game runs (architecture rule 9). 0 turns it off.
@@ -164,6 +167,7 @@ export class GameSession {
   }
 
   private record(command: Command, seq: number): CommandResult {
+    if (seq >= AI_SEQ_BASE && this.withhold?.(command)) return { ok: false, reason: 'Withheld by a test tool' };
     const result = applyCommand(this.state, command, this.rules, this.land);
     this.onCommand?.(command, result.ok, seq >= AI_SEQ_BASE);
     if (result.ok) this.history.push({ hour: this.state.hour, seq, command });
@@ -223,6 +227,14 @@ export class GameSession {
       const result = applyCommand(this.state, scheduled.command, this.rules, this.land);
       if (!result.ok && scheduled.seq < AI_SEQ_BASE) this.onRefused?.(scheduled.command, result.reason);
     }
+  }
+
+  /** A country's campaign plans, in Historical play only (Free play keeps its own scorer). */
+  private campaignsOf(country: string): CampaignBook | undefined {
+    const book = this.rules.strategy?.campaigns;
+    const list = book?.countries[country];
+    if (!book || !list || this.state.options?.computer === 'free') return undefined;
+    return { list, buildUpMilli: book.buildUpMilli };
   }
 
   /** A strategy with today's pressure from the Timeline layer put in, for Historical play (not in Free play, nor without anchors). */
@@ -317,7 +329,8 @@ export class GameSession {
         }
         // First the strategic plan: posture and rival, which the rest of the month's planning follows.
         const book = this.rules.strategy;
-        const strength = book ? formationCounts(this.state) : {};
+        // Fighting power, not head counts (src/sim/power.ts), when the map is known.
+        const strength = book ? (this.land ? powerByCountry(this.state, this.land) : formationCounts(this.state)) : {};
         if (book) {
           begin('computer: planStrategy');
           for (const country of [...this.aiCountries].sort()) {
@@ -428,17 +441,22 @@ export class GameSession {
           for (const g of p.warGoals) threatened.add(g.target);
           for (const j of p.justifying) threatened.add(j.target);
         }
-        if (threatened.size > 0) {
-          let watchRound: AiRound | undefined;
-          begin('computer: planBorderWatchOrders');
-          for (const country of [...this.aiCountries].sort()) {
-            if (!threatened.has(country) || !this.state.countries[country]) continue;
-            watchRound ??= aiRound(this.state, this.land);
-            for (const command of planBorderWatchOrders(this.state, this.land, country, watchRound, strategyOf(this.rules.strategy, country))) this.record(command, this.aiSeq++);
-          }
-          end('computer: planBorderWatchOrders');
-          yield;
+        // A country with a strong rival in its strategy file watches that border too (habit `rivalWatchMilli`).
+        const watches = (country: string) => {
+          if (threatened.has(country)) return true;
+          const strategy = strategyOf(this.rules.strategy!, country);
+          const bar = strategy.habits?.rivalWatchAttitude ?? -50;
+          return (strategy.habits?.rivalWatchMilli ?? 0) > 0 && Object.values(strategy.attitudes ?? {}).some((a) => a <= bar);
+        };
+        let watchRound: AiRound | undefined;
+        begin('computer: planBorderWatchOrders');
+        for (const country of [...this.aiCountries].sort()) {
+          if (!this.state.countries[country] || !watches(country)) continue;
+          watchRound ??= aiRound(this.state, this.land);
+          for (const command of planBorderWatchOrders(this.state, this.land, country, watchRound, strategyOf(this.rules.strategy, country), this.campaignsOf(country)?.list)) this.record(command, this.aiSeq++);
         }
+        end('computer: planBorderWatchOrders');
+        yield;
       }
       // Each day the computer fills any research slot left empty.
       const research = this.rules.research;
@@ -519,11 +537,30 @@ export class GameSession {
         let round = aiRound(this.state, this.land);
         const book = this.rules.strategy;
         end('computer: round');
+        // At war the posture and rival are looked at daily, not monthly: a new war or a lost
+        // battle changes them at once (the Soviet rival is Germany the day Germany attacks).
+        if (book) {
+          begin('computer: planStrategy');
+          let strength: Record<string, number> | undefined;
+          const borders = countryNeighbours(this.state, this.land);
+          for (const country of [...this.aiCountries].sort()) {
+            if (!fighting.has(country)) continue;
+            for (const command of planStrategyOrders(this.state, book, country, (strength ??= powerByCountry(this.state, this.land)), this.rules.politics, borders)) this.record(command, this.aiSeq++);
+          }
+          end('computer: planStrategy');
+        }
+        const today = Math.floor(hour / HOURS_PER_DAY);
         yield;
         for (const country of [...this.aiCountries].sort()) {
-          if (!fighting.has(country)) continue;
+          // A country at peace plans its armies only while a campaign of its builds up on a border
+          // (the Red Army gathered on the Finnish border in the autumn of 1939, at peace with everyone).
+          const atWar = fighting.has(country);
+          if (!atWar && !this.campaignsOf(country)?.list.some((c) => buildingUpOn(c, today))) continue;
           begin('computer: planOperations');
-          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined)) this.record(command, this.aiSeq++);
+          for (const command of planOperations(this.state, this.land, country, round, book ? this.steered(withLeadersHold(this.state, book, country, strategyOf(book, country)), country) : undefined, book?.theatres, this.campaignsOf(country))) this.record(command, this.aiSeq++);
+          end('computer: planOperations');
+          if (!atWar) continue;
+          begin('computer: planOperations');
           for (const command of this.campaignOrders(country)) this.record(command, this.aiSeq++);
           end('computer: planOperations');
           yield;
@@ -555,6 +592,15 @@ export class GameSession {
             begin('computer: planCommandOrders');
             for (const command of planCommandOrders(this.state, this.land, country)) this.record(command, this.aiSeq++);
             end('computer: planCommandOrders');
+            // At war training is looked at weekly, not monthly: a division finished early in the
+            // month went to the front, and its place in the queue stood empty, until the month was out.
+            // (The monthly round already looks on the first day of a month.)
+            if (hour % (HOURS_PER_DAY * 30) !== 0) {
+              const strategy = book ? strategyOf(book, country) : undefined;
+              begin('computer: planTrainingOrders');
+              for (const command of planTrainingOrders(this.state, this.land, country, { habits: strategy?.habits, designs: strategy?.designs })) this.record(command, this.aiSeq++);
+              end('computer: planTrainingOrders');
+            }
             yield;
           }
           begin('computer: planFleetOrders');

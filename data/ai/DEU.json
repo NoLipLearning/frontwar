@@ -1,5 +1,5 @@
 {
- "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41. Rifles lowered and support equipment and medium tanks raised again 2026-12-13 (28,000 spare rifle kits sat in store while support equipment ran out). Support equipment raised and rifles and guns lowered 2026-12-11 to match what its infantry division (four support companies) is made of: about 62% rifles, 13% guns and 25% support equipment by work; with 8% support equipment its army stopped growing in 1939.",
+ "note": "Germany: rearmament from 1936 under the Four Year Plan; armour and close support aircraft for a short war; U-boats first at sea. Rivals France and the Soviet Union; the 1934 declaration with Poland as a treaty until the war goal is ready. In September 1939 Germany held the west with about 23 divisions against roughly 85 French, a bit over a quarter of their strength, and sent the rest into Poland: holdMilli 350. Medium tank share raised 2026-12-11 so its armoured divisions are filled by 1940-41. Rifles lowered and support equipment and medium tanks raised again 2026-12-13 (28,000 spare rifle kits sat in store while support equipment ran out). Support equipment raised and rifles and guns lowered 2026-12-11 to match what its infantry division (four support companies) is made of: about 62% rifles, 13% guns and 25% support equipment by work; with 8% support equipment its army stopped growing in 1939. Air share raised 2026-12-21 from 18% to 33% of peacetime Arsenals: the Luftwaffe took about 40% of German armament spending in 1936-39 and had about 3,500 combat aircraft in the west in May 1940; at 18% Germany had about 1,800 planes over France against 2,450 British. At war (2026-12-21) a quarter of production goes to infantry kit: with massed attacks Germany's formations in France fell to 66% strength, held back from refitting for want of infantry kit (4,660 formation-days).",
  "production": {
   "peace": {
    "infantry_kit": 23,
@@ -62,7 +62,10 @@
  "habits": {
   "levySavingMilli": 300,
   "armourSpearhead": true,
-  "stockpileDays": { "prepare": 365, "war": 180 },
+  "stockpileDays": {
+   "prepare": 365,
+   "war": 180
+  },
   "stockpileFillDays": 365,
   "stockpileNote": "The Four Year Plan (1936) laid in imported ores: at the outbreak of war Germany held months of chrome, tungsten and other alloying ores. Prepare: a year of the shortfall; at war, half a year where sellers can be found."
  },
@@ -70,5 +73,9 @@
  "offensive": {
   "holdMilli": 350,
   "minManpowerMilli": 20
+ },
+ "holdUntilNote": "Germany sat behind the Westwall from the fall of Poland until 10 May 1940 and spent the winter filling up its formations. Historical play only: until this day it takes back its own ground but takes no offensive into France. Without it the computer's Germany ground its army down on the French forts all winter and began the campaign at 74 to 85% strength (scripted attack test, 2026-12-22).",
+ "holdUntil": {
+  "FRA": "1940-05-10"
  }
 }

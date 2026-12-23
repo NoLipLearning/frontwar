@@ -51,7 +51,9 @@
  },
  "treaties": [],
  "habits": {
-  "marineShareMilli": 100
+  "marineShareMilli": 100,
+  "homeFightersMilli": 650,
+  "homeFightersNote": "Britain kept most of Fighter Command at home in 1940: about 10 of some 50 fighter squadrons went to France before the German attack and Dowding refused to send more in late May. Without this the computer flew 1,300 to 1,400 British fighters over France against Germany's 1,100 and Germany lost the sky over its own attacks."
  },
  "holdUntilNote": "Britain landed on German-held ground only at Dieppe (a raid, 1942) before Sicily (July 1943) and Normandy (1944): landing craft for a real invasion came in 1943. Historical play only: until this day no offensive or sea landing against Germany. Without it the computer's Britain landed 3 formations a month on Germany's North Sea coast from September 1939, and Germany never cleared them.",
  "holdUntil": {

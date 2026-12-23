@@ -144,6 +144,7 @@ export function App() {
   const [outcomeSeen, setOutcomeSeen] = useState(-1);
   const [armyId, setArmyId] = useState('');
   const [draw, setDraw] = useState<DrawMode>('none');
+  const [pincerWith, setPincerWith] = useState('');
   const [draft, setDraft] = useState<(string | number)[]>([]);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -755,6 +756,11 @@ export function App() {
         flash(r.ok ? wt('landing.planned', { n: army.units.length }) : wt('landing.none', { why: r.reason }));
         // Refused: the next click can pick a better place.
         if (r.ok) setDraw('none');
+      } else if (draw === 'pincer') {
+        const r = game.issue({ type: 'army.pincer', country: player, armies: [army.id, pincerWith], target: id });
+        sound.play(r.ok ? 'order' : 'error');
+        flash(r.ok ? t('ops.pincerSet') : r.reason);
+        if (r.ok) setDraw('none');
       } else {
         const r = game.issue({ type: 'army.arrow', country: player, army: army.id, target: id, style: army.style });
         flash(r.ok ? t('ops.arrowSet') : r.reason);
@@ -833,14 +839,14 @@ export function App() {
     const held = holders(game.state, land);
     const contacts = armyContacts(game.state, land, held, player);
     for (const a of shownArmies) {
-      const drafting = a.id === armyId && draw !== 'none' && draw !== 'arrow';
+      const drafting = a.id === armyId && draw !== 'none' && draw !== 'arrow' && draw !== 'pincer';
       const shown = drafting && draw === 'sector' ? { ...a, sector: draft as string[] } : drafting && draw === 'line' ? { ...a, plan: 'line' as const, line: draft as number[], target: 0 } : a;
       const hops = shown.target ? targetHopsOf(land, shown.target, ops.targetSearchDepth) : undefined;
       // Only the parts of the line the army can get to, as it will carry the plan out.
       const picture = operationPicture(game.state, land, shown, held, contacts, hops, shown.plan === 'line' ? undefined : reachOf(game.state, land, shown, held));
       const far = (p: number) => (hops && hops[p]! >= 0 ? hops[p]! : 1 << 20);
       const from = !hops ? [] : picture.spearhead.length > 0 ? picture.spearhead : [...picture.front].sort((x, y) => far(x) - far(y) || x - y).slice(0, 3);
-      mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId, executing: a.executing });
+      mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId || a.pincer === armyId, executing: a.executing, pincer: a.pincer ? { id: a.id, partner: a.pincer } : undefined });
     }
     if (draw === 'fallback') marks = draft as number[];
     else if (army?.fallback && draw === 'none') marks = [...army.fallback];
@@ -1217,6 +1223,8 @@ export function App() {
                   issue={game.issue}
                   flash={flash}
                   armyId={armyId}
+                  pincerWith={pincerWith}
+                  onPincerWith={setPincerWith}
                   onPickArmy={(id) => { setArmyId(id); setDraw('none'); }}
                   here={here}
                   unit={unit}
@@ -1636,7 +1644,7 @@ export function App() {
         </div>
       </main>
       <HoverCards />
-      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : draw === 'fallback' ? 'ops.drawFallbackHint' : 'ops.drawArrowHint')}</div>}
+      {draw !== 'none' && <div className="notice draw-hint" data-testid="draw-hint">{draw === 'landing' ? wt('landing.hint') : t(draw === 'sector' ? 'ops.drawSectorHint' : draw === 'line' ? 'ops.drawLineHint' : draw === 'fallback' ? 'ops.drawFallbackHint' : draw === 'pincer' ? 'ops.drawPincerHint' : 'ops.drawArrowHint')}</div>}
       {consoleOpen && (
         <Console
           context={{ state: game.state, land: game.land, rules: RULES, player, selectedProvince: selected > 0 ? selected : unit?.province ?? 0, stateNames: Object.fromEntries((loaded?.world.states ?? []).map((s) => [s.id, s.name])) }}

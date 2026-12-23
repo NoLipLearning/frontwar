@@ -7,8 +7,10 @@ import { playWatchedGame, type WatchedGameParams } from './lib/game-run';
 import { fightMany, type LabScenario } from './lib/battle-lab';
 import { play } from './observe';
 import { playQuick, type QuickParams } from './lib/quick';
+import { playBreakthrough, type BreakthroughParams } from './lib/breakthrough';
 import { makeLabWorld, type LabWorldParams } from './lib/lab-worlds';
 import { playWhy, type WhyParams } from './lib/why';
+import { playDecisionGame, type DecisionGameParams } from './lib/decisions';
 
 export async function main(args: string[]): Promise<number> {
   const [input, output] = args;
@@ -22,8 +24,12 @@ export async function main(args: string[]): Promise<number> {
     result = play(world, p.seed, p.years, 5, console.log);
   } else if (job.kind === 'quick') {
     result = playQuick(world, job.params as QuickParams);
+  } else if (job.kind === 'breakthrough') {
+    result = playBreakthrough(world, job.params as BreakthroughParams);
   } else if (job.kind === 'why') {
     result = playWhy(world, job.params as WhyParams);
+  } else if (job.kind === 'decisions') {
+    result = playDecisionGame(world, job.params as DecisionGameParams, console.log);
   } else if (job.kind === 'labworld') {
     result = makeLabWorld(world, job.params as LabWorldParams, console.log);
   } else if (job.kind === 'battles') {

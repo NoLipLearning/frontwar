@@ -2,19 +2,20 @@ import { Brief3Icon } from './Brief3Icon';
 import { FormationOverview } from './FormationOverview';
 import { askConfirm } from './confirm';
 import { locale } from './lang/language';
-import { AGGRESSIONS, armyBonusMilli, logisticsCutMilli, logisticsOf, traitHoursOf, freeGenerals, dateFromHour, formatDate, hasNavalSuperiority, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
+import { AGGRESSIONS, pincerClosed, armyBonusMilli, holders, logisticsCutMilli, logisticsOf, traitHoursOf, freeGenerals, dateFromHour, formatDate, hasNavalSuperiority, planningDailyMilli, planningMaxMilli, sortedIds, type ArmyState, type Command, type CommandResult, type GameState, type LandData, type UnitState } from '../sim';
 import { ordinal, t, type TextKey } from './lang/en';
 import { unitName } from './ArmyPanel';
 import { madeUpGeneral } from './generalNames';
 import { Portrait } from './Portrait';
 import { operationOdds } from './operationOdds';
+import { pincerPartners } from './pincer';
 import { wt } from './lang/war.en';
 import { fitIntoArmy, newArmyFrom, nextArmy } from './selection';
 import { facingAtWar, frontChoices, operationRoute, theatreOf, type Route } from './operationRoute';
 import { firstReason, tipFor } from './refusals';
 import { countryName } from './names';
 
-export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'landing' | 'fallback';
+export type DrawMode = 'none' | 'sector' | 'line' | 'arrow' | 'pincer' | 'landing' | 'fallback';
 
 export const armyName = (army: ArmyState) => t('ops.armyName', { n: ordinal(army.number) });
 export const generalName = (army: ArmyState) => army.general.name || madeUpGeneral(army.owner, army.number);
@@ -52,6 +53,9 @@ interface Props {
   draft: (string | number)[];
   onDraw: (mode: DrawMode) => void;
   onFinishDraw: () => void;
+  /** The other army chosen for a pincer being drawn, and how to choose it. */
+  pincerWith: string;
+  onPincerWith: (army: string) => void;
   placeName: (province: number) => string;
   /** The name of the port in a province. */
   portName: (province: number) => string;
@@ -60,7 +64,7 @@ interface Props {
 }
 
 /** The player's armies and their Operations: fronts, defensive lines and offensives. */
-export function ArmiesPanel({ picked = [], state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, placeName, portName, onPickUnit }: Props) {
+export function ArmiesPanel({ picked = [], state, land, player, issue, flash, armyId, onPickArmy, here, unit, draw, draft, onDraw, onFinishDraw, pincerWith, onPincerWith, placeName, portName, onPickUnit }: Props) {
   const ops = land.rules.operations;
   if (!ops) return null;
   const armies = sortedIds(state.armies).map((id) => state.armies[id]!).filter((a) => a.owner === player);
@@ -74,6 +78,13 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
   for (const a of armies) for (const u of a.units) armyOf.set(u, a);
   const loose = sortedIds(state.units).filter((id) => state.units[id]!.owner === player && !armyOf.has(id));
   // Countries the player's ground touches (or an ally's, for an enemy it cannot reach from home), for the front.
+  const partners = army ? pincerPartners(state, land, army, picked) : [];
+  const partner = partners.find((a) => a.id === pincerWith) ?? partners[0];
+  /** Starts or halts the offensive; both armies of a pincer move together. */
+  const execute = (on: boolean) => {
+    if (!army) return;
+    for (const id of [army.id, army.pincer]) if (id) run({ type: 'army.execute', country: player, army: id, on }, t(on ? 'ops.executed' : 'ops.halted'));
+  };
   const theatre = theatreOf(state, land, player);
   const byName = (a: string, b: string) => countryName(state, a).localeCompare(countryName(state, b), 'en');
   const facing = frontChoices(state, theatre.contacts, player, army?.plan === 'front' ? army.enemy : '');
@@ -344,6 +355,29 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
               </div>
             </>
           )}
+          <div className="build">
+            {draw === 'pincer' ? (
+              <button className="active" onClick={() => onDraw('none')}>{t('ops.pincerPick')}</button>
+            ) : (
+              <button
+                className={army.pincer ? 'active' : ''}
+                disabled={!partner}
+                title={partner ? t('ops.pincerWhy', { partner: armyName(partner) }) : t('ops.pincerNone')}
+                onClick={() => { if (partner) { onPincerWith(partner.id); onDraw('pincer'); } }}
+                data-testid="pincer-draw"
+              >{t('ops.pincer')}</button>
+            )}
+            {partner && partners.length > 1 && (
+              <select value={partner.id} aria-label={t('ops.pincerPartner')} title={t('ops.pincerPartner')} onChange={(e) => onPincerWith(e.target.value)}>
+                {partners.map((a) => <option key={a.id} value={a.id}>{t('ops.pincerWithOption', { army: armyName(a) })}</option>)}
+              </select>
+            )}
+          </div>
+          {army.pincer && state.armies[army.pincer] && (
+            <p className="hint" data-testid="pincer-state">
+              {t(pincerClosed(state, land, army, holders(state, land)) ? 'ops.pincerClosed' : 'ops.pincerOn', { partner: armyName(state.armies[army.pincer]!), place: placeName(army.target) })}
+            </p>
+          )}
           <div className="build" role="group">
             {AGGRESSIONS.map((level) => (
               <button key={level} className={army.aggression === level ? 'active' : ''} title={t(`ops.aggression.${level}.why` as TextKey, { odds: ops.oddsMilli[level] / 1000 })} onClick={() => run({ type: 'army.aggression', country: player, army: army.id, aggression: level })}>
@@ -358,17 +392,17 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
             const ratio = odds.ratioMilli === undefined ? undefined : odds.ratioMilli / 1000;
             const verdict = odds.fronts === 0 ? 'none' : odds.ratioMilli === undefined || odds.ratioMilli >= odds.neededMilli * 2 ? 'good' : odds.ratioMilli >= odds.neededMilli ? 'even' : 'poor';
             return (
-              <p className={verdict === 'good' ? 'good' : verdict === 'poor' ? 'bad' : 'hint'} data-testid="army-odds" title={wt('odds.why', { attack: odds.attack.toLocaleString(locale()), defence: odds.defence.toLocaleString(locale()), need: odds.neededMilli / 1000, level: t(`ops.aggression.${army.aggression}` as TextKey), goes: odds.goes, fronts: odds.fronts, plan: pct(army.planningMilli), max: pct(planningMaxMilli(ops, army)), daily: planningDailyMilli(ops, army) / 10 })}>
-                {wt(`odds.${verdict}`, { ratio: ratio === undefined ? '' : ratio.toFixed(1), goes: odds.goes, fronts: odds.fronts })}{' '}
+              <p className={verdict === 'good' ? 'good' : verdict === 'poor' ? 'bad' : 'hint'} data-testid="army-odds" title={wt(ops.forecastOdds ? 'odds.whyForecast' : 'odds.why', { attack: odds.attack.toLocaleString(locale()), defence: odds.defence.toLocaleString(locale()), need: odds.neededMilli / 1000, level: t(`ops.aggression.${army.aggression}` as TextKey), goes: odds.goes, fronts: odds.fronts, plan: pct(army.planningMilli), max: pct(planningMaxMilli(ops, army)), daily: planningDailyMilli(ops, army) / 10 })}>
+                {wt(verdict !== 'none' && ratio === undefined ? 'odds.open' : ops.forecastOdds && verdict !== 'none' ? `odds.${verdict}Best` as const : `odds.${verdict}`, { ratio: ratio === undefined ? '' : ratio.toFixed(1), goes: odds.goes, fronts: odds.fronts })}{' '}
                 {odds.planDays > 0 ? wt('odds.planDays', { days: odds.planDays }) : wt('odds.planned')}
               </p>
             );
           })()}
           <div className="build">
             {army.executing ? (
-              <button onClick={() => run({ type: 'army.execute', country: player, army: army.id, on: false }, t('ops.halted'))} data-testid="army-halt">{t('ops.halt')}</button>
+              <button onClick={() => execute(false)} data-testid="army-halt">{t('ops.halt')}</button>
             ) : (
-              <button className="danger" disabled={army.target === 0 || blocked !== ''} title={tipFor(army.target === 0 ? wt('why.needArrow') : blocked, t('ops.executeWhy'))} onClick={() => run({ type: 'army.execute', country: player, army: army.id, on: true }, t('ops.executed'))} data-testid="army-execute">{t('ops.execute')}</button>
+              <button className="danger" disabled={army.target === 0 || blocked !== ''} title={tipFor(army.target === 0 ? wt('why.needArrow') : blocked, t('ops.executeWhy'))} onClick={() => execute(true)} data-testid="army-execute">{t('ops.execute')}</button>
             )}
             <button disabled={army.plan === 'none'} title={army.plan === 'none' ? wt('why.noPlan') : ''} onClick={() => run({ type: 'army.clearPlan', country: player, army: army.id }, t('ops.cleared'))}>{t('ops.clear')}</button>
             <button className="danger" onClick={() => askConfirm(t('confirm.disband'), () => { run({ type: 'army.disband', country: player, army: army.id }, t('ops.disbanded')); onPickArmy(''); })}>{t('ops.disband')}</button>

@@ -1,0 +1,33 @@
+{
+ "note": "Bulgaria: wanted back southern Dobruja and an Aegean coast; joined the Axis in March 1941, fought Yugoslavia and Greece's occupation but never the Soviet Union. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  }
+ },
+ "ships": {
+  "destroyer": 0
+ },
+ "arsenalShareMilli": {
+  "build": 150,
+  "prepare": 550,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 450,
+ "attitudes": {
+  "ROU": -30,
+  "GRC": -40,
+  "YUG": -30,
+  "DEU": 20
+ }
+}

@@ -188,6 +188,8 @@ describe('a person among computer countries', () => {
     expect(kinds(session)).toContain('declined DNK>DEU treaty.threat');
     expect(kinds(session).some((k) => k.startsWith('declined FRA>DEU treaty.'))).toBe(true);
     // Better relations change a mind that was only cool.
+    // (With no rival chosen: a country that has picked Germany as its rival refuses for that.)
+    if (s.strategy?.BEL) s.strategy.BEL.rival = '';
     expect(treatyDoubt(s, RULES.politics!, 'BEL', 'DEU', false, land)).toBe('opinion');
     remember(s, RULES.politics!.relations!, 'BEL', 'DEU', 60_000);
     expect(treatyDoubt(s, RULES.politics!, 'BEL', 'DEU', false, land)).toBeUndefined();

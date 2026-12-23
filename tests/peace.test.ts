@@ -14,6 +14,7 @@ import {
   standings,
   surrenderLine,
   surrenderTable,
+  warSupportOf,
   warsWithGroundHeld,
   workshopTotals,
   type AirRules,
@@ -146,30 +147,50 @@ describe('surrender', () => {
 
 describe('war weariness', () => {
   it('lost land and a lost capital lower the surrender line, never for the sides of a civil war', () => {
-    const tired = peace.surrender.weariness!;
+    // The game keeps its weariness in war support now (lostGroundMilli); the surrender rule's own is tested here with set values.
+    const tired = { perShareLostMilli: 1000, capitalMilli: 300 };
+    const rules = { ...peace, surrender: { ...peace.surrender, weariness: tired } };
     const withPolitics = { ...land, politicsRules: { ...read('data/rules/politics.json'), ai: read('data/rules/diplomacy-ai.json') } };
     const { state, session } = setup();
     session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
-    const fresh = surrenderTable(state, withPolitics, peace).get('FRA')!;
+    const fresh = surrenderTable(state, withPolitics, rules).get('FRA')!;
     expect(fresh.warSupportMilli).toBeDefined();
-    expect(fresh.limitMilli).toBe(surrenderLine(peace, fresh.warSupportMilli));
+    expect(fresh.limitMilli).toBe(surrenderLine(rules, fresh.warSupportMilli));
     // Half of France and Paris taken: the line is read from war support worn down by both.
     const half = statesOf(state, 'FRA').slice(0, Math.ceil(statesOf(state, 'FRA').length / 2));
     overrun(state, 'FRA', 'DEU', half);
     state.control[state.countries.FRA!.capital] = 'DEU';
-    const beaten = surrenderTable(state, withPolitics, peace).get('FRA')!;
+    const beaten = surrenderTable(state, withPolitics, rules).get('FRA')!;
     const lostShare = Math.floor(beaten.lostMilli / beaten.worth);
     expect(lostShare).toBeGreaterThan(0);
     const worn = Math.max(0, beaten.warSupportMilli! - Math.floor((lostShare * tired.perShareLostMilli) / 1000) - tired.capitalMilli);
-    expect(beaten.limitMilli).toBe(surrenderLine(peace, worn));
-    expect(beaten.limitMilli).toBeLessThan(surrenderLine(peace, beaten.warSupportMilli));
+    expect(beaten.limitMilli).toBe(surrenderLine(rules, worn));
+    expect(beaten.limitMilli).toBeLessThan(surrenderLine(rules, beaten.warSupportMilli));
     // Without the rule the line reads war support as it is.
-    const plain = { ...peace, surrender: { ...peace.surrender, weariness: undefined } };
-    expect(surrenderTable(state, withPolitics, plain).get('FRA')!.limitMilli).toBe(surrenderLine(peace, beaten.warSupportMilli));
+    const plain = { ...rules, surrender: { ...rules.surrender, weariness: undefined } };
+    expect(surrenderTable(state, withPolitics, plain).get('FRA')!.limitMilli).toBe(surrenderLine(rules, beaten.warSupportMilli));
     // A side in a civil war keeps its own rule.
     state.civilWars = [...(state.civilWars ?? []), { parent: 'FRA', rebel: 'FRA_R' } as never];
-    const civil = surrenderTable(state, withPolitics, peace).get('FRA')!;
-    expect(civil.limitMilli).toBe(surrenderLine(peace, civil.warSupportMilli));
+    const civil = surrenderTable(state, withPolitics, rules).get('FRA')!;
+    expect(civil.limitMilli).toBe(surrenderLine(rules, civil.warSupportMilli));
+  });
+});
+
+describe('war weariness in war support', () => {
+  it('land in enemy hands lowers war support, and the tooltip names it', () => {
+    const politicsRules = { ...read('data/rules/politics.json'), ai: read('data/rules/diplomacy-ai.json') };
+    const withPolitics = { ...land, politicsRules };
+    const { state, session } = setup();
+    session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+    session.advance(day);
+    const before = warSupportOf(state, politicsRules, 'FRA').totalMilli;
+    overrun(state, 'FRA', 'DEU', statesOf(state, 'FRA').slice(0, 4));
+    dailyPeace(state, withPolitics);
+    expect(state.politics.FRA!.lostShareMilli).toBeGreaterThan(0);
+    const after = warSupportOf(state, politicsRules, 'FRA');
+    const part = after.parts.find((x) => x.key === 'lostGround');
+    expect(part!.milli).toBe(-Math.floor((state.politics.FRA!.lostShareMilli! * politicsRules.warSupport.lostGroundMilli) / 1000));
+    expect(after.totalMilli).toBeLessThan(before);
   });
 });
 

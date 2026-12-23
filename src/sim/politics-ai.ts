@@ -16,6 +16,7 @@ import {
   hasWarGoal,
   isAtWar,
   isJustifying,
+  justifyDays,
   lawAllowed,
   neutral,
   overlordOf,
@@ -28,7 +29,8 @@ import {
   type PoliticsRules,
 } from './politics';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { conflictById, leaderOf, otherSide } from './wars';
+import { conflictById, conflictsOf, leaderOf, otherSide, sideOf } from './wars';
+import { note, noting } from './diary';
 import { isPlayer } from './options';
 import { earnedOpinion, opinionOf } from './relations';
 import { bestFreeWar, freeWarScores } from './freeplay';
@@ -85,7 +87,7 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
   const me = state.politics[country];
   const them = state.politics[leader];
   if (!ai || !me || !them) return false;
-  if (isolated(state, ai, country)) return false;
+  if (isolated(state, ai, country) || heldOut(state, ai, country, leader)) return false;
   const need = ai.joinMinAlarmMilli[me.ideology] ?? 0;
   if (state.diplomacy.alarmMilli < need && !atWarAtAll(state, country)) return false;
   if (leansTo(ai, country, leader)) return true;
@@ -95,6 +97,25 @@ export function wouldJoin(state: GameState, rules: PoliticsRules, country: Count
 }
 
 const isFree = (state: GameState) => state.options?.computer === 'free';
+
+/**
+ * Joining a faction puts a country into its leader's wars at once. In Historical play a country
+ * kept out of a war by a call-to-arms date does not join a faction whose leader is fighting it:
+ * Japan, Hungary and Bulgaria signed with Germany without going to war with Britain.
+ */
+function heldOut(state: GameState, ai: DiplomacyAiRules, country: CountryId, leader: CountryId): boolean {
+  const call = ai.callToArms;
+  if (!call || isFree(state)) return false;
+  const day = Math.floor(state.hour / HOURS_PER_DAY);
+  for (const conflict of conflictsOf(state, leader)) {
+    if (conflict.limited) continue;
+    const side = sideOf(conflict, leader);
+    if (!side || sideOf(conflict, country)) continue;
+    const foe = leaderOf(conflict, otherSide(side));
+    for (const wait of [call.notBefore[country], call.notBefore[`${country}>${foe}`]]) if (wait !== undefined && day < dayFromText(wait)) return true;
+  }
+  return false;
+}
 
 function isolated(state: GameState, ai: DiplomacyAiRules, country: CountryId): boolean {
   if (neutral(state, country)) return true;
@@ -108,6 +129,7 @@ function wouldAdmit(state: GameState, rules: PoliticsRules, leader: CountryId, a
   const me = state.politics[leader];
   const them = state.politics[applicant];
   if (!ai || !me || !them) return false;
+  if (heldOut(state, ai, applicant, leader)) return false;
   // Already fighting the same enemies: welcome.
   const theirEnemies = enemiesOf(state, applicant);
   if (theirEnemies.length > 0 && theirEnemies.every((e) => isAtWar(state, leader, e))) return true;
@@ -312,7 +334,8 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
   // 3. Factions: ask to join one led by a country we lean to, or found one when big enough.
   if (!factionOf(state, country)) {
     let asked = false;
-    for (const leader of ai.leanings[country] ?? []) {
+    const leanFrom = isFree(state) ? undefined : ai.leaningsFrom?.[country];
+    for (const leader of leanFrom && day < dayFromText(leanFrom) ? [] : ai.leanings[country] ?? []) {
       const f = factionOf(state, leader);
       if (!f || f.leader !== leader || !wouldJoin(state, rules, country, leader)) continue;
       const cmd: PoliticsCommand = { type: 'diplomacy.askToJoin', country, faction: f.id };
@@ -377,6 +400,7 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
         out.push({ type: 'treaty.break', country, target });
       } else if (canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
+        if (noting()) note(state.hour, country, target, 'plan.war', { target, why: 'free-play score', ours: armyOf(country), theirs: armyOf(target), needMilli: 0 });
       }
       return out;
     }
@@ -385,7 +409,24 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
     return out;
   }
   for (const amb of ai.ambitions) {
-    if (amb.country !== country || day < dayFromText(amb.notBefore)) continue;
+    if (amb.country !== country) continue;
+    if (day < dayFromText(amb.notBefore)) {
+      // A dated war needs its war goal ready on the day: Japan had its case against Britain and the
+      // Netherlands as well as the United States when it struck on 7 December 1941. Justifying starts
+      // when the time it takes (plus a month, for Mandate and the limit on goals at once) would just end on that date; the war itself still waits.
+      const target = amb.target;
+      // (A war that waits on another war, as the Low Countries waited on France, is justified ahead
+      // too: Germany struck the Netherlands, Belgium and Luxembourg on one day, 10 May 1940.)
+      if (amb.onlyIfTargetAtWar || !state.countries[target] || overlordOf(state, target) || !ownsLand(state, target) || isAtWar(state, country, target) || hasWarGoal(state, country, target) || isJustifying(state, country, target)) continue;
+      if (day + justifyDays(state, rules, country, target) + 30 < dayFromText(amb.notBefore)) continue;
+      const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };
+      if (mandate >= rules.justify.costMilli && valid(state, rules, cmd)) {
+        out.push(cmd);
+        mandate -= rules.justify.costMilli;
+        break;
+      }
+      continue;
+    }
     if (amb.notAfter && day > dayFromText(amb.notAfter)) continue;
     const target = amb.target;
     // Not a government without land of its own: there is nothing left to take.
@@ -411,8 +452,13 @@ export function planPoliticsOrders(state: GameState, rules: PoliticsRules, count
       }
       if (ours * 1000 >= theirs * ratio && canDeclareWar(state, rules, country, target).ok) {
         out.push({ type: 'diplomacy.declareWar', country, target });
+        if (noting()) note(state.hour, country, target, 'plan.war', { target, why: `ambition from ${amb.notBefore}`, ours, theirs, needMilli: ratio });
+        // Wars meant to go with one already on (whileAtWar) are all declared on the same day, as the
+        // Low Countries were in 1940, rather than one a month (the army waited weeks for each).
+        if (amb.whileAtWar) continue;
         break;
       }
+      if (noting()) note(state.hour, country, target, 'plan.warWait', { target, ours, theirs, needMilli: ratio, why: ours * 1000 < theirs * ratio ? 'too weak' : (() => { const c = canDeclareWar(state, rules, country, target); return c.ok ? 'cannot declare' : c.reason; })() });
       continue;
     }
     const cmd: PoliticsCommand = { type: 'diplomacy.justify', country, target };

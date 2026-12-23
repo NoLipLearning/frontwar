@@ -1,0 +1,77 @@
+{
+  "note": "The decision checks: not what happened in a game but what the computer decided, read from its diary (src/sim/diary.ts) and the map each day by tools/lib/decisions.ts. Each check passes or fails with a figure; the lab counts how often each passes across games, beside the yardsticks in league.json. Dated checks (mainEffort, wars, borderDayOne windows) are Historical play only. Milli figures are thousandths. FrontWar's own list; see the plan 'Rebuilding the computer's war planning'.",
+  "majors": ["DEU", "ITA", "JPN", "SUN", "GBR", "FRA", "USA", "CHN"],
+  "mainEffort": {
+    "note": "Days in the window, while the two are at war, on which the country's main effort includes the enemy. Passes at minMilli or more.",
+    "minMilli": 700,
+    "windows": [
+      { "country": "DEU", "enemy": "POL", "from": "1939-09-07", "to": "1939-09-30" },
+      { "country": "DEU", "enemy": "FRA", "from": "1940-05-15", "to": "1940-06-20" },
+      { "country": "DEU", "enemy": "SUN", "from": "1941-07-01", "to": "1941-12-31" },
+      { "country": "DEU", "enemy": "SUN", "from": "1942-06-01", "to": "1943-12-31" },
+      { "country": "JPN", "enemy": "CHN", "from": "1937-09-01", "to": "1941-11-30" },
+      { "country": "SUN", "enemy": "DEU", "from": "1941-07-01", "to": "1945-04-30" },
+      { "country": "ITA", "enemy": "GBR", "from": "1940-09-01", "to": "1943-06-30" }
+    ]
+  },
+  "wars": {
+    "note": "Planned wars: each should start inside its window (Historical play). borderDayOne: on the war's first day, the share of the attacker's formations within hops provinces of the enemy's ground; passes at minMilli or more. Wars across the sea (border false) have no border check: their test is the crossings check.",
+    "hops": 3,
+    "minMilli": 600,
+    "list": [
+      { "attacker": "JPN", "defender": "CHN", "from": "1937-07-01", "to": "1938-01-01" },
+      { "attacker": "DEU", "defender": "POL", "from": "1939-08-15", "to": "1939-10-01" },
+      { "attacker": "DEU", "defender": "FRA", "from": "1939-08-25", "to": "1939-10-01", "border": false },
+      { "attacker": "SUN", "defender": "FIN", "from": "1939-11-01", "to": "1940-03-01" },
+      { "attacker": "ITA", "defender": "FRA", "from": "1940-06-01", "to": "1940-07-01" },
+      { "attacker": "DEU", "defender": "SUN", "from": "1941-05-15", "to": "1941-08-01" },
+      { "attacker": "JPN", "defender": "USA", "from": "1941-11-15", "to": "1942-01-15", "border": false },
+      { "attacker": "JPN", "defender": "GBR", "from": "1941-11-15", "to": "1942-01-15" },
+      { "attacker": "JPN", "defender": "IDN", "from": "1941-11-15", "to": "1942-02-15", "border": false }
+    ]
+  },
+  "objectives": {
+    "note": "Objective chains: each state should be an army's target while the two are at war, in this order. Passes when every state was aimed at by the 'by' day.",
+    "list": [
+      { "country": "JPN", "enemy": "CHN", "states": ["CHN-017", "CHN-007"], "by": "1938-12-31" },
+      { "country": "DEU", "enemy": "POL", "states": ["POL-005"], "by": "1939-10-15" },
+      { "country": "DEU", "enemy": "FRA", "states": ["FRA-009"], "by": "1940-07-15" },
+      { "country": "DEU", "enemy": "SUN", "states": ["SUN-091", "SUN-030", "SUN-044"], "by": "1941-12-31" },
+      { "country": "SUN", "enemy": "DEU", "states": ["SUN-091", "POL-005"], "by": "1944-12-31" }
+    ]
+  },
+  "stability": {
+    "note": "Plans stay put, per game month at war: main-effort changes, fronts redrawn and formations released from armies. Passes when the month's average stays at or under each cap.",
+    "mainChangesPerMonth": 2,
+    "redrawsPerMonth": 30,
+    "releasesPerMonth": 150
+  },
+  "idle": {
+    "note": "Share of a great power's formations, sampled weekly while it is at war, standing further than hops provinces from enemy ground or enemy formations. Passes at maxMilli or less. 'from' gives a country a later start (Britain and the US build up first).",
+    "hops": 2,
+    "maxMilli": 300,
+    "from": { "GBR": "1942-01-01", "USA": "1942-07-01" }
+  },
+  "crossings": {
+    "note": "Overseas wars: landings from the sea ordered by the 'by' day. Passes at min or more.",
+    "list": [
+      { "country": "GBR", "by": "1943-12-31", "min": 3 },
+      { "country": "USA", "by": "1943-12-31", "min": 3 },
+      { "country": "JPN", "by": "1942-06-30", "min": 3 }
+    ]
+  },
+  "peace": {
+    "note": "No peace by the stalemate rule between two great powers while both are in the world war (before 'until').",
+    "until": "1945-05-08"
+  },
+  "execution": {
+    "note": "When armies were told to attack, the share of formation-rounds that attacked or kept attacking. A figure, with a pass at minMilli or more.",
+    "minMilli": 150
+  },
+  "later": {
+    "note": "Checks the plan names that the old planner has nothing to measure yet; each arrives with its build step.",
+    "defence": "step 4 (defence plans and reserves)",
+    "power": "step 2 (one fighting-power measure)",
+    "air": "step 8 (allies and air)"
+  }
+}

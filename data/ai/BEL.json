@@ -1,0 +1,32 @@
+{
+ "note": "Belgium: back to neutrality from 1936, forts on the Meuse and the Albert canal (Eben-Emael); invaded on 10 May 1940. FrontWar's own values for its share of Arsenals and mix; attitudes from its alliances and quarrels of the time.",
+ "production": {
+  "peace": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  },
+  "war": {
+   "infantry_kit": 56,
+   "artillery": 20,
+   "support_kit": 14,
+   "fighter": 10
+  }
+ },
+ "ships": {
+  "destroyer": 0
+ },
+ "arsenalShareMilli": {
+  "build": 150,
+  "prepare": 550,
+  "war": 800,
+  "defend": 900
+ },
+ "prepareAtAlarmMilli": 450,
+ "attitudes": {
+  "DEU": -40,
+  "FRA": 30,
+  "GBR": 30
+ }
+}

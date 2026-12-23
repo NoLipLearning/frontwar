@@ -1,0 +1,110 @@
+{
+  "note": "Provinces of the built map cut into smaller ones (tools/lib/split-provinces.mjs, run by tools/build-map.mjs and by tools/split-provinces.mjs on the shipped map). The old ID stays on one part and the others get new IDs after the last, so every shipped ID stays valid. The Low Countries, Luxembourg, north-east France and Germany's west were cut to about 230 map cells a province (about 6,000 square km), as the campaign of May 1940 was fought over dozens of roads and towns, not the three provinces Belgium had. Each province of the area above 300 cells is cut into ceil(area / 230) parts. FrontWar's own choice, made in December 2026.",
+  "splits": [
+    {
+      "province": 183,
+      "into": 3,
+      "where": "BEL-001"
+    },
+    {
+      "province": 184,
+      "into": 2,
+      "where": "BEL-001"
+    },
+    {
+      "province": 185,
+      "into": 3,
+      "where": "BEL-001"
+    },
+    {
+      "province": 1011,
+      "into": 3,
+      "where": "DEU-001"
+    },
+    {
+      "province": 1013,
+      "into": 3,
+      "where": "DEU-001"
+    },
+    {
+      "province": 1015,
+      "into": 3,
+      "where": "DEU-002"
+    },
+    {
+      "province": 1017,
+      "into": 2,
+      "where": "DEU-002"
+    },
+    {
+      "province": 1018,
+      "into": 3,
+      "where": "DEU-002"
+    },
+    {
+      "province": 1023,
+      "into": 2,
+      "where": "DEU-004"
+    },
+    {
+      "province": 1026,
+      "into": 2,
+      "where": "DEU-004"
+    },
+    {
+      "province": 1251,
+      "into": 5,
+      "where": "FRA-007"
+    },
+    {
+      "province": 1253,
+      "into": 2,
+      "where": "FRA-007"
+    },
+    {
+      "province": 1254,
+      "into": 3,
+      "where": "FRA-008"
+    },
+    {
+      "province": 1256,
+      "into": 2,
+      "where": "FRA-008"
+    },
+    {
+      "province": 1257,
+      "into": 4,
+      "where": "FRA-009"
+    },
+    {
+      "province": 1258,
+      "into": 2,
+      "where": "FRA-009"
+    },
+    {
+      "province": 1260,
+      "into": 3,
+      "where": "FRA-009"
+    },
+    {
+      "province": 1268,
+      "into": 3,
+      "where": "FRA-012"
+    },
+    {
+      "province": 1903,
+      "into": 4,
+      "where": "NLD-001"
+    },
+    {
+      "province": 1905,
+      "into": 4,
+      "where": "NLD-001"
+    },
+    {
+      "province": 1906,
+      "into": 2,
+      "where": "NLD-001"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "note": "Theatres of war drawn once as areas of the map, so the computer's plan for a theatre lasts while the front moves (see 'Rebuilding the computer's war planning', step 2). A state belongs to the first area whose map-country prefixes include its ID's prefix and whose box holds its centre (lat and lon in hundredths of a degree, [from, to), null for no bound). The map-country is where the ground lies, not who owns or holds it, so Algeria stays in North Africa whoever rules it. States in no area are grouped by enemy as before. FrontWar's own areas.",
+  "areas": [
+    { "id": "east-north", "prefixes": ["SUN", "FIN", "EST", "LVA"], "lat": [5650, null], "lon": [null, 6000] },
+    { "id": "east-centre", "prefixes": ["SUN", "LTU", "LVA"], "lat": [5150, 5650], "lon": [null, 6000] },
+    { "id": "east-south", "prefixes": ["SUN"], "lat": [null, 5150], "lon": [null, 6000] },
+    { "id": "central-europe", "prefixes": ["DEU", "POL", "CSK", "AUT", "HUN", "LIE"] },
+    { "id": "west", "prefixes": ["FRA", "BEL", "NLD", "LUX", "CHE", "AND", "MCO"], "lat": [4100, null] },
+    { "id": "britain", "prefixes": ["GBR", "IRL", "IMN", "JEY", "GGY", "FRO", "ISL"], "lat": [4900, null] },
+    { "id": "scandinavia", "prefixes": ["NOR", "SWE", "DNK"] },
+    { "id": "iberia", "prefixes": ["ESP", "PRT", "GIB"], "lat": [3500, null] },
+    { "id": "italy", "prefixes": ["ITA", "MLT", "SMR", "VAT"] },
+    { "id": "balkans", "prefixes": ["YUG", "ALB", "GRC", "BGR", "ROU", "CYP", "TUR"], "lon": [null, 3000] },
+    { "id": "north-africa", "prefixes": ["EGY", "LBY", "TUN", "DZA", "MAR", "SAH", "ESP"] },
+    { "id": "middle-east", "prefixes": ["TUR", "SYR", "LBN", "ISR", "PSX", "JOR", "IRQ", "IRN", "SAU", "KWT", "YEM", "OMN", "ARE", "QAT", "BHR", "AFG", "SUN"], "lon": [null, 6000] },
+    { "id": "east-africa", "prefixes": ["ETH", "ERI", "SOM", "SOL", "DJI", "SDN", "SDS", "KEN", "UGA", "TZA"] },
+    { "id": "north-china", "prefixes": ["CHN", "MNG", "PRK", "KOR", "TAN", "XMC"], "lat": [3300, null] },
+    { "id": "south-china", "prefixes": ["CHN", "HKG", "TWN"] },
+    { "id": "southeast-asia", "prefixes": ["VNM", "LAO", "KHM", "THA", "MMR", "MYS", "SGP", "BRN"] },
+    { "id": "indies", "prefixes": ["IDN", "PHL", "TLS", "PNG"] },
+    { "id": "india", "prefixes": ["IND", "PAK", "BGD", "LKA", "NPL", "BTN", "KAS"] },
+    { "id": "japan", "prefixes": ["JPN"] },
+    { "id": "soviet-asia", "prefixes": ["SUN"] },
+    { "id": "pacific", "prefixes": ["AUS", "NZL", "GUM", "MNP", "PLW", "FSM", "SLB", "FJI", "VUT", "NCL", "KIR", "PYF", "WSM", "TON", "ASM"] },
+    { "id": "americas", "prefixes": ["USA", "CAN", "MEX", "CUB", "PAN", "GTM", "HND", "NIC", "CRI", "SLV", "BLZ", "JAM", "HTI", "DOM", "PRI"] }
+  ]
+}

@@ -101,10 +101,14 @@ describe('convoy raiding', () => {
   it('sinks convoys on a route with enemy submarines in it', () => {
     const { state, session } = raid({ submarine: 40 }, null);
     const before = state.countries.DEU!.convoys;
-    session.advance(24 * 4);
-    // Forty submarines sink about 1.6 convoys a day, never more in a day than the route carries.
-    expect(state.countries.DEU!.convoysSunk).toBe(6);
-    expect(state.countries.DEU!.convoys).toBe(before - 6);
+    const sailing = line(state, eastPrussia.id).convoys;
+    session.advance(24 * 100);
+    // Forty submarines could sink 1.6 convoys a day, but a route loses at most a small share of
+    // the convoys sailing it in a day (half a percent): a few a hundred days on a short route.
+    const most = Math.floor((100 * sailing * landRules.convoys.maxDailyShareMilli!) / MILLI);
+    expect(state.countries.DEU!.convoysSunk).toBeGreaterThan(0);
+    expect(state.countries.DEU!.convoysSunk).toBeLessThanOrEqual(most);
+    expect(state.countries.DEU!.convoys).toBe(before - state.countries.DEU!.convoysSunk);
   });
 
   it('does nothing in peacetime or away from the route', () => {

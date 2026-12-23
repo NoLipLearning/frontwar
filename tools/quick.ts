@@ -5,10 +5,12 @@
 //   npm run quick -- --war soviet --seeds 4 --fresh      (play the saves again after a rule change before the cut date)
 //
 // --war france: from 1 March 1940, until Paris falls or October 1940 (the window of the history yardstick, 6 months).
-// --war soviet: from 1 June 1941, until Moscow falls or March 1942. --until YYYY-MM-DD changes the end. --set path=value (repeatable) changes a rule after the cut; paths start with rules. or land.
+// --war soviet: from 1 June 1941, until Moscow falls or March 1942. --until YYYY-MM-DD changes the end. --force starts the war on its historical day (10 May 1940, 22 June 1941) if the computer has not. --set path=value (repeatable) changes a rule after the cut; paths start with rules. or land.
 // The first run of a seed plays the 1939 start up to the cut and keeps it in reports/quick/ (a few minutes);
 // later runs start from that save.
+import { checkSets } from './lib/knobs';
 import { defaultJobs, runJobs } from './lib/parallel';
+import { loadWorld } from './lib/world';
 import type { QuickResult, QuickWar } from './lib/quick';
 import { WARS } from './lib/quick';
 
@@ -19,7 +21,8 @@ export async function main(args: string[]): Promise<number> {
   if (!WARS[war]) throw new Error('--war must be france or soviet');
   const seeds = Number(value('seeds', '8')), first = Number(value('seed', '1'));
   const sets = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]!] : []));
-  const jobs = Array.from({ length: seeds }, (_, i) => ({ kind: 'quick', label: `seed ${first + i}`, params: { war, seed: first + i, sets, fresh: flag('fresh'), until: args.includes('--until') ? value('until', '') : undefined } }));
+  checkSets(loadWorld(), sets);
+  const jobs = Array.from({ length: seeds }, (_, i) => ({ kind: 'quick', label: `seed ${first + i}`, params: { war, seed: first + i, sets, fresh: flag('fresh'), force: flag('force'), until: args.includes('--until') ? value('until', '') : undefined } }));
   const t0 = Date.now();
   const results = await runJobs<QuickResult>(jobs, defaultJobs(), () => {});
   const spec = WARS[war];

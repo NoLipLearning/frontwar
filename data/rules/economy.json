@@ -276,6 +276,7 @@
       "gainMilli": 8
     },
     "yardEfficiencyNote": "Yards learn each kind of ship (convoys too) as Arsenal lines learn a product: the first of a kind is built at 10% efficiency, and every day the yards work on it they close 0.8% of the gap to 50%, the most. Work is counted against 50%, so a practised yard does the full shipyardOutputDailyMilli and a new one a fifth of it: about 56% after 100 days, 72% after six months, full speed after a year. The times below are for practised yards.",
+    "submarineCostNote": "A submarine costs a third of a destroyer, as a Type VII boat (about 770 tonnes, some 4.7 million Reichsmark) did against a fleet destroyer (some 2,000 tonnes). At 1,200,000 Germany's yards finished about one boat every two months, against some 50 in 1940 and over 200 a year from 1941, and its U-boat arm was gone by mid-1940. Changed 2026-12-21.",
     "parallelNote": "The yards build up to maxParallelShips ships at once, front of the queue first, sharing the yards evenly; no more than maxYardsPerShip yards work on one ship, so yards beyond 30 stand idle. Every yard after the first on one ship does yardFalloffMilli less of its work (2% each, never below 60%): ten yards on one hull work at 82% each. With ten yards a battleship takes about two and a half years and a destroyer about ten weeks.",
     "maxShipQueue": 10,
     "ships": {
@@ -289,7 +290,7 @@
         }
       },
       "submarine": {
-        "costMilli": 1200000,
+        "costMilli": 500000,
         "materialsMilli": {
           "chromium": 500
         }

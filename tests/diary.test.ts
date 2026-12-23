@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { GameSession, DIARY_CODES, loadGame, setDiary, sortedIds, type DiaryData, type WorldMap } from '../src/sim';
 import { RULES, buildLand, type Scenario } from '../src/game/setup';
@@ -10,9 +11,13 @@ const map = read('public/map/world.json') as WorldMap;
 const land = buildLand(map, read('public/scenario/1936.json') as Scenario);
 const start1939 = () => loadGame((read('public/scenario/1939.json') as { save: string }).save);
 
-function play(withDiary: boolean, days: number) {
+// The newest 1941 save: Germany's campaign against the Soviet Union is building up or under way.
+const save1941 = readdirSync('tests/saves').filter((f) => f.endsWith('-1941-war.json.gz')).sort((a, b) => Number(a.slice(1).split('-')[0]) - Number(b.slice(1).split('-')[0])).at(-1)!;
+const start1941 = () => loadGame(gunzipSync(readFileSync(`tests/saves/${save1941}`)).toString('utf8'));
+
+function play(withDiary: boolean, days: number, start = start1939) {
   const notes: { code: string; data: DiaryData }[] = [];
-  const session = new GameSession(start1939(), RULES, land);
+  const session = new GameSession(start(), RULES, land);
   session.aiCountries = sortedIds(session.state.countries);
   if (withDiary) setDiary({ note: (_h, _c, _s, code, data) => notes.push({ code, data }) });
   try {
@@ -37,5 +42,11 @@ describe("the computer's diary", () => {
     for (const n of told.notes) {
       for (const [, key] of DIARY_CODES[n.code]!.matchAll(/\{(\w+)\}/g)) expect(key! in n.data, `${n.code} lacks ${key}`).toBe(true);
     }
+  }, 120000);
+
+  it('words the plans of 1941 too, when a campaign plan takes the lead', () => {
+    const plain = play(false, 6, start1941);
+    const told = play(true, 6, start1941);
+    expect(told.session.fingerprint()).toBe(plain.session.fingerprint());
   }, 120000);
 });
