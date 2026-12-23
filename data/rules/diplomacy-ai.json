@@ -229,7 +229,7 @@
     {
       "country": "DEU",
       "target": "SUN",
-      "notBefore": "1941-04-01",
+      "notBefore": "1941-06-22",
       "minRatioMilli": 0,
       "notWhileFightingNote": "Germany turned east only after France had fallen: while France still holds Paris, the German army is needed in the west (league 2026-12-20: with France still standing, Germany attacked anyway and the Soviets took Berlin in 1941).",
       "notWhileFighting": ["FRA"]

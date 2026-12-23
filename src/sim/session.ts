@@ -235,7 +235,7 @@ export class GameSession {
     const book = this.rules.strategy?.campaigns;
     const list = book?.countries[country];
     if (!book || !list || this.state.options?.computer === 'free') return undefined;
-    return { list, buildUpMilli: book.buildUpMilli };
+    return { ...book, list };
   }
 
   /** A strategy with today's pressure from the Timeline layer put in, for Historical play (not in Free play, nor without anchors). */

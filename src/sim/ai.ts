@@ -101,6 +101,17 @@ export function buildingUpOn(campaign: Campaign, today: number): boolean {
 export interface CampaignBook {
   list: readonly Campaign[];
   buildUpMilli: number;
+  /**
+   * A campaign building up is the main effort already before its war, when no enemy at war stands
+   * with as much as this share (thousandths) of the power it gathers against. Absent: never while any
+   * enemy at war is worth a main effort.
+   */
+  leadMilli?: number;
+  /**
+   * While the main effort is short of formations, an army that only holds keeps this share
+   * (thousandths) of what its theatre needs to hold, and gives up the rest. Absent: a full army each.
+   */
+  holdKeepMilli?: number;
 }
 
 /**
@@ -979,6 +990,8 @@ export function musterWithRoom(state: GameState, land: LandData, country: Countr
 
 /** Formations the theatres that only hold send the main effort in a day, when it is short. */
 const MAIN_MOVES_A_DAY = 6;
+/** An army that only holds a small front keeps at least this many formations (`holdKeepMilli`). */
+const HOLDING_ARMY_LEAST = 6;
 /** Fast formations an army that only holds gives back to the main effort in a day. */
 const FAST_SWAPS_A_DAY = 3;
 /** Fast formations each other army of the main effort sends the spearhead in a day: all of them, before the attack goes in. */
@@ -2510,7 +2523,12 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     return (walkable.length > 0 ? walkable : ts).filter((t) => t.strength * 10 >= ownStrength && (building(t) || near(t) * 10 >= ownStrength));
   };
   const now = list.filter((t) => !t.coming);
-  const worthy = worthyOf(now).length > 0 ? worthyOf(now) : worthyOf(list.filter((t) => t.coming));
+  const current = worthyOf(now);
+  // A great war being prepared outranks what is left of the last one: in the spring of 1941 a British
+  // beachhead kept Germany's main effort while the Red Army, seven times as strong, stood in Poland.
+  const lead = campaigns?.leadMilli;
+  const prepared = lead === undefined ? [] : worthyOf(list.filter(building)).filter((t) => current.every((c) => c.strength * MILLI < t.strength * lead));
+  const worthy = prepared.length > 0 ? prepared : current.length > 0 ? current : worthyOf(list.filter((t) => t.coming));
   // Enemies its strategy names as foes (a negative attitude) come first: Germany takes Poland,
   // then France, before it turns on Romania for keeping a promise to Poland.
   const foe = (t: Theatre) => t.enemies.some((e) => (strategy?.attitudes?.[e] ?? 0) < 0);
@@ -2655,6 +2673,32 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       limit.set(army.id, most);
       left -= most;
       if (army.units.length > most) commands.push({ type: 'army.release', country, units: army.units.slice(Math.max(most, army.units.length - FAST_SWAPS_A_DAY)) });
+    }
+  }
+  // A small front does not tie down a full army while the main effort is short: four corners held
+  // by a few British and Yugoslav formations had 96 German ones facing them in June 1941.
+  const keep = campaigns?.holdKeepMilli;
+  if (keep !== undefined && style.mainWantMilli && main.armies.length > 0 && main.armies.reduce((n, a) => n + a.units.length, 0) < formationsFor(main.strength, style.mainWantMilli)) {
+    for (const t of list) {
+      if (t === main || t.coming || capped.has(t) || t.armies.length === 0) continue;
+      const each = Math.max(HOLDING_ARMY_LEAST, Math.ceil(formationsFor(facingStrength(t), Math.floor((style.holdMilli * keep) / MILLI)) / t.armies.length));
+      if (each >= size) continue;
+      for (const army of t.armies) {
+        limit.set(army.id, each);
+        const over = army.units.slice(each).filter((u) => !isFast(state, land, u)).slice(0, MAIN_MOVES_A_DAY);
+        if (over.length > 0) commands.push({ type: 'army.release', country, units: over });
+      }
+    }
+  }
+  // Thin armies of the main effort join up, one a day: an army of six judges every attack hopeless
+  // where one of twenty-four would go. Its formations go to the others the next day.
+  if (keep !== undefined && main.armies.length > 1) {
+    const thin = [...main.armies].sort((a, b) => a.units.length - b.units.length || (a.id < b.id ? 1 : -1))[0]!;
+    const room = main.armies.reduce((n, a) => (a === thin ? n : n + Math.max(0, size - a.units.length)), 0);
+    if (thin.units.length < size && room >= thin.units.length) {
+      commands.push({ type: 'army.disband', country, army: thin.id });
+      main.armies.splice(main.armies.indexOf(thin), 1);
+      armies.splice(armies.indexOf(thin), 1);
     }
   }
   // Objectives of the campaigns: the armies of a campaign, north to south, share out its axes in
