@@ -38,10 +38,14 @@ interface Group { name: string; sector: string[]; enemy: string; targets: number
 
 /** The world of 1 April 1940 with the Low Countries still at peace: the 1939 start played on by the computer, whose Germany is kept from attacking them early. */
 function springWorld(world: World, seed: number, fresh: boolean): string {
-  const dir = join(process.cwd(), 'reports', 'quick'), file = join(dir, `breakthrough-seed${seed}.save`);
+  const dir = join(process.cwd(), 'reports', 'quick'), file = join(dir, `breakthrough-spring-seed${seed}.save`);
   if (!fresh && existsSync(file)) return readFileSync(file, 'utf8');
   const session = computerGame(world, seed, '1939');
-  session.withhold = (c) => c.type === 'diplomacy.declareWar' && c.country === ME && ['BEL', 'NLD', 'LUX', 'DNK', 'NOR'].includes(c.target);
+  // Germany also waits behind its western border once Poland is beaten, as in the winter of 1939-40, so that
+  // every world starts the attack with a rested army and the test measures the attack alone.
+  session.withhold = (c) => ('country' in c && c.country === ME) && (
+    (c.type === 'diplomacy.declareWar' && ['BEL', 'NLD', 'LUX', 'DNK', 'NOR'].includes(c.target))
+    || (c.type === 'army.execute' && c.on && session.state.armies[c.army]?.enemy !== 'POL'));
   const target = dayFromText(GATHER) * HOURS_PER_DAY;
   while (session.state.hour < target) session.advance(HOURS_PER_DAY);
   const save = saveGame(session.state);

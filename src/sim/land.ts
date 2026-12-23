@@ -280,6 +280,27 @@ export function friendsOf(state: GameState, country: CountryId): Set<CountryId> 
   return out;
 }
 
+/** `friendsOf` for many countries from one pass over the access list: the same sets, each worked out when first asked for. */
+export function friendsFinder(state: GameState): (country: CountryId) => Set<CountryId> {
+  let hosts: Map<CountryId, CountryId[]> | undefined;
+  const sides = new Map<CountryId, Set<CountryId>>();
+  return (country) => {
+    let out = sides.get(country);
+    if (out) return out;
+    if (!hosts) {
+      hosts = new Map();
+      for (const key in state.diplomacy?.access ?? {}) {
+        const at = key.indexOf('>'), guest = key.slice(0, at), list = hosts.get(guest);
+        if (list) list.push(key.slice(at + 1));
+        else hosts.set(guest, [key.slice(at + 1)]);
+      }
+    }
+    sides.set(country, (out = new Set([country])));
+    for (const host of hosts.get(country) ?? []) if (state.countries[host] && !atWar(state, country, host)) out.add(host);
+    return out;
+  };
+}
+
 /** How fast the train runs into province `p` (km a day; 0: no railway there). */
 export function railKmPerDay(state: GameState, land: LandData, rail: RedeployRules, p: ProvinceId): number {
   if (rail.kmPerInfrastructure === undefined) return rail.kmPerDay;
@@ -837,8 +858,7 @@ function supplyIndex(state: GameState, land: LandData, idsOf?: ReadonlyMap<Count
     }
     return ports.get(country) ?? [];
   };
-  const sides = new Map<CountryId, Set<CountryId>>();
-  const friends = (c: CountryId) => { let s = sides.get(c); if (!s) sides.set(c, (s = friendsOf(state, c))); return s; };
+  const friends = friendsFinder(state);
   return { ownedStates, heldStates, lostProvinces, held, unitIdsOf, stretches, portsHeldBy, sideCache: new Map(), friends };
 }
 
@@ -1102,6 +1122,7 @@ function shareStateCapacity(state: GameState, land: LandData, table: Map<string,
       const u = state.units[id]!;
       if (only.has(u.owner)) continue;
       const st = land.state[u.province]!;
+      if (!byState.has(st)) continue;
       let m = outside.get(st);
       if (!m) outside.set(st, (m = new Map()));
       m.set(u.owner, (m.get(u.owner) ?? 0) + supplyDemandMilli(land, u, state));

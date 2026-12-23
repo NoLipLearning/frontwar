@@ -190,6 +190,23 @@ describe('offensives', () => {
     for (const p of after.spearhead) expect(after.contacts.some((c) => c.own === p && !blocked.has(c.foe))).toBe(true);
   });
 
+  it('gathers a broad front at a point of its own, each army of the country at a different one', () => {
+    const { session, army } = withArmy(ops.maxUnitsPerArmy);
+    session.issue({ type: 'army.front', country: 'DEU', army: army.id, enemy: 'POL', sector: [] });
+    session.issue({ type: 'army.arrow', country: 'DEU', army: army.id, target: warsaw, style: 'broad' });
+    const state = session.state;
+    const held = holders(state, land), hops = targetHopsOf(land, warsaw, ops.targetSearchDepth);
+    const look = () => operationPicture(state, land, state.armies[army.id]!, held, contactsOf(land, held, 'DEU'), hops);
+    const first = look();
+    expect(first.focus).toBeGreaterThan(0);
+    // At least the rule's share of the army stands round its point.
+    const massed = first.front.reduce((n, p, i) => n + (first.spearhead.includes(p) ? first.wanted[i]! : 0), 0);
+    expect(massed * 1000).toBeGreaterThanOrEqual(ops.focus!.broadShareMilli! * army.units.length);
+    // Another German army already has that point: this one picks another.
+    state.armies['ZZ-other'] = { ...state.armies[army.id]!, id: 'ZZ-other', units: [], focus: first.focus! };
+    expect(look().focus).not.toBe(first.focus);
+  });
+
   it('cannot run without an arrow, and an arrow needs a front', () => {
     const { session, army } = withArmy();
     expect(session.issue({ type: 'army.execute', country: 'DEU', army: army.id, on: true }).ok).toBe(false);
