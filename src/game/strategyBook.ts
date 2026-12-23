@@ -28,6 +28,6 @@ import type { Campaign, Strategy, StrategyBook, TheatreArea } from '../sim';
 export const STRATEGIES: StrategyBook = {
   default: defaults as unknown as Strategy,
   theatres: theatres.areas as unknown as TheatreArea[],
-  campaigns: { buildUpMilli: campaigns.buildUpMilli, countries: campaigns.countries as unknown as Record<string, Campaign[]> },
+  campaigns: { buildUpMilli: campaigns.buildUpMilli, leadMilli: campaigns.leadMilli, holdKeepMilli: campaigns.holdKeepMilli, countries: campaigns.countries as unknown as Record<string, Campaign[]> },
   countries: { DEU: deu, ITA: ita, JPN: jpn, SUN: sun, GBR: gbr, FRA: fra, USA: usa, CHN: chn, POL: pol, ESP: esp, FIN: fin, ROU: rou, HUN: hun, BGR: bgr, GRC: grc, YUG: yug, NLD: nld, BEL: bel } as unknown as Record<string, Partial<Strategy>>,
 };
