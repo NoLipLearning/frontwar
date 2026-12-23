@@ -176,6 +176,11 @@ export interface OperationRules {
    */
   deepAttackMilli?: number;
   /**
+   * A province that falls to the enemy halts the formations the plan was marching to it or through
+   * it, so the army weighs anew whether to attack there. Absent: they march on into the enemy.
+   */
+  haltAtLost?: boolean;
+  /**
    * Exploitation: formations at least `fastKmPerDay` fast, in an army on the offensive, drive on
    * through up to `provinces` provinces of empty enemy ground in one order, once they have
    * `readyOrganisationMilli` of their organisation, and do not halt before beaten enemies (under
