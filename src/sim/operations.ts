@@ -128,6 +128,8 @@ export interface ArmyState {
   orderUntilDay?: number;
   /** Fallback line: provinces behind the front where worn formations rest and dig in (`fallback` rules). Absent = none. */
   fallback?: ProvinceId[];
+  /** The hour it last took the target of its arrow. Absent = never. */
+  tookHour?: number;
   /** A sea-landing plan: the coastal province to land on and the hour the plan was drawn. Absent = none. */
   invasion?: { target: ProvinceId; since: number };
 }
@@ -180,6 +182,11 @@ export interface OperationRules {
    * it, so the army weighs anew whether to attack there. Absent: they march on into the enemy.
    */
   haltAtLost?: boolean;
+  /**
+   * The reserve of an army (formations its line cannot feed) waits within this many states of the
+   * line. Absent: it stays wherever it is fed, however far from the front that is.
+   */
+  reserveWithin?: number;
   /**
    * Exploitation: formations at least `fastKmPerDay` fast, in an army on the offensive, drive on
    * through up to `provinces` provinces of empty enemy ground in one order, once they have
@@ -269,7 +276,11 @@ function atObjective(state: GameState, land: LandData, army: ArmyState, held: re
   const partner = army.pincer ? state.armies[army.pincer] : undefined;
   if (army.pincer && (partner?.pincer !== army.id || partner.units.length === 0)) unlinkPincer(state, army.id);
   if (army.pincer) return pincerClosed(state, land, army, held);
-  if (army.target > 0 && held[army.target] === army.owner) { army.target = 0; army.executing = false; }
+  if (army.target > 0 && held[army.target] === army.owner) {
+    if (army.executing) army.tookHour = state.hour;
+    army.target = 0;
+    army.executing = false;
+  }
   return false;
 }
 
@@ -802,6 +813,21 @@ function foreignCounter(state: GameState): (country: CountryId) => ProvinceCount
   };
 }
 
+/** The states within `steps` states of these, themselves included. */
+function statesWithin(land: LandData, from: ReadonlySet<string>, steps: number): Set<string> {
+  const out = new Set(from);
+  let edge = [...from];
+  for (let i = 0; i < steps && edge.length > 0; i++) {
+    const next: string[] = [];
+    for (const id of edge) for (const n of land.stateNeighbours[land.stateIndex[id]!]!) {
+      const at = land.stateIds[n]!;
+      if (!out.has(at)) { out.add(at); next.push(at); }
+    }
+    edge = next;
+  }
+  return out;
+}
+
 /** The nearest province with room, by hops over the army's own ground, from where a formation stands. */
 /** Marks for one search at a time, reused between searches: a province is seen when its mark is the search's number. */
 interface SearchMarks { mark: Int32Array; round: number }
@@ -832,11 +858,11 @@ function nearestOpening(land: LandData, held: CountryId[], side: ReadonlySet<Cou
 }
 
 /** The nearest province of the country's own, from `from`, in a state that `fits`; 0 when none is in reach. */
-function nearestRoom(land: LandData, held: CountryId[], country: CountryId, from: ProvinceId, fits: (stateId: string) => boolean, marks: SearchMarks): ProvinceId {
+function nearestRoom(land: LandData, held: CountryId[], country: CountryId, from: ProvinceId, fits: (stateId: string) => boolean, marks: SearchMarks, depth = 20): ProvinceId {
   const round = ++marks.round;
   marks.mark[from] = round;
   let frontier = [from];
-  for (let d = 0; d < 20 && frontier.length > 0; d++) {
+  for (let d = 0; d < depth && frontier.length > 0; d++) {
     const next: ProvinceId[] = [];
     let found = 0;
     for (const at of frontier) {
@@ -1268,9 +1294,20 @@ export function runOperations(state: GameState, land: LandData): void {
     if (room && (picture.reserve ?? 0) > 0 && left.length > 0 && !noRoom.has(army.owner)) {
       const lineStates = new Set(picture.front.map((p) => land.state[p]!));
       const still: UnitState[] = [];
+      let close: Set<string> | undefined, noBehind = false;
       for (const u of left) {
         if (u.path.length > 0) continue;
         const here = land.state[u.province]!;
+        // Too far off to be of use: it waits in the nearest state behind the line that has room.
+        if (rules.reserveWithin !== undefined && !(close ??= statesWithin(land, lineStates, rules.reserveWithin)).has(here) && !noBehind) {
+          const to = nearestRoom(land, held, army.owner, u.province, (id) => !lineStates.has(id) && close!.has(id) && (countryLoad.get(id) ?? 0) < feeds(id), (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }), 80);
+          if (to === 0) noBehind = true;
+          else if (march(state, land, u, to, held, land.rules.redeploy ? (standing ??= standingUnits(state)) : undefined)) {
+            countryLoad.set(here, (countryLoad.get(here) ?? 0) - 1);
+            countryLoad.set(land.state[to]!, (countryLoad.get(land.state[to]!) ?? 0) + 1);
+            continue;
+          }
+        }
         if (state.states[here]?.owner !== army.owner || (countryLoad.get(here) ?? 0) <= feeds(here)) continue;
         const to = noRoom.has(army.owner) ? 0 : nearestRoom(land, held, army.owner, u.province, (id) => !lineStates.has(id) && (countryLoad.get(id) ?? 0) < feeds(id), (marks ??= { mark: new Int32Array(land.neighbours.length), round: 0 }));
         if (to === 0) noRoom.add(army.owner);

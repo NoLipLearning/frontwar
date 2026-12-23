@@ -86,6 +86,7 @@ function effectBadge(e: Effect): GoalBadge | undefined {
     case 'equipment': return EQUIPMENT_BADGE[e.equipment as string];
     case 'build': return BUILDING_BADGE[e.building as string];
     case 'resource': return RESOURCE_BADGE[e.resource as string];
+    case 'infrastructureIn': return 'roads';
     case 'researchBonus': return BRANCH_BADGE[e.branch as string] ?? 'research';
     case 'researchSlot': return 'research-slot';
     case 'popularity': return `ideology-${e.ideology as string}` as GoalBadge;

@@ -43,6 +43,10 @@
   "FIN": -20,
   "GBR": -10
  },
+ "holdUntilNote": "The Red Army fought on the defensive from June 1941, with local counter-blows, until its counter-offensive before Moscow on 5 December 1941. Historical play only: until this day it takes back its own ground but takes no offensive into Germany's. Without it the computer's Soviet Union drove into Poland in July 1941.",
+ "holdUntil": {
+  "DEU": "1941-12-05"
+ },
  "treaties": [
   {
    "with": "POL",

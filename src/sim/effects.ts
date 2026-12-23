@@ -47,6 +47,8 @@ export type WorldEffect =
   | { type: 'give'; to: CountryId; equipment?: string; amount: number }
   /** More raw material a year from a state of the country (the capital's if not named), in thousand tonnes. */
   | { type: 'resource'; resource: string; amount: number; state?: StateId }
+  /** `levels` more infrastructure, up to 5, in each of these states the country owns: roads and railways built up in a region. */
+  | { type: 'infrastructureIn'; states: StateId[]; levels: number }
   /** `from` demands these states from their owner, who is asked: give them up, or `from` gets a war goal. */
   | { type: 'demand'; from: CountryId; states: StateId[] }
   /** These states go to `to` if `from` (default '@') still owns them. Its formations there go home. */
@@ -74,7 +76,7 @@ export type WorldEffect =
 
 export const WORLD_EFFECTS: ReadonlyArray<WorldEffect['type']> = [
   'stability', 'warSupport', 'popularity', 'alarm', 'guarantee', 'endGuarantee', 'joinFactionOf', 'joinWarsOf', 'leaveFaction', 'treaty', 'breakTreaty', 'warGoal',
-  'war', 'peace', 'give', 'resource', 'demand', 'transferStates', 'annexedBy', 'raise', 'manpower', 'equipment', 'convoys', 'command', 'mandate', 'leader', 'condition', 'endCondition',
+  'war', 'peace', 'give', 'resource', 'infrastructureIn', 'demand', 'transferStates', 'annexedBy', 'raise', 'manpower', 'equipment', 'convoys', 'command', 'mandate', 'leader', 'condition', 'endCondition',
 ];
 
 export function isWorldEffect(effect: { type: string }): effect is WorldEffect {
@@ -214,6 +216,12 @@ export function applyWorldEffect(state: GameState, ctx: EffectContext, self: Cou
       region.resources[effect.resource] = Math.max(0, (region.resources[effect.resource] ?? 0) + effect.amount);
       break;
     }
+    case 'infrastructureIn':
+      for (const id of [...effect.states].sort()) {
+        const region = state.states[id];
+        if (region?.owner === self) region.infrastructure = Math.max(region.infrastructure, Math.min(5, region.infrastructure + effect.levels));
+      }
+      break;
     case 'demand':
       if (ctx.land) makeDemand(state, me(effect.from), effect.states);
       break;
