@@ -32,7 +32,7 @@ npm run host
 
 This builds the game and starts the multiplayer server on http://localhost:8080. Open that
 address, click **Multiplayer**, type your name and click **Host a game**. You get a four-letter
-room code. Pick your country, and when everyone is in, click **Start the game**. To continue a
+room code. Choose the start (January 1936 or August 1939), pick your country, and when everyone is in, click **Start the game**. To continue a
 saved game together, click **Load** before you start.
 
 Friends open the host's address, click **Multiplayer**, type the room code and click **Join**,
@@ -43,15 +43,18 @@ the computer is playing; whoever leaves hands their country back to the computer
   empty for an open room.
 - **Same game for everyone:** the room only lets in players with the same game version and the same
   rules as the host, and says which version to get. A different version would make the games drift apart.
-- **Dropped connection:** the game tries to get back in by itself, five times over about half a
-  minute, to the same place and country. A reload of the page in the same browser also gets the same
-  place back. While someone is away the computer plays their country.
+- **Dropped connection:** the game keeps trying to get back in for half an hour, to the same place and
+  country. A reload of the page in the same browser also gets the same place back. While someone is
+  away the computer plays their country. The room itself lives on for half an hour after the last
+  player has gone, so nobody loses the game when the host's browser closes.
+- **Saves:** every player's browser keeps autosaves of the shared game, so any of you can host it again.
 - **A slow player:** the game slows to the slowest computer, and the Multiplayer panel says who it is waiting for.
 - **Out of step:** if one computer's game ever differs from the host's, it is replaced with the host's
   automatically, and that player can download a report of it to send with a bug report.
 
 The host's address must be reachable by friends:
-- on the same home network, use the host computer's local address, for example http://192.168.1.20:8080;
+- on the same home network, use the host computer's local address, for example http://192.168.1.20:8080
+  (`npm run host` prints it when it starts);
 - over the internet, the simplest is a free Cloudflare quick tunnel: install `cloudflared`, run
   `cloudflared tunnel --url http://localhost:8080` and share the https address it prints. No account
   is needed. The address changes every time, it is meant for playing rather than running all the

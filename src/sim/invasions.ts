@@ -3,7 +3,7 @@ import { READY_ORGANISATION_MILLI, ownArmyOf, portGuards, roundFor, type AiRound
 import type { Command } from './commands';
 import { note, noting } from './diary';
 import { friendsOf, type LandData } from './land';
-import { convoysInLandings, hasNavalSuperiority, sailKm } from './landings';
+import { closedStrait, convoysInLandings, hasNavalSuperiority, sailKm } from './landings';
 import type { ArmyState } from './operations';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { coolingDown, forcesHeldBack, heldBack, offensiveOf, type Strategy } from './strategy';
@@ -141,6 +141,13 @@ function bestCoast(state: GameState, land: LandData, country: CountryId, round: 
     if (ok === undefined) clear.set(sea, (ok = hasNavalSuperiority(state, land, country, sea)));
     return ok;
   };
+  const barred = new Map<string, boolean>();
+  const closedTo = (a: number, b: number) => {
+    const key = `${a}>${b}`;
+    let shut = barred.get(key);
+    if (shut === undefined) barred.set(key, (shut = closedStrait(state, land, country, a, b) !== undefined));
+    return shut;
+  };
   let best: { province: ProvinceId; points: number; way: boolean; why: string } | undefined;
   for (const foe of fair) for (const p of round.provincesOf.get(foe) ?? []) {
     const sea = land.seaOf[p] ?? 0;
@@ -148,7 +155,7 @@ function bestCoast(state: GameState, land: LandData, country: CountryId, round: 
     const beaches = [p, ...land.neighbours[p]!.filter((n) => land.seaOf[n] === sea && foes.has(held[n]!) && !guarded(n))].slice(0, 1 + rules.armyPlan!.spreadProvinces);
     if (beaches.length < force.minBeaches) continue;
     let km = -1;
-    for (const port of zones.values()) { const d = sailKm(land, port, p); if (d >= 0 && (km < 0 || d < km)) km = d; }
+    for (const port of zones.values()) { const d = sailKm(land, port, p); if (d >= 0 && !closedTo(land.seaOf[port]!, sea) && (km < 0 || d < km)) km = d; }
     if (km < 0) continue;
     const around = new Set<ProvinceId>([p]);
     for (let d = 0; d < 2; d++) for (const q of [...around]) for (const n of land.neighbours[q]!) around.add(n);

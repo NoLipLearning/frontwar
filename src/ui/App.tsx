@@ -1,4 +1,3 @@
-import { brief3Url } from './brief3';
 import type { MusicMood } from './audio/playlist';
 import { language, locale } from './lang/language';
 import { EventsPanel } from './EventsPanel';
@@ -38,6 +37,7 @@ import { recordEquipment } from './equipmentHistory';
 import { ALL_MODES, STATE_MODES, buildRoomColour, skyOf, type ModeContext } from './mapModes';
 import { mapTip } from './mapTips';
 import { ConfirmHost, askConfirm, confirming } from './confirm';
+import { EndScreen } from './EndScreen';
 import { outcomeSeenOnOpen } from './shell';
 import { Outliner } from './Outliner';
 import { IconLabel } from './SkinIcon';
@@ -1115,22 +1115,11 @@ export function App() {
         </>}
       />
 
-      {game.state.outcome && game.state.outcome.hour !== outcomeSeen && (
-        <div className="outcome panel" data-testid="outcome">
-          {(() => {
-            const o = game.state.outcome!;
-            const url = brief3Url(o.kind === 'domination' ? (o.country === player ? 'end-victory' : 'end-defeat') : 'end-the-long-game-ends-in-2100');
-            return url ? <img className="outcome-picture" src={url} alt="" /> : null;
-          })()}
-          <h1>
-            {game.state.outcome.kind === 'domination'
-              ? t('outcome.domination', { name: countryName(game.state, game.state.outcome.country) })
-              : t('outcome.date', { year: dateFromHour(game.state.outcome.hour).year, name: countryName(game.state, game.state.outcome.country) })}
-          </h1>
-          {game.state.outcome.country === player && <p>{t('outcome.youWon')}</p>}
-          <button onClick={() => setOutcomeSeen(game.state.outcome!.hour)}>{t('outcome.continue')}</button>
-          <button data-testid="outcome-replay" onClick={() => { setOutcomeSeen(game.state.outcome!.hour); openReplay(); }}>{st('replay.outcome')}</button>
-        </div>
+      {started && game.land && game.state.outcome && game.state.outcome.hour !== outcomeSeen && (
+        <EndScreen state={game.state} land={game.land} player={player} stats={game.stats} colourOf={colourOf}
+          onContinue={() => setOutcomeSeen(game.state.outcome!.hour)}
+          onReplay={() => { setOutcomeSeen(game.state.outcome!.hour); openReplay(); }}
+          onCharts={() => { setOutcomeSeen(game.state.outcome!.hour); setScreen('charts'); }} />
       )}
       {game.ready && game.land && game.state.countries[player] && Object.keys(game.state.states).length > 0 && !isAlive(game.state, player) && (
         <div className="fallen panel" data-testid="fallen">{t('outcome.fallen', { name: countryName(game.state, player) })}{!peaceCard && started && <> <button onClick={() => setPeaceCard({ kind: 'gone', winner: '' })}>{pt('card.pick')}</button></>}</div>

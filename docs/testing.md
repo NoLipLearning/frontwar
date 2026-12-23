@@ -192,6 +192,10 @@ The league asks what happened; this asks what the computer decided, so a failed 
 
 `npm run decisions -- --games 4 --seed 1 --start 1939|1936 --until 1945-05-01` writes `reports/decisions/summary.md` (how often each check passed), `seed-N.md` (each game's scorecard with its figures) and `results.json`. Another tool can score its own games: make a `DecisionWatch(land)`, call `begin(session)`, hand it to the simulation as the diary (or forward notes to it), pass `GameSession.onCommand` to `command`, call `day(session)` after each game day and `finish(state)` at the end; `values` are plain numbers (`dec.<C>.<check>[.<enemy>]` = 1 or 0, `.value` the figure, `dec.<check>.threshold` the bar).
 
+## Multiplayer over a real server: `npm run net-soak`
+
+`npm run net-soak` starts the real relay, joins several players over real connections, plays on with drops, returns and a late joiner, and fails when any two games differ. Run it after changing `server/relay.ts`, `src/net/` or `GameSession`; the options are at the top of `tools/net-soak.ts`. `tests/multiplayer.test.ts` holds the quick checks.
+
 ## The offline lab: `npm run lab:pack`
 
 The lab is a folder anyone can run with only Node.js 22 or 24 installed: no repository, no `npm install`, no server. A menu (or `node run.mjs ...`) runs 1,000 battles, the West test (France 1940), the East test (Russia 1941), the Winter War, a China run, a whole campaign or a continuation from saved worlds, with a handful of rule numbers changed per setting (attack, breakthrough, fort strength, organisation recovery, manpower refill, German attack odds, and a few more). It writes a results page, CSV tables and a short brief, and fits a simple model that suggests the next numbers to try. `Plan-Builder.html` makes a plan file in the browser.

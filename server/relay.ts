@@ -569,7 +569,10 @@ export function startRelay(options: RelayOptions): Promise<Relay> {
       }
     });
     // Without a listener a broken frame or an oversized message would bring the whole server down.
-    socket.on('error', (error) => log(`a connection failed: ${error.message}`));
+    socket.on('error', (error) => {
+      log(`a connection failed: ${error.message}`);
+      socket.terminate();
+    });
     alive.add(socket);
     socket.on('pong', () => alive.add(socket));
     socket.on('close', () => {

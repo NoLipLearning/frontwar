@@ -188,4 +188,22 @@ describe('an army\'s landing plan', () => {
     ((state.diplomacy ??= {} as NonNullable<GameState['diplomacy']>).access ??= {})['USA>GBR'] = 1;
     expect(checkLanding(state, land, 'USA', 'GI', target, 'sea')).toBeNull();
   });
+
+  it('keeps the army that got ashore on its beachhead, though only another enemy far away has troops to count', () => {
+    // Formations ashore in Brittany with no French formation about, and eight Italian ones round a corner of Italy that Britain holds.
+    const beach = world.provinces.find((p) => land.state[p.id] === 'FRA-013' && land.seaOf[p.id])!.id;
+    const inland = world.provinces.find((p) => land.state[p.id]?.startsWith('ITA') && land.neighbours[p.id]!.some((n) => land.state[n]?.startsWith('ITA')))!.id;
+    const corner = land.neighbours[inland]!.find((n) => land.state[n]?.startsWith('ITA'))!;
+    const { state, session, army } = britain(force.minUnits + 2, Array.from({ length: 8 }, () => ({ owner: 'ITA', province: inland })), beach);
+    session.issue({ type: 'diplomacy.declareWar', country: 'GBR', target: 'ITA' });
+    expect(atWar(state, 'GBR', 'ITA')).toBe(true);
+    state.control = { ...state.control, [beach]: 'GBR', [corner]: 'GBR' };
+    army.enemy = 'FRA';
+    army.plan = 'front';
+    const campaigns = { leadMilli: 1000, list: [{ id: 'west', enemies: ['FRA'] }] } as unknown as Parameters<typeof planOperations>[6];
+    const orders = planOperations(state, land, 'GBR', undefined, strategy, undefined, campaigns);
+    expect(orders.find((c) => c.type === 'ai.main')).toMatchObject({ theatre: 'FRA' });
+    const arrow = orders.find((c) => c.type === 'army.arrow' && c.army === army.id) as { target: number } | undefined;
+    expect(ownerOf(arrow!.target)).toBe('FRA');
+  });
 });

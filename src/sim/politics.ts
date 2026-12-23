@@ -4,7 +4,7 @@ import { workshopTotals } from './economy';
 import { modifierOf } from './conditions';
 import { isPlayer } from './options';
 import { MILLI, sortedIds, type CountryId, type GameState, enemyHeld } from './state';
-import { conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type Conflict, type WarReason, type WarSide } from './wars';
+import { canFight, conflictById, conflictsOf, countriesAtWar, joinWar, leaderOf, openWar, otherSide, sideOf, syncWars, type Conflict, type WarReason, type WarSide } from './wars';
 import { treatyBreakWait, underTreaty, type GuaranteeOffer, TreatyOffer, type TreatyRules } from './treaties';
 import type { LendLeaseStreamRules } from './shipping';
 import type { PeaceOffer, RelationsRules } from './relations';
@@ -876,7 +876,7 @@ export function callToArms(state: GameState, rules: PoliticsRules, war: number, 
   if (d.offers.some((o) => o.kind === 'callToArms' && o.war === war && o.to === to)) return;
   if (d.offers.length >= rules.faction.maxOffers) return;
   const conflict = conflictById(state, war);
-  if (conflict && truceInWar(state, to, conflict, side)) return;
+  if ((conflict && truceInWar(state, to, conflict, side)) || !canFight(state, to)) return;
   const offer: Offer = { id: ++d.nextOfferId, kind: 'callToArms', from, to, faction: '', untilDay: today(state) + (rules.callToArms?.offerDays ?? rules.faction.offerDays), war, side };
   if (renewed) offer.renewed = true;
   d.offers.push(offer);
@@ -896,7 +896,7 @@ export function alliesToCall(state: GameState, war: number, country: CountryId):
   const foe = leaderOf(conflict, otherSide(side));
   const asked = new Set(state.diplomacy.offers.filter((o) => o.kind === 'callToArms' && o.war === war).map((o) => o.to));
   const pool = f.leader === country ? f.members : [f.leader];
-  return pool.filter((m) => m !== country && state.countries[m] && !sideOf(conflict, m) && !asked.has(m) && !overlordOf(state, m) && !areAllied(state, m, foe) && !truceInWar(state, m, conflict, side) && !neutral(state, m)).sort();
+  return pool.filter((m) => m !== country && state.countries[m] && !sideOf(conflict, m) && !asked.has(m) && !overlordOf(state, m) && !areAllied(state, m, foe) && !truceInWar(state, m, conflict, side) && !neutral(state, m) && canFight(state, m)).sort();
 }
 
 /** Joins a war on the side it was called to, with its subjects. Faction leaders who join call their own members. */
@@ -904,7 +904,7 @@ function answerCall(state: GameState, rules: PoliticsRules, offer: Offer): void 
   const conflict = conflictById(state, offer.war!);
   if (!conflict || sideOf(conflict, offer.to) || truceInWar(state, offer.to, conflict, offer.side!)) return;
   const side = offer.side!;
-  joinWar(state, conflict.id, offer.to, side, 'called', false);
+  if (!joinWar(state, conflict.id, offer.to, side, 'called', false)) return;
   for (const sub of subjectsOf(state, offer.to)) if (!sideOf(conflict, sub)) joinWar(state, conflict.id, sub, side, 'subject', false);
   syncWars(state);
   logEvent(state, 'joinedWar', offer.to, leaderOf(conflict, side), leaderOf(conflict, otherSide(side)));

@@ -169,7 +169,7 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
             <div className="row" role="group" aria-label={t('mp.startFrom')}>
               <span>{t('mp.startFrom')}</span>
               {([1936, 1939] as const).map((year) => (
-                <button key={year} disabled={fetching} data-testid={`mp-from-${year}`} onClick={() => {
+                <button key={year} disabled={fetching} title={fetching ? wt('why.fetching') : ''} data-testid={`mp-from-${year}`} onClick={() => {
                   setFetching(true);
                   void startFrom(year).finally(() => setFetching(false));
                 }}>{t(`mp.from${year}`)}</button>
