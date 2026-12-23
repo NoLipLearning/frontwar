@@ -209,7 +209,7 @@ export function ArmyPanel({ state, land, player, here, foreign = [], unit, selec
                 <div className="build">
                   {landing ? (
                     <>
-                      <p data-testid="unit-landing">{t(landing.by === 'sea' ? 'landing.preparingSea' : landing.by === 'ship' ? 'landing.sailing' : 'landing.preparingAir', { place: placeName(landing.target), time: duration(Math.max(0, landing.readyHour - state.hour)) })}</p>
+                      <p data-testid="unit-landing">{t(landing.storm !== undefined ? 'landing.storming' : landing.by === 'sea' ? 'landing.preparingSea' : landing.by === 'ship' ? 'landing.sailing' : 'landing.preparingAir', { place: placeName(landing.target), time: duration(Math.max(0, landing.readyHour - state.hour)) })}</p>
                       <button onClick={onCancelLanding}>{t('landing.cancel')}</button>
                     </>
                   ) : (
@@ -273,7 +273,7 @@ function Side({ label, side, foe, state, cap }: { label: string; side: BattleSid
   const why = side.lines
     .map((line) => {
       const u = state.units[line.unit];
-      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: (line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '') + (line.nightMilli ? t('battle.nightLine', { night: percent(line.nightMilli) }) : ''), supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', cap: line.capMilli ? t('battle.cap', { cap: percent(cap), cut: percent(line.capMilli) }) : '', hard: line.hardMilli ? t('battle.hard', { cut: percent(line.hardMilli) }) : '', power: line.power });
+      return t('battle.line', { name: u ? unitName(state, u) : line.unit, base: line.base, terrain: percent(line.terrainMilli), river: percent(line.riverMilli), fort: line.fortMilli ? t('battle.fort', { fort: percent(line.fortMilli) }) : '', dig: line.digMilli ? t('battle.dig', { dig: percent(line.digMilli) }) : '', stack: (line.stackMilli ? t('battle.stack', { stack: percent(line.stackMilli) }) : '') + (line.nightMilli ? t('battle.nightLine', { night: percent(line.nightMilli) }) : '') + (line.seaMilli ? t('battle.seaLine', { sea: percent(line.seaMilli) }) : ''), supply: Math.floor(line.supplyMilli / 10), plan: line.planMilli ? t('battle.plan', { plan: percent(line.planMilli) }) : '', cap: line.capMilli ? t('battle.cap', { cap: percent(cap), cut: percent(line.capMilli) }) : '', hard: line.hardMilli ? t('battle.hard', { cut: percent(line.hardMilli) }) : '', power: line.power });
     })
     .join('\n');
   return (

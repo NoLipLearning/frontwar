@@ -8,6 +8,8 @@ import { unitName } from './ArmyPanel';
 import { madeUpGeneral } from './generalNames';
 import { Portrait } from './Portrait';
 import { operationOdds } from './operationOdds';
+import { beachOdds } from './beachOdds';
+import { INTEL_RULES } from './useGame';
 import { pincerPartners } from './pincer';
 import { wt } from './lang/war.en';
 import { fitIntoArmy, newArmyFrom, nextArmy } from './selection';
@@ -333,14 +335,27 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
           )}
           {army.invasion && (
             <div className="build">
-              <p className="hint" data-testid="army-invasion">{t('ops.invasion', { place: placeName(army.invasion.target) })} {(() => {
+              <p className="hint" data-testid="army-invasion">{(state.landings ?? []).some((l) => l.storm !== undefined && army.units.includes(l.unit)) ? t('landing.storming', { place: placeName(army.invasion.target) }) : t('ops.invasion', { place: placeName(army.invasion.target) })} {(() => {
                 const waiting = (state.landings ?? []).filter((l) => l.by === 'sea' && army.units.includes(l.unit));
                 if (waiting.length === 0) return wt('landing.gathering');
+                if (waiting.some((l) => l.storm !== undefined)) return '';
                 return wt('landing.ready', { n: waiting.length, all: army.units.length, date: formatDate(dateFromHour(Math.max(...waiting.map((l) => l.readyHour)))) });
               })()}</p>
               {(() => {
                 const ours = hasNavalSuperiority(state, land, player, land.seaOf[army.invasion.target] ?? 0);
                 return <p className={ours ? 'good' : 'bad'} data-testid="army-invasion-sea" title={wt('landing.seaRule', { ratio: Math.floor((land.rules.landings?.navalSuperiorityMilli ?? 1000) / 10) })}>{wt(ours ? 'landing.seaOurs' : 'landing.seaTheirs')}</p>;
+              })()}
+              {(() => {
+                const beach = beachOdds(state, land, INTEL_RULES, army), assault = land.rules.landings?.assault;
+                if (!beach || !assault) return null;
+                if (beach.guards === '') return <p className="good" data-testid="army-beach">{wt('landing.beachOpen')}</p>;
+                const ratio = (beach.ratioMilli / 1000).toFixed(1);
+                const verdict = beach.ratioMilli >= (assault.ai?.oddsMilli ?? 1300) ? 'good' : beach.ratioMilli >= 1000 ? 'even' : 'poor';
+                return (
+                  <p className={verdict === 'good' ? 'good' : verdict === 'poor' ? 'bad' : 'hint'} data-testid="army-beach" title={wt('landing.beachWhy', { sea: -pct(assault.attackMilli), marine: -pct(assault.marineAttackMilli), fort: -pct(assault.perFortMilli), lost: pct(assault.withdrawStrengthLossMilli) })}>
+                    {beach.storming > 0 ? wt('landing.beachStorming', { n: beach.storming, guards: beach.guards }) : wt('landing.beachHeld', { guards: beach.guards })} {wt(`landing.odds.${verdict}`, { ratio })}
+                  </p>
+                );
               })()}
               <button onClick={() => run({ type: 'army.invade', country: player, army: army.id, target: 0 }, t('ops.invasionCancelled'))}>{t('ops.invasionCancel')}</button>
             </div>

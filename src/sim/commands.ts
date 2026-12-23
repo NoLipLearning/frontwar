@@ -15,7 +15,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, 
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
 import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, licencePriceMilli, liftEmbargo } from './traderelations';
-import { cancelLanding, checkLanding, checkSail, orderLanding, orderSail, portsTowards } from './landings';
+import { cancelLandings, checkLanding, checkSail, orderLanding, orderSail, portsTowards } from './landings';
 import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
@@ -999,12 +999,8 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
     }
     case 'army.invade': {
       const army = state.armies[command.army]!;
-      if (army.invasion && state.landings) {
-        // A new plan, or none: the old plan's landings being prepared are called off.
-        const mine = new Set(army.units);
-        state.landings = state.landings.filter((l) => !mine.has(l.unit));
-        if (state.landings.length === 0) delete state.landings;
-      }
+      // A new plan, or none: the old plan's landings being prepared are called off.
+      if (army.invasion) cancelLandings(state, land!, new Set(army.units));
       if (command.target === 0) delete army.invasion;
       else army.invasion = { target: command.target, since: state.hour };
       break;
@@ -1077,7 +1073,7 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       orderSail(state, land!, command.unit, command.to);
       break;
     case 'unit.cancelLanding':
-      cancelLanding(state, command.unit);
+      cancelLandings(state, land!, new Set([command.unit]));
       break;
     case 'cheat.equipment':
       country.stockpile[command.equipment] = Math.max(0, (country.stockpile[command.equipment] ?? 0) + command.amount);
