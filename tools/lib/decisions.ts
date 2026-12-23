@@ -127,7 +127,8 @@ export class DecisionWatch {
         m.set(st, runs);
         return;
       }
-      case 'plan.landing': {
+      case 'plan.landing':
+      case 'plan.invasion': {
         const l = this.landings.get(country) ?? [];
         l.push(day);
         this.landings.set(country, l);

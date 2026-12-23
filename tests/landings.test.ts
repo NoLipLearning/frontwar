@@ -288,6 +288,38 @@ describe('the computer and the sea', () => {
     expect(planLandingOrders(state, land, 'GBR').some((c) => 'unit' in c && c.unit === guard)).toBe(false);
   });
 
+  describe('guards its capital first', () => {
+    // Tokyo stands on Honshu with the ports of Osaka and its neighbours; 1657 is another island of the same state, with no way over land.
+    const TOKYO = 1658, OSAKA = 1651, ISLAND = 1657;
+    const japan = (provinces: number[]) => createInitialState({
+      seed: 3,
+      countries: scenario.countries,
+      states: scenario.states,
+      units: provinces.map((province) => ({ owner: 'JPN', formation: 'infantry', province })),
+      navalBases: scenario.navalBases,
+      ports: scenario.ports,
+    });
+    const toTokyo = (state: ReturnType<typeof japan>) => planGuardOrders(state, land, 'JPN').filter((c) => c.type === 'unit.move' && c.path[c.path.length - 1] === TOKYO);
+
+    it('with a formation that can walk there, however many stand nearer on other islands', () => {
+      const state = japan([ISLAND, ISLAND, ISLAND, ISLAND, OSAKA]);
+      expect(state.countries.JPN!.capital).toBe(TOKYO);
+      expect(toTokyo(state)).toHaveLength(1);
+    });
+
+    it('with the guard of a lesser port when nobody else can walk there', () => {
+      const state = japan([OSAKA, ...Array.from({ length: 19 }, () => ISLAND)]);
+      expect([...portGuards(state, land, 'JPN').keys()]).toContain(OSAKA);
+      expect(toTokyo(state)).toHaveLength(1);
+      // And it stays: the next look does not send it back to the lesser port.
+      const session = new GameSession(state, rules, land);
+      for (const order of planGuardOrders(state, land, 'JPN')) expect(session.issue(order)).toEqual({ ok: true });
+      session.advance(24 * 20);
+      expect(portGuards(state, land, 'JPN').has(TOKYO)).toBe(true);
+      expect(planGuardOrders(state, land, 'JPN')).toEqual([]);
+    });
+  });
+
   it('marches an idle formation inland to a port first, and lands in a game it plays', () => {
     const probe = britain(1);
     const port = britishPort(probe.state);

@@ -47,6 +47,9 @@ export const DIARY_CODES: Record<string, string> = {
   // Landings from the sea (planLandingOrders, weekly at war).
   'plan.landing': 'Sends formation {unit} to land at province {target} ({state}, held by {enemy})',
   'plan.crossing': 'No landing this week: {why}',
+  // A whole army lands together (planInvasionOrders).
+  'plan.invasion': 'Sends army {army} ({units} formations) to land at province {target} ({state}, held by {enemy}): {why}',
+  'plan.invasionOff': 'Calls off the landing of army {army}: {why}',
   // Peace by the stalemate rule (planPeaceOrders, monthly).
   'plan.peace': 'Offers peace to {target} after {days} days: {why}',
   // The main effort moved to another theatre (planOperations), and why.
