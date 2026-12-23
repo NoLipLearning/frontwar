@@ -2415,6 +2415,8 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
   let standing: Map<ProvinceId, UnitState[]> | undefined = keep?.standing;
   // Every formation by province at the start of the hour, for marches that may board a train on the way.
   let everyone: Map<ProvinceId, UnitState[]> | undefined;
+  // Every formation by province as it is now, kept up to date from when a drive first asks what stands ahead.
+  let now: Map<ProvinceId, UnitState[]> | undefined;
   const boarding = land.rules.redeploy?.boardOnTheWay ? land.rules.redeploy : undefined;
   const weather = land.terrainRules.weather;
   let month: number | undefined;
@@ -2458,6 +2460,11 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
         if (here) here.push(unit);
         else standing.set(next, [unit]);
       }
+      if (now) {
+        const here = now.get(next);
+        if (here) here.push(unit);
+        else now.set(next, [unit]);
+      }
       unit.province = next;
       delete unit.dugInMilli;
       unit.path.shift();
@@ -2479,9 +2486,8 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
       if (drive && unit.planned && unit.path.length > 0 && state.wars.length > 0) {
         const goal = unit.path[0]!;
         let fresh = false;
-        for (const other in state.units) {
-          const d = state.units[other]!;
-          if (d.province === goal && d.organisationMilli >= drive.beatenOrganisationMilli && atWar(state, unit.owner, d.owner)) { fresh = true; break; }
+        for (const d of (now ??= unitsByProvince(state)).get(goal) ?? []) {
+          if (state.units[d.id] && d.province === goal && d.organisationMilli >= drive.beatenOrganisationMilli && atWar(state, unit.owner, d.owner)) { fresh = true; break; }
         }
         if (fresh) { unit.path = []; delete unit.planned; }
       }
