@@ -44,5 +44,7 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ['tests/**/*.test.ts'] },
+  // Many tests play the whole world for weeks: 3 to 5 seconds normally, twice that on a busy GitHub machine.
+  // Tests that guard speed set limits of their own.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 });

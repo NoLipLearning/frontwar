@@ -10,13 +10,18 @@
  *
  * Wars that history did not have on 31 August 1939 are ended with a peace that changes nothing.
  *
- *   npm run build-1939            (options after `--`: --seed 1; the default seed is 1939)
+ *   npm run build-1939            (options after `--`: --seed 1; --out file writes elsewhere)
+ *
+ * The start is one played-out game, so its dice matter: over eight seeds (before PR 156) Japan
+ * reached 1939 with 22 to 40 formations and China with 22 to 63. The default seed is the one whose armies were closest to
+ * history (Japan 41, as in 1939; China 47; December 2026). After a rule change that moves the armies,
+ * build a few seeds and choose again on the armies, not on how a later war goes.
  *
  * Run it again whenever rules or data change enough to matter. The file is a normal save, so
  * older ones keep loading through the save migrations.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { RULES, buildLand, newGameState, type Scenario } from '../src/game/setup';
 import { GameSession, HOURS_PER_DAY, checkInvariants, hourOfDate, saveGame, sortedIds, whitePeace, type WorldMap } from '../src/sim';
 
@@ -27,7 +32,9 @@ const HISTORICAL_WARS: [string, string][] = [['CHN', 'JPN'], ['ETH', 'ITA'], ['A
 
 export async function main(args: string[]): Promise<number> {
   const at = args.indexOf('--seed');
-  const seed = at >= 0 ? Number(args[at + 1]) : 1939;
+  const seed = at >= 0 ? Number(args[at + 1]) : 2;
+  const to = args.indexOf('--out');
+  const out = to >= 0 ? args[to + 1]! : 'public/scenario/1939.json';
   const scenario = read('public/scenario/1936.json') as Scenario;
   const land = buildLand(read('public/map/world.json') as WorldMap, scenario);
   const session = new GameSession(newGameState(scenario, seed), RULES, land);
@@ -66,7 +73,7 @@ export async function main(args: string[]): Promise<number> {
   console.log('  formations:', ['DEU', 'POL', 'FRA', 'GBR', 'SUN', 'ITA', 'JPN', 'USA', 'CHN'].map((c) => `${c} ${units[c] ?? 0}`).join(', '));
   console.log('  wars:', state.wars.join(' '));
   const file = { format: 'frontwar-start', year: 1939, seed, note: 'The 1936 start carried forward by the computer to 31 August 1939 with the historical events. Built by tools/build-1939.ts.', save: saveGame(state) };
-  writeFileSync(join(ROOT, 'public/scenario/1939.json'), JSON.stringify(file));
-  console.log(`Wrote public/scenario/1939.json (${Math.round(JSON.stringify(file).length / 1024)} KB) in ${Math.round((performance.now() - began) / 1000)} s`);
+  writeFileSync(resolve(ROOT, out), JSON.stringify(file));
+  console.log(`Wrote ${out} (${Math.round(JSON.stringify(file).length / 1024)} KB) in ${Math.round((performance.now() - began) / 1000)} s`);
   return checks.every(([, ok]) => ok) ? 0 : 1;
 }
