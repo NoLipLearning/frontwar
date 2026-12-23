@@ -94,6 +94,8 @@ export interface Campaign {
   buildUp?: string;
   /** The last day of the build-up: after it the border is no longer a war to come (the Winter War ended in March 1940). */
   buildUpEnd?: string;
+  /** From this day the roads and railways of its own states on these enemies' border are raised, ahead of the armies (`habits.armyRoads.borderLevel`). */
+  roads?: string;
 }
 
 /** True while a campaign's armies gather on its enemies' border: from `buildUp` to `buildUpEnd`. */
@@ -770,7 +772,7 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
 const AI_SPECIAL_MIN_WORKSHOPS = 25;
 const AI_OIL_RESERVE_TONNES = 200_000;
 
-export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData; plan?: { strategy: Strategy; posture: Posture } } = {}): Command[] {
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData; plan?: { strategy: Strategy; posture: Posture }; campaigns?: readonly Campaign[] } = {}): Command[] {
   const own = state.countries[country];
   if (!own) return [];
   const ledger = economyLedger(state, rules, country, totals, round.traded);
@@ -782,6 +784,18 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
     .sort((a, b) => state.states[b]!.infrastructure - state.states[a]!.infrastructure || (a < b ? -1 : 1));
   const commands: Command[] = [];
+  // Roads where the army stands and goes hungry, then where its next campaign will gather, before anything else.
+  const army = round.plan?.strategy.habits?.armyRoads;
+  if (army && round.land) {
+    const today = Math.floor(state.hour / HOURS_PER_DAY);
+    const next = (round.campaigns ?? []).filter((c) => c.roads !== undefined && today >= dayOf(c.roads)).flatMap((c) => c.enemies);
+    const wants = [...new Set([...hungryStates(state, rules, round.land, country, army.fillMilli), ...borderStates(state, rules, round.land, country, next, army.borderLevel ?? 0)])];
+    for (const id of wants.slice(0, Math.max(0, army.atOnce - own.construction.filter((p) => p.building === 'infrastructure').length))) {
+      if (wanted <= 0) break;
+      commands.push({ type: 'construction.add', country, state: id, building: 'infrastructure' });
+      wanted--;
+    }
+  }
   // One special site a month at most, for a country with industry to spare: a refinery when oil
   // runs short, and in wartime radar over the capital and coastal forts at its ports.
   if (wanted > 1 && ledger.workshops >= AI_SPECIAL_MIN_WORKSHOPS && !own.construction.some((p) => p.building === 'refinery' || p.building === 'radar' || p.building === 'coastalFort' || p.building === 'airfield')) {
@@ -871,6 +885,29 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   // Never an order the rules would turn down: each is checked against the queue as it will
   // stand with the orders before it, so no two ask for the same slot, level or place in the queue.
   return withoutRefused(state, rules, commands, round.land);
+}
+
+/** A country's own states whose roads can still be raised and cannot feed the formations in them, the largest shortfall first. */
+function hungryStates(state: GameState, rules: EconomyRules, land: LandData, country: CountryId, fillMilli: number): string[] {
+  const queued = new Set(state.countries[country]!.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  const short: { id: string; by: number }[] = [];
+  for (const line of supplyTable(state, land, new Set([country])).values()) {
+    const by = line.demandMilli - Math.floor((line.capacityMilli * fillMilli) / MILLI);
+    if (by <= 0 || line.foreign || line.pocket || line.infrastructure >= rules.buildings.infrastructure.maxLevel || queued.has(line.state) || short.some((s) => s.id === line.state)) continue;
+    if (buildBlock(state, land, country, line.state, rules.buildings.infrastructure.onUnsettled) === '') short.push({ id: line.state, by });
+  }
+  return short.sort((a, b) => b.by - a.by || (a.id < b.id ? -1 : 1)).map((s) => s.id);
+}
+
+/** A country's own states on the border of these enemies whose roads are below `level`, the worst roads first. */
+function borderStates(state: GameState, rules: EconomyRules, land: LandData, country: CountryId, enemies: readonly CountryId[], level: number): string[] {
+  if (enemies.length === 0 || level <= 0) return [];
+  const foes = new Set(enemies);
+  const queued = new Set(state.countries[country]!.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  return sortedIds(state.states).filter((id) => state.states[id]!.owner === country && state.states[id]!.infrastructure < level && !queued.has(id)
+      && (land.provincesOfState[id] ?? []).some((p) => land.neighbours[p]!.some((n) => foes.has(controllerOf(state, land, n) ?? '')))
+      && buildBlock(state, land, country, id, rules.buildings.infrastructure.onUnsettled) === '')
+    .sort((a, b) => state.states[a]!.infrastructure - state.states[b]!.infrastructure || (a < b ? -1 : 1));
 }
 
 /** The construction orders the rules accept, each checked as if those before it were already queued. */

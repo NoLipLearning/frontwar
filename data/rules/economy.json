@@ -21,6 +21,8 @@
       "maxLevel": 0
     },
     "infrastructure": {
+      "note": "onUnsettled: roads and railways may be laid on land won at a peace while the rest still waits for it to settle. Germany's Otto programme, from April 1940, put 30,000 workers on eight trunk lines through occupied Poland and doubled them, from 198 train pairs a day to 396 trains at the Soviet border and 468 on the Vistula (H.G.W. Davie, The Influence of Railways on Military Operations in the Russo-German War 1941-1945, 2018).",
+      "onUnsettled": true,
       "costMilli": 2500000,
       "usesSlot": false,
       "maxLevel": 5

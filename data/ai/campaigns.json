@@ -10,7 +10,7 @@
       {"id": "poland", "enemies": ["POL"], "buildUp": "1939-07-01", "axes": [["capital"]]},
       {"id": "west", "enemies": ["FRA", "BEL", "NLD", "LUX", "GBR"], "buildUp": "1939-10-15", "buildUpEnd": "1941-03-31", "axes": [["capital:NLD", "capital:BEL"], ["FRA-012", "capital:FRA"], ["capital:FRA"]], "main": 1},
       {"id": "balkans", "enemies": ["YUG", "GRC"], "axes": [["capital:YUG"], ["capital:GRC"]]},
-      {"id": "barbarossa", "pincers": 2, "enemies": ["SUN"], "buildUp": "1941-04-01", "axes": [["SUN-030"], ["SUN-004", "SUN-032", "SUN-044"], ["SUN-091", "SUN-046"]], "main": 1}
+      {"id": "barbarossa", "pincers": 2, "enemies": ["SUN"], "buildUp": "1941-04-01", "roads": "1940-07-01", "axes": [["SUN-030"], ["SUN-004", "SUN-032", "SUN-044"], ["SUN-091", "SUN-046"]], "main": 1}
     ],
     "SUN": [
       {"id": "winter-war", "enemies": ["FIN"], "buildUp": "1939-10-15", "buildUpEnd": "1940-03-13", "axes": [["capital"]]},
