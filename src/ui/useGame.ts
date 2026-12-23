@@ -228,9 +228,16 @@ export function useGame(onRefused?: (text: string) => void) {
   const connect = useCallback((url: string, name: string, room?: string, password?: string) => {
     netRef.current?.close();
     setSpeed(0);
+    let lastDraw = 0, begun = false;
     netRef.current = new NetClient(url, name, room, {
       makeSession: (snapshot) => {
         const session = GameSession.fromSnapshot(snapshot, RULES, landRef.current);
+        // A game of its own on this screen, with its own autosaves; being sent the host's copy again later is not a new one.
+        if (!begun) {
+          begun = true;
+          gameIdRef.current = newGameId();
+          setGameNo((n) => n + 1);
+        }
         session.checkpointEveryDays = 365;
         // Cheats would be refused by the other machines and split the game: off for everyone.
         session.allowCheats = false;
@@ -240,7 +247,14 @@ export function useGame(onRefused?: (text: string) => void) {
         };
         return session;
       },
-      onChange: () => { ordersRef.current++; redraw(); },
+      onChange: (clock) => {
+        // The clock alone redraws no more often than in a game played alone; news shows at once.
+        const now = performance.now();
+        if (clock && now - lastDraw < Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) return;
+        lastDraw = now;
+        if (!clock) ordersRef.current++;
+        redraw();
+      },
     }, undefined, {
       game: GAME_VERSION,
       rules: RULES_FINGERPRINT,

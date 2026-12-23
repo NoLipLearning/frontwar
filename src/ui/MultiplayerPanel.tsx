@@ -21,17 +21,20 @@ interface Props {
   connect: (url: string, name: string, room?: string, password?: string) => void;
   disconnect: () => void;
   startGame: () => void;
+  /** Host, in the lobby: puts a new game of this start (1936 or 1939) on the screen, to begin from. False when it could not be fetched. */
+  startFrom: (year: number) => Promise<boolean>;
   /** Gives an order to the game on this machine (the host's choice of rules before the game starts). */
   issue: (command: Command) => CommandResult;
 }
 
 /** Hosting, joining, the lobby with its country choice, and the players and chat during a game. */
-export function MultiplayerPanel({ head, net, state, connect, disconnect, startGame, issue }: Props) {
+export function MultiplayerPanel({ head, net, state, connect, disconnect, startGame, startFrom, issue }: Props) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState('');
   const [server, setServer] = useState(() => localStorage.getItem(SERVER_KEY) ?? defaultServerUrl());
   const [message, setMessage] = useState('');
   const [password, setPassword] = useState('');
+  const [fetching, setFetching] = useState(false);
 
   // A host of plain files (the public web page) has no server of its own, so the panel says so up front.
   const noServerHere = staticHost(location.hostname);
@@ -81,7 +84,8 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
     );
   }
 
-  const taken = new Map(net.players.filter((p) => p.country !== '').map((p) => [p.country, p.name]));
+  // The country of someone who is away can be taken over.
+  const taken = new Map(net.players.filter((p) => p.country !== '' && p.connected).map((p) => [p.country, p.name]));
   // The countries worth playing, and any already taken or picked (a game under way may have outgrown the list).
   const listed = playableCountries(state);
   const countries = byCountryName(state, [...new Set([...listed, ...[...taken.keys(), net.country].filter((id) => state.countries[id])])]).map((id) => ({ id, name: nameOf(state, id) }));
@@ -162,8 +166,17 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
         (net.isHost ? (
           <>
             <LobbyRules state={state} country={net.country || countries[0]?.id || ''} issue={issue} host />
+            <div className="row" role="group" aria-label={t('mp.startFrom')}>
+              <span>{t('mp.startFrom')}</span>
+              {([1936, 1939] as const).map((year) => (
+                <button key={year} disabled={fetching} data-testid={`mp-from-${year}`} onClick={() => {
+                  setFetching(true);
+                  void startFrom(year).finally(() => setFetching(false));
+                }}>{t(`mp.from${year}`)}</button>
+              ))}
+            </div>
             <p className="muted">{t('mp.hostStartHint', { date: formatDate(dateFromHour(state.hour)) })}</p>
-            <button className="primary" onClick={startGame} data-testid="mp-start">{t('mp.start')}</button>
+            <button className="primary" disabled={fetching} title={fetching ? wt('why.fetching') : ''} onClick={startGame} data-testid="mp-start">{t('mp.start')}</button>
           </>
         ) : (
           <p className="muted">{t('mp.waitForHost')}</p>
@@ -176,7 +189,7 @@ export function MultiplayerPanel({ head, net, state, connect, disconnect, startG
           <span>{st('pause.votes', { n: net.pause.votes.length, needed: net.pause.needed })}</span>
           {net.pause.votes.includes(net.you)
             ? <span className="muted"> {st('pause.voted')}</span>
-            : <button data-testid="pause-vote-yes" onClick={() => net.setSpeed(Math.max(1, net.speed || 3))}>{st('pause.vote')}</button>}
+            : <button data-testid="pause-vote-yes" onClick={() => net.setSpeed(net.lastSpeed)}>{st('pause.vote')}</button>}
         </div>
       )}
 

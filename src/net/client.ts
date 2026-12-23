@@ -5,16 +5,20 @@ import type { GameSession, SessionSnapshot } from '../sim/session';
 import { saveGame } from '../sim/save';
 import { CHECK_EVERY_HOURS, NET_VERSION, type ClientMessage, type PlayerInfo, type ServerMessage } from './protocol';
 
-/** The most game hours simulated in one frame while catching up, so the screen keeps drawing. */
-const MAX_HOURS_PER_PUMP = 240;
-const PUMP_MS = 50;
+/** How often the game is moved on, and for how long at a time (milliseconds), so the map and the buttons keep answering. */
+const PUMP_MS = 16;
+const BUDGET_MS = 10;
+/** The same when this machine is well behind the clock and everyone waits for it. */
+const BUSY_BUDGET_MS = 30;
+/** A window nobody is looking at has no screen to keep alive, and browsers let it work only now and then. */
+const HIDDEN_BUDGET_MS = 500;
 const CHAT_LINES = 50;
 
 export interface NetHooks {
   /** Builds a session from the host's game (start, join or resync). */
   makeSession(snapshot: SessionSnapshot): GameSession;
-  /** Something changed that the screen should show. */
-  onChange(): void;
+  /** Something changed that the screen should show. `clock` is true when only the game's time moved on, which happens many times a second. */
+  onChange(clock?: boolean): void;
 }
 
 /** What a player brings to the door besides a name and room code. */
@@ -30,8 +34,9 @@ export interface NetDoor {
   onToken?: (room: string, token: string) => void;
 }
 
-/** Tries after a dropped connection, and the wait before each, in milliseconds. */
-const RECONNECT_WAITS = [1000, 2000, 4000, 8000, 15000];
+/** Waits before each try after a dropped connection, in milliseconds. The last one repeats, for as long as the server keeps an empty room. */
+const RECONNECT_WAITS = [500, 1000, 2000, 4000, 8000, 15000];
+const RECONNECT_FOR_MS = 30 * 60_000;
 /** Fingerprints kept for an out-of-sync report. */
 const CHECKS_KEPT = 8;
 
@@ -71,6 +76,8 @@ export class NetClient {
   players: PlayerInfo[] = [];
   started = false;
   speed = 0;
+  /** The speed the game last ran at: what a vote to play on asks for. */
+  lastSpeed = 3;
   /** While paused: who called the pause (0 for nobody at the table), who has voted to play on, and the votes it takes. */
   pause: { by: number; votes: number[]; needed: number } | null = null;
   /** Players may simulate until the start of this hour. */
@@ -86,6 +93,10 @@ export class NetClient {
   private token: string;
   private leaving = false;
   private tries = 0;
+  /** When the line dropped, 0 while it is up. */
+  private downSince = 0;
+  /** The last hour whose end was looked at (fingerprint sent). */
+  private endedHour = -1;
   private sentChecks = new Map<number, Record<string, string>>();
 
   constructor(private url: string, readonly name: string, room: string | undefined, private hooks: NetHooks, Socket?: SocketConstructor, private door: NetDoor = {}) {
@@ -102,7 +113,9 @@ export class NetClient {
     let refused = false, welcomed = false;
     socket.onopen = () => {
       const { game, rules, password } = this.door;
-      this.send({ type: 'hello', version: NET_VERSION, name: this.name, room: this.room || undefined, game, rules, password, token: this.token || undefined });
+      // The hour offered below must be a whole one.
+      this.whole();
+      this.send({ type: 'hello', version: NET_VERSION, name: this.name, room: this.room || undefined, game, rules, password, token: this.token || undefined, have: this.session && this.started ? this.session.state.hour : undefined });
     };
     socket.onmessage = (ev) => {
       const message = JSON.parse(String(ev.data)) as ServerMessage;
@@ -114,9 +127,10 @@ export class NetClient {
       if (socket !== this.socket) return;
       this.stopLoop();
       // A connection that drops is tried again a few times with this player's secret.
-      if (!this.leaving && !refused && this.token !== '' && this.room !== '' && this.tries < RECONNECT_WAITS.length) {
+      if (!this.leaving && !refused && this.token !== '' && this.room !== '' && (this.downSince === 0 || Date.now() - this.downSince < RECONNECT_FOR_MS)) {
         this.status = 'reconnecting';
-        setTimeout(() => { if (!this.leaving) this.open(); }, RECONNECT_WAITS[this.tries++]);
+        this.downSince ||= Date.now();
+        setTimeout(() => { if (!this.leaving) this.open(); }, RECONNECT_WAITS[Math.min(this.tries++, RECONNECT_WAITS.length - 1)]);
       } else {
         this.status = 'closed';
       }
@@ -141,6 +155,7 @@ export class NetClient {
   }
 
   pick(country: string): void {
+    this.error = '';
     this.send({ type: 'pick', country });
   }
 
@@ -177,6 +192,8 @@ export class NetClient {
   close(): void {
     this.leaving = true;
     this.stopLoop();
+    // Said out loud, so the others see the place is free and nobody waits for a return.
+    this.send({ type: 'leave' });
     this.socket.close();
   }
 
@@ -186,32 +203,53 @@ export class NetClient {
   }
 
   /**
-   * Runs the game forward as far as the server allows, hour by hour, sending a fingerprint
-   * at each check hour and the hour reached at the end. Called by the client's own timer.
+   * Runs the game forward as far as the server allows, for at most `budgetMs`, sending a fingerprint
+   * at each check hour and the hour reached at the end. A day at war is a lot of work, so an hour may be
+   * left half played until the next turn (GameSession.stepPart). Called by the client's own timer.
    */
-  pump(maxHours = MAX_HOURS_PER_PUMP): number {
+  pump(budgetMs = Infinity): number {
     const session = this.session;
     if (!session) return 0;
+    const started = performance.now();
     let ran = 0;
-    while (session.state.hour < this.until && ran < maxHours) {
-      session.advance(1);
+    this.endHour();
+    while ((session.midHour || session.state.hour < this.until) && performance.now() - started < budgetMs) {
+      if (!session.stepPart()) continue;
       ran += 1;
-      const hour = session.state.hour;
-      if (hour % CHECK_EVERY_HOURS === 0) {
-        const parts = fingerprintParts(session.state);
-        this.sentChecks.set(hour, parts);
-        for (const old of this.sentChecks.keys()) if (this.sentChecks.size > CHECKS_KEPT) this.sentChecks.delete(old);
-        this.send({ type: 'check', hour, parts });
-      }
+      this.endHour();
     }
     // Caught up with the clock: what the others applied on arrival, standing here already, applies here too.
-    if (ran > 0 && session.state.hour === this.until) session.applyWaiting();
-    if (session.state.hour !== this.reportedHour) {
-      this.reportedHour = session.state.hour;
-      this.send({ type: 'at', hour: session.state.hour });
+    if (ran > 0 && !session.midHour && session.state.hour === this.until) session.applyWaiting();
+    if (this.endedHour !== this.reportedHour) {
+      this.reportedHour = this.endedHour;
+      this.send({ type: 'at', hour: this.endedHour });
     }
-    if (ran > 0) this.hooks.onChange();
+    if (ran > 0) this.hooks.onChange(true);
     return ran;
+  }
+
+  /**
+   * Sends the fingerprint a check hour asks for, once, when an hour has just been completed. Always done
+   * before anything from the server touches the game, so every machine compares the same moment.
+   */
+  private endHour(): void {
+    const session = this.session;
+    if (!session || session.midHour) return;
+    const hour = session.state.hour;
+    if (hour === this.endedHour) return;
+    this.endedHour = hour;
+    if (hour % CHECK_EVERY_HOURS !== 0) return;
+    const parts = fingerprintParts(session.state);
+    this.sentChecks.set(hour, parts);
+    for (const old of this.sentChecks.keys()) if (this.sentChecks.size > CHECKS_KEPT) this.sentChecks.delete(old);
+    this.send({ type: 'check', hour, parts });
+  }
+
+  /** The game between two hours, ready to be changed or copied. */
+  private whole(): GameSession | null {
+    this.session?.settle();
+    this.endHour();
+    return this.session;
   }
 
   private send(message: ClientMessage): void {
@@ -219,7 +257,14 @@ export class NetClient {
   }
 
   private startLoop(): void {
-    if (this.timer === null) this.timer = setInterval(() => this.pump(), PUMP_MS);
+    if (this.timer === null) this.timer = setInterval(() => this.turn(), PUMP_MS);
+  }
+
+  /** One turn of the game, as long as the screen can spare. */
+  private turn(): void {
+    const hidden = (globalThis as { document?: { hidden: boolean } }).document?.hidden === true;
+    const behind = this.session !== null && this.until - this.session.state.hour >= CHECK_EVERY_HOURS / 4;
+    this.pump(hidden ? HIDDEN_BUDGET_MS : behind ? BUSY_BUDGET_MS : BUDGET_MS);
   }
 
   private stopLoop(): void {
@@ -235,6 +280,7 @@ export class NetClient {
         this.token = message.token;
         this.locked = message.locked;
         this.tries = 0;
+        this.downSince = 0;
         this.error = '';
         this.status = this.started ? 'reconnecting' : 'lobby';
         this.door.onToken?.(message.room, message.token);
@@ -247,6 +293,7 @@ export class NetClient {
         this.players = message.players;
         this.started = message.started;
         this.speed = message.speed;
+        if (message.speed > 0) this.lastSpeed = message.speed;
         if (message.speed > 0) this.pause = null;
         break;
       case 'begin':
@@ -255,30 +302,45 @@ export class NetClient {
         this.session.allowCheats = false;
         this.until = this.session.state.hour;
         this.reportedHour = -1;
+        // This hour was compared, if it had to be, before the game was sent here.
+        this.endedHour = this.session.state.hour;
+        this.waitingFor = [];
+        this.error = '';
         this.started = true;
         this.status = 'playing';
         this.startLoop();
         this.pump(0);
         break;
+      case 'resume':
+        this.until = message.until;
+        this.reportedHour = -1;
+        this.error = '';
+        this.status = 'playing';
+        this.startLoop();
+        break;
       case 'command':
         // Who plays what is for the server to say (`ai` messages), never for a player's order.
-        if (!isPlayersCommand(message.command)) this.session?.schedule({ hour: message.hour, seq: message.seq, command: message.command });
+        if (!isPlayersCommand(message.command)) this.whole()?.schedule({ hour: message.hour, seq: message.seq, command: message.command });
         break;
       case 'control':
-        this.session?.scheduleAiChange({ hour: message.hour, humans: message.humans });
+        this.whole()?.scheduleAiChange({ hour: message.hour, humans: message.humans, seq: message.seq });
         break;
       case 'go':
         this.until = message.until;
+        // Browsers slow the timers of a window that is not in front to one a second or less, but news still arrives.
+        if ((globalThis as { document?: { hidden: boolean } }).document?.hidden) this.turn();
         break;
       case 'speed':
         this.speed = message.speed;
+        if (message.speed > 0) this.lastSpeed = message.speed;
         if (message.speed > 0) this.pause = null;
+        else this.waitingFor = [];
         break;
       case 'pause':
         this.pause = { by: message.by, votes: message.votes, needed: message.needed };
         break;
       case 'snapshotWanted':
-        if (this.session) this.send({ type: 'snapshot', to: message.to, snapshot: this.session.snapshot() });
+        if (this.whole()) this.send({ type: 'snapshot', to: message.to, snapshot: this.session!.snapshot() });
         break;
       case 'desync':
         this.lastDesync = { hour: message.hour, players: message.players, parts: message.parts };

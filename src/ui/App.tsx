@@ -186,6 +186,8 @@ export function App() {
   }, [savesOpen]);
   // A game that starts over the network has left the start screen behind.
   useEffect(() => { if (online) setStarted(true); }, [online]);
+  // Whoever leaves a multiplayer game plays on alone as the country they had.
+  useEffect(() => { if (online && player) setLocalPlayer(player); }, [online, player]);
   // Each game put on screen starts afresh: its own end screen, and on the start screen the newest save.
   useEffect(() => { setOutcomeSeen(outcomeSeenOnOpen(game.state.outcome, game.state.hour)); }, [game.gameNo]);
   useEffect(() => { if (!started) game.refreshNewest(); }, [started]);
@@ -901,7 +903,7 @@ export function App() {
   useEffect(() => {
     // An ironman game saves itself at least once a month, whatever the setting.
     const every = game.ironman ? Math.min(settings.get().autosaveDays || 30, 30) : settings.get().autosaveDays;
-    const next = autosaveStep(autosaved.current, game.gameNo, today, every, started && !online && !game.watching && game.speed > 0);
+    const next = autosaveStep(autosaved.current, game.gameNo, today, every, started && !game.watching && game.speed > 0);
     autosaved.current = next.mark;
     if (next.due) void game.save('auto');
   }, [today, started, game.gameNo]);
@@ -1001,8 +1003,14 @@ export function App() {
         )}
         alerts={<>
           <AlertRow alerts={alerts} onAlert={onAlert} />
+          {/* Trouble with a multiplayer game shows whatever screen is open: without it the clock just seems stuck. */}
+          {game.net?.started && (game.net.status === 'reconnecting' || game.net.status === 'closed' || (game.net.waitingFor.length > 0 && game.net.speed > 0)) && (
+            <button className="running pause-chip" data-testid="net-chip" title={game.net.status === 'reconnecting' ? t('mp.reconnecting') : ''} onClick={() => setScreen('mp')}>
+              {game.net.status === 'reconnecting' ? t('mp.chipLost') : game.net.status === 'closed' ? t('mp.closed') : t('mp.chipWaiting', { who: game.net.waitingFor.map((id) => game.net!.playerName(id)).join(', ') })}
+            </button>
+          )}
           {game.net?.started && game.net.speed === 0 && game.net.pause && (
-            <button className="running pause-chip" data-testid="pause-chip" title={whyTip(game.net.pause.votes.includes(game.net.you) && wt('why.voted'), st('pause.why'))} disabled={game.net.pause.votes.includes(game.net.you)} onClick={() => game.net!.setSpeed(3)}>
+            <button className="running pause-chip" data-testid="pause-chip" title={whyTip(game.net.pause.votes.includes(game.net.you) && wt('why.voted'), st('pause.why'))} disabled={game.net.pause.votes.includes(game.net.you)} onClick={() => game.net!.setSpeed(lastSpeed.current)}>
               {game.net.pause.by > 0 ? st('pause.by', { name: game.net.playerName(game.net.pause.by) }) : st('pause.nobody')} {st('pause.votes', { n: game.net.pause.votes.length, needed: game.net.pause.needed })}
               {game.net.pause.votes.includes(game.net.you) ? '' : ` · ${st('pause.vote')}`}
             </button>
@@ -1196,7 +1204,7 @@ export function App() {
             <div key={screen} className={`dock-screen${wide ? ' wide' : ''}`} data-testid="screen" data-screen={screen}>
               <ScreenBoundary name={screen} head={head}>
               {screen === 'mp' ? (
-                <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} issue={game.issue} />
+                <MultiplayerPanel head={head} net={game.net} state={game.state} connect={game.connect} disconnect={game.disconnect} startGame={game.startMultiplayer} startFrom={(year) => game.restartFrom(year).then((ok) => { if (!ok) flash(wt('start.1939Missing')); return ok; })} issue={game.issue} />
               ) : screen === 'wiki' ? (
                 <Encyclopaedia key={wikiPage} page={wikiPage} head={head} />
               ) : !game.ready || !game.state.countries[player] ? null : screen === 'research' ? (
