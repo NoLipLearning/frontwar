@@ -912,7 +912,7 @@
     "encircleNote": "An offensive may turn sideways or backwards when that cuts enemies off from their capital (a drive of at most 6 provinces cutting off at least 6 formations) and to clear a pocket of at most 30 provinces. Before, armies only ever attacked towards their target, so no ring could close and no pocket was ever cleared.",
     "encircle": { "maxDepth": 6, "minFormations": 6, "maxPocketProvinces": 30, "preferMilli": 1300 },
     "focusNote": "A spearhead keeps one point of main effort, as the panzer corps did at Sedan: 70% of the army stands on the front provinces round the enemy province that is the cheapest way in, its fast formations first, and it moves only for another way in that is a quarter cheaper. Before, the point was picked afresh every six hours and every other front province got a formation first, so tanks stood one to a province and half the army was always marching.",
-    "focus": { "shareMilli": 700, "switchMilli": 250 },
+    "focus": { "shareMilli": 700, "switchMilli": 250, "broadShareMilli": 500 },
     "settleExtra": 4,
     "spearheadProvinces": 3,
     "spearheadWeight": 4,
