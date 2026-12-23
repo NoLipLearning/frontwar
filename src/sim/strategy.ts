@@ -64,6 +64,8 @@ export interface Strategy {
    * and Britain waited behind their lines in 1939-40). It still takes back its own ground and defends. Free play ignores it.
    */
   holdUntil?: Record<CountryId, string>;
+  /** Historical play only: the day before which it sends no whole army over the sea against an enemy (`landings.ai.force`), by enemy; single formations still land. */
+  forcesFrom?: Record<CountryId, string>;
   /** Fewest warships (any ship that fights) a fleet must have to put to sea in wartime. */
   minFleetWarships: number;
   /** Smaller habits of the computer's play. Absent in a hand-made strategy: none of them apply. */
@@ -299,7 +301,16 @@ export function withLeadersHold(state: GameState, book: StrategyBook, country: C
 
 /** Whether the strategy's `holdUntil` still keeps the country from striking into `enemy`'s ground today. */
 export function heldBack(state: GameState, strategy: Strategy | undefined, enemy: CountryId): boolean {
-  const until = strategy?.holdUntil?.[enemy];
+  return before(state, strategy?.holdUntil?.[enemy]);
+}
+
+/** Whether the strategy's `forcesFrom` still keeps the country from sending a whole army over the sea against `enemy`. */
+export function forcesHeldBack(state: GameState, strategy: Strategy | undefined, enemy: CountryId): boolean {
+  return before(state, strategy?.forcesFrom?.[enemy]);
+}
+
+/** Whether today comes before a day (YYYY-MM-DD) history sets; never in Free play. */
+function before(state: GameState, until: string | undefined): boolean {
   if (!until || state.options?.computer === 'free') return false;
   const day = dayFromText(until);
   return day >= 0 && Math.floor(state.hour / HOURS_PER_DAY) < day;

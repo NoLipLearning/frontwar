@@ -6,7 +6,7 @@ import { friendsOf, type LandData } from './land';
 import { convoysInLandings, hasNavalSuperiority, sailKm } from './landings';
 import type { ArmyState } from './operations';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
-import { coolingDown, heldBack, offensiveOf, type Strategy } from './strategy';
+import { coolingDown, forcesHeldBack, heldBack, offensiveOf, type Strategy } from './strategy';
 import type { ProvinceId } from './world';
 
 /**
@@ -65,8 +65,8 @@ export function planInvasionOrders(state: GameState, land: LandData, country: Co
   units = units.slice(0, Math.min(most, spare));
   if (!army || units.length < force.minUnits) return none(spare < force.minUnits ? 'the army is needed at home' : 'no army without a land front');
 
-  const target = bestCoast(state, land, country, round, strategy, state.units[units[0]!]!.province);
-  if (!target) return none('no enemy coast open wide enough for a landing force');
+  const target = bestCoast(state, land, country, round, strategy, state.units[units[0]!]!.province, units.length);
+  if (!target) return none('no enemy coast open, thinly held and near enough for a landing force');
   const chosen = new Set(units);
   const rest = army.units.filter((u) => !chosen.has(u));
   if (rest.length > 0) commands.push({ type: 'army.release', country, units: rest });
@@ -113,12 +113,12 @@ function spareFromHome(state: GameState, land: LandData, country: CountryId, rou
   return away + Math.max(0, home - Math.ceil((all.length * ship.homeKeepMilli) / MILLI));
 }
 
-/** The enemy coast with the most points for a landing force that sails from `from`'s side of the water, and what the points were. */
-function bestCoast(state: GameState, land: LandData, country: CountryId, round: AiRound, strategy: Strategy | undefined, from: ProvinceId): { province: ProvinceId; why: string } | undefined {
+/** The enemy coast with the most points for a landing force of `size` formations that sails from `from`'s side of the water, and what the points were. */
+function bestCoast(state: GameState, land: LandData, country: CountryId, round: AiRound, strategy: Strategy | undefined, from: ProvinceId, size: number): { province: ProvinceId; why: string } | undefined {
   const rules = land.rules.landings!, force = rules.ai!.force!;
   const held = round.held, foes = round.enemies.get(country)!, side = friendsOf(state, country);
   // Not on an enemy its strategy waits to strike; and of the rest, those it counts as foes before anyone a friend's war brought in.
-  let fair = [...foes].filter((f) => state.countries[f] && !heldBack(state, strategy, f)).sort();
+  let fair = [...foes].filter((f) => state.countries[f] && !heldBack(state, strategy, f) && !forcesHeldBack(state, strategy, f)).sort();
   const named = fair.filter((f) => (strategy?.attitudes?.[f] ?? 0) < 0);
   if (named.length > 0) fair = named;
   if (fair.length === 0) return undefined;
@@ -154,9 +154,12 @@ function bestCoast(state: GameState, land: LandData, country: CountryId, round: 
     for (let d = 0; d < 2; d++) for (const q of [...around]) for (const n of land.neighbours[q]!) around.add(n);
     let enemies = 0;
     for (const q of around) for (const id of round.unitsAt.get(q) ?? []) if (foes.has(state.units[id]?.owner ?? '')) enemies++;
+    // Outnumbered on the beach from the first day, it would only be thrown back into the sea.
+    if (enemies * MILLI > size * force.maxNearFoesMilli) continue;
     const port = [p, ...land.neighbours[p]!].some((q) => ports.has(q) && foes.has(held[q]!) && !guarded(q));
     const hops = inland[p]!, way = hops >= 0;
     const points = beaches.length * force.beachPoints + (port ? force.portPoints : 0) - enemies * force.nearFoePoints - (way ? hops * force.inlandHopPoints : 0) - Math.floor(km / Math.max(1, force.kmPerPoint));
+    if (points < force.minPoints) continue;
     // A coast from which the enemy's capital can be reached comes before any island.
     if (best && (best.way !== way ? best.way : points < best.points || (points === best.points && p > best.province))) continue;
     best = { province: p, points, way, why: `${points} points: ${beaches.length} open beaches, ${port ? 'an open port at hand' : 'no open port'}, ${enemies} enemy formations near, ${way ? `${hops} provinces to the enemy's capital` : 'no way to its capital'}, ${km} km by sea` };

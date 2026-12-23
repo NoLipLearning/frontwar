@@ -85,6 +85,10 @@ export interface LandingForceRules {
   atOnce: number;
   /** Days after which a force that has not sailed gives up. */
   giveUpDays: number;
+  /** Enemy formations within two provinces of the coast it faces at most, against its own (thousandths). */
+  maxNearFoesMilli: number;
+  /** Points a coast needs before anyone sails for it. */
+  minPoints: number;
   /** Points of a coast: for each open beach, for an unguarded port at hand, less for each enemy formation near and each province to the enemy's capital. */
   beachPoints: number;
   portPoints: number;

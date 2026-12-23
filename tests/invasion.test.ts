@@ -106,11 +106,50 @@ describe('the computer sends a landing force', () => {
     expect(planInvasionOrders(state, land, 'GBR', undefined, strategy)).toEqual([]);
   });
 
+  it('sends no force before the year its landing craft were there, in historical play only', () => {
+    const { state } = britain(force.minUnits + 2);
+    const waits = { ...strategy, forcesFrom: { FRA: '1944-06-06' } };
+    const onFrance = () => planInvasionOrders(state, land, 'GBR', undefined, waits).some((c) => c.type === 'army.invade' && controllerOf(state, land, c.target) === 'FRA');
+    expect(onFrance()).toBe(false);
+    // The landings of single formations go on.
+    expect(planLandingOrders(state, land, 'GBR', undefined, waits).length).toBeGreaterThan(0);
+    state.options = { ...state.options, computer: 'free' } as GameState['options'];
+    expect(onFrance()).toBe(true);
+  });
+
   it('lands beside a guarded beach, not on it', () => {
     const plain = britain(force.minUnits + 2);
     const first = invade(planInvasionOrders(plain.state, land, 'GBR', undefined, strategy))!.target;
     const { state } = britain(force.minUnits + 2, [{ owner: 'FRA', province: first }]);
     expect(invade(planInvasionOrders(state, land, 'GBR', undefined, strategy))!.target).not.toBe(first);
+  });
+
+  it('stays away from a coast with more enemies close by than it brings', () => {
+    const n = force.minUnits + 2;
+    const plain = britain(n);
+    const first = invade(planInvasionOrders(plain.state, land, 'GBR', undefined, strategy))!.target;
+    // One more French formation than the force, in a province two hops inland of the beach: the beaches themselves stay open.
+    const coast = new Set([first, ...land.neighbours[first]!]);
+    const behind = [...coast].flatMap((p) => land.neighbours[p]!).filter((p) => !coast.has(p) && ownerOf(p) === ownerOf(first)).sort((a, b) => a - b)[0]!;
+    const { state } = britain(n, Array.from({ length: Math.floor(n * force.maxNearFoesMilli / 1000) + 1 }, () => ({ owner: ownerOf(first), province: behind })));
+    // Even when that coast would score best of all.
+    const saved = force.nearFoePoints;
+    force.nearFoePoints = 0;
+    try {
+      expect(invade(planInvasionOrders(state, land, 'GBR', undefined, strategy))?.target).not.toBe(first);
+    } finally {
+      force.nearFoePoints = saved;
+    }
+  });
+
+  it('stays home when no coast is worth the voyage', () => {
+    const saved = force.minPoints;
+    force.minPoints = 1_000_000;
+    try {
+      expect(planInvasionOrders(britain(force.minUnits + 2).state, land, 'GBR', undefined, strategy)).toEqual([]);
+    } finally {
+      force.minPoints = saved;
+    }
   });
 
   it('leaves the landing army out of the front plans and the single landings', () => {
