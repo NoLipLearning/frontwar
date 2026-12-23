@@ -7,7 +7,7 @@ import { warKey, type LandData } from './land';
 import { addShips, baseHolder, finishRefit, fleetFuel, fleetId, newFleet, shipFit } from './navy';
 import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { formationRule } from './formations';
-import { planWay, type ShippingRules, type ShippingWay } from './shipping';
+import { wayHolders, planWay, type ShippingRules, type ShippingWay } from './shipping';
 import { stabilityEffect } from './politics';
 import { techBonus, withBonus } from './research';
 import { exportShareMilli, hasEmbargo, refusesToSell, tradeOpinion, type TradeRelationsRules } from './traderelations';
@@ -436,9 +436,10 @@ export function planTradeOrders(state: GameState, rules: EconomyRules, country: 
   let deals = own.trades?.length ?? 0;
   // With shipping rules, only sellers the goods can reach from (src/sim/shipping.ts).
   const ways = new Map<CountryId, boolean>();
+  let held: string[] | undefined;
   const reachable = land && trade.shipping ? (seller: CountryId) => {
     let ok = ways.get(seller);
-    if (ok === undefined) ways.set(seller, (ok = planWay(state, land, seller, country).link !== 'none'));
+    if (ok === undefined) ways.set(seller, (ok = planWay(state, land, seller, country, (held ??= wayHolders(state, land))).link !== 'none'));
     return ok;
   } : undefined;
   round.totals ??= resourceTotals(state, Object.keys(rules.resources).sort(), rules.buildings.refinery?.yieldsYearly, rules.resourceUsers);

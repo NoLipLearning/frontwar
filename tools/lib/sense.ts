@@ -131,6 +131,18 @@ const BATTLE_CHECKS: Check[] = [
     },
   },
   {
+    id: 'supply.roads-carry-armies',
+    system: 'supply',
+    claim: 'Laying roads and railways from level 2 to 5 at least doubles the army a state feeds, as the Otto programme doubled the lines through occupied Poland, and it may be done before the land has settled.',
+    look: 'supply.baseCapacity and capacityPerInfrastructure in data/rules/land.json, buildings.infrastructure.onUnsettled in data/rules/economy.json.',
+    run: (world) => {
+      const { baseCapacity, capacityPerInfrastructure } = world.land.rules.supply;
+      const feeds = (level: number) => baseCapacity + level * capacityPerInfrastructure;
+      const may = RULES.buildings.infrastructure.onUnsettled === true;
+      return { holds: feeds(5) >= 2 * feeds(2) && may, measured: `${feeds(2)} formations at level 2, ${feeds(5)} at level 5; ${may ? 'allowed' : 'not allowed'} on unsettled land` };
+    },
+  },
+  {
     id: 'battle.no-cliff',
     system: 'land battles',
     claim: 'Adding one more attacking formation never jumps the win rate from under 15% to over 85%: odds near even stay uncertain.',

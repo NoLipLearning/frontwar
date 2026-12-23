@@ -11,7 +11,7 @@ describe('campaign plans', () => {
   it('names known states and dates', () => {
     for (const [owner, list] of Object.entries(campaigns.countries)) {
       const ids = new Set<string>();
-      for (const c of list as { id: string; enemies: string[]; axes?: string[][]; buildUp?: string; buildUpEnd?: string; main?: number; forward?: string[] }[]) {
+      for (const c of list as { id: string; enemies: string[]; axes?: string[][]; buildUp?: string; buildUpEnd?: string; roads?: string; main?: number; forward?: string[] }[]) {
         expect(ids.has(c.id), `${owner} ${c.id} twice`).toBe(false);
         ids.add(c.id);
         expect(c.enemies.length).toBeGreaterThan(0);
@@ -23,6 +23,7 @@ describe('campaign plans', () => {
         if (c.main !== undefined) expect(c.main, `${owner} ${c.id} main`).toBeLessThan((c.axes ?? []).length);
         for (const ally of c.forward ?? []) expect(countries.has(ally), `${owner} ${c.id} forward ${ally}`).toBe(true);
         if (c.buildUp) expect(c.buildUp).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        if (c.roads) expect(c.roads).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         if (c.buildUpEnd) expect(c.buildUp && c.buildUpEnd > c.buildUp, `${owner} ${c.id} buildUpEnd`).toBe(true);
       }
     }

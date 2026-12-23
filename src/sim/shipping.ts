@@ -72,7 +72,7 @@ export interface LendLeaseShipment extends ShippingWay {
 }
 
 /** Who holds each province, by province ID (entry 0 unused). */
-function holders(state: GameState, land: LandData): string[] {
+export function wayHolders(state: GameState, land: LandData): string[] {
   const held = new Array<string>(land.state.length).fill('');
   for (let p = 1; p < land.state.length; p++) held[p] = state.control[p] ?? state.states[land.state[p] ?? '']?.owner ?? '';
   return held;
@@ -120,7 +120,7 @@ function components(land: LandData, held: string[]): Int32Array {
  * Whether goods can go overland from one country's ground to another's: province by province,
  * through ground held by either, or by any country at war with neither of them.
  */
-export function overland(state: GameState, land: LandData, from: CountryId, to: CountryId, held: string[] = holders(state, land)): boolean {
+export function overland(state: GameState, land: LandData, from: CountryId, to: CountryId, held: string[] = wayHolders(state, land)): boolean {
   if (from === to) return true;
   // Passable ground is a subset of held ground, so no shared land component means no way.
   const reach = componentsOf(land, held);
@@ -241,7 +241,7 @@ export function dailyShipping(state: GameState, rules: EconomyRules, land: LandD
   const way = (from: CountryId, to: CountryId) => {
     const key = `${from}>${to}`;
     let found = ways.get(key);
-    if (!found) ways.set(key, (found = planWay(state, land, from, to, (held ??= holders(state, land)))));
+    if (!found) ways.set(key, (found = planWay(state, land, from, to, (held ??= wayHolders(state, land)))));
     return found;
   };
   // Need for convoys, by the country whose convoys sail.

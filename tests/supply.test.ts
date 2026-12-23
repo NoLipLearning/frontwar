@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  dailyArmies,
   GameSession,
   MILLI,
   buildLandData,
@@ -94,6 +95,8 @@ describe('supply', () => {
     const fight = (crowd: number) => {
       const { session, state, units } = setup([...many(crowd, 'DEU', german), { owner: 'FRA', formation: 'infantry', province: french }]);
       session.issue({ type: 'diplomacy.declareWar', country: 'DEU', target: 'FRA' });
+      // Fed at midnight, and for the day after on what came up then.
+      dailyArmies(state, land);
       session.issue({ type: 'unit.move', country: 'DEU', unit: units[0]!.id, path: [french] });
       return currentBattles(state, land)[0]!.attackers.lines[0]!;
     };

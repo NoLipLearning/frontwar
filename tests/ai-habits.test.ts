@@ -186,6 +186,37 @@ describe('the computer opponent habits', () => {
     for (const c of orders) expect(c.type === 'construction.add' && c.state.startsWith('SUN-'), JSON.stringify(c)).toBe(true);
   });
 
+  it('lays roads, and nothing else, on land won at a peace that is not settled yet', () => {
+    const state = newGameState(scenario, 3);
+    const id = Object.keys(state.states).find((s) => s.startsWith('FIN-'))!;
+    Object.assign(state.states[id]!, { owner: 'SUN', infrastructure: 2, slots: 20 });
+    state.occupation[id] = { occupier: 'SUN', complianceMilli: 0, resistanceMilli: 0, yieldMilli: 250, annexed: true } as (typeof state.occupation)[string];
+    const may = (building: 'infrastructure' | 'workshop' | 'fort') => validateCommand(state, { type: 'construction.add', country: 'SUN', state: id, building }, RULES, land).ok;
+    expect([may('infrastructure'), may('workshop'), may('fort')]).toEqual([true, false, false]);
+    // Not while an enemy stands on it.
+    delete (state.occupation[id] as { annexed?: boolean }).annexed;
+    expect(may('infrastructure')).toBe(false);
+  });
+
+  it('lays roads where its army goes hungry, and on the border of its next campaign from the day the plan names', () => {
+    const state = newGameState(scenario, 3);
+    const strategy = strategyOf(STRATEGIES, 'DEU');
+    const roads = (campaigns?: Parameters<typeof planConstructionOrders>[4]) => planConstructionOrders(state, RULES, 'DEU', workshopTotals(state), { land, plan: { strategy, posture: 'prepare' }, ...campaigns })
+      .flatMap((c) => (c.type === 'construction.add' && c.building === 'infrastructure' ? [c.state] : []));
+    state.countries['DEU']!.construction = [];
+    const german = Object.keys(state.states).filter((s) => state.states[s]!.owner === 'DEU');
+    for (const id in state.units) if (state.units[id]!.owner === 'DEU') delete state.units[id];
+    const facing = german.filter((s) => land.provincesOfState[s]!.some((p) => land.neighbours[p]!.some((n) => state.states[land.state[n]!]?.owner === 'POL')));
+    for (const s of facing) state.states[s]!.infrastructure = 2;
+    expect(roads()).toEqual([]);
+    const plan = (day: string) => roads({ campaigns: [{ id: 'east', enemies: ['POL'], roads: day }] });
+    expect(plan('1936-02-01')).toEqual([]);
+    const ordered = plan('1936-01-01');
+    expect(ordered.length).toBeGreaterThan(0);
+    expect(ordered.length).toBeLessThanOrEqual(strategy.habits!.armyRoads!.atOnce);
+    expect(ordered.every((s) => facing.includes(s))).toBe(true);
+  });
+
   it('can make the computer stronger for the great powers it plays', () => {
     const state = newGameState(scenario, 3);
     const session = new GameSession(state, RULES, land);
