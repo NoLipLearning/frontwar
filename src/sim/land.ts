@@ -1,3 +1,4 @@
+import { foesOf, inAnyWar } from './warlist';
 import { tally } from './ledger';
 import { note, noting } from './diary';
 import { randomInt } from './rng';
@@ -1199,7 +1200,7 @@ export function sideGround(state: GameState, land: LandData, country: CountryId,
  */
 function findPockets(state: GameState, land: LandData, country: CountryId, lines: SupplyLine[], table: Map<string, SupplyLine>, index: SupplyIndex): void {
   const held = index.held;
-  if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return;
+  if (!inAnyWar(state, country)) return;
   const capital = state.countries[country]?.capital ?? 0;
   if (capital === 0 || held[capital] !== country) return;
   // Ground joined to the capital through provinces the country holds: whole stretches of its
@@ -1330,6 +1331,30 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
   return raid;
 }
 
+/** What the enemies of a country sink in each zone, added up once for a day's table and the wars of the day. */
+interface Attacks { wars: readonly string[]; count: number; raiders: { country: CountryId; zone: number; sunk: number }[]; by: Map<CountryId, Map<number, number>> }
+const attackCache = new WeakMap<RaidTable, Attacks>();
+function attacksOn(state: GameState, raid: RaidTable, owner: CountryId): ReadonlyMap<number, number> {
+  let cache = attackCache.get(raid);
+  if (!cache || cache.wars !== state.wars || cache.count !== state.wars.length) {
+    // The table's raiders ('r|country|zone'), which nothing changes once it is made (`raidTable`).
+    const raiders: Attacks['raiders'] = [];
+    for (const [key, sunk] of raid) {
+      if (key.charCodeAt(0) !== 114) continue;
+      const [, country, zone] = key.split('|') as [string, string, string];
+      raiders.push({ country, zone: Number(zone), sunk });
+    }
+    attackCache.set(raid, (cache = { wars: state.wars, count: state.wars.length, raiders, by: new Map() }));
+  }
+  let sum = cache.by.get(owner);
+  if (!sum) {
+    cache.by.set(owner, (sum = new Map()));
+    const enemies = foesOf(state, owner);
+    if (enemies.size > 0) for (const r of cache.raiders) if (enemies.has(r.country)) sum.set(r.zone, (sum.get(r.zone) ?? 0) + r.sunk);
+  }
+  return sum;
+}
+
 /**
  * Thousandths of a convoy one country loses in a day on a sea route: in each zone, what its
  * enemies' ships there sink less what its own screens there fend off and less what they have
@@ -1338,18 +1363,12 @@ export function raidTable(state: GameState, land: LandData): RaidTable {
  * it sinks in the table, so call it once per route and day.
  */
 export function routeLossMilli(state: GameState, raid: RaidTable, owner: CountryId, route: ReadonlyArray<number>, convoys: number, maxShareMilli = MILLI): number {
-  const enemies: CountryId[] = [];
-  for (const war of state.wars) {
-    const [a, b] = war.split('|') as [string, string];
-    if (a === owner) enemies.push(b);
-    else if (b === owner) enemies.push(a);
-  }
+  const attacks = attacksOn(state, raid, owner);
   let loss = 0;
   const cap = convoys * MILLI;
   for (const zone of route) {
     if (loss >= cap) break;
-    let attack = 0;
-    for (const enemy of enemies) attack += raid.get(`r|${enemy}|${zone}`) ?? 0;
+    const attack = attacks.get(zone) ?? 0;
     if (attack === 0) continue;
     // The day's raiding in a zone is shared by every route of this country through it.
     const used = `u|${owner}|${zone}`;

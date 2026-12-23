@@ -1,3 +1,4 @@
+import { foesOf, inAnyWar } from './warlist';
 import { HOURS_PER_DAY } from './calendar';
 import { workshopTotals } from './economy';
 import { modifierOf } from './conditions';
@@ -447,40 +448,31 @@ export function setupPolitics(state: GameState, setup: PoliticsSetup): void {
 // ---------------------------------------------------------------- relations
 
 export function isAtWar(state: GameState, a: CountryId, b: CountryId): boolean {
-  return a !== b && state.wars.includes(pairKey(a, b));
+  return a !== b && foesOf(state, a).has(b);
 }
 
 export function atWarAtAll(state: GameState, country: CountryId): boolean {
-  for (const w of state.wars) if (w.startsWith(`${country}|`) || w.endsWith(`|${country}`)) return true;
-  return false;
+  return inAnyWar(state, country);
 }
 
 export function enemiesOf(state: GameState, country: CountryId): CountryId[] {
-  const out: CountryId[] = [];
-  for (const w of state.wars) {
-    const [a, b] = w.split('|') as [string, string];
-    if (a === country) out.push(b);
-    else if (b === country) out.push(a);
-  }
-  return out.sort();
+  return [...foesOf(state, country)].sort();
 }
 
 /** True when the country is at war and someone else started at least one of its wars. */
 export function isDefending(state: GameState, country: CountryId): boolean {
-  for (const w of state.wars) {
-    if (!(w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) continue;
-    const starter = state.diplomacy.warStarters[w];
+  for (const foe of foesOf(state, country)) {
+    const starter = state.diplomacy.warStarters[pairKey(country, foe)];
     if (starter !== undefined && starter !== country) return true;
   }
   return false;
 }
 
 export function factionOf(state: GameState, country: CountryId): Faction | undefined {
-  for (const id of sortedIds(state.diplomacy.factions)) {
-    const f = state.diplomacy.factions[id]!;
-    if (f.members.includes(country)) return f;
-  }
-  return undefined;
+  // The first by ID, without sorting them all: asked for every pair of countries that trade or fight.
+  let first: string | undefined;
+  for (const id in state.diplomacy.factions) if ((first === undefined || id < first) && state.diplomacy.factions[id]!.members.includes(country)) first = id;
+  return first === undefined ? undefined : state.diplomacy.factions[first];
 }
 
 export function sameFaction(state: GameState, a: CountryId, b: CountryId): boolean {

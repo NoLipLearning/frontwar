@@ -1,3 +1,4 @@
+import { foesOf, inAnyWar } from './warlist';
 import { aiLuck, arsenalSites, coolingDown, heldBack, mixOrders, campaignAttack, offensiveOf, steeredOffensive, postureOf, productionTargets, shortOfMen, type AiDesign, type Habits, type Posture, type Strategy } from './strategy';
 import { airSupport, airfieldCapacity, airfieldLoad, checkAtomicStrike, checkMissileLaunch, checkWingForm, deployDaysLeft, kmBetween, wingCount, wingsByTarget, withinKm, type Mission, type WingState } from './air';
 import { buildBlock, validateCommand, type Command } from './commands';
@@ -168,12 +169,7 @@ function idsWhere<T>(record: Record<string, T>, keep: (value: T, id: string) => 
 /** The countries at war with `country` (that still exist), in ID order, read off the list of wars. */
 function warEnemies(state: GameState, country: CountryId): CountryId[] {
   const out: CountryId[] = [];
-  for (const key of state.wars) {
-    const bar = key.indexOf('|');
-    const a = key.slice(0, bar), b = key.slice(bar + 1);
-    const other = a === country ? b : b === country ? a : undefined;
-    if (other !== undefined && other !== country && state.countries[other]) out.push(other);
-  }
+  for (const other of foesOf(state, country)) if (other !== country && state.countries[other]) out.push(other);
   return out.sort();
 }
 
@@ -278,7 +274,7 @@ function nearestEnemyGround(state: GameState, land: LandData, unit: UnitState, w
 
 /** Orders for one country's idle formations for the coming day. Empty when it is at peace. */
 export function planArmyOrders(state: GameState, land: LandData, country: CountryId, worthRules?: PopulationRules, given?: AiRound): Command[] {
-  if (!state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`))) return [];
+  if (!inAnyWar(state, country)) return [];
   const round = roundFor(state, land, given);
   const foes = enemiesOf(round, country);
   const worthOfState = new Map<string, number>();
@@ -753,7 +749,7 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   const ledger = economyLedger(state, rules, country, totals, round.traded);
   let wanted = Math.min(rules.maxQueueLength - own.construction.length, Math.ceil(ledger.idle / rules.maxWorkshopsPerProject));
   if (wanted <= 0) return [];
-  const atWarNow = state.wars.some((w) => w.startsWith(`${country}|`) || w.endsWith(`|${country}`));
+  const atWarNow = inAnyWar(state, country);
   const building: Building = atWarNow || state.hour >= (rules.aiArsenalsFromDay ?? Infinity) * HOURS_PER_DAY ? 'arsenal' : 'workshop';
   // `round` carries what a whole round of countries shares, so it is worked out once.
   const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
@@ -1067,7 +1063,7 @@ function trainingOrders(state: GameState, land: LandData, country: CountryId, ro
   const own = state.countries[country];
   if (!own || own.capital === 0) return [];
   const ai = land.rules.training.ai;
-  const war = state.wars.some((w) => w.split('|').includes(country));
+  const war = inAnyWar(state, country);
   const infantry = designFor(state, land, country, 'infantry', round.designs, named);
   const rule = formationRule(state, land, infantry);
   if (!rule) return [];
@@ -1509,11 +1505,13 @@ export function planPeaceOrders(state: GameState, land: LandData, country: Count
   if (!days || !since || state.countries[country]?.overlord !== '') return [];
   const day = Math.floor(state.hour / HOURS_PER_DAY);
   const commands: Command[] = [];
+  if (!inAnyWar(state, country)) return [];
   for (const key of state.wars) {
     // The first-named country of each war speaks for it, so an offer is made once.
-    const [first, other] = key.split('|') as [string, string];
-    if (first !== country || !computer.has(other) || state.countries[other]?.overlord !== '') continue;
-    if (day - (since[key] ?? day) < days || held.has(key) || coalitionFighting(state, first, other, held)) continue;
+    if (!key.startsWith(`${country}|`)) continue;
+    const other = key.slice(country.length + 1);
+    if ( !computer.has(other) || state.countries[other]?.overlord !== '') continue;
+    if (day - (since[key] ?? day) < days || held.has(key) || coalitionFighting(state, country, other, held)) continue;
     commands.push({ type: 'diplomacy.makePeace', country, target: other });
     if (noting()) note(state.hour, country, other, 'plan.peace', { target: other, days: day - (since[key] ?? day), why: 'stalemate: neither holds ground of the other' });
   }

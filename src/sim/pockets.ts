@@ -53,6 +53,34 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     for (const q of ring) for (const n of land.neighbours[q]!) if (parent[n] === -1 && enemy(n)) { parent[n] = q; depthOf[n] = d + 1; next.push(n); }
     ring = next;
   }
+  // Which of the enemy's ground is joined to its capital as things stand, and the formations that are not.
+  const whole = new Uint8Array(count);
+  const main = [capital];
+  whole[capital] = 1;
+  for (let i = 0; i < main.length; i++) for (const n of land.neighbours[main[i]!]!) if (whole[n] === 0 && foe[n] === 1) { whole[n] = 1; main.push(n); }
+  let apart = 0;
+  for (const [q, n] of at) if (whole[q] === 0 && foe[q] === 1) apart += n;
+  const near = new Int32Array(count);
+  let look = 0;
+  /**
+   * Whether the ground around a drive plainly stays joined without it: every enemy province beside
+   * the drive reaches every other within two steps of it. Then the drive cuts nothing off, and the
+   * long search over the whole country can be left out. (corridor: 1 on the drive.)
+   */
+  const staysJoined = (drive: readonly ProvinceId[], corridor: Uint8Array): boolean => {
+    look += 2;
+    const beside: ProvinceId[] = [];
+    for (const q of drive) for (const n of land.neighbours[q]!) if (foe[n] === 1 && corridor[n] === 0 && near[n]! < look) { near[n] = look; beside.push(n); }
+    if (beside.length <= 1) return true;
+    const zone = [...beside];
+    for (const q of beside) for (const n of land.neighbours[q]!) if (foe[n] === 1 && corridor[n] === 0 && near[n]! < look) { near[n] = look; zone.push(n); }
+    // Marked look + 1 once reached.
+    const walk = [beside[0]!];
+    near[beside[0]!] = look + 1;
+    for (let i = 0; i < walk.length; i++) for (const n of land.neighbours[walk[i]!]!) if (near[n] === look) { near[n] = look + 1; walk.push(n); }
+    for (const q of beside) if (near[q] !== look + 1) return false;
+    return true;
+  };
   let best: Cut | undefined;
   const seen = new Uint8Array(count);
   const corridor = new Uint8Array(count);
@@ -62,8 +90,16 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     if (to === capital || (land.seaOf[to]! === 0 && land.neighbours[to]!.every(enemy))) continue;
     corridor.fill(0);
     let through = false;
-    for (let q = to; q !== 0; q = parent[q]!) { corridor[q] = 1; if (q === capital) through = true; }
+    const drive: ProvinceId[] = [];
+    for (let q = to; q !== 0; q = parent[q]!) { corridor[q] = 1; drive.push(q); if (q === capital) through = true; }
     if (through) continue;
+    if (staysJoined(drive, corridor)) {
+      let cutOff = apart;
+      for (const q of drive) if (whole[q] === 0) cutOff -= at.get(q) ?? 0;
+      const d = depthOf[to]!;
+      if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, drive: [], of };
+      continue;
+    }
     seen.fill(0);
     queue.length = 0;
     queue.push(capital);
