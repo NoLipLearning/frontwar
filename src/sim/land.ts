@@ -2175,6 +2175,25 @@ export function takeControl(state: GameState, land: LandData, unit: UnitState): 
   tally('provinces.taken', unit.owner, 1);
 }
 
+/**
+ * A province fell to an enemy: formations their army's plan was marching to it or through it, over
+ * what was their own side's ground, halt where they stand, and the army decides again. Going on
+ * would be an attack nobody weighed. Attacks on ground the enemy held already, and marches ordered
+ * by hand, go on.
+ */
+function haltAtLost(state: GameState, province: ProvinceId, before: CountryId, taker: CountryId): void {
+  for (const id of [...state.marching]) {
+    const unit = state.units[id];
+    if (!unit?.planned || !unit.path.includes(province)) continue;
+    if (!atWar(state, unit.owner, taker) || atWar(state, unit.owner, before)) continue;
+    unit.path = [];
+    unit.progressMilli = 0;
+    delete unit.planned;
+    delete unit.railSteps;
+    setMarching(state, id, false);
+  }
+}
+
 /** Every country that is at war with anyone. */
 function countriesAtWar(state: GameState): Set<CountryId> {
   const out = new Set<CountryId>();
@@ -2412,7 +2431,11 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
       if (unit.path.length === 0) delete unit.planned;
       if (unit.railSteps !== undefined && (unit.railSteps <= 1 || unit.path.length === 0)) delete unit.railSteps;
       else if (unit.railSteps !== undefined) unit.railSteps--;
-      if (state.wars.length > 0) takeControl(state, land, unit);
+      if (state.wars.length > 0) {
+        const before = controllerOf(state, land, next);
+        takeControl(state, land, unit);
+        if (land.rules.operations?.haltAtLost && before !== undefined && controllerOf(state, land, next) !== before) haltAtLost(state, next, before, unit.owner);
+      }
       // A drive (operations.exploit) goes on through empty ground and over beaten enemies, and halts before fresh ones.
       const drive = land.rules.operations?.exploit;
       if (drive && unit.planned && unit.path.length > 0 && state.wars.length > 0) {
