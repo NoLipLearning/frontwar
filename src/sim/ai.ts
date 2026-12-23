@@ -28,7 +28,7 @@ import { intelCostMilli } from './intel';
 /** How far, in provinces, a formation looks for somewhere to fight. */
 const SEARCH_DEPTH = 14;
 /** A formation rests until it has this much organisation back. */
-const READY_ORGANISATION_MILLI = 600;
+export const READY_ORGANISATION_MILLI = 600;
 /** Attackers wanted for each defender before an attack goes in. */
 const ODDS = 2;
 
@@ -193,7 +193,7 @@ export function aiRound(state: GameState, land: LandData): AiRound {
 }
 
 /** The round to use: the one given if it is for this hour, else a new one. */
-function roundFor(state: GameState, land: LandData, round?: AiRound): AiRound {
+export function roundFor(state: GameState, land: LandData, round?: AiRound): AiRound {
   return round && round.hour === state.hour ? round : aiRound(state, land);
 }
 
@@ -1251,10 +1251,17 @@ export function portGuards(state: GameState, land: LandData, country: CountryId,
   return guards;
 }
 
+/** Every province joined by land to `start` over ground `over` accepts. */
+function joinedTo(land: LandData, start: ProvinceId, over: (p: ProvinceId) => boolean): Set<ProvinceId> {
+  const seen = new Set<ProvinceId>([start]);
+  for (const at of seen) for (const n of land.neighbours[at]!) if (!seen.has(n) && over(n)) seen.add(n);
+  return seen;
+}
+
 /**
  * The computer's port guards. A landing needs an empty target, so it keeps one formation in
- * each port it guards. A port without a guard gets the nearest formation standing still,
- * taken out of its army.
+ * each port it guards. A port without a guard gets the nearest formation standing still that can
+ * walk there, taken out of its army; when there is none, the guard of a port that matters less.
  */
 export function planGuardOrders(state: GameState, land: LandData, country: CountryId, given?: AiRound): Command[] {
   const ai = land.rules.landings?.ai;
@@ -1278,9 +1285,14 @@ export function planGuardOrders(state: GameState, land: LandData, country: Count
     if (guards.has(port)) continue;
     const here = place(port);
     if (!here) continue;
-    // Nearest first, by map distance; formations outside an army before those in one.
+    // Only those joined to the port by land: a formation on another island is near on the map and never arrives.
+    const joined = joinedTo(land, port, (p) => controllerOf(state, land, p) === country);
+    // The guards of the ports after this one, which may move up to it.
+    const lesser = new Set<string>();
+    for (const p of ports.slice(ports.indexOf(port) + 1)) if (guards.has(p)) lesser.add(guards.get(p)!);
+    // Nearest first, by map distance; formations outside an army before those in one, and lesser guards last.
     const near = mine
-      .filter((u) => !taken.has(u.id) && u.path.length === 0 && controllerOf(state, land, u.province) === country)
+      .filter((u) => (!taken.has(u.id) || lesser.has(u.id)) && joined.has(u.province) && u.path.length === 0 && controllerOf(state, land, u.province) === country)
       .map((u) => {
         const at = place(u.province) ?? here;
         let lon = Math.abs(at.lon - here.lon);
@@ -1288,7 +1300,7 @@ export function planGuardOrders(state: GameState, land: LandData, country: Count
         const lat = Math.abs(at.lat - here.lat);
         return { unit: u, far: lon * lon + lat * lat + (inArmy.has(u.id) ? 1 : 0) };
       })
-      .sort((a, b) => a.far - b.far || (a.unit.id < b.unit.id ? -1 : 1))
+      .sort((a, b) => Number(lesser.has(a.unit.id)) - Number(lesser.has(b.unit.id)) || a.far - b.far || (a.unit.id < b.unit.id ? -1 : 1))
       .slice(0, 3);
     for (const { unit } of near) {
       const path = unit.province === port ? [] : findPath(state, land, country, unit.formation, unit.province, port, true);
@@ -1296,6 +1308,8 @@ export function planGuardOrders(state: GameState, land: LandData, country: Count
       if (inArmy.has(unit.id)) commands.push({ type: 'army.release', country, units: [unit.id] });
       if (path.length > 0) commands.push({ type: 'unit.move', country, unit: unit.id, path });
       taken.add(unit.id);
+      // A guard that moved up has left its old port, which comes later in the list and looks for another.
+      for (const [p, id] of guards) if (id === unit.id) guards.delete(p);
       left--;
       break;
     }
@@ -1343,6 +1357,14 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
   const ports = new Set(state.ports);
   const busy = new Set(preparing.map((l) => l.unit));
   for (const guard of portGuards(state, land, country, ownArmyOf(state, country), round).values()) busy.add(guard);
+  let reserved = 0;
+  // A landing force (planInvasionOrders) keeps its formations and the transports they will need.
+  for (const id in state.armies) {
+    const army = state.armies[id]!;
+    if (army.owner !== country || !army.invasion) continue;
+    for (const u of army.units) if (!busy.has(u)) { busy.add(u); reserved++; }
+  }
+  if (reserved > 0) free = Math.min(free, Math.floor((own.convoys - convoysInLandings(state, land, country)) / Math.max(1, rules.convoysPerLanding)) - reserved);
   // Enemy ports with nobody in them, then the rest of the enemy's empty coast: a country that
   // guards every port can still be landed on beside one.
   const defended = (p: ProvinceId) => (round.unitsAt.get(p) ?? []).some((id) => foes.has(state.units[id]?.owner ?? ''));
@@ -2230,7 +2252,8 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     for (const e of c.enemies) if (state.countries[e] && !enemySet.has(e) && e !== country) { coming.add(e); buildingUp.add(e); }
   }
   const commands: Command[] = [];
-  const armies = idsWhere(state.armies, (a) => a.owner === country).map((id) => state.armies[id]!);
+  // An army preparing a sea landing (planInvasionOrders) has its orders until it is ashore.
+  const armies = idsWhere(state.armies, (a) => a.owner === country && !a.invasion).map((id) => state.armies[id]!);
   const inArmy = ownArmyOf(state, country);
   const lonOf = (province: ProvinceId) => land.stateLon[land.stateIndex[land.state[province]!]!] ?? 0;
   const guards = new Set(portGuards(state, land, country, inArmy, round).values());

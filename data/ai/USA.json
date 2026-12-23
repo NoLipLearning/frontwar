@@ -54,5 +54,9 @@
  "holdUntilNote": "America's first landing on German-held ground was Sicily (July 1943). Historical play only: until this day no offensive or sea landing against Germany.",
  "holdUntil": {
   "DEU": "1943-07-01"
+ },
+ "forcesFromNote": "America's first landing by a whole army in the Pacific was Saipan (15 June 1944); before that single divisions went from island to island. Historical play only: until this day no landing force (a whole army over the sea) against Japan; single formations still land.",
+ "forcesFrom": {
+  "JPN": "1944-06-15"
  }
 }
