@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { NetClient } from '../net/client';
+import { EngineClient, onPage, onThread, treeFor } from '../engine/client';
 import { SPEED_HOURS_PER_SECOND } from '../net/protocol';
 import { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_RULES, RESEARCH_RULES, RULES, TERRAIN_RULES, buildLand, newGameState as newState, type Scenario } from '../game/setup';
 import {
-  GameSession,
   readSaveStamp,
   buildLandData,
   createInitialState,
@@ -15,6 +14,7 @@ import {
   type IntelRules,
   saveGame,
   startingOrders,
+  fingerprint as gameFingerprint,
   type Command,
   type CommandResult,
   type EconomyRules,
@@ -61,17 +61,6 @@ import { saveProblemKind } from './shell';
 const MIN_REDRAW_MS = 150;
 /** ...and the screens may take at most a sixth of the time between redraws. */
 const REDRAW_COST_FACTOR = 6;
-/** While the clock runs the game gets a turn this often (milliseconds), about once a frame... */
-const TURN_MS = 16;
-/** ...and works at most about this long in it, or this long while it is falling behind the chosen speed. */
-const BUDGET_MS = 6;
-const BUSY_BUDGET_MS = 11;
-/** The longest stretch of real time one turn is asked to make up, and how far the game may fall behind before hours are dropped. */
-const MAX_GAP_MS = 250;
-const CATCH_UP_MS = 750;
-/** Turns in a row behind the clock (about half a second) before the player is told the machine cannot keep up. */
-const LAG_TURNS = 30;
-
 const SAVE_KEY = 'frontwar.save';
 /** The Charts history is saved beside the game, not inside it, so it never changes the save format. */
 const STATS_KEY = 'frontwar.stats';
@@ -103,25 +92,21 @@ export function defaultServerUrl(): string {
 
 export { AIR_RULES, INTEL_RULES, LAND_RULES, NAVY_RULES, PEACE_RULES, POLITICS_RULES, RESEARCH_RULES, RULES, TERRAIN_RULES };
 
-/** The orders a country a person plays starts the game with. A refused one is left out: it is only a head start. */
-function prepare(session: GameSession, country: string): void {
-  session.settle();
-  for (const command of startingOrders(session.state, RULES, session.land, country)) session.issue(command);
-}
+/** The thread the game runs on (src/engine/worker.ts). */
+const gameThread = () => new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module', name: 'frontwar-game' });
 
 /**
- * Connects the interface to a game session. The interface only reads state and
- * sends commands. The session moves to a background thread once the simulation
- * does enough work to need it.
+ * Connects the interface to the running game. The game itself is played on a background thread, so a heavy day of
+ * war never holds up the map: the screens read a copy of it, kept in step by `EngineClient` (src/engine), and send
+ * it commands.
  *
  * `onRefused` is told, in plain words, about every order of the player's that the game refuses, whichever screen
- * sent it. The computer's orders never pass through here.
+ * sent it. The computer's orders never pass through here. `onArmyRenamed` is told when an army just raised turns out
+ * to have another ID than it was shown with first.
  */
-export function useGame(onRefused?: (text: string) => void) {
+export function useGame(onRefused?: (text: string) => void, onArmyRenamed?: (from: string, to: string) => void) {
   const refusedRef = useRef(onRefused);
   refusedRef.current = onRefused;
-  const sessionRef = useRef<GameSession>(null);
-  if (sessionRef.current === null) sessionRef.current = new GameSession(newState(null), RULES);
   const scenarioRef = useRef<Scenario | null>(null);
   const landRef = useRef<LandData | undefined>(undefined);
   const playerRef = useRef('');
@@ -130,7 +115,45 @@ export function useGame(onRefused?: (text: string) => void) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   /** Counts orders given, so what the screens keep between redraws (useFresh.ts) is worked out again after one. */
   const ordersRef = useRef(0);
-  const netRef = useRef<NetClient | null>(null);
+  const renamedRef = useRef(onArmyRenamed);
+  renamedRef.current = onArmyRenamed;
+  /** An error in the simulation stops the clock and goes to the crash screen, which offers to save the game (Crash.tsx). */
+  const [broken, setBroken] = useState<{ error: unknown } | null>(null);
+  if (broken) throw broken.error;
+  /** Runs when a multiplayer game comes on screen. */
+  const beginRef = useRef(() => {});
+  const engineRef = useRef<EngineClient>(null);
+  if (engineRef.current === null) {
+    engineRef.current = new EngineClient(newState(null), RULES, typeof Worker === 'undefined' ? [onPage] : [onThread(gameThread), onPage], {
+      onState: () => {
+        const engine = engineRef.current!;
+        note('game thread', engine.busyMs);
+        engine.busyMs = 0;
+        redraw();
+        // The screens are redrawn less often than the game moves: often enough for the clock and the counters to
+        // look alive, never so often that redrawing them takes the time the map needs to pan smoothly. A slow
+        // machine (redraws that take long) redraws less often still. A window nobody looks at has nothing to
+        // spare its time for, and browsers hold back its timers, so there the answer goes at once.
+        if (document.hidden) engine.seen();
+        else setTimeout(() => engine.seen(), Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR));
+      },
+      onNet: () => { ordersRef.current++; redraw(); },
+      onBegin: () => beginRef.current(),
+      onRefused: (command, reason) => { ordersRef.current++; refusedRef.current?.(plainReason(reason, command.type)); },
+      onArmyRenamed: (from, to) => renamedRef.current?.(from, to),
+      onToken: (code, token) => {
+        // Kept in this browser so a reload or a dropped line gets the same place back.
+        try {
+          const kept = Object.entries(readTokens()).filter(([c]) => c !== code).slice(-19);
+          localStorage.setItem(TOKENS_KEY, JSON.stringify(Object.fromEntries([...kept, [code, token]])));
+        } catch {
+          // Storage refused: returning works by name instead.
+        }
+      },
+      onBroken: (error) => setBroken({ error }),
+    });
+  }
+  const engine = engineRef.current;
 
   useEffect(() => {
     let cancelled = false;
@@ -138,8 +161,8 @@ export function useGame(onRefused?: (text: string) => void) {
       .then((scenario) => {
         if (cancelled) return;
         scenarioRef.current = scenario;
-        if (landRef.current) { landRef.current.commanders = scenario.commanders; landRef.current.admirals = scenario.admirals; }
-        sessionRef.current = new GameSession(newState(scenario), RULES, landRef.current);
+        if (landRef.current) { landRef.current.commanders = scenario.commanders; landRef.current.admirals = scenario.admirals; engine.setLand(landRef.current); }
+        engine.openGame(newState(scenario));
         setReady(true);
         bootStep('scenario');
       })
@@ -150,68 +173,15 @@ export function useGame(onRefused?: (text: string) => void) {
     };
   }, []);
 
-  /** True while this machine cannot keep up with the chosen speed: the game then runs as fast as it can instead. */
-  const [lagging, setLagging] = useState(false);
-  /** An error in the simulation stops the clock and goes to the crash screen, which offers to save the game (Crash.tsx). */
-  const [broken, setBroken] = useState<{ error: unknown } | null>(null);
-  if (broken) throw broken.error;
-  useEffect(() => {
-    const hoursPerSecond = SPEED_HOURS_PER_SECOND[speed] ?? 0;
-    if (hoursPerSecond === 0) {
-      setLagging(false);
-      return;
-    }
-    let owed = 0;
-    let behind = 0;
-    let last = performance.now();
-    // The screens are redrawn less often than the game moves: often enough for the clock and the counters to
-    // look alive, never so often that redrawing them takes the time the map needs to pan smoothly. A slow
-    // machine (redraws that take long) redraws less often still.
-    let lastDraw = 0;
-    let drawnHour = -1;
-    const timer = setInterval(() => {
-      const session = sessionRef.current!;
-      const started = performance.now();
-      // Real time since the last turn, but never a long gap (another tab was in front, or the machine slept).
-      owed += (hoursPerSecond * Math.min(MAX_GAP_MS, started - last)) / 1000;
-      last = started;
-      // Hours there was no time for are let go rather than piled up, so the clock never races to catch up.
-      const most = Math.max(1, (hoursPerSecond * CATCH_UP_MS) / 1000);
-      behind = owed > most ? Math.min(LAG_TURNS * 2, behind + 1) : Math.max(0, behind - 1);
-      owed = Math.min(owed, most);
-      setLagging(behind >= LAG_TURNS);
-      // The screens get a turn of their own, between two hours and apart from the game's work.
-      if (!session.midHour && session.state.hour !== drawnHour && started - lastDraw >= Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) {
-        lastDraw = started;
-        drawnHour = session.state.hour;
-        redraw();
-        return;
-      }
-      if (owed < 1 && !session.midHour) return;
-      // An hour is played in parts (GameSession.stepPart), so the heavy end of a day is spread over several
-      // turns and the map keeps moving in between.
-      const budget = behind > 0 ? BUSY_BUDGET_MS : BUDGET_MS;
-      try {
-        do {
-          if (session.stepPart()) owed -= 1;
-        } while ((owed >= 1 || session.midHour) && performance.now() - started < budget);
-      } catch (error) {
-        clearInterval(timer);
-        setBroken({ error });
-      }
-      note('simulation', performance.now() - started);
-    }, TURN_MS);
-    return () => clearInterval(timer);
-  }, [speed]);
+  useEffect(() => engine.setSpeed(speed), [engine, speed]);
 
   /**
-   * Sends a command. It takes effect at once when paused, so the screen never lags behind a click.
+   * Sends a command. The copy on screen shows it at once, so the screen never lags behind a click.
    * In multiplayer it goes to the server, which gives it an hour on every machine.
    * This one keeps the simulation's own words for a refusal and tells nobody: for the test console, which prints them.
    */
   const issueQuietly = useCallback((command: Command): CommandResult => {
-    const net = netRef.current;
-    const result = net?.session ? net.submit(command) : sessionRef.current!.issue(command);
+    const result = engine.issue(command);
     ordersRef.current++;
     redraw();
     return result;
@@ -226,75 +196,33 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** Opens a multiplayer room (no code) or joins a friend's (with their code). */
   const connect = useCallback((url: string, name: string, room?: string, password?: string) => {
-    netRef.current?.close();
     setSpeed(0);
-    let lastDraw = 0, begun = false;
-    netRef.current = new NetClient(url, name, room, {
-      makeSession: (snapshot) => {
-        const session = GameSession.fromSnapshot(snapshot, RULES, landRef.current);
-        // A game of its own on this screen, with its own autosaves; being sent the host's copy again later is not a new one.
-        if (!begun) {
-          begun = true;
-          gameIdRef.current = newGameId();
-          setGameNo((n) => n + 1);
-        }
-        session.checkpointEveryDays = 365;
-        // Cheats would be refused by the other machines and split the game: off for everyone.
-        session.allowCheats = false;
-        // An order can be overtaken by events between being sent and its hour: the player who gave it is told.
-        session.onRefused = (command, reason) => {
-          if (command.country === netRef.current?.country) refusedRef.current?.(plainReason(reason, command.type));
-        };
-        return session;
-      },
-      onChange: (clock) => {
-        // The clock alone redraws no more often than in a game played alone; news shows at once.
-        const now = performance.now();
-        if (clock && now - lastDraw < Math.max(MIN_REDRAW_MS, lastTook('screens') * REDRAW_COST_FACTOR)) return;
-        lastDraw = now;
-        if (!clock) ordersRef.current++;
-        redraw();
-      },
-    }, undefined, {
-      game: GAME_VERSION,
-      rules: RULES_FINGERPRINT,
-      password: password || undefined,
-      token: room ? readTokens()[room.toUpperCase()] : undefined,
-      onToken: (code, token) => {
-        // Kept in this browser so a reload or a dropped line gets the same place back.
-        try {
-          const kept = Object.entries(readTokens()).filter(([c]) => c !== code).slice(-19);
-          localStorage.setItem(TOKENS_KEY, JSON.stringify(Object.fromEntries([...kept, [code, token]])));
-        } catch {
-          // Storage refused: returning works by name instead.
-        }
-      },
-    });
+    let begun = false;
+    beginRef.current = () => {
+      // A game of its own on this screen, with its own autosaves; being sent the host's copy again later is not a new one.
+      if (begun) return;
+      begun = true;
+      gameIdRef.current = newGameId();
+      setGameNo((n) => n + 1);
+    };
+    engine.connect({ url, name, room, game: GAME_VERSION, rules: RULES_FINGERPRINT, password: password || undefined, token: room ? readTokens()[room.toUpperCase()] : undefined });
     redraw();
   }, []);
 
   /** Leaves the multiplayer game. This machine keeps the game as it stood, to carry on alone or save. */
   const disconnect = useCallback(() => {
-    const net = netRef.current;
-    netRef.current = null;
-    if (net?.session) sessionRef.current = net.session;
-    net?.close();
+    engine.disconnect();
     redraw();
   }, []);
 
   /** Host: starts the multiplayer game from the game on this screen (new, or loaded from a save). */
-  const startMultiplayer = useCallback(() => {
-    const net = netRef.current;
-    if (!net) return;
-    // The players' countries get their first-day orders in a copy, before the game goes out to every machine.
-    sessionRef.current!.settle();
-    const session = new GameSession(loadGame(saveGame(sessionRef.current!.state)), RULES, landRef.current);
-    for (const country of [...new Set(net.players.map((p) => p.country))].filter((c) => c !== '').sort()) prepare(session, country);
-    net.start(session);
-  }, []);
+  const startMultiplayer = useCallback(() => engine.startNet(), []);
 
-  /** Gives the player's country its first-day orders: production lines, ships and armies (src/sim/starting.ts). */
-  const prepareCountry = useCallback((country: string) => { prepare(sessionRef.current!, country); redraw(); }, []);
+  /** Gives the player's country its first-day orders: production lines, ships and armies (src/sim/starting.ts). A refused one is left out: it is only a head start. */
+  const prepareCountry = useCallback((country: string) => {
+    for (const command of startingOrders(engine.view.state, RULES, engine.land, country)) engine.issue(command);
+    redraw();
+  }, []);
 
   /** Watch mode: the computer plays every country, the person's own too. Single player only. */
   const [watching, setWatching] = useState(false);
@@ -305,38 +233,39 @@ export function useGame(onRefused?: (text: string) => void) {
    * Saves the game into the save library (and the simple browser storage, as a fallback for
    * Continue). Autosaves and quick saves roll over; named saves stay until deleted. False when nothing was kept.
    */
-  const humanRef = useRef('');
   const ironRef = useRef('');
   /** Which game is on screen, so each game keeps its own autosaves (src/ui/saveStore.ts). */
   const gameIdRef = useRef(newGameId());
   const save = useCallback(async (kind: SaveKind = 'manual', name = ''): Promise<boolean> => {
-    const session = netRef.current?.session ?? sessionRef.current!;
+    const online = engine.net?.inGame === true;
     // An ironman game has one save, written over every time, whatever kind of save was asked for.
-    const iron = session.state.options?.ironman === true && !netRef.current?.session;
+    const iron = engine.view.state.options?.ironman === true && !online;
     if (iron) {
       kind = 'ironman';
       name = '';
       ironRef.current ||= `i${Date.now()}`;
     }
-    session.settle();
-    const text = saveGame(session.state, SAVE_STAMP);
+    // What the save is kept under is what the player sees now; writing it takes a moment, in the background.
+    const country = playerRef.current, gameId = gameIdRef.current, ironId = ironRef.current;
+    const session = engine.view;
+    const text = await engine.save(SAVE_STAMP);
     let kept = false;
     try {
       localStorage.setItem(SAVE_KEY, text);
       localStorage.setItem(STATS_KEY, JSON.stringify(session.stats));
-      localStorage.setItem(PLAYER_KEY, playerRef.current);
+      localStorage.setItem(PLAYER_KEY, country);
       kept = true;
     } catch {
       // Simple storage holds a few megabytes only; a big game goes to the library alone.
     }
     try {
       // The time of saving is this computer's clock, kept beside the save and never inside the game.
-      await putSave({ kind, name, gameId: gameIdRef.current, country: playerRef.current, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay, battles: session.battles }, iron ? ironRef.current : undefined);
+      await putSave({ kind, name, gameId, country, hour: session.state.hour, savedAt: Date.now(), ...SAVE_STAMP, text, stats: session.stats, replay: session.replay, battles: session.battles }, iron ? ironId : undefined);
       kept = true;
     } catch {
       // No database in this browser (private browsing in some browsers): the simple storage has it.
     }
-    if (kept) setNewest(playerRef.current || 'DEU');
+    if (kept) setNewest(country || 'DEU');
     return kept;
   }, []);
 
@@ -348,7 +277,8 @@ export function useGame(onRefused?: (text: string) => void) {
   const noteRef = useRef('');
   const open = useCallback((text: string, stats: unknown, replay?: unknown, id = '', battles?: unknown, gameId?: string): void => {
     noteRef.current = saveNote(text);
-    sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
+    const state = loadGame(text);
+    const kept: Parameters<typeof treeFor>[1] = {};
     // The one save of an ironman game is written over under its own ID; any other source starts a new one.
     ironRef.current = id.startsWith('i') ? id : '';
     // A save from before games had identifiers, or a file without one, starts a list of its own.
@@ -358,14 +288,12 @@ export function useGame(onRefused?: (text: string) => void) {
     setGameNo((n) => n + 1);
     problemRef.current = '';
     // The replay carries on only if it ends where the save does and was made on this map.
-    if (isReplayHistory(replay) && replayEnd(replay) <= sessionRef.current.state.hour && (!landRef.current || replay.first.length === landRef.current.state.length)) sessionRef.current.replay = replay;
+    if (isReplayHistory(replay) && replayEnd(replay) <= state.hour && (!landRef.current || replay.first.length === landRef.current.state.length)) kept.replay = replay;
     // The battle log comes back with it, unless it runs past the save.
-    if (isBattleLog(battles) && battles.records.every((r) => r.startHour <= sessionRef.current!.state.hour && r.endHour <= sessionRef.current!.state.hour)) sessionRef.current.battles = battles;
+    if (isBattleLog(battles) && battles.records.every((r) => r.startHour <= state.hour && r.endHour <= state.hour)) kept.battles = battles;
     // Only history that ends where the save does belongs to it. Anything else is dropped; the charts start again from the loaded date.
-    if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= sessionRef.current.state.hour) {
-      sessionRef.current.stats = stats;
-      sessionRef.current.sampleStats();
-    }
+    if (isStatsHistory(stats) && stats.hours[stats.hours.length - 1] !== undefined && stats.hours[stats.hours.length - 1]! <= state.hour) kept.stats = stats;
+    engine.openGame(state, kept);
     setSpeed(0);
     redraw();
   }, []);
@@ -423,16 +351,15 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** The game as the text of a save file, to keep or to send to a friend. */
   const exportSave = useCallback((): string => {
-    const session = netRef.current?.session ?? sessionRef.current!;
-    session.settle();
-    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: saveGame(session.state, SAVE_STAMP), stats: session.stats, replay: session.replay, gameId: gameIdRef.current });
+    const session = engine.view;
+    return JSON.stringify({ format: FILE_FORMAT, player: playerRef.current, save: engine.saveNow(SAVE_STAMP), stats: session.stats, replay: session.replay, gameId: gameIdRef.current });
   }, []);
 
   // What the crash screen saves the game with, should the interface break.
   useEffect(() => setRescue({
     save: (name) => save('manual', name),
     file: exportSave,
-    playing: () => (netRef.current?.session ?? sessionRef.current!).state.hour > 0,
+    playing: () => engine.view.state.hour > 0,
   }), [save, exportSave]);
 
   /** Opens the text of a save file. Returns the country it was played as, or null when it is not a FrontWar save. */
@@ -483,12 +410,12 @@ export function useGame(onRefused?: (text: string) => void) {
       try {
         const text = await text1939();
         if (text === null) return false;
-        sessionRef.current = new GameSession(loadGame(text), RULES, landRef.current);
+        engine.openGame(loadGame(text));
       } catch {
         return false;
       }
     } else {
-      sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
+      engine.openGame(newState(scenarioRef.current));
     }
     setSpeed(0);
     setGameNo((n) => n + 1);
@@ -499,7 +426,7 @@ export function useGame(onRefused?: (text: string) => void) {
   const restart = useCallback(() => {
     ironRef.current = '';
     gameIdRef.current = newGameId();
-    sessionRef.current = new GameSession(newState(scenarioRef.current), RULES, landRef.current);
+    engine.openGame(newState(scenarioRef.current));
     setSpeed(0);
     setGameNo((n) => n + 1);
     redraw();
@@ -512,62 +439,31 @@ export function useGame(onRefused?: (text: string) => void) {
 
   /** Hands the loaded map to the simulation, so armies know the ground they march over. */
   const setWorld = useCallback((world: WorldMap) => {
-    sessionRef.current!.settle();
     landRef.current = buildLand(world, scenarioRef.current);
-    sessionRef.current!.land = landRef.current;
-    if (netRef.current?.session) netRef.current.session.land = landRef.current;
-    // The first sample was taken before the map arrived, so it lacks provinces: take it again.
-    const first = sessionRef.current!;
-    first.sampleStats();
-    if (first.stats.hours.length === 1 && first.stats.hours[0] === first.state.hour) {
-      first.stats = newStatsHistory();
-      first.sampleStats();
-    }
+    engine.setLand(landRef.current);
     redraw();
   }, []);
 
-  /** Runs the game forward as fast as the machine allows, a little each frame so the screen stays alive. Single player only. */
-  const [running, setRunning] = useState<{ left: number; total: number } | null>(null);
+  /** Runs the game forward as fast as the machine allows. Single player only. */
   const runFor = useCallback((hours: number, done?: () => void) => {
-    if (netRef.current?.session) return;
+    if (engine.net?.inGame) return;
     setSpeed(0);
-    let left = hours;
-    setRunning({ left, total: hours });
-    const frame = () => {
-      const started = performance.now();
-      while (left > 0 && performance.now() - started < 30) {
-        const step = Math.min(24, left);
-        sessionRef.current!.advance(step);
-        left -= step;
-      }
-      setRunning(left > 0 ? { left, total: hours } : null);
-      redraw();
-      if (left > 0) requestAnimationFrame(frame);
-      else done?.();
-    };
-    requestAnimationFrame(frame);
+    engine.runFor(hours, done);
+    redraw();
   }, []);
 
-  const fingerprint = useCallback(() => (netRef.current?.session ?? sessionRef.current!).fingerprint(), []);
+  const fingerprint = useCallback(() => gameFingerprint(engine.view.state), []);
 
-  const net = netRef.current;
-  const online = net?.session ?? null;
-  const session = online ?? sessionRef.current;
+  const net = engine.net;
+  const online = net?.inGame === true;
+  const session = engine.view;
   // Kept current on every draw, so new games, loaded games and a change of country all pick it up.
   // In multiplayer the server decides who the computer plays, the same on every machine.
-  session.logBattles = true;
-  // A redraw may fall between two parts of an hour (GameSession.stepPart). Reading the state then is harmless,
-  // but who the computer plays changes only between hours.
-  const human = watching ? '' : playerRef.current;
-  if (!online && (human !== humanRef.current || !session.midHour)) {
-    session.settle();
-    humanRef.current = human;
-    session.aiCountries = Object.keys(session.state.countries).filter((id) => id !== human);
-  }
+  engine.setHuman(watching ? '' : playerRef.current);
   const baseNames = [...(scenarioRef.current?.navalBases ?? []), ...(scenarioRef.current?.ports ?? [])];
   const airfieldNames: Record<string, string[]> = {};
   for (const a of scenarioRef.current?.airfields ?? []) if (a.names && a.names.length > 0) airfieldNames[a.state] = a.names;
   const shownSpeed = online ? net!.speed : speed;
   const changeSpeed = online ? (n: number) => net!.setSpeed(n) : setSpeed;
-  return { orders: ordersRef.current, replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: session.allowCheats, restartFrom, start1939, battles: session.battles, runFor, running, airfieldNames, baseNames, state: session.state, land: session.land, setWorld, setPlayer, gameNo, refreshNewest, lastLoadProblem, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, prepareCountry, net, connect, disconnect, startMultiplayer };
+  return { orders: ordersRef.current, replay: session.replay, ironman: session.state.options?.ironman === true && !online, lagging: engine.lagging && !online, watching: watching && !online, setWatching, stats: session.stats, alarmLog: session.alarmLog, cheatsAllowed: engine.allowCheats && !online, restartFrom, start1939, battles: session.battles, runFor, running: engine.run, airfieldNames, baseNames, state: session.state, land: engine.land, setWorld, setPlayer, gameNo, refreshNewest, lastLoadProblem, ready, fingerprint, speed: shownSpeed, setSpeed: changeSpeed, issue, issueQuietly, save, load, lastLoadNote, savedPlayer, exportSave, importSave, restart, prepareCountry, net, connect, disconnect, startMultiplayer };
 }

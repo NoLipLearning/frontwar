@@ -19,6 +19,8 @@ export interface NetHooks {
   makeSession(snapshot: SessionSnapshot): GameSession;
   /** Something changed that the screen should show. `clock` is true when only the game's time moved on, which happens many times a second. */
   onChange(clock?: boolean): void;
+  /** The game stands between two hours of a longer run: the moment to copy it for the screens. */
+  onHour?(): void;
 }
 
 /** What a player brings to the door besides a name and room code. */
@@ -32,6 +34,8 @@ export interface NetDoor {
   token?: string;
   /** Called with the secret the server gives, to keep for a later return. */
   onToken?: (room: string, token: string) => void;
+  /** The game runs apart from the screens (src/engine), so it may work this long at a time (milliseconds). */
+  budgetMs?: number;
 }
 
 /** Waits before each try after a dropped connection, in milliseconds. The last one repeats, for as long as the server keeps an empty room. */
@@ -217,6 +221,7 @@ export class NetClient {
       if (!session.stepPart()) continue;
       ran += 1;
       this.endHour();
+      this.hooks.onHour?.();
     }
     // Caught up with the clock: what the others applied on arrival, standing here already, applies here too.
     if (ran > 0 && !session.midHour && session.state.hour === this.until) session.applyWaiting();
@@ -264,7 +269,7 @@ export class NetClient {
   private turn(): void {
     const hidden = (globalThis as { document?: { hidden: boolean } }).document?.hidden === true;
     const behind = this.session !== null && this.until - this.session.state.hour >= CHECK_EVERY_HOURS / 4;
-    this.pump(hidden ? HIDDEN_BUDGET_MS : behind ? BUSY_BUDGET_MS : BUDGET_MS);
+    this.pump(this.door.budgetMs ?? (hidden ? HIDDEN_BUDGET_MS : behind ? BUSY_BUDGET_MS : BUDGET_MS));
   }
 
   private stopLoop(): void {

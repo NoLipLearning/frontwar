@@ -60,6 +60,14 @@ export interface SessionSnapshot {
   aiChanges: AiChange[];
 }
 
+/** The command that says who people play once the computer plays `computers`, or null when the game has it so already. */
+export function playersCommand(state: GameState, computers: readonly CountryId[]): Command | null {
+  if (computers.length === 0) return null;
+  const set = new Set(computers);
+  const players = sortedIds(state.countries).filter((id) => !set.has(id));
+  return players.join() === (state.players ?? []).join() ? null : { type: 'game.players', country: players[0] ?? computers[0]!, players };
+}
+
 /** Every country that is in a war now. */
 function countriesAtWar(state: GameState): Set<CountryId> {
   const fighting = new Set<CountryId>();
@@ -110,9 +118,8 @@ export class GameSession {
     this.computers = ids;
     // An empty list is a replay or a bare session: who plays what is then already in the record or not known.
     if (ids.length === 0) return;
-    const computers = new Set(ids);
-    const players = sortedIds(this.state.countries).filter((id) => !computers.has(id));
-    if (players.join() !== (this.state.players ?? []).join()) this.record({ type: 'game.players', country: players[0] ?? ids[0]!, players }, this.nextSeq++);
+    const command = playersCommand(this.state, ids);
+    if (command) this.record(command, this.nextSeq++);
   }
   private computers: string[] = [];
   /** For test tools that play a country's armies by hand: computer orders it returns true for are not given. */
