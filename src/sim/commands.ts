@@ -947,8 +947,10 @@ export function applyCommand(state: GameState, command: Command, rules: EconomyR
       break;
     case 'army.front': {
       const army = state.armies[command.army]!;
-      // Facing the same enemy again keeps the planning done; a new enemy starts it afresh.
-      if (army.plan !== 'front' || army.enemy !== command.enemy) { army.planningMilli = 0; army.target = 0; army.executing = false; unlinkPincer(state, army.id); }
+      // Facing the same enemy again keeps the planning done; a new enemy starts it afresh. An army that
+      // goes from facing one enemy to every enemy on the same ground, or back, faces the same front still.
+      const sameGround = army.enemy === command.enemy || ((army.enemy === '' || command.enemy === '') && command.sector.some((id) => army.sector.includes(id)));
+      if (army.plan !== 'front' || !sameGround) { army.planningMilli = 0; army.target = 0; army.executing = false; unlinkPincer(state, army.id); }
       army.plan = 'front';
       army.enemy = command.enemy;
       army.sector = [...command.sector].sort();

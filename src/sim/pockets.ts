@@ -82,9 +82,65 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
     return true;
   };
   let best: Cut | undefined;
-  const seen = new Uint8Array(count);
   const corridor = new Uint8Array(count);
-  const queue: ProvinceId[] = [];
+  let joined = 0;
+  for (const [q, n] of at) if (whole[q] === 1) joined += n;
+  // The piece each province was reached by in the search under way (`stamp` says which search).
+  const piece = new Int32Array(count), stamped = new Int32Array(count);
+  let stamp = 0;
+  /**
+   * The formations with no way to their capital once the drive (marked in `corridor`) is taken: those
+   * with none already, and those of every piece the drive leaves apart from the capital's. The pieces
+   * are searched side by side from the drive outwards, one province each in turn, and joined where they
+   * meet, so the search ends once every piece but one is known in full: it costs about the smaller
+   * pieces and not the whole country.
+   */
+  const cutBy = (drive: readonly ProvinceId[]): number => {
+    stamp++;
+    let gone = apart, onDrive = 0;
+    for (const q of drive) { const n = at.get(q) ?? 0; if (whole[q] === 0) gone -= n; else onDrive += n; }
+    const already = gone;
+    const parentOf: number[] = [], queues: ProvinceId[][] = [], next: number[] = [], men: number[] = [], home: boolean[] = [];
+    const rootOf = (i: number) => { while (parentOf[i] !== i) i = parentOf[i]!; return i; };
+    const reach = (q: ProvinceId, i: number) => { stamped[q] = stamp; piece[q] = i; queues[i]!.push(q); men[i]! += at.get(q) ?? 0; if (q === capital) home[i] = true; };
+    for (const q of drive) for (const n of land.neighbours[q]!) if (whole[n] === 1 && corridor[n] === 0 && stamped[n] !== stamp) {
+      const i = parentOf.length;
+      parentOf.push(i); queues.push([]); next.push(0); men.push(0); home.push(false);
+      reach(n, i);
+    }
+    let open = parentOf.map((_, i) => i);
+    while (open.length > 1) {
+      const still: number[] = [];
+      for (const i of open) {
+        if (parentOf[i] !== i) continue;
+        const at = next[i]!, line = queues[i]!;
+        if (at >= line.length) {
+          // This piece is known in full. If the capital is in it, all the rest is cut off.
+          if (home[i]) return already + joined - onDrive - men[i]!;
+          gone += men[i]!;
+          continue;
+        }
+        next[i] = at + 1;
+        let me = i;
+        for (const n of land.neighbours[line[at]!]!) {
+          if (whole[n] === 0 || corridor[n] === 1) continue;
+          if (stamped[n] !== stamp) { reach(n, me); continue; }
+          const other = rootOf(piece[n]!);
+          if (other === me) continue;
+          // Two pieces meet: the one with less left to look at joins the other.
+          const [into, from] = queues[me]!.length - next[me]! >= queues[other]!.length - next[other]! ? [me, other] : [other, me];
+          for (let k = next[from]!; k < queues[from]!.length; k++) queues[into]!.push(queues[from]![k]!);
+          parentOf[from] = into;
+          men[into]! += men[from]!;
+          home[into] ||= home[from]!;
+          me = into;
+        }
+        still.push(me);
+      }
+      open = [...new Set(still.map(rootOf))].sort((a, b) => a - b);
+    }
+    return gone;
+  };
   for (const to of order.sort((a, b) => a - b)) {
     // A drive cuts ground in two only where it ends at the edge of the enemy's ground: at the sea, or against ground that is not his.
     if (to === capital || (land.seaOf[to]! === 0 && land.neighbours[to]!.every(enemy))) continue;
@@ -100,16 +156,7 @@ export function bestCut(state: GameState, land: LandData, held: readonly (Countr
       if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, drive: [], of };
       continue;
     }
-    seen.fill(0);
-    queue.length = 0;
-    queue.push(capital);
-    seen[capital] = 1;
-    // The search stops as soon as every province with formations in it is known to be joined still.
-    let left = 0;
-    for (const q of at.keys()) if (q !== capital && !corridor[q] && foe[q] === 1) left++;
-    for (let i = 0; i < queue.length && left > 0; i++) for (const n of land.neighbours[queue[i]!]!) if (seen[n] === 0 && corridor[n] === 0 && foe[n] === 1) { seen[n] = 1; queue.push(n); if (at.has(n)) left--; }
-    let cutOff = 0;
-    for (const [q, n] of at) if (!seen[q] && !corridor[q] && enemy(q)) cutOff += n;
+    const cutOff = cutBy(drive);
     const d = depthOf[to]!;
     if (!best || cutOff > best.formations || (cutOff === best.formations && d < best.depth)) best = { to, depth: d, formations: cutOff, drive: [], of };
   }

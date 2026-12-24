@@ -59,6 +59,7 @@ export const DIARY_CODES: Record<string, string> = {
   // An army's plan (planOperations, daily at war).
   'army.theatre': 'Faces {theatre}{role}',
   // A new front drawn for an army: its formations take new places along it (and walk there).
+  'army.home': 'Its front against {enemy} is over: {how}',
   'army.redraw': 'Front redrawn ({why}): {sector}',
   'army.sail': '{units} formations put to sea from province {from} for province {to} ({days} days): the line cannot be reached on foot',
   // An army's offensive (planOffensive, daily at war). Exactly one of these per army per day.
