@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { dateFromHour, formatDate, sortedIds, type Command, type CommandResult, type GameState } from '../sim';
 import { LobbyRules } from './GameRules';
 import { st } from './lang/setup.en';
-import type { NetClient } from '../net/client';
+import type { NetView } from '../engine/client';
 import { t } from './lang/en';
 import { defaultServerUrl } from './useGame';
 import { staticHost } from './shell';
@@ -15,7 +15,7 @@ const SERVER_KEY = 'frontwar.server';
 interface Props {
   /** The screen's title and close button, drawn by the app. */
   head?: React.ReactNode;
-  net: NetClient | null;
+  net: NetView | null;
   /** The game on this screen: the one a host starts from, or the running multiplayer game. */
   state: GameState;
   connect: (url: string, name: string, room?: string, password?: string) => void;

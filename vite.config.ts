@@ -37,13 +37,15 @@ export default defineConfig({
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 4 },
             { name: 'rules', test: /[\\/]data[\\/](rules|ai|agendas)[\\/]/, priority: 3 },
-            { name: 'simulation', test: /[\\/]src[\\/](sim|net|game)[\\/]/, priority: 2 },
+            { name: 'simulation', test: /[\\/]src[\\/](sim|net|game|engine)[\\/]/, priority: 2 },
             { name: 'words', test: /[\\/]src[\\/]ui[\\/]lang[\\/]/, priority: 1 },
           ],
         },
       },
     },
   },
+  // The thread the game runs on (src/engine/worker.ts).
+  worker: { format: 'es' },
   // Many tests play the whole world for weeks: 3 to 5 seconds normally, twice that on a busy GitHub machine.
   // Tests that guard speed set limits of their own.
   test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },

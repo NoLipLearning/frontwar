@@ -94,7 +94,7 @@ export function App() {
   const renderStarted = performance.now();
   useLayoutEffect(() => note('screens', performance.now() - renderStarted));
   const refused = useRef<(text: string) => void>(() => {});
-  const game = useGame((text) => refused.current(text));
+  const game = useGame((text) => refused.current(text), (from, to) => setArmyId((id) => (id === from ? to : id)));
   // A change of language, text size or contrast redraws every screen.
   useSettings();
   const [notice, setNotice] = useState({ text: '', bad: false });
@@ -836,7 +836,10 @@ export function App() {
   let marks: number[] = [];
   const ops = game.land?.rules.operations;
   const shownArmies = game.land && ops ? sortedIds(game.state.armies).map((id) => game.state.armies[id]!).filter((a) => a.owner === player && (a.plan !== 'none' || (a.id === armyId && draw === 'line'))) : [];
-  if (game.land && ops && shownArmies.length > 0) {
+  // Following every front is costly in a big war: while the clock runs the arrows are worked out about twice a second.
+  mapPlans.push(...useFresh(() => {
+    const plans: MapPlan[] = [];
+    if (!game.land || !ops) return plans;
     const land = game.land;
     const held = holders(game.state, land);
     const contacts = armyContacts(game.state, land, held, player);
@@ -848,8 +851,12 @@ export function App() {
       const picture = operationPicture(game.state, land, shown, held, contacts, hops, shown.plan === 'line' ? undefined : reachOf(game.state, land, shown, held));
       const far = (p: number) => (hops && hops[p]! >= 0 ? hops[p]! : 1 << 20);
       const from = !hops ? [] : picture.spearhead.length > 0 ? picture.spearhead : [...picture.front].sort((x, y) => far(x) - far(y) || x - y).slice(0, 3);
-      mapPlans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId || a.pincer === armyId, executing: a.executing, pincer: a.pincer ? { id: a.id, partner: a.pincer } : undefined });
+      plans.push({ pairs: picture.contacts.map((c) => [c.own, c.foe]), line: shown.plan === 'line' ? shown.line : [], from, to: shown.target, selected: a.id === armyId || a.pincer === armyId, executing: a.executing, pincer: a.pincer ? { id: a.id, partner: a.pincer } : undefined });
     }
+    return plans;
+  }, [...nowKey, armyId, draw, draft]));
+  if (game.land && ops && shownArmies.length > 0) {
+    const land = game.land;
     if (draw === 'fallback') marks = draft as number[];
     else if (army?.fallback && draw === 'none') marks = [...army.fallback];
     if (draw === 'sector') marks = (draft as string[]).map((s) => land.provincesOfState[s]?.[0] ?? 0).filter((p) => p > 0);
@@ -870,6 +877,8 @@ export function App() {
   const unitArmy = unit ? armyOfUnits(game.state).get(unit.id) : undefined;
   const moves = started && movesFor === player ? firstMoves(game.state, RULES, RESEARCH_RULES, player, visited) : [];
   const remind = game.state.hour < (game.state.startHour ?? 0) + FIRST_MOVES_DAYS * 24 ? moves : [];
+  // The same strip as before is not drawn again.
+  const resources = useFresh(() => game.ready && <ResourceStrip state={game.state} player={player} land={game.land} onScreen={setScreen} />, [...nowKey, game.ready, language(), settings.get()]);
   const alerts = useFresh(() => (started && game.ready ? alertsFor(game.state, game.land, RULES, RESEARCH_RULES, player, supplyLines, remind) : []), [...nowKey, started, game.ready, language(), remind.map((m) => `${m.id}${m.done}`).join()]);
   // Once a game day: achievements, autosave.
   const today = Math.floor(game.state.hour / 24);
@@ -994,7 +1003,7 @@ export function App() {
         playerColour={colourOf(player)}
         onFlag={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))}
         leader={game.ready && <LeaderChip state={game.state} player={player} onPress={() => setScreen((now) => (now === 'politics' ? '' : 'politics'))} />}
-        resources={game.ready && <ResourceStrip state={game.state} player={player} land={game.land} onScreen={setScreen} />}
+        resources={resources}
         screens={game.ready && game.state.countries[player] && (
           <ScreenButtons open={screenShowing} onPress={(b) => pressScreen.current(b)} count={{
             research: <span className="skin-count" data-testid="research-count">{game.state.countries[player]?.research.active.length ?? 0}/{researchSlots(game.state, RESEARCH_RULES, player).total}</span>,
