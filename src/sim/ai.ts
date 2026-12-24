@@ -15,7 +15,7 @@ import { availableTechs, chosenPath, researchSlots, type ResearchRules, type Tec
 import { alliedContacts, armyOfUnits, contactsOf, estimatePower, holders, planningMaxMilli, targetHopsOf, type Aggression, type ArmyState, type Contact } from './operations';
 import type { ProvinceId } from './world';
 import { equippedMilli, formationRule, lackingTechnology, missingTechnology, musterGround } from './formations';
-import { checkLanding, convoysInLandings, hasNavalSuperiority } from './landings';
+import { checkLanding, closedStrait, convoysInLandings, hasNavalSuperiority } from './landings';
 import { MILLI } from './state';
 import { note, noting } from './diary';
 import { unitPower } from './power';
@@ -1427,7 +1427,7 @@ export function planLandingOrders(state: GameState, land: LandData, country: Cou
       for (const p of open) {
         const going = sent.get(p) ?? 0;
         // A coast a landing went in on lately is left alone for a while, unless one is on its way there now.
-        if (going >= 2 || (going === 0 && coolingDown(state, country, land.state[p]!)) || !withinKm(land, from, land.state[p]!, km) || !seaClear(land.seaOf[p]!)) continue;
+        if (going >= 2 || (going === 0 && coolingDown(state, country, land.state[p]!)) || !withinKm(land, from, land.state[p]!, km) || !seaClear(land.seaOf[p]!) || closedStrait(state, land, country, land.seaOf[unit.province] ?? 0, land.seaOf[p]!)) continue;
         target = p;
         break;
       }
@@ -2496,7 +2496,22 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // A theatre its armies cannot walk to, with no enemy power there, gets no army: twelve German
   // formations stood all winter of 1939 facing a British corner that held nobody.
   const reachable = (t: Theatre) => walk.size === 0 || t.contacts.some((c) => walk.has(c.own));
-  for (const t of list) if (spare > 0 && !t.coming && (reachable(t) || t.strength > 0)) { t.share = 1; spare--; }
+  // A beachhead: ground across the sea where a landing force's worth of our formations stands, facing
+  // an enemy the strategy does not hold us back from. A coast is picked because nobody guards it, so
+  // the enemy's strength there says nothing yet: measured by that alone, the army that landed in
+  // France in June 1944 was sent to Hong Kong the same day.
+  const ashore = new Map<Theatre, number>();
+  for (const t of list) {
+    if (t.coming || reachable(t) || !t.enemies.some((e) => !heldBack(state, strategy, e))) continue;
+    // All the ground behind it counts, not only the states at the line: as the front ran out over
+    // northern France it thinned to a few formations a state, and the army was called off to Japan.
+    const ground = new Set(t.contacts.filter((c) => held[c.own] === country && state.states[land.state[c.own]!]?.owner !== country).map((c) => c.own));
+    for (const p of ground) for (const q of land.neighbours[p]!) if (held[q] === country) ground.add(q);
+    let n = 0;
+    for (const id of ownUnitsHere) if (ground.has(state.units[id]!.province)) n++;
+    if (n >= (land.rules.landings?.ai?.force?.minUnits ?? Number.MAX_SAFE_INTEGER)) ashore.set(t, n);
+  }
+  for (const t of list) if (spare > 0 && !t.coming && (reachable(t) || t.strength > 0 || ashore.has(t))) { t.share = 1; spare--; }
   // Worth the name: at least a tenth of this country's strength stands near the border there (a
   // handful of colonial troops holding a corner, or a beachhead, is not a main effort).
   const near = (t: Theatre) => {
@@ -2549,7 +2564,8 @@ export function planOperations(state: GameState, land: LandData, country: Countr
   // its border gets enough to hold, and the armies of the main effort fight on where they are.
   const worthyOf = (ts: Theatre[]) => {
     const walkable = ts.filter((t) => t.contacts.some((c) => walk.has(c.own)));
-    return (walkable.length > 0 ? walkable : ts).filter((t) => t.strength * 10 >= ownStrength && (building(t) || near(t) * 10 >= ownStrength));
+    // With no front at home, a beachhead of one of its campaigns is worth it too: the rest of the army follows it ashore.
+    return (walkable.length > 0 ? walkable : ts).filter((t) => (t.strength * 10 >= ownStrength && (building(t) || near(t) * 10 >= ownStrength)) || (walkable.length === 0 && ashore.has(t) && rankOf(t) >= 0));
   };
   const now = list.filter((t) => !t.coming);
   const current = worthyOf(now);
@@ -2676,6 +2692,11 @@ export function planOperations(state: GameState, land: LandData, country: Countr
       const fits = (t: Theatre) => army.enemy === '' || t.enemies.includes(army.enemy);
       const overlaps = (t: Theatre) => t.contacts.some((c) => sector.has(land.state[c.own]!) || sector.has(land.state[c.foe]!));
       if (army.sector.length > 0) mine = list.find((t) => fits(t) && overlaps(t));
+      // One without a sector of its own (just ashore) takes the stretch its formations stand on.
+      if (!mine && army.enemy !== '' && ashore.size > 0) {
+        const standing = new Set(army.units.map((u) => land.state[state.units[u]!.province]!));
+        mine = [...ashore.keys()].find((t) => fits(t) && t.contacts.some((c) => standing.has(land.state[c.own]!)));
+      }
       if (!mine && army.enemy !== '') mine = list.find(fits);
     }
     if (mine) mine.armies.push(army);

@@ -1,11 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as path } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { startRelay, type Relay } from '../server/relay';
 import { NetClient, type NetDoor } from '../src/net/client';
 import { GameSession, buildLandData, createInitialState, loadGame, type EconomyRules, type LandRules, type TerrainRules, type WorldMap } from '../src/sim';
 
-const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const rules = read('data/rules/economy.json') as EconomyRules;
 const world = read('public/map/world.json') as WorldMap;
 const scenario = read('public/scenario/1936.json');
@@ -29,6 +31,13 @@ function join(name: string, room?: string, door: NetDoor = {}): NetClient {
     makeSession: (snapshot) => GameSession.fromSnapshot(snapshot, rules, land),
     onChange: () => {},
   }, WebSocket as never, door);
+  clients.push(client);
+  return client;
+}
+
+/** The same on a server of the test's own. */
+function join2(own: Relay, name: string): NetClient {
+  const client = new NetClient(`ws://localhost:${own.port}/net`, name, undefined, { makeSession: (snapshot) => GameSession.fromSnapshot(snapshot, rules, land), onChange: () => {} }, WebSocket as never);
   clients.push(client);
   return client;
 }
@@ -177,6 +186,110 @@ describe('the door of a room', () => {
     expect(hour).toBeGreaterThan(0);
     expect(friend.session!.fingerprint()).toBe(host.session!.fingerprint());
   }, 60000);
+});
+
+describe('a server on a real network', () => {
+  it('shrugs off broken addresses and messages, and lets the browser keep files', async () => {
+    const dir = mkdtempSync(path(tmpdir(), 'frontwar-'));
+    writeFileSync(path(dir, 'index.html'), '<p>game</p>');
+    const own = await startRelay({ port: 0, staticDir: `${dir}/` });
+    try {
+      const at = `http://localhost:${own.port}`;
+      expect((await fetch(`${at}/%zz`)).status).toBe(400);
+      expect((await fetch(`${at}/missing.json`)).status).toBe(404);
+      const page = await fetch(at);
+      expect(page.status).toBe(200);
+      expect(await page.text()).toBe('<p>game</p>');
+      expect((await fetch(at, { headers: { 'if-none-match': page.headers.get('etag')! } })).status).toBe(304);
+
+      const host = join2(own, 'Ada');
+      await waitFor('room', () => host.room !== '');
+      const rough = new WebSocket(`ws://localhost:${own.port}/net`);
+      await new Promise((r) => rough.on('open', r));
+      rough.on('error', () => {});
+      rough.send('not json');
+      rough.send(JSON.stringify({ type: 'hello', version: 4, name: 'Bo', room: host.room }));
+      rough.send(JSON.stringify({ type: 'start', save: 5, hour: 0 }));
+      rough.send(JSON.stringify({ type: 'command' }));
+      rough.send(JSON.stringify({ type: 'snapshot' }));
+      await waitFor('in', () => host.players.length === 2);
+      // A frame no browser would send: the line is cut, the server lives.
+      (rough as unknown as { _socket: { write(b: Buffer): void } })._socket.write(Buffer.from([0xff, 0xff, 0xff, 0xff]));
+      await waitFor('the rough one cut off', () => host.players.some((p) => p.name === 'Bo' && !p.connected));
+      host.pick('DEU');
+      await waitFor('still served', () => host.country === 'DEU');
+    } finally {
+      await own.close();
+      rmSync(dir, { recursive: true });
+    }
+  }, 30000);
+
+  it('cuts off a line that has gone silent', async () => {
+    const own = await startRelay({ port: 0, heartbeatMs: 50 });
+    try {
+      const host = join2(own, 'Ada');
+      await waitFor('room', () => host.room !== '');
+      const mute = new WebSocket(`ws://localhost:${own.port}/net`, { autoPong: false });
+      mute.on('error', () => {});
+      await new Promise((r) => mute.on('open', r));
+      mute.send(JSON.stringify({ type: 'hello', version: 4, name: 'Bo', room: host.room }));
+      await waitFor('in', () => host.players.length === 2);
+      await waitFor('noticed', () => host.players.some((p) => p.name === 'Bo' && !p.connected));
+      expect(host.status).toBe('lobby');
+    } finally {
+      await own.close();
+    }
+  }, 30000);
+
+  it('keeps the game when everyone drops out at once, and frees the country of whoever leaves', async () => {
+    const host = join('Uma');
+    await waitFor('room', () => host.room !== '');
+    const friend = join('Vic', host.room);
+    await waitFor('in', () => friend.you > 0 && host.players.length === 2);
+    host.pick('DEU');
+    friend.pick('POL');
+    await waitFor('picked', () => host.players.every((p) => p.country !== ''));
+    host.start(new GameSession(start(), rules, land));
+    await waitFor('started', () => host.session !== null && friend.session !== null);
+    host.setSpeed(4);
+    await waitFor('two days', () => friend.session!.state.hour >= 48);
+    host.dropConnection();
+    friend.dropConnection();
+    await waitFor('both out', () => [host, friend].every((p) => p.status === 'reconnecting'));
+    await waitFor('both back', () => [host, friend].every((p) => p.status === 'playing' && p.players.every((q) => q.connected)) && host.players.length === 2);
+    const who = [host, friend].find((p) => p.isHost)!;
+    expect(who.speed).toBe(0);
+    who.setSpeed(4);
+    const from = who.session!.state.hour;
+    expect(from).toBeGreaterThanOrEqual(48);
+    await waitFor('it goes on', () => [host, friend].every((p) => p.session!.state.hour >= from + 24));
+    await settle(who, [host, friend]);
+    expect(friend.session!.fingerprint()).toBe(host.session!.fingerprint());
+    expect(host.session!.aiCountries).not.toContain('POL');
+
+    friend.close();
+    await waitFor('gone', () => host.players.length === 1);
+    expect(host.session!.aiCountries).toContain('POL');
+    const third = join('Wes', host.room);
+    await waitFor('third has the game', () => third.session !== null);
+    third.pick('POL');
+    await waitFor('takes Poland', () => third.country === 'POL');
+  }, 60000);
+
+  it('gives a place back to its owner while the old line still looks alive', async () => {
+    const host = join('Xan');
+    await waitFor('room', () => host.room !== '');
+    let token = '';
+    const first = join('Yao', host.room, { onToken: (_, t) => { token = t; } });
+    await waitFor('in', () => first.you > 0 && token !== '');
+    first.pick('POL');
+    await waitFor('picked', () => first.country === 'POL');
+    const again = join('Yao', host.room, { token });
+    await waitFor('same place', () => again.you === first.you && again.country === 'POL');
+    expect(host.players.filter((p) => p.name === 'Yao')).toHaveLength(1);
+    expect(host.players.every((p) => p.connected)).toBe(true);
+    first.close();
+  }, 30000);
 });
 
 describe('the session record for long games', () => {

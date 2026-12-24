@@ -111,6 +111,8 @@ export const refusalText: Record<string, string> = {
   'Formations board ships in a port you or an ally hold': 'Formations go aboard in a port that you or an ally hold: move it to one first',
   'Formations sail to a port you or an ally hold': 'Formations can only sail to a port that you or an ally hold',
   'It is there already': 'It is already there',
+  'The way there leads through a strait your side does not hold': 'The way there leads through a strait your side does not hold (the Danish straits or the Dardanelles). Take it first, or pick another coast',
+  'No port of your side has an open way by sea to that coast': 'No port of yours or an ally\'s has an open way by sea to that coast: a strait on the way is in other hands, or you hold no port',
   'No sea joins the two ports': 'No sea route joins those two ports',
   'There are no trains': 'Formations cannot travel by train in this game',
   'Trains run only over your own or allied ground with railways, away from the enemy': 'Trains run only over your own or allied ground with railways, away from the enemy: march instead',

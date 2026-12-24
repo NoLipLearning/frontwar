@@ -20,7 +20,7 @@ import type { Command, ScheduledCommand } from '../sim/commands';
 import type { AiChange, SessionSnapshot } from '../sim/session';
 
 /** Bumped whenever a message changes shape. A server refuses players on another version. */
-export const NET_VERSION = 3;
+export const NET_VERSION = 4;
 
 /**
  * Game hours per second of real time at each speed. Speed 0 is paused.
@@ -62,8 +62,9 @@ export type ClientMessage =
    * game version and rules fingerprint: everyone in a room must match the player who opened it, or
    * the games would split. `password` is set by whoever opens the room and asked of everyone else.
    * `token` is the secret the server gave this player before, to take back their place after a drop.
+   * `have` is the hour of the game this machine still holds from before the drop: if nobody else has it, the room goes on from theirs.
    */
-  | { type: 'hello'; version: number; name: string; room?: string; game?: string; rules?: string; password?: string; token?: string }
+  | { type: 'hello'; version: number; name: string; room?: string; game?: string; rules?: string; password?: string; token?: string; have?: number }
   | { type: 'pick'; country: string }
   /** Host only: starts the game from this save (a new game or a loaded one) at its hour. */
   | { type: 'start'; save: string; hour: number }
@@ -81,7 +82,9 @@ export type ClientMessage =
   | { type: 'check'; hour: number; parts: Record<string, string> }
   /** Host only: the game as it stands, for players who join or must resync. */
   | { type: 'snapshot'; to: number[]; snapshot: SessionSnapshot }
-  | { type: 'chat'; text: string };
+  | { type: 'chat'; text: string }
+  /** Leaving on purpose: the place and country are free at once. A dropped line keeps both. */
+  | { type: 'leave' };
 
 /** Messages from the server to players. */
 export type ServerMessage =
@@ -92,6 +95,8 @@ export type ServerMessage =
   | { type: 'lobby'; host: number; players: PlayerInfo[]; started: boolean; speed: number }
   /** The game begins (or this player joins it) from this snapshot. */
   | { type: 'begin'; snapshot: SessionSnapshot }
+  /** This player's own game is the one the room goes on with (see `have`), from this hour. */
+  | { type: 'resume'; until: number }
   | ({ type: 'command' } & ScheduledCommand)
   /** Players may simulate until the start of this hour. */
   | { type: 'go'; until: number }

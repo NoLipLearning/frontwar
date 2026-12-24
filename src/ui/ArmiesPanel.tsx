@@ -319,6 +319,18 @@ export function ArmiesPanel({ picked = [], state, land, player, issue, flash, ar
               {(army.fallback?.length ?? 0) > 0 && <p className="hint" data-testid="army-fallback">{t('ops.fallbackHas', { n: army.fallback!.length })}</p>}
             </>
           )}
+          {land.rules.landings && (
+            <>
+              <h2>{wt('landing.title')}</h2>
+              <div className="build">
+                {draw === 'landing' ? (
+                  <button className="active" onClick={() => onDraw('none')}>{wt('landing.pick')}</button>
+                ) : (
+                  <button title={wt('landing.planWhy', { convoys: land.rules.landings.convoysPerLanding, days: land.rules.landings.seaPrepDays })} onClick={() => onDraw('landing')} data-testid="landing-draw">{wt('landing.plan')}</button>
+                )}
+              </div>
+            </>
+          )}
           {army.invasion && (
             <div className="build">
               <p className="hint" data-testid="army-invasion">{t('ops.invasion', { place: placeName(army.invasion.target) })} {(() => {
