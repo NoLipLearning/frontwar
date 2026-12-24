@@ -1447,7 +1447,7 @@ export interface BattleSide {
   /** How much the dark cut this side's air support, in thousandths (zero or less). */
   nightAirMilli: number;
   /** One line per engaged formation: its base strength and what the ground did to it. */
-  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; digMilli: number; nightMilli: number; stackMilli: number; supplyMilli: number; planMilli: number; capMilli: number; hardMilli: number; power: number }[];
+  lines: { unit: UnitId; base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli: number; digMilli: number; nightMilli: number; seaMilli: number; stackMilli: number; supplyMilli: number; planMilli: number; capMilli: number; hardMilli: number; power: number }[];
 }
 
 /** A battle for one province, worked out fresh each hour from where formations stand and where they are heading. */
@@ -1511,7 +1511,7 @@ function nextSteps(state: GameState): Set<ProvinceId> {
 }
 
 /** What the ground and the formation's own state do to its strength, before supply and the plan. */
-interface GroundStrength { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number; digMilli?: number; nightMilli?: number }
+interface GroundStrength { base: number; terrainMilli: number; riverMilli: number; conditionMilli: number; fortMilli?: number; digMilli?: number; nightMilli?: number; seaMilli?: number }
 
 /** The cut to every formation of a side that has more than the free number of formations in one province, as thousandths (zero or less). */
 export function stackingMilli(combat: CombatRules, formations: number): number {
@@ -1529,8 +1529,8 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
   // Each formation's strength is worked out first: the strongest take the front, and when the front is full the rest wait in reserve and step in, strongest first, as the front's formations break.
   const rated = units.map((unit) => {
     const ground = strengthOf(unit);
-    const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0, digMilli = 0, nightMilli = 0 } = ground;
-    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli + digMilli + nightMilli + stackMilli);
+    const { base, terrainMilli, riverMilli, conditionMilli, fortMilli = 0, digMilli = 0, nightMilli = 0, seaMilli = 0 } = ground;
+    const modifier = Math.max(land.rules.combat.minModifierMilli, MILLI + terrainMilli + riverMilli + conditionMilli + fortMilli + digMilli + nightMilli + seaMilli + stackMilli);
     const supplyMilli = supplyOf(supply, land, unit);
     let fed = Math.floor((Math.floor((base * unit.strengthMilli) / MILLI) * supplyCombatMilli(land, supplyMilli, defending)) / MILLI);
     // Tanks and lorries with no fuel left fight at a fraction of their strength.
@@ -1539,7 +1539,7 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     const planMilli = planOf(unit);
     const combined = cappedBonusMilli(land.rules.combat, Math.floor((modifier * (MILLI + planMilli)) / MILLI));
     const power = Math.max(1, Math.floor((fed * combined.milli) / MILLI));
-    return { unit, base, terrainMilli, riverMilli, conditionMilli, fortMilli, digMilli, nightMilli, supplyMilli, planMilli, capMilli: combined.cutMilli, power };
+    return { unit, base, terrainMilli, riverMilli, conditionMilli, fortMilli, digMilli, nightMilli, seaMilli, supplyMilli, planMilli, capMilli: combined.cutMilli, power };
   });
   // Those already on the front last hour stay first (holdFront), then the strongest.
   const holding = (u: UnitState) => (land.rules.combat.holdFront && u.lastCombatHour >= state.hour - 1 ? 0 : 1);
@@ -1557,7 +1557,7 @@ function fillSide(state: GameState, land: LandData, supply: Map<string, SupplyLi
     // Anti-tank research sharpens the formation's piercing.
     pierce += withBonus(rule?.piercingMilli ?? 0, techBonus(state, unit.owner, 'land.piercing'));
     side.engaged.push(unit.id);
-    side.lines.push({ unit: unit.id, base: r.base, terrainMilli: r.terrainMilli, riverMilli: r.riverMilli, conditionMilli: r.conditionMilli, fortMilli: r.fortMilli, digMilli: r.digMilli, nightMilli: r.nightMilli, stackMilli, supplyMilli: r.supplyMilli, planMilli: r.planMilli, capMilli: r.capMilli, hardMilli: 0, power: r.power });
+    side.lines.push({ unit: unit.id, base: r.base, terrainMilli: r.terrainMilli, riverMilli: r.riverMilli, conditionMilli: r.conditionMilli, fortMilli: r.fortMilli, digMilli: r.digMilli, nightMilli: r.nightMilli, seaMilli: r.seaMilli, stackMilli, supplyMilli: r.supplyMilli, planMilli: r.planMilli, capMilli: r.capMilli, hardMilli: 0, power: r.power });
     side.power += r.power;
   }
   if (side.engaged.length > 0) {
@@ -1621,7 +1621,8 @@ function fleetsBySea(state: GameState): Map<number, FleetState[]> {
 
 /** Every battle being fought this hour, in province order. */
 export function currentBattles(state: GameState, land: LandData, keep?: StandingKeep): Battle[] {
-  if (state.wars.length === 0 || state.marching.length === 0) return [];
+  const storming = (state.landings ?? []).filter((l) => l.storm !== undefined);
+  if (state.wars.length === 0 || (state.marching.length === 0 && storming.length === 0)) return [];
   let standing: Map<ProvinceId, UnitState[]> | undefined;
   const attacks = new Map<ProvinceId, UnitState[]>();
   for (const id of state.marching) {
@@ -1631,13 +1632,28 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
     const holder = controllerOf(state, land, next);
     if (holder === undefined || !stepCost(land, formationRule(state, land, unit.formation), unit.province, next)) continue;
     if (!standing) {
-      standing = unitsByProvince(state, nextSteps(state));
+      standing = unitsByProvince(state, new Set([...nextSteps(state), ...storming.map((l) => l.target)]));
       if (keep) keep.standing = standing;
     }
     if (!standing.get(next)?.some((d) => atWar(state, unit.owner, d.owner))) continue;
     const list = attacks.get(next);
     if (list) list.push(unit);
     else attacks.set(next, [unit]);
+  }
+  // Formations storming a beach attack it from their boats.
+  const atSea = new Set<UnitId>();
+  for (const l of storming) {
+    const unit = state.units[l.unit];
+    if (!unit || unit.organisationMilli <= 0) continue;
+    if (!standing) {
+      standing = unitsByProvince(state, new Set([...nextSteps(state), ...storming.map((l) => l.target)]));
+      if (keep) keep.standing = standing;
+    }
+    if (!standing.get(l.target)?.some((d) => atWar(state, unit.owner, d.owner))) continue;
+    atSea.add(unit.id);
+    const list = attacks.get(l.target);
+    if (list) list.push(unit);
+    else attacks.set(l.target, [unit]);
   }
   const battles: Battle[] = [];
   if (attacks.size === 0) return battles;
@@ -1650,7 +1666,7 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
   const fight = battleground(state, land, supplyTable(state, land, inBattle));
   for (const province of [...attacks.keys()].sort((a, b) => a - b)) {
     const attackers = attacks.get(province)!;
-    const battle = fight(province, attackers, standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner))));
+    const battle = fight(province, attackers, standing!.get(province)!.filter((d) => attackers.some((a) => atWar(state, a.owner, d.owner))), atSea);
     if (battle) battles.push(battle);
   }
   return battles;
@@ -1661,7 +1677,7 @@ export function currentBattles(state: GameState, land: LandData, keep?: Standing
  * a commander only thinks about (`forecastOdds`). What several battles share (planes overhead, fleets,
  * armies) is built once. With `planning`, the dark and the battle's fortunes, which pass, are left out.
  */
-function battleground(state: GameState, land: LandData, supply: Map<string, SupplyLine>, planning = false): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[]) => Battle | undefined {
+function battleground(state: GameState, land: LandData, supply: Map<string, SupplyLine>, planning = false): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[], atSea?: ReadonlySet<UnitId>) => Battle | undefined {
   const combat = land.rules.combat;
   const dry = (u: UnitState) => (formationRule(state, land, u.formation)?.fuelDailyTonnes ?? 0) > 0 && (state.countries[u.owner]?.resourceStock.oil ?? 0) <= 0;
   let flying: Map<string, WingState[]> | undefined;
@@ -1679,13 +1695,13 @@ function battleground(state: GameState, land: LandData, supply: Map<string, Supp
     // A general's traits for a kind of ground or of formation count only there.
     return armyBonusMilli(ops, army, attacking, army?.general.traits ? { terrain, unitType: formationRule(state, land, u.formation)?.unitType ?? '' } : undefined) + veteran;
   };
-  return (province, attackers, defenders) => {
+  return (province, attackers, defenders, atSea) => {
     const terrain = land.terrain[province]!;
     const ground = land.terrainRules.terrain[terrain];
     const width = ground.combatWidth;
     // Attackers closing in from several provinces spread along a wider front: the flanking bonus.
     const flank = combat.flanking;
-    const flankProvinces = flank ? Math.min(flank.maxExtraProvinces, new Set(attackers.map((a) => a.province)).size - 1) : 0;
+    const flankProvinces = flank ? Math.min(flank.maxExtraProvinces, new Set(attackers.map((a) => (atSea?.has(a.id) ? 0 : a.province))).size - 1) : 0;
     const attackWidth = flank ? width + Math.floor((width * flank.perProvinceMilli * flankProvinces) / MILLI) : width;
     const own = (u: UnitState) => land.terrainRules.unitTypes[formationRule(state, land, u.formation)?.unitType ?? ''];
     // Mud and snow weaken the attack.
@@ -1698,9 +1714,13 @@ function battleground(state: GameState, land: LandData, supply: Map<string, Supp
       const rule = formationRule(state, land, u.formation);
       return withBonus(rule?.[value] ?? 0, techBonus(state, u.owner, `land.${rule?.unitType ?? ''}.${value}`) + techBonus(state, u.owner, `land.all.${value}`));
     };
+    // Wading ashore under fire, the worse against coastal forts; marines are trained for it.
+    const assault = land.rules.landings?.assault;
+    const fromTheSea = (u: UnitState) => (assault ? (formationRule(state, land, u.formation)?.unitType === 'marine' ? assault.marineAttackMilli : assault.attackMilli) + (state.states[land.state[province]!]?.coastalForts ?? 0) * assault.perFortMilli : 0);
     const foeOwners = new Set(defenders.map((u) => u.owner));
     const attack = fillSide(state, land, supply, attackers, attackWidth, (u) => {
-      const level = land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
+      const sea = atSea?.has(u.id) ?? false;
+      const level = sea ? 0 : land.river[u.province]![land.neighbours[u.province]!.indexOf(province)]!;
       const river: RiverSize | null = level === 2 ? 'greatRiver' : level === 1 ? 'river' : null;
       return {
         base: researched(u, 'attack'),
@@ -1708,6 +1728,7 @@ function battleground(state: GameState, land: LandData, supply: Map<string, Supp
         riverMilli: river ? Math.min(0, land.terrainRules.rivers[river].attackMilli + (own(u)?.[river]?.attackMilli ?? 0)) : 0,
         conditionMilli: modifierOf(state, u.owner, 'attackMilli') + campaignAttack(state, u.owner, foeOwners),
         nightMilli: nightAttack(u),
+        seaMilli: sea ? fromTheSea(u) : 0,
       };
     }, planOf(true, terrain), dry);
     const region = state.states[land.state[province]!];
@@ -1855,13 +1876,16 @@ function hoursToStand(state: GameState, land: LandData, side: BattleSide, shareM
  * long the attackers could keep it up against how long the defenders could stand it. In thousandths:
  * 1000 = both would break at the same hour, 2000 = the defenders break in half the time.
  */
-export function battleForecaster(state: GameState, land: LandData, countries: ReadonlySet<CountryId>): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[]) => number {
+export function battleForecaster(state: GameState, land: LandData, countries: ReadonlySet<CountryId>): (province: ProvinceId, attackers: UnitState[], defenders: UnitState[], fromSea?: boolean) => number {
   const fight = battleground(state, land, supplyTable(state, land, countries), true);
-  return (province, attackers, defenders) => {
-    const battle = fight(province, attackers, defenders);
+  return (province, attackers, defenders, fromSea = false) => {
+    const battle = fight(province, attackers, defenders, fromSea ? new Set(attackers.map((u) => u.id)) : undefined);
     if (!battle) return 0;
     if (battle.defenders.engaged.length === 0) return MILLI * MILLI;
-    return Math.min(MILLI * MILLI, Math.floor((hoursToStand(state, land, battle.attackers) * MILLI) / Math.max(1, hoursToStand(state, land, battle.defenders, land.rules.combat.collapse?.brokenShareMilli))));
+    // On a beach those waiting offshore come in one by one after the first wave breaks: they do not
+    // count. Nor is a beach given up early: its defenders are all in the fight and break together.
+    const assault = fromSea ? { ...battle.attackers, reserve: [] } : battle.attackers;
+    return Math.min(MILLI * MILLI, Math.floor((hoursToStand(state, land, assault) * MILLI) / Math.max(1, hoursToStand(state, land, battle.defenders, fromSea ? MILLI : land.rules.combat.collapse?.brokenShareMilli))));
   };
 }
 

@@ -1,5 +1,5 @@
 import { HOURS_PER_DAY } from './calendar';
-import { atWar, controllerOf, friendlyGround, seaDistances, setMarching, takeControl, type LandData, type UnitId, type UnitState } from './land';
+import { atWar, controllerOf, fall, friendlyGround, seaDistances, setMarching, takeControl, type LandData, type UnitId, type UnitState } from './land';
 import { tally } from './ledger';
 import { presence, withinKm, wingsByTarget } from './air';
 import { MILLI, type CountryId, type GameState, type StateId } from './state';
@@ -19,8 +19,11 @@ import { inAnyWar } from './warlist';
  * - A parachute drop needs paratroopers standing in a state with an airfield, and a target within
  *   `dropRangeKm`. It goes in after `airPrepDays`, and needs `airSuperiorityMilli` of the air attack
  *   over the target when it is ordered and again when it jumps.
- * - Either way the target must be empty of enemy formations when the troops arrive, or the attempt
- *   is called off. Troops land disorganised, the more so against coastal forts.
+ * - A beach where enemy formations stand has to be stormed (`assault`): the formations fight an
+ *   ordinary battle from their boats, worse than any river crossing, helped by warships, aircraft
+ *   and a covering fleet. They come ashore when the defenders break, or go back to port with losses
+ *   when they break themselves. A drop onto enemy formations is called off.
+ * - Troops land disorganised, the more so against coastal forts.
  */
 
 export interface LandingRules {
@@ -40,6 +43,8 @@ export interface LandingRules {
   orgLossPerFortMilli: number;
   /** Strength lost when a sea landing is beaten back at sea, in thousandths. */
   repulsedStrengthLossMilli: number;
+  /** Storming a beach where enemy formations stand. Absent: such a landing is called off. */
+  assault?: AssaultRules;
   /** Naval superiority a sea landing needs off the target: own ship power as a share of the enemy's there, in thousandths. Absent: equal power will do. */
   navalSuperiorityMilli?: number;
   /** Air superiority a parachute drop needs over the target: own share of the air attack there, in thousandths. Absent: none needed. */
@@ -81,6 +86,22 @@ export interface LandingRules {
   };
 }
 
+/** Attacking from the sea: an ordinary battle in which the attackers fight from their boats; see `assaultNote` in data/rules/land.json. */
+export interface AssaultRules {
+  /** What fighting from the sea does to a formation's attack, and to one of marines, in thousandths. */
+  attackMilli: number;
+  marineAttackMilli: number;
+  /** Less attack for each level of the state's coastal forts, in thousandths. */
+  perFortMilli: number;
+  /** Strength a formation loses getting back to its ships when it breaks, or is called back, in thousandths. */
+  withdrawStrengthLossMilli: number;
+  /** Guarded beaches one army storms at a time at most, and the formations it wants for each. */
+  beaches: number;
+  perBeach: number;
+  /** The odds the computer wants before it storms a beach (`battleForecaster`, thousandths), those below which it calls the landing off, and the coasts it studies closely each time. */
+  ai?: { oddsMilli: number; giveUpOddsMilli: number; coasts: number };
+}
+
 /** How the computer picks a landing force and where it lands; see `forceNote` in data/rules/land.json. */
 export interface LandingForceRules {
   /** Formations a force needs at least and takes at most. */
@@ -111,6 +132,8 @@ export interface Landing {
   readyHour: number;
   /** From the sea onto an enemy coast, by parachute, or by ship to a port of the country's own side. */
   by: 'sea' | 'air' | 'ship';
+  /** The hour it began to storm a beach where enemy formations stand. It fights there until they or its own men break. */
+  storm?: number;
 }
 
 /** How a landing, a drop or a voyage that came to nothing ended. Kept so the player can be told; no rule reads it. */
@@ -119,8 +142,8 @@ export interface LandingNews {
   country: CountryId;
   unit: UnitId;
   target: ProvinceId;
-  /** Beaten back by enemy warships; the sky lost; enemy troops in the place; turned back at sea on a voyage; the port lost before a ship arrived. */
-  outcome: 'beatenBack' | 'skyLost' | 'defended' | 'turnedBack' | 'portLost';
+  /** Beaten back by enemy warships; the sky lost; enemy troops in the place; turned back at sea on a voyage; the port lost before a ship arrived; the beach being stormed; the assault broken; the beach stormed and won. */
+  outcome: 'storming' | 'repulsed' | 'stormed' | 'beatenBack' | 'skyLost' | 'defended' | 'turnedBack' | 'portLost';
 }
 
 /** The most landing reports kept, the newest. */
@@ -133,11 +156,15 @@ function report(state: GameState, unit: UnitState, target: ProvinceId, outcome: 
 }
 
 /** An army whose landing failed with nobody ashore gives its landing plan up, rather than trying again with beaten troops. */
-function dropFailedPlans(state: GameState, failed: ReadonlySet<UnitId>, ashore: ReadonlySet<UnitId>): void {
+function dropFailedPlans(state: GameState, land: LandData, failed: ReadonlySet<UnitId>, ashore: ReadonlySet<UnitId>): void {
   if (failed.size === 0) return;
   for (const id in state.armies) {
     const army = state.armies[id]!;
     if (!army.invasion || !army.units.some((u) => failed.has(u)) || army.units.some((u) => ashore.has(u))) continue;
+    // Others of it still storm a beach, or came ashore on that coast before.
+    if (state.landings?.some((l) => l.storm !== undefined && army.units.includes(l.unit))) continue;
+    const coast = new Set([army.invasion.target, ...land.neighbours[army.invasion.target]!]);
+    if (army.units.some((u) => state.units[u] && coast.has(state.units[u]!.province) && controllerOf(state, land, state.units[u]!.province) === army.owner)) continue;
     delete army.invasion;
     const mine = new Set(army.units);
     if (state.landings) state.landings = state.landings.filter((l) => !mine.has(l.unit));
@@ -285,10 +312,32 @@ export function orderLanding(state: GameState, land: LandData, unitId: UnitId, t
   (state.landings ??= []).push({ unit: unitId, target, readyHour: state.hour + days * HOURS_PER_DAY, by });
 }
 
-export function cancelLanding(state: GameState, unitId: UnitId): void {
+/**
+ * The beaches an army storms when every one is guarded: the one its plan names, and beside it those
+ * with the fewest defenders, as many as it has formations for.
+ */
+export function beachesToStorm(rules: AssaultRules, target: ProvinceId, beside: readonly ProvinceId[], defenders: (p: ProvinceId) => number, formations: number): ProvinceId[] {
+  const n = Math.max(1, Math.min(rules.beaches, Math.floor(formations / Math.max(1, rules.perBeach))));
+  return [target, ...[...beside].sort((a, b) => defenders(a) - defenders(b) || a - b)].slice(0, n);
+}
+
+/** Calls landings off. Men already storming a beach get back to their ships under fire. */
+export function cancelLandings(state: GameState, land: LandData, units: ReadonlySet<UnitId>): void {
   if (!state.landings) return;
-  state.landings = state.landings.filter((l) => l.unit !== unitId);
+  for (const l of state.landings) if (l.storm !== undefined && units.has(l.unit) && state.units[l.unit]) withdraw(state, land, state.units[l.unit]!);
+  state.landings = state.landings.filter((l) => !units.has(l.unit));
   if (state.landings.length === 0) delete state.landings;
+}
+
+/** A formation leaves the beach it stormed: what it loses on the way back to its ships. */
+function withdraw(state: GameState, land: LandData, unit: UnitState): void {
+  const lost = Math.min(unit.strengthMilli - 1, land.rules.landings?.assault?.withdrawStrengthLossMilli ?? 0);
+  if (lost > 0) {
+    unit.strengthMilli -= lost;
+    fall(state, land, unit, lost);
+    tally('landing.withdrawLoss', unit.owner, lost);
+  }
+  unit.lastCombatHour = state.hour;
 }
 
 /** Ship strength of one side in a sea zone: the sum of its ships' attack. */
@@ -327,11 +376,12 @@ export function hourlyLandings(state: GameState, land: LandData): void {
   const list = state.landings;
   if (!list || list.length === 0) return;
   const rules = land.rules.landings!;
+  const assault = rules.assault;
   let due = list.filter((l) => l.readyHour <= state.hour);
   if (due.length === 0) return;
   // Nobody lands through a storm: the boats wait for it to blow over.
   const delay = land.navy?.weather?.landingDelayHours ?? 0;
-  if (delay > 0) for (const l of due) if (l.by === 'sea' && seaWeather(state, land, land.seaOf[l.target] ?? 0) === 'storm') l.readyHour = state.hour + delay;
+  if (delay > 0) for (const l of due) if (l.by === 'sea' && l.storm === undefined && seaWeather(state, land, land.seaOf[l.target] ?? 0) === 'storm') l.readyHour = state.hour + delay;
   due = due.filter((l) => l.readyHour <= state.hour);
   state.landings = list.filter((l) => l.readyHour > state.hour);
   const failed = new Set<UnitId>(), ashore = new Set<UnitId>();
@@ -344,6 +394,13 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     const behind = landing.by === 'sea' && friendlyGround(state, unit.owner, holder);
     // Peace was made, or a drop's target is already ours: nothing to do.
     if (!holder || (!behind && !atWar(state, unit.owner, holder))) continue;
+    if (landing.storm !== undefined && unit.organisationMilli <= 0) {
+      // Broken on the beach: what is left is taken off again.
+      withdraw(state, land, unit);
+      failed.add(unit.id);
+      report(state, unit, landing.target, 'repulsed');
+      continue;
+    }
     if (landing.by === 'sea') {
       if (!hasNavalSuperiority(state, land, unit.owner, land.seaOf[landing.target]!)) {
         unit.strengthMilli = Math.max(1, unit.strengthMilli - rules.repulsedStrengthLossMilli);
@@ -362,6 +419,17 @@ export function hourlyLandings(state: GameState, land: LandData): void {
       continue;
     }
     const defended = Object.values(state.units).some((u) => u.province === landing.target && atWar(state, unit.owner, u.owner));
+    if (defended && landing.by === 'sea' && assault) {
+      // The beach has to be stormed: the battle is fought hour by hour like any other (`currentBattles`).
+      if (landing.storm === undefined) {
+        landing.storm = state.hour;
+        delete unit.dugInMilli;
+        report(state, unit, landing.target, 'storming');
+        tally('landing.storms', unit.owner, 1);
+      }
+      state.landings.push(landing);
+      continue;
+    }
     if (defended) {
       if (landing.by === 'sea') failed.add(unit.id);
       report(state, unit, landing.target, 'defended');
@@ -381,8 +449,9 @@ export function hourlyLandings(state: GameState, land: LandData): void {
     unit.lastCombatHour = state.hour;
     // The ground is taken as if the formation had marched in.
     if (!behind) takeControl(state, land, unit);
+    if (landing.storm !== undefined) report(state, unit, landing.target, 'stormed');
     ashore.add(unit.id);
   }
-  dropFailedPlans(state, failed, ashore);
+  dropFailedPlans(state, land, failed, ashore);
   if (state.landings.length === 0) delete state.landings;
 }

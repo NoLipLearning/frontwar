@@ -127,7 +127,7 @@ export const ENCYCLOPAEDIA: Record<string, Entry> = {
   },
   landings: {
     title: 'Landings from the sea',
-    body: 'Formations at a port can prepare a landing on a coast. They arrive disorganised, more so against coastal forts.',
+    body: 'Formations at a port can prepare a landing on a coast. They arrive disorganised, more so against coastal forts.\n\nAn army goes ashore on open beaches where it can. Where every beach is guarded it has to storm one: a battle fought from the boats, at half strength and less against coastal forts. Marines suffer far less. Warships offshore, aircraft overhead and good odds decide it. If the defenders break, the army is ashore; if your formations break first, they lose men getting off the beach and are back in port. The army\'s panel shows what is waiting on the beach and the odds.',
     see: ['navy', 'armies'],
   },
   air: {
