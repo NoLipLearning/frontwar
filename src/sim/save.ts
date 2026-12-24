@@ -221,6 +221,9 @@ const MIGRATIONS: Record<number, (old: any) => any> = {
     }
     return old;
   },
+  // 24 -> 25: formations carry what they were fed at midnight (UnitState.fedMilli), only while it fell
+  // short. Without it they count as fed until the first midnight, so nothing has to be added.
+  24: (old) => ({ ...old, version: 25 }),
 };
 
 export function saveGame(state: GameState, stamp?: SaveStamp): string {

@@ -407,7 +407,7 @@ export class GameSession {
           end('computer: planTrainingOrders');
           yield;
           begin('computer: planConstructionOrders');
-          for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf, land: this.land, plan })) put(command);
+          for (const command of planConstructionOrders(this.state, this.rules, country, workshops, { traded: (build.traded ??= this.rules.trade ? tradeWorkshops(this.state, this.rules) : {}), statesOf: build.statesOf, land: this.land, plan, campaigns: this.campaignsOf(country)?.list })) put(command);
           end('computer: planConstructionOrders');
           yield;
           if (strategy && this.state.countries[country]) {

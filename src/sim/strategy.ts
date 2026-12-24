@@ -175,6 +175,13 @@ export interface Habits {
    * (thousandths) of the coal and steel it needs, for Arsenals burn both. Absent: never.
    */
   convert?: { keepIdle: number; minIndustryMilli: number };
+  /**
+   * Roads for the army: each month the computer raises the roads of its own states whose armies need more
+   * than this share (thousandths) of what the state can feed, the worst fed first, with at most this many
+   * such sites under way; then those on the border of a campaign's enemies from its `roads` day, up to
+   * `borderLevel`. Absent: never.
+   */
+  armyRoads?: { fillMilli: number; atOnce: number; borderLevel?: number };
   /** Home defence: one fighter wing in this many flies interception over its country's raided industry and ports before any front. Absent: fronts first. */
   homeDefenceEvery?: number;
   /** Share of its fighter wings, in thousandths, a country keeps at home on interception over its richest industry, whatever the fronts need. Absent: none. */

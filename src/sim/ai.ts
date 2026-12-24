@@ -94,6 +94,8 @@ export interface Campaign {
   buildUp?: string;
   /** The last day of the build-up: after it the border is no longer a war to come (the Winter War ended in March 1940). */
   buildUpEnd?: string;
+  /** From this day the roads and railways of its own states on these enemies' border are raised, ahead of the armies (`habits.armyRoads.borderLevel`). */
+  roads?: string;
 }
 
 /** True while a campaign's armies gather on its enemies' border: from `buildUp` to `buildUpEnd`. */
@@ -770,7 +772,7 @@ export function planEconomyOrders(state: GameState, country: CountryId, arsenals
 const AI_SPECIAL_MIN_WORKSHOPS = 25;
 const AI_OIL_RESERVE_TONNES = 200_000;
 
-export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData; plan?: { strategy: Strategy; posture: Posture } } = {}): Command[] {
+export function planConstructionOrders(state: GameState, rules: EconomyRules, country: CountryId, totals?: Record<CountryId, number>, round: { traded?: Record<CountryId, number>; statesOf?: Map<CountryId, string[]>; land?: LandData; plan?: { strategy: Strategy; posture: Posture }; campaigns?: readonly Campaign[] } = {}): Command[] {
   const own = state.countries[country];
   if (!own) return [];
   const ledger = economyLedger(state, rules, country, totals, round.traded);
@@ -782,6 +784,18 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   const mine = (round.statesOf ? [...(round.statesOf.get(country) ?? [])] : sortedIds(state.states).filter((id) => state.states[id]!.owner === country))
     .sort((a, b) => state.states[b]!.infrastructure - state.states[a]!.infrastructure || (a < b ? -1 : 1));
   const commands: Command[] = [];
+  // Roads where the army stands and goes hungry, then where its next campaign will gather, before anything else.
+  const army = round.plan?.strategy.habits?.armyRoads;
+  if (army && round.land) {
+    const today = Math.floor(state.hour / HOURS_PER_DAY);
+    const next = (round.campaigns ?? []).filter((c) => c.roads !== undefined && today >= dayOf(c.roads)).flatMap((c) => c.enemies);
+    const wants = [...new Set([...hungryStates(state, rules, round.land, country, army.fillMilli), ...borderStates(state, rules, round.land, country, next, army.borderLevel ?? 0)])];
+    for (const id of wants.slice(0, Math.max(0, army.atOnce - own.construction.filter((p) => p.building === 'infrastructure').length))) {
+      if (wanted <= 0) break;
+      commands.push({ type: 'construction.add', country, state: id, building: 'infrastructure' });
+      wanted--;
+    }
+  }
   // One special site a month at most, for a country with industry to spare: a refinery when oil
   // runs short, and in wartime radar over the capital and coastal forts at its ports.
   if (wanted > 1 && ledger.workshops >= AI_SPECIAL_MIN_WORKSHOPS && !own.construction.some((p) => p.building === 'refinery' || p.building === 'radar' || p.building === 'coastalFort' || p.building === 'airfield')) {
@@ -871,6 +885,29 @@ export function planConstructionOrders(state: GameState, rules: EconomyRules, co
   // Never an order the rules would turn down: each is checked against the queue as it will
   // stand with the orders before it, so no two ask for the same slot, level or place in the queue.
   return withoutRefused(state, rules, commands, round.land);
+}
+
+/** A country's own states whose roads can still be raised and cannot feed the formations in them, the largest shortfall first. */
+function hungryStates(state: GameState, rules: EconomyRules, land: LandData, country: CountryId, fillMilli: number): string[] {
+  const queued = new Set(state.countries[country]!.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  const short: { id: string; by: number }[] = [];
+  for (const line of supplyTable(state, land, new Set([country])).values()) {
+    const by = line.demandMilli - Math.floor((line.capacityMilli * fillMilli) / MILLI);
+    if (by <= 0 || line.foreign || line.pocket || line.infrastructure >= rules.buildings.infrastructure.maxLevel || queued.has(line.state) || short.some((s) => s.id === line.state)) continue;
+    if (buildBlock(state, land, country, line.state, rules.buildings.infrastructure.onUnsettled) === '') short.push({ id: line.state, by });
+  }
+  return short.sort((a, b) => b.by - a.by || (a.id < b.id ? -1 : 1)).map((s) => s.id);
+}
+
+/** A country's own states on the border of these enemies whose roads are below `level`, the worst roads first. */
+function borderStates(state: GameState, rules: EconomyRules, land: LandData, country: CountryId, enemies: readonly CountryId[], level: number): string[] {
+  if (enemies.length === 0 || level <= 0) return [];
+  const foes = new Set(enemies);
+  const queued = new Set(state.countries[country]!.construction.filter((p) => p.building === 'infrastructure').map((p) => p.state));
+  return sortedIds(state.states).filter((id) => state.states[id]!.owner === country && state.states[id]!.infrastructure < level && !queued.has(id)
+      && (land.provincesOfState[id] ?? []).some((p) => land.neighbours[p]!.some((n) => foes.has(controllerOf(state, land, n) ?? '')))
+      && buildBlock(state, land, country, id, rules.buildings.infrastructure.onUnsettled) === '')
+    .sort((a, b) => state.states[a]!.infrastructure - state.states[b]!.infrastructure || (a < b ? -1 : 1));
 }
 
 /** The construction orders the rules accept, each checked as if those before it were already queued. */
@@ -2491,6 +2528,49 @@ export function mendSectors(border: readonly { state: string; length: number }[]
 }
 
 /**
+ * The stretches of more armies than the border has states: each stands on one state, and some states have
+ * several armies, the more the longer their part of the border. An army keeps the state it has; one moves
+ * only where a state would stand empty, or where two more stand than the state's fair part, and then the army
+ * nearest to where it is needed goes. (Before, such a border was cut afresh every day: in June 1941 Germany's
+ * eight armies on five states of the Soviet border changed places daily, and that was over four-fifths of all its jumps.)
+ */
+export function shareSectors(border: readonly { state: string; length: number }[], sectors: readonly (readonly string[])[], places: readonly number[], ids: readonly string[]): string[][] {
+  const m = border.length;
+  // Each state's fair part of the armies: one, and the rest one at a time where the most border is left to each.
+  const fair = border.map(() => 1);
+  for (let left = sectors.length - m; left > 0; left--) {
+    let at = 0;
+    for (let k = 1; k < m; k++) if (border[k]!.length * fair[at]! > border[at]!.length * fair[k]!) at = k;
+    fair[at]!++;
+  }
+  // Where each army is: the longest state of its stretch still on the border, else where it stands.
+  const on = sectors.map((s, i) => {
+    let at = -1;
+    for (let k = 0; k < m; k++) if (s.includes(border[k]!.state) && (at < 0 || border[k]!.length > border[at]!.length)) at = k;
+    return at >= 0 ? at : Math.max(0, Math.min(m - 1, places[i]!));
+  });
+  const count = border.map((_, k) => on.filter((x) => x === k).length);
+  for (let moves = 0; moves < sectors.length * 2; moves++) {
+    // Where an army is missed most, and which of the armies on too full a state is nearest to it.
+    let to = 0;
+    for (let k = 1; k < m; k++) if (count[k]! - fair[k]! < count[to]! - fair[to]!) to = k;
+    const full = Math.max(...count.map((c, k) => c - fair[k]!));
+    if (count[to]! > 0 && full < 2) break;
+    let from = -1;
+    for (let i = 0; i < on.length; i++) {
+      if (count[on[i]!]! - fair[on[i]!]! < (count[to] === 0 ? 1 : 2)) continue;
+      const by = from < 0 ? -1 : Math.abs(on[i]! - to) - Math.abs(on[from]! - to);
+      if (by < 0 || (by === 0 && ids[i]! < ids[from]!)) from = i;
+    }
+    if (from < 0) break;
+    count[on[from]!]!--;
+    on[from] = to;
+    count[to]!++;
+  }
+  return on.map((k) => [border[k]!.state]);
+}
+
+/**
  * Formations change army rather than place: those of a theatre's armies are dealt out again, each army
  * keeping its number, to the armies whose stretch of the border they stand on or nearest to. Done only
  * for formations that save a walk of `EXCHANGE_KM` or more between them. Fast formations stay with the
@@ -3256,18 +3336,23 @@ export function planOperations(state: GameState, land: LandData, country: Countr
     // Armies that already share this border keep their stretches, which follow the line as it moves.
     // Without that (an army with no stretch yet, or one left with hardly any) it is shared out afresh, in the
     // order the armies stand along it, or in the order of the objectives a campaign gives them.
-    const placed = mine.every((a) => a.plan === 'front' && a.sector.length > 0);
-    const had = mine.map((a) => a.sector);
-    const whole = placed ? keepSectors(border, had, SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
-    const kept = whole ?? (placed ? mendSectors(border, had, mine.map((a) => standingPlace(state, land, border, a)), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
+    const had = mine.map((a) => (a.plan === 'front' ? a.sector : []));
+    const placed = had.every((x) => x.length > 0);
+    // An army or two new to the border are let in between the others, who keep what they can; mostly new ones share it out.
+    const known = 2 * had.filter((x) => x.length > 0).length > had.length;
     // (Before, the armies stood in the order they happened to be in: an army sent at Kyiv was given
     // Estonia's border, one sent at Leningrad Galicia's.)
     const byAxis = campaigns?.axisSectors === true && mine.length > 1 && mine.some((a) => objectiveOf.has(a.id));
+    const placeOf = (a: ArmyState) => {
+      const goal = byAxis ? objectiveOf.get(a.id)?.province : undefined;
+      return goal !== undefined ? placeNear(land, border, land.state[goal]!) : standingPlace(state, land, border, a);
+    };
+    // More armies than states of border: some states have several, and nobody is left without one.
+    const crowd = mine.length > border.length && border.length > 0;
+    const whole = crowd ? shareSectors(border, had, mine.map(placeOf), mine.map((a) => a.id)) : placed ? keepSectors(border, had, SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null;
+    const kept = whole ?? (known ? mendSectors(border, had, mine.map(placeOf), SECTOR_LEAST_MILLI, SECTOR_MOST_MILLI) : null);
     if (!kept) {
-      const at = new Map(mine.map((a) => {
-        const goal = byAxis ? objectiveOf.get(a.id)?.province : undefined;
-        return [a.id, goal !== undefined ? placeNear(land, border, land.state[goal]!) : standingPlace(state, land, border, a)] as const;
-      }));
+      const at = new Map(mine.map((a) => [a.id, placeOf(a)] as const));
       mine.sort((a, b) => at.get(a.id)! - at.get(b.id)! || (a.id < b.id ? -1 : 1));
     }
     const drawn = kept ?? cutBorder(border, mine.length);

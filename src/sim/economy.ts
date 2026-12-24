@@ -75,8 +75,11 @@ export interface EconomyRules {
   peaceSlowdown?: Record<CountryId, { constructionMilli: number; /** Why, for the tooltip: a text key ending (absent = no will to arm). */ reason?: string }>;
   /** Extra construction speed per infrastructure level in the state, in thousandths. */
   infrastructureSpeedBonusMilli: number;
-  /** `yieldsYearly`: raw materials each level makes, in thousand tonnes a year (refineries make oil). */
-  buildings: Record<Building, { costMilli: number; usesSlot: boolean; maxLevel: number; yieldsYearly?: Record<ResourceId, number> }>;
+  /**
+   * `yieldsYearly`: raw materials each level makes, in thousand tonnes a year (refineries make oil).
+   * `onUnsettled`: may be built on land won at a peace before it has settled (army engineers build it).
+   */
+  buildings: Record<Building, { costMilli: number; usesSlot: boolean; maxLevel: number; onUnsettled?: boolean; yieldsYearly?: Record<ResourceId, number> }>;
   /**
    * Factories that can be changed over in place, by what they become: what they were, and the work it takes
    * before the economy law's share (`conversionCostMilli` in politics.json). Absent: none can.

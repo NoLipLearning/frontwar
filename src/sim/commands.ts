@@ -201,13 +201,13 @@ export type CommandResult = { ok: true } | { ok: false; reason: string };
  * Why a country may not build in a state, or '' when it may. Only on land that is fully its own: owned, not held
  * by an enemy (in whole or in part), and not land taken at a peace that is still unsettled.
  */
-export function buildBlock(state: GameState, land: LandData | undefined, country: CountryId, id: StateId): string {
+export function buildBlock(state: GameState, land: LandData | undefined, country: CountryId, id: StateId, onUnsettled = false): string {
   const target = state.states[id];
   if (!target) return `Unknown state ${id}`;
   if (target.owner !== country) return 'That state belongs to another country';
   const occ = state.occupation[id];
-  if (occ?.annexed) return 'That land is not settled yet: it can be built on once it fully complies';
-  if (occ) return 'That state is held by an enemy';
+  if (occ?.annexed && !onUnsettled) return 'That land is not settled yet: it can be built on once it fully complies';
+  if (occ && !occ.annexed) return 'That state is held by an enemy';
   if (land && (land.provincesOfState[id] ?? []).some((p) => state.control[p] !== undefined && state.control[p] !== country)) return 'An enemy holds part of that state';
   return '';
 }
@@ -249,7 +249,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
     case 'construction.add': {
       const target = state.states[command.state];
       if (!target) return { ok: false, reason: `Unknown state ${command.state}` };
-      const blocked = buildBlock(state, land, command.country, command.state);
+      const blocked = buildBlock(state, land, command.country, command.state, !command.convert && rules.buildings[command.building]?.onUnsettled);
       if (blocked) return { ok: false, reason: blocked };
       if (!BUILDINGS.includes(command.building)) return { ok: false, reason: 'Unknown building' };
       if (country.construction.length >= rules.maxQueueLength) return { ok: false, reason: 'The construction queue is full' };

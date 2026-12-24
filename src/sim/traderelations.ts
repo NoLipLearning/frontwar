@@ -64,13 +64,21 @@ export interface Licence {
 export const embargoKey = (by: CountryId, target: CountryId) => `${by}>${target}`;
 
 export function hasEmbargo(state: GameState, by: CountryId, target: CountryId): boolean {
-  return !!state.diplomacy.embargoes?.includes(embargoKey(by, target));
+  return listed(state.diplomacy.embargoes, embargoKey(by, target));
+}
+
+/** Whether a sorted list holds a key: in a world war there are thousands of embargoes, asked about for every pair of countries. */
+function listed(list: readonly string[] | undefined, key: string): boolean {
+  if (!list) return false;
+  let from = 0, to = list.length;
+  while (from < to) { const at = (from + to) >> 1; if (list[at]! < key) from = at + 1; else to = at; }
+  return list[from] === key;
 }
 
 /** An embargo one way or the other between two countries. */
 export function embargoBetween(state: GameState, a: CountryId, b: CountryId): boolean {
   const list = state.diplomacy.embargoes;
-  return !!list && (list.includes(embargoKey(a, b)) || list.includes(embargoKey(b, a)));
+  return listed(list, embargoKey(a, b)) || listed(list, embargoKey(b, a));
 }
 
 /** Share of its raw materials a country lets others buy, in thousandths, from its trade law. */

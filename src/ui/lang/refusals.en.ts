@@ -35,7 +35,7 @@ export const refusalText: Record<string, string> = {
 
   // Building.
   'That state belongs to another country': 'You can only build in states your country owns',
-  'That land is not settled yet: it can be built on once it fully complies': 'That land is not settled yet: you can build there once it fully complies',
+  'That land is not settled yet: it can be built on once it fully complies': 'That land is not settled yet: until it fully complies you can only lay roads and railways there',
   'That state is held by an enemy': 'An enemy holds that state: drive them out before you build there',
   'An enemy holds part of that state': 'An enemy holds part of that state: drive them out before you build there',
   'Unknown building': 'That cannot be built in this game',

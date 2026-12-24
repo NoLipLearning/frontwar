@@ -1396,7 +1396,7 @@ export function App() {
                 {region && buildBlock(game.state, game.land, player, region.id) && game.state.countries[player] && (
                   <p className="muted" data-testid="build-blocked">{region.owner !== player ? t('build.notYours') : plainReason(buildBlock(game.state, game.land, player, region.id))}</p>
                 )}
-                {region && !buildBlock(game.state, game.land, player, region.id) && (
+                {region && !buildBlock(game.state, game.land, player, region.id, true) && (
                   <div className="build">
                     {(['workshop', 'arsenal', 'shipyard', 'infrastructure', 'fort', 'antiAir', 'coastalFort', 'radar', 'refinery'] as const).map((building) => {
                       const check = canBuild(building);
