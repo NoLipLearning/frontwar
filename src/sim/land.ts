@@ -263,6 +263,9 @@ export interface RedeployRules {
   kmPerInfrastructure?: number;
   /** A march the armies' plans send by train only when it is at least this many provinces long. */
   minSteps: number;
+  /** A planned march begun on foot (the enemy stood near its first steps) takes the train from the first
+   * province where one runs. Absent or false = what sets out on foot walks the whole way. */
+  boardOnTheWay?: boolean;
 }
 
 /** Whether a formation of `owner` may ride the train on ground held by `holder`: its own, or an ally's or subject's it may march through (HoI4 lets strategic redeployment run on allied ground). */
@@ -2425,6 +2428,9 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
   let arrived: UnitId[] | undefined;
   // The hour's battles may have found who stands where already (formations that left or fell since are checked below).
   let standing: Map<ProvinceId, UnitState[]> | undefined = keep?.standing;
+  // Every formation by province at the start of the hour, for marches that may board a train on the way.
+  let everyone: Map<ProvinceId, UnitState[]> | undefined;
+  const boarding = land.rules.redeploy?.boardOnTheWay ? land.rules.redeploy : undefined;
   const weather = land.terrainRules.weather;
   let month: number | undefined;
   for (const id of [...state.marching]) {
@@ -2474,6 +2480,10 @@ export function hourlyMovement(state: GameState, land: LandData, keep?: Standing
       if (unit.path.length === 0) delete unit.planned;
       if (unit.railSteps !== undefined && (unit.railSteps <= 1 || unit.path.length === 0)) delete unit.railSteps;
       else if (unit.railSteps !== undefined) unit.railSteps--;
+      else if (boarding && unit.planned && unit.path.length >= boarding.minSteps) {
+        const rail = railStepsOf(state, land, unit.owner, unit.path, undefined, (everyone ??= unitsByProvince(state)));
+        if (rail >= boarding.minSteps) unit.railSteps = rail;
+      }
       if (state.wars.length > 0) {
         const before = controllerOf(state, land, next);
         takeControl(state, land, unit);

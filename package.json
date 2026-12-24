@@ -18,6 +18,7 @@
     "speed": "node tools/run-ts.mjs tools/observe.ts speed",
     "save-library": "node tools/run-ts.mjs tools/save-library.ts",
     "league": "node tools/run-ts.mjs tools/league.ts",
+    "twin": "node tools/run-ts.mjs tools/twin-war.ts",
     "net-soak": "node tools/run-ts.mjs tools/net-soak.ts",
     "quick": "node tools/run-ts.mjs tools/quick.ts",
     "breakthrough": "node tools/run-ts.mjs tools/breakthrough.ts",

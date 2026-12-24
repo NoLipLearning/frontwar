@@ -121,6 +121,16 @@ const BATTLE_CHECKS: Check[] = [
     },
   },
   {
+    id: 'battle.numbers-save-time',
+    system: 'land battles',
+    claim: 'Three to one on open ground is settled within a week, however large the battle: eighteen infantry against six in no more than 170 hours.',
+    look: 'combat.baseOrgLossMilli in data/rules/land.json (how fast organisation goes), combat width (terrain.json), combat.collapse.',
+    run: (world, runs) => {
+      const r = fightMany(world, battle('18v6', 'plains', side('DEU', { infantry: 18 }), side('SUN', { infantry: 6 })), Math.min(runs, 20));
+      return { holds: r.hours.median <= 170 && r.winShare >= 0.8, measured: `${Math.round(r.hours.median)} h median, attacker won ${pct(r.winShare)}` };
+    },
+  },
+  {
     id: 'battle.no-cliff',
     system: 'land battles',
     claim: 'Adding one more attacking formation never jumps the win rate from under 15% to over 85%: odds near even stay uncertain.',

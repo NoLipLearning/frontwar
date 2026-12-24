@@ -220,7 +220,7 @@ const COS_MILLI = [
 const KM_MILLI_PER_CENTIDEGREE = 1112;
 
 /** Squared distance in km between two states' centres, or undefined when either is unknown. Whole numbers only: the east-west gap is shortened by the cosine of the latitude halfway between. */
-function kmSquaredBetween(land: LandData, a: StateId, b: StateId): number | undefined {
+export function kmSquaredBetween(land: LandData, a: StateId, b: StateId): number | undefined {
   const i = land.stateIndex[a], j = land.stateIndex[b];
   if (i === undefined || j === undefined) return undefined;
   if (i === j) return 0;
