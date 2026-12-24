@@ -5,7 +5,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, battleForecaster, canEnter, controllerOf, findPath, friendsFinder, friendsOf, holdersOf, railStepsOf, setMarching, stackingMilli, supplyCapacityMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
-import { checkLanding, checkSail, closedStrait, convoysInLandings, hasNavalSuperiority, orderLanding, orderSail, portsTowards, sailDays, sailKm } from './landings';
+import { beachesToStorm, checkLanding, checkSail, closedStrait, convoysInLandings, hasNavalSuperiority, orderLanding, orderSail, portsTowards, sailDays, sailKm } from './landings';
 import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
 import { isPlayer } from './options';
@@ -1701,6 +1701,24 @@ function sendToFallback(state: GameState, land: LandData, army: ArmyState, units
   return front;
 }
 
+/** The beaches an army's landing plan goes in on, as things stand: the open ones of the coast it names, or the guarded ones it storms when none is open. */
+export function landingBeaches(state: GameState, land: LandData, army: ArmyState, held: readonly CountryId[] = holdersOf(state, land)): ProvinceId[] {
+  const invasion = army.invasion, rules = land.rules.landings, plan = rules?.armyPlan;
+  if (!invasion || !rules || !plan) return [];
+  // The target and the enemy coast beside it on the same sea, to spread the landing over.
+  const sea = land.seaOf[invasion.target]!;
+  const beside = land.neighbours[invasion.target]!.filter((n) => land.seaOf[n] === sea && held[n] !== '' && held[n] !== army.owner && atWar(state, army.owner, held[n]!)).sort((a, b) => a - b);
+  // The open beaches are taken. Only when there is none are guarded ones stormed: the one the plan
+  // names and those beside it with the fewest defenders, few enough that the army is not thinned out.
+  const guarded = new Map<ProvinceId, number>();
+  const near = new Set([invasion.target, ...beside]);
+  for (const id in state.units) { const u = state.units[id]!; if (near.has(u.province) && atWar(state, army.owner, u.owner)) guarded.set(u.province, (guarded.get(u.province) ?? 0) + 1); }
+  const all = [invasion.target, ...beside];
+  const openBeaches = all.filter((p) => !guarded.has(p));
+  const stormed = rules.assault ? beachesToStorm(rules.assault, invasion.target, beside, (p) => guarded.get(p) ?? 0, army.units.length) : all;
+  return (openBeaches.length > 0 ? openBeaches : stormed).slice(0, 1 + plan.spreadProvinces);
+}
+
 /**
  * An army's sea-landing plan, carried out each round of orders: its formations make for the
  * nearest port, each prepares a landing there, and all go ashore together on the target and the
@@ -1716,7 +1734,8 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
   if (!rules || !plan || holder === '' || holder === army.owner || !atWar(state, army.owner, holder)) {
     // Taken already, or peace was made: the plan is over and any landings still being prepared are called off.
     if (state.landings && pending.length > 0) {
-      state.landings = state.landings.filter((l) => !mine.has(l.unit));
+      // Those storming a beach beside it fight on.
+      state.landings = state.landings.filter((l) => !mine.has(l.unit) || (l.storm !== undefined && holder !== '' && atWar(state, army.owner, held[l.target] ?? '')));
       if (state.landings.length === 0) delete state.landings;
     }
     delete army.invasion;
@@ -1731,28 +1750,23 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
     }
     return false;
   }
-  // The target and the enemy coast beside it on the same sea, to spread the landing over.
   const sea = land.seaOf[invasion.target]!;
-  const beside = land.neighbours[invasion.target]!.filter((n) => land.seaOf[n] === sea && held[n] !== '' && held[n] !== army.owner && atWar(state, army.owner, held[n]!)).sort((a, b) => a - b);
-  // Nobody can land where enemy troops stand: the open beaches are taken, and the guarded ones only when there is no other.
-  const guarded = new Set<ProvinceId>();
-  const near = new Set([invasion.target, ...beside]);
-  for (const id in state.units) { const u = state.units[id]!; if (near.has(u.province) && atWar(state, army.owner, u.owner)) guarded.add(u.province); }
-  const all = [invasion.target, ...beside];
-  const openBeaches = all.filter((p) => !guarded.has(p));
-  const targets = (openBeaches.length > 0 ? openBeaches : all).slice(0, 1 + plan.spreadProvinces);
+  const targets = landingBeaches(state, land, army, held);
   const waitFor = invasion.since + rules.seaPrepDays * HOURS_PER_DAY;
   let goHour = Math.max(waitFor, ...pending.map((l) => l.readyHour));
   const busy = new Set(pending.map((l) => l.unit));
   // Those ashore: on the coast the plan was drawn for, held by the army's country now.
   const coast = new Set([invasion.target, ...land.neighbours[invasion.target]!.filter((n) => land.seaOf[n] === sea)]);
   const landed = (u: UnitState) => state.hour >= waitFor && coast.has(u.province) && held[u.province] === army.owner;
-  if (pending.length === 0 && army.units.some((id) => state.units[id] && landed(state.units[id]!))) {
+  const storming = pending.some((l) => l.storm !== undefined);
+  if (pending.every((l) => l.storm !== undefined) && army.units.some((id) => state.units[id] && landed(state.units[id]!))) {
     // The landing is made: the army takes the fight inland, and anyone left behind follows by ship.
     delete army.invasion;
     if (army.plan === 'none') Object.assign(army, { plan: 'front', enemy: holder, sector: [], line: [], target: 0, executing: false });
     return false;
   }
+  // While some still fight for a beach nobody else sets out.
+  if (storming) return true;
   const side = friendsOf(state, army.owner);
   const ports = new Map<ProvinceId, number>();
   for (const p of portsTowards(state, land, army.owner, invasion.target)) ports.set(p, army.units.length);

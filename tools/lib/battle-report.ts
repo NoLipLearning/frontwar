@@ -65,7 +65,7 @@ export function openingLines(r: LabResult): string[] {
     // Formations with the same story are told once.
     const groups = new Map<string, number>();
     for (const line of s.lines) {
-      const causes = [part(line.terrainMilli, 'ground'), part(line.riverMilli, 'river'), part(line.fortMilli, 'forts'), part(line.digMilli, 'dug in'), part(line.stackMilli, 'crowding'), part(line.conditionMilli, 'Conditions'), part(line.planMilli, 'general, plan and experience'), line.supplyMilli < 1000 ? `supply ${Math.round(line.supplyMilli / 10)}%` : '', part(-line.capMilli, 'cap')].filter(Boolean);
+      const causes = [part(line.terrainMilli, 'ground'), part(line.riverMilli, 'river'), part(line.seaMilli, 'from the sea'), part(line.fortMilli, 'forts'), part(line.digMilli, 'dug in'), part(line.stackMilli, 'crowding'), part(line.conditionMilli, 'Conditions'), part(line.planMilli, 'general, plan and experience'), line.supplyMilli < 1000 ? `supply ${Math.round(line.supplyMilli / 10)}%` : '', part(-line.capMilli, 'cap')].filter(Boolean);
       const story = `starts at ${line.base}${causes.length > 0 ? `, then ${causes.join(', ')}` : ', nothing changes it'}, and fights at ${line.power}`;
       groups.set(story, (groups.get(story) ?? 0) + 1);
     }

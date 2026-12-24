@@ -136,13 +136,13 @@ export function messagesSince(before: Seen, state: GameState, player: string, li
 const shipWords = (ships: Record<string, number>) =>
   Object.keys(ships).filter((k) => ships[k]! > 0).sort().map((k) => `${ships[k]} ${t(`ship.${k}${ships[k] === 1 ? '' : '.many'}` as TextKey)}`).join(', ');
 
-/** The player's own setbacks: ships and fleets sunk, states overrun, and landings that came to nothing. */
+/** The player's own setbacks: ships and fleets sunk, states overrun, and how its landings went. */
 function lossesSince(before: Seen, state: GameState, player: string, names: PlaceNames): Message[] {
   const out: Message[] = [];
   // Another country has been taken in hand since the last look: nothing of its own was lost.
   if (before.player !== player) return out;
   const now = look(state, player);
-  const add = (key: string, text: string, province?: number) => out.push({ key: `${key}${state.hour}`, hour: state.hour, text, tone: 'bad', mine: true, big: true, group: 'other', province });
+  const add = (key: string, text: string, province?: number, tone: Tone = 'bad') => out.push({ key: `${key}${state.hour}`, hour: state.hour, text, tone, mine: true, big: true, group: 'other', province });
   // Counted over the whole navy, so splitting and joining fleets is never taken for a loss.
   const sunk: Record<string, number> = {};
   for (const kind in before.ships) { const n = before.ships[kind]! - (now.ships[kind] ?? 0); if (n > 0) sunk[kind] = n; }
@@ -165,6 +165,6 @@ function lossesSince(before: Seen, state: GameState, player: string, names: Plac
     const key = `l${l.hour}|${l.target}|${l.outcome}`;
     groups.set(key, [...(groups.get(key) ?? []), l]);
   }
-  for (const [key, list] of groups) add(key, wt(`msg.landing.${list[0]!.outcome}`, { n: list.length, place: names.province(list[0]!.target) }), list[0]!.target);
+  for (const [key, list] of groups) add(key, wt(`msg.landing.${list[0]!.outcome}`, { n: list.length, place: names.province(list[0]!.target) }), list[0]!.target, list[0]!.outcome === 'stormed' ? 'good' : list[0]!.outcome === 'storming' ? 'war' : 'bad');
   return out;
 }
