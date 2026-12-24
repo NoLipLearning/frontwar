@@ -91,9 +91,7 @@ export function openWar(state: GameState, attacker: CountryId, defender: Country
 export function joinWar(state: GameState, id: number, country: CountryId, side: WarSide, why: WarReason, sync = true): boolean {
   const conflict = conflictById(state, id);
   if (!conflict || !state.countries[country] || sideOf(conflict, country)) return false;
-  // A country with no ground left and no government in exile has nothing to fight with: it is not
-  // called into new wars (a Netherlands already conquered kept being called in, then gave up a week later).
-  if (!state.diplomacy.exiles?.[country] && !holdsGround(state, country)) return false;
+  if (!canFight(state, country)) return false;
   conflict[side].push(country);
   conflict.joined[country] = today(state);
   conflict.why[country] = why;
@@ -101,7 +99,14 @@ export function joinWar(state: GameState, id: number, country: CountryId, side: 
   return true;
 }
 
-function holdsGround(state: GameState, country: CountryId): boolean {
+/**
+ * A country with no ground left has nothing to fight with, and one whose peace is being settled has
+ * laid down its arms: neither is called into a war. That goes for a government in exile too: its
+ * soldiers already fight under its host's flag. (Poland's was called back by its faction every
+ * month, and "gave up" again a few weeks later, for years.)
+ */
+export function canFight(state: GameState, country: CountryId): boolean {
+  if (state.conferences.some((c) => c.loser === country)) return false;
   for (const id in state.states) if (state.states[id]!.owner === country) return true;
   return false;
 }

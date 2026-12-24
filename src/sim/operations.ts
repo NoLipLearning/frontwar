@@ -5,7 +5,7 @@ import { MILLI, sortedIds, type CountryId, type GameState } from './state';
 import { atWar, battleForecaster, canEnter, controllerOf, findPath, friendsFinder, friendsOf, holdersOf, railStepsOf, setMarching, stackingMilli, supplyCapacityMilli, type LandData, type UnitId, type UnitState } from './land';
 import type { ProvinceId } from './world';
 import { formationRule } from './formations';
-import { checkLanding, checkSail, convoysInLandings, orderLanding, orderSail, sailDays, sailKm } from './landings';
+import { checkLanding, checkSail, closedStrait, convoysInLandings, hasNavalSuperiority, orderLanding, orderSail, portsTowards, sailDays, sailKm } from './landings';
 import { HOURS_PER_DAY } from './calendar';
 import type { CommandRules } from './wartime';
 import { bestCut } from './pockets';
@@ -1611,11 +1611,18 @@ function sailToLine(state: GameState, land: LandData, army: ArmyState, units: Un
   }
   const open = new Map<ProvinceId, number>(ports.filter((p) => hops[p] === -1).map((p) => [p, 1 << 20]));
   let sailed = 0, from = 0, to = 0;
+  const clear = new Map<number, boolean>();
+  const seaClear = (sea: number) => {
+    let ok = clear.get(sea);
+    if (ok === undefined) clear.set(sea, (ok = hasNavalSuperiority(state, land, army.owner, sea)));
+    return ok;
+  };
   for (const u of idle) {
     if (hops[u.province] !== -1) continue;
     const port = nearestOpening(land, held, side, u.province, open, marks);
     if (port === 0) continue;
-    const dest = landingPorts.find((p) => sailKm(land, port, p) >= 0);
+    // Not into a sea an enemy fleet holds, nor out of one: the ships would only be turned back with losses, week after week.
+    const dest = seaClear(land.seaOf[port]!) ? landingPorts.find((p) => sailKm(land, port, p) >= 0 && seaClear(land.seaOf[p]!) && !closedStrait(state, land, army.owner, land.seaOf[port]!, land.seaOf[p]!)) : undefined;
     if (dest === undefined) continue;
     const atHome = held[u.province] === army.owner && state.states[land.state[u.province]!]?.owner === army.owner;
     if (atHome && spare <= 0) continue;
@@ -1710,7 +1717,7 @@ function runInvasion(state: GameState, land: LandData, army: ArmyState, held: Co
   }
   const side = friendsOf(state, army.owner);
   const ports = new Map<ProvinceId, number>();
-  for (const p of state.ports) if (side.has(held[p]!) && (land.seaOf[p] ?? 0) > 0) ports.set(p, army.units.length);
+  for (const p of portsTowards(state, land, army.owner, invasion.target)) ports.set(p, army.units.length);
   let k = pending.length;
   for (const id of army.units) {
     const u = state.units[id];

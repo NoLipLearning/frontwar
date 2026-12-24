@@ -15,7 +15,7 @@ import { applyPoliticsCommand, canDeclareWar, declareWar, startWar, underTruce, 
 import { answerPending, decisionCheck, eventRuleOf, takeDecision } from './events';
 import { checkDeal, REFIT, shipyardCount } from './trade';
 import { addEmbargo, canProduce, checkLicence, hasEmbargo, licenceFor, licencePriceMilli, liftEmbargo } from './traderelations';
-import { cancelLanding, checkLanding, checkSail, orderLanding, orderSail } from './landings';
+import { cancelLanding, checkLanding, checkSail, orderLanding, orderSail, portsTowards } from './landings';
 import { boostDoctrine, checkDoctrineBoost } from './experience';
 import { applyStrategyCommand, isStrategyCommand, validateStrategyCommand, type StrategyCommand } from './strategy';
 import { applyTreatyCommand, isTreatyCommand, validateTreatyCommand, type TreatyCommand } from './treaties';
@@ -598,6 +598,7 @@ export function validateCommand(state: GameState, command: Command, rules: Econo
           const holder = state.control[command.target] ?? state.states[land.state[command.target]!]?.owner;
           if (!holder || holder === command.country || !atWar(state, command.country, holder)) return { ok: false, reason: 'The target must be held by a country you are at war with' };
           if (army.units.length === 0) return { ok: false, reason: 'The army has no formations' };
+          if (portsTowards(state, land, command.country, command.target).length === 0) return { ok: false, reason: 'No port of your side has an open way by sea to that coast' };
           return { ok: true };
         }
         default:

@@ -205,6 +205,8 @@ export const warText: Record<string, string> = {
   'trait.marsh_hand': 'Marsh hand',
   'trait.winter_soldier': 'Winter soldier',
   'trait.armour_leader': 'Leader of armour',
+  'landing.title': 'Sea landing',
+  'landing.pick': 'Click a coast on the map, or here to cancel',
   'landing.plan': 'Plan a landing',
   'landing.planWhy': 'Then click an enemy province on the coast. Every formation of this army standing in a port of yours or of an ally prepares to land there. Each needs {convoys} free {convoys:convoy|convoys} and {days} {days:day|days}.',
   'landing.hint': 'Click an enemy province on the coast for the landing. Esc cancels.',

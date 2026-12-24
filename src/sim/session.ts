@@ -48,6 +48,8 @@ export interface AiChange {
   hour: number;
   /** Countries played by people from that hour on. The computer plays every other country. */
   humans: CountryId[];
+  /** Its place among the commands of that hour (multiplayer). Without one it comes before them. */
+  seq?: number;
 }
 
 /** Everything another machine needs to continue this exact game (multiplayer joins and resyncs). */
@@ -196,8 +198,8 @@ export class GameSession {
     this.settle();
     if (change.hour < this.state.hour) throw new Error(`Control change for hour ${change.hour} arrived after hour ${this.state.hour}`);
     this.aiChanges.push(change);
-    this.aiChanges.sort((a, b) => a.hour - b.hour);
-    if (change.hour === this.state.hour) this.applyAiChanges();
+    this.aiChanges.sort((a, b) => a.hour - b.hour || (a.seq ?? -1) - (b.seq ?? -1));
+    if (change.hour === this.state.hour) this.applyDue();
   }
 
   /**
@@ -207,27 +209,32 @@ export class GameSession {
    */
   applyWaiting(): void {
     this.settle();
-    this.applyAiChanges();
     this.applyDue();
   }
 
-  private applyAiChanges(): void {
-    while (this.aiChanges.length > 0 && this.aiChanges[0]!.hour <= this.state.hour) {
+  /** Changes of player due now, up to a place in the hour's order. */
+  private applyAiChanges(before = Infinity): void {
+    while (this.aiChanges.length > 0 && this.aiChanges[0]!.hour <= this.state.hour && (this.aiChanges[0]!.seq ?? -1) < before) {
       const humans = new Set(this.aiChanges.shift()!.humans);
       this.aiCountries = sortedIds(this.state.countries).filter((id) => !humans.has(id));
     }
   }
 
-  /** Applies every queued command for the current hour, in order. */
+  /**
+   * Applies every queued command and change of player for the current hour, in the server's order, so a machine
+   * that hears them early and one that hears them late agree on who was a person when each order was judged.
+   */
   private applyDue(): void {
     const hour = this.state.hour;
-    if (!this.pending.some((c) => c.hour === hour)) return;
+    if (!this.pending.some((c) => c.hour === hour)) return this.applyAiChanges();
     const due = this.pending.filter((c) => c.hour === hour).sort(compareScheduled);
     this.pending = this.pending.filter((c) => c.hour !== hour);
     for (const scheduled of due) {
+      this.applyAiChanges(scheduled.seq);
       const result = applyCommand(this.state, scheduled.command, this.rules, this.land);
       if (!result.ok && scheduled.seq < AI_SEQ_BASE) this.onRefused?.(scheduled.command, result.reason);
     }
+    this.applyAiChanges();
   }
 
   /** A country's campaign plans, in Historical play only (Free play keeps its own scorer). */
@@ -303,7 +310,6 @@ export class GameSession {
   private *hourParts(): Generator<void, void> {
     { // (One hour. The braces keep the indentation, and so the history, of the loop this used to be.)
       const hour = this.state.hour;
-      this.applyAiChanges();
       this.applyDue();
       // Rebels in a civil war are always the computer's, on every machine.
       if (this.aiCountries.length > 0 && this.state.civilWars) {

@@ -7,6 +7,7 @@ import type { ProvinceId } from './world';
 import { formationRule } from './formations';
 import { invasionArriveOrgMilli, invasionSupportPower } from './missions';
 import { seaWeather } from './navy';
+import { inAnyWar } from './warlist';
 
 /**
  * Landings from the sea and drops by parachute, kept simple.
@@ -55,6 +56,12 @@ export interface LandingRules {
    * Absent: formations cannot sail.
    */
   ship?: { prepDays: number; kmPerDay: number; convoys: number; arriveOrgMilli: number; sunkStrengthMilli: number; homeKeepMilli?: number; threatShips?: number };
+  /**
+   * Straits troop ships cannot run past the guns of: the two sea zones each one joins, and the
+   * provinces that open it. For a country at war it is open only while its own side holds one of
+   * them; for a country at peace, unless an enemy does. Absent: every sea is open.
+   */
+  straits?: { id: string; seas: [number, number]; gates: ProvinceId[] }[];
   /** How the computer lands from the sea. Without it, it never does. */
   ai?: {
     /** Landings it prepares at once. */
@@ -155,6 +162,35 @@ export function sailKm(land: LandData, from: ProvinceId, to: ProvinceId): number
   return seaDistances(land, a).dist[b] ?? -1;
 }
 
+/** The closed strait troop ships of `country` would have to pass on the shortest way from one sea zone to another, or undefined when the way is open. */
+export function closedStrait(state: GameState, land: LandData, country: CountryId, from: number, to: number): string | undefined {
+  const straits = land.rules.landings?.straits;
+  if (!straits || from <= 0 || to <= 0 || from === to) return undefined;
+  const { dist, prev } = seaDistances(land, from);
+  if ((dist[to] ?? -1) < 0) return undefined;
+  const fighting = inAnyWar(state, country);
+  const open = (gate: ProvinceId) => {
+    const holder = controllerOf(state, land, gate);
+    return friendlyGround(state, country, holder) || (!fighting && holder !== undefined);
+  };
+  for (let at = to; at !== from; at = prev[at]!) {
+    const strait = straits.find((s) => s.seas.includes(at) && s.seas.includes(prev[at]!));
+    if (strait && !strait.gates.some(open)) return strait.id;
+  }
+  return undefined;
+}
+
+/** Ports of the country's side from which troop ships can reach a coast: on a sea joined to it, by no closed strait. */
+export function portsTowards(state: GameState, land: LandData, country: CountryId, target: ProvinceId): ProvinceId[] {
+  const shut = new Map<number, boolean>();
+  return state.ports.filter((p) => {
+    const sea = land.seaOf[p] ?? 0;
+    if (sea <= 0 || !friendlyGround(state, country, controllerOf(state, land, p))) return false;
+    if (!shut.has(sea)) shut.set(sea, sailKm(land, p, target) < 0 || closedStrait(state, land, country, sea, land.seaOf[target] ?? 0) !== undefined);
+    return !shut.get(sea);
+  });
+}
+
 /** Days a voyage from one port to another takes, loading included. */
 export function sailDays(land: LandData, from: ProvinceId, to: ProvinceId): number {
   const ship = land.rules.landings?.ship;
@@ -175,6 +211,7 @@ export function checkSail(state: GameState, land: LandData | undefined, country:
   if (to === unit.province) return 'It is there already';
   if (!state.ports.includes(to) || !friendlyGround(state, country, controllerOf(state, land, to))) return 'Formations sail to a port you or an ally hold';
   if (sailKm(land, unit.province, to) < 0) return 'No sea joins the two ports';
+  if (closedStrait(state, land, country, land.seaOf[unit.province] ?? 0, land.seaOf[to] ?? 0)) return 'The way there leads through a strait your side does not hold';
   if (state.countries[country]!.convoys - convoysInLandings(state, land, country) < ship.convoys) return `Needs ${ship.convoys} free convoys as transports`;
   return null;
 }
@@ -223,6 +260,7 @@ export function checkLanding(state: GameState, land: LandData | undefined, count
   if (by === 'sea') {
     if (!state.ports.includes(unit.province) || !friendlyGround(state, country, controllerOf(state, land, unit.province))) return "Sea landings start from a port of your own or your side's";
     if (!land.seaOf[target]) return 'The target must be on the coast';
+    if (closedStrait(state, land, country, land.seaOf[unit.province] ?? 0, land.seaOf[target]!)) return 'The way there leads through a strait your side does not hold';
     if (state.countries[country]!.convoys - convoysInLandings(state, land, country) < rules.convoysPerLanding) return `Needs ${rules.convoysPerLanding} free convoys as transports`;
   } else {
     if (!rules.paratroopers.includes(unit.formation)) return 'Only paratroopers can jump';

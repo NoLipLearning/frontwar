@@ -1074,6 +1074,11 @@
     "repulsedStrengthLossMilli": 250,
     "shipNote": "Sailing between ports of your own (unit.sail, and armies whose line cannot be reached on foot): prepDays to load, then the voyage at kmPerDay (troop convoys made about 10 knots), tying up convoys while under way. The formation comes ashore in good order but not ready to fight at once (arriveOrgMilli). If enemy warships hold the sea at either end it loses sunkStrengthMilli and stays where it boarded. An army sends formations overseas only while homeKeepMilli (40%) of the country's formations stay on its home ground whenever an enemy has threatShips (20) or more warships that could land an army there, as Britain kept its home army through 1940-41.",
     "ship": { "prepDays": 3, "kmPerDay": 400, "convoys": 4, "arriveOrgMilli": 600, "sunkStrengthMilli": 300, "homeKeepMilli": 400, "threatShips": 20 },
+    "straitsNote": "Straits troop ships cannot run past the guns of, by the two sea zones each joins and the provinces that open it (Copenhagen, or the Kiel canal's mouth, for the Baltic; the Dardanelles for the Black Sea). At war a strait is open only while your side holds one of those provinces: no Allied army sailed for Danzig in 1944, and the Dardanelles were closed to warring fleets by the Montreux Convention (1936).",
+    "straits": [
+      { "id": "danish", "seas": [95, 97], "gates": [1058, 1042] },
+      { "id": "dardanelles", "seas": [68, 144], "gates": [3202] }
+    ],
     "aiNote": "The computer's landings, looked at once a week while at war. Formations with no enemy they can march to gather at a port. From there, with free convoys, each is sent to the nearest enemy port that has no defenders and no stronger enemy fleet offshore (nearest: the first searchKm ring that holds one).",
     "ai": {
       "maxAtOnce": 3,

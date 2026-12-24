@@ -54,6 +54,17 @@ describe('wars are records with two sides', () => {
     const war = state.conflicts.find((c) => c.id === id)!;
     expect(war.defenders.slice().sort()).toEqual(['GBR', 'POL']);
   });
+  it('a government in exile is not called back into the war it lost, nor a country whose peace is being settled', () => {
+    const state = small({ factions: [allies, axis], guarantees: [['GBR', 'POL'], ['FRA', 'POL']] });
+    delete state.states['FRA-001'];
+    state.diplomacy.exiles = { FRA: 'GBR' };
+    state.conferences.push({ loser: 'CAN', openedHour: 0, deadlineHour: 99, seats: [] });
+    const id = startWar(state, politics, 'DEU', 'POL');
+    const war = state.conflicts.find((c) => c.id === id)!;
+    expect(war.defenders.slice().sort()).toEqual(['GBR', 'POL']);
+    expect(state.diplomacy.offers.filter((o) => o.kind === 'callToArms' && o.to !== 'ITA')).toEqual([]);
+    expect(alliesToCall(state, id, 'GBR')).toEqual([]);
+  });
   it('Poland 1939: the guarantors join, the Low Countries stay out, Britain calls its faction', () => {
     const state = small({ factions: [allies, axis], guarantees: [['GBR', 'POL'], ['FRA', 'POL'], ['GBR', 'NLD']] });
     const id = startWar(state, politics, 'DEU', 'POL');
